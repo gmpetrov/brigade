@@ -104,7 +104,7 @@ function hrefOf(r: SearchResult) {
     case 'tool':
       return `/app/library?app=${encodeURIComponent(r.id)}`
     case 'memory':
-      return '/app/library?tab=memory'
+      return '/app/memory'
     case 'connection':
     case 'trigger':
       return '/app/connections'

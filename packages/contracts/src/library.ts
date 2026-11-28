@@ -273,6 +273,8 @@ export const CreateLibraryText = z.object({ path: LibraryPath, text: z.string().
 export const SaveLibraryUpload = z.object({
   path: LibraryPath,
   uploadId: z.string().min(1).max(64),
+  /** Only as a new file (a copy): 409 when one is at that path, the upload kept for another. */
+  createOnly: z.boolean().optional(),
 })
 export const WriteMemory = z.object({ text: z.string().max(MEMORY_MAX) })
 

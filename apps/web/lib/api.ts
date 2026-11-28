@@ -237,6 +237,41 @@ export async function uploadToLibrary(path: string, file: File): Promise<Library
 }
 
 /**
+ * A new library file at the first free path of `pathFor(1)`, `pathFor(2)`…: skips those in
+ * `taken`, and tries the next when the API answers 409 (a file made there meanwhile), so it never
+ * replaces one. `save` writes it create-only at a path.
+ */
+export async function createInLibrary(
+  pathFor: (n: number) => string,
+  taken: ReadonlySet<string>,
+  save: (path: string) => Promise<LibraryFile>,
+): Promise<LibraryFile> {
+  for (let n = 1, tries = 0; tries < 20; n++) {
+    const path = pathFor(n)
+    if (taken.has(path)) continue
+    tries++
+    try {
+      return await save(path)
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 409)) throw e
+    }
+  }
+  throw new Error('No free name was found for it. Try again.')
+}
+
+/** A copy of a file's bytes as a new library file, at the first free path (createInLibrary). */
+export async function uploadNewToLibrary(
+  file: File,
+  pathFor: (n: number) => string,
+  taken: ReadonlySet<string>,
+): Promise<LibraryFile> {
+  const upload = await uploadFile('library', file, { name: pathFor(1) })
+  return createInLibrary(pathFor, taken, (path) =>
+    api<LibraryFile>('/library/files', { body: { path, uploadId: upload.id, createOnly: true } }),
+  )
+}
+
+/**
  * Upload one file into a document, from the editor. Resolves to what its
  * block refers to it by (`asset:<id>`). Straight to the bucket when the API
  * hands out a signed URL; otherwise through the API.

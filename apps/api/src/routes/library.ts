@@ -61,6 +61,7 @@ import {
   readMemory,
   saveDocumentText,
   saveLibraryFile,
+  StaleMemory,
   search,
   writeMemory,
 } from '../library.js'
@@ -138,6 +139,18 @@ async function memoryDocument(db: AppEnv['Variables']['db'], id: string) {
   return row
 }
 
+const TAKEN = 'A file already has that path'
+
+/** A save that must make a new file: 409 when one is at its path, even one made meanwhile. */
+async function createOnly<T>(save: () => Promise<T>) {
+  try {
+    return await save()
+  } catch (error) {
+    if (error instanceof StaleMemory) throw new HTTPException(409, { message: TAKEN })
+    throw error
+  }
+}
+
 export const library = new Hono<AppEnv>()
   .use(requireUser, requireWorkspace)
 
@@ -172,6 +185,23 @@ export const library = new Hono<AppEnv>()
       folders,
       pinned: pins.map((p) => p.documentId),
     } satisfies LibraryTree)
+  })
+
+  /** This member's pinned files, in the order they pinned them: the sidebar lists them. */
+  .get('/pinned', async (c) => {
+    const { db, scope } = c.var
+    const pins = await db.documentPin.findMany({
+      where: { memberId: scope.memberId, document: { kind: 'library', deletedAt: null } },
+      orderBy: { pinnedAt: 'asc' },
+      select: { documentId: true },
+    })
+    const rows = await db.document.findMany({
+      where: { id: { in: pins.map((p) => p.documentId) }, kind: 'library', deletedAt: null },
+      select: LIBRARY_FILE_COLUMNS,
+    })
+    const files = await libraryFiles(db, rows)
+    const order = new Map(pins.map((p, i) => [p.documentId, i]))
+    return c.json(files.sort((a, b) => order.get(a.id)! - order.get(b.id)!))
   })
 
   /** The folders people made or set access on. */
@@ -269,23 +299,28 @@ export const library = new Hono<AppEnv>()
   /** Save a file uploaded straight to the bucket (POST /api/uploads, then its complete). */
   .post('/files', async (c) => {
     const { scope, db } = c.var
-    const { path, uploadId } = await parseBody(c.req.raw, SaveLibraryUpload)
+    const { path, uploadId, createOnly: onlyNew } = await parseBody(c.req.raw, SaveLibraryUpload)
     const upload = await readyUpload(db, { memberId: scope.memberId }, uploadId, 'library')
-    const row = await saveLibraryFile(
-      db,
-      scope,
-      { type: 'member', id: scope.memberId },
-      {
-        path,
-        contentType: upload.contentType,
-        upload: {
-          key: uploadBytesKey(scope, upload),
-          size: upload.size,
-          sha256: upload.sha256,
-          text: upload.text,
+    const save = () =>
+      saveLibraryFile(
+        db,
+        scope,
+        { type: 'member', id: scope.memberId },
+        {
+          path,
+          contentType: upload.contentType,
+          upload: {
+            key: uploadBytesKey(scope, upload),
+            size: upload.size,
+            sha256: upload.sha256,
+            text: upload.text,
+          },
         },
-      },
-    )
+        {},
+        onlyNew ? { expect: { absent: true } } : {},
+      )
+    // A copy (Duplicate) never replaces a file: refused, its upload kept to try another name.
+    const row = onlyNew ? await createOnly(save) : await save()
     await discardUpload(scope, upload.id)
     return c.json(await libraryFileOf(db, row), 201)
   })
@@ -320,12 +355,17 @@ export const library = new Hono<AppEnv>()
     const { scope, db } = c.var
     const input = await parseBody(c.req.raw, CreateLibraryText)
     if (await db.document.findFirst({ where: { kind: 'library', path: input.path } }))
-      throw new HTTPException(409, { message: 'A file already has that path' })
-    const row = await saveLibraryFile(
-      db,
-      scope,
-      { type: 'member', id: scope.memberId },
-      { path: input.path, bytes: new TextEncoder().encode(input.text) },
+      throw new HTTPException(409, { message: TAKEN })
+    // Checked again as it commits: a file made at that path meanwhile stays as it is.
+    const row = await createOnly(() =>
+      saveLibraryFile(
+        db,
+        scope,
+        { type: 'member', id: scope.memberId },
+        { path: input.path, bytes: new TextEncoder().encode(input.text) },
+        {},
+        { expect: { absent: true } },
+      ),
     )
     return c.json(await libraryFileOf(db, row), 201)
   })

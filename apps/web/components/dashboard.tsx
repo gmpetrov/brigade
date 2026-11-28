@@ -644,18 +644,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     )}
-                    <SidebarMenuItem>
-                      <SidebarMenuButton
-                        asChild
-                        tooltip="Lists"
-                        isActive={pathname.startsWith('/app/lists')}
-                      >
-                        <Link href="/app/lists">
-                          <ListChecks />
-                          <span>Lists</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
+                    {/* Lists are library files: they open from the Library (and search), not from here. */}
                     <SidebarMenuItem>
                       <SidebarMenuButton
                         asChild
