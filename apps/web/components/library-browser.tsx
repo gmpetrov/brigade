@@ -151,6 +151,7 @@ export function LibraryBrowser({
   home = '',
   focus,
   focusDesign,
+  focusBoard,
   focusTool,
   reload,
   upload,
@@ -170,6 +171,8 @@ export function LibraryBrowser({
   focus?: string
   /** A design asked for by the address (its folder): opened beside the page. */
   focusDesign?: string
+  /** With focusDesign: the board it opens on alone, by its file. */
+  focusBoard?: string | undefined
   /** A tool asked for by the address (its folder): opened beside the page. */
   focusTool?: string
   reload: () => Promise<void>
@@ -703,6 +706,7 @@ export function LibraryBrowser({
           folder={design}
           version={designFiles?.reduce((v, f) => (f.updatedAt > v ? f.updatedAt : v), '')}
           libraryLink={false}
+          {...(focusBoard && design === focusDesign ? { board: focusBoard } : {})}
           onClose={() => setDesign(undefined)}
           {...(designOptionsOf(design)
             ? { options: optionsIn(tree.files, designOptionsOf(design)!) }

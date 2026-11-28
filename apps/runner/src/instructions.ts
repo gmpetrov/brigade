@@ -699,13 +699,19 @@ function designSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
       'Link everything in it by relative paths; libraries and fonts from public CDNs are fine, but the page may ' +
       'not fetch data from other sites (it is shown in a sandbox), so put sample data in the page. ' +
       `\`${DESIGN_MANIFEST}\` holds \`{"title": "…", "description": "…", "designSystem": "<name>", "viewports": ["desktop", "mobile"]}\`.`,
-    'Boards: a design opens on a canvas, its pages side by side. When it has several screens, states or sizes ' +
+    'Boards: a design opens on a canvas of its pages. When it has several screens, states or sizes ' +
       '(sign in, home, settings; a phone and a desktop), make each its own HTML file and list them in ' +
-      `\`${DESIGN_MANIFEST}\` as \`"boards": [{"file": "index.html", "title": "Home", "width": 1440}, {"file": "signin.html", ` +
-      '"title": "Sign in", "width": 390, "height": 844}]`, in reading order, `index.html` first. A board is as tall ' +
-      'as its page unless it has a `height` (a phone or app screen); a page meant to be seen whole is not sized with ' +
-      '`vh`. Without `boards`, the canvas shows `index.html` once per viewport. Link boards to each other with ' +
-      '`<a href="signin.html">` for people to click through.',
+      `\`${DESIGN_MANIFEST}\` as \`"boards": [{"file": "index.html", "title": "1 · Home", "width": 1440, "section": "Public"}, ` +
+      '{"file": "signin.html", "title": "2 · Sign in", "width": 390, "height": 844, "section": "Account"}]`, in reading ' +
+      'order, `index.html` first. Give each board a short title that starts with its number in that order ' +
+      '(`1 · Home`, `2 · Sign in`, `2b · Sign in, error`): people find a screen by it, and on a zoomed-out canvas ' +
+      'the number is what shows. With more than three or four boards, give each a `section` (two to four words: ' +
+      '"Public pages", "Settings", "Mobile"): the canvas puts each section on rows of its own under its name and ' +
+      'wraps long ones into a grid, so leave out `x` and `y` (a board with a place turns that layout off). A board ' +
+      'is as tall as its page unless it has a `height` (a phone or app screen); a page meant to be seen whole is not ' +
+      'sized with `vh`. Without `boards`, the canvas shows `index.html` once per viewport. Link boards to each other ' +
+      'with `<a href="signin.html">` for people to click through. To point at one board in a reply, write its page ' +
+      'path in backticks (`acme/pricing.design/signin.html`): it opens the design on that board alone.',
     'Markup first: people change text, sizes, spacing and colours by hand on the canvas, as inline styles saved ' +
       'into your HTML, and they cannot change what a script builds. So write what the page shows as HTML ' +
       '(repeat the cards, rows and items in the markup), and keep scripts for behaviour: menus, tabs, state.',
@@ -720,7 +726,10 @@ function designSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
     `Knobs: when a few values are worth tuning by eye (brand color, corner radius, spacing, type scale), write ` +
       `\`${DESIGN_KNOBS}\`: \`{"knobs": [{"var": "--radius", "label": "Corner radius", "type": "range", "min": 0, ` +
       `"max": 32, "step": 1, "unit": "px", "value": "12px"}]}\` (types: color, range, select with \`options\` ` +
-      `[{label, value}], text). Use those CSS custom properties in the design; the viewer lets people try values ` +
+      `[{label, value}], text). A knob about some boards only names them: \`"boards": ["signin.html"]\`; the viewer ` +
+      'shows it with those boards. Keep knobs few: values that change the look in many places, ' +
+      'never copy or a colour used once. ' +
+      `Use those CSS custom properties in the design; the viewer lets people try values ` +
       `and save them into \`${DESIGN_KNOBS}\`, whose values win over the design's own. Read it again before ` +
       'you change a design: people may have changed them.',
     `Before you hand a design over, call \`check_design\` on its folder (one screenshot per board), open the screenshots it makes and fix ` +

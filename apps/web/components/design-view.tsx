@@ -9,6 +9,11 @@
 // it. The pages and the canvas talk through the bridge the sandbox host adds to
 // them (apps/api/src/design-bridge.ts), by postMessage only. A save by anyone else
 // (a teammate working on it) shows at once: the boards whose page changed load it.
+//
+// Around the canvas, three places: top left, where you are (all the screens, or one opened
+// alone, picked from a list or stepped through with ← →); top right, how it shows (fit or fill,
+// knobs); at the bottom, what you do (select, comment, hand, play, undo). The bar above holds the
+// design's title and menu, Share, expand and close.
 import {
   DESIGN_ENTRY,
   designBoards,
@@ -23,12 +28,15 @@ import {
 } from '@brigade/contracts'
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   ExternalLink,
   Hand,
   Hammer,
+  LayoutGrid,
   Library,
-  Maximize,
+  Link2,
   Maximize2,
   MessageSquarePlus,
   Minimize2,
@@ -37,17 +45,18 @@ import {
   PanelRightOpen,
   Palette,
   Plus,
-  Pencil,
   Play,
   Send,
   Redo2,
   RotateCw,
   SlidersHorizontal,
+  Square,
   Undo2,
   X,
 } from 'lucide-react'
 import Link from 'next/link'
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -205,6 +214,7 @@ function DesignFrame({
   picker,
   controls,
   hidden = false,
+  board: openOn,
 }: {
   /** The design's library folder ("acme/pricing.design"). */
   folder: string
@@ -229,6 +239,8 @@ function DesignFrame({
   controls: ReactNode
   /** Kept beside a thread while another one shows: changes wait until it shows again. */
   hidden?: boolean
+  /** Opens on this board alone, by its file ("signin.html"), once it loads. */
+  board?: string
 }) {
   const folders = useMemo(
     () => (options && options.length > 1 && options.includes(folder) ? options : [folder]),
@@ -262,6 +274,12 @@ function DesignFrame({
     else localStorage.removeItem(FOLDED)
   }
   const [values, setValues] = useState<Record<string, string>>({})
+  /** A board opened alone, by its key; null: all of them. */
+  const [focus, setFocus] = useState<string | null>(null)
+  /** The board opened alone fills the canvas's width (else it is fitted whole). */
+  const [fill, setFill] = useState(false)
+  /** Every knob, not only those of the board in view. */
+  const [allKnobs, setAllKnobs] = useState(false)
   const [notice, setNotice] = useState<{ text: string; href?: string; error?: boolean }>()
   const [busy, setBusy] = useState<string>()
   const [slides, setSlides] = useState(0)
@@ -389,6 +407,12 @@ function DesignFrame({
           })
         }
         setSrcs(after)
+        // Someone else's save (a teammate at work): the canvas follows it, or says what changed.
+        if (quietly && !force && Object.keys(before).length) {
+          const added = Object.keys(after).filter((k) => !before[k])
+          const changed = [...reloaded].filter((k) => after[k])
+          if (added.length || changed.length) canvas.current?.changed({ added, changed })
+        }
         for (const { folder: f, file } of same.values()) canvas.current?.reload(f, file)
         if (reloaded.size) {
           setSelection((all) => all.filter((s) => !reloaded.has(s.board)))
@@ -462,6 +486,35 @@ function DesignFrame({
     [folders, views, srcs],
   )
   const boardByKey = (key: string) => groups.flatMap((g) => g.boards).find((b) => b.key === key)
+  /** Every board, in reading order: the list to pick one from and to step through. */
+  const allBoards = groups.flatMap((g) => g.boards)
+  const focused = focus ? boardByKey(focus) : undefined
+  // A board that went away (the design changed): all of them again.
+  useEffect(() => {
+    if (focus && groups.length && !focused) setFocus(null)
+  }, [focus, focused, groups.length])
+  // Asked to open on a board: once it is there.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (opened.current || !openOn) return
+    const b = groups.find((g) => g.key === folder)?.boards.find((x) => x.file === openOn)
+    if (!b) return
+    opened.current = true
+    setFocus(b.key)
+  }, [groups, folder, openOn])
+
+  function openBoard(key: string | null) {
+    setFocus(key)
+    setSelection([])
+    setAllKnobs(false)
+  }
+  /** The board before or after the one open alone. */
+  function step(by: 1 | -1) {
+    const at = allBoards.findIndex((b) => b.key === focus)
+    const next = allBoards[at + by]
+    if (at >= 0 && next) openBoard(next.key)
+    return at >= 0 && !!next
+  }
 
   const wide = width >= WIDE
   /** Too narrow for the bar's labels: icons only. */
@@ -655,12 +708,27 @@ function DesignFrame({
       applyUndo(e.shiftKey ? edits.current!.redo() : edits.current!.undo())
     } else if (mode === 'select' && !mod && !e.altKey && arrows[e.key] && selection.length) {
       const [x, y] = arrows[e.key]!
-      const step = e.shiftKey ? 10 : 1
-      if (nudge(x * step, y * step)) e.preventDefault()
+      const by = e.shiftKey ? 10 : 1
+      if (nudge(x * by, y * by)) e.preventDefault()
+    } else if (
+      focus &&
+      !mod &&
+      !e.altKey &&
+      !e.shiftKey &&
+      (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+      selection.length === 0
+    ) {
+      // One board open alone: the previous or next one.
+      if (step(e.key === 'ArrowRight' ? 1 : -1)) e.preventDefault()
     } else if (e.key === 'Escape') {
       if (mode === 'comment' && selection.length === 0) {
         e.preventDefault()
         setMode('select')
+        return
+      }
+      if (selection.length === 0 && focus) {
+        e.preventDefault()
+        openBoard(null)
         return
       }
       if (selection.length === 0) return
@@ -685,7 +753,7 @@ function DesignFrame({
 
   const name = designName(folder)
   const exportBoard = () =>
-    lastBoard ?? canvasBoards().find((b) => b.folder === folder) ?? groups[0]?.boards[0]
+    lastBoard ?? focused ?? canvasBoards().find((b) => b.folder === folder) ?? groups[0]?.boards[0]
 
   async function exporting(label: string, work: () => Promise<void>) {
     setBusy(label)
@@ -698,13 +766,24 @@ function DesignFrame({
     setBusy(undefined)
   }
 
-  const exportPng = () =>
+  const exportPng = (which?: CanvasBoard) =>
     exporting('Capturing…', async () => {
-      const board = exportBoard()
+      const board = which ?? exportBoard()
       if (!board) return
       const [image] = await canvas.current!.capture(board.key)
       if (image) download(image.data, `${name}-${board.file.replace(/\.html$/, '')}.png`)
     })
+
+  /** A link that opens the design on this board alone, in the library. */
+  async function copyBoardLink(board: CanvasBoard) {
+    const query = new URLSearchParams({ design: board.folder, board: board.file })
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/app/library?${query}`)
+      setNotice({ text: `Copied a link to ${board.title ?? board.file}.` })
+    } catch {
+      setNotice({ text: 'Could not copy the link.', error: true })
+    }
+  }
 
   const exportPptx = () =>
     exporting('Making the deck…', async () => {
@@ -870,9 +949,25 @@ function DesignFrame({
     groups
       .flatMap((g) => g.boards)
       .filter((b) => b.folder === lastBoard.folder && b.file === lastBoard.file).length > 1
+  // The knobs of the board in view (open alone, else the one selected), unless all are asked for.
+  const knobsBoard = focused ?? lastBoard
+  const knobsFile = knobsBoard?.folder === folder ? knobsBoard.file : undefined
+  const boardKnobs =
+    view && knobsFile && !allKnobs
+      ? view.knobs.filter((k) => !k.boards || k.boards.includes(knobsFile))
+      : view?.knobs
   const knobsPanel = view && view.knobs.length > 0 && (
     <Knobs
-      knobs={view.knobs}
+      knobs={boardKnobs ?? view.knobs}
+      {...(knobsBoard && knobsFile && boardKnobs && boardKnobs.length < view.knobs.length
+        ? {
+            scope: {
+              board: knobsBoard.title ?? knobsBoard.file,
+              total: view.knobs.length,
+              onShowAll: () => setAllKnobs(true),
+            },
+          }
+        : {})}
       values={values}
       onChange={setKnob}
       changed={changed.length}
@@ -906,7 +1001,25 @@ function DesignFrame({
   )
 
   return (
-    <div ref={root} className="flex min-h-0 flex-1 flex-col">
+    <div
+      ref={root}
+      className="flex min-h-0 flex-1 flex-col"
+      // A board open alone: ← and → from anywhere in the design (the screen list, its arrows),
+      // as from the canvas, which handles them first.
+      onKeyDown={(e) => {
+        if (e.defaultPrevented || !focus || selection.length) return
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+        const target = e.target as HTMLElement
+        if (
+          target.closest(
+            'input, textarea, select, [contenteditable], [role="menu"], [role="slider"], [role="radiogroup"]',
+          )
+        )
+          return
+        if (step(e.key === 'ArrowRight' ? 1 : -1)) e.preventDefault()
+      }}
+    >
       <div className="flex flex-nowrap items-center gap-1 border-b px-2 py-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -942,7 +1055,11 @@ function DesignFrame({
             {view && (
               <DropdownMenuItem asChild>
                 <a
-                  href={lastBoard ? (srcs[lastBoard.key] ?? view.url) : view.url}
+                  href={
+                    (lastBoard ?? focused)
+                      ? (srcs[(lastBoard ?? focused)!.key] ?? view.url)
+                      : view.url
+                  }
                   target="_blank"
                   rel="noreferrer noopener"
                 >
@@ -972,7 +1089,8 @@ function DesignFrame({
                   PDF (print)
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={!view} onSelect={() => void exportPng()}>
-                  Image (.png), {lastBoard ? 'the selected board' : 'the first board'}
+                  Image (.png),{' '}
+                  {lastBoard ? 'the selected board' : focused ? 'this board' : 'the first board'}
                 </DropdownMenuItem>
                 {slides > 0 && (
                   <DropdownMenuItem onSelect={() => void exportPptx()}>
@@ -1010,84 +1128,9 @@ function DesignFrame({
         </DropdownMenu>
         <span className="flex-1" />
         {view && <ShareButton key={view.entryId} name={title} link={shareLink} label={!compact} />}
-        {!wide && (
-          <>
-            <Button
-              type="button"
-              variant={(direct ? mode === 'comment' : tab === 'ask') ? 'secondary' : 'ghost'}
-              size={compact ? 'icon-sm' : 'sm'}
-              tooltip={
-                direct
-                  ? mode === 'comment'
-                    ? 'Stop commenting (Esc)'
-                    : `Comment: click elements and say what should change on each, then send them together${ownEdits.length ? ` · ${ownEdits.length} waiting in the composer` : ''} (C)`
-                  : ownEdits.length
-                    ? `Comment · ${ownEdits.length} waiting in the composer`
-                    : 'Comment'
-              }
-              aria-label={
-                compact || ownEdits.length
-                  ? `Comment${ownEdits.length ? `, ${ownEdits.length} waiting` : ''}`
-                  : undefined
-              }
-              aria-pressed={direct ? mode === 'comment' : tab === 'ask'}
-              disabled={!view}
-              onClick={() => {
-                if (!direct) return setTab(tab === 'ask' ? null : 'ask')
-                setSelection([])
-                setTab(null)
-                setMode(mode === 'comment' ? 'select' : 'comment')
-              }}
-            >
-              <MessageSquarePlus aria-hidden />
-              {!compact && 'Comment'}
-              {ownEdits.length > 0 && (
-                <span className="rounded-full bg-primary px-1.5 text-[0.6875rem] leading-4 font-semibold text-primary-foreground tabular-nums">
-                  {ownEdits.length}
-                </span>
-              )}
-            </Button>
-            {view && view.knobs.length > 0 && (
-              <Button
-                type="button"
-                variant={tab === 'knobs' ? 'secondary' : 'ghost'}
-                size={compact ? 'icon-sm' : 'sm'}
-                tooltip="Knobs"
-                aria-label={compact ? 'Knobs' : undefined}
-                aria-pressed={tab === 'knobs'}
-                onClick={() => setTab(tab === 'knobs' ? null : 'knobs')}
-              >
-                <SlidersHorizontal aria-hidden />
-                {!compact && 'Knobs'}
-              </Button>
-            )}
-            {onExpand && !expanded && (
-              <Button
-                type="button"
-                variant="ghost"
-                size={compact ? 'icon-sm' : 'sm'}
-                tooltip="Edit by hand: expand the design"
-                // The panel already takes the whole screen there.
-                className="max-xl:hidden"
-                aria-label={compact ? 'Edit' : undefined}
-                onClick={onExpand}
-              >
-                <Pencil aria-hidden />
-                {!compact && 'Edit'}
-              </Button>
-            )}
-          </>
-        )}
         {controls}
       </div>
 
-      {mode === 'comment' && view && (
-        <p role="status" className="border-b px-3 py-1.5 text-xs text-muted-foreground">
-          {direct
-            ? `Click an element to add it to your edits, then say in the composer what should change there${ownEdits.length ? ` · ${ownEdits.length} added` : ''}. Esc to stop.`
-            : 'Click an element to comment on it. Esc to stop.'}
-        </p>
-      )}
       {(busy || notice) && (
         <p
           role="status"
@@ -1109,116 +1152,318 @@ function DesignFrame({
       )}
 
       <div className="relative flex min-h-0 flex-1">
-        <div className="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-0.5 rounded-lg border bg-background p-0.5 shadow-sm [&>*]:pointer-events-auto">
-          <div role="radiogroup" aria-label="Mode" className="flex rounded-md bg-muted p-0.5">
-            {(
-              [
-                [
-                  'select',
-                  MousePointer2,
-                  'Select: pick elements to change, drag them to move them (V)',
-                ],
-                [
-                  'comment',
-                  MessageSquarePlus,
-                  'Comment: click elements to say what should change (C)',
-                ],
-                ['hand', Hand, 'Hand: drag to move around the canvas (H)'],
-                ['play', Play, 'Play: use the pages'],
-              ] as const
-            ).map(([m, Icon, title]) => (
-              <Hint key={m} label={title}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === m}
-                  onClick={() => {
-                    setMode(m)
-                    if (m === 'play' || m === 'comment') setSelection([])
-                  }}
-                  className={cn(
-                    'flex size-7 items-center justify-center rounded',
-                    mode === m
-                      ? 'bg-background text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <Icon aria-hidden className="size-3.5" />
-                  <span className="sr-only">{m}</span>
-                </button>
-              </Hint>
-            ))}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            tooltip="Fit everything (⇧1)"
-            aria-label="Fit everything"
-            onClick={() => canvas.current?.fit()}
-          >
-            <Maximize aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            tooltip="Undo (⌘Z)"
-            aria-label="Undo"
-            disabled={!edits.current.canUndo}
-            onClick={() => applyUndo(edits.current!.undo())}
-          >
-            <Undo2 aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            tooltip="Redo (⇧⌘Z)"
-            aria-label="Redo"
-            disabled={!edits.current.canRedo}
-            onClick={() => applyUndo(edits.current!.redo())}
-          >
-            <Redo2 aria-hidden />
-          </Button>
-          {edits.current.busy && (
-            <span className="px-1.5 text-xs text-muted-foreground">Saving…</span>
+        <div className="relative flex min-h-0 min-w-0 flex-1">
+          {allBoards.length > 1 && (
+            <div className="pointer-events-none absolute top-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-0.5 rounded-lg border bg-background p-0.5 shadow-sm [&>*]:pointer-events-auto">
+              <div
+                role="radiogroup"
+                aria-label="Show"
+                className="flex shrink-0 rounded-md bg-muted p-0.5"
+              >
+                {(
+                  [
+                    [false, LayoutGrid, 'All the screens'],
+                    [true, Square, 'One screen at a time (← →)'],
+                  ] as const
+                ).map(([one, Icon, label]) => (
+                  <Hint key={label} label={label}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!!focus === one}
+                      aria-label={label}
+                      onClick={() =>
+                        openBoard(
+                          one ? (focus ?? lastBoard?.key ?? allBoards[0]?.key ?? null) : null,
+                        )
+                      }
+                      className={cn(
+                        'flex size-7 items-center justify-center rounded',
+                        !!focus === one
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      <Icon aria-hidden className="size-3.5" />
+                    </button>
+                  </Hint>
+                ))}
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="min-w-0 shrink justify-start gap-1 px-2"
+                    tooltip="Go to a screen"
+                  >
+                    <span className="truncate">
+                      {focused
+                        ? (focused.title ?? focused.file)
+                        : `All screens · ${allBoards.length}`}
+                    </span>
+                    <ChevronDown aria-hidden className="shrink-0 text-muted-foreground" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-[60vh] w-72 overflow-y-auto">
+                  <DropdownMenuRadioGroup
+                    value={focus ?? ''}
+                    onValueChange={(v) => openBoard(v || null)}
+                  >
+                    <DropdownMenuRadioItem value="">
+                      All screens
+                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                        {allBoards.length}
+                      </span>
+                    </DropdownMenuRadioItem>
+                    {groups.map((g) => (
+                      <BoardList
+                        key={g.key}
+                        title={groups.length > 1 ? g.title : undefined}
+                        boards={g.boards}
+                      />
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {focused && (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    tooltip="Previous screen (←)"
+                    aria-label="Previous screen"
+                    disabled={allBoards[0]?.key === focus}
+                    onClick={() => step(-1)}
+                  >
+                    <ChevronLeft aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    tooltip="Next screen (→)"
+                    aria-label="Next screen"
+                    disabled={allBoards.at(-1)?.key === focus}
+                    onClick={() => step(1)}
+                  >
+                    <ChevronRight aria-hidden />
+                  </Button>
+                </>
+              )}
+            </div>
           )}
-        </div>
-        {error ? (
-          <p className="p-4 pt-14 text-sm text-destructive-text">{error}</p>
-        ) : groups.length === 0 ? (
-          <p className="p-4 pt-14 text-sm text-muted-foreground">Loading…</p>
-        ) : (
-          <DesignCanvas
-            handle={canvas}
-            groups={groups}
-            mode={mode}
-            selection={selection}
-            pins={pins}
-            onSelect={onSelect}
-            onMessage={onPage}
-            onKeyDown={onKeyDown}
-            onDrag={onDrag}
-            onDoubleClick={(s) => {
-              if (inspected[`${s.board}:${s.h}`]?.editable.text) canvas.current?.retype(s)
-            }}
-          />
-        )}
 
-        {wide && view && folded && (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            tooltip="Show the panel"
-            aria-label="Show the panel"
-            className="absolute top-2 right-2 z-10 bg-background shadow-sm"
-            onClick={() => fold(false)}
-          >
-            <PanelRightOpen aria-hidden />
-          </Button>
-        )}
+          {(focused || (view && view.knobs.length > 0) || (wide && view && folded)) && (
+            <div className="pointer-events-none absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-lg border bg-background p-0.5 shadow-sm [&>*]:pointer-events-auto">
+              {focused && (
+                <div role="radiogroup" aria-label="Size" className="flex rounded-md bg-muted p-0.5">
+                  {(
+                    [
+                      [false, 'Fit', 'The whole screen in view'],
+                      [true, 'Fill', 'As wide as the canvas, scroll to see the rest'],
+                    ] as const
+                  ).map(([filling, label, tip]) => (
+                    <Hint key={label} label={tip}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={fill === filling}
+                        onClick={() => setFill(filling)}
+                        className={cn(
+                          'h-7 rounded px-2 text-xs',
+                          fill === filling
+                            ? 'bg-background font-medium text-foreground shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    </Hint>
+                  ))}
+                </div>
+              )}
+              {view && view.knobs.length > 0 && (
+                <Button
+                  type="button"
+                  variant={panel === 'knobs' ? 'secondary' : 'ghost'}
+                  size={compact ? 'icon-sm' : 'sm'}
+                  tooltip="Knobs: try values for the design"
+                  aria-label={compact ? 'Knobs' : undefined}
+                  aria-pressed={panel === 'knobs'}
+                  onClick={() => {
+                    if (wide) {
+                      fold(false)
+                      setTab(panel === 'knobs' && !folded ? 'properties' : 'knobs')
+                    } else setTab(tab === 'knobs' ? null : 'knobs')
+                  }}
+                >
+                  <SlidersHorizontal aria-hidden />
+                  {!compact && 'Knobs'}
+                </Button>
+              )}
+              {wide && view && folded && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  tooltip="Show the panel"
+                  aria-label="Show the panel"
+                  onClick={() => fold(false)}
+                >
+                  <PanelRightOpen aria-hidden />
+                </Button>
+              )}
+            </div>
+          )}
+
+          {error ? (
+            <p className="p-4 pt-14 text-sm text-destructive-text">{error}</p>
+          ) : groups.length === 0 ? (
+            <p className="p-4 pt-14 text-sm text-muted-foreground">Loading…</p>
+          ) : (
+            <DesignCanvas
+              handle={canvas}
+              groups={groups}
+              mode={mode}
+              selection={selection}
+              pins={pins}
+              focus={focus}
+              fill={fill}
+              onOpenBoard={openBoard}
+              boardActions={(b) => (
+                <>
+                  <BoardAction
+                    label="Copy a link to this screen"
+                    onClick={() => void copyBoardLink(b)}
+                  >
+                    <Link2 aria-hidden />
+                  </BoardAction>
+                  <BoardAction label="Export as an image (.png)" onClick={() => void exportPng(b)}>
+                    <Download aria-hidden />
+                  </BoardAction>
+                  <BoardAction label="Open in a new tab" href={srcs[b.key] ?? b.src}>
+                    <ExternalLink aria-hidden />
+                  </BoardAction>
+                </>
+              )}
+              onSelect={onSelect}
+              onMessage={onPage}
+              onKeyDown={onKeyDown}
+              onDrag={onDrag}
+              onDoubleClick={(s) => {
+                if (inspected[`${s.board}:${s.h}`]?.editable.text) canvas.current?.retype(s)
+              }}
+            />
+          )}
+
+          <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-1.5">
+            {mode === 'comment' && view && (
+              <p
+                role="status"
+                className="max-w-full truncate rounded-full bg-foreground/85 px-3 py-1 text-xs text-background shadow-sm"
+              >
+                {direct
+                  ? `Click an element, then say in the composer what should change${ownEdits.length ? ` · ${ownEdits.length} added` : ''} · Esc to stop`
+                  : 'Click an element to comment on it · Esc to stop'}
+              </p>
+            )}
+            <div className="pointer-events-auto flex items-center gap-0.5 rounded-lg border bg-background p-0.5 shadow-sm">
+              <div role="radiogroup" aria-label="Mode" className="flex rounded-md bg-muted p-0.5">
+                {(
+                  [
+                    [
+                      'select',
+                      MousePointer2,
+                      'Select: pick elements to change, drag them to move them (V)',
+                    ],
+                    [
+                      'comment',
+                      MessageSquarePlus,
+                      direct
+                        ? `Comment: click elements and say what should change on each, then send them together${ownEdits.length ? ` · ${ownEdits.length} waiting in the composer` : ''} (C)`
+                        : `Comment: click elements to say what should change${ownEdits.length ? ` · ${ownEdits.length} waiting in the composer` : ''} (C)`,
+                    ],
+                    ['hand', Hand, 'Hand: drag to move around the canvas (H)'],
+                    ['play', Play, 'Play: use the pages'],
+                  ] as const
+                ).map(([m, Icon, title]) => (
+                  <Hint key={m} label={title}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === m}
+                      aria-label={
+                        m === 'comment' && ownEdits.length
+                          ? `comment, ${ownEdits.length} waiting`
+                          : m
+                      }
+                      disabled={m === 'comment' && !view}
+                      onClick={() => {
+                        if (m === 'comment') {
+                          setSelection([])
+                          if (mode === 'comment') {
+                            setMode('select')
+                            if (!wide && tab === 'ask') setTab(null)
+                            return
+                          }
+                          setMode('comment')
+                          // Away from the thread's composer, the Ask box takes the comment.
+                          if (!direct) setTab('ask')
+                          else if (!wide) setTab(null)
+                          return
+                        }
+                        setMode(m)
+                        if (m === 'play') setSelection([])
+                      }}
+                      className={cn(
+                        'relative flex size-7 items-center justify-center rounded',
+                        mode === m
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      <Icon aria-hidden className="size-3.5" />
+                      {m === 'comment' && ownEdits.length > 0 && (
+                        <span className="absolute -top-1 -right-1 rounded-full bg-primary px-1 text-[0.625rem] leading-3.5 font-semibold text-primary-foreground tabular-nums">
+                          {ownEdits.length}
+                        </span>
+                      )}
+                    </button>
+                  </Hint>
+                ))}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                tooltip="Undo (⌘Z)"
+                aria-label="Undo"
+                disabled={!edits.current.canUndo}
+                onClick={() => applyUndo(edits.current!.undo())}
+              >
+                <Undo2 aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                tooltip="Redo (⇧⌘Z)"
+                aria-label="Redo"
+                disabled={!edits.current.canRedo}
+                onClick={() => applyUndo(edits.current!.redo())}
+              >
+                <Redo2 aria-hidden />
+              </Button>
+              {edits.current.busy && (
+                <span className="px-1.5 text-xs text-muted-foreground">Saving…</span>
+              )}
+            </div>
+          </div>
+        </div>
+
         {wide && view && !folded && (
           <aside aria-label="Properties" className="flex w-[300px] shrink-0 flex-col border-l">
             <div role="tablist" className="flex items-center gap-1 border-b px-2 py-1.5">
@@ -1327,6 +1572,71 @@ function DesignFrame({
         </section>
       )}
     </div>
+  )
+}
+
+/** A board's action, beside its title on the canvas. */
+function BoardAction({
+  label,
+  onClick,
+  href,
+  children,
+}: {
+  label: string
+  onClick?: () => void
+  href?: string
+  children: ReactNode
+}) {
+  const className =
+    'flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground [&>svg]:size-3.5'
+  return (
+    <Hint label={label}>
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer noopener"
+          aria-label={label}
+          className={className}
+        >
+          {children}
+        </a>
+      ) : (
+        <button type="button" aria-label={label} className={className} onClick={onClick}>
+          {children}
+        </button>
+      )}
+    </Hint>
+  )
+}
+
+/** A design's boards in the screen list, a section under its name. */
+function BoardList({ title, boards }: { title?: string | undefined; boards: CanvasBoard[] }) {
+  let section: string | undefined
+  return (
+    <>
+      {title && (
+        <DropdownMenuLabel className="mt-1 truncate text-xs text-muted-foreground">
+          {title}
+        </DropdownMenuLabel>
+      )}
+      {boards.map((b) => {
+        const heading = b.section && b.section !== section ? b.section : undefined
+        section = b.section
+        return (
+          <Fragment key={b.key}>
+            {heading && (
+              <DropdownMenuLabel className="mt-1 truncate pl-8 text-xs font-medium text-muted-foreground">
+                {heading}
+              </DropdownMenuLabel>
+            )}
+            <DropdownMenuRadioItem value={b.key}>
+              <span className="truncate">{b.title ?? b.file}</span>
+            </DropdownMenuRadioItem>
+          </Fragment>
+        )
+      })}
+    </>
   )
 }
 
@@ -1472,6 +1782,7 @@ const numberOf = (value: string) => Number.parseFloat(value)
 
 function Knobs({
   knobs,
+  scope,
   values,
   onChange,
   changed,
@@ -1480,6 +1791,8 @@ function Knobs({
   onReset,
 }: {
   knobs: DesignKnob[]
+  /** Only the knobs of one board are shown: which, and how to see them all. */
+  scope?: { board: string; total: number; onShowAll: () => void }
   values: Record<string, string>
   onChange: (knob: DesignKnob, value: string) => void
   changed: number
@@ -1489,6 +1802,21 @@ function Knobs({
 }) {
   return (
     <div className="flex max-h-[40%] flex-col gap-3 overflow-y-auto border-b px-3 py-3 data-[wide]:max-h-none">
+      {scope && (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="min-w-0 truncate">For {scope.board}</span>
+          <button
+            type="button"
+            className="ml-auto shrink-0 font-medium text-primary hover:underline"
+            onClick={scope.onShowAll}
+          >
+            Show all {scope.total}
+          </button>
+        </p>
+      )}
+      {knobs.length === 0 && (
+        <p className="text-xs text-muted-foreground">No knobs for this board.</p>
+      )}
       {knobs.map((k) => {
         const value = values[k.var] ?? k.value
         const id = `knob-${k.var}`
@@ -1623,6 +1951,7 @@ export function DesignPanel({
   options,
   expand = false,
   hidden = false,
+  board,
 }: {
   folder: string
   version?: string
@@ -1640,6 +1969,8 @@ export function DesignPanel({
    * as they were, not loaded again when it shows.
    */
   hidden?: boolean
+  /** Opens on this board alone, by its file in the design ("signin.html"). */
+  board?: string
 }) {
   const [info, setInfo] = useState<DesignViewInfo>()
   const [expanded, setExpanded] = useState(expand)
@@ -1746,6 +2077,7 @@ export function DesignPanel({
         {...(all ? { options: choices.map((o) => o.path) } : {})}
         threadId={threadId}
         hidden={hidden}
+        {...(board && current === folder ? { board } : {})}
         expanded={expanded}
         onExpand={() => setExpanded(true)}
         onInfo={setInfo}
