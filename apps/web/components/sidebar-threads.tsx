@@ -1672,7 +1672,18 @@ export function SidebarWork({
           </SidebarGroupLabel>
           {!folded.pinned && (
             <SidebarGroupContent>
-              <SidebarMenu>{pinned.map((p) => pinnedRow(p, dragRow('pinned', p.id)))}</SidebarMenu>
+              <SidebarMenu>
+                {/* A file whose pin the API has not confirmed yet does not drag: its place, not
+                    saved yet, would be lost to the pin's own, at the end. */}
+                {pinned.map((p) =>
+                  pinnedRow(
+                    p,
+                    p.file && p.file.pinPosition === undefined
+                      ? undefined
+                      : dragRow('pinned', p.id),
+                  ),
+                )}
+              </SidebarMenu>
             </SidebarGroupContent>
           )}
         </SidebarGroup>
