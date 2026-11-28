@@ -65,6 +65,7 @@ import {
   VideoThumb,
 } from '@/components/library-cards'
 import { PUBLIC_LINK, ShareDialog } from '@/components/share-button'
+import { pinLocally } from '@/components/sidebar-pinned-files'
 import { ActorName, size } from '@/components/library-history'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -264,7 +265,13 @@ export function LibraryBrowser({
     .filter((f) => parentOf(f.path) === folder)
     .sort((a, b) => a.path.localeCompare(b.path))
   const cards = layout === 'cards'
+  // Pins as just clicked, until the API has answered: the card and the sidebar show them at once.
+  const [pinMarks, setPinMarks] = useState<Record<string, boolean>>({})
   const pinned = new Set(tree?.pinned)
+  for (const [id, on] of Object.entries(pinMarks)) {
+    if (on) pinned.add(id)
+    else pinned.delete(id)
+  }
   /** A design's or an app's page: what its pin, link and maker are. */
   const entryFileOf = (path: string) =>
     tree?.files.find((f) => f.path === `${path}/${isTool(path) ? TOOL_ENTRY : 'index.html'}`)
@@ -336,7 +343,7 @@ export function LibraryBrowser({
   const shownEntries = entries.slice(0, limit)
   const pinnedFiles =
     folder === home
-      ? (tree?.pinned ?? [])
+      ? [...pinned]
           .map((id) => tree?.files.find((f) => f.id === id))
           .filter((f): f is LibraryFile => !!f && (!home || f.path.startsWith(`${home}/`)))
       : []
@@ -622,8 +629,26 @@ export function LibraryBrowser({
   /** The dashboard's address of an entry, to paste anywhere a member reads. */
   const copyLink = (query: string) =>
     void navigator.clipboard.writeText(`${location.origin}/app/library?${query}`)
-  const togglePin = (id: string) =>
-    void act(() => api(`/library/${id}/pin`, { method: pinned.has(id) ? 'DELETE' : 'POST' }))
+  /** Pins or unpins it here and in the sidebar at once, then asks the API; undone if it refuses. */
+  const togglePin = (id: string) => {
+    const file = tree?.files.find((f) => f.id === id)
+    if (!file) return
+    const on = !pinned.has(id)
+    setPinMarks((marks) => ({ ...marks, [id]: on }))
+    pinLocally(file, on)
+    void (async () => {
+      setError(undefined)
+      try {
+        await api(`/library/${id}/pin`, { method: on ? 'POST' : 'DELETE' })
+        await reload()
+      } catch (e) {
+        pinLocally(file, !on)
+        setError((e as Error).message)
+      } finally {
+        setPinMarks(({ [id]: _, ...rest }) => rest)
+      }
+    })()
+  }
   /** A copy beside it, named "… copy". */
   const duplicate = (f: LibraryFile) =>
     void act(async () => {
