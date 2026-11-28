@@ -107,7 +107,8 @@ export function CreateTiles({
   /** Opens a new thread with this message. */
   onAsk: (message: string) => void
 }) {
-  const kinds = MAKE_KINDS.filter((k) => apps || k.kind !== 'app')
+  // No List tile for now: a blank list looks like a blank doc. Lists start from the + menu.
+  const kinds = MAKE_KINDS.filter((k) => k.kind !== 'list' && (apps || k.kind !== 'app'))
   return (
     <section aria-labelledby="make-something-new" className="flex flex-col gap-2.5">
       <h2 id="make-something-new" className="text-sm font-semibold">
