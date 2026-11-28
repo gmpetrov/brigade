@@ -145,7 +145,14 @@ const GRID_ASPECT = 1.6
  * out in rows (no board of the design has a place), its row, counted across sections; the
  * canvas sets each row's top from its boards' heights once their pages are measured.
  */
-export type PlacedBoard = DesignBoard & { width: number; x: number; y: number; row?: number }
+export type PlacedBoard = DesignBoard & {
+  width: number
+  x: number
+  y: number
+  row?: number
+  /** Its place in the design's list (sections may draw it elsewhere): who it is, to change it. */
+  index: number
+}
 
 /** The height a board is laid out with before its page is measured. */
 const guessHeight = (board: { width: number; height?: number | undefined }) =>
@@ -171,9 +178,10 @@ export function designBoards(manifest: DesignManifest | null): PlacedBoard[] {
           title: `${v[0]!.toUpperCase()}${v.slice(1)}`,
           width: VIEWPORT_SIZES[v].width,
         }))
-  const sized = listed.map((board) => ({
+  const sized = listed.map((board, index) => ({
     ...board,
     width: board.width ?? VIEWPORT_SIZES.desktop.width,
+    index,
   }))
 
   if (sized.some((b) => b.x !== undefined || b.y !== undefined)) {
@@ -392,7 +400,16 @@ export function addToHead(html: string, tags: string, options: { first?: boolean
  */
 export const SaveBoards = z.object({
   path: LibraryPath,
-  boards: z.array(DesignBoard).min(1).max(60),
+  /** Each board as written, its fields the canvas does not know included. */
+  boards: z.array(DesignBoard.loose()).min(1).max(60),
+  /**
+   * The `design.json` the list was made from (its sha256; null: there was none): refused, with
+   * nothing written, when it changed since.
+   */
+  base: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .nullable(),
   trash: z.array(DesignFile).max(60).optional(),
 })
 
@@ -483,6 +500,13 @@ export const DesignView = z.object({
     .nullable(),
   /** The teammate that saved it last, if one did. */
   teammate: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** Its `design.json`'s sha256, null without one: the base a change to its boards is made on. */
+  manifestSha: z.string().nullable().optional(),
+  /**
+   * Its boards as written in `design.json` (those that read as boards, in the manifest's order),
+   * with the fields the canvas does not know: what a change to the boards starts from.
+   */
+  boards: z.array(z.record(z.string(), z.unknown())).optional(),
   /** The project whose library folder holds it, if one does: a thread about it starts there. */
   projectId: z.string().nullable().optional(),
   expiresAt: z.string(),

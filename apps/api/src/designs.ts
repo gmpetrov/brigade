@@ -51,7 +51,7 @@ import { bridgeScript } from './design-bridge.js'
 import { annotate, applyEdits, EditError } from './design-source.js'
 import { actorNames, trashLibraryFile } from './library-history.js'
 import { fileKey } from './library-objects.js'
-import { readLibraryFile, saveLibraryFile } from './library.js'
+import { readLibraryFile, saveLibraryFile, StaleMemory } from './library.js'
 import { sharedRow, shareKind } from './library-shares.js'
 import { discardUpload, readyUpload, uploadBytesKey } from './uploads.js'
 
@@ -312,10 +312,11 @@ export async function openDesignView(
   const at = (name: string) => rows.find((r) => r.path === `${folder}/${name}`) ?? null
   const entry = at(DESIGN_ENTRY)
   if (!entry) throw new HTTPException(404, { message: `The design has no ${DESIGN_ENTRY} yet` })
-  const [manifest, knobs] = await Promise.all([
-    readJson(scope, at(DESIGN_MANIFEST), DesignManifest),
+  const [rawManifest, knobs] = await Promise.all([
+    readJson(scope, at(DESIGN_MANIFEST), { safeParse: (v: unknown) => ({ data: v }) }),
     readJson(scope, at(DESIGN_KNOBS), DesignKnobs),
   ])
+  const manifest = DesignManifest.safeParse(rawManifest ?? undefined).data ?? null
   // The latest save from a thread, and the latest by a teammate.
   const latest = [...rows].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
   const sessionId = latest.find((r) => r.updatedInSessionId)?.updatedInSessionId
@@ -361,18 +362,25 @@ export async function openDesignView(
       : null,
     teammate: teammate ? { id: teammate.id, name: teammate.name } : null,
     projectId: project?.id ?? null,
+    manifestSha: at(DESIGN_MANIFEST)?.sha256 ?? null,
+    boards: writtenBoards(rawManifest),
     expiresAt: expiresAt.toISOString(),
   }
 }
 
-/** Fields of a board the canvas sets; others written in `design.json` stay. */
-const BOARD_FIELDS = ['file', 'title', 'width', 'height', 'x', 'y', 'section'] as const
+/** A design's boards as written in its `design.json`: those that read as boards, in order. */
+const writtenBoards = (raw: unknown): Record<string, unknown>[] =>
+  raw && typeof raw === 'object' && Array.isArray((raw as { boards?: unknown }).boards)
+    ? ((raw as { boards: unknown[] }).boards.filter(
+        (w) => DesignBoard.safeParse(w).success,
+      ) as Record<string, unknown>[])
+    : []
 
 /**
  * The boards as a person arranged them on the canvas, into `design.json` as a new version of
- * it. Each keeps the fields the canvas does not know from the board it was (the same page, in
- * the same turn); its other fields are the ones given. Then pages no board shows any more,
- * asked for, go to the trash.
+ * it, each written as given (fields the canvas does not know came with it). Made on the version
+ * the canvas had (`base`): when someone saved it since, nothing is written (409). Then pages no
+ * board shows any more, asked for, go to the trash.
  */
 export async function saveBoards(
   db: ScopedDb,
@@ -391,7 +399,12 @@ export async function saveBoards(
     throw new HTTPException(409, {
       message: `${missing.file} is not in the design any more. Reload it and try again.`,
     })
+  const changed = () =>
+    new HTTPException(409, {
+      message: 'The design changed since it was shown. Its new version shows now: try again.',
+    })
   const row = rows.find((r) => r.path === `${folder}/${DESIGN_MANIFEST}`) ?? null
+  if ((row?.sha256 ?? null) !== input.base) throw changed()
   let raw: Record<string, unknown> = {}
   if (row) {
     try {
@@ -401,34 +414,33 @@ export async function saveBoards(
       // Unreadable: written anew, with what the canvas showed.
     }
   }
-  // The boards written before, by page, in turn: each new board takes the next of its page's.
-  const written = (Array.isArray(raw.boards) ? (raw.boards as unknown[]) : []).filter(
-    (w): w is Record<string, unknown> => DesignBoard.safeParse(w).success,
-  )
-  const taken = new Map<string, number>()
-  const boards = input.boards.map((b) => {
-    const turn = taken.get(b.file) ?? 0
-    taken.set(b.file, turn + 1)
-    const before = written.filter((w) => w.file === b.file)[turn] ?? {}
-    const next: Record<string, unknown> = { ...before }
-    for (const field of BOARD_FIELDS) delete next[field]
-    return {
-      ...Object.fromEntries(BOARD_FIELDS.flatMap((f) => (b[f] === undefined ? [] : [[f, b[f]]]))),
-      ...next,
-    }
-  })
-  await saveLibraryFile(db, scope, actor, {
-    path: `${folder}/${DESIGN_MANIFEST}`,
-    bytes: new TextEncoder().encode(`${JSON.stringify({ ...raw, boards }, null, 2)}\n`),
-    contentType: 'application/json',
-  })
-  const shown = new Set(input.boards.map((b) => b.file))
+  const boards = input.boards
+  let saved
+  try {
+    saved = await saveLibraryFile(
+      db,
+      scope,
+      actor,
+      {
+        path: `${folder}/${DESIGN_MANIFEST}`,
+        bytes: new TextEncoder().encode(`${JSON.stringify({ ...raw, boards }, null, 2)}\n`),
+        contentType: 'application/json',
+      },
+      {},
+      // Checked again as it commits: a save landing in between wins, this one is refused.
+      { expect: input.base ? { sha256: input.base } : { absent: true } },
+    )
+  } catch (error) {
+    if (error instanceof StaleMemory) throw changed()
+    throw error
+  }
+  const shown = new Set(boards.map((b) => b.file))
   for (const file of new Set(input.trash ?? [])) {
     if (shown.has(file) || file === DESIGN_ENTRY) continue
     const page = rows.find((r) => r.path === `${folder}/${file}`)
     if (page) await trashLibraryFile(db, scope, actor, page.id)
   }
-  return { boards }
+  return { boards, sha256: saved.sha256 }
 }
 
 /** A copy of a page, beside it (`signin-copy.html`, `signin-copy-2.html`): its new name. */

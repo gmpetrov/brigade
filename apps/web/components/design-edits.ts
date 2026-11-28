@@ -117,7 +117,15 @@ export class DesignEdits {
     if (!last) return null
     this.undone.push(last)
     if ('kind' in last) {
-      void last.undo()
+      // Refused (the design changed since): the step stays to undo.
+      void Promise.resolve()
+        .then(() => last.undo())
+        .catch(() => {
+          const at = this.undone.lastIndexOf(last)
+          if (at >= 0) this.undone.splice(at, 1)
+          this.done.push(last)
+          this.events.onChange()
+        })
       this.events.onChange()
       return null
     }
@@ -128,9 +136,18 @@ export class DesignEdits {
   redo(): DesignChange | null {
     const next = this.undone.pop()
     if (!next) return null
-    this.done.push({ ...next, at: 0 })
+    const entry = { ...next, at: 0 }
+    this.done.push(entry)
     if ('kind' in next) {
-      void next.redo()
+      // Refused: the step stays to redo.
+      void Promise.resolve()
+        .then(() => next.redo())
+        .catch(() => {
+          const at = this.done.lastIndexOf(entry)
+          if (at >= 0) this.done.splice(at, 1)
+          this.undone.push(next)
+          this.events.onChange()
+        })
       this.events.onChange()
       return null
     }

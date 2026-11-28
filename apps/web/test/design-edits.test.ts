@@ -66,16 +66,41 @@ test('a change to the design itself is a step of undo among the pages’ changes
   })
   // The last change first: the boards, then the page.
   assert.equal(edits.undo(), null)
+  await settle()
   assert.deepEqual(calls, ['boards back'])
   assert.deepEqual(edits.undo()?.ops, change.undo)
   assert.equal(edits.canUndo, false)
   // Redo in the order they were made.
   assert.deepEqual(edits.redo()?.ops, change.ops)
   assert.equal(edits.redo(), null)
+  await settle()
   assert.deepEqual(calls, ['boards back', 'boards again'])
   // A page saved by someone else keeps the design's steps.
   edits.seen('x.design', 'index.html', 'teammate')
   assert.equal(edits.canUndo, true)
   edits.flushAll()
   await settle()
+})
+
+test('a change to the design refused on undo or redo stays a step to try again', async () => {
+  fakeApi()
+  const edits = new DesignEdits({ onSaved() {}, onLost() {}, onChange() {} })
+  let refuse = true
+  const step = () => (refuse ? Promise.reject(new Error('changed')) : Promise.resolve())
+  edits.pushStep({ kind: 'design', undo: step, redo: step })
+  assert.equal(edits.undo(), null)
+  await settle()
+  // Refused: still there to undo, nothing to redo.
+  assert.equal(edits.canUndo, true)
+  assert.equal(edits.canRedo, false)
+  refuse = false
+  edits.undo()
+  await settle()
+  assert.equal(edits.canUndo, false)
+  assert.equal(edits.canRedo, true)
+  refuse = true
+  edits.redo()
+  await settle()
+  assert.equal(edits.canRedo, true)
+  assert.equal(edits.canUndo, false)
 })

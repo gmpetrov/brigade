@@ -149,6 +149,8 @@ type Starting = {
   projectId?: string
   /** What the message becomes as it is sent: the box shows a short line, this adds the rest. */
   compose?: (text: string) => string
+  /** Once its thread has started with the message: what it carried is sent. */
+  onSent?: () => void
 }
 
 /** Wide enough for the properties beside the canvas. */
@@ -245,6 +247,7 @@ function DesignFrame({
   controls,
   hidden = false,
   board: openOn,
+  boardAt,
 }: {
   /** The design's library folder ("acme/pricing.design"). */
   folder: string
@@ -275,6 +278,8 @@ function DesignFrame({
   hidden?: boolean
   /** Opens on this board alone, by its file ("signin.html"), once it loads. */
   board?: string
+  /** With `board`: its place in the design's list, when two boards show that page. */
+  boardAt?: number
 }) {
   const folders = useMemo(
     () => (options && options.length > 1 && options.includes(folder) ? options : [folder]),
@@ -425,8 +430,9 @@ function DesignFrame({
             known[f]?.assets !== undefined &&
             v.assets !== undefined &&
             known[f]!.assets !== v.assets
-          designBoards(v.manifest).forEach((b, i) => {
-            const key = `${f}#${i}`
+          // A board's key is its place in the design's list, whatever the order it is drawn in.
+          designBoards(v.manifest).forEach((b) => {
+            const key = `${f}#${b.index}`
             const sha = v.files[b.file]
             const keep =
               !force && !assetsChanged && before[key] && sha && shown.current.get(key) === sha
@@ -506,11 +512,11 @@ function DesignFrame({
           {
             key: f,
             title: v.manifest?.title || designName(f),
-            boards: designBoards(v.manifest).map((b, i) => ({
+            boards: designBoards(v.manifest).map((b) => ({
               ...b,
-              key: `${f}#${i}`,
+              key: `${f}#${b.index}`,
               folder: f,
-              src: srcs[`${f}#${i}`] ?? pageUrl(v, b.file),
+              src: srcs[`${f}#${b.index}`] ?? pageUrl(v, b.file),
             })),
           },
         ]
@@ -529,11 +535,14 @@ function DesignFrame({
   const opened = useRef(false)
   useEffect(() => {
     if (opened.current || !openOn) return
-    const b = groups.find((g) => g.key === folder)?.boards.find((x) => x.file === openOn)
+    const own = groups.find((g) => g.key === folder)?.boards ?? []
+    const b =
+      own.find((x) => x.file === openOn && x.index === boardAt) ??
+      own.find((x) => x.file === openOn)
     if (!b) return
     opened.current = true
     setFocus(b.key)
-  }, [groups, folder, openOn])
+  }, [groups, folder, openOn, boardAt])
 
   function openBoard(key: string | null) {
     setFocus(key)
@@ -819,7 +828,12 @@ function DesignFrame({
 
   /** A link that opens the design on this board alone, in the library. */
   async function copyBoardLink(board: CanvasBoard) {
-    const query = new URLSearchParams({ design: board.folder, board: board.file })
+    // The board by its place too: two boards may show one page (a design's viewports).
+    const query = new URLSearchParams({
+      design: board.folder,
+      board: board.file,
+      screen: String(board.index),
+    })
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/app/library?${query}`)
       setNotice({ text: `Copied a link to ${board.title ?? board.file}.` })
@@ -980,43 +994,102 @@ function DesignFrame({
   /** A board's place in the design's list: its key ends with it. */
   const indexOf = (key: string) => Number(key.slice(key.lastIndexOf('#') + 1))
 
-  /**
-   * The design's boards as `design.json` lists them: its own, else those the canvas shows for it
-   * (its viewports), without places, so they stay in rows.
-   */
-  function boardList(): DesignBoard[] {
+  /** A board as `design.json` has it: the fields the canvas knows, and those it does not. */
+  type Board = DesignBoard & Record<string, unknown>
+
+  /** The design's boards as the view gives them: its own, else those shown for its viewports. */
+  const viewBoards = (): Board[] => {
     const manifest = view?.manifest ?? null
+    if (manifest?.boards?.length && view?.boards?.length === manifest.boards.length)
+      return view.boards as Board[]
     if (manifest?.boards?.length) return manifest.boards
-    return designBoards(manifest).map(({ x: _x, y: _y, row: _row, ...b }) => b)
+    // Without boards of its own: those the canvas shows, without places, so they stay in rows.
+    return designBoards(manifest)
+      .sort((p, q) => p.index - q.index)
+      .map(({ x: _x, y: _y, row: _row, index: _index, ...b }) => b)
+  }
+  /**
+   * The boards and the version of `design.json` they are, as this canvas last knew them: the
+   * view's, or what its own last save wrote, until the view brings that version or a newer one.
+   */
+  const known = useRef<{ boards: Board[]; sha: string | null } | null>(null)
+  /** Changes to the boards, one after the other: each is made on the version the last one wrote. */
+  const boardQueue = useRef<Promise<unknown>>(Promise.resolve())
+  const boardSaves = useRef(0)
+  useEffect(() => {
+    // A view that comes while a save is on its way may be from before it: the save's answer says.
+    if (!view || boardSaves.current) return
+    known.current = { boards: viewBoards(), sha: view.manifestSha ?? null }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by the view
+  }, [view])
+  const boardList = (): Board[] => known.current?.boards ?? viewBoards()
+
+  function queueBoards<T>(work: () => Promise<T>): Promise<T> {
+    boardSaves.current++
+    const run = boardQueue.current
+      .catch(() => {})
+      .then(work)
+      .finally(() => boardSaves.current--)
+    boardQueue.current = run
+    return run
   }
 
-  const saveBoards = (boards: DesignBoard[], said: string, trash?: string[]) =>
-    api('/designs/boards', {
-      method: 'PUT',
-      body: { path: folder, boards, ...(trash?.length ? { trash } : {}) },
-    }).then(
-      () => setNotice({ text: `${said}.` }),
-      (e: Error) => {
-        setNotice({ text: e.message, error: true })
+  /**
+   * Saves the boards, in turn, on the version this canvas knows. With `at`, only if that is still
+   * the version (an undo or redo, made on what the step before it wrote). The version it wrote.
+   */
+  const saveBoards = (
+    boards: Board[],
+    said: string,
+    options: { trash?: string[]; at?: string | null } = {},
+  ) =>
+    queueBoards(async () => {
+      const base = known.current?.sha ?? view?.manifestSha ?? null
+      if (options.at !== undefined && options.at !== base) {
+        const error = new Error('The screens changed since: this can’t be undone any more.')
+        setNotice({ text: error.message, error: true })
+        throw error
+      }
+      try {
+        const saved = await api<{ sha256: string }>('/designs/boards', {
+          method: 'PUT',
+          body: {
+            path: folder,
+            boards,
+            base,
+            ...(options.trash?.length ? { trash: options.trash } : {}),
+          },
+        })
+        known.current = { boards, sha: saved.sha256 }
+        setNotice({ text: `${said}.` })
+        return saved.sha256
+      } catch (e) {
+        setNotice({ text: (e as Error).message, error: true })
         throw e
-      },
-    )
+      }
+    })
 
   /**
    * A change to the boards themselves (moved, renamed, resized, deleted), saved into
-   * `design.json`; undo puts back the list they had, as for a page's change.
+   * `design.json`; undo puts back the list they had, as for a page's change, and only on the
+   * version the change wrote (else it says so, and the step stays to undo).
    */
-  async function changeBoards(after: DesignBoard[], before: DesignBoard[], done: string) {
+  async function changeBoards(after: Board[], before: Board[], done: string) {
     setNotice(undefined)
+    let at: string
     try {
-      await saveBoards(after, done)
+      at = await saveBoards(after, done)
     } catch {
       return
     }
     edits.current!.pushStep({
       kind: 'design',
-      undo: () => saveBoards(before, `${done}: undone`).catch(() => {}),
-      redo: () => saveBoards(after, `${done}: redone`).catch(() => {}),
+      undo: async () => {
+        at = await saveBoards(before, `${done}: undone`, { at })
+      },
+      redo: async () => {
+        at = await saveBoards(after, `${done}: redone`, { at })
+      },
     })
   }
 
@@ -1031,54 +1104,79 @@ function DesignFrame({
     await changeBoards(after, before, gone.size === 1 ? 'Deleted' : `Deleted ${gone.size} screens`)
   }
 
+  /** Where a copy of a board with a place goes: to its right, past any board already there. */
+  function freePlace(boards: Board[], board: Board) {
+    const width = board.width ?? 1280
+    const height = board.height ?? screenHeight(width)
+    const meets = (x: number, y: number) =>
+      boards.some((o) => {
+        if (o.x === undefined || o.y === undefined) return false
+        const w = o.width ?? 1280
+        const h = o.height ?? screenHeight(w)
+        return x < o.x + w && o.x < x + width && y < o.y + h && o.y < y + height
+      })
+    let x = board.x! + width + 80
+    while (meets(x, board.y!)) x += width + 80
+    return { x, y: board.y! }
+  }
+
   /**
-   * Copies of boards, each beside its own (to its right when boards have places, else after it
-   * in its row), showing a copy of its page. Undo deletes the copies; redo makes them again.
+   * Copies of boards, each beside its own (to its right, in free room, when boards have places,
+   * else after it in its row), showing a copy of its page. Pages copied for a duplicate that is
+   * not saved go to the trash. Undo deletes the copies; redo makes them again.
    */
   async function duplicateBoards(keys: string[]) {
-    const before = boardList()
     const which = [...new Set(keys.filter((k) => k.startsWith(`${folder}#`)).map(indexOf))].sort(
       (a, b) => a - b,
     )
     if (!which.length) return
-    const make = async () => {
+    const said = which.length === 1 ? 'Duplicated' : `Duplicated ${which.length} screens`
+    let before = boardList()
+    const make = async (at?: string) => {
+      before = boardList()
       const after = [...before]
       const made: string[] = []
-      // From the last, so the places of the ones before do not move.
-      for (const i of [...which].reverse()) {
-        const board = before[i]!
-        const { file } = await api<{ file: string }>('/designs/pages/copy', {
-          body: { path: folder, file: board.file },
-        })
-        made.push(file)
-        const copy: DesignBoard = {
-          ...board,
-          file,
-          ...(board.title ? { title: `${board.title} copy` } : {}),
-          ...(board.x !== undefined && board.y !== undefined
-            ? { x: board.x + (board.width ?? 1280) + 80, y: board.y }
-            : {}),
+      try {
+        // From the last, so the places of the ones before do not move.
+        for (const i of [...which].reverse()) {
+          const board = before[i]
+          if (!board) continue
+          const { file } = await api<{ file: string }>('/designs/pages/copy', {
+            body: { path: folder, file: board.file },
+          })
+          made.push(file)
+          const copy: Board = {
+            ...board,
+            file,
+            ...(board.title ? { title: `${board.title} copy`.slice(0, 120) } : {}),
+            ...(board.x !== undefined && board.y !== undefined ? freePlace(after, board) : {}),
+          }
+          after.splice(i + 1, 0, copy)
         }
-        after.splice(i + 1, 0, copy)
+        const sha = await saveBoards(after, said, at === undefined ? {} : { at })
+        return { made, sha }
+      } catch (e) {
+        // Nothing of it stays: the pages copied so far go.
+        if (made.length) await saveBoards(boardList(), said, { trash: made }).catch(() => {})
+        throw e
       }
-      await saveBoards(
-        after,
-        which.length === 1 ? 'Duplicated' : `Duplicated ${which.length} screens`,
-      )
-      return made
     }
     setNotice(undefined)
-    let made: string[]
+    let done: { made: string[]; sha: string }
     try {
-      made = await make()
+      done = await make()
     } catch (e) {
       return setNotice({ text: (e as Error).message, error: true })
     }
+    let at = done.sha
     edits.current!.pushStep({
       kind: 'design',
-      undo: () => saveBoards(before, 'Duplicate undone', made).catch(() => {}),
+      undo: async () => {
+        at = await saveBoards(before, 'Duplicate undone', { trash: done.made, at })
+      },
       redo: async () => {
-        made = await make().catch(() => made)
+        done = await make(at)
+        at = done.sha
       },
     })
   }
@@ -1199,10 +1297,11 @@ function DesignFrame({
           : 'No teammate made this design. Pick one to send them to.',
         text: `${about}.`,
         compose: (written) => `${written.trim()}\n\n${text}`,
+        // The comments stay stacked until the thread has them: the box closed, they wait still.
+        onSent: done,
         ...(madeBy ? { teammateId: madeBy.id } : {}),
         ...(view?.projectId ? { projectId: view.projectId } : {}),
       })
-      done()
       return
     }
     setBusy('Sending…')
@@ -2400,6 +2499,7 @@ function Knobs({
 /** A thread to start from the viewer: a comment nobody can receive yet, or a hand-off. */
 function StartThreadDialog({ start, onClose }: { start: Starting; onClose: () => void }) {
   const { teammates } = useDashboard()
+  const router = useRouter()
   const draft = useThreadDraft()
   const [lastId, setLastId] = useLastTeammate()
   const [chosen, setChosen] = useState(start.teammateId)
@@ -2429,6 +2529,21 @@ function StartThreadDialog({ start, onClose }: { start: Starting; onClose: () =>
             rows={start.compose ? 2 : 6}
             {...(start.compose ? { compose: start.compose } : {})}
             {...(start.projectId ? { projectId: start.projectId } : {})}
+            {...(start.onSent
+              ? {
+                  // Once it has started, what it carried is sent, and the thread opens.
+                  onSending: (thread: Promise<{ id: string }>) => {
+                    onClose()
+                    thread.then(
+                      (t) => {
+                        start.onSent!()
+                        router.push(`/app/threads/${t.id}`)
+                      },
+                      () => {},
+                    )
+                  },
+                }
+              : {})}
             autoFocus
             openAtOnce
           />
@@ -2478,6 +2593,7 @@ export function DesignPanel({
   expand = false,
   hidden = false,
   board,
+  boardAt,
 }: {
   folder: string
   version?: string
@@ -2497,6 +2613,8 @@ export function DesignPanel({
   hidden?: boolean
   /** Opens on this board alone, by its file in the design ("signin.html"). */
   board?: string
+  /** With `board`: its place in the design's list (`screen` in a link). */
+  boardAt?: number
 }) {
   const [info, setInfo] = useState<DesignViewInfo>()
   const [expanded, setExpanded] = useState(expand)
@@ -2607,7 +2725,9 @@ export function DesignPanel({
           {...(all ? { options: choices.map((o) => o.path) } : {})}
           threadId={threadId}
           hidden={hidden}
-          {...(board && current === folder ? { board } : {})}
+          {...(board && current === folder
+            ? { board, ...(boardAt !== undefined ? { boardAt } : {}) }
+            : {})}
           expanded={expanded}
           onExpand={() => setExpanded(true)}
           onCollapse={() => setExpanded(false)}

@@ -348,6 +348,29 @@ function DesignCanvasInner({
     setSized({})
     setBoardSel([])
   }, [groups])
+  // A board whose width or height the design sets anew: what was measured of its page was for
+  // the old size, and is measured again.
+  const setSizes = useRef(new Map<string, string>())
+  useEffect(() => {
+    const stale: string[] = []
+    for (const g of groups)
+      for (const b of g.boards) {
+        const size = `${b.width}x${b.height ?? ''}`
+        const was = setSizes.current.get(b.key)
+        if (was !== undefined && was !== size) stale.push(b.key)
+        setSizes.current.set(b.key, size)
+      }
+    if (!stale.length) return
+    for (const key of stale) sizing.current.delete(key)
+    const drop = <T,>(all: Record<string, T>) => {
+      const next = { ...all }
+      for (const key of stale) delete next[key]
+      return next
+    }
+    setHeights(drop)
+    setWidths(drop)
+    setScrolling(drop)
+  }, [groups])
   const movable = !!onPlaceBoards && groups.length === 1
   /** The board whose title is being retyped. */
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -388,7 +411,7 @@ function DesignCanvasInner({
           let x = 0
           let tallest = 0
           for (const b of members) {
-            const frame = heights[b.key] ?? startHeight(b)
+            const frame = b.height ?? heights[b.key] ?? startHeight(b)
             const width = drawnWidth(b)
             boards.push({ ...b, x, y, width, group: group.key, frame })
             x += width + BOARD_GAP
@@ -404,7 +427,7 @@ function DesignCanvasInner({
         // A board drawn wider pushes the boards after it in its row along by as much.
         const extra = (b: CanvasBoard) => drawnWidth(b) - b.width
         for (const b of group.boards) {
-          const frame = heights[b.key] ?? startHeight(b)
+          const frame = b.height ?? heights[b.key] ?? startHeight(b)
           const shift = group.boards
             .filter((o) => o.y === b.y && o.x < b.x)
             .reduce((sum, o) => sum + extra(o), 0)
@@ -571,6 +594,12 @@ function DesignCanvasInner({
       const r = rects[selectedKey(s)]
       return board && r ? [{ ...r, x: board.x + r.x, y: board.y + r.y }] : []
     })
+    // No element selected: the boards selected, if any.
+    if (!items.length)
+      for (const key of boardSelRef.current) {
+        const b = boardOf(key)
+        if (b) items.push({ x: b.x, y: b.y, width: b.width, height: b.frame })
+      }
     return bounds(items)
   }, [selection, rects, boardOf, bounds])
   /** The selection in view, else everything. */

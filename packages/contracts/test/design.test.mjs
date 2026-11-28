@@ -73,6 +73,11 @@ test("puts a section's boards together, each section on rows of its own", () => 
       ],
     }),
   )
+  // Each keeps its place in the list, whatever the order it is drawn in.
+  assert.deepEqual(
+    placed.map((b) => b.index),
+    [0, 2, 1, 3, 4, 5],
+  )
   assert.deepEqual(
     placed.map((b) => [b.file, b.section, b.row, b.x]),
     [

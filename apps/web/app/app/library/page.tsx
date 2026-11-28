@@ -83,6 +83,7 @@ function LibraryView() {
   const focusDesign = params.get('design') ?? undefined
   // ?design=<folder>&board=<file> opens the design on that board alone.
   const focusBoard = params.get('board') ?? undefined
+  const focusScreen = params.get('screen') ? Number(params.get('screen')) : undefined
   // ?app=<folder> opens an app; ?app-id=<its
   // index.html id> the app wherever it is now (Open in Brigade, from an installed app's window).
   const appId = params.get('app-id')
@@ -277,6 +278,7 @@ function LibraryView() {
               focus={focus}
               focusDesign={focusDesign}
               focusBoard={focusBoard}
+              focusScreen={focusScreen}
               focusTool={focusTool}
               reload={tree.reload}
               upload={upload}
