@@ -195,8 +195,9 @@ function ThreadFilePanel({
   onClose: close,
 }: FilePanelProps) {
   const [file, setFile] = useState<ThreadFile>()
-  /** A file of a library design: the design shows instead. */
+  /** A file of a library design: the design shows instead, on that page's board when it is one. */
   const [design, setDesign] = useState<string>()
+  const [designBoard, setDesignBoard] = useState<string>()
   /** A file of a library tool: the tool shows instead, for people who have tools. */
   const [tool, setTool] = useState<string>()
   const { me } = useDashboard()
@@ -247,7 +248,11 @@ function ThreadFilePanel({
           onClose()
           return
         }
-        if (folder) return setDesign(folder)
+        if (folder) {
+          const file = f.path.slice(folder.length + 1)
+          setDesignBoard(file.endsWith('.html') ? file : undefined)
+          return setDesign(folder)
+        }
         setFile(f)
       },
       (e: Error) => live && setError(e.message),
@@ -258,7 +263,15 @@ function ThreadFilePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per file, not when callbacks change
   }, [threadId, path, teammateId])
 
-  if (design) return <DesignPanel folder={design} threadId={threadId} onClose={onClose} />
+  if (design)
+    return (
+      <DesignPanel
+        folder={design}
+        threadId={threadId}
+        onClose={onClose}
+        {...(designBoard ? { board: designBoard } : {})}
+      />
+    )
   if (tool) return <ToolPanel folder={tool} threadId={threadId} onClose={onClose} />
 
   const shown = file?.path ?? path

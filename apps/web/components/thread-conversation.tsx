@@ -1496,6 +1496,8 @@ export function ThreadConversation({
     <div className="pointer-events-none absolute top-0 right-0 z-20 flex flex-col items-end gap-2 px-2 pt-2.5">
       {offersPreview && previewButton}
       <DocumentsButton className="pointer-events-auto" />
+      {/* A design put away to its button (components/design-view.tsx) shows here. */}
+      <div data-design-corner className="pointer-events-auto empty:hidden" />
     </div>
   )
 

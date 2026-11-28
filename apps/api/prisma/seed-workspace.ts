@@ -18,6 +18,7 @@ import { audit, type Actor } from '../src/audit.js'
 import { prisma, scoped, type Prisma } from '../src/db.js'
 import { editMemory, saveLibraryFile, saveSummary, writeMemory } from '../src/library.js'
 import { SAMPLE_TOOL_MANIFEST, SAMPLE_TOOL_PAGE, SAMPLE_VISUALS } from './seed-tool.js'
+import { SAMPLE_DESIGN_FOLDER, sampleDesignFiles } from './seed-design.js'
 import { sealSecret } from '../src/vault.js'
 import { LONG_THREAD_TITLE, longThreadEvents } from './seed-long-thread.js'
 import { seedPlaybooks } from './seed-playbooks.js'
@@ -1142,6 +1143,33 @@ export async function seedWorkspace(
     { path: `${reviewTool}/index.html`, bytes: new TextEncoder().encode(SAMPLE_TOOL_PAGE) },
     fromNewsletter,
   )
+  // A design Riley made for the Website project in a thread of its own: twelve screens in
+  // sections, to try the canvas on. Comments sent from the canvas go to that thread.
+  const designThread = await thread({
+    title: 'Design the Acme web app screens',
+    teammateId: riley.id,
+    member: ada,
+    accountId: adaAccount.id,
+    status: 'idle',
+    startedAt: hours(2),
+    projectId: website.id,
+    events: turn(
+      riley.id,
+      adaAccount.id,
+      'Can you design the main screens of the web app: the public pages, sign in and sign up, the app and its phone screens?',
+      ada.id,
+      [],
+      `Here are the twelve screens, in four sections: @[${SAMPLE_DESIGN_FOLDER}](design:${SAMPLE_DESIGN_FOLDER}). Comment on any of them from the canvas and I will change them.`,
+    ),
+  })
+  for (const [name, text] of Object.entries(sampleDesignFiles()))
+    await saveLibraryFile(
+      db,
+      scope,
+      asRiley,
+      { path: `${SAMPLE_DESIGN_FOLDER}/${name}`, bytes: new TextEncoder().encode(text) },
+      { sessionId: designThread.id },
+    )
   // A restricted folder: only teammates with a grant reach it.
   const finance = await prisma.libraryFolder.create({
     data: {
