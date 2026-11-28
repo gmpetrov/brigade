@@ -60,6 +60,7 @@ import {
   X,
 } from 'lucide-react'
 import Link from 'next/link'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import {
   Fragment,
@@ -2439,6 +2440,33 @@ function StartThreadDialog({ start, onClose }: { start: Starting; onClose: () =>
   )
 }
 
+/**
+ * A design put away, as a minimized document: a round button in the thread's top right corner,
+ * under its Preview and documents (where the thread keeps a place for it), the design back on a
+ * tap; elsewhere at the window's top right.
+ */
+function MinimizedDesign({ title, onRestore }: { title: string; onRestore: () => void }) {
+  const [corner, setCorner] = useState<Element | null>(null)
+  useEffect(() => setCorner(document.querySelector('[data-design-corner]')), [])
+  const button = (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon"
+      className={cn(
+        'rounded-full bg-card/90 shadow-sm backdrop-blur',
+        !corner && 'fixed top-2.5 right-2 z-40',
+      )}
+      aria-label={`Open the design ${title}`}
+      tooltip={title}
+      onClick={onRestore}
+    >
+      <Palette aria-hidden />
+    </Button>
+  )
+  return corner ? createPortal(button, corner) : button
+}
+
 /** A design beside the page, or expanded over it. */
 export function DesignPanel({
   folder,
@@ -2659,18 +2687,7 @@ export function DesignPanel({
         )}
       </SidePanel>
       {minimized && !hidden && (
-        // As a minimized document: a round button at the right, the design back on a tap.
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="fixed top-16 right-3 z-40 rounded-full bg-card/90 shadow-sm backdrop-blur"
-          aria-label={`Open the design ${title}`}
-          tooltip={title}
-          onClick={() => setMinimized(false)}
-        >
-          <Palette aria-hidden />
-        </Button>
+        <MinimizedDesign title={title} onRestore={() => setMinimized(false)} />
       )}
     </>
   )
