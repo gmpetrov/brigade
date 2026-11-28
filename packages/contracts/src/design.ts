@@ -468,6 +468,8 @@ export const DesignView = z.object({
     .nullable(),
   /** The teammate that saved it last, if one did. */
   teammate: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** The project whose library folder holds it, if one does: a thread about it starts there. */
+  projectId: z.string().nullable().optional(),
   expiresAt: z.string(),
 })
 export type DesignView = z.infer<typeof DesignView>

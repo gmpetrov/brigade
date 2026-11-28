@@ -109,6 +109,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api, blobOfDataUrl, uploadFile } from '@/lib/api'
+import { useStartThread } from '@/lib/start-thread'
 import { movedTranslate } from '@/lib/design-move'
 import { stepOption } from '@/lib/design-options'
 import {
@@ -132,7 +133,15 @@ type Target = {
 }
 
 /** A new thread to start, with its first message written. */
-type Starting = { title: string; description: string; text: string; teammateId?: string }
+type Starting = {
+  title: string
+  description: string
+  text: string
+  teammateId?: string
+  projectId?: string
+  /** What the message becomes as it is sent: the box shows a short line, this adds the rest. */
+  compose?: (text: string) => string
+}
 
 /** Wide enough for the properties beside the canvas. */
 const WIDE = 900
@@ -967,6 +976,14 @@ function DesignFrame({
     })
   }
 
+  // The teammate who made the design, as the dashboard knows it: a thread with them starts at once.
+  const { teammates } = useDashboard()
+  const madeBy = teammates.find((t) => t.id === view?.teammate?.id)
+  const starter: {
+    start?: (text: string, projectId?: string) => Promise<{ id: string }>
+    why?: string
+  } = useStartThread(madeBy)
+
   /** The stacked comments, in one message: to the thread that made the design, else a new one. */
   async function sendStack() {
     const list = ownEdits.filter((e) => e.note.trim())
@@ -978,16 +995,37 @@ function DesignFrame({
         designEditsOf(stackKey).filter((e) => !list.includes(e)),
       )
     if (!commentThread) {
+      // A thread with the teammate who made it, in the design's project, at once.
+      if (starter.start) {
+        setBusy('Sending…')
+        try {
+          const thread = await starter.start(text, view?.projectId ?? undefined)
+          done()
+          setNotice({
+            text: `Sent to ${madeBy?.name ?? 'the teammate'} in a new thread.`,
+            href: `/app/threads/${thread.id}`,
+          })
+        } catch (e) {
+          setNotice({ text: (e as Error).message, error: true })
+        }
+        setBusy(undefined)
+        return
+      }
+      // Nobody to send it to yet, or no computer to run on: the new-thread box, with a short
+      // first line to write over; the comments follow it as they are sent.
+      const about = `${list.length === 1 ? 'A comment' : `${list.length} comments`} on ${view?.manifest?.title || designName(folder)}`
       onStart({
         title:
           list.length === 1
             ? 'Send the comment in a new thread'
             : `Send ${list.length} comments in a new thread`,
-        description: view?.thread
-          ? `Another member started the thread that made this design. Start one to ${view.teammate?.name ?? 'a teammate'}.`
-          : 'No thread made this design that you can write to. Start one.',
-        text,
-        ...(view?.teammate ? { teammateId: view.teammate.id } : {}),
+        description: madeBy
+          ? `${starter.why} Pick where it runs.`
+          : 'No teammate made this design. Pick one to send them to.',
+        text: `${about}.`,
+        compose: (written) => `${written.trim()}\n\n${text}`,
+        ...(madeBy ? { teammateId: madeBy.id } : {}),
+        ...(view?.projectId ? { projectId: view.projectId } : {}),
       })
       done()
       return
@@ -2296,7 +2334,9 @@ function StartThreadDialog({ start, onClose }: { start: Starting; onClose: () =>
               },
             }}
             draft={draft}
-            rows={6}
+            rows={start.compose ? 2 : 6}
+            {...(start.compose ? { compose: start.compose } : {})}
+            {...(start.projectId ? { projectId: start.projectId } : {})}
             autoFocus
             openAtOnce
           />
