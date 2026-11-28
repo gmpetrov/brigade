@@ -16,9 +16,9 @@ onlyBuiltDependencies:
   - workerd
 
 patchedDependencies:
-  '@ai-sdk/harness-claude-code@1.0.191': patches/@ai-sdk__harness-claude-code@1.0.191.patch
-  '@ai-sdk/harness-codex@1.0.189': patches/@ai-sdk__harness-codex@1.0.189.patch
-  '@ai-sdk/harness@1.0.187': patches/@ai-sdk__harness@1.0.187.patch
+  '@ai-sdk/harness-claude-code@1.0.200': patches/@ai-sdk__harness-claude-code@1.0.200.patch
+  '@ai-sdk/harness-codex@1.0.198': patches/@ai-sdk__harness-codex@1.0.198.patch
+  '@ai-sdk/harness@1.0.196': patches/@ai-sdk__harness@1.0.196.patch
   '@blocknote/react@0.56.0': patches/@blocknote__react@0.56.0.patch
   '@opennextjs/cloudflare@1.20.7': patches/@opennextjs__cloudflare@1.20.7.patch
   '@prisma/client@7.10.1': patches/@prisma__client@7.10.1.patch

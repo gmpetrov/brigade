@@ -278,7 +278,9 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
     same refusal said only "a tool for an inactive turn". Codex's sub-agents run inside its turn, which Codex ends
     itself: the bridge does not hold a Codex turn for background work, and the thread does not list it. Codex reports
     no background tasks, so the report gate never holds a Codex child. None of this was checked in a real Codex
-    session.
+    session. harness-codex 1.0.198 waits, before a turn ends, until the Codex thread has no background terminal left;
+    the Codex bridge patch takes that wait out: a dev server or watcher left running would hold the turn open for
+    good, with nothing coming, until the runner's stall check failed it (`codex-background.test.ts`).
 - **Codex's own memory is off** (`apps/runner/src/harness/codex-settings.ts`, in the config every Codex run starts
   with): off by default, but a member's own `config.toml` could turn it on, and Brigade's memory is its own.
 - **Cloud computer install.** The API creates the VM through `ComputerProvider` (no account secrets reach it), then

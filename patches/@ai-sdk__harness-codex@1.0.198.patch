@@ -1,5 +1,5 @@
 diff --git a/dist/bridge/index.mjs b/dist/bridge/index.mjs
-index e218f90bdc903b93209d6f4776969b219989f0a2..ca714396fc470964123b784032291cd55cad8aaf 100644
+index 0f84e3c647b5146f16e8dd80528f5b835821fc00..60c008669f3c1222f67a7d623aca27d9417ea369 100644
 --- a/dist/bridge/index.mjs
 +++ b/dist/bridge/index.mjs
 @@ -966,6 +966,7 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
@@ -50,7 +50,7 @@ index e218f90bdc903b93209d6f4776969b219989f0a2..ca714396fc470964123b784032291cd5
  		const normalized = normalizeItem({
  			item,
  			textByItem,
-@@ -1507,6 +1541,9 @@ function createCodexAppServerRuntime() {
+@@ -1508,6 +1542,9 @@ function createCodexAppServerRuntime() {
  				onRequest: (request) => {
  					const active = activeTurn;
  					const params = asRecord(request.params);
@@ -60,7 +60,7 @@ index e218f90bdc903b93209d6f4776969b219989f0a2..ca714396fc470964123b784032291cd5
  					if (client !== created || active == null || params?.threadId !== active.threadId || params?.turnId !== active.turnId || active.turnId == null) return Promise.reject(/* @__PURE__ */ new Error("Codex app-server requested a tool for an inactive turn."));
  					return handleAppServerRequest({
  						request,
-@@ -1609,8 +1646,49 @@ function createCodexAppServerRuntime() {
+@@ -1631,8 +1668,49 @@ function createCodexAppServerRuntime() {
  				}) }),
  				hook: trustedHook
  			});
@@ -111,7 +111,7 @@ index e218f90bdc903b93209d6f4776969b219989f0a2..ca714396fc470964123b784032291cd5
  				const threadResponse = await raceWithProcess({ operation: runningClient.request({
  					method: threadMethod,
  					params: threadId == null ? {
-@@ -1658,12 +1736,19 @@ function createCodexAppServerRuntime() {
+@@ -1680,12 +1758,19 @@ function createCodexAppServerRuntime() {
  			currentTurn.turnId = readNestedString({
  				value: await raceWithProcess({ operation: runningClient.request({
  					method: "turn/start",
@@ -137,7 +137,24 @@ index e218f90bdc903b93209d6f4776969b219989f0a2..ca714396fc470964123b784032291cd5
  				}) }),
  				path: ["turn", "id"],
  				method: "turn/start"
-@@ -1759,6 +1844,28 @@ function createTurnParams({ threadId, start, codexModel, disableEnvironments = f
+@@ -1693,12 +1778,11 @@ function createCodexAppServerRuntime() {
+ 			handler.setTurnId(currentTurn.turnId);
+ 			userMessageLoop();
+ 			const result = await raceWithProcess({ operation: handler.waitForCompletion() });
+-			if (result.status !== "completed") {
+-				keepClient = true;
+-				assertSuccessfulTurn(result);
+-			}
+-			await waitForBackgroundTerminals();
++			// Brigade: the turn ends when Codex ends it, as before 1.0.198, without waiting for its
++			// background terminals: a dev server or watcher left running would hold the turn open for
++			// good, with nothing coming, until the runner's stall check failed it (STALL_MS).
+ 			keepClient = true;
++			assertSuccessfulTurn(result);
+ 		} catch (error) {
+ 			if (turn.abortSignal.aborted && currentTurn.turnId != null) {
+ 				let timer;
+@@ -1785,6 +1869,28 @@ function createTurnParams({ threadId, start, codexModel, disableEnvironments = f
  		...start.responseFormat?.type === "json" && start.responseFormat.schema != null ? { outputSchema: start.responseFormat.schema } : {}
  	};
  }
@@ -166,7 +183,7 @@ index e218f90bdc903b93209d6f4776969b219989f0a2..ca714396fc470964123b784032291cd5
  function assertCodexThreadPermissions({ response, method }) {
  	const value = asRecord(response);
  	const sandbox = asRecord(value?.sandbox);
-@@ -1768,24 +1875,39 @@ function createDynamicTools(tools) {
+@@ -1794,24 +1900,39 @@ function createDynamicTools(tools) {
  	const validOriginalNames = new Set(tools.map((tool) => tool.name).filter(isValidDynamicToolName));
  	const usedAliases = /* @__PURE__ */ new Set();
  	const originalNameByAlias = /* @__PURE__ */ new Map();
@@ -355,10 +372,10 @@ index 631210060f6cedfa0846ba979ad48c3ac9a4ee33..f7ab79d9e96a456824c28441d85d1498
  
    ws@8.21.0: {}
 diff --git a/dist/index.js b/dist/index.js
-index 8e2b6871dea7481ab41d04ef2dd046131d56b265..7079e9449e41805ac4ac722d3a5e03eae4dc9498 100644
+index 539c7b99e6fa539903357ab806434fda083a41e8..f7dc744acd58712defc9da568eac20a6177cee2e 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -741,9 +741,14 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
+@@ -743,9 +743,14 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
  			instructions,
  			tools
  		});
@@ -375,7 +392,7 @@ index 8e2b6871dea7481ab41d04ef2dd046131d56b265..7079e9449e41805ac4ac722d3a5e03ea
  		return { restartThread };
  	};
  	const wireTurn = (turnOpts) => {
-@@ -1073,15 +1078,22 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
+@@ -1075,15 +1080,22 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
  		}
  	};
  }
