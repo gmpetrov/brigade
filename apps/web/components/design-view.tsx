@@ -53,12 +53,14 @@ import {
   Redo2,
   RotateCw,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   Square,
   Undo2,
   X,
 } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   Fragment,
   useCallback,
@@ -69,7 +71,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { useDashboard } from '@/components/dashboard'
+import { TeammateAvatar, useDashboard } from '@/components/dashboard'
 import {
   DesignCanvas,
   type CanvasBoard,
@@ -113,6 +115,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api, blobOfDataUrl, uploadFile } from '@/lib/api'
 import { useStartThread } from '@/lib/start-thread'
+import { rememberThreadSide } from '@/lib/thread-side'
 import { movedTranslate } from '@/lib/design-move'
 import { stepOption } from '@/lib/design-options'
 import {
@@ -1093,6 +1096,7 @@ function DesignFrame({
 
   // The teammate who made the design, as the dashboard knows it: a thread with them starts at once.
   const { teammates } = useDashboard()
+  const router = useRouter()
   const madeBy = teammates.find((t) => t.id === view?.teammate?.id)
   const starter: {
     start?: (text: string, projectId?: string) => Promise<{ id: string }>
@@ -1105,13 +1109,28 @@ function DesignFrame({
    * only once the design is expanded over it, to go back to it.
    */
   const askLabel = `Ask ${madeBy?.name ?? view?.teammate?.name ?? 'a teammate'}`
+  // The teammate's own face, as in the thread; a spark when nobody made it.
+  const askIcon = madeBy ? (
+    <TeammateAvatar teammate={madeBy} className="size-4 text-[0.5rem]" />
+  ) : (
+    <Sparkles aria-hidden />
+  )
   const askAction: { label: string; tip?: string; href?: string; onClick?: () => void } | null =
     threadId && commentThread === threadId
       ? expanded && onCollapse
         ? { label: askLabel, tip: 'Back to the thread, beside the design', onClick: onCollapse }
         : null
       : commentThread
-        ? { label: askLabel, href: `/app/threads/${commentThread}` }
+        ? {
+            label: askLabel,
+            tip: `Open “${view?.thread?.title ?? 'its thread'}”, with the design beside it`,
+            onClick: () => {
+              // On a wide screen the thread opens with this design beside it, as left here.
+              if (window.matchMedia('(min-width: 1280px)').matches)
+                rememberThreadSide(commentThread, { kind: 'file', path: folder })
+              router.push(`/app/threads/${commentThread}`)
+            },
+          }
         : {
             label: askLabel,
             tip: 'Start a thread about this design',
@@ -1936,7 +1955,7 @@ function DesignFrame({
                   {askAction.href ? (
                     <Button asChild variant="ghost" size="sm" className="h-7 rounded-full px-3">
                       <Link href={askAction.href}>
-                        <MessageSquare aria-hidden />
+                        {askIcon}
                         {askAction.label}
                       </Link>
                     </Button>
@@ -1949,7 +1968,7 @@ function DesignFrame({
                       tooltip={askAction.tip}
                       onClick={askAction.onClick}
                     >
-                      <MessageSquare aria-hidden />
+                      {askIcon}
                       {askAction.label}
                     </Button>
                   )}
