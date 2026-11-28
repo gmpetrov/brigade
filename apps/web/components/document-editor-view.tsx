@@ -12,7 +12,7 @@ import {
   editorSchema,
   type DocumentBlockEditor,
 } from '@/components/document-blocks'
-import type { DocumentEditorProps } from '@/components/document-editor'
+import type { DocumentEditorProps, DocumentHandle } from '@/components/document-editor'
 import { blockDropCursor, blockDropExtension } from '@/components/document-block-drop'
 import { blockSelectExtension } from '@/components/document-block-select'
 import { checkboxTapExtension } from '@/components/document-checkbox'
@@ -66,6 +66,7 @@ function LiveEditor({
   list,
   held,
   deleted,
+  onHandle,
 }: Omit<DocumentEditorProps, 'target'> & {
   connection: LiveConnection
   user: { name: string; color: string }
@@ -106,6 +107,7 @@ function LiveEditor({
     [provider],
   )
   self.current = editor
+  useEditorHandle(editor, onHandle)
 
   useEffect(() => {
     const onStatus = ({ status }: { status: string }) =>
@@ -262,6 +264,7 @@ function SavedDocument({
   onSaved,
   ask,
   target,
+  onHandle,
 }: DocumentEditorProps & { session: EditSession }) {
   const self = useRef<DocumentBlockEditor>(null)
   const editor = useCreateBlockNote({
@@ -367,6 +370,12 @@ function SavedDocument({
     setBusy(false)
   }
   saveNow.current = save
+  // Save in the panel's header (the document panel), when a panel holds it.
+  useEditorHandle(
+    editor,
+    onHandle,
+    !session.readOnly && !DEMO ? { dirty, busy, save: () => void save() } : undefined,
+  )
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
@@ -393,7 +402,7 @@ function SavedDocument({
         />
       </div>
       {error && <p className="text-sm text-destructive-text">{error}</p>}
-      {!session.readOnly && !DEMO && (
+      {!session.readOnly && !DEMO && !onHandle && (
         <div className="flex items-center justify-end gap-3">
           <span className="text-xs text-muted-foreground">
             {dirty ? 'Unsaved changes' : 'Saved'}
@@ -446,4 +455,55 @@ function demoHandle(editor: DocumentBlockEditor): DemoEditorHandle {
       return true
     },
   }
+}
+
+type Blocks = DocumentBlockEditor['document']
+
+/** The checklist's ticked lines and all of them, nested ones too; null without any. */
+function progressOf(blocks: Blocks) {
+  let done = 0
+  let total = 0
+  const walk = (list: Blocks) => {
+    for (const block of list) {
+      if (block.type === 'checkListItem') {
+        total++
+        if ((block.props as { checked?: boolean }).checked) done++
+      }
+      walk(block.children as Blocks)
+    }
+  }
+  walk(blocks)
+  return total ? { done, total } : null
+}
+
+/** Tells the panel around the editor what it can act on, again as the document changes. */
+function useEditorHandle(
+  editor: DocumentBlockEditor,
+  onHandle: DocumentEditorProps['onHandle'],
+  saving?: DocumentHandle['saving'],
+) {
+  const [progress, setProgress] = useState(() => progressOf(editor.document))
+  useEffect(() => {
+    setProgress(progressOf(editor.document))
+    return editor.onChange(() => {
+      const next = progressOf(editor.document)
+      setProgress((p) => (p?.done === next?.done && p?.total === next?.total ? p : next))
+    })
+  }, [editor])
+  const dirty = saving?.dirty
+  const busy = saving?.busy
+  const save = useRef(saving?.save)
+  save.current = saving?.save
+  useEffect(() => {
+    if (!onHandle) return
+    onHandle({
+      undo: () => editor.undo(),
+      redo: () => editor.redo(),
+      progress,
+      ...(dirty !== undefined && busy !== undefined
+        ? { saving: { dirty, busy, save: () => save.current?.() } }
+        : {}),
+    })
+  }, [editor, onHandle, progress, dirty, busy])
+  useEffect(() => (onHandle ? () => onHandle(null) : undefined), [onHandle])
 }

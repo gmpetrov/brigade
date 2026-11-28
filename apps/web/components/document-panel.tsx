@@ -14,16 +14,26 @@ import {
   ArrowUpRight,
   BookOpen,
   ChevronDown,
+  Copy,
   Download,
   FileText,
+  FolderInput,
   History,
   Library,
   Link2,
   List,
   Pin,
   PinOff,
+  Pause,
+  Pencil,
+  Play,
+  Redo2,
+  Scan,
   Trash2,
+  Undo2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react'
 import {
   createContext,
@@ -41,8 +51,10 @@ import { useDocumentDiscussion } from '@/components/document-discussion'
 import { useHandOff } from '@/components/list-items'
 import { DocumentEditor } from '@/components/document-editor'
 import { FilesBesideMenu } from '@/components/document-path'
+import type { DocumentHandle } from '@/components/document-editor'
 import {
   AskButton,
+  BarNote,
   FileHeader,
   FileTitleMenu,
   FLOATING_BAR_ROOM,
@@ -52,7 +64,8 @@ import {
 import { fileKind, kindStyle, type CardKind } from '@/components/library-cards'
 import { pinDone, pinLocally, usePinnedFiles } from '@/components/sidebar-pinned-files'
 import { fileIcon } from '@/components/file-icon'
-import { FilePreview } from '@/components/file-preview'
+import { FilePreview, togglePlay } from '@/components/file-preview'
+import { FileRenameDialog } from '@/components/file-rename'
 import { FileHistory } from '@/components/library-history'
 import { TextFile } from '@/components/library-text-file'
 import { PUBLIC_LINK, ShareButton, useShare } from '@/components/share-button'
@@ -68,7 +81,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { api, ApiError } from '@/lib/api'
+import { api, ApiError, uploadNewToLibrary } from '@/lib/api'
 import { changedSince, type Stamps } from '@/lib/document-changes'
 import { foldIntoButton, unfoldFromButton } from '@/lib/fold-animation'
 import {
@@ -97,6 +110,13 @@ export type OpenDocument = {
   contentType?: string
   editable?: boolean
 }
+
+/** "1:05": a video's time, in seconds. */
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+
+/** The zoom steps of an image or a PDF in the panel: 1 fits its width. */
+const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3]
 
 /** Whether it shows in the live editor (lib/file-view.ts), as far as the opener knew. */
 const inEditor = (document: OpenDocument) =>
@@ -430,6 +450,8 @@ export function DocumentPanel() {
     restore,
     setAsked,
     remove,
+    open,
+    replace,
   } = useDocumentPanel()
   const { me } = useDashboard()
   // Minimized, it stays mounted, hidden: an edit not saved yet is still there when it is back.
@@ -473,6 +495,37 @@ export function DocumentPanel() {
   // Checklist lines picked in it go to a teammate (docs/lists.md).
   const handOff = useHandOff(file, discussion?.teammate ?? null)
   const pins = usePinnedFiles()
+  const mac = useIsMac()
+  // What the editor in front offers the bar and the header: undo, redo, a list's progress, Save.
+  const [editing, setEditing] = useState<DocumentHandle | null>(null)
+  const [renaming, setRenaming] = useState<'rename' | 'move' | null>(null)
+  // An image's zoom (1: it fits), a PDF's zoom and the page in view; each file opens fitted.
+  const [zoom, setZoom] = useState(1)
+  const [pdfPage, setPdfPage] = useState<{ page: number; count: number }>()
+  const zoomedKey = JSON.stringify(current?.target ?? null)
+  useEffect(() => {
+    setZoom(1)
+    setPdfPage(undefined)
+  }, [zoomedKey])
+  const onPdfPage = useCallback((page: number, count: number) => setPdfPage({ page, count }), [])
+  // A video, played from the bar: where it is.
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null)
+  const [playing, setPlaying] = useState({ on: false, time: 0, duration: 0 })
+  useEffect(() => {
+    if (!videoEl) return
+    const update = () =>
+      setPlaying({
+        on: !videoEl.paused,
+        time: videoEl.currentTime,
+        duration: Number.isFinite(videoEl.duration) ? videoEl.duration : 0,
+      })
+    const events = ['play', 'pause', 'timeupdate', 'loadedmetadata', 'ended'] as const
+    for (const e of events) videoEl.addEventListener(e, update)
+    update()
+    return () => {
+      for (const e of events) videoEl.removeEventListener(e, update)
+    }
+  }, [videoEl])
   const ask = useMemo(
     () => (askName && onAsk ? { teammate: askName, onAsk, onHandOff: handOff.start } : undefined),
     [askName, onAsk, handOff.start],
@@ -488,6 +541,24 @@ export function DocumentPanel() {
       pinDone(file.id, true)
     } catch (e) {
       pinDone(file.id, false)
+      alert((e as Error).message)
+    }
+  }
+  /** A copy beside it, "notes copy.md", opened in a tab of its own; never over another file. */
+  async function duplicate(id: string, at: string) {
+    try {
+      const response = await fetch(contentUrl(id), { credentials: 'include' })
+      if (!response.ok) throw new Error('This file could not be read to copy it.')
+      const name = at.slice(at.lastIndexOf('/') + 1)
+      const dot = name.lastIndexOf('.')
+      const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+      const folderOf = parentOf(at)
+      const copyAt = (n: number) =>
+        [folderOf, `${stem} copy${n === 1 ? '' : ` ${n}`}${ext}`].filter(Boolean).join('/')
+      const blob = await response.blob()
+      const copy = new globalThis.File([blob], `${stem} copy${ext}`, { type: blob.type })
+      open(libraryDocument(await uploadNewToLibrary(copy, copyAt, new Set())))
+    } catch (e) {
       alert((e as Error).message)
     }
   }
@@ -525,6 +596,97 @@ export function DocumentPanel() {
   const name = path ? path.slice(path.lastIndexOf('/') + 1) : current.title
   const tabbed = tabs.length > 1
   const folder = path ? parentOf(path) : (current.subtitle ?? '')
+  const inEditorNow = !history && (target.kind !== 'library' || view === 'editor')
+  // The tools of what shows instead of the editor: an image's zoom, a PDF's pages.
+  const isImage = !history && view !== 'editor' && !!contentType?.startsWith('image/')
+  const isPdf = !history && view !== 'editor' && contentType === 'application/pdf'
+  const zoomTools = (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="rounded-full"
+        tooltip="Zoom out"
+        aria-label="Zoom out"
+        disabled={zoom <= ZOOMS[0]!}
+        onClick={() => setZoom((z) => ZOOMS.findLast((n) => n < z) ?? z)}
+      >
+        <ZoomOut aria-hidden />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="rounded-full"
+        tooltip="Fit"
+        aria-label="Fit"
+        aria-pressed={zoom === 1}
+        onClick={() => setZoom(1)}
+      >
+        <Scan aria-hidden />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="rounded-full"
+        tooltip="Zoom in"
+        aria-label="Zoom in"
+        disabled={zoom >= ZOOMS.at(-1)!}
+        onClick={() => setZoom((z) => ZOOMS.find((n) => n > z) ?? z)}
+      >
+        <ZoomIn aria-hidden />
+      </Button>
+    </>
+  )
+  const isVideo = !history && view !== 'editor' && !!contentType?.startsWith('video/')
+  const fileTools: ReactNode = isVideo ? (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="rounded-full"
+        tooltip={playing.on ? 'Pause' : 'Play'}
+        aria-label={playing.on ? 'Pause' : 'Play'}
+        disabled={!videoEl}
+        onClick={() => videoEl && void togglePlay(videoEl)}
+      >
+        {playing.on ? <Pause aria-hidden /> : <Play aria-hidden />}
+      </Button>
+      <input
+        type="range"
+        min={0}
+        max={playing.duration || 0}
+        step={0.1}
+        value={playing.time}
+        aria-label="Position"
+        disabled={!playing.duration}
+        onChange={(e) => {
+          if (videoEl) videoEl.currentTime = Number(e.target.value)
+        }}
+        className="mx-1 h-1 w-28 cursor-pointer accent-primary sm:w-44"
+      />
+      <BarNote>
+        {clock(playing.time)} / {clock(playing.duration)}
+      </BarNote>
+    </>
+  ) : isImage ? (
+    <>
+      {zoomTools}
+      <BarNote>{zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}</BarNote>
+    </>
+  ) : isPdf ? (
+    <>
+      {zoomTools}
+      {pdfPage && (
+        <BarNote>
+          {pdfPage.page} / {pdfPage.count}
+        </BarNote>
+      )}
+    </>
+  ) : null
   const kind: CardKind =
     target.kind !== 'library'
       ? 'memory'
@@ -575,6 +737,25 @@ export function DocumentPanel() {
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  {view !== 'missing' && (
+                    <>
+                      <DropdownMenuItem onSelect={() => setRenaming('rename')}>
+                        <Pencil aria-hidden />
+                        Rename
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setRenaming('move')}>
+                        <FolderInput aria-hidden />
+                        Move to…
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => void duplicate(target.id, path ?? current.title)}
+                      >
+                        <Copy aria-hidden />
+                        Duplicate
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
                   <DropdownMenuItem
                     onSelect={() =>
                       void navigator.clipboard.writeText(
@@ -621,6 +802,23 @@ export function DocumentPanel() {
               )}
             </FileTitleMenu>
             <span className="flex-1" />
+            {inEditorNow && editing?.saving && (
+              <>
+                <span className="px-1.5 text-xs whitespace-nowrap text-muted-foreground">
+                  {editing.saving.dirty ? 'Unsaved changes' : 'Saved'}
+                </span>
+                {editing.saving.dirty && (
+                  <Button
+                    size="sm"
+                    className="rounded-full"
+                    disabled={editing.saving.busy}
+                    onClick={editing.saving.save}
+                  >
+                    Save
+                  </Button>
+                )}
+              </>
+            )}
             {target.kind === 'library' && (
               <ShareButton key={target.id} name={name} link={link} label />
             )}
@@ -659,6 +857,7 @@ export function DocumentPanel() {
                 label={current.title}
                 className="min-h-full"
                 ask={ask}
+                onHandle={setEditing}
               />
             </div>
           ) : (
@@ -690,29 +889,80 @@ export function DocumentPanel() {
                   name={name}
                   contentType={contentType ?? ''}
                   download={contentUrl(target.id, true)}
+                  {...(zoom !== 1 ? { zoom } : {})}
+                  pdf={{ scale: zoom, onPage: onPdfPage }}
+                  video={setVideoEl}
                 />
               )}
             </div>
           )}
-          {!history && discussion?.teammate && onAsk && (
+          {!history && (
             <FloatingBar
               ask={
-                <AskButton
-                  label={`Ask ${discussion.teammate.name}`}
-                  icon={
-                    <TeammateAvatar
-                      teammate={discussion.teammate}
-                      className="size-4 text-[0.5rem]"
-                    />
-                  }
-                  tooltip={`Talk about this file with ${discussion.teammate.name}`}
-                  onClick={() => void onAsk()}
-                />
+                discussion?.teammate &&
+                onAsk && (
+                  <AskButton
+                    label={`Ask ${discussion.teammate.name}`}
+                    icon={
+                      <TeammateAvatar
+                        teammate={discussion.teammate}
+                        className="size-4 text-[0.5rem]"
+                      />
+                    }
+                    tooltip={`Talk about this file with ${discussion.teammate.name}`}
+                    onClick={() => void onAsk()}
+                  />
+                )
               }
-            />
+            >
+              {inEditorNow && editing && (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="rounded-full"
+                    tooltip={`Undo (${mac ? '⌘' : 'Ctrl+'}Z)`}
+                    aria-label="Undo"
+                    onClick={editing.undo}
+                  >
+                    <Undo2 aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="rounded-full"
+                    tooltip={`Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`}
+                    aria-label="Redo"
+                    onClick={editing.redo}
+                  >
+                    <Redo2 aria-hidden />
+                  </Button>
+                  {editing.progress && (
+                    <BarNote>
+                      {editing.progress.done} of {editing.progress.total} done
+                    </BarNote>
+                  )}
+                </>
+              )}
+              {fileTools}
+            </FloatingBar>
           )}
         </div>
         {handOff.dialog}
+        {renaming && target.kind === 'library' && (
+          <FileRenameDialog
+            file={{ id: target.id, path: path ?? current.title }}
+            mode={renaming}
+            onClose={() => setRenaming(null)}
+            onDone={(moved) => {
+              setRenaming(null)
+              replace(libraryDocument(moved))
+              looked.reload()
+            }}
+          />
+        )}
       </SidePanel>
     </>
   )

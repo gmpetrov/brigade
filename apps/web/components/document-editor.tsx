@@ -14,6 +14,21 @@ export type DocumentEditorProps = {
   onSaved?: () => void
   /** Ask, first in the toolbar over selected text: talk about it with this teammate. */
   ask?: DocumentAsk
+  /**
+   * What the panel around it acts on (its floating bar and header): undo, redo, how far a
+   * checklist is, and a saved document's state. Null once it goes. Given, the editor shows no
+   * Save row of its own: the panel's header has it.
+   */
+  onHandle?: (handle: DocumentHandle | null) => void
+}
+
+export type DocumentHandle = {
+  undo: () => void
+  redo: () => void
+  /** Its checklist's ticked lines and all of them, when it has any. */
+  progress: { done: number; total: number } | null
+  /** A document saved with Save (no collab server): whether it has changes, and Save. */
+  saving?: { dirty: boolean; busy: boolean; save: () => void }
 }
 
 export type DocumentAsk = {
