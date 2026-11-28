@@ -109,6 +109,8 @@ export type CanvasHandle = {
   post: (board: string, message: Record<string, unknown>) => void
   /** Send a message to every board showing this page. */
   postToFile: (folder: string, file: string, message: Record<string, unknown>) => void
+  /** Bring an element of a board to the middle of the view, at the zoom it has. */
+  reveal: (board: string, rect: Rect) => void
   /** Load a page again, on every board showing it (all of a design without `file`). */
   reload: (folder: string, file?: string) => void
   capture: (
@@ -189,6 +191,8 @@ function DesignCanvasInner({
   mode,
   selection,
   pins,
+  onPin,
+  above,
   onSelect,
   onMessage,
   onKeyDown,
@@ -209,7 +213,20 @@ function DesignCanvasInner({
   mode: CanvasMode
   selection: Selected[]
   /** Comments waiting in the thread's composer: a numbered pin on each element. */
-  pins?: { key: string; board: string; rect: Rect; n: number }[]
+  pins?: { key: string; board: string; rect: Rect; n: number; open?: boolean }[]
+  /** A pin clicked: its comment opens. */
+  onPin?: (key: string) => void
+  /**
+   * What sits over the boards and takes the pointer (a comment's bubble): drawn with `place`,
+   * which gives where a board's element is on screen (null when out of sight), in the canvas.
+   */
+  above?: (
+    place: (
+      board: string,
+      rect: Rect,
+    ) => { left: number; top: number; width: number; height: number } | null,
+    size: { width: number; height: number },
+  ) => ReactNode
   onSelect: (selection: Selected[]) => void
   onMessage: (board: CanvasBoard, message: PageMessage) => void
   /** Keys the canvas does not take itself (Escape, undo). */
@@ -911,6 +928,17 @@ function DesignCanvasInner({
         for (const b of layoutRef.current.boards)
           if (b.folder === folder && b.file === file) post(b.key, message)
       },
+      reveal: (board, rect) => {
+        const b = layoutRef.current.boards.find((x) => x.key === board)
+        if (!b) return
+        fitted.current = true
+        const v = viewRef.current
+        setView({
+          ...v,
+          x: size.width / 2 - (b.x + rect.x + rect.width / 2) * v.zoom,
+          y: size.height / 2 - (b.y + rect.y + rect.height / 2) * v.zoom,
+        })
+      },
       reload: (folder, file) => {
         const keys = layoutRef.current.boards
           .filter((b) => b.folder === folder && (!file || b.file === file))
@@ -940,7 +968,7 @@ function DesignCanvasInner({
         if (keys.length) setChanges({ added, changed, at: Date.now() })
       },
     }),
-    [post, fitAll, zoomToSelection, captureBoard, pinnedWhile],
+    [post, fitAll, zoomToSelection, captureBoard, pinnedWhile, size],
   )
 
   // -- Pointer over a board in Select -----------------------------------------
@@ -1239,7 +1267,8 @@ function DesignCanvasInner({
     if (last?.board === key) onDoubleClickRef.current?.(last)
   }, [])
   const outline = (board: string, r: Rect | null | undefined) => {
-    const b = layout.boards.find((x) => x.key === board)
+    // Only boards in sight: one opened alone puts the others away.
+    const b = shownBoards.find((x) => x.key === board)
     if (!b || !r) return null
     const s = screen(b.x + r.x, b.y + r.y)
     // Within its board: a page scrolled away from it shows nothing.
@@ -1348,9 +1377,6 @@ function DesignCanvasInner({
             kind="selected"
           />
         ))}
-        {pins?.map((p) => (
-          <Pin key={p.key} box={outline(p.board, p.rect)} n={p.n} />
-        ))}
       </div>
 
       {/* Each board's title, as wide as the board on screen: titles never run into each other. */}
@@ -1394,6 +1420,21 @@ function DesignCanvasInner({
 
       {/* While panning, nothing below takes the pointer. */}
       {panning && <div className="absolute inset-0 cursor-grabbing" />}
+
+      {/* Comments: their pins, and the bubble of the one open. They take the pointer. */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {!panning &&
+          pins?.map((p) => (
+            <Pin
+              key={p.key}
+              box={outline(p.board, p.rect)}
+              n={p.n}
+              open={p.open}
+              onOpen={onPin ? () => onPin(p.key) : undefined}
+            />
+          ))}
+        {above?.(outline, size)}
+      </div>
 
       {changes && (
         <ChangesNote
@@ -1641,18 +1682,31 @@ function Outline({
 function Pin({
   box,
   n,
+  open = false,
+  onOpen,
 }: {
   box: { left: number; top: number; width: number; height: number } | null
   n: number
+  open?: boolean | undefined
+  onOpen?: (() => void) | undefined
 }) {
   if (!box) return null
+  // A bubble whose tail points at the element's top-left corner.
   return (
-    <div
-      className="absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-[0.6875rem] font-semibold text-primary-foreground tabular-nums shadow-sm ring-2 ring-background"
+    <button
+      type="button"
+      aria-label={`Comment ${n}`}
+      tabIndex={onOpen ? 0 : -1}
+      onClick={onOpen}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={cn(
+        'pointer-events-auto absolute flex size-6 -translate-y-full items-center justify-center rounded-full rounded-bl-[3px] bg-primary text-[0.6875rem] font-semibold text-primary-foreground tabular-nums shadow-md ring-2 ring-background transition-transform hover:scale-110',
+        open && 'scale-110 ring-primary/40',
+      )}
       style={{ left: box.left, top: box.top }}
     >
       {n}
-    </div>
+    </button>
   )
 }
 
