@@ -79,7 +79,7 @@ export default function LibraryPage() {
   )
 }
 
-/** The files; the memory and the design systems, which open from their cards; the trash. */
+/** The files; the memory, which opens from its card; the design systems' settings; the trash. */
 type Mode = 'files' | 'memory' | 'design-systems' | 'trash'
 
 const LAYOUT_KEY = 'brigade.library.layout'
@@ -121,7 +121,6 @@ function LibraryView() {
   const tree = useApi<LibraryTree>('/library/tree', ['library.updated'])
   const memory = useApi<MemoryOverview>('/library/memory', ['library.updated'])
   const teammates = useApi<Teammate[]>('/teammates', ['teammates.updated'])
-  const systems = useApi<{ id: string; name: string }[]>('/design-systems')
   const me = useApi<Me>('/me')
   const [mode, setMode] = useState<Mode>('files')
   const [query, setQuery] = useState('')
@@ -273,18 +272,6 @@ function LibraryView() {
           }
           thumb={<MemoryThumb text={workspaceMemory?.text} />}
           onOpen={() => open('memory')}
-        />
-        <LibraryCard
-          kind="design"
-          label={false}
-          title="Design systems"
-          meta={
-            systems.data
-              ? `${systems.data.length} design system${systems.data.length === 1 ? '' : 's'}`
-              : 'Design systems'
-          }
-          thumb={<SystemsThumb names={systems.data?.map((s) => s.name) ?? []} />}
-          onOpen={() => open('design-systems')}
         />
       </>
     )
@@ -530,6 +517,10 @@ function LibraryView() {
                   )}
                 </>
               )}
+              <DropdownMenuItem onSelect={() => open('design-systems')}>
+                <Palette aria-hidden />
+                Design system…
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => files.current?.click()}>
                 <Upload aria-hidden />
@@ -618,6 +609,7 @@ function LibraryView() {
               filter={filter}
               extraCards={extraCards}
               onAsk={(m) => ask(m, 'Ask a teammate about it')}
+              onDesignSystems={() => open('design-systems')}
             />
           </div>
         </div>
@@ -664,32 +656,6 @@ function MemoryThumb({ text }: { text: string | undefined }) {
               </span>
             ),
           )}
-    </span>
-  )
-}
-
-/** Up to three design systems, each a column with its name and a type sample. */
-function SystemsThumb({ names }: { names: string[] }) {
-  const shown = names.length ? names.slice(0, 3) : ['', '', '']
-  return (
-    <span className="absolute inset-x-3.5 top-3.5 -bottom-px grid grid-cols-3 gap-2">
-      {shown.map((name, i) => (
-        <span key={i} className="flex flex-col gap-2 rounded-t-lg border border-b-0 bg-card p-2">
-          <span className="truncate text-[0.625rem] font-bold">{name}</span>
-          <span className="grid grid-cols-2 gap-1">
-            {['var(--chart-2)', 'var(--chart-1)', 'var(--chart-3)', 'var(--foreground)'].map(
-              (c, j) => (
-                <span
-                  key={j}
-                  className="h-3 rounded-sm"
-                  style={{ background: c, opacity: 1 - i * 0.2 }}
-                />
-              ),
-            )}
-          </span>
-          <span className="text-xl leading-none font-extrabold tracking-tighter">Aa</span>
-        </span>
-      ))}
     </span>
   )
 }

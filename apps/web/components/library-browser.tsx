@@ -5,6 +5,7 @@
 // the page. Admins decide which teammates reach a folder.
 import {
   DESIGN_OPTIONS_SUFFIX,
+  DESIGN_SYSTEM_PREVIEW,
   DESIGN_THUMBNAIL,
   designFolderOf,
   designName,
@@ -13,6 +14,7 @@ import {
   TOOL_ENTRY,
   toolFolderOf,
   toolName,
+  type DesignSystem,
   type FolderAccess,
   type FolderRule,
   type LibraryAccess,
@@ -37,6 +39,7 @@ import {
   Pencil,
   Pin,
   PinOff,
+  Settings2,
   ShieldCheck,
   Trash2,
   Upload,
@@ -99,6 +102,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Hint, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   api,
+  useApi,
   type LibraryFile,
   type LibraryFolder,
   type LibraryTree,
@@ -198,6 +202,7 @@ export function LibraryBrowser({
   filter,
   extraCards,
   onAsk,
+  onDesignSystems,
 }: {
   tree: LibraryTree | undefined
   /** The folder shown; '' for the top. */
@@ -223,12 +228,18 @@ export function LibraryBrowser({
   layout?: LibraryLayout
   /** What the page narrows the entries to (who made them, their kind, pinned only). */
   filter?: LibraryFilter
-  /** Cards shown first at the top of the library, such as Memory and Design systems. */
+  /** Cards shown first at the top of the library, such as Memory. */
   extraCards?: ReactNode
   /** Opens a new thread with this message, e.g. to ask a teammate about a file. */
   onAsk?: (message: string) => void
+  /** Opens the design systems' settings: where each applies, the default. */
+  onDesignSystems?: () => void
 }) {
   const documents = useDocumentPanel()
+  // A design system shows as a design: its preview, under its own name.
+  const designSystems = useApi<DesignSystem[]>('/design-systems')
+  const systemOf = (designFolder: string) =>
+    designSystems.data?.find((s) => `${s.path}/${DESIGN_SYSTEM_PREVIEW}` === designFolder)
   /** The design open beside the page: its folder. */
   const [design, setDesign] = useState<string>()
   const { me } = useDashboard()
@@ -515,7 +526,7 @@ export function LibraryBrowser({
               {toolRow
                 ? toolName(f.path)
                 : isDesign
-                  ? designName(f.path)
+                  ? (systemOf(f.path)?.name ?? designName(f.path))
                   : isSet
                     ? nameOf(f.path).slice(0, -DESIGN_OPTIONS_SUFFIX.length)
                     : nameOf(f.path)}
@@ -671,7 +682,11 @@ export function LibraryBrowser({
     const set = isDesign || toolRow ? [] : optionsIn(tree.files, f.path)
     const isSet = set.length > 0
     const entry = toolRow || isDesign ? entryFileOf(f.path) : undefined
-    const label = toolRow ? toolName(f.path) : isDesign ? designName(f.path) : nameOf(f.path)
+    const label = toolRow
+      ? toolName(f.path)
+      : isDesign
+        ? (systemOf(f.path)?.name ?? designName(f.path))
+        : nameOf(f.path)
     return (
       <>
         {toolRow && (
@@ -683,7 +698,17 @@ export function LibraryBrowser({
         {(isDesign || isSet) && (
           <DropdownMenuItem onSelect={() => openDesign(isSet ? set[0]! : f.path)}>
             <Palette aria-hidden />
-            {isSet ? 'View options' : 'View design'}
+            {isSet
+              ? 'View options'
+              : isDesign && systemOf(f.path)
+                ? 'View design system'
+                : 'View design'}
+          </DropdownMenuItem>
+        )}
+        {isDesign && systemOf(f.path) && onDesignSystems && (
+          <DropdownMenuItem onSelect={onDesignSystems}>
+            <Settings2 aria-hidden />
+            Design system settings
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => setFolder(f.path)}>
@@ -859,6 +884,7 @@ export function LibraryBrowser({
     const entry = toolCard || isDesign ? entryFileOf(f.path) : undefined
     const latest = latestFile(f.path)
     const at = latest?.updatedAt ?? ''
+    const system = isDesign ? systemOf(f.path) : undefined
     const opens = () =>
       toolCard
         ? openTool(f.path)
@@ -895,8 +921,11 @@ export function LibraryBrowser({
         <LibraryCard
           {...common}
           kind="design"
+          {...(system && { label: 'Design system' })}
           title={
-            isSet ? nameOf(f.path).slice(0, -DESIGN_OPTIONS_SUFFIX.length) : designName(f.path)
+            isSet
+              ? nameOf(f.path).slice(0, -DESIGN_OPTIONS_SUFFIX.length)
+              : (system?.name ?? designName(f.path))
           }
           meta={
             isSet ? (
