@@ -1154,12 +1154,8 @@ function DesignFrame({
       <div className="relative flex min-h-0 flex-1">
         <div className="relative flex min-h-0 min-w-0 flex-1">
           {allBoards.length > 1 && (
-            <div className="pointer-events-none absolute top-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-0.5 rounded-lg border bg-background p-0.5 shadow-sm [&>*]:pointer-events-auto">
-              <div
-                role="radiogroup"
-                aria-label="Show"
-                className="flex shrink-0 rounded-md bg-muted p-0.5"
-              >
+            <div className="pointer-events-none absolute top-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
+              <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-0.5">
                 {(
                   [
                     [false, LayoutGrid, 'All the screens'],
@@ -1178,9 +1174,9 @@ function DesignFrame({
                         )
                       }
                       className={cn(
-                        'flex size-7 items-center justify-center rounded',
+                        'flex size-7 items-center justify-center rounded-full',
                         !!focus === one
-                          ? 'bg-background text-foreground shadow-sm'
+                          ? 'bg-accent text-foreground'
                           : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
@@ -1257,9 +1253,9 @@ function DesignFrame({
           )}
 
           {(focused || (view && view.knobs.length > 0) || (wide && view && folded)) && (
-            <div className="pointer-events-none absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-lg border bg-background p-0.5 shadow-sm [&>*]:pointer-events-auto">
+            <div className="pointer-events-none absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
               {focused && (
-                <div role="radiogroup" aria-label="Size" className="flex rounded-md bg-muted p-0.5">
+                <div role="radiogroup" aria-label="Size" className="flex gap-0.5">
                   {(
                     [
                       [false, 'Fit', 'The whole screen in view'],
@@ -1273,9 +1269,9 @@ function DesignFrame({
                         aria-checked={fill === filling}
                         onClick={() => setFill(filling)}
                         className={cn(
-                          'h-7 rounded px-2 text-xs',
+                          'h-7 rounded-full px-2.5 text-xs',
                           fill === filling
-                            ? 'bg-background font-medium text-foreground shadow-sm'
+                            ? 'bg-accent font-medium text-foreground'
                             : 'text-muted-foreground hover:text-foreground',
                         )}
                       >
@@ -1370,8 +1366,8 @@ function DesignFrame({
                   : 'Click an element to comment on it · Esc to stop'}
               </p>
             )}
-            <div className="pointer-events-auto flex items-center gap-0.5 rounded-lg border bg-background p-0.5 shadow-sm">
-              <div role="radiogroup" aria-label="Mode" className="flex rounded-md bg-muted p-0.5">
+            <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm">
+              <div role="radiogroup" aria-label="Mode" className="flex shrink-0 gap-0.5">
                 {(
                   [
                     [
@@ -1419,9 +1415,9 @@ function DesignFrame({
                         if (m === 'play') setSelection([])
                       }}
                       className={cn(
-                        'relative flex size-7 items-center justify-center rounded',
+                        'relative flex size-7 items-center justify-center rounded-full',
                         mode === m
-                          ? 'bg-background text-foreground shadow-sm'
+                          ? 'bg-accent text-foreground'
                           : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
