@@ -396,15 +396,42 @@ test("a page at a grant may ask the preview's own address (CORS), as the same ap
   assert.equal(preflight.headers.get('access-control-allow-origin'), grant)
   assert.equal(preflight.headers.get('access-control-allow-methods'), 'PUT')
 
-  const seen: Request[] = []
-  globalThis.fetch = (async (input: URL, init: RequestInit) => {
-    seen.push(new Request(input, init))
+  // The headers only: Node wants a streamed body's duplex, which Workers do not.
+  const seen: { headers: Headers }[] = []
+  globalThis.fetch = (async (_input: URL, init: RequestInit) => {
+    seen.push({ headers: new Headers(init.headers) })
     return Response.json([])
   }) as typeof fetch
   const response = await call(env, `${origin}/__ports/3001/items`, { headers: { origin: grant } })
   assert.equal(response.status, 200)
   assert.equal(seen[0]!.headers.get('origin'), UPSTREAM)
   assert.equal(response.headers.get('access-control-allow-origin'), grant)
+  // Signed in here as well (the cookie, or an access token), a write from the grant's page
+  // is still the preview's own: the provider gets its own origin, not the grant's, which it
+  // refuses ("cross-origin request denied").
+  const cookie = await signIn(env, origin)
+  const signedIn = await call(env, `${origin}/api/save`, {
+    method: 'POST',
+    headers: { origin: grant, cookie },
+    body: '{}',
+  })
+  assert.equal(signedIn.status, 200)
+  assert.equal(seen[1]!.headers.get('origin'), UPSTREAM)
+  assert.equal(signedIn.headers.get('access-control-allow-origin'), grant)
+  await call(env, await withAccess(origin, '/api/save'), {
+    method: 'POST',
+    headers: { origin: grant },
+    body: '{}',
+  })
+  assert.equal(seen[2]!.headers.get('origin'), UPSTREAM)
+  // Signed in, the preview's own page is not a grant: no CORS.
+  const own = await call(env, `${origin}/api/save`, {
+    method: 'POST',
+    headers: { origin, cookie },
+    body: '{}',
+  })
+  assert.equal(seen[3]!.headers.get('origin'), UPSTREAM)
+  assert.equal(own.headers.get('access-control-allow-origin'), null)
   // Another preview's grant, or a grant made up, is not this one.
   const elsewhere = `https://${await grantLabel('s3cret', 'a'.repeat(26), 'n')}.brigade.surf`
   assert.equal((await call(env, `${origin}/x`, { headers: { origin: elsewhere } })).status, 403)

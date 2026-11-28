@@ -346,11 +346,13 @@ async function enter(
       `${ACCESS_COOKIE}=${value}; Path=/; Max-Age=${ACCESS_SECONDS}; Secure; HttpOnly; SameSite=None; Partitioned`,
     )
   }
-  if (signedIn || (access !== null && (await validAccess(env.SECRET, id, access))))
-    return forward(request, target, { base })
   // A page at a grant of this preview asking for an address here (the app's own, from
-  // BRIGADE_PREVIEW_URL, in Safari's frame): it sends the grant as its Origin.
-  const from = await grantOrigin(env, id, target, request.headers.get('origin'))
+  // BRIGADE_PREVIEW_URL, in Safari's frame): it sends the grant as its Origin. Signed in here
+  // too or not, that Origin is the preview's own, which the provider must get as its own.
+  const origin = request.headers.get('origin')
+  const from = origin && origin !== url.origin ? await grantOrigin(env, id, target, origin) : null
+  if (signedIn || (access !== null && (await validAccess(env.SECRET, id, access))))
+    return forward(request, target, from ? { base, grant: from, cors: true } : { base })
   if (from) {
     if (request.method === 'OPTIONS' && request.headers.has('access-control-request-method'))
       return new Response(null, {
