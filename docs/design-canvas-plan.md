@@ -81,10 +81,14 @@ presence come later (end of this file).
    element's inline `translate` (the property, apart from `transform`, so it adds
    to the page's own), saved like any other style and undone the same way.
    Escape while dragging puts it back.
-10. **Comment** (C, or Comment in the bar beside a thread) picks elements to say
-    what should change on each. Beside its thread, a pick goes straight to the
-    composer's pending edits, its note focused there, as a preview's element does;
-    expanded over the page, or away from a thread, the Ask box opens on it.
+10. **Comment** (C) picks elements to say what should change on each. A click
+    opens a bubble beside the element: write, Enter adds it (Escape closes it).
+    Beside its thread, it waits in the composer's pending edits, as a preview's
+    element does, and leaves a numbered bubble on its element; clicking that
+    bubble opens the comment again, to change or remove it. The Comments button
+    at the top right lists them (a click goes to one) and sends them all. Away
+    from a thread, the comment goes to the thread that made the design, else a
+    new one.
 11. A save by anyone else shows at once: on `library.updated` the view is fetched
     again and only boards whose page has another version (not one this canvas
     saved) load it; what was selected on them goes. While the person's own

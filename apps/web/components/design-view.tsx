@@ -27,6 +27,7 @@ import {
   type DesignView as DesignViewInfo,
 } from '@brigade/contracts'
 import {
+  ArrowUp,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -38,6 +39,7 @@ import {
   Library,
   Link2,
   Maximize2,
+  MessageSquare,
   MessageSquarePlus,
   Minimize2,
   MousePointer2,
@@ -109,7 +111,13 @@ import { Textarea } from '@/components/ui/textarea'
 import { api, blobOfDataUrl, uploadFile } from '@/lib/api'
 import { movedTranslate } from '@/lib/design-move'
 import { stepOption } from '@/lib/design-options'
-import { addDesignEdit, useDesignEdits, useEditsSender } from '@/lib/pending-edits'
+import {
+  addDesignEdit,
+  removeDesignEdit,
+  updateDesignEdit,
+  useDesignEdits,
+  useEditsSender,
+} from '@/lib/pending-edits'
 import { API_URL } from '@/lib/config'
 import { useLive } from '@/lib/use-live'
 import { cn } from '@/lib/utils'
@@ -822,51 +830,88 @@ function DesignFrame({
   const ownEdits = designEdits.filter(
     (e) => folders.includes(e.folder) || (e.board && boardKeys.has(e.board)),
   )
+  /**
+   * The comment being written or read, in a bubble beside its element: a new one (on the element
+   * just clicked in Comment), or one waiting in the composer (its pin clicked).
+   */
+  const [bubble, setBubble] = useState<{
+    board: string
+    rect: { x: number; y: number; width: number; height: number }
+    target: Target | null
+    /** The pending edit it shows; absent: a new comment. */
+    edit?: string
+  } | null>(null)
+  /** A comment's number: its place among the composer's edits. */
+  const numberOf = (id: string) => {
+    const at = editsSender?.order.indexOf(id) ?? -1
+    return at >= 0 ? at + 1 : designEdits.findIndex((e) => e.id === id) + 1
+  }
   const pins = ownEdits.flatMap((e) => {
     if (!e.board || !e.rect) return []
-    const at = editsSender?.order.indexOf(e.id) ?? -1
     return [
-      { key: e.id, board: e.board, rect: e.rect, n: at >= 0 ? at + 1 : designEdits.indexOf(e) + 1 },
+      {
+        key: e.id,
+        board: e.board,
+        rect: e.rect,
+        n: numberOf(e.id),
+        open: bubble?.edit === e.id,
+      },
     ]
   })
 
-  // Beside its thread (not expanded over it, where its composer is out of sight), an element
-  // picked in Comment goes straight to the composer's edits, where its note is written, as an
-  // element picked in the preview does; elsewhere the Ask box opens on it.
-  const direct = pending && !expanded
-  const onPicked = useRef<(board: CanvasBoard, element: Inspected) => void>(() => {})
-  onPicked.current = (board, element) => {
-    if (direct && threadId) {
-      const at: Target = { board, element }
-      addDesignEdit(threadId, {
-        folder: board.folder,
-        board: board.key,
-        rect: element.rect,
-        label: commentLabel(at, board.folder),
-        where: commentWhere({ folder: board.folder, target: at }),
-        note: '',
-      })
-      // Its numbered pin marks it now.
-      setSelection([])
-      return
-    }
-    setTab('ask')
-    setAskFocus((n) => n + 1)
+  // Leaving Comment, or the board going away, closes it.
+  useEffect(() => {
+    if (bubble && !bubble.edit && mode !== 'comment') setBubble(null)
+  }, [bubble, mode])
+
+  function openPin(id: string) {
+    const e = ownEdits.find((x) => x.id === id)
+    if (!e?.board || !e.rect) return
+    if (focus && focus !== e.board) openBoard(e.board)
+    setBubble({ board: e.board, rect: e.rect, target: null, edit: id })
   }
 
-  async function sendComment(body: string) {
+  /** A pin from the list: brought into view, its bubble open. */
+  function goToPin(id: string) {
+    const e = ownEdits.find((x) => x.id === id)
+    if (!e?.board || !e.rect) return
+    if (focus && focus !== e.board) openBoard(e.board)
+    // Once the board is the one shown.
+    requestAnimationFrame(() => canvas.current?.reveal(e.board!, e.rect!))
+    setBubble({ board: e.board, rect: e.rect, target: null, edit: id })
+  }
+
+  const onPicked = useRef<(board: CanvasBoard, element: Inspected) => void>(() => {})
+  // In Comment, a click on an element opens a bubble beside it to write what should change.
+  onPicked.current = (board, element) => {
+    setSelection([])
+    setBubble({ board: board.key, rect: element.rect, target: { board, element } })
+  }
+
+  /**
+   * A comment, on an element (`at`, else the selection's) or the whole design: beside its thread
+   * it waits in the composer with the other edits; elsewhere it goes to the thread at once.
+   */
+  async function sendComment(
+    body: string,
+    at: Target | null = target,
+    rect: { x: number; y: number; width: number; height: number } | null = at?.element
+      ? (lastInspected?.rect ?? null)
+      : null,
+  ) {
+    const where = at?.board.folder ?? commentFolder
     if (pending && threadId) {
       addDesignEdit(threadId, {
-        folder: commentFolder,
-        board: target?.board.key ?? null,
-        rect: target?.element ? (lastInspected?.rect ?? null) : null,
-        label: commentLabel(target, commentFolder),
-        where: commentWhere({ folder: commentFolder, target }),
+        folder: where,
+        board: at?.board.key ?? null,
+        rect,
+        label: commentLabel(at, where),
+        where: commentWhere({ folder: where, target: at }),
         note: body.trim(),
       })
       return true
     }
-    const text = commentText({ folder: commentFolder, target, body })
+    const text = commentText({ folder: where, target: at, body })
     if (!commentThread) {
       onStart({
         title: 'Send the comment in a new thread',
@@ -1280,6 +1325,64 @@ function DesignFrame({
                 ))}
               </div>
             )}
+            {pins.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 gap-1 rounded-full px-2 tabular-nums"
+                    tooltip="Comments waiting in the composer"
+                    aria-label={`Comments, ${pins.length}`}
+                  >
+                    <MessageSquare aria-hidden />
+                    {pins.length}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-[60vh] w-80 overflow-y-auto">
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                    {pins.length === 1 ? '1 comment' : `${pins.length} comments`}, sent with your
+                    next message
+                  </DropdownMenuLabel>
+                  {pins
+                    .slice()
+                    .sort((a, b) => a.n - b.n)
+                    .map((p) => {
+                      const e = ownEdits.find((x) => x.id === p.key)!
+                      return (
+                        <DropdownMenuItem
+                          key={p.key}
+                          className="items-start gap-2"
+                          onSelect={() => goToPin(p.key)}
+                        >
+                          <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full rounded-bl-[3px] bg-primary text-[0.625rem] font-semibold text-primary-foreground tabular-nums">
+                            {p.n}
+                          </span>
+                          <span className="flex min-w-0 flex-col">
+                            <span className="truncate text-xs text-muted-foreground">
+                              {boardByKey(p.board)?.title ?? e.label}
+                            </span>
+                            <span className="line-clamp-2 text-sm">{e.note || 'No note yet'}</span>
+                          </span>
+                        </DropdownMenuItem>
+                      )
+                    })}
+                  {editsSender && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        disabled={!!editsSender.disabled}
+                        onSelect={() => editsSender.send()}
+                      >
+                        <Send aria-hidden />
+                        Send {pins.length === 1 ? 'it' : `all ${pins.length}`} now
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             <Hint label={mode === 'play' ? 'Stop playing' : 'Play: use the pages as in a browser'}>
               <button
                 type="button"
@@ -1343,6 +1446,58 @@ function DesignFrame({
               mode={mode}
               selection={selection}
               pins={pins}
+              onPin={openPin}
+              above={(place, size) => {
+                if (!bubble) return null
+                const box = place(bubble.board, bubble.rect)
+                if (!box) return null
+                const edit = bubble.edit ? ownEdits.find((e) => e.id === bubble.edit) : undefined
+                if (bubble.edit && !edit) return null
+                const width = 288
+                const left = Math.min(Math.max(8, box.left + 16), size.width - width - 8)
+                const top = Math.min(Math.max(8, box.top - 8), size.height - 200)
+                return (
+                  <CommentBubble
+                    key={bubble.edit ?? `${bubble.board}:${bubble.rect.x}:${bubble.rect.y}`}
+                    style={{ left, top, width }}
+                    on={
+                      edit
+                        ? edit.label
+                        : bubble.target
+                          ? commentLabel(bubble.target, bubble.target.board.folder)
+                          : ''
+                    }
+                    {...(edit ? { n: numberOf(edit.id), note: edit.note } : {})}
+                    to={
+                      pending
+                        ? 'Goes with your next message'
+                        : commentThread === threadId && threadId
+                          ? 'To this thread'
+                          : commentThread
+                            ? `To “${view?.thread?.title}”`
+                            : 'To a new thread'
+                    }
+                    onClose={() => setBubble(null)}
+                    onSave={async (body) => {
+                      if (edit && threadId) {
+                        updateDesignEdit(threadId, edit.id, body.trim())
+                        setBubble(null)
+                        return
+                      }
+                      if (!bubble.target) return
+                      if (await sendComment(body, bubble.target, bubble.rect)) setBubble(null)
+                    }}
+                    {...(edit && threadId
+                      ? {
+                          onRemove: () => {
+                            removeDesignEdit(threadId, edit.id)
+                            setBubble(null)
+                          },
+                        }
+                      : {})}
+                  />
+                )
+              }}
               focus={focus}
               fill={fill}
               onOpenBoard={openBoard}
@@ -1378,9 +1533,7 @@ function DesignFrame({
                 role="status"
                 className="max-w-full truncate rounded-full bg-foreground/85 px-3 py-1 text-xs text-background shadow-sm"
               >
-                {direct
-                  ? `Click an element, then say in the composer what should change${ownEdits.length ? ` · ${ownEdits.length} added` : ''} · Esc to stop`
-                  : 'Click an element to comment on it · Esc to stop'}
+                Click an element to comment on it · Esc to stop
               </p>
             )}
             <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm">
@@ -1396,9 +1549,7 @@ function DesignFrame({
                     [
                       'comment',
                       MessageSquarePlus,
-                      direct
-                        ? `Comment: click elements and say what should change on each, then send them together${ownEdits.length ? ` · ${ownEdits.length} waiting in the composer` : ''} (C)`
-                        : `Comment: click elements to say what should change${ownEdits.length ? ` · ${ownEdits.length} waiting in the composer` : ''} (C)`,
+                      `Comment: click an element and say what should change there${ownEdits.length ? ` · ${ownEdits.length} waiting in the composer` : ''} (C)`,
                     ],
                   ] as const
                 ).map(([m, Icon, title]) => (
@@ -1416,15 +1567,7 @@ function DesignFrame({
                       onClick={() => {
                         if (m === 'comment') {
                           setSelection([])
-                          if (mode === 'comment') {
-                            setMode('select')
-                            if (!wide && tab === 'ask') setTab(null)
-                            return
-                          }
-                          setMode('comment')
-                          // Away from the thread's composer, the Ask box takes the comment.
-                          if (!direct) setTab('ask')
-                          else if (!wide) setTab(null)
+                          setMode(mode === 'comment' ? 'select' : 'comment')
                           return
                         }
                         setMode(m)
@@ -1582,6 +1725,123 @@ function DesignFrame({
           </div>
         </section>
       )}
+    </div>
+  )
+}
+
+/**
+ * A comment in a bubble beside its element, as on a design tool's canvas: write it and press
+ * Enter; a comment waiting in the composer opens in it again, to change or remove it.
+ */
+function CommentBubble({
+  style,
+  on,
+  n,
+  note = '',
+  to,
+  onSave,
+  onRemove,
+  onClose,
+}: {
+  style: React.CSSProperties
+  /** What it is about: the element. */
+  on: string
+  /** Its number, once it waits in the composer. */
+  n?: number
+  note?: string
+  /** Where it goes. */
+  to: string
+  onSave: (body: string) => Promise<void> | void
+  onRemove?: () => void
+  onClose: () => void
+}) {
+  const [body, setBody] = useState(note)
+  const [saving, setSaving] = useState(false)
+  const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    el.focus({ preventScroll: true })
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [])
+  async function save() {
+    if (!body.trim() || saving) return
+    setSaving(true)
+    try {
+      await onSave(body)
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <div
+      role="dialog"
+      aria-label={n ? `Comment ${n}` : 'New comment'}
+      className="pointer-events-auto absolute flex flex-col rounded-xl border bg-popover text-popover-foreground shadow-lg"
+      style={style}
+      onPointerDown={(e) => e.stopPropagation()}
+      onWheel={(e) => e.stopPropagation()}
+    >
+      <div className="flex items-center gap-1.5 px-3 pt-2.5 text-xs text-muted-foreground">
+        {n !== undefined && (
+          <span className="flex size-4 shrink-0 items-center justify-center rounded-full rounded-bl-[2px] bg-primary text-[0.5625rem] font-semibold text-primary-foreground tabular-nums">
+            {n}
+          </span>
+        )}
+        <span className="min-w-0 flex-1 truncate">{on}</span>
+        <button
+          type="button"
+          aria-label="Close"
+          className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+          onClick={onClose}
+        >
+          <X aria-hidden className="size-3.5" />
+        </button>
+      </div>
+      <Textarea
+        ref={box}
+        aria-label="Comment"
+        value={body}
+        rows={2}
+        placeholder="Add a comment…"
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            onClose()
+          } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            void save()
+          }
+        }}
+        className="max-h-48 min-h-12 resize-none rounded-none border-0 bg-transparent px-3 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
+      />
+      <div className="flex items-center gap-1.5 px-2 pb-2 pl-3">
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{to}</span>
+        {onRemove && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 text-muted-foreground"
+            onClick={onRemove}
+          >
+            Remove
+          </Button>
+        )}
+        <Button
+          type="button"
+          size="icon-sm"
+          className="size-7 rounded-full"
+          tooltip={n ? 'Save (↵)' : 'Add (↵)'}
+          aria-label={n ? 'Save' : 'Add'}
+          disabled={!body.trim() || saving || (!!n && body.trim() === note.trim())}
+          onClick={() => void save()}
+        >
+          <ArrowUp aria-hidden />
+        </Button>
+      </div>
     </div>
   )
 }
