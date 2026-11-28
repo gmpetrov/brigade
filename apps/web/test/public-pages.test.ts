@@ -15,6 +15,7 @@ test('only the public pages may send analytics', () => {
     '/compare/openclaw',
     '/guides',
     '/guides/openclaw-alternatives',
+    '/linux',
   ])
     assert.equal(isPublicPage(page), true, page)
   for (const page of [

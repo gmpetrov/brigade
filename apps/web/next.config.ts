@@ -124,6 +124,18 @@ const nextConfig = async (phase: string): Promise<NextConfig> => ({
               { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), payment=()' },
             ],
           },
+          {
+            // The Linux page (app/linux) compiles its kernel, and the code its CPU translates
+            // on the fly, to WebAssembly: that needs 'wasm-unsafe-eval', there and only there.
+            // Set after the rule above, which it overrides (the last header of a key wins).
+            source: '/linux',
+            headers: [
+              {
+                key: 'Content-Security-Policy',
+                value: CSP.replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'"),
+              },
+            ],
+          },
         ]
       },
     }),

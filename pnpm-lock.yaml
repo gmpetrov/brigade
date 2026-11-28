@@ -464,6 +464,9 @@ importers:
       tw-animate-css:
         specifier: 1.4.0
         version: 1.4.0
+      unkernel:
+        specifier: 0.2.0-261127-3b71fa5
+        version: 0.2.0-261127-3b71fa5
       y-partyserver:
         specifier: 2.2.0
         version: 2.2.0(@cloudflare/workers-types@5.20261023.1)(partyserver@0.5.10(@cloudflare/workers-types@5.20261023.1))(yjs@13.6.33)
@@ -7057,6 +7060,11 @@ packages:
   universalify@2.0.1:
     resolution: {integrity: sha512-gptHNQghINnc/vTGIk0SOFGFNXw7JVrlRUtConJRlvaw6DuX0wO5Jeko9sWrMBhh+PsYAZ7oXAiOnf/UKogyiw==}
     engines: {node: '>= 10.0.0'}
+
+  unkernel@0.2.0-261127-3b71fa5:
+    resolution: {integrity: sha512-GoHaEnhdJkK9JNU2q8uy1VYjhdnZrolQxPPpQIPr4wQQzK0PjICIOkvwSBo/PuEj8J0r4ygMHTKFEvJKsTRi8A==}
+    engines: {node: '>=24'}
+    hasBin: true
 
   unpdf@1.9.1:
     resolution: {integrity: sha512-nO1npM2kNyd4hj1fKzUVU6bvnWjDSxI97eycM/DgzI83dYyW+pNRI9NeMQVEfef8fI3Q06i9lkMeE1HxrQqKoA==}
@@ -14826,6 +14834,8 @@ snapshots:
   universalify@0.1.2: {}
 
   universalify@2.0.1: {}
+
+  unkernel@0.2.0-261127-3b71fa5: {}
 
   unpdf@1.9.1(@napi-rs/canvas@1.0.11):
     optionalDependencies:

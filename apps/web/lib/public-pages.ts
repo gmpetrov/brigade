@@ -12,6 +12,7 @@ export const PUBLIC_PAGES = [
   '/compare',
   '/guides',
   '/pricing',
+  '/linux',
 ] as const
 
 const pages = new Set<string>(PUBLIC_PAGES)

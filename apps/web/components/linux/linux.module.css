@@ -1,0 +1,184 @@
+/* The Linux page (app/linux): a terminal window on the landing's theme, over a dark screen
+ * whatever the theme, as terminals are. */
+
+.toy {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.window {
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0b0b0f;
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent),
+    0 30px 80px -30px color-mix(in oklch, var(--primary) 55%, transparent);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 14px;
+  background: #16161c;
+  color: #a1a1aa;
+  font-size: 13px;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+}
+.dots {
+  display: inline-flex;
+  gap: 7px;
+}
+.dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #3a3a44;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.timer {
+  min-width: 72px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.screen {
+  position: relative;
+  min-height: 360px;
+}
+.term {
+  padding: 12px;
+}
+.term :global(.xterm-viewport) {
+  background: transparent !important;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  color: #e7e7ea;
+}
+.overlay.dim {
+  background: color-mix(in oklch, #0b0b0f 72%, transparent);
+  backdrop-filter: blur(3px);
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #a1a1aa;
+}
+
+.card {
+  max-width: 420px;
+  padding: 28px;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--foreground);
+  text-align: center;
+  box-shadow: 0 20px 60px -20px rgb(0 0 0 / 0.6);
+}
+.card h2 {
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.card p {
+  margin-top: 10px;
+  color: var(--muted-foreground);
+}
+.card p strong {
+  color: var(--foreground);
+}
+.card > button {
+  margin-top: 18px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.commands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.command {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.command:hover:not(:disabled) {
+  background: var(--accent);
+}
+.command:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.command.danger {
+  color: var(--destructive);
+  border-color: color-mix(in oklch, var(--destructive) 35%, transparent);
+}
+
+/* The page around it */
+.hero {
+  max-width: 820px;
+  margin-bottom: 40px;
+}
+.made {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  margin-top: 72px;
+}
+.made h2 {
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.made p {
+  margin-top: 14px;
+  color: var(--muted-foreground);
+}
+.made p a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.made .cta {
+  margin-top: 24px;
+}
+
+@media (max-width: 760px) {
+  .made {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    margin-top: 48px;
+  }
+  .screen {
+    min-height: 320px;
+  }
+}
