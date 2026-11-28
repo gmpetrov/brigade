@@ -1529,7 +1529,7 @@ index 70c0125f8712b56ac63a7234ddd7f4f3b5dba80b..b67f0eef750cb2e646ddb829cc2a4a61
  
    ajv@8.20.0:
 diff --git a/dist/index.js b/dist/index.js
-index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..34511ca8c293b22de0f2fcde84a24283af2d34a4 100644
+index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..eb76dfeec049813caa12f265e01c84022e39391a 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -5,6 +5,7 @@ import { generateId, isRecord, safeParseJSON, tool } from "@ai-sdk/provider-util
@@ -1589,7 +1589,25 @@ index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..34511ca8c293b22de0f2fcde84a24283
  						onHello
  					}),
  					outboundSchema: outboundMessageSchema,
-@@ -1314,6 +1339,22 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1161,12 +1186,11 @@ function createClaudeCode(settings = {}) {
+ 					turnStartTimeoutMs: settings.turnStartTimeoutMs ?? 12e4
+ 				});
+ 			} catch {
+-				await stopPreviousBridge({
+-					sandbox: toolSafeSandboxSession,
+-					bridgeStateDir,
+-					bridgeType: "claude-code",
+-					abortSignal: startOpts.abortSignal
+-				});
++				// Brigade: no stopPreviousBridge here (1.0.197). It signals the pid recorded in
++				// bridge-meta.json and its descendants after checking that pid in separate commands,
++				// so a pid reused in between gets another process signalled, with its children. The
++				// runner stops a bridge it cannot attach to itself, by the process group it started
++				// it in (stopGroup in harness/index.ts), as before 1.0.197.
+ 			}
+ 			let respawnStrategy = isResume ? "rerun" : void 0;
+ 			if (coords && isContinue) {
+@@ -1314,6 +1338,22 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  	let stopPromise;
  	let pendingResumeFlag = continueOnFirstPrompt;
  	let lastClaudeSessionId = resumeSessionId;
@@ -1612,7 +1630,7 @@ index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..34511ca8c293b22de0f2fcde84a24283
  	let activeStartId = startId;
  	const wireTurn = (turnOpts) => {
  		activeStartId = turnOpts.startId;
-@@ -1361,6 +1402,8 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1361,6 +1401,8 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  		const settleError = (err) => {
  			if (isSettled) return;
  			isSettled = true;
@@ -1621,7 +1639,7 @@ index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..34511ca8c293b22de0f2fcde84a24283
  			clearPendingStart();
  			userMessageSubmitter?.close(err);
  			for (const u of unsubs) u();
-@@ -1435,6 +1478,8 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1435,6 +1477,8 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  			if (!belongsToTurn(msg)) return;
  			const metadata = msg.harnessMetadata?.["claude-code"]?.sessionId;
  			if (typeof metadata === "string" && metadata.length > 0) lastClaudeSessionId = metadata;
@@ -1630,7 +1648,7 @@ index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..34511ca8c293b22de0f2fcde84a24283
  			forward(msg);
  			settleSuccess();
  		}));
-@@ -1511,12 +1556,16 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1511,12 +1555,16 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  			}
  		};
  	};
@@ -1648,7 +1666,7 @@ index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..34511ca8c293b22de0f2fcde84a24283
  			sandbox,
  			homePath: sandboxHomeDir,
  			skillsDir: ".claude/skills",
-@@ -1525,7 +1574,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1525,7 +1573,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  			invalidSkillNameMessage: ({ name }) => `Invalid Claude Code skill name: ${name}`,
  			invalidSkillFilePathMessage: ({ skillName, filePath }) => `Invalid Claude Code skill file path for ${skillName}: ${filePath}`,
  			trailingNewline: true
@@ -1657,7 +1675,7 @@ index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..34511ca8c293b22de0f2fcde84a24283
  		return wireTurn({
  			emit: turnOpts.emit,
  			abortSignal: turnOpts.abortSignal,
-@@ -1544,11 +1593,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1544,11 +1592,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  			const startMessage = {
  				type: "start",
  				prompt: extractHarnessPromptContent({ prompt: promptOpts.prompt }),
@@ -1670,7 +1688,7 @@ index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..34511ca8c293b22de0f2fcde84a24283
  				...promptOpts.responseFormat == null ? {} : { responseFormat: promptOpts.responseFormat },
  				...promptOpts.instructions ? { instructions: promptOpts.instructions } : {},
  				model: promptOpts.model,
-@@ -1592,11 +1637,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1592,11 +1636,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  				sendStart({
  					type: "start",
  					prompt: "Continue.",
