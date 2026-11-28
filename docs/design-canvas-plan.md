@@ -57,14 +57,19 @@ presence come later (end of this file).
    parent, then nothing. In **Play** the boards work as pages.
    - A drag on the canvas itself draws a marquee: the boards it meets are
      selected (⇧ adds to them), outlined. A click on a board's title selects it,
-     a double-click opens it alone. Dragging a selected board's title moves the
+     a double-click retypes it (Enter keeps it, Escape leaves it), Enter or the
+     title's Open it alone opens it alone. The arrow keys move the selected
+     boards by 10 px, ⇧ by 100, saved once they rest. Dragging a selected board's title moves the
      selected boards: their edges and centres snap to the other boards' (Alt
      drag: no snapping), with a red line where they align and the gap to the
      nearest board on each side, in px. Escape while dragging puts them back.
    - Dropped, every board's place is saved into `design.json` (`PUT
 /api/designs/boards`, one place per board in `designBoards` order), so the
      rows they sat in stay as drawn; a section's name then sits above its top
-     board. Boards of an options set shown side by side do not move.
+     board. Boards of an options set shown side by side do not move. A move or a
+     new name is a step of undo (⌘Z, ⇧⌘Z) among the pages' changes: undoing a
+     first move takes the places away (`places: null`), so the boards sit in
+     rows again; a name is saved with `titles`.
    - Space + drag, the Hand, the middle button or the trackpad pan.
 4. With an element selected, the properties panel on the right shows its
    computed values and edits them: text (the words, size, weight, line height,

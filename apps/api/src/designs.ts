@@ -388,9 +388,12 @@ export async function saveBoardPlaces(
   }
   const manifest = DesignManifest.safeParse(raw).data ?? null
   const shown = designBoards(manifest)
-  if (shown.length !== input.places.length)
+  if (
+    (input.places && shown.length !== input.places.length) ||
+    (input.titles && shown.length !== input.titles.length)
+  )
     throw new HTTPException(409, {
-      message: 'The design changed since it was shown. Reload it and move the boards again.',
+      message: 'The design changed since it was shown. Reload it and try again.',
     })
   // The written entries, where they read, so fields the canvas does not know stay.
   // Those that read as boards, as the manifest kept them: a bad one was left out of the canvas.
@@ -409,7 +412,19 @@ export async function saveBoardPlaces(
             ...(b.height ? { height: b.height } : {}),
             ...(b.section ? { section: b.section } : {}),
           }
-    return { ...base, x: Math.round(input.places[i]!.x), y: Math.round(input.places[i]!.y) }
+    const next: Record<string, unknown> = { ...base }
+    if (input.places) {
+      next.x = Math.round(input.places[i]!.x)
+      next.y = Math.round(input.places[i]!.y)
+    } else if (input.places === null) {
+      delete next.x
+      delete next.y
+    }
+    if (input.titles) {
+      if (input.titles[i]) next.title = input.titles[i]
+      else delete next.title
+    }
+    return next
   })
   await saveLibraryFile(db, scope, actor, {
     path: `${folder}/${DESIGN_MANIFEST}`,

@@ -203,6 +203,7 @@ function DesignCanvasInner({
   onOpenBoard,
   boardActions,
   onPlaceBoards,
+  onRenameBoard,
   handle,
   className,
 }: {
@@ -251,6 +252,8 @@ function DesignCanvasInner({
    * every board of the design now is, by key, to save. Without it boards do not move.
    */
   onPlaceBoards?: (places: { key: string; x: number; y: number }[]) => void
+  /** A board's title retyped (double-click it): its new name, empty to take it away. */
+  onRenameBoard?: (key: string, title: string) => void
   handle?: Ref<CanvasHandle>
   className?: string
 }) {
@@ -328,6 +331,11 @@ function DesignCanvasInner({
     setBoardSel([])
   }, [groups])
   const movable = !!onPlaceBoards && groups.length === 1
+  /** The board whose title is being retyped. */
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const cancelRename = useRef(false)
+  /** Boards nudged with the arrow keys: saved once the keys rest. */
+  const nudged = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   // Groups one under the other, each under its name. In a group, boards laid out in rows go in
   // their rows, each row under the one before it (its top follows the heights measured), a section
@@ -1378,6 +1386,32 @@ function DesignCanvasInner({
       setBoardSel([])
       return
     }
+    // The arrow keys move the selected boards by 10 px, ⇧ by 100; saved once they rest.
+    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+      e.key
+    ]
+    if (arrow && boardSelRef.current.length && movable && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault()
+      const step = e.shiftKey ? 100 : 10
+      const next = { ...placedRef.current }
+      for (const b of layoutRef.current.boards)
+        if (boardSelRef.current.includes(b.key))
+          next[b.key] = { x: b.x + arrow[0]! * step, y: b.y + arrow[1]! * step }
+      setPlaced(next)
+      placedRef.current = next
+      clearTimeout(nudged.current)
+      nudged.current = setTimeout(() => {
+        const at = placedRef.current
+        onPlaceBoards?.(
+          layoutRef.current.boards.map((b) => ({
+            key: b.key,
+            x: at[b.key]?.x ?? b.x,
+            y: at[b.key]?.y ?? b.y,
+          })),
+        )
+      }, 500)
+      return
+    }
     const mod = e.metaKey || e.ctrlKey
     if (e.shiftKey && e.code === 'Digit1') {
       e.preventDefault()
@@ -1730,21 +1764,51 @@ function DesignCanvasInner({
                 className="group/title pointer-events-auto absolute flex h-5 items-center gap-1 text-xs text-muted-foreground"
                 style={{ left: s.left, top: s.top - 22, width }}
               >
-                <button
-                  type="button"
-                  aria-label={`${title}: click to select${movable ? ', drag to move' : ''}, double-click to open it alone`}
-                  className={cn(
-                    'min-w-0 truncate rounded-sm text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
-                    (selected || boardSel.includes(b.key)) && 'text-primary',
-                    movable && mode === 'select' && 'cursor-move',
-                  )}
-                  onPointerDown={(e) => mode !== 'play' && startMove(e, b.key)}
-                  onDoubleClick={() => onOpenBoard?.(b.key)}
-                  onKeyDown={(e) => e.key === 'Enter' && onOpenBoard?.(b.key)}
-                >
-                  {shown}
-                  {scrolling[b.key] && width >= TITLE_ACTIONS && ' · scrolls'}
-                </button>
+                {renaming === b.key ? (
+                  <input
+                    aria-label="Screen name"
+                    defaultValue={b.title ?? ''}
+                    autoFocus
+                    onFocus={(e) => e.currentTarget.select()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      e.stopPropagation()
+                      if (e.key === 'Escape') {
+                        e.preventDefault()
+                        cancelRename.current = true
+                        e.currentTarget.blur()
+                      }
+                      if (e.key === 'Enter') e.currentTarget.blur()
+                    }}
+                    // Leaving the field keeps the name, once; Escape leaves it as it was.
+                    onBlur={(e) => {
+                      if (!cancelRename.current)
+                        onRenameBoard?.(b.key, e.currentTarget.value.trim())
+                      cancelRename.current = false
+                      setRenaming(null)
+                      box.current?.focus({ preventScroll: true })
+                    }}
+                    className="h-5 min-w-0 flex-1 rounded-sm border border-primary bg-background px-1 text-xs text-foreground outline-none"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`${title}: click to select${movable ? ', drag to move' : ''}${onRenameBoard ? ', double-click to rename' : ''}, Enter to open it alone`}
+                    className={cn(
+                      'min-w-0 truncate rounded-sm text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+                      (selected || boardSel.includes(b.key)) && 'text-primary',
+                      movable && mode === 'select' && 'cursor-move',
+                    )}
+                    onPointerDown={(e) => mode !== 'play' && startMove(e, b.key)}
+                    onDoubleClick={() =>
+                      onRenameBoard && movable ? setRenaming(b.key) : onOpenBoard?.(b.key)
+                    }
+                    onKeyDown={(e) => e.key === 'Enter' && onOpenBoard?.(b.key)}
+                  >
+                    {shown}
+                    {scrolling[b.key] && width >= TITLE_ACTIONS && ' · scrolls'}
+                  </button>
+                )}
                 {boardActions && width >= TITLE_ACTIONS && (
                   <span className="ml-auto flex shrink-0 items-center opacity-0 transition-opacity group-focus-within/title:opacity-100 group-hover/title:opacity-100">
                     {boardActions(b)}

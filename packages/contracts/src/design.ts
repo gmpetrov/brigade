@@ -385,9 +385,11 @@ export function addToHead(html: string, tags: string, options: { first?: boolean
 }
 
 /**
- * Where a person put the boards on the canvas, saved into `design.json`: one place per board,
- * in the order `designBoards` gives them. Every board gets its place, so the rows they sat in
- * stay as they were drawn.
+ * A person's changes to the boards on the canvas, saved into `design.json`, each list with one
+ * entry per board in the order `designBoards` gives them. `places`: where each board is (every
+ * board gets its place, so the rows they sat in stay as drawn); null takes the places away, so
+ * the canvas lays them out in rows again (undoing a first move). `titles`: their names; an empty
+ * one takes the name away.
  */
 export const SaveBoardPlaces = z.object({
   path: LibraryPath,
@@ -399,7 +401,10 @@ export const SaveBoardPlaces = z.object({
       }),
     )
     .min(1)
-    .max(60),
+    .max(60)
+    .nullable()
+    .optional(),
+  titles: z.array(z.string().trim().max(120)).min(1).max(60).optional(),
 })
 
 /** Save the values chosen in the viewer into the design's `knobs.json`. */

@@ -6,6 +6,16 @@
 import type { DesignEditOp, DesignEditResult } from '@brigade/contracts'
 import { api, ApiError } from '@/lib/api'
 
+/**
+ * A change to the design itself rather than a page (boards moved or renamed, in `design.json`):
+ * in the same steps of undo as the pages' changes, saved by its own calls.
+ */
+export type DesignStep = {
+  kind: 'design'
+  undo: () => Promise<unknown> | void
+  redo: () => Promise<unknown> | void
+}
+
 /** One change, and the one that undoes it. */
 export type DesignChange = {
   folder: string
@@ -27,8 +37,8 @@ export class DesignEdits {
   private queued = new Map<string, DesignEditOp[]>()
   private timers = new Map<string, ReturnType<typeof setTimeout>>()
   private saving = new Map<string, Promise<void>>()
-  private done: (DesignChange & { at: number })[] = []
-  private undone: DesignChange[] = []
+  private done: ((DesignChange & { at: number }) | (DesignStep & { at: number }))[] = []
+  private undone: (DesignChange | DesignStep)[] = []
   /** Versions this canvas saved. */
   readonly own = new Set<string>()
   /** Saves answered so far: a view asked before the last one may not have it. */
@@ -59,8 +69,9 @@ export class DesignEdits {
   /** The steps of undo and redo made on a page. */
   private forget(key: string) {
     const before = this.done.length + this.undone.length
-    this.done = this.done.filter((c) => fileKey(c.folder, c.file) !== key)
-    this.undone = this.undone.filter((c) => fileKey(c.folder, c.file) !== key)
+    const other = (c: DesignChange | DesignStep) => 'kind' in c || fileKey(c.folder, c.file) !== key
+    this.done = this.done.filter(other)
+    this.undone = this.undone.filter(other)
     if (this.done.length + this.undone.length !== before) this.events.onChange()
   }
 
@@ -76,7 +87,8 @@ export class DesignEdits {
 
   /** A person's change: saved shortly, undoable. */
   push(change: DesignChange) {
-    const last = this.done.at(-1)
+    const step = this.done.at(-1)
+    const last = step && !('kind' in step) ? step : undefined
     const now = Date.now()
     if (
       change.coalesce &&
@@ -86,17 +98,29 @@ export class DesignEdits {
       now - last.at < COALESCE_MS
     ) {
       // One step: the first one's undo, the latest ops.
-      this.done[this.done.length - 1] = { ...change, undo: last.undo, at: now }
+      this.done[this.done.length - 1] = { ...change, undo: last!.undo, at: now }
     } else this.done.push({ ...change, at: now })
     this.undone = []
     this.queue(change.folder, change.file, change.ops)
   }
 
-  /** The change to show and save to undo the last one. */
+  /** A change to the design itself, already made: the next step of undo. */
+  pushStep(step: DesignStep) {
+    this.done.push({ ...step, at: Date.now() })
+    this.undone = []
+    this.events.onChange()
+  }
+
+  /** The change to show and save to undo the last one (none for a change to the design). */
   undo(): DesignChange | null {
     const last = this.done.pop()
     if (!last) return null
     this.undone.push(last)
+    if ('kind' in last) {
+      void last.undo()
+      this.events.onChange()
+      return null
+    }
     this.queue(last.folder, last.file, last.undo)
     return { ...last, ops: last.undo, undo: last.ops }
   }
@@ -105,6 +129,11 @@ export class DesignEdits {
     const next = this.undone.pop()
     if (!next) return null
     this.done.push({ ...next, at: 0 })
+    if ('kind' in next) {
+      void next.redo()
+      this.events.onChange()
+      return null
+    }
     this.queue(next.folder, next.file, next.ops)
     return next
   }
