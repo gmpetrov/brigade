@@ -164,7 +164,7 @@ index ec43e1900494ea25ec18006790a654d36b9d2919..fff7646a8ee292526194710789cc6f1b
  	return posix.isAbsolute(path) ? path : posix.resolve(stateDirectory, path);
  }
 diff --git a/dist/utils/index.js b/dist/utils/index.js
-index 75e567d21460efab4274c8baee5c29c6ecdc0f25..54e173f037780fec948930ba95dfb24a79271d72 100644
+index 75e567d21460efab4274c8baee5c29c6ecdc0f25..f31bd44854301cd400b4a49db3adff4b202b78db 100644
 --- a/dist/utils/index.js
 +++ b/dist/utils/index.js
 @@ -1059,7 +1059,9 @@ function isInstructionsMetadata(value) {
@@ -189,3 +189,46 @@ index 75e567d21460efab4274c8baee5c29c6ecdc0f25..54e173f037780fec948930ba95dfb24a
  	await sandbox.writeTextFile({
  		path: temporaryPath,
  		content: `${JSON.stringify(manifest, null, 2)}\n`,
+@@ -2001,12 +2005,6 @@ async function stopPreviousBridge({ sandbox, bridgeStateDir, bridgeType, gracePe
+ 		abortSignal
+ 	}))?.pid;
+ 	if (pid === void 0 || !Number.isSafeInteger(pid) || pid <= 0) return;
+-	const { stdout: commandLine } = await sandbox.run({
+-		command: `{ tr '\\0' ' ' < /proc/${pid}/cmdline || ps -ww -o args= -p ${pid}; } 2>/dev/null`,
+-		maxOutputLength: MAX_CMDLINE_OUTPUT_LENGTH,
+-		abortSignal
+-	});
+-	if (!commandLine.includes(bridgeStateDir)) return;
+ 	const listProcesses = async () => {
+ 		const { stdout, stdoutLength } = await sandbox.run({
+ 			command: LIST_PROCESSES,
+@@ -2018,7 +2016,20 @@ async function stopPreviousBridge({ sandbox, bridgeStateDir, bridgeType, gracePe
+ 			truncated: stdoutLength !== void 0 && stdoutLength > stdout.length
+ 		});
+ 	};
++	// Brigade: the pid's command line and its start time are read as one process's. The process
++	// seen before the command line is read is the one signalled, only while it keeps that start
++	// time: a bridge that exited meanwhile, its pid taken by another process, is left alone.
++	const before = await listProcesses();
++	const identity = before.get(pid)?.start;
++	if (identity === void 0) return;
++	const { stdout: commandLine } = await sandbox.run({
++		command: `{ tr '\\0' ' ' < /proc/${pid}/cmdline || ps -ww -o args= -p ${pid}; } 2>/dev/null`,
++		maxOutputLength: MAX_CMDLINE_OUTPUT_LENGTH,
++		abortSignal
++	});
++	if (!commandLine.includes(bridgeStateDir)) return;
+ 	const started = await listProcesses();
++	if (started.get(pid)?.start !== identity) return;
+ 	const stillRunning = async (pids) => {
+ 		const current = await listProcesses();
+ 		return pids.filter((id) => current.get(id)?.start === started.get(id)?.start);
+@@ -2028,6 +2039,8 @@ async function stopPreviousBridge({ sandbox, bridgeStateDir, bridgeType, gracePe
+ 		processes: started
+ 	});
+ 	for (const signal of ["TERM", "KILL"]) {
++		// Brigade: each signal goes only to processes that are still the ones listed.
++		remaining = remaining.length === 0 ? remaining : await stillRunning(remaining);
+ 		if (remaining.length === 0) return;
+ 		for (let i = 0; i < remaining.length; i += KILL_BATCH_SIZE) {
+ 			const batch = remaining.slice(i, i + KILL_BATCH_SIZE);
