@@ -35,6 +35,7 @@ export type AccountMinAggregateOutputType = {
   label: string | null
   email: string | null
   plan: string | null
+  vendorOrg: string | null
   status: $Enums.AccountStatus | null
   exhaustedUntil: Date | null
   isDefault: boolean | null
@@ -54,6 +55,7 @@ export type AccountMaxAggregateOutputType = {
   label: string | null
   email: string | null
   plan: string | null
+  vendorOrg: string | null
   status: $Enums.AccountStatus | null
   exhaustedUntil: Date | null
   isDefault: boolean | null
@@ -73,6 +75,7 @@ export type AccountCountAggregateOutputType = {
   label: number
   email: number
   plan: number
+  vendorOrg: number
   status: number
   exhaustedUntil: number
   isDefault: number
@@ -95,6 +98,7 @@ export type AccountMinAggregateInputType = {
   label?: true
   email?: true
   plan?: true
+  vendorOrg?: true
   status?: true
   exhaustedUntil?: true
   isDefault?: true
@@ -114,6 +118,7 @@ export type AccountMaxAggregateInputType = {
   label?: true
   email?: true
   plan?: true
+  vendorOrg?: true
   status?: true
   exhaustedUntil?: true
   isDefault?: true
@@ -133,6 +138,7 @@ export type AccountCountAggregateInputType = {
   label?: true
   email?: true
   plan?: true
+  vendorOrg?: true
   status?: true
   exhaustedUntil?: true
   isDefault?: true
@@ -226,6 +232,7 @@ export type AccountGroupByOutputType = {
   label: string
   email: string | null
   plan: string | null
+  vendorOrg: string | null
   status: $Enums.AccountStatus
   exhaustedUntil: Date | null
   isDefault: boolean
@@ -267,6 +274,7 @@ export type AccountWhereInput = {
   label?: Prisma.StringFilter<"Account"> | string
   email?: Prisma.StringNullableFilter<"Account"> | string | null
   plan?: Prisma.StringNullableFilter<"Account"> | string | null
+  vendorOrg?: Prisma.StringNullableFilter<"Account"> | string | null
   status?: Prisma.EnumAccountStatusFilter<"Account"> | $Enums.AccountStatus
   exhaustedUntil?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
   isDefault?: Prisma.BoolFilter<"Account"> | boolean
@@ -292,6 +300,7 @@ export type AccountOrderByWithRelationInput = {
   label?: Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   plan?: Prisma.SortOrderInput | Prisma.SortOrder
+  vendorOrg?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   exhaustedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   isDefault?: Prisma.SortOrder
@@ -320,6 +329,7 @@ export type AccountWhereUniqueInput = Prisma.AtLeast<{
   label?: Prisma.StringFilter<"Account"> | string
   email?: Prisma.StringNullableFilter<"Account"> | string | null
   plan?: Prisma.StringNullableFilter<"Account"> | string | null
+  vendorOrg?: Prisma.StringNullableFilter<"Account"> | string | null
   status?: Prisma.EnumAccountStatusFilter<"Account"> | $Enums.AccountStatus
   exhaustedUntil?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
   isDefault?: Prisma.BoolFilter<"Account"> | boolean
@@ -345,6 +355,7 @@ export type AccountOrderByWithAggregationInput = {
   label?: Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   plan?: Prisma.SortOrderInput | Prisma.SortOrder
+  vendorOrg?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   exhaustedUntil?: Prisma.SortOrderInput | Prisma.SortOrder
   isDefault?: Prisma.SortOrder
@@ -371,6 +382,7 @@ export type AccountScalarWhereWithAggregatesInput = {
   label?: Prisma.StringWithAggregatesFilter<"Account"> | string
   email?: Prisma.StringNullableWithAggregatesFilter<"Account"> | string | null
   plan?: Prisma.StringNullableWithAggregatesFilter<"Account"> | string | null
+  vendorOrg?: Prisma.StringNullableWithAggregatesFilter<"Account"> | string | null
   status?: Prisma.EnumAccountStatusWithAggregatesFilter<"Account"> | $Enums.AccountStatus
   exhaustedUntil?: Prisma.DateTimeNullableWithAggregatesFilter<"Account"> | Date | string | null
   isDefault?: Prisma.BoolWithAggregatesFilter<"Account"> | boolean
@@ -388,6 +400,7 @@ export type AccountCreateInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -413,6 +426,7 @@ export type AccountUncheckedCreateInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -432,6 +446,7 @@ export type AccountUpdateInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -457,6 +472,7 @@ export type AccountUncheckedUpdateInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -479,6 +495,7 @@ export type AccountCreateManyInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -496,6 +513,7 @@ export type AccountUpdateManyMutationInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -516,6 +534,7 @@ export type AccountUncheckedUpdateManyInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -551,6 +570,7 @@ export type AccountCountOrderByAggregateInput = {
   label?: Prisma.SortOrder
   email?: Prisma.SortOrder
   plan?: Prisma.SortOrder
+  vendorOrg?: Prisma.SortOrder
   status?: Prisma.SortOrder
   exhaustedUntil?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
@@ -571,6 +591,7 @@ export type AccountMaxOrderByAggregateInput = {
   label?: Prisma.SortOrder
   email?: Prisma.SortOrder
   plan?: Prisma.SortOrder
+  vendorOrg?: Prisma.SortOrder
   status?: Prisma.SortOrder
   exhaustedUntil?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
@@ -590,6 +611,7 @@ export type AccountMinOrderByAggregateInput = {
   label?: Prisma.SortOrder
   email?: Prisma.SortOrder
   plan?: Prisma.SortOrder
+  vendorOrg?: Prisma.SortOrder
   status?: Prisma.SortOrder
   exhaustedUntil?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
@@ -775,6 +797,7 @@ export type AccountCreateWithoutMemberInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -798,6 +821,7 @@ export type AccountUncheckedCreateWithoutMemberInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -849,6 +873,7 @@ export type AccountScalarWhereInput = {
   label?: Prisma.StringFilter<"Account"> | string
   email?: Prisma.StringNullableFilter<"Account"> | string | null
   plan?: Prisma.StringNullableFilter<"Account"> | string | null
+  vendorOrg?: Prisma.StringNullableFilter<"Account"> | string | null
   status?: Prisma.EnumAccountStatusFilter<"Account"> | $Enums.AccountStatus
   exhaustedUntil?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
   isDefault?: Prisma.BoolFilter<"Account"> | boolean
@@ -866,6 +891,7 @@ export type AccountCreateWithoutWorkspaceInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -889,6 +915,7 @@ export type AccountUncheckedCreateWithoutWorkspaceInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -934,6 +961,7 @@ export type AccountCreateWithoutComputerInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -957,6 +985,7 @@ export type AccountUncheckedCreateWithoutComputerInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -1002,6 +1031,7 @@ export type AccountCreateWithoutSessionsInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -1026,6 +1056,7 @@ export type AccountUncheckedCreateWithoutSessionsInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -1060,6 +1091,7 @@ export type AccountUpdateWithoutSessionsInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1084,6 +1116,7 @@ export type AccountUncheckedUpdateWithoutSessionsInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1102,6 +1135,7 @@ export type AccountCreateWithoutLoginBackupInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -1126,6 +1160,7 @@ export type AccountUncheckedCreateWithoutLoginBackupInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -1160,6 +1195,7 @@ export type AccountUpdateWithoutLoginBackupInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1184,6 +1220,7 @@ export type AccountUncheckedUpdateWithoutLoginBackupInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1204,6 +1241,7 @@ export type AccountCreateManyMemberInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -1221,6 +1259,7 @@ export type AccountUpdateWithoutMemberInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1244,6 +1283,7 @@ export type AccountUncheckedUpdateWithoutMemberInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1265,6 +1305,7 @@ export type AccountUncheckedUpdateManyWithoutMemberInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1284,6 +1325,7 @@ export type AccountCreateManyWorkspaceInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -1301,6 +1343,7 @@ export type AccountUpdateWithoutWorkspaceInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1324,6 +1367,7 @@ export type AccountUncheckedUpdateWithoutWorkspaceInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1345,6 +1389,7 @@ export type AccountUncheckedUpdateManyWithoutWorkspaceInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1364,6 +1409,7 @@ export type AccountCreateManyComputerInput = {
   label: string
   email?: string | null
   plan?: string | null
+  vendorOrg?: string | null
   status?: $Enums.AccountStatus
   exhaustedUntil?: Date | string | null
   isDefault?: boolean
@@ -1381,6 +1427,7 @@ export type AccountUpdateWithoutComputerInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1404,6 +1451,7 @@ export type AccountUncheckedUpdateWithoutComputerInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1425,6 +1473,7 @@ export type AccountUncheckedUpdateManyWithoutComputerInput = {
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
   exhaustedUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1476,6 +1525,7 @@ export type AccountSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   label?: boolean
   email?: boolean
   plan?: boolean
+  vendorOrg?: boolean
   status?: boolean
   exhaustedUntil?: boolean
   isDefault?: boolean
@@ -1502,6 +1552,7 @@ export type AccountSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   label?: boolean
   email?: boolean
   plan?: boolean
+  vendorOrg?: boolean
   status?: boolean
   exhaustedUntil?: boolean
   isDefault?: boolean
@@ -1525,6 +1576,7 @@ export type AccountSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   label?: boolean
   email?: boolean
   plan?: boolean
+  vendorOrg?: boolean
   status?: boolean
   exhaustedUntil?: boolean
   isDefault?: boolean
@@ -1548,6 +1600,7 @@ export type AccountSelectScalar = {
   label?: boolean
   email?: boolean
   plan?: boolean
+  vendorOrg?: boolean
   status?: boolean
   exhaustedUntil?: boolean
   isDefault?: boolean
@@ -1557,7 +1610,7 @@ export type AccountSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "memberId" | "computerId" | "provider" | "source" | "label" | "email" | "plan" | "status" | "exhaustedUntil" | "isDefault" | "lastUsage" | "lastUsageAt" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
+export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "memberId" | "computerId" | "provider" | "source" | "label" | "email" | "plan" | "vendorOrg" | "status" | "exhaustedUntil" | "isDefault" | "lastUsage" | "lastUsageAt" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
 export type AccountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   member?: boolean | Prisma.MemberDefaultArgs<ExtArgs>
@@ -1600,6 +1653,11 @@ export type $AccountPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
      */
     email: string | null
     plan: string | null
+    /**
+     * Which subscription under that email (src/subscriptions.ts): Claude's organization id, the
+     * ChatGPT account Codex's limits are counted on. Null until its CLI said (a Claude token can't tell).
+     */
+    vendorOrg: string | null
     status: $Enums.AccountStatus
     /**
      * Out of usage until this time; another account of the member is used meanwhile.
@@ -2048,6 +2106,7 @@ export interface AccountFieldRefs {
   readonly label: Prisma.FieldRef<"Account", 'String'>
   readonly email: Prisma.FieldRef<"Account", 'String'>
   readonly plan: Prisma.FieldRef<"Account", 'String'>
+  readonly vendorOrg: Prisma.FieldRef<"Account", 'String'>
   readonly status: Prisma.FieldRef<"Account", 'AccountStatus'>
   readonly exhaustedUntil: Prisma.FieldRef<"Account", 'DateTime'>
   readonly isDefault: Prisma.FieldRef<"Account", 'Boolean'>

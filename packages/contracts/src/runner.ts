@@ -426,12 +426,22 @@ export const AccountLogin = z.object({
 export type AccountLogin = z.infer<typeof AccountLogin>
 
 // Runner -> API
+/**
+ * Who a login is signed in as, from the vendor's own CLI (`claude auth status`, Codex's
+ * `account/read`). Never the credential. `org` tells apart two subscriptions under one email:
+ * Claude's organization id, the ChatGPT account Codex's limits are counted on.
+ */
+const LoginIdentity = {
+  email: z.string().optional(),
+  plan: z.string().optional(),
+  org: z.string().optional(),
+}
+
 /** A harness signed in on a member's own machine, as its CLI says. Never a credential. */
 const MachineLogin = z.object({
   provider: HarnessId,
   loggedIn: z.boolean(),
-  email: z.string().optional(),
-  plan: z.string().optional(),
+  ...LoginIdentity,
 })
 
 export const RunnerToApi = z.discriminatedUnion('type', [
@@ -459,6 +469,12 @@ export const RunnerToApi = z.discriminatedUnion('type', [
    * Claude Code installed, on a machine without the `claude` command), as hello's machineLogins.
    */
   z.object({ type: z.literal('machine.logins'), logins: z.array(MachineLogin) }),
+  /**
+   * Who an account on this computer is signed in as, read after a turn on it (at most every few
+   * hours): the usage menu shows one subscription signed in on several computers once, and its
+   * limits apply to all of them (src/subscriptions.ts in the API). An older API drops it.
+   */
+  z.object({ type: z.literal('account.identity'), accountId: z.string(), ...LoginIdentity }),
   z.object({ type: z.literal('events'), events: z.array(SequencedEvent) }),
   /**
    * The threads whose events the API has not acknowledged for minutes, with since when (the
@@ -571,8 +587,7 @@ export const RunnerToApi = z.discriminatedUnion('type', [
     loginId: z.string(),
     ok: z.boolean(),
     error: z.string().optional(),
-    email: z.string().optional(),
-    plan: z.string().optional(),
+    ...LoginIdentity,
   }),
   /** A file read for thread.file.read, or why not. */
   z.object({

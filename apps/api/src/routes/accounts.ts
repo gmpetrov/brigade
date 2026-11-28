@@ -14,6 +14,7 @@ import { audit } from '../audit.js'
 import { featuresOfMember, requireFeature } from '../features.js'
 import { prisma, type ScopedDb } from '../db.js'
 import { hubs } from '../hub.js'
+import { subscriptionIds } from '../subscriptions.js'
 import {
   parseBody,
   requireUser,
@@ -136,9 +137,12 @@ export const accounts = new Hono<AppEnv>()
     const logins = rows.length
       ? await hubs.get(scope.workspaceId).loginStates(rows.map((a) => a.id))
       : {}
+    const subscriptions = subscriptionIds(rows)
     return c.json(
-      rows.map(({ member, ...a }) => ({
+      rows.map(({ member, vendorOrg: _, ...a }) => ({
         ...a,
+        // Its logins on other computers share it: the usage menu shows it once.
+        subscription: subscriptions.get(a.id) ?? a.id,
         mine: a.memberId === scope.memberId,
         shared: isShared(a.computer),
         addedBy: member.user.name,

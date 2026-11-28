@@ -9,6 +9,7 @@ import { signedOut, type SequencedEvent } from '@brigade/contracts'
 import { prisma, scoped, type Prisma } from './db.js'
 import { hubs } from './hub.js'
 import { noteFailure } from './ops/failures.js'
+import { subscriptionLogins } from './subscriptions.js'
 
 /** Turns failing for want of a login, in a row, before the account needs signing in again. */
 export const SIGN_IN_AFTER = 2
@@ -104,17 +105,27 @@ export async function noteOneAccount(
     where: { id: accountId, workspaceId: session.workspaceId },
   })
   if (!before) return
-  if (usage?.event.type === 'usage.updated' || worked)
+  if (usage?.event.type === 'usage.updated' || worked) {
+    // The subscription's usage and limits, whichever computer read them, are its other logins' too.
+    const logins = await subscriptionLogins(session.workspaceId, accountId)
+    const shared = {
+      ...(usage?.event.type === 'usage.updated'
+        ? { lastUsage: usage.event.limits as Prisma.InputJsonValue, lastUsageAt: new Date() }
+        : {}),
+      // A reply also proves usage is back, sooner than the reset said (a plan upgraded).
+      ...(worked ? { exhaustedUntil: null } : {}),
+    }
     await prisma.account.update({
       where: { id: accountId },
-      data: {
-        ...(usage?.event.type === 'usage.updated'
-          ? { lastUsage: usage.event.limits as Prisma.InputJsonValue, lastUsageAt: new Date() }
-          : {}),
-        // A reply also proves usage is back, sooner than the reset said (a plan upgraded).
-        ...(worked ? { status: 'ready', exhaustedUntil: null } : {}),
-      },
+      data: { ...shared, ...(worked ? { status: 'ready' } : {}) },
     })
+    const others = logins.filter((id) => id !== accountId)
+    if (others.length)
+      await prisma.account.updateMany({
+        where: { id: { in: others }, workspaceId: session.workspaceId },
+        data: shared,
+      })
+  }
   if (!failure || counted.size < SIGN_IN_AFTER || before.status === 'needs_sign_in') return
   // An expired login is a ticket for the member who owns the account: it notifies them. First,
   // so a run noted again after it failed still opens it.

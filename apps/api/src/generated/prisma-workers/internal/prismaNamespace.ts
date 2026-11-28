@@ -10361,6 +10361,7 @@ export const AccountScalarFieldEnum = {
   label: 'label',
   email: 'email',
   plan: 'plan',
+  vendorOrg: 'vendorOrg',
   status: 'status',
   exhaustedUntil: 'exhaustedUntil',
   isDefault: 'isDefault',

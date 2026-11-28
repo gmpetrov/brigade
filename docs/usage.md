@@ -58,6 +58,16 @@ Most of a turn's tokens are its context read again from the cache at each step,
 so input dwarfs output; a long thread costs more each turn than a short one.
 Plans limit usage over time windows rather than in tokens: the avatar menu's
 Usage row shows how much of each window is gone (from `Account.lastUsage`).
+An `Account` is a login on one computer, so a plan signed in on several is
+several rows with one usage (`apps/api/src/subscriptions.ts`): the same member's,
+provider's and email's, unless their CLIs named two organizations (`vendorOrg`:
+Claude's `orgId`, the ChatGPT account Codex's `account/read` names). The runner
+reads who each account is after a turn on it, every 6 hours at most
+(`account.identity`, `apps/runner/src/account-identity.ts`); a Claude token on a
+cloud computer can't tell, so its member's email stands. A usage reading, a
+reply that worked and a usage limit met apply to all its logins, so a thread is
+not sent to a computer whose login of it is out too; the menu shows it once
+(`subscription` in `GET /accounts`), and a window past its reset shows 0%.
 
 The tables give each row's tokens, its share, its turns (a routine's: its runs)
 and its tokens per run, the figure to compare to spot a thread or routine that

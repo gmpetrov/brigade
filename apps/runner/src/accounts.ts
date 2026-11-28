@@ -122,7 +122,9 @@ const find = (lines: string[], pattern: RegExp) =>
   lines.map((line) => line.match(pattern)).find(Boolean)
 
 type Prompt = { url: string; userCode?: string; flow: 'paste' | 'device' }
-type Done = { ok: boolean; error?: string; email?: string; plan?: string }
+/** Who a login is signed in as (account.identity): never the credential. */
+export type Identity = { email?: string; plan?: string; org?: string }
+type Done = { ok: boolean; error?: string } & Identity
 
 /** One running vendor login. */
 class Login {
@@ -337,21 +339,30 @@ class Login {
   }
 }
 
-/** Who the account is signed in as, from the CLI's own status command. Never the credential. */
-async function identity(account: AccountRef): Promise<{ email?: string; plan?: string }> {
+/** What `claude auth status --json` says of whom it is signed in as. */
+type ClaudeStatus = {
+  loggedIn?: boolean
+  email?: string
+  subscriptionType?: string
+  orgId?: string
+}
+
+const claudeIdentity = (status: ClaudeStatus): Identity => ({
+  ...(status.email ? { email: status.email } : {}),
+  ...(status.subscriptionType ? { plan: status.subscriptionType } : {}),
+  ...(status.orgId ? { org: status.orgId } : {}),
+})
+
+/**
+ * Who a Claude account is signed in as, from the CLI's own status command. Never the credential.
+ * Nothing for a long-lived token (a workspace computer's), which cannot tell.
+ */
+export async function identity(account: AccountRef): Promise<Identity> {
   if (account.provider === 'codex' || account.provider === 'antigravity') return {}
   const out = await run('claude', ['auth', 'status', '--json'], configEnv(account))
   if (out === undefined) return {}
   try {
-    const status = JSON.parse(out) as {
-      loggedIn?: boolean
-      email?: string
-      subscriptionType?: string
-    }
-    return {
-      ...(status.email ? { email: status.email } : {}),
-      ...(status.subscriptionType ? { plan: status.subscriptionType } : {}),
-    }
+    return claudeIdentity(JSON.parse(out) as ClaudeStatus)
   } catch {
     return {}
   }
@@ -373,16 +384,13 @@ const loginFile = (vendor: Vendor, home = homedir()) =>
  * login file does, and the turn's own copy of the CLI signs in with it.
  */
 export async function machineLogins(home = homedir()): Promise<
-  {
+  ({
     provider: 'claude_code' | 'codex' | 'antigravity'
     loggedIn: boolean
-    email?: string
-    plan?: string
-  }[]
+  } & Identity)[]
 > {
   const fileOnly = async (vendor: Vendor) =>
     WINDOWS && !(await vendorCli(vendor)) ? existsSync(loginFile(vendor, home)) : undefined
-  type ClaudeStatus = { loggedIn?: boolean; email?: string; subscriptionType?: string }
   const claudeFile = await fileOnly('claude')
   const claude: ClaudeStatus =
     claudeFile !== undefined
@@ -402,8 +410,7 @@ export async function machineLogins(home = homedir()): Promise<
     {
       provider: 'claude_code',
       loggedIn: claude.loggedIn === true,
-      ...(claude.email ? { email: claude.email } : {}),
-      ...(claude.subscriptionType ? { plan: claude.subscriptionType } : {}),
+      ...claudeIdentity(claude),
     },
     { provider: 'codex', loggedIn: codex },
     // Antigravity's once it was ever there, signed in or out since: an API from before Antigravity
