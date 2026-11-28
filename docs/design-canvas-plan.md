@@ -66,7 +66,8 @@ presence come later (end of this file).
    - One board selected shows handles on its four corners and edges: dragged,
      they set its width (200 to
      4000 px) and height (200 to 8000, the page then scrolls
-     inside), its opposite side staying put, with the size shown as it moves. ⌘D duplicates
+     inside), its opposite side staying put, with the size shown as it moves;
+     ⇧ keeps its shape. ⌘D duplicates
      the selected boards (each a copy of its page, `name-copy.html`, beside it),
      ⌫ deletes them (their pages stay in the folder; a design keeps one board).
      The title's ⋯ menu does both, and copies a link, exports a PNG or opens the

@@ -993,23 +993,33 @@ function DesignCanvasInner({
       const z = viewRef.current.zoom
       const dx = (m.clientX - start.cx) / z
       const dy = (m.clientY - start.cy) / z
-      const width = Math.round(
-        clamp(
-          edges.right ? start.width + dx : edges.left ? start.width - dx : start.width,
-          200,
-          4000,
-        ),
+      const horizontal = edges.left || edges.right
+      const vertical = edges.top || edges.bottom
+      let width = clamp(
+        edges.right ? start.width + dx : edges.left ? start.width - dx : start.width,
+        200,
+        4000,
       )
-      const height = Math.round(
-        clamp(
-          edges.bottom ? start.height + dy : edges.top ? start.height - dy : start.height,
-          200,
-          BOARD_HEIGHT_MAX,
-        ),
+      let height = clamp(
+        edges.bottom ? start.height + dy : edges.top ? start.height - dy : start.height,
+        200,
+        BOARD_HEIGHT_MAX,
       )
+      // ⇧: the shape it had. By a corner, the side that moved most leads; by an edge, that one.
+      const ratio = start.width / start.height
+      const keep = m.shiftKey
+      if (keep) {
+        const leadsWidth =
+          horizontal &&
+          (!vertical || Math.abs(width / start.width - 1) >= Math.abs(height / start.height - 1))
+        if (leadsWidth) height = clamp(width / ratio, 200, BOARD_HEIGHT_MAX)
+        else width = clamp(height * ratio, 200, 4000)
+      }
+      width = Math.round(width)
+      height = Math.round(height)
       last = {
         width,
-        ...(edges.top || edges.bottom ? { height } : {}),
+        ...(vertical || keep ? { height } : {}),
         // Dragged by its left or top: its other edge stays where it was.
         ...(edges.left ? { x: start.x + start.width - width } : {}),
         ...(edges.top ? { y: start.y + start.height - height } : {}),
