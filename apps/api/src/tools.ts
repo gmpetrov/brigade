@@ -16,6 +16,7 @@ import {
   TOOL_STATE_VALUE_MAX,
   TOOL_THUMBNAIL,
   ToolManifest,
+  declaresOperation,
   toolFolderOf,
   toolManifestPath,
   addToHead,
@@ -232,11 +233,15 @@ export const mayAttachAccount = (
   scope.role !== 'viewer' &&
   (c.createdByMemberId === scope.memberId || (c.reach === 'workspace' && admin(scope)))
 
-/** Whether an account is of an App a tool asks for: by its kind, or a custom server's prefix. */
-const askedFor = (manifest: ToolManifest | null, c: { kind: string; app: { mcp: unknown } }) =>
-  (manifest?.apps ?? []).some(
+/** What a tool asks of an account's App: its needs of that kind, or a custom server's prefix. */
+const needsOf = (manifest: ToolManifest | null, c: { kind: string; app: { mcp: unknown } }) =>
+  (manifest?.apps ?? []).filter(
     (need) => need.kind === c.kind || need.kind === customMcp(c.app)?.prefix,
   )
+
+/** Whether an account is of an App a tool asks for. */
+const askedFor = (manifest: ToolManifest | null, c: { kind: string; app: { mcp: unknown } }) =>
+  needsOf(manifest, c).length > 0
 
 const ACCOUNT_SELECT = {
   id: true,
@@ -765,14 +770,19 @@ export async function toolOperations(
   const { attached, connection } = await callableAccount(db, scope, tool, input.connectionId)
   if (connectors[connection.kind]?.auth === 'brigade') return []
   const operations = await grantOperations(db, scope, connection, attached.access)
-  return operations
-    .filter((o) => !('filesField' in o && o.filesField))
-    .map((o) => ({
-      name: o.name,
-      description: o.description,
-      write: o.write,
-      inputSchema: o.inputSchema,
-    }))
+  const needs = needsOf(tool.manifest, connection)
+  return (
+    operations
+      .filter((o) => !('filesField' in o && o.filesField))
+      // Only those its app.json declares, when it lists them.
+      .filter((o) => declaresOperation(needs, o.name))
+      .map((o) => ({
+        name: o.name,
+        description: o.description,
+        write: o.write,
+        inputSchema: o.inputSchema,
+      }))
+  )
 }
 
 /** An App's operation by name, as connector-calls finds it; undefined when it has none. */
@@ -807,6 +817,19 @@ export async function callToolOperation(
   const { attached, connection } = await callableAccount(db, scope, tool, input.connectionId)
   if (connectors[connection.kind]?.auth === 'brigade')
     throw new HTTPException(400, { message: `${appName(connection)} is not available to apps` })
+  // Its app.json lists the operations it calls: none other, whatever its code asks. The list is
+  // in the hashed files, so a save that widens it waits to be allowed again (callableAccount).
+  if (!declaresOperation(needsOf(tool.manifest, connection), input.operation))
+    throw new HTTPException(403, {
+      message: `The app does not declare ${input.operation} in its ${TOOL_MANIFEST}`,
+      res: Response.json(
+        {
+          error: `The app does not declare ${input.operation} in its ${TOOL_MANIFEST}`,
+          code: 'not_declared',
+        },
+        { status: 403 },
+      ),
+    })
   if (connection.app.disabledTools.includes(input.operation))
     throw new HTTPException(403, { message: `${input.operation} is turned off for this App` })
   const operation = await operationOf(db, scope, connection, input.operation)

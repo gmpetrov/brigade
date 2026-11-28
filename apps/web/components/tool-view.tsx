@@ -722,6 +722,13 @@ function ToolAccounts({
                       </span>
                     </h3>
                     {need.why && <p className="text-xs text-muted-foreground">{need.why}</p>}
+                    {need.operations && (
+                      <p className="text-xs break-words text-muted-foreground">
+                        {need.operations.length > 0
+                          ? `Only calls ${need.operations.join(', ')}`
+                          : 'Calls no operation'}
+                      </p>
+                    )}
                   </div>
                 </div>
                 {attached.map((a) => (

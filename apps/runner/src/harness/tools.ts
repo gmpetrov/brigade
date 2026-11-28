@@ -61,6 +61,7 @@ import type { LibraryOperation, StagedFile } from '../uploads.js'
 import type { Arrivals, Cut } from './arrivals.js'
 import { answerText, errorMessage } from './events.js'
 import { WIDGET_GUIDE } from './widget-guide.js'
+import { isPage, pinScripts, PINNED_FOLDER } from '../pin-scripts.js'
 
 export type ConnectorCaller = (call: {
   connectionId: string
@@ -1221,6 +1222,8 @@ export function libraryTools(options: {
   ) => Promise<{ screenshots: string[]; errors: string[]; thumbnail?: string }>
   /** Tools (docs/apps.md): the thread's starter has them. */
   tools?: boolean
+  /** Downloads the CDN scripts save_app pins (pin-scripts.ts); the global fetch unless a test's. */
+  fetch?: Parameters<typeof pinScripts>[1]
 }): Record<string, Tool> {
   /** A folder's files on this computer, as paths relative to it, without dotfiles and node_modules. */
   const folderFiles = async (folder: string) =>
@@ -1239,8 +1242,11 @@ export function libraryTools(options: {
     designs: string[],
     call: { toolCallId: string; toolName: string; input: unknown },
     onSaved?: (file: string, output: unknown) => void,
+    /** Files saved with these bytes rather than as they are in the folder, or added. */
+    contents?: ReadonlyMap<string, Buffer>,
   ) => {
-    const sources = new Map(files.map((f) => [f, `${folder}/${f}`]))
+    const sources = new Map<string, string | Buffer>(files.map((f) => [f, `${folder}/${f}`]))
+    for (const [file, bytes] of contents ?? []) sources.set(file, bytes)
     for (const design of designs) {
       const at = (file: string) => (design ? `${design}/${file}` : file)
       if (sources.has(at(DESIGN_THUMBNAIL)) || !sources.has(at(DESIGN_ENTRY))) continue
@@ -1251,7 +1257,7 @@ export function libraryTools(options: {
     }
     const saved: string[] = []
     for (const [file, source] of sources) {
-      const bytes = await options.readFile(source)
+      const bytes = typeof source === 'string' ? await options.readFile(source) : source
       try {
         const output = await options.call({
           ...call,
@@ -1696,6 +1702,21 @@ export function libraryTools(options: {
             throw new Error(
               `${TOOL_MANIFEST} is not valid: ${errorMessage(manifest.error)}. Nothing was saved.`,
             )
+          // Its CDN scripts, pinned: its page runs only scripts from its own files.
+          const pages = await Promise.all(
+            files.filter(isPage).map(async (file) => ({
+              file,
+              html: (await options.readFile(`${folder}/${file}`)).toString('utf8'),
+            })),
+          )
+          const pinning = await pinScripts(pages, options.fetch)
+          const contents = new Map<string, Buffer>(pinning.files)
+          for (const [file, html] of pinning.pages) contents.set(file, Buffer.from(html, 'utf8'))
+          const added = [...pinning.files.keys()].filter((f) => !files.includes(f))
+          if (files.length + added.length > TOOL_FILES_MAX)
+            throw new Error(
+              `An app can have up to ${TOOL_FILES_MAX} files; with its ${added.length} pinned scripts this one has ${files.length + added.length}`,
+            )
           let mention: string | undefined
           const saved = await saveFolder(
             folder,
@@ -1710,12 +1731,29 @@ export function libraryTools(options: {
               )?.[1]
               if (file === TOOL_ENTRY && id) mention = `@[${path}](document:${id})`
             },
+            contents,
           )
           const apps = manifest.data.apps ?? []
           return {
             path,
             files: saved,
             ...(mention ? { mention } : {}),
+            ...(pinning.pinned.length
+              ? {
+                  pinned:
+                    `Its CDN scripts were saved in its ${PINNED_FOLDER}/ folder, and its pages load them from there ` +
+                    `(the folder on this computer is as it was): ${pinning.pinned.map((p) => `${p.url} → ${p.file}`).join('; ')}. ` +
+                    'Each save downloads them again: a script that changed since makes the app ask again for its accounts.',
+                }
+              : {}),
+            ...(pinning.unpinned.length
+              ? {
+                  notPinned:
+                    'These scripts were left as they were, and will not load in the app, which runs only its own files: ' +
+                    pinning.unpinned.map((u) => `${u.url} (${u.why})`).join('; ') +
+                    '. Copy each one into the folder and load it with a relative src, or point to a single-file build and save again.',
+                }
+              : {}),
             ...(apps.length
               ? {
                   accounts:

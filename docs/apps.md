@@ -67,8 +67,20 @@ library in threads whose starter has the feature. An app is a folder on the team
 
 - `index.html`, its scripts, styles and assets, linked by relative paths;
 - `app.json`: `title`, `description`, `reads` (library folders it lists and loads; its own
-  always), `apps` (Apps it calls: `{ kind, access: "read" | "read_write", why }`) and `hosts`
-  (public APIs its script calls directly, as https origins). Lenient: a bad entry is left out.
+  always), `apps` (Apps it calls: `{ kind, access: "read" | "read_write", why, operations }`,
+  `operations` the names of those it calls) and `hosts` (public APIs its script calls directly, as
+  https origins). Lenient: a bad entry is left out, and an `operations` it cannot read allows none.
+
+A `<script src="https://…">` from a public CDN is pinned as `save_app` saves the app
+(`apps/runner/src/pin-scripts.ts`): the runner downloads it, checks it against the tag's
+`integrity` when it has one, saves it in the app's `_pinned/` folder (named by its content's hash)
+and points the tag there, with `data-pinned-from` saying where it came from. The folder on the
+teammate's computer stays as it was, so each save downloads the scripts again. A script that
+cannot be pinned stays as it was, refused when the page opens as before, and `save_app` says why
+(`notPinned`): not https, not one of the CDNs (`PINNED_HOSTS`: jsdelivr, unpkg, cdnjs, esm.sh,
+jspm, Skypack, jQuery's, Google's, Tailwind's, d3js.org, Plotly's), an answer that is not a script,
+over 5 MB (20 MB and 20 scripts a save), bytes that do not match its `integrity`, or a module that
+imports other files.
 
 `check_design` renders it like a design, with the bridge added as outside Brigade
 (`brigade.inBrigade` false: the app shows sample data). `save_app` saves the folder to a library
@@ -93,7 +105,8 @@ The sandbox host adds a script first in the head of an app's pages (`toolBridgeS
 | `badge.set(count)`, `badge.clear()`       | The app's count on its own icon, once installed on a Mac (below); `{ shown }` says whether it shows.         |
 
 Each returns a Promise and rejects with an `Error` whose `code` says why when it matters
-(`conflict`, `declined`, `tool_changed`, `not_usable`, `no_account`, `no_thread`, `app_error`).
+(`conflict`, `declined`, `tool_changed`, `not_declared`, `not_usable`, `no_account`, `no_thread`,
+`app_error`).
 
 The page talks only to the dashboard around it: its origin is opaque, it has no cookies, and its
 CSP lets it call nothing of the API (`toolCsp`). As it runs, the bridge opens a `MessageChannel` of
@@ -257,6 +270,14 @@ window's bridge, and uninstalls.
   the same catalog teammates use (`grantOperations`, `connectors`, `mcpOperation`), never a URL with
   a token added. Brigade knows which operations write, and no credential ever reaches the page.
   Operations that send files, and Brigade's own Apps (Email), are not available to apps.
+- **An app declares each operation it calls**, as Claude's artifacts declare each connector tool
+  they call. An App's `operations` in `app.json` is what the person attaching an account sees
+  ("Only calls …"), and the only operations its page may list (`apps.operations`) or call: any
+  other is refused before anyone is asked to confirm it (403 `not_declared`). The list is in the
+  hashed files, so a save that widens it waits for the app to be allowed again. Left out, every
+  operation of the attachment's access, as before it existed; a list it cannot read allows none.
+  Claude also asks each viewer to allow an artifact, since each viewer's own connectors run there;
+  here the account is attached once by who may give it, so that would add a click and no guard.
 - **Attaching an account is giving it.** Every member who may use the account can then call it
   through the app, so attaching follows giving an account to a teammate: its owner, or an owner or
   admin for a shared one; a personal account only by its owner. Calls follow using an account in a
@@ -267,9 +288,13 @@ window's bridge, and uninstalls.
   account allows the app again. This is the guard against an app's script being changed to send an
   account's data elsewhere: a sandboxed page can always load an image from anywhere, so the CSP is
   not one. So that the hash is the code that runs, scripts come only from the app's own address
-  (`script-src` its `/t/<token>/` path, and scripts written in its pages): no script from a CDN,
-  which can change without the app changing, no `eval`, no script from a `blob:` or `data:`
-  address. Library files it reads, under the same path, are never served as a script type (with
+  (`script-src` its `/t/<token>/` path, and scripts written in its pages): no script loaded from
+  a CDN as the page opens, which can change without the app changing, no `eval`, no script from a
+  `blob:` or `data:` address. A CDN script is pinned when the app is saved instead (above): its
+  bytes are then one of the app's files, in the hash, and a CDN that changes it later, or a
+  version tag that moves, changes nothing the app runs. Claude's chat artifacts load CDN scripts
+  as they open, but reach no account; with an account behind the page, that would let whoever
+  controls the CDN read what the account returns and send it away, so Brigade does not. Library files it reads, under the same path, are never served as a script type (with
   `nosniff`, a browser refuses to run them). An app's own code can still build a script from text
   it fetched on purpose: that is in the hashed code, for the person allowing it to see.
 - **Writes and messages wait for the person.** A write needs a `read_write` attachment and the
@@ -289,8 +314,9 @@ window's bridge, and uninstalls.
 - API: `apps/api/src/tools.ts` (views, state, files, accounts, calls, the sandbox host's `/t/`),
   `apps/api/src/routes/tools.ts` (`/api/apps/*`, behind the feature), `ToolState` and
   `ToolAccount` (`prisma/schema.prisma`), `tool_state` in `src/library-calls.ts`.
-- Runner: `save_app`, `read_app_state` (`apps/runner/src/harness/tools.ts`), the skill and
-  section (`apps/runner/src/instructions.ts`), the bridge in `check_design` (`src/design-shot.ts`).
+- Runner: `save_app`, `read_app_state` (`apps/runner/src/harness/tools.ts`), pinning CDN scripts
+  (`src/pin-scripts.ts`), the skill and section (`apps/runner/src/instructions.ts`), the bridge in
+  `check_design` (`src/design-shot.ts`).
 - Dashboard: `components/tool-view.tsx`, `lib/tool-host.ts`, `components/tool-gallery.tsx`, and
   apps in `components/library-browser.tsx` and `components/file-panel.tsx`; installing,
   `lib/desktop-apps.ts` and `app/app/apps/window/page.tsx`.
@@ -299,4 +325,5 @@ window's bridge, and uninstalls.
 - Sample: the Acme workspace's `Projects/Fall launch/visual-review.webapp` (`prisma/seed-tool.ts`).
 - Tests: `apps/api/test/tools.test.ts`, `apps/web/test/tool-host.test.ts`,
   `apps/desktop/test/installed-apps.test.ts`,
-  `apps/runner/test/save-tool.test.ts`, `packages/contracts/test/tool.test.mjs`.
+  `apps/runner/test/save-app.test.ts`, `apps/runner/test/pin-scripts.test.ts`,
+  `packages/contracts/test/tool.test.mjs`.

@@ -542,6 +542,71 @@ describe('tools', { skip: !database && 'no database answers' }, () => {
     assert.equal((await call('bob', 'notes_search', {})).status, 404)
   })
 
+  test('operations: an app calls only those its app.json lists, a widened list asks again', async () => {
+    const DECLARED = 'Film/declared.webapp'
+    const manifest = (operations: string[]) =>
+      save(
+        `${DECLARED}/app.json`,
+        JSON.stringify({ apps: [{ kind: 'notes', access: 'read_write', operations }] }),
+      )
+    await save(`${DECLARED}/index.html`, '<p>Declared</p>')
+    await manifest(['notes_search'])
+    const call = (operation: string, input: unknown, extra: object = {}) =>
+      post('/call', { path: DECLARED, connectionId: shared, operation, input, ...extra }, 'bob')
+    assert.equal(
+      (
+        await post(
+          '/accounts',
+          { path: DECLARED, connectionId: shared, access: 'read_write' },
+          'bob',
+        )
+      ).status,
+      204,
+    )
+    const view = await post('/view', { path: DECLARED }, 'bob')
+    assert.deepEqual(view.body.manifest.apps[0].operations, ['notes_search'])
+
+    // Listed: only what it declares, though the attachment would allow the write too.
+    const listed = await post('/operations', { path: DECLARED, connectionId: shared }, 'bob')
+    assert.equal(listed.status, 200)
+    assert.deepEqual(
+      (listed.body as unknown as { name: string }[]).map((o) => o.name),
+      ['notes_search'],
+    )
+    assert.equal((await call('notes_search', { q: 'x' })).status, 200)
+
+    // Not declared: refused before anyone is asked to confirm, and confirmed too.
+    const before = notes.length
+    for (const extra of [{}, { confirmed: true }]) {
+      const refused = await call('notes_add_note', { text: 'sneaky' }, extra)
+      assert.equal(refused.status, 403)
+      assert.equal(refused.body.code, 'not_declared')
+    }
+    assert.equal(notes.length, before, 'nothing written')
+
+    // Declaring it is a change of the app: it waits to be allowed, then asks for each write.
+    await manifest(['notes_search', 'notes_add_note'])
+    assert.equal((await call('notes_add_note', { text: 'ok' })).body.code, 'tool_changed')
+    assert.equal((await post('/accounts/allow', { path: DECLARED }, 'bob')).body.allowed, 1)
+    assert.equal((await call('notes_add_note', { text: 'ok' })).status, 428)
+    assert.equal((await call('notes_add_note', { text: 'ok' }, { confirmed: true })).status, 200)
+    assert.equal(notes.at(-1), 'ok')
+
+    // A list it could not read allows none, never all.
+    await save(
+      `${DECLARED}/app.json`,
+      JSON.stringify({
+        apps: [{ kind: 'notes', access: 'read_write', operations: 'notes_search' }],
+      }),
+    )
+    assert.equal((await post('/accounts/allow', { path: DECLARED }, 'bob')).body.allowed, 1)
+    assert.equal((await call('notes_search', {})).body.code, 'not_declared')
+    assert.deepEqual(
+      (await post('/operations', { path: DECLARED, connectionId: shared }, 'bob')).body,
+      [],
+    )
+  })
+
   test('a deleted key keeps its version: a write over an older one never lands on the new key', async () => {
     const set = (value: unknown, version?: number) =>
       post('/state', {

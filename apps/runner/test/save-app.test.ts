@@ -13,8 +13,15 @@ const { builtinSkills } = await import('../src/instructions.js')
 type Operation = { name: string; path: string }
 
 /** The library tools of a teammate whose thread's starter has apps (`tools` in its spec), or not. */
-function toolsOf(options: { tools?: boolean; manifest?: string; files?: string[] }) {
+function toolsOf(options: {
+  tools?: boolean
+  manifest?: string
+  files?: string[]
+  html?: string
+  fetch?: (url: string) => Promise<Response>
+}) {
   const asked: Operation[] = []
+  const bytes: Record<string, string> = {}
   const read: string[] = []
   const tools = libraryTools({
     access: 'read_write',
@@ -22,7 +29,11 @@ function toolsOf(options: { tools?: boolean; manifest?: string; files?: string[]
     readFile: async (file) => (
       read.push(file),
       Buffer.from(
-        /(app|tool)\.json$/.test(file) ? (options.manifest ?? '{"title":"Review"}') : '<p>Hi</p>',
+        /(app|tool)\.json$/.test(file)
+          ? (options.manifest ?? '{"title":"Review"}')
+          : /\.html$/.test(file)
+            ? (options.html ?? '<p>Hi</p>')
+            : '<p>Hi</p>',
       )
     ),
     stageFile: async () => {
@@ -31,17 +42,19 @@ function toolsOf(options: { tools?: boolean; manifest?: string; files?: string[]
     listFiles: async () => options.files ?? ['index.html', 'app.json', 'app.js'],
     renderDesign: async () => ({ screenshots: [], errors: [] }),
     call: async ({ operation }) => {
-      const op = operation as Operation
+      const op = operation as Operation & { bytes?: Buffer }
       asked.push({ name: op.name, path: op.path })
+      if (op.bytes) bytes[op.path] = op.bytes.toString('utf8')
       return op.name === 'save'
         ? { mention: `@[${op.path}](document:id-${op.path.split('/').pop()})` }
         : { shared: {} }
     },
     ...(options.tools !== undefined ? { tools: options.tools } : {}),
+    fetch: options.fetch ?? (async () => assert.fail('nothing to download')),
   })
   const run = (name: string, input: object) =>
     tools[name]!.execute!(input, { toolCallId: 'c1', messages: [] } as never)
-  return { tools, asked, read, run }
+  return { tools, asked, read, run, bytes }
 }
 
 test('only teammates of a thread whose starter has apps get them', () => {
@@ -73,6 +86,38 @@ test('saving an app saves its folder and names it by its page', async () => {
   assert.equal(result.files, 3)
   assert.equal(result.mention, '@[film/review.webapp](document:id-index.html)')
   assert.match(result.accounts, /github/)
+})
+
+test("an app's CDN scripts are pinned in it; the folder on this computer is left as it was", async () => {
+  const url = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'
+  const fetched: string[] = []
+  const { asked, run, read, bytes } = toolsOf({
+    tools: true,
+    html: `<script src="${url}"></script><script src="https://unpkg.com/gone@1/gone.js"></script>`,
+    fetch: async (u) => (
+      fetched.push(u),
+      u === url ? new Response('window.Chart = 1') : new Response('', { status: 404 })
+    ),
+  })
+  const result = (await run('save_app', { folder: '/w', path: 'a.webapp' })) as {
+    files: number
+    pinned: string
+    notPinned: string
+  }
+  assert.deepEqual(fetched, [url, 'https://unpkg.com/gone@1/gone.js'])
+  const pinned = asked.map((o) => o.path).find((p) => p.startsWith('a.webapp/_pinned/'))!
+  assert.match(pinned, /^a\.webapp\/_pinned\/[0-9a-f]{16}-chart\.umd\.min\.js$/)
+  assert.equal(bytes[pinned], 'window.Chart = 1')
+  const file = pinned.slice('a.webapp/'.length)
+  assert.equal(
+    bytes['a.webapp/index.html'],
+    `<script src="${file}" data-pinned-from="${url}"></script><script src="https://unpkg.com/gone@1/gone.js"></script>`,
+  )
+  assert.equal(result.files, 4)
+  assert.match(result.pinned, /chart\.umd\.min\.js/)
+  assert.match(result.notPinned, /gone\.js \(its address answered 404\)/)
+  // Read, never written: what it saved is built from the folder's files.
+  assert.ok(read.includes('/w/index.html'))
 })
 
 test('every file is saved as it is, a tool.json too', async () => {

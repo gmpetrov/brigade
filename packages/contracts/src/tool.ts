@@ -63,12 +63,40 @@ export function retiredAppFolderRefusal(path: string) {
 /** The library path of an app's manifest. */
 export const toolManifestPath = (folder: string) => `${folder}/${TOOL_MANIFEST}`
 
+/** An App's operation, by the name its catalog gives it (`list_issues`, `search_console_query`). */
+export const ToolOperationName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^\S+$/, 'An operation name, without spaces')
+
+/**
+ * Whether a tool's declarations let it use an operation of an account, given the needs that
+ * account answers (those of its kind): when one of them lists no operations, any; else only those
+ * listed by one of them.
+ */
+export function declaresOperation(needs: readonly ToolAppNeed[], operation: string) {
+  return needs.some((need) => need.operations === undefined || need.operations.includes(operation))
+}
+
 /** An App a tool asks for: its kind (`github`, `posthog`…) and whether it changes things there. */
 export const ToolAppNeed = z.object({
   kind: z.string().trim().min(1).max(100),
   access: z.enum(['read', 'read_write']).default('read'),
   /** Why, in a line, shown to the person attaching an account. */
   why: z.string().max(300).optional(),
+  /**
+   * The operations it calls, by name (`list_issues`): shown to the person attaching an account,
+   * and the only ones its page may list or call. Left out, every operation of its access. A bad
+   * name is left out; a list left empty that way allows none rather than all.
+   */
+  operations: z
+    .array(ToolOperationName.nullable().catch(null))
+    .max(100)
+    .transform((list) => [...new Set(list.filter((o): o is string => o !== null))])
+    .optional()
+    .catch([]),
 })
 export type ToolAppNeed = z.infer<typeof ToolAppNeed>
 

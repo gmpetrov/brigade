@@ -581,8 +581,13 @@ function toolSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
     '## The folder',
     `Make it in a folder on this computer with \`${TOOL_ENTRY}\` and \`${TOOL_MANIFEST}\` at its top, and its scripts, ` +
       'styles and assets beside them, linked by relative paths. Its scripts run only from its own files or written in ' +
-      'its pages: copy a library it needs into the folder (download its built file), never a `<script>` from a CDN, and ' +
-      'no `eval`. Stylesheets, fonts and images may come from public CDNs (Google Fonts, jsdelivr). Keep it one screen ' +
+      "its pages, and no `eval`. A library from a public CDN (jsdelivr, unpkg, cdnjs, esm.sh, jspm, Skypack, jQuery's, " +
+      "Google's, Tailwind's, d3js.org, Plotly's) is fine as a `<script src=\"https://…\">` of one file with an exact " +
+      'version (`https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js`): `save_app` downloads it, checks ' +
+      'it against its `integrity` attribute when it has one, saves it in the app (`_pinned/`) and points the tag there, ' +
+      "so it runs as one of the app's files. A module that imports other files, or a library that loads more scripts " +
+      'from the CDN as it runs, does not work: use its single-file build, or copy its files into the folder. ' +
+      'Stylesheets, fonts and images may come from public CDNs (Google Fonts, jsdelivr). Keep it one screen ' +
       'that fills the frame and works from 360px wide.',
     `\`${TOOL_MANIFEST}\`:\n\n` +
       '```json\n' +
@@ -590,14 +595,17 @@ function toolSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
       '  "title": "Clip review",\n' +
       '  "description": "Watch the generated clips, approve or reject each, and send the picks to the thread.",\n' +
       '  "reads": ["Projects/Film/clips"],\n' +
-      '  "apps": [{ "kind": "github", "access": "read", "why": "Lists the open pull requests" }],\n' +
+      '  "apps": [{ "kind": "github", "access": "read", "why": "Lists the open pull requests", "operations": ["github_list_pull_requests"] }],\n' +
       '  "hosts": ["https://api.coingecko.com"]\n' +
       '}\n' +
       '```\n\n' +
       '- `reads`: library folders it lists and loads (its own folder always). Nothing else of the library reaches it.\n' +
       "- `apps`: Apps it calls, by kind (`github`, `posthog`, `stripe`, `gmail`, a custom server's prefix…). `access` " +
       'is `read` (default) or `read_write` when it changes things there. A person attaches an account of each from the ' +
-      "app's Accounts button; until then, and again after each save that changes the app, its calls are refused.\n" +
+      "app's Accounts button; until then, and again after each save that changes the app, its calls are refused. " +
+      '`operations` lists, by name, every operation the app calls: the person attaching an account sees them, and ' +
+      'Brigade refuses any other (`code` "not_declared"). Always list them; left out, every operation of its access ' +
+      'is allowed.\n' +
       '- `hosts`: public APIs its script calls directly with `fetch`, needing no account. Anything else it calls goes ' +
       'through `window.brigade`.',
     '## window.brigade',
@@ -625,7 +633,7 @@ function toolSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
       '(ratings, notes, their picks) in `state`, and what the team decides together in `shared`, written with the ' +
       'version it read so two people never overwrite each other.\n' +
       '- `apps.call` takes an account by its kind or `connectionId`, and an operation by the same name as your own tool for it ' +
-      '(`github_list_pull_requests`); `apps.operations` lists them with their input schemas. Its result is what the App ' +
+      '(`github_list_pull_requests`); `apps.operations` lists those it may call with their input schemas. Its result is what the App ' +
       'returned. A write (an operation that changes something) needs `"access": "read_write"` and Brigade asks the person ' +
       'to confirm each one in its own dialog: call writes only from a click.\n' +
       '- `thread.send` writes in the thread that saved the app last, as the person, once they confirm. Use it to hand ' +
@@ -641,7 +649,9 @@ function toolSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
     'Check it with `check_design` on the folder (it renders like a design: screenshots and the errors its page logged), ' +
       `open the screenshots and fix what is off. Then save it with \`save_app\` to a library path ending in \`${TOOL_SUFFIX}\`, ` +
       'next to the work it belongs to, and name it in your reply by the `mention` `save_app` returns: it opens the ' +
-      'app beside the thread. Saving again replaces it; the library keeps earlier versions. ' +
+      'app beside the thread. Its result names the CDN scripts it pinned, and those it could not (`notPinned`, ' +
+      'with why): those do not load in the app, so fix each and save again. ' +
+      'Saving again replaces it; the library keeps earlier versions. ' +
       `Before you change a saved app, copy its files from \`${libraryDir}/<path>/\` over your working copy.`,
   ].join('\n\n')
   return [

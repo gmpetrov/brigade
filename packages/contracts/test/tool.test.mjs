@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   ToolManifest,
+  declaresOperation,
   retiredAppFolderRefusal,
   toolFolderOf,
   toolManifestPath,
@@ -37,6 +38,37 @@ test('app.json is lenient: a bad entry is left out, not the manifest', () => {
     { kind: 'posthog', access: 'read_write' },
   ])
   assert.deepEqual(parsed.hosts, ['https://api.example.com'])
+})
+
+test('an app lists the operations it calls; a bad list allows none, a missing one all', () => {
+  const parsed = ToolManifest.parse({
+    apps: [
+      {
+        kind: 'github',
+        operations: ['github_list_pull_requests', 'has space', 7, 'github_list_pull_requests'],
+      },
+      { kind: 'posthog', operations: 'posthog_query' },
+      { kind: 'linear', operations: [] },
+      { kind: 'stripe' },
+    ],
+  })
+  assert.deepEqual(
+    parsed.apps.map((a) => a.operations),
+    [['github_list_pull_requests'], [], [], undefined],
+  )
+  // A need without the key has none, rather than an undefined one.
+  assert.equal('operations' in parsed.apps[3], false)
+  const [github, posthog, linear, stripe] = parsed.apps
+  assert.equal(declaresOperation([github], 'github_list_pull_requests'), true)
+  assert.equal(declaresOperation([github], 'github_merge_pull_request'), false)
+  assert.equal(declaresOperation([posthog], 'posthog_query'), false)
+  assert.equal(declaresOperation([linear], 'linear_list_issues'), false)
+  assert.equal(declaresOperation([stripe], 'anything'), true)
+  // Two needs of one kind: either one's list, or all when one lists none.
+  assert.equal(declaresOperation([github, linear], 'github_list_pull_requests'), true)
+  assert.equal(declaresOperation([github, stripe], 'github_merge_pull_request'), true)
+  // No need of the account's kind: nothing.
+  assert.equal(declaresOperation([], 'anything'), false)
 })
 
 test("an old app's page or manifest in a .tool folder is refused; other files are not", () => {
