@@ -17,6 +17,7 @@ import {
   TOOL_THUMBNAIL,
   ToolManifest,
   declaresOperation,
+  declaredOperations,
   toolFolderOf,
   toolManifestPath,
   addToHead,
@@ -319,6 +320,7 @@ export async function openToolView(
       usable: a.connection.status === 'active' && usableBy(a.connection, scope.memberId),
       changed: a.codeHash !== tool.codeHash,
       attachedBy: a.attachedByMemberId ? (names.get(a.attachedByMemberId) ?? null) : null,
+      operations: declaredOperations(needsOf(tool.manifest, a.connection)) ?? null,
     })),
     attachable: accounts
       .filter((c) => !taken.has(c.id) && askedFor(tool.manifest, c) && mayAttachAccount(scope, c))
@@ -327,6 +329,7 @@ export async function openToolView(
         kind: customMcp(c.app)?.prefix ?? c.kind,
         app: appName(c),
         account: c.externalAccount ?? c.label,
+        operations: declaredOperations(needsOf(tool.manifest, c)) ?? null,
       })),
     mayAttach: scope.role !== 'viewer',
     expiresAt: expiresAt.toISOString(),

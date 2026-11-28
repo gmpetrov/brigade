@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { matchesIntegrity, pinScripts, PINNED_SCRIPT_MAX } from '../src/pin-scripts.js'
+import {
+  matchesIntegrity,
+  PAGE_SCAN_MAX,
+  pinScripts,
+  PINNED_SCRIPT_MAX,
+} from '../src/pin-scripts.js'
 
 const CHART = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'
 const chartJs = Buffer.from('window.Chart = function () {}')
@@ -45,7 +50,7 @@ test('a CDN script is downloaded once, saved in _pinned/ and its tags point ther
         html: `<script src='${CHART}'></script><script src="app.js"></script>`,
       },
     ],
-    fetcher,
+    { fetch: fetcher },
   )
   assert.equal(asked.length, 1)
   assert.equal(result.files.size, 1)
@@ -70,7 +75,7 @@ test('a page without CDN scripts is left as it is, and nothing is downloaded', a
   const html =
     '<script src="app.js"></script><script>const s = 1</script><!-- <script src="https://x.example/a.js"></script> -->' +
     '<script type="application/json" src="https://x.example/data.json"></script>'
-  const result = await pinScripts([{ file: 'index.html', html }], fetcher)
+  const result = await pinScripts([{ file: 'index.html', html }], { fetch: fetcher })
   assert.equal(asked.length, 0)
   assert.equal(result.pages.size, 0)
   assert.equal(result.files.size, 0)
@@ -79,7 +84,7 @@ test('a page without CDN scripts is left as it is, and nothing is downloaded', a
 test('a script whose bytes do not match its integrity is never pinned', async () => {
   const { fetcher } = cdn({ [CHART]: { body: 'stealAccountData()' } })
   const html = `<script src="${CHART}" integrity="${sri(chartJs)}"></script>`
-  const result = await pinScripts([{ file: 'index.html', html }], fetcher)
+  const result = await pinScripts([{ file: 'index.html', html }], { fetch: fetcher })
   assert.equal(result.files.size, 0)
   assert.equal(result.pages.size, 0)
   assert.match(result.unpinned[0]!.why, /does not match its integrity/)
@@ -103,7 +108,7 @@ test('what cannot be pinned is left as it was, with why', async () => {
     '<script src="http://unpkg.com/plain@1/plain.js"></script>',
     `<script src="${CHART}" integrity="md5-abc"></script>`,
   ].join('')
-  const result = await pinScripts([{ file: 'index.html', html }], fetcher)
+  const result = await pinScripts([{ file: 'index.html', html }], { fetch: fetcher })
   assert.equal(result.files.size, 0)
   assert.equal(result.pages.size, 0)
   assert.deepEqual(
@@ -140,7 +145,7 @@ test('only the public CDNs are ever asked, redirects included', async () => {
     '<script src="https://unpkg.com:8443/x.js"></script>',
     '<script src="https://unpkg.com/loop@1"></script>',
   ].join('')
-  const result = await pinScripts([{ file: 'index.html', html }], fetcher)
+  const result = await pinScripts([{ file: 'index.html', html }], { fetch: fetcher })
   // Redirects followed within the CDN; never to another address, nor to any of the others.
   assert.deepEqual(
     asked.filter((u) => !u.includes('loop')),
@@ -171,7 +176,7 @@ test('a module in one file is pinned as a module', async () => {
         html: `<script type="module" src="//esm.sh/tiny@1/es2022/tiny.bundle"></script>`,
       },
     ],
-    fetcher,
+    { fetch: fetcher },
   )
   const [file] = [...result.files.keys()]
   assert.match(file!, /^_pinned\/[0-9a-f]{16}-tiny\.bundle\.mjs$/)
@@ -187,4 +192,81 @@ test('integrity is checked as a browser does: by its strongest algorithm', () =>
   assert.equal(matchesIntegrity(bytes, `${sri(bytes, 'sha256')} sha512-AAAA`), false)
   assert.equal(matchesIntegrity(bytes, `sha256-AAAA ${sri(bytes, 'sha512')}`), true)
   assert.equal(matchesIntegrity(bytes, 'md5-AAAA'), undefined)
+})
+
+test('only real script tags are rewritten: not a custom element, nor text that shows one', async () => {
+  const { asked, fetcher } = cdn({ [CHART]: { body: chartJs } })
+  const example = `<script src="${CHART}"></script>`
+  const html = [
+    `<script-example src="${CHART}"></script-example>`,
+    `<textarea>${example}</textarea>`,
+    `<title>${example}</title>`,
+    `<style>/* ${example} */</style>`,
+    `<script>const s = '${example.replace('</script>', '<\\/script>')}'</script>`,
+    `<noscript>${example}</noscript>`,
+    `<!-- ${example} -->`,
+    `<SCRIPT SRC="${CHART}" DEFER></SCRIPT>`,
+  ].join('\n')
+  const result = await pinScripts([{ file: 'index.html', html }], { fetch: fetcher })
+  assert.equal(asked.length, 1)
+  const [file] = [...result.files.keys()]
+  const out = result.pages.get('index.html')!
+  // Everything but the last tag is as it was.
+  assert.equal(
+    out,
+    html.replace(
+      `<SCRIPT SRC="${CHART}" DEFER>`,
+      `<script src="${file}" data-pinned-from="${CHART}" DEFER>`,
+    ),
+  )
+})
+
+test("a pinned script's path fits the library's, or it is not pinned", async () => {
+  const long = `https://cdn.jsdelivr.net/npm/x@1/${'a'.repeat(200)}.js`
+  const { fetcher } = cdn({ [long]: { body: 'window.x = 1' } })
+  const page = [{ file: 'index.html', html: `<script src="${long}"></script>` }]
+  const fits = await pinScripts(page, { fetch: fetcher, pathMax: 40 })
+  const [file] = [...fits.files.keys()]
+  assert.ok(file!.length <= 40, file)
+  assert.match(file!, /^_pinned\/[0-9a-f]{16}-a+\.js$/)
+  const none = await pinScripts(page, { fetch: fetcher, pathMax: 28 })
+  assert.equal(none.files.size, 0)
+  assert.equal(none.pages.size, 0)
+  assert.match(none.unpinned[0]!.why, /library path is too long/)
+})
+
+test('a module importing through a comment is still one that imports', async () => {
+  const url = 'https://esm.sh/a@1/a.mjs'
+  const { fetcher } = cdn({
+    [url]: { body: 'import /* the base */ "./base.js"; export const a = 1' },
+  })
+  const result = await pinScripts(
+    [{ file: 'index.html', html: `<script type="module" src="${url}"></script>` }],
+    { fetch: fetcher },
+  )
+  assert.equal(result.files.size, 0)
+  assert.match(result.unpinned[0]!.why, /imports other files/)
+})
+
+test('pages are read one at a time, and a very large one is not looked at', async () => {
+  const { asked, fetcher } = cdn({ [CHART]: { body: chartJs } })
+  const reads: string[] = []
+  const page = (file: string, html: string) => ({
+    file,
+    read: async () => (reads.push(file), Buffer.from(html)),
+  })
+  const big = `<script src="${CHART}"></script>` + ' '.repeat(PAGE_SCAN_MAX)
+  const result = await pinScripts(
+    [
+      page('big.html', big),
+      page('plain.html', '<p>Hi</p>'),
+      page('index.html', `<script src="${CHART}"></script>`),
+    ],
+    { fetch: fetcher },
+  )
+  assert.deepEqual(reads, ['big.html', 'plain.html', 'index.html'])
+  assert.equal(asked.length, 1)
+  assert.deepEqual([...result.pages.keys()], ['index.html'])
+  assert.match(result.unscanned[0]!.why, /larger than 2 MB/)
+  assert.equal(result.unscanned[0]!.file, 'big.html')
 })

@@ -19,6 +19,8 @@ function toolsOf(options: {
   files?: string[]
   html?: string
   fetch?: (url: string) => Promise<Response>
+  /** What the library on this computer has in the app's _pinned/ folder. */
+  pinnedBefore?: string[]
 }) {
   const asked: Operation[] = []
   const bytes: Record<string, string> = {}
@@ -39,7 +41,12 @@ function toolsOf(options: {
     stageFile: async () => {
       throw new Error('not here')
     },
-    listFiles: async () => options.files ?? ['index.html', 'app.json', 'app.js'],
+    listFiles: async (folder) =>
+      folder.startsWith('/library/')
+        ? folder.endsWith('/_pinned')
+          ? (options.pinnedBefore ?? [])
+          : []
+        : (options.files ?? ['index.html', 'app.json', 'app.js']),
     renderDesign: async () => ({ screenshots: [], errors: [] }),
     call: async ({ operation }) => {
       const op = operation as Operation & { bytes?: Buffer }
@@ -106,6 +113,8 @@ test("an app's CDN scripts are pinned in it; the folder on this computer is left
   }
   assert.deepEqual(fetched, [url, 'https://unpkg.com/gone@1/gone.js'])
   const pinned = asked.map((o) => o.path).find((p) => p.startsWith('a.webapp/_pinned/'))!
+  // Saved before the pages that point to it.
+  assert.equal(asked[0]!.path, pinned)
   assert.match(pinned, /^a\.webapp\/_pinned\/[0-9a-f]{16}-chart\.umd\.min\.js$/)
   assert.equal(bytes[pinned], 'window.Chart = 1')
   const file = pinned.slice('a.webapp/'.length)
@@ -118,6 +127,36 @@ test("an app's CDN scripts are pinned in it; the folder on this computer is left
   assert.match(result.notPinned, /gone\.js \(its address answered 404\)/)
   // Read, never written: what it saved is built from the folder's files.
   assert.ok(read.includes('/w/index.html'))
+})
+
+test('pins an earlier save made and this one no longer has are retired, nothing else', async () => {
+  const url = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'
+  const { asked, run } = toolsOf({
+    tools: true,
+    files: ['index.html', 'app.json', '_pinned/0000000000000000-mine.js'],
+    html: `<script src="${url}"></script>`,
+    fetch: async () => new Response('window.Chart = 1'),
+    pinnedBefore: ['1111111111111111-old.js', '0000000000000000-mine.js', 'nested/x.js'],
+  })
+  const result = (await run('save_app', { folder: '/w', path: 'a.webapp' })) as { pinned: string }
+  const deleted = asked.filter((o) => o.name === 'delete').map((o) => o.path)
+  // The old one goes; the folder's own pin stays, and so does the one just saved.
+  assert.deepEqual(deleted, ['a.webapp/_pinned/1111111111111111-old.js'])
+  assert.equal(asked.at(-1)!.name, 'delete', 'after every file is saved')
+  assert.match(result.pinned, /1 script pinned before and no longer used went/)
+})
+
+test("a pinned script's library path stays within the library's 500 characters", async () => {
+  const url = `https://cdn.jsdelivr.net/npm/x@1/${'long-name-'.repeat(8)}.js`
+  const path = `${'deep/'.repeat(88)}x.webapp`
+  const { asked, run } = toolsOf({
+    tools: true,
+    html: `<script src="${url}"></script>`,
+    fetch: async () => new Response('window.x = 1'),
+  })
+  await run('save_app', { folder: '/w', path })
+  const pinned = asked.find((o) => o.path.includes('/_pinned/'))!.path
+  assert.ok(path.length > 440 && pinned.length <= 500, `${pinned.length}`)
 })
 
 test('every file is saved as it is, a tool.json too', async () => {

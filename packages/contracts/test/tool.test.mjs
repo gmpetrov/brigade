@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   ToolManifest,
+  declaredOperations,
   declaresOperation,
   retiredAppFolderRefusal,
   toolFolderOf,
@@ -69,6 +70,10 @@ test('an app lists the operations it calls; a bad list allows none, a missing on
   assert.equal(declaresOperation([github, stripe], 'github_merge_pull_request'), true)
   // No need of the account's kind: nothing.
   assert.equal(declaresOperation([], 'anything'), false)
+  // What the Accounts panel shows: the same answer, for each account.
+  assert.deepEqual(declaredOperations([github, linear]), ['github_list_pull_requests'])
+  assert.equal(declaredOperations([github, stripe]), undefined)
+  assert.deepEqual(declaredOperations([posthog]), [])
 })
 
 test("an old app's page or manifest in a .tool folder is refused; other files are not", () => {

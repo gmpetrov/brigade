@@ -1223,7 +1223,7 @@ export function libraryTools(options: {
   /** Tools (docs/apps.md): the thread's starter has them. */
   tools?: boolean
   /** Downloads the CDN scripts save_app pins (pin-scripts.ts); the global fetch unless a test's. */
-  fetch?: Parameters<typeof pinScripts>[1]
+  fetch?: NonNullable<Parameters<typeof pinScripts>[1]>['fetch']
 }): Record<string, Tool> {
   /** A folder's files on this computer, as paths relative to it, without dotfiles and node_modules. */
   const folderFiles = async (folder: string) =>
@@ -1702,17 +1702,20 @@ export function libraryTools(options: {
             throw new Error(
               `${TOOL_MANIFEST} is not valid: ${errorMessage(manifest.error)}. Nothing was saved.`,
             )
-          // Its CDN scripts, pinned: its page runs only scripts from its own files.
-          const pages = await Promise.all(
-            files.filter(isPage).map(async (file) => ({
+          // Its CDN scripts, pinned: its page runs only scripts from its own files. Each page read
+          // in turn, and kept only when its tags are rewritten.
+          const pinning = await pinScripts(
+            files.filter(isPage).map((file) => ({
               file,
-              html: (await options.readFile(`${folder}/${file}`)).toString('utf8'),
+              read: () => options.readFile(`${folder}/${file}`),
             })),
+            // The library takes paths of up to 500 characters.
+            { fetch: options.fetch, pathMax: 500 - path.length - 1 },
           )
-          const pinning = await pinScripts(pages, options.fetch)
           const contents = new Map<string, Buffer>(pinning.files)
           for (const [file, html] of pinning.pages) contents.set(file, Buffer.from(html, 'utf8'))
-          const added = [...pinning.files.keys()].filter((f) => !files.includes(f))
+          const pins = [...pinning.files.keys()]
+          const added = pins.filter((f) => !files.includes(f))
           if (files.length + added.length > TOOL_FILES_MAX)
             throw new Error(
               `An app can have up to ${TOOL_FILES_MAX} files; with its ${added.length} pinned scripts this one has ${files.length + added.length}`,
@@ -1721,7 +1724,8 @@ export function libraryTools(options: {
           const saved = await saveFolder(
             folder,
             path,
-            files,
+            // Its pinned scripts first: a page never points to one not saved yet.
+            [...pins, ...files.filter((f) => !pins.includes(f))],
             [''],
             { toolCallId, toolName: 'save_app', input },
             (file, output) => {
@@ -1733,6 +1737,29 @@ export function libraryTools(options: {
             },
             contents,
           )
+          // Scripts pinned by an earlier save that this one no longer has, in the folder or pinned
+          // now: retired, so that pins do not pile up as versions change. Best effort, from the
+          // library as this computer has it.
+          const kept = new Set([...files, ...pins])
+          const earlier = await options
+            .listFiles(`${options.libraryDir}/${path}/${PINNED_FOLDER}`)
+            .catch(() => [] as string[])
+          let retired = 0
+          for (const name of earlier) {
+            const file = `${PINNED_FOLDER}/${name}`
+            if (name.includes('/') || kept.has(file)) continue
+            try {
+              await options.call({
+                toolCallId,
+                toolName: 'save_app',
+                input,
+                operation: { name: 'delete', path: `${path}/${file}` },
+              })
+              retired++
+            } catch {
+              // Gone already, or not this teammate's to remove: left.
+            }
+          }
           const apps = manifest.data.apps ?? []
           return {
             path,
@@ -1743,7 +1770,19 @@ export function libraryTools(options: {
                   pinned:
                     `Its CDN scripts were saved in its ${PINNED_FOLDER}/ folder, and its pages load them from there ` +
                     `(the folder on this computer is as it was): ${pinning.pinned.map((p) => `${p.url} → ${p.file}`).join('; ')}. ` +
-                    'Each save downloads them again: a script that changed since makes the app ask again for its accounts.',
+                    'Each save downloads them again: a script that changed since makes the app ask again for its accounts.' +
+                    (retired
+                      ? ` ${retired} script${retired === 1 ? '' : 's'} pinned before and no longer used went.`
+                      : ''),
+                }
+              : retired
+                ? {
+                    pinned: `${retired} script${retired === 1 ? '' : 's'} pinned before and no longer used went.`,
+                  }
+                : {}),
+            ...(pinning.unscanned.length
+              ? {
+                  notScanned: pinning.unscanned.map((u) => `${u.file}: ${u.why}`).join('; '),
                 }
               : {}),
             ...(pinning.unpinned.length

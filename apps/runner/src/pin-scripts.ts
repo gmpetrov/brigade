@@ -15,6 +15,12 @@ export const PINNED_SCRIPT_MAX = 5 * 1024 * 1024
 /** Scripts one save pins, at most, and their bytes in all. */
 export const PINNED_SCRIPTS_MAX = 20
 export const PINNED_TOTAL_MAX = 20 * 1024 * 1024
+/**
+ * A page larger than this is not looked at, and the pages rewritten keep this much in all: a save
+ * holds what it rewrites until it is sent, and one page at a time of the rest.
+ */
+export const PAGE_SCAN_MAX = 2 * 1024 * 1024
+export const PAGES_REWRITTEN_MAX = 20 * 1024 * 1024
 const FETCH_TIMEOUT_MS = 30_000
 
 export type PinnedScript = { url: string; file: string }
@@ -27,7 +33,12 @@ export type Pinning = {
   files: Map<string, Buffer>
   pinned: PinnedScript[]
   unpinned: UnpinnedScript[]
+  /** Pages not looked at, with why. */
+  unscanned: { file: string; why: string }[]
 }
+
+/** A page of the app: its text as it is now, or how to read it. */
+export type Page = { file: string; html: string } | { file: string; read: () => Promise<Buffer> }
 
 type Fetch = (url: string, init: { signal: AbortSignal; redirect: 'manual' }) => Promise<Response>
 
@@ -57,9 +68,75 @@ const fromCdn = (url: URL) =>
 /** The pages of an app: its HTML files. */
 export const isPage = (file: string) => /\.html?$/i.test(file)
 
-/** `<script …>` opening tags, outside comments. */
-const SCRIPT_TAG = /<script\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi
-const COMMENT = /<!--[\s\S]*?-->/g
+/**
+ * Elements whose content is text, not markup (as an HTML parser reads it, scripts enabled): a
+ * `<script>` written there is not a tag, and is left as it is.
+ */
+const RAW_TEXT = new Set([
+  'script',
+  'style',
+  'textarea',
+  'title',
+  'xmp',
+  'iframe',
+  'noembed',
+  'noframes',
+  'noscript',
+])
+
+/**
+ * The `<script …>` start tags of a page, as an HTML parser finds them: outside comments and the
+ * text of elements such as `<textarea>`, never a custom element named `script-…`. Each with where
+ * it starts and ends and the text of its attributes.
+ */
+export function* scriptTags(
+  html: string,
+): Generator<{ start: number; end: number; attributes: string }> {
+  const lower = html.toLowerCase()
+  const length = html.length
+  let at = 0
+  while (at < length) {
+    const open = html.indexOf('<', at)
+    if (open < 0) return
+    if (html.startsWith('<!--', open)) {
+      const close = html.indexOf('-->', open + 4)
+      at = close < 0 ? length : close + 3
+      continue
+    }
+    const name = /^<([a-zA-Z][^\s/>]*)/.exec(html.slice(open, open + 100))?.[1]?.toLowerCase()
+    if (!name) {
+      at = open + 1
+      continue
+    }
+    // The tag's end: its `>`, outside quoted values.
+    let end = open + 1 + name.length
+    let quote: string | null = null
+    for (; end < length; end++) {
+      const c = html[end]!
+      if (quote) {
+        if (c === quote) quote = null
+      } else if (c === '"' || c === "'") quote = c
+      else if (c === '>') break
+    }
+    if (end >= length) return
+    if (name === 'script')
+      yield {
+        start: open,
+        end: end + 1,
+        attributes: html.slice(open + 1 + name.length, end).replace(/\/\s*$/, ''),
+      }
+    if (name === 'plaintext') return
+    at = end + 1
+    if (RAW_TEXT.has(name)) {
+      // Its text runs to its own end tag: `</name` then a space, `/` or `>`.
+      const closing = new RegExp(`</${name}[\\s/>]`, 'g')
+      closing.lastIndex = at
+      const close = closing.exec(lower)
+      at = close ? close.index : length
+    }
+  }
+}
+
 /** One attribute of a tag: its name and its value, quoted or not. */
 const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
 
@@ -116,12 +193,22 @@ export function matchesIntegrity(bytes: Buffer, integrity: string): boolean | un
   return hashes.some((h) => h.algorithm === strongest && normal(h.digest) === normal(actual))
 }
 
-/** A module that imports other files: pinned alone, its imports would be refused. */
-const IMPORTS =
-  /(?:^|[^\w$.])(?:import\s*(?:[\w$*{}\s,]+?\s*from\s*)?|export\s*[\w$*{}\s,]*?\s*from\s*|import\s*\(\s*)["'`][^"'`]+["'`]/
+/** Space, or comments, between a module's words. */
+const GAP = String.raw`(?:\s|/\*[\s\S]*?\*/|//[^\n]*(?:\n|$))*`
+/**
+ * A module that imports other files: pinned alone, its imports would be refused. Text that only
+ * looks like an import (in a string) counts too: such a module is left as it was, never pinned
+ * broken.
+ */
+const IMPORTS = new RegExp(
+  String.raw`(?:^|[^\w$.])(?:import${GAP}(?:[\w$*{}\s,]+?${GAP}from${GAP})?|export${GAP}[\w$*{}\s,]*?${GAP}from${GAP}|import${GAP}\(${GAP})["'\x60]`,
+)
 
-/** A pinned script's name: its content's hash, then its own name, as a script. */
-function pinnedName(url: URL, bytes: Buffer, module: boolean) {
+/**
+ * A pinned script's name: its content's hash, then its own name, as a script, cut to fit in
+ * `max` characters (the library takes paths of up to 500); undefined when even the hash does not.
+ */
+function pinnedName(url: URL, bytes: Buffer, module: boolean, max: number) {
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
   const last = url.pathname.split('/').filter(Boolean).pop() ?? ''
   let named = last
@@ -130,13 +217,16 @@ function pinnedName(url: URL, bytes: Buffer, module: boolean) {
   } catch {
     // Kept as it is: only a name.
   }
-  const base =
+  const clean =
     (named || url.hostname)
       .replace(/[^\w.-]+/g, '-')
       .replace(/^[.-]+/, '')
-      .slice(0, 60) || 'script'
-  const script = /\.m?js$/i.test(base) ? base : `${base}${module ? '.mjs' : '.js'}`
-  return `${PINNED_FOLDER}/${hash}-${script}`
+      .replace(/\.m?js$/i, '') || 'script'
+  const extension = /\.mjs$/i.test(named) || (module && !/\.js$/i.test(named)) ? '.mjs' : '.js'
+  const prefix = `${PINNED_FOLDER}/${hash}-`
+  const room = Math.min(60, max - prefix.length - extension.length)
+  if (room < 1) return undefined
+  return `${prefix}${clean.slice(0, room).replace(/[.-]+$/, '') || 'script'}${extension}`
 }
 
 /** A path relative to a page of the app, to a file at the top of its folder. */
@@ -213,10 +303,22 @@ async function download(url: URL, fetcher: Fetch, left: number): Promise<Fetched
  * `integrity`, checked here, and `crossorigin` go, since the copy is one of the app's own files).
  */
 export async function pinScripts(
-  pages: { file: string; html: string }[],
-  fetcher: Fetch = fetch,
+  pages: readonly Page[],
+  options: {
+    fetch?: Fetch | undefined
+    /** The longest path a pinned script may have in the app's folder. */
+    pathMax?: number
+  } = {},
 ): Promise<Pinning> {
-  const result: Pinning = { pages: new Map(), files: new Map(), pinned: [], unpinned: [] }
+  const fetcher = options.fetch ?? fetch
+  const pathMax = options.pathMax ?? Infinity
+  const result: Pinning = {
+    pages: new Map(),
+    files: new Map(),
+    pinned: [],
+    unpinned: [],
+    unscanned: [],
+  }
   // One download an address, whichever pages and tags load it; one outcome a tag's kind of check.
   const downloads = new Map<string, Promise<Fetched>>()
   const outcomes = new Map<string, { file: string } | { why: string }>()
@@ -248,7 +350,8 @@ export async function pinScripts(
           'it is a module that imports other files, which would not load: use a build in one ' +
           'file (a UMD or IIFE script, or a bundled module)',
       }
-    const file = pinnedName(url, fetched.bytes, module)
+    const file = pinnedName(url, fetched.bytes, module, pathMax)
+    if (!file) return { why: "the app's library path is too long to hold a pinned script" }
     result.files.set(file, fetched.bytes)
     return { file }
   }
@@ -266,13 +369,27 @@ export async function pinScripts(
     return outcome
   }
 
+  let rewritten = 0
   for (const page of pages) {
-    const comments = [...page.html.matchAll(COMMENT)].map((m) => [m.index, m.index + m[0].length])
-    const inComment = (at: number) => comments.some(([start, end]) => at >= start! && at < end!)
+    let html: string
+    if ('html' in page) html = page.html
+    else {
+      // One page at a time: those it leaves as they are are not kept.
+      const bytes = await page.read()
+      if (bytes.byteLength > PAGE_SCAN_MAX) {
+        if (bytes.includes('<script') || bytes.includes('<SCRIPT'))
+          result.unscanned.push({
+            file: page.file,
+            why: `larger than ${PAGE_SCAN_MAX / 1024 / 1024} MB, its scripts were not looked at`,
+          })
+        continue
+      }
+      html = bytes.toString('utf8')
+    }
+    if (!/<script/i.test(html)) continue
     const edits: { start: number; end: number; text: string }[] = []
-    for (const tag of page.html.matchAll(SCRIPT_TAG)) {
-      if (inComment(tag.index)) continue
-      const attributes = attributesOf(tag[1]!)
+    for (const tag of scriptTags(html)) {
+      const attributes = attributesOf(tag.attributes)
       const src = attributes.find((a) => a.name === 'src')
       if (src?.value === undefined) continue
       const url = externalUrl(src.value)
@@ -298,17 +415,24 @@ export async function pinScripts(
       )
       if (!('file' in outcome)) continue
       const kept = attributes
-        .filter((a) => a.name !== 'src' && a.name !== 'integrity' && a.name !== 'crossorigin')
-        .filter((a) => a.name !== 'data-pinned-from')
+        .filter((a) => !['src', 'integrity', 'crossorigin', 'data-pinned-from'].includes(a.name))
         .map((a) => a.raw)
       const text = `<script src="${escape(fromPage(page.file, outcome.file))}" data-pinned-from="${escape(url.href)}"${kept.length ? ` ${kept.join(' ')}` : ''}>`
-      edits.push({ start: tag.index, end: tag.index + tag[0].length, text })
+      edits.push({ start: tag.start, end: tag.end, text })
     }
     if (!edits.length) continue
-    let html = page.html
+    if (rewritten + html.length > PAGES_REWRITTEN_MAX) {
+      result.unscanned.push({
+        file: page.file,
+        why: `its pages to rewrite pass ${PAGES_REWRITTEN_MAX / 1024 / 1024} MB, so it was left as it was`,
+      })
+      continue
+    }
+    let out = html
     for (const edit of edits.reverse())
-      html = html.slice(0, edit.start) + edit.text + html.slice(edit.end)
-    result.pages.set(page.file, html)
+      out = out.slice(0, edit.start) + edit.text + out.slice(edit.end)
+    rewritten += out.length
+    result.pages.set(page.file, out)
   }
   return result
 }

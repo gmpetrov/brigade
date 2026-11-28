@@ -74,7 +74,13 @@ library in threads whose starter has the feature. An app is a folder on the team
 A `<script src="https://…">` from a public CDN is pinned as `save_app` saves the app
 (`apps/runner/src/pin-scripts.ts`): the runner downloads it, checks it against the tag's
 `integrity` when it has one, saves it in the app's `_pinned/` folder (named by its content's hash)
-and points the tag there, with `data-pinned-from` saying where it came from. The folder on the
+and points the tag there, with `data-pinned-from` saying where it came from. Only real script
+tags are, as an HTML parser finds them: not a `<script-…>` custom element, nor one written in a
+comment, a `<textarea>` or another element whose content is text. Pins are saved before the pages
+that point to them, and a pin an earlier save made that this one no longer has (in the folder, or
+pinned now) is retired after it, so they do not pile up as versions change. Pages are read one at
+a time, and only those rewritten are kept (20 MB in all); one over 2 MB is not looked at. A pin's
+name is cut to fit the library's 500-character paths. The folder on the
 teammate's computer stays as it was, so each save downloads the scripts again. A script that
 cannot be pinned stays as it was, refused when the page opens as before, and `save_app` says why
 (`notPinned`): not https, not one of the CDNs (`PINNED_HOSTS`: jsdelivr, unpkg, cdnjs, esm.sh,
@@ -272,10 +278,13 @@ window's bridge, and uninstalls.
   Operations that send files, and Brigade's own Apps (Email), are not available to apps.
 - **An app declares each operation it calls**, as Claude's artifacts declare each connector tool
   they call. An App's `operations` in `app.json` is what the person attaching an account sees
-  ("Only calls …"), and the only operations its page may list (`apps.operations`) or call: any
+  ("Only calls …", per account as the API decides it: `operations` on the view's accounts, null
+  for any), and the only operations its page may list (`apps.operations`) or call: any
   other is refused before anyone is asked to confirm it (403 `not_declared`). The list is in the
   hashed files, so a save that widens it waits for the app to be allowed again. Left out, every
   operation of the attachment's access, as before it existed; a list it cannot read allows none.
+  Two entries of one App: what either lists, or any operation when one lists none
+  (`declaredOperations` in contracts).
   Claude also asks each viewer to allow an artifact, since each viewer's own connectors run there;
   here the account is attached once by who may give it, so that would add a click and no guard.
 - **Attaching an account is giving it.** Every member who may use the account can then call it

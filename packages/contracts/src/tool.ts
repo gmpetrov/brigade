@@ -72,12 +72,25 @@ export const ToolOperationName = z
   .regex(/^\S+$/, 'An operation name, without spaces')
 
 /**
- * Whether a tool's declarations let it use an operation of an account, given the needs that
- * account answers (those of its kind): when one of them lists no operations, any; else only those
- * listed by one of them.
+ * The operations a tool's declarations let it use on an account, given the needs that account
+ * answers (those of its kind): undefined for any, when one of them lists none; else those listed by
+ * one of them. The API calls by this (apps/api/src/tools.ts) and the Accounts panel shows it.
  */
-export function declaresOperation(needs: readonly ToolAppNeed[], operation: string) {
-  return needs.some((need) => need.operations === undefined || need.operations.includes(operation))
+export function declaredOperations(
+  needs: readonly Pick<ToolAppNeed, 'operations'>[],
+): string[] | undefined {
+  if (needs.some((need) => need.operations === undefined)) return undefined
+  return [...new Set(needs.flatMap((need) => need.operations ?? []))]
+}
+
+/** Whether a tool's declarations let it use an operation of an account (declaredOperations). */
+export function declaresOperation(
+  needs: readonly Pick<ToolAppNeed, 'operations'>[],
+  operation: string,
+) {
+  if (needs.length === 0) return false
+  const declared = declaredOperations(needs)
+  return declared === undefined || declared.includes(operation)
 }
 
 /** An App a tool asks for: its kind (`github`, `posthog`…) and whether it changes things there. */
@@ -154,6 +167,11 @@ export type ToolAccount = {
   /** The tool changed since it was attached: its calls wait until someone allows it again. */
   changed: boolean
   attachedBy: string | null
+  /**
+   * The operations the tool may call with it, as the API decides (declaredOperations): null for
+   * any of its access. Missing from an API older than declarations.
+   */
+  operations?: string[] | null
 }
 
 /** What the dashboard needs to show a tool. */
@@ -171,7 +189,14 @@ export type ToolView = {
   teammate: { id: string; name: string } | null
   accounts: ToolAccount[]
   /** Accounts of the workspace this member may attach, by the App the tool asks for. */
-  attachable: { connectionId: string; kind: string; app: string; account: string }[]
+  attachable: {
+    connectionId: string
+    kind: string
+    app: string
+    account: string
+    /** What the tool could call with it, once attached (ToolAccount's). */
+    operations?: string[] | null
+  }[]
   /** Whether this member may attach and detach accounts. */
   mayAttach: boolean
   expiresAt: string

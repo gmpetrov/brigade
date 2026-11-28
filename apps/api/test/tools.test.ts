@@ -565,6 +565,13 @@ describe('tools', { skip: !database && 'no database answers' }, () => {
     )
     const view = await post('/view', { path: DECLARED }, 'bob')
     assert.deepEqual(view.body.manifest.apps[0].operations, ['notes_search'])
+    // What the Accounts panel shows is what the API allows with each account.
+    assert.deepEqual(
+      (view.body.accounts as { connectionId: string; operations: unknown }[]).find(
+        (a) => a.connectionId === shared,
+      )?.operations,
+      ['notes_search'],
+    )
 
     // Listed: only what it declares, though the attachment would allow the write too.
     const listed = await post('/operations', { path: DECLARED, connectionId: shared }, 'bob')
@@ -605,6 +612,26 @@ describe('tools', { skip: !database && 'no database answers' }, () => {
       (await post('/operations', { path: DECLARED, connectionId: shared }, 'bob')).body,
       [],
     )
+
+    // Two needs of the App, one listing none: any operation, and the panel says so.
+    await save(
+      `${DECLARED}/app.json`,
+      JSON.stringify({
+        apps: [
+          { kind: 'notes', access: 'read_write', operations: ['notes_search'] },
+          { kind: 'notes', access: 'read' },
+        ],
+      }),
+    )
+    assert.equal((await post('/accounts/allow', { path: DECLARED }, 'bob')).body.allowed, 1)
+    const both = await post('/view', { path: DECLARED }, 'bob')
+    assert.equal(
+      (both.body.accounts as { connectionId: string; operations: unknown }[]).find(
+        (a) => a.connectionId === shared,
+      )?.operations,
+      null,
+    )
+    assert.equal((await call('notes_add_note', { text: 'any' })).status, 428)
   })
 
   test('a deleted key keeps its version: a write over an older one never lands on the new key', async () => {
