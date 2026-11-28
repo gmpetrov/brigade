@@ -7,13 +7,7 @@ import { AppWindow, FileText, ListChecks, Palette, Upload } from 'lucide-react'
 import { useEffect, type ComponentType } from 'react'
 import { kindStyle, type CardKind } from '@/components/library-cards'
 import { NewThread, useLastTeammate, useThreadDraft } from '@/components/new-thread'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Teammate } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -158,13 +152,12 @@ export function AskDialog({
   useEffect(() => set(message), [message, set])
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className={cn('max-h-[90vh] overflow-y-auto sm:max-w-xl')}>
+      <DialogContent
+        aria-describedby={undefined}
+        className={cn('max-h-[90vh] overflow-y-auto sm:max-w-xl')}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            Change the message if you like, then start the thread. What the teammate makes is saved
-            to the library.
-          </DialogDescription>
         </DialogHeader>
         {teammate ? (
           <NewThread
