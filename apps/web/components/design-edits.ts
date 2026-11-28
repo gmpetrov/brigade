@@ -39,6 +39,8 @@ export class DesignEdits {
   private saving = new Map<string, Promise<void>>()
   private done: ((DesignChange & { at: number }) | (DesignStep & { at: number }))[] = []
   private undone: (DesignChange | DesignStep)[] = []
+  /** A step of the design on its way: undo and redo wait for it, so they act on what it left. */
+  private settling = false
   /** Versions this canvas saved. */
   readonly own = new Set<string>()
   /** Saves answered so far: a view asked before the last one may not have it. */
@@ -76,10 +78,10 @@ export class DesignEdits {
   }
 
   get canUndo() {
-    return this.done.length > 0
+    return !this.settling && this.done.length > 0
   }
   get canRedo() {
-    return this.undone.length > 0
+    return !this.settling && this.undone.length > 0
   }
   get busy() {
     return this.saving.size > 0 || [...this.queued.values()].some((ops) => ops.length > 0)
@@ -111,22 +113,34 @@ export class DesignEdits {
     this.events.onChange()
   }
 
+  /**
+   * Runs a step of the design (undo or redo), the history held still until it settles; refused
+   * (the design changed since), it goes back where it was.
+   */
+  private settle(run: () => Promise<unknown> | void, back: () => void) {
+    this.settling = true
+    void Promise.resolve()
+      .then(run)
+      .catch(back)
+      .finally(() => {
+        this.settling = false
+        this.events.onChange()
+      })
+    this.events.onChange()
+  }
+
   /** The change to show and save to undo the last one (none for a change to the design). */
   undo(): DesignChange | null {
+    if (this.settling) return null
     const last = this.done.pop()
     if (!last) return null
     this.undone.push(last)
     if ('kind' in last) {
-      // Refused (the design changed since): the step stays to undo.
-      void Promise.resolve()
-        .then(() => last.undo())
-        .catch(() => {
-          const at = this.undone.lastIndexOf(last)
-          if (at >= 0) this.undone.splice(at, 1)
-          this.done.push(last)
-          this.events.onChange()
-        })
-      this.events.onChange()
+      this.settle(last.undo, () => {
+        const at = this.undone.lastIndexOf(last)
+        if (at >= 0) this.undone.splice(at, 1)
+        this.done.push(last)
+      })
       return null
     }
     this.queue(last.folder, last.file, last.undo)
@@ -134,21 +148,17 @@ export class DesignEdits {
   }
 
   redo(): DesignChange | null {
+    if (this.settling) return null
     const next = this.undone.pop()
     if (!next) return null
     const entry = { ...next, at: 0 }
     this.done.push(entry)
     if ('kind' in next) {
-      // Refused: the step stays to redo.
-      void Promise.resolve()
-        .then(() => next.redo())
-        .catch(() => {
-          const at = this.done.lastIndexOf(entry)
-          if (at >= 0) this.done.splice(at, 1)
-          this.undone.push(next)
-          this.events.onChange()
-        })
-      this.events.onChange()
+      this.settle(next.redo, () => {
+        const at = this.done.lastIndexOf(entry)
+        if (at >= 0) this.done.splice(at, 1)
+        this.undone.push(next)
+      })
       return null
     }
     this.queue(next.folder, next.file, next.ops)

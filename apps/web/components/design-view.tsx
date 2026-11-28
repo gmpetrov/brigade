@@ -897,18 +897,30 @@ function DesignFrame({
     const at = editsSender?.order.indexOf(id) ?? -1
     return at >= 0 ? at + 1 : designEdits.findIndex((e) => e.id === id) + 1
   }
-  const pins = ownEdits.flatMap((e) => {
+  /**
+   * The board a comment is on now: the one with its key while it shows the same page, else the
+   * first that shows that page (boards before it deleted or duplicated), else none.
+   */
+  const boardOfEdit = (e: (typeof designEdits)[number]) => {
+    if (!e.board) return undefined
+    const b = boardByKey(e.board)
+    if (!e.file || (b && b.file === e.file)) return b
+    return allBoards.find((o) => o.folder === e.folder && o.file === e.file)
+  }
+  /** The comments on an element, numbered; those whose board went away have no pin. */
+  const stacked = ownEdits.flatMap((e) => {
     if (!e.board || !e.rect) return []
     return [
       {
         key: e.id,
-        board: e.board,
+        board: boardOfEdit(e)?.key,
         rect: e.rect,
         n: numberOf(e.id),
         open: bubble?.edit === e.id,
       },
     ]
   })
+  const pins = stacked.flatMap((p) => (p.board ? [{ ...p, board: p.board }] : []))
 
   // Leaving Comment, or the board going away, closes it.
   useEffect(() => {
@@ -917,19 +929,22 @@ function DesignFrame({
 
   function openPin(id: string) {
     const e = ownEdits.find((x) => x.id === id)
-    if (!e?.board || !e.rect) return
-    if (focus && focus !== e.board) openBoard(e.board)
-    setBubble({ board: e.board, rect: e.rect, target: null, edit: id })
+    const board = e && boardOfEdit(e)?.key
+    if (!board || !e.rect) return
+    if (focus && focus !== board) openBoard(board)
+    setBubble({ board, rect: e.rect, target: null, edit: id })
   }
 
   /** A pin from the list: brought into view, its bubble open. */
   function goToPin(id: string) {
     const e = ownEdits.find((x) => x.id === id)
-    if (!e?.board || !e.rect) return
-    if (focus && focus !== e.board) openBoard(e.board)
+    const board = e && boardOfEdit(e)?.key
+    if (!board || !e.rect) return
+    const rect = e.rect
+    if (focus && focus !== board) openBoard(board)
     // Once the board is the one shown.
-    requestAnimationFrame(() => canvas.current?.reveal(e.board!, e.rect!))
-    setBubble({ board: e.board, rect: e.rect, target: null, edit: id })
+    requestAnimationFrame(() => canvas.current?.reveal(board, rect))
+    setBubble({ board, rect, target: null, edit: id })
   }
 
   const onPicked = useRef<(board: CanvasBoard, element: Inspected) => void>(() => {})
@@ -955,6 +970,7 @@ function DesignFrame({
       addDesignEdit(threadId, {
         folder: where,
         board: at?.board.key ?? null,
+        ...(at ? { file: at.board.file } : {}),
         rect,
         label: commentLabel(at, where),
         where: commentWhere({ folder: where, target: at }),
@@ -998,10 +1014,14 @@ function DesignFrame({
   type Board = DesignBoard & Record<string, unknown>
 
   /** The design's boards as the view gives them: its own, else those shown for its viewports. */
+  const viewRef = useRef(view)
+  viewRef.current = view
+  /** The boards of the view shown now (read through its ref: callbacks made once use it too). */
   const viewBoards = (): Board[] => {
-    const manifest = view?.manifest ?? null
-    if (manifest?.boards?.length && view?.boards?.length === manifest.boards.length)
-      return view.boards as Board[]
+    const v = viewRef.current
+    const manifest = v?.manifest ?? null
+    if (manifest?.boards?.length && v?.boards?.length === manifest.boards.length)
+      return v.boards as Board[]
     if (manifest?.boards?.length) return manifest.boards
     // Without boards of its own: those the canvas shows, without places, so they stay in rows.
     return designBoards(manifest)
@@ -1009,99 +1029,163 @@ function DesignFrame({
       .map(({ x: _x, y: _y, row: _row, index: _index, ...b }) => b)
   }
   /**
-   * The boards and the version of `design.json` they are, as this canvas last knew them: the
-   * view's, or what its own last save wrote, until the view brings that version or a newer one.
+   * The boards and the version of `design.json` they are, as this canvas last knew them (the
+   * view's, or what its own last save wrote), and `order`: the version whose boards' order the
+   * canvas shows. A key names a board by its place in that order, so a change made on a list in
+   * another order (a delete or a duplicate saved, the view not back yet) would hit another board.
    */
-  const known = useRef<{ boards: Board[]; sha: string | null } | null>(null)
-  /** Changes to the boards, one after the other: each is made on the version the last one wrote. */
+  const known = useRef<{ boards: Board[]; sha: string | null; order: string | null } | null>(null)
+  /** Versions of `design.json` this canvas wrote or wrote over: a view of one is behind. */
+  const ours = useRef(new Set<string>())
+  /** Changes to the boards, one after the other, each made on the list the last one wrote. */
   const boardQueue = useRef<Promise<unknown>>(Promise.resolve())
   const boardSaves = useRef(0)
-  useEffect(() => {
-    // A view that comes while a save is on its way may be from before it: the save's answer says.
-    if (!view || boardSaves.current) return
-    known.current = { boards: viewBoards(), sha: view.manifestSha ?? null }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- by the view
-  }, [view])
-  const boardList = (): Board[] => known.current?.boards ?? viewBoards()
+  /** The view as the canvas shows it: the known list follows it, unless a save is on its way. */
+  const followView = useCallback(() => {
+    const v = viewRef.current
+    if (!v || boardSaves.current) return
+    const sha = v.manifestSha ?? null
+    // The version this canvas wrote last, back in the view: same list, its order shown now.
+    if (known.current && known.current.sha === sha) known.current.order = sha
+    // A view from before what this canvas wrote: a newer one is on its way.
+    else if (known.current && sha && ours.current.has(sha)) return
+    else known.current = { boards: viewBoards(), sha, order: sha }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the view through its ref
+  }, [])
+  useEffect(() => followView(), [view, followView])
 
   function queueBoards<T>(work: () => Promise<T>): Promise<T> {
     boardSaves.current++
     const run = boardQueue.current
       .catch(() => {})
       .then(work)
-      .finally(() => boardSaves.current--)
+      .finally(() => {
+        boardSaves.current--
+        followView()
+      })
     boardQueue.current = run
     return run
   }
 
-  /**
-   * Saves the boards, in turn, on the version this canvas knows. With `at`, only if that is still
-   * the version (an undo or redo, made on what the step before it wrote). The version it wrote.
-   */
-  const saveBoards = (
+  /** Pages copied for boards that were not saved: to the trash, unless a board shows them. */
+  const discardPages = (files: string[]) =>
+    api('/designs/pages/discard', { body: { path: folder, files } }).catch(() => {})
+
+  /** Writes a list over the version `base`, and knows it as the last one. */
+  async function putBoards(
     boards: Board[],
-    said: string,
-    options: { trash?: string[]; at?: string | null } = {},
-  ) =>
-    queueBoards(async () => {
-      const base = known.current?.sha ?? view?.manifestSha ?? null
-      if (options.at !== undefined && options.at !== base) {
-        const error = new Error('The screens changed since: this can’t be undone any more.')
-        setNotice({ text: error.message, error: true })
-        throw error
-      }
-      try {
-        const saved = await api<{ sha256: string }>('/designs/boards', {
-          method: 'PUT',
-          body: {
-            path: folder,
-            boards,
-            base,
-            ...(options.trash?.length ? { trash: options.trash } : {}),
-          },
-        })
-        known.current = { boards, sha: saved.sha256 }
-        setNotice({ text: `${said}.` })
-        return saved.sha256
-      } catch (e) {
-        setNotice({ text: (e as Error).message, error: true })
-        throw e
-      }
+    base: string | null,
+    order: string | null | 'new',
+    trash?: string[],
+  ) {
+    const { sha256 } = await api<{ sha256: string }>('/designs/boards', {
+      method: 'PUT',
+      body: { path: folder, boards, base, ...(trash?.length ? { trash } : {}) },
     })
+    if (base) ours.current.add(base)
+    known.current = { boards, sha: sha256, order: order === 'new' ? sha256 : order }
+    return sha256
+  }
 
   /**
-   * A change to the boards themselves (moved, renamed, resized, deleted), saved into
-   * `design.json`; undo puts back the list they had, as for a page's change, and only on the
-   * version the change wrote (else it says so, and the step stays to undo).
+   * A change to the boards themselves (moved, renamed, resized, deleted, duplicated), saved into
+   * `design.json`. Made in turn, on the list the last change wrote (`change` gets it and gives
+   * the new one, with the pages it copied), and refused when the order of the boards changed
+   * since the canvas showed it: a key names a board by its place in that order. It is a step of
+   * undo, as a page's change is: undo puts the list back (copied pages to the trash), redo makes
+   * the change again, both only on the version the step left, else they say so and it stays.
    */
-  async function changeBoards(after: Board[], before: Board[], done: string) {
+  async function changeBoards(
+    change: (boards: Board[]) => Promise<{ after: Board[]; made?: string[] } | null>,
+    done: string,
+    options: { reorders?: boolean } = {},
+  ) {
     setNotice(undefined)
-    let at: string
+    const shown = viewRef.current?.manifestSha ?? null
+    const fail = (message: string) => {
+      setNotice({ text: message, error: true })
+      return new Error(message)
+    }
+    const order = (current: { order: string | null }) => (options.reorders ? 'new' : current.order)
+    /** The change on the list known now; null when there is nothing to change. */
+    const apply = async (said: string) => {
+      const current = known.current!
+      const result = await change(current.boards)
+      if (!result) return null
+      const made = result.made ?? []
+      try {
+        const at = await putBoards(result.after, current.sha, order(current))
+        setNotice({ text: `${said}.` })
+        return { before: current.boards, made, at }
+      } catch (e) {
+        // Not saved: the pages copied for it go, whatever the manifest says now.
+        if (made.length) await discardPages(made)
+        throw fail((e as Error).message)
+      }
+    }
+    let step: { before: Board[]; made: string[]; at: string } | null
     try {
-      at = await saveBoards(after, done)
-    } catch {
+      step = await queueBoards(async () => {
+        known.current ??= { boards: viewBoards(), sha: shown, order: shown }
+        if (known.current.order !== shown) throw fail('The screens are updating. Try again.')
+        return apply(done)
+      })
+    } catch (e) {
+      if (!(e instanceof Error) || !e.message) return
+      setNotice({ text: e.message, error: true })
       return
     }
+    if (!step) return
+    const s = step
+    /** Runs a history action in turn, only on the version the step left. */
+    const onIts = (work: () => Promise<void>) =>
+      queueBoards(async () => {
+        if (known.current?.sha !== s.at)
+          throw fail('The screens changed since: this can’t be undone any more.')
+        await work()
+      })
     edits.current!.pushStep({
       kind: 'design',
-      undo: async () => {
-        at = await saveBoards(before, `${done}: undone`, { at })
-      },
-      redo: async () => {
-        at = await saveBoards(after, `${done}: redone`, { at })
-      },
+      undo: () =>
+        onIts(async () => {
+          const current = known.current!
+          try {
+            s.at = await putBoards(s.before, current.sha, order(current), s.made)
+          } catch (e) {
+            throw fail((e as Error).message)
+          }
+          setNotice({ text: `${done}: undone.` })
+        }),
+      redo: () =>
+        onIts(async () => {
+          const again = await apply(`${done}: redone`)
+          if (!again) throw fail('Nothing to redo.')
+          Object.assign(s, again)
+        }),
     })
   }
 
-  async function deleteBoards(keys: string[]) {
-    const before = boardList()
-    const gone = new Set(keys.filter((k) => k.startsWith(`${folder}#`)).map(indexOf))
-    const after = before.filter((_, i) => !gone.has(i))
-    if (!after.length)
-      return setNotice({ text: 'A design keeps one screen at least.', error: true })
-    setSelection([])
+  /** The places in the design's list of the boards named by these keys, on this design. */
+  const placesOf = (keys: string[]) =>
+    [...new Set(keys.filter((k) => k.startsWith(`${folder}#`)).map(indexOf))].sort((a, b) => a - b)
+
+  function deleteBoards(keys: string[]) {
+    const gone = new Set(placesOf(keys))
+    if (!gone.size) return
     if (focus && keys.includes(focus)) openBoard(null)
-    await changeBoards(after, before, gone.size === 1 ? 'Deleted' : `Deleted ${gone.size} screens`)
+    setSelection([])
+    void changeBoards(
+      async (boards) => {
+        const after = boards.filter((_, i) => !gone.has(i))
+        if (!after.length) {
+          setNotice({ text: 'A design keeps one screen at least.', error: true })
+          return null
+        }
+        return { after }
+      },
+      gone.size === 1 ? 'Deleted' : `Deleted ${gone.size} screens`,
+      { reorders: true },
+    )
   }
 
   /** Where a copy of a board with a place goes: to its right, past any board already there. */
@@ -1122,63 +1206,42 @@ function DesignFrame({
 
   /**
    * Copies of boards, each beside its own (to its right, in free room, when boards have places,
-   * else after it in its row), showing a copy of its page. Pages copied for a duplicate that is
-   * not saved go to the trash. Undo deletes the copies; redo makes them again.
+   * else after it in its row), showing a copy of its page. Copies not saved go to the trash.
+   * Undo puts the list back and sends the copies' pages to the trash; redo saves the list with
+   * the copies again (their pages restored from the trash would be a new copy: redo is the list).
    */
-  async function duplicateBoards(keys: string[]) {
-    const which = [...new Set(keys.filter((k) => k.startsWith(`${folder}#`)).map(indexOf))].sort(
-      (a, b) => a - b,
-    )
+  function duplicateBoards(keys: string[]) {
+    const which = placesOf(keys)
     if (!which.length) return
-    const said = which.length === 1 ? 'Duplicated' : `Duplicated ${which.length} screens`
-    let before = boardList()
-    const make = async (at?: string) => {
-      before = boardList()
-      const after = [...before]
-      const made: string[] = []
-      try {
-        // From the last, so the places of the ones before do not move.
-        for (const i of [...which].reverse()) {
-          const board = before[i]
-          if (!board) continue
-          const { file } = await api<{ file: string }>('/designs/pages/copy', {
-            body: { path: folder, file: board.file },
-          })
-          made.push(file)
-          const copy: Board = {
-            ...board,
-            file,
-            ...(board.title ? { title: `${board.title} copy`.slice(0, 120) } : {}),
-            ...(board.x !== undefined && board.y !== undefined ? freePlace(after, board) : {}),
+    void changeBoards(
+      async (boards) => {
+        const after = [...boards]
+        const made: string[] = []
+        try {
+          // From the last, so the places of the ones before do not move.
+          for (const i of [...which].reverse()) {
+            const board = boards[i]
+            if (!board) continue
+            const { file } = await api<{ file: string }>('/designs/pages/copy', {
+              body: { path: folder, file: board.file },
+            })
+            made.push(file)
+            after.splice(i + 1, 0, {
+              ...board,
+              file,
+              ...(board.title ? { title: `${board.title} copy`.slice(0, 120) } : {}),
+              ...(board.x !== undefined && board.y !== undefined ? freePlace(after, board) : {}),
+            })
           }
-          after.splice(i + 1, 0, copy)
+        } catch (e) {
+          if (made.length) await discardPages(made)
+          throw e
         }
-        const sha = await saveBoards(after, said, at === undefined ? {} : { at })
-        return { made, sha }
-      } catch (e) {
-        // Nothing of it stays: the pages copied so far go.
-        if (made.length) await saveBoards(boardList(), said, { trash: made }).catch(() => {})
-        throw e
-      }
-    }
-    setNotice(undefined)
-    let done: { made: string[]; sha: string }
-    try {
-      done = await make()
-    } catch (e) {
-      return setNotice({ text: (e as Error).message, error: true })
-    }
-    let at = done.sha
-    edits.current!.pushStep({
-      kind: 'design',
-      undo: async () => {
-        at = await saveBoards(before, 'Duplicate undone', { trash: done.made, at })
+        return { after, made }
       },
-      redo: async () => {
-        done = await make(at)
-        at = done.sha
-      },
-    })
+      which.length === 1 ? 'Duplicated' : `Duplicated ${which.length} screens`,
+      { reorders: true },
+    )
   }
 
   /** A comment stacked on the canvas, away from a composer that could take it. */
@@ -1190,6 +1253,7 @@ function DesignFrame({
     addDesignEdit(stackKey, {
       folder: at.board.folder,
       board: at.board.key,
+      file: at.board.file,
       rect,
       label: commentLabel(at, at.board.folder),
       where: commentWhere({ folder: at.board.folder, target: at }),
@@ -1257,8 +1321,27 @@ function DesignFrame({
               }),
           }
 
+  /**
+   * The stacked comments on their way: one batch at a time, so a second click cannot send it
+   * again (to a second new thread). They stay stacked until it has them.
+   */
+  const stackSending = useRef(false)
+  const [stackInFlight, setStackInFlight] = useState(false)
+
   /** The stacked comments, in one message: to the thread that made the design, else a new one. */
   async function sendStack() {
+    if (stackSending.current) return
+    stackSending.current = true
+    setStackInFlight(true)
+    try {
+      await sendStackNow()
+    } finally {
+      stackSending.current = false
+      setStackInFlight(false)
+    }
+  }
+
+  async function sendStackNow() {
     const list = ownEdits.filter((e) => e.note.trim())
     if (!list.length || pending) return
     const text = list.map(designEditText).join('\n\n')
@@ -1688,7 +1771,7 @@ function DesignFrame({
                   ))}
                 </div>
               )}
-              {pins.length > 0 && (
+              {stacked.length > 0 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -1701,18 +1784,18 @@ function DesignFrame({
                           ? 'Comments waiting in the composer'
                           : 'Your comments, sent together'
                       }
-                      aria-label={`Comments, ${pins.length}`}
+                      aria-label={`Comments, ${stacked.length}`}
                     >
                       <MessageSquare aria-hidden />
-                      {pins.length}
+                      {stacked.length}
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="max-h-[60vh] w-80 overflow-y-auto">
                     <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                      {pins.length === 1 ? '1 comment' : `${pins.length} comments`}
+                      {stacked.length === 1 ? '1 comment' : `${stacked.length} comments`}
                       {pending ? ', sent with your next message' : ', sent together'}
                     </DropdownMenuLabel>
-                    {pins
+                    {stacked
                       .slice()
                       .sort((a, b) => a.n - b.n)
                       .map((p) => {
@@ -1728,7 +1811,7 @@ function DesignFrame({
                             </span>
                             <span className="flex min-w-0 flex-col">
                               <span className="truncate text-xs text-muted-foreground">
-                                {boardByKey(p.board)?.title ?? e.label}
+                                {(p.board && boardByKey(p.board)?.title) ?? e.label}
                               </span>
                               <span className="line-clamp-2 text-sm">
                                 {e.note || 'No note yet'}
@@ -1741,11 +1824,11 @@ function DesignFrame({
                       <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                          disabled={!!(pending && editsSender?.disabled) || !!busy}
+                          disabled={!!(pending && editsSender?.disabled) || !!busy || stackInFlight}
                           onSelect={() => (pending ? editsSender?.send() : void sendStack())}
                         >
                           <Send aria-hidden />
-                          Send {pins.length === 1 ? 'it' : `all ${pins.length}`} now
+                          Send {stacked.length === 1 ? 'it' : `all ${stacked.length}`} now
                         </DropdownMenuItem>
                       </>
                     )}
@@ -1858,39 +1941,40 @@ function DesignFrame({
               fill={fill}
               onOpenBoard={openBoard}
               onPlaceBoards={(places) => {
-                const before = boardList()
                 const at = new Map(places.map((p) => [indexOf(p.key), p]))
                 void changeBoards(
-                  before.map((b, i) => ({ ...b, x: at.get(i)!.x, y: at.get(i)!.y })),
-                  before,
+                  async (boards) => ({
+                    after: boards.map((b, i) => {
+                      const p = at.get(i)
+                      return p ? { ...b, x: p.x, y: p.y } : b
+                    }),
+                  }),
                   'Moved',
                 )
               }}
               onRenameBoard={(key, title) => {
-                const before = boardList()
                 const i = indexOf(key)
-                if ((before[i]?.title ?? '') === title) return
-                void changeBoards(
-                  before.map((b, j) => {
-                    if (j !== i) return b
-                    const { title: _, ...rest } = b
-                    return title ? { ...rest, title } : rest
-                  }),
-                  before,
-                  'Renamed',
-                )
+                void changeBoards(async (boards) => {
+                  if (!boards[i] || (boards[i].title ?? '') === title) return null
+                  return {
+                    after: boards.map((b, j) => {
+                      if (j !== i) return b
+                      const { title: _, ...rest } = b
+                      return title ? { ...rest, title } : rest
+                    }),
+                  }
+                }, 'Renamed')
               }}
               onResizeBoard={(key, size, places) => {
-                const before = boardList()
                 const i = indexOf(key)
                 const at = places && new Map(places.map((p) => [indexOf(p.key), p]))
                 void changeBoards(
-                  before.map((b, j) => ({
-                    ...b,
-                    ...(at ? { x: at.get(j)!.x, y: at.get(j)!.y } : {}),
-                    ...(j === i ? size : {}),
-                  })),
-                  before,
+                  async (boards) => ({
+                    after: boards.map((b, j) => {
+                      const p = at?.get(j)
+                      return { ...b, ...(p ? { x: p.x, y: p.y } : {}), ...(j === i ? size : {}) }
+                    }),
+                  }),
                   'Resized',
                 )
               }}
@@ -1970,19 +2054,19 @@ function DesignFrame({
                 Click an element to comment on it · Esc to stop
               </p>
             )}
-            {!pending && pins.length > 0 && (
+            {!pending && stacked.length > 0 && (
               <div className="pointer-events-auto flex items-center gap-1 rounded-full border bg-background py-1 pr-1 pl-3 text-xs shadow-sm">
                 <span className="text-muted-foreground">
-                  {pins.length === 1 ? '1 comment' : `${pins.length} comments`}
+                  {stacked.length === 1 ? '1 comment' : `${stacked.length} comments`}
                 </span>
                 <Button
                   type="button"
                   size="sm"
                   className="h-6 rounded-full px-2.5 text-xs"
-                  disabled={!!busy}
+                  disabled={!!busy || stackInFlight}
                   onClick={() => void sendStack()}
                 >
-                  Send {pins.length === 1 ? 'it' : 'all'}
+                  Send {stacked.length === 1 ? 'it' : 'all'}
                 </Button>
               </div>
             )}

@@ -32,6 +32,7 @@ import {
   type DesignWhere,
   type SaveDesignThumbnail,
   type CopyDesignPage,
+  type DiscardDesignPages,
   type SaveBoards,
   type SaveKnobs,
   type SaveDesignSystem,
@@ -465,6 +466,45 @@ export async function copyDesignPage(
     contentType: 'text/html',
   })
   return { file }
+}
+
+/**
+ * Copies of pages made for boards that were not saved, to the trash: those no board of the
+ * design shows now (read from its `design.json` as it is, whatever version the canvas had).
+ */
+export async function discardDesignPages(
+  db: ScopedDb,
+  scope: Scope,
+  actor: Actor,
+  input: z.output<typeof DiscardDesignPages>,
+) {
+  const folder = designFolderOf(input.path)
+  if (!folder) throw new HTTPException(400, { message: 'That is not in a design folder' })
+  const rows = await designRows(db, folder)
+  const row = rows.find((r) => r.path === `${folder}/${DESIGN_MANIFEST}`)
+  const shown = new Set<string>()
+  if (row) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(new TextDecoder().decode(await readLibraryFile(scope, row)))
+    } catch {
+      // Unreadable: which pages it shows is not known, so none goes.
+      return { trashed: [] }
+    }
+    const boards = (parsed as { boards?: unknown } | null)?.boards
+    for (const b of Array.isArray(boards) ? boards : [])
+      if (b && typeof (b as { file?: unknown }).file === 'string')
+        shown.add((b as { file: string }).file)
+  }
+  const trashed: string[] = []
+  for (const file of new Set(input.files)) {
+    if (shown.has(file) || file === DESIGN_ENTRY) continue
+    const page = rows.find((r) => r.path === `${folder}/${file}`)
+    if (!page) continue
+    await trashLibraryFile(db, scope, actor, page.id)
+    trashed.push(file)
+  }
+  return { trashed }
 }
 
 /** Save the values chosen in the viewer into `knobs.json`, as a new version of it. */

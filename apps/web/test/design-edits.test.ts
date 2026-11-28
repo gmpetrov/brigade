@@ -104,3 +104,29 @@ test('a change to the design refused on undo or redo stays a step to try again',
   assert.equal(edits.canRedo, true)
   assert.equal(edits.canUndo, false)
 })
+
+test('undo and redo wait for a change to the design on its way', async () => {
+  fakeApi()
+  const edits = new DesignEdits({ onSaved() {}, onLost() {}, onChange() {} })
+  const runs: string[] = []
+  let answer = () => {}
+  const slow = (name: string) => () =>
+    new Promise<void>((resolve) => {
+      runs.push(name)
+      answer = resolve
+    })
+  edits.pushStep({ kind: 'design', undo: slow('undo'), redo: slow('redo') })
+  edits.undo()
+  await settle()
+  // Undo on its way: redo waits, and says so.
+  assert.equal(edits.canRedo, false)
+  assert.equal(edits.canUndo, false)
+  assert.equal(edits.redo(), null)
+  assert.deepEqual(runs, ['undo'])
+  answer()
+  await settle()
+  assert.equal(edits.canRedo, true)
+  edits.redo()
+  await settle()
+  assert.deepEqual(runs, ['undo', 'redo'])
+})

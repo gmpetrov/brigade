@@ -84,6 +84,16 @@ presence come later (end of this file).
      the pages' changes: undo saves the list as it was (a first move undone puts
      the boards back in rows; a duplicate undone sends its copy's page to the
      trash). Boards of an options set shown side by side do not change.
+   - The canvas makes these one after the other, each on the list the last one
+     wrote, on the version of `design.json` it was shown (`base`: a save by
+     someone else in between is refused, 409). A board is named by its place in
+     the list, so after a delete or a duplicate the next change waits for the
+     canvas to show the new order. Undo and redo apply only on the version the
+     step left, and the history waits while one is on its way. Copies made for a
+     duplicate that was not saved go to the trash
+     (`POST /api/designs/pages/discard`: only `-copy` pages no board shows).
+   - A stacked comment keeps its board's page: a board deleted or duplicated
+     before it, its pin stays on that page's board (none if the page went).
    - Space + drag, the Hand, the middle button or the trackpad pan.
 4. With an element selected, the properties panel on the right shows its
    computed values and edits them: text (the words, size, weight, line height,
