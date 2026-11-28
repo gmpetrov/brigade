@@ -275,26 +275,28 @@ const START_BYTES = 4096
  * The first START_BYTES of a file: asked for as a range, and the read stopped there in case the
  * answer is the whole file.
  */
-async function readStart(url: string, signal: AbortSignal) {
+async function readStart(url: string, size: number, signal: AbortSignal) {
+  if (size === 0) return ''
   const response = await fetch(url, {
     credentials: 'include',
-    headers: { Range: `bytes=0-${START_BYTES - 1}` },
+    // A range only past it: one of a smaller file, an empty one above all, can be refused (416).
+    ...(size > START_BYTES && { headers: { Range: `bytes=0-${START_BYTES - 1}` } }),
     signal,
   })
   if (!response.ok || !response.body) return ''
   const reader = response.body.getReader()
   const bytes = new Uint8Array(START_BYTES)
-  let size = 0
-  while (size < START_BYTES) {
+  let read = 0
+  while (read < START_BYTES) {
     const { done, value } = await reader.read()
     if (done) break
-    const take = value.subarray(0, START_BYTES - size)
-    bytes.set(take, size)
-    size += take.length
+    const take = value.subarray(0, START_BYTES - read)
+    bytes.set(take, read)
+    read += take.length
   }
   void reader.cancel().catch(() => {})
   // A character cut at the end decodes as one replacement mark, past what the card shows.
-  return new TextDecoder().decode(bytes.subarray(0, size))
+  return new TextDecoder().decode(bytes.subarray(0, read))
 }
 
 /** The start of a Markdown file, read once it nears the screen, kept for the session. */
@@ -313,7 +315,7 @@ function useTextStart(file: LibraryFile) {
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return
         seen.disconnect()
-        readStart(contentUrl(file.id), reading.signal)
+        readStart(contentUrl(file.id), file.size, reading.signal)
           .then((t) => {
             const start = t.slice(0, 1200)
             texts.set(key, start)
@@ -329,7 +331,7 @@ function useTextStart(file: LibraryFile) {
       seen.disconnect()
       reading.abort()
     }
-  }, [key, file.id])
+  }, [key, file.id, file.size])
   return { text, ref }
 }
 

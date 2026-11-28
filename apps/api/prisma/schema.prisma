@@ -2252,6 +2252,8 @@ model DocumentPin {
   documentId     String
   document       Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
   pinnedAt       DateTime  @default(now())
+  /// Where it sits under Pinned, in the same order as ThreadPin.position.
+  position       Int       @default(0)
 
   @@id([memberId, documentId])
   @@index([documentId])

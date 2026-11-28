@@ -1252,7 +1252,8 @@ export const DocumentPinScalarFieldEnum = {
   workspaceId: 'workspaceId',
   memberId: 'memberId',
   documentId: 'documentId',
-  pinnedAt: 'pinnedAt'
+  pinnedAt: 'pinnedAt',
+  position: 'position'
 } as const
 
 export type DocumentPinScalarFieldEnum = (typeof DocumentPinScalarFieldEnum)[keyof typeof DocumentPinScalarFieldEnum]

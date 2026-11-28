@@ -7,13 +7,7 @@ import { AppWindow, FileText, ListChecks, Palette, Upload } from 'lucide-react'
 import { useEffect, type ComponentType } from 'react'
 import { kindStyle, type CardKind } from '@/components/library-cards'
 import { NewThread, useLastTeammate, useThreadDraft } from '@/components/new-thread'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Teammate } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -113,7 +107,8 @@ export function CreateTiles({
   /** Opens a new thread with this message. */
   onAsk: (message: string) => void
 }) {
-  const kinds = MAKE_KINDS.filter((k) => apps || k.kind !== 'app')
+  // No List tile for now: a blank list looks like a blank doc. Lists start from the + menu.
+  const kinds = MAKE_KINDS.filter((k) => k.kind !== 'list' && (apps || k.kind !== 'app'))
   return (
     <section aria-labelledby="make-something-new" className="flex flex-col gap-2.5">
       <h2 id="make-something-new" className="text-sm font-semibold">
@@ -158,13 +153,12 @@ export function AskDialog({
   useEffect(() => set(message), [message, set])
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className={cn('max-h-[90vh] overflow-y-auto sm:max-w-xl')}>
+      <DialogContent
+        aria-describedby={undefined}
+        className={cn('max-h-[90vh] overflow-y-auto sm:max-w-xl')}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            Change the message if you like, then start the thread. What the teammate makes is saved
-            to the library.
-          </DialogDescription>
         </DialogHeader>
         {teammate ? (
           <NewThread

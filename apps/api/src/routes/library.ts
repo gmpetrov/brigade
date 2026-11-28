@@ -66,6 +66,7 @@ import {
   writeMemory,
 } from '../library.js'
 import { fileKey, versionBytesKey } from '../library-objects.js'
+import { nextPinPosition } from '../lists.js'
 import { inspectObject } from '../object-check.js'
 import { shareFile, shareOf, unshareFile } from '../library-shares.js'
 import { libraryPreview } from '../previews.js'
@@ -187,21 +188,31 @@ export const library = new Hono<AppEnv>()
     } satisfies LibraryTree)
   })
 
-  /** This member's pinned files, in the order they pinned them: the sidebar lists them. */
+  /**
+   * This member's pinned files, where they placed them, else in the order they pinned them: the
+   * sidebar lists them under Pinned, among the pinned threads and lists (`pinPosition`, in the
+   * same order as theirs).
+   */
   .get('/pinned', async (c) => {
     const { db, scope } = c.var
     const pins = await db.documentPin.findMany({
       where: { memberId: scope.memberId, document: { kind: 'library', deletedAt: null } },
-      orderBy: { pinnedAt: 'asc' },
-      select: { documentId: true },
+      orderBy: [{ position: 'asc' }, { pinnedAt: 'asc' }],
+      select: { documentId: true, pinnedAt: true, position: true },
     })
     const rows = await db.document.findMany({
       where: { id: { in: pins.map((p) => p.documentId) }, kind: 'library', deletedAt: null },
       select: LIBRARY_FILE_COLUMNS,
     })
-    const files = await libraryFiles(db, rows)
-    const order = new Map(pins.map((p, i) => [p.documentId, i]))
-    return c.json(files.sort((a, b) => order.get(a.id)! - order.get(b.id)!))
+    const files = new Map((await libraryFiles(db, rows)).map((f) => [f.id, f]))
+    return c.json(
+      pins.flatMap((p) => {
+        const file = files.get(p.documentId)
+        return file
+          ? [{ ...file, pinnedAt: p.pinnedAt.toISOString(), pinPosition: p.position }]
+          : []
+      }),
+    )
   })
 
   /** The folders people made or set access on. */
@@ -714,6 +725,8 @@ export const library = new Hono<AppEnv>()
   .post('/:id/pin', async (c) => {
     const { scope, db } = c.var
     const row = await libraryFile(db, c.req.param('id'))
+    // At the end of Pinned, below the threads, lists and files the member placed.
+    const position = await nextPinPosition(db, scope.memberId)
     await db.documentPin.upsert({
       where: { memberId_documentId: { memberId: scope.memberId, documentId: row.id } },
       create: {
@@ -721,6 +734,7 @@ export const library = new Hono<AppEnv>()
         workspaceId: scope.workspaceId,
         memberId: scope.memberId,
         documentId: row.id,
+        position,
       },
       update: {},
     })
