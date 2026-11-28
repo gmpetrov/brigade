@@ -592,9 +592,29 @@ describe('tools', { skip: !database && 'no database answers' }, () => {
     assert.equal(notes.length, before, 'nothing written')
 
     // Declaring it is a change of the app: it waits to be allowed, then asks for each write.
+    const shown = view.body.revision as string
+    assert.match(shown, /^[0-9a-f]{64}$/)
     await manifest(['notes_search', 'notes_add_note'])
     assert.equal((await call('notes_add_note', { text: 'ok' })).body.code, 'tool_changed')
-    assert.equal((await post('/accounts/allow', { path: DECLARED }, 'bob')).body.allowed, 1)
+    // Allowed, or attached, from what was shown before it widened: refused, nothing changes.
+    for (const [route, body] of [
+      ['/accounts/allow', { path: DECLARED, revision: shown }],
+      [
+        '/accounts',
+        { path: DECLARED, connectionId: shared, access: 'read_write', revision: shown },
+      ],
+    ] as const) {
+      const stale = await post(route, body, 'bob')
+      assert.equal(stale.status, 409)
+      assert.equal(stale.body.code, 'app_changed')
+    }
+    assert.equal((await call('notes_add_note', { text: 'ok' })).body.code, 'tool_changed')
+    const fresh = (await post('/view', { path: DECLARED }, 'bob')).body.revision as string
+    assert.notEqual(fresh, shown)
+    assert.equal(
+      (await post('/accounts/allow', { path: DECLARED, revision: fresh }, 'bob')).body.allowed,
+      1,
+    )
     assert.equal((await call('notes_add_note', { text: 'ok' })).status, 428)
     assert.equal((await call('notes_add_note', { text: 'ok' }, { confirmed: true })).status, 200)
     assert.equal(notes.at(-1), 'ok')

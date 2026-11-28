@@ -1737,29 +1737,16 @@ export function libraryTools(options: {
             },
             contents,
           )
-          // Scripts pinned by an earlier save that this one no longer has, in the folder or pinned
-          // now: retired, so that pins do not pile up as versions change. Best effort, from the
-          // library as this computer has it.
+          // Scripts pinned by an earlier save that this one neither has nor pins: named, never
+          // removed here, since a page saved before and not this time may still load one.
           const kept = new Set([...files, ...pins])
-          const earlier = await options
-            .listFiles(`${options.libraryDir}/${path}/${PINNED_FOLDER}`)
-            .catch(() => [] as string[])
-          let retired = 0
-          for (const name of earlier) {
-            const file = `${PINNED_FOLDER}/${name}`
-            if (name.includes('/') || kept.has(file)) continue
-            try {
-              await options.call({
-                toolCallId,
-                toolName: 'save_app',
-                input,
-                operation: { name: 'delete', path: `${path}/${file}` },
-              })
-              retired++
-            } catch {
-              // Gone already, or not this teammate's to remove: left.
-            }
-          }
+          const unused = (
+            await options
+              .listFiles(`${options.libraryDir}/${path}/${PINNED_FOLDER}`)
+              .catch(() => [] as string[])
+          )
+            .map((name) => `${PINNED_FOLDER}/${name}`)
+            .filter((file) => !kept.has(file))
           const apps = manifest.data.apps ?? []
           return {
             path,
@@ -1770,16 +1757,16 @@ export function libraryTools(options: {
                   pinned:
                     `Its CDN scripts were saved in its ${PINNED_FOLDER}/ folder, and its pages load them from there ` +
                     `(the folder on this computer is as it was): ${pinning.pinned.map((p) => `${p.url} → ${p.file}`).join('; ')}. ` +
-                    'Each save downloads them again: a script that changed since makes the app ask again for its accounts.' +
-                    (retired
-                      ? ` ${retired} script${retired === 1 ? '' : 's'} pinned before and no longer used went.`
-                      : ''),
+                    'Each save downloads them again: a script that changed since makes the app ask again for its accounts.',
                 }
-              : retired
-                ? {
-                    pinned: `${retired} script${retired === 1 ? '' : 's'} pinned before and no longer used went.`,
-                  }
-                : {}),
+              : {}),
+            ...(unused.length
+              ? {
+                  pinnedBefore:
+                    `Pinned by an earlier save, and neither in the folder nor pinned now: ${unused.join(', ')}. ` +
+                    'If no page of the app loads one any more, remove it with `delete_from_library`.',
+                }
+              : {}),
             ...(pinning.unscanned.length
               ? {
                   notScanned: pinning.unscanned.map((u) => `${u.file}: ${u.why}`).join('; '),

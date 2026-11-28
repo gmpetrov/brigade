@@ -129,21 +129,41 @@ test("an app's CDN scripts are pinned in it; the folder on this computer is left
   assert.ok(read.includes('/w/index.html'))
 })
 
-test('pins an earlier save made and this one no longer has are retired, nothing else', async () => {
+test('pins an earlier save made and this one no longer has are named, never removed', async () => {
   const url = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'
   const { asked, run } = toolsOf({
     tools: true,
     files: ['index.html', 'app.json', '_pinned/0000000000000000-mine.js'],
     html: `<script src="${url}"></script>`,
     fetch: async () => new Response('window.Chart = 1'),
-    pinnedBefore: ['1111111111111111-old.js', '0000000000000000-mine.js', 'nested/x.js'],
+    pinnedBefore: ['1111111111111111-old.js', '0000000000000000-mine.js'],
   })
-  const result = (await run('save_app', { folder: '/w', path: 'a.webapp' })) as { pinned: string }
-  const deleted = asked.filter((o) => o.name === 'delete').map((o) => o.path)
-  // The old one goes; the folder's own pin stays, and so does the one just saved.
-  assert.deepEqual(deleted, ['a.webapp/_pinned/1111111111111111-old.js'])
-  assert.equal(asked.at(-1)!.name, 'delete', 'after every file is saved')
-  assert.match(result.pinned, /1 script pinned before and no longer used went/)
+  const result = (await run('save_app', { folder: '/w', path: 'a.webapp' })) as {
+    pinnedBefore: string
+  }
+  // A page saved before, and not this time, may still load it: nothing is removed.
+  assert.deepEqual(
+    asked.filter((o) => o.name !== 'save'),
+    [],
+  )
+  assert.match(result.pinnedBefore, /_pinned\/1111111111111111-old\.js\./)
+  assert.doesNotMatch(result.pinnedBefore, /mine/)
+})
+
+test('saving the same scripts again writes over their pins rather than adding some', async () => {
+  const url = 'https://unpkg.com/dayjs@1'
+  let version = 0
+  const paths = async () => {
+    const { asked, run } = toolsOf({
+      tools: true,
+      html: `<script src="${url}"></script>`,
+      fetch: async () => new Response(`window.dayjs = ${++version}`),
+    })
+    await run('save_app', { folder: '/w', path: 'a.webapp' })
+    return asked.map((o) => o.path).filter((p) => p.includes('/_pinned/'))
+  }
+  // What the CDN sends changed (a version tag moved): the same file, in place.
+  assert.deepEqual(await paths(), await paths())
 })
 
 test("a pinned script's library path stays within the library's 500 characters", async () => {

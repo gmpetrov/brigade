@@ -332,6 +332,7 @@ export async function openToolView(
         operations: declaredOperations(needsOf(tool.manifest, c)) ?? null,
       })),
     mayAttach: scope.role !== 'viewer',
+    revision: tool.codeHash,
     expiresAt: expiresAt.toISOString(),
   }
 }
@@ -350,12 +351,29 @@ async function memberNames(db: ScopedDb, ids: string[]) {
 // ---------------------------------------------------------------------------
 
 /** Attach an account to a tool, or change its access: its calls work with the tool as it is now. */
+/** Refused when the app changed since the person looked at it (ToolRevision). */
+function sameRevision(tool: Tool, revision: string | undefined) {
+  if (revision === undefined || revision === tool.codeHash) return
+  const message = 'The app changed since its accounts were shown: look at them again'
+  throw new HTTPException(409, {
+    message,
+    res: Response.json({ error: message, code: 'app_changed' }, { status: 409 }),
+  })
+}
+
 export async function attachToolAccount(
   db: ScopedDb,
   scope: WorkspaceScope,
-  input: { path: string; id?: string; connectionId: string; access: 'read' | 'read_write' },
+  input: {
+    path: string
+    id?: string
+    connectionId: string
+    access: 'read' | 'read_write'
+    revision?: string | undefined
+  },
 ) {
   const tool = await toolAt(db, scope, input.path, input.id)
+  sameRevision(tool, input.revision)
   const connection = await db.connection.findFirst({
     where: { id: input.connectionId, status: 'active' },
     select: ACCOUNT_SELECT,
@@ -426,8 +444,10 @@ export async function approveToolChange(
   scope: WorkspaceScope,
   path: string,
   id?: string,
+  revision?: string,
 ) {
   const tool = await toolAt(db, scope, path, id)
+  sameRevision(tool, revision)
   const attached = await db.toolAccount.findMany({
     where: { toolId: tool.entry.id, codeHash: { not: tool.codeHash } },
     include: { connection: { select: ACCOUNT_SELECT } },

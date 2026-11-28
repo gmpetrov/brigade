@@ -199,14 +199,27 @@ export type ToolView = {
   }[]
   /** Whether this member may attach and detach accounts. */
   mayAttach: boolean
+  /** The version of its files this view shows (ToolRevision). */
+  revision?: string
   expiresAt: string
 }
+
+/**
+ * The version of an app's files the person looked at (the view's `revision`): attaching an account
+ * or allowing the app again is refused (409 `app_changed`) once it changed since, so that what is
+ * allowed is what the Accounts panel showed. Left out by a dashboard older than it.
+ */
+export const ToolRevision = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/)
+  .optional()
 
 export const AttachToolAccount = z.object({
   path: LibraryPath,
   id: ToolId,
   connectionId: z.string().min(1).max(64),
   access: z.enum(['read', 'read_write']),
+  revision: ToolRevision,
 })
 
 export const DetachToolAccount = z.object({
@@ -216,7 +229,7 @@ export const DetachToolAccount = z.object({
 })
 
 /** Allow a tool's accounts again after it changed: every account attached to it. */
-export const ApproveToolChange = z.object({ path: LibraryPath, id: ToolId })
+export const ApproveToolChange = z.object({ path: LibraryPath, id: ToolId, revision: ToolRevision })
 
 /** Longest key a tool keeps state under, and largest value. */
 export const TOOL_STATE_KEY_MAX = 200

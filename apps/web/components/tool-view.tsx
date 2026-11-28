@@ -678,6 +678,12 @@ function ToolAccounts({
       await onChanged()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      // Changed since it was shown: shown again as it is now, for the person to look at.
+      if (
+        e instanceof ApiError &&
+        (e.body as { code?: unknown } | undefined)?.code === 'app_changed'
+      )
+        await onChanged().catch(() => undefined)
     } finally {
       setBusy(false)
     }
@@ -704,7 +710,11 @@ function ToolAccounts({
               className="self-start"
               disabled={busy || !view.mayAttach}
               onClick={() =>
-                void run('/apps/accounts/allow', { path: view.folder, id: view.toolId })
+                void run('/apps/accounts/allow', {
+                  path: view.folder,
+                  id: view.toolId,
+                  revision: view.revision,
+                })
               }
             >
               Allow the changed app
@@ -784,6 +794,8 @@ function ToolAccounts({
                           id: view.toolId,
                           connectionId: a.connectionId,
                           access: need.access,
+                          // What it shows: refused once the app changed since.
+                          revision: view.revision,
                         })
                       }
                     >

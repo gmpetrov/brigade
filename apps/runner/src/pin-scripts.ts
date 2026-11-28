@@ -103,6 +103,12 @@ export function* scriptTags(
       at = close < 0 ? length : close + 3
       continue
     }
+    // Text in an SVG or MathML section, shown as it is.
+    if (html.startsWith('<![CDATA[', open)) {
+      const close = html.indexOf(']]>', open + 9)
+      at = close < 0 ? length : close + 3
+      continue
+    }
     const name = /^<([a-zA-Z][^\s/>]*)/.exec(html.slice(open, open + 100))?.[1]?.toLowerCase()
     if (!name) {
       at = open + 1
@@ -205,11 +211,13 @@ const IMPORTS = new RegExp(
 )
 
 /**
- * A pinned script's name: its content's hash, then its own name, as a script, cut to fit in
+ * A pinned script's name: its address's hash, then its own name, as a script, cut to fit in
  * `max` characters (the library takes paths of up to 500); undefined when even the hash does not.
  */
-function pinnedName(url: URL, bytes: Buffer, module: boolean, max: number) {
-  const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
+function pinnedName(url: URL, module: boolean, max: number) {
+  // By its address: a save that downloads it again writes over the same file, whatever changed
+  // there since, rather than adding one.
+  const hash = createHash('sha256').update(url.href).digest('hex').slice(0, 16)
   const last = url.pathname.split('/').filter(Boolean).pop() ?? ''
   let named = last
   try {
@@ -350,7 +358,7 @@ export async function pinScripts(
           'it is a module that imports other files, which would not load: use a build in one ' +
           'file (a UMD or IIFE script, or a bundled module)',
       }
-    const file = pinnedName(url, fetched.bytes, module, pathMax)
+    const file = pinnedName(url, module, pathMax)
     if (!file) return { why: "the app's library path is too long to hold a pinned script" }
     result.files.set(file, fetched.bytes)
     return { file }
@@ -370,6 +378,7 @@ export async function pinScripts(
   }
 
   let rewritten = 0
+  const used = new Set<string>()
   for (const page of pages) {
     let html: string
     if ('html' in page) html = page.html
@@ -387,7 +396,7 @@ export async function pinScripts(
       html = bytes.toString('utf8')
     }
     if (!/<script/i.test(html)) continue
-    const edits: { start: number; end: number; text: string }[] = []
+    const edits: { start: number; end: number; text: string; file: string }[] = []
     for (const tag of scriptTags(html)) {
       const attributes = attributesOf(tag.attributes)
       const src = attributes.find((a) => a.name === 'src')
@@ -418,7 +427,7 @@ export async function pinScripts(
         .filter((a) => !['src', 'integrity', 'crossorigin', 'data-pinned-from'].includes(a.name))
         .map((a) => a.raw)
       const text = `<script src="${escape(fromPage(page.file, outcome.file))}" data-pinned-from="${escape(url.href)}"${kept.length ? ` ${kept.join(' ')}` : ''}>`
-      edits.push({ start: tag.start, end: tag.end, text })
+      edits.push({ start: tag.start, end: tag.end, text, file: outcome.file })
     }
     if (!edits.length) continue
     if (rewritten + html.length > PAGES_REWRITTEN_MAX) {
@@ -433,6 +442,10 @@ export async function pinScripts(
       out = out.slice(0, edit.start) + edit.text + out.slice(edit.end)
     rewritten += out.length
     result.pages.set(page.file, out)
+    for (const edit of edits) used.add(edit.file)
   }
+  // Only the scripts a rewritten page loads: none for a page left as it was.
+  for (const file of [...result.files.keys()]) if (!used.has(file)) result.files.delete(file)
+  result.pinned = result.pinned.filter((p) => used.has(p.file))
   return result
 }

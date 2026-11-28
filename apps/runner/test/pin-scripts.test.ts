@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   matchesIntegrity,
   PAGE_SCAN_MAX,
+  PAGES_REWRITTEN_MAX,
   pinScripts,
   PINNED_SCRIPT_MAX,
 } from '../src/pin-scripts.js'
@@ -205,6 +206,7 @@ test('only real script tags are rewritten: not a custom element, nor text that s
     `<script>const s = '${example.replace('</script>', '<\\/script>')}'</script>`,
     `<noscript>${example}</noscript>`,
     `<!-- ${example} -->`,
+    `<svg><text><![CDATA[ ${example} ]]></text></svg>`,
     `<SCRIPT SRC="${CHART}" DEFER></SCRIPT>`,
   ].join('\n')
   const result = await pinScripts([{ file: 'index.html', html }], { fetch: fetcher })
@@ -269,4 +271,14 @@ test('pages are read one at a time, and a very large one is not looked at', asyn
   assert.deepEqual([...result.pages.keys()], ['index.html'])
   assert.match(result.unscanned[0]!.why, /larger than 2 MB/)
   assert.equal(result.unscanned[0]!.file, 'big.html')
+})
+
+test('a pin only a page left as it was would load is not kept', async () => {
+  const { fetcher } = cdn({ [CHART]: { body: chartJs } })
+  const big = `<script src="${CHART}"></script>` + ' '.repeat(PAGES_REWRITTEN_MAX)
+  const result = await pinScripts([{ file: 'index.html', html: big }], { fetch: fetcher })
+  assert.equal(result.pages.size, 0)
+  assert.equal(result.files.size, 0)
+  assert.deepEqual(result.pinned, [])
+  assert.match(result.unscanned[0]!.why, /left as it was/)
 })
