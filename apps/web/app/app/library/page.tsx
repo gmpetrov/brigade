@@ -56,6 +56,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Hint } from '@/components/ui/tooltip'
 import {
   api,
+  createInLibrary,
   isAdmin,
   uploadToLibrary,
   useApi,
@@ -64,7 +65,7 @@ import {
   type SearchHit,
   type Teammate,
 } from '@/lib/api'
-import { openSettings, settingsHref } from '@/lib/settings-dialog'
+import { openSettings, settingsHref, showSettings } from '@/lib/settings-dialog'
 import { cn } from '@/lib/utils'
 
 /** The workspace's shared files, and one search over them, its memory and past threads. */
@@ -197,7 +198,8 @@ function LibraryView() {
     else if (asked === 'memory') {
       setMode('files')
       router.replace('/app/library', { scroll: false })
-      openSettings(settingsHref('memory'))
+      // Also on a first visit, before Settings' dialog has mounted.
+      showSettings(settingsHref('memory'))
     } else if (asked === 'trash' || asked === 'files') setMode(asked)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the address asks
   }, [focus, focusDesign, focusTool, params])
@@ -233,12 +235,15 @@ function LibraryView() {
     setError(undefined)
     const base = kind === 'list' ? 'Untitled list' : 'Untitled'
     const taken = new Set(tree.data?.files.map((f) => f.path))
-    let name = `${base}.md`
-    for (let n = 2; taken.has(join(folder, name)); n++) name = `${base} ${n}.md`
     try {
-      const file = await api<LibraryFile>('/library/text', {
-        body: { path: join(folder, name), text: kind === 'list' ? '- [ ] ' : '' },
-      })
+      const file = await createInLibrary(
+        (n) => join(folder, n === 1 ? `${base}.md` : `${base} ${n}.md`),
+        taken,
+        (path) =>
+          api<LibraryFile>('/library/text', {
+            body: { path, text: kind === 'list' ? '- [ ] ' : '' },
+          }),
+      )
       await tree.reload()
       documents.open(libraryDocument(file))
     } catch (e) {

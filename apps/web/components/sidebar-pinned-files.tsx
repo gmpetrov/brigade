@@ -12,35 +12,61 @@ import {
 import { AppWindow, Palette } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { fileIcon } from '@/components/file-icon'
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { useApi } from '@/lib/api'
 
 const PINNED = 'brigade:library-pin'
-type PinChange = { file: LibraryFile; pinned: boolean }
+type PinDone = { id: string; ok: boolean }
+
+/**
+ * Pins and unpins clicked whose answer has not reached the sidebar yet: shown over whatever the
+ * API last said, so an answer asked for before the click cannot hide them.
+ */
+const pending = new Map<string, { file: LibraryFile; pinned: boolean }>()
+const changed = (detail?: PinDone) =>
+  window.dispatchEvent(new CustomEvent<PinDone | undefined>(PINNED, { detail }))
 
 /** A pin or unpin just clicked: the sidebar shows it before the API answers. */
 export function pinLocally(file: LibraryFile, pinned: boolean) {
-  window.dispatchEvent(new CustomEvent<PinChange>(PINNED, { detail: { file, pinned } }))
+  pending.set(file.id, { file, pinned })
+  changed()
+}
+
+/**
+ * The API answered it: refused, the sidebar goes back to what it said; done, it is shown as clicked
+ * until the sidebar has read the list again.
+ */
+export function pinDone(id: string, ok: boolean) {
+  if (!ok) pending.delete(id)
+  changed({ id, ok })
 }
 
 /** This member's pinned library files, in the order they pinned them; a new one last. */
 export function usePinnedFiles() {
   const pins = useApi<LibraryFile[]>('/library/pinned', ['library.updated'])
-  const { setData } = pins
+  const [, setShown] = useState(0)
+  const { reload } = pins
   useEffect(() => {
-    const changed = (event: Event) => {
-      const { file, pinned } = (event as CustomEvent<PinChange>).detail
-      setData((list) => {
-        const rest = (list ?? []).filter((f) => f.id !== file.id)
-        return pinned ? [...rest, file] : rest
-      })
+    const heard = (event: Event) => {
+      const done = (event as CustomEvent<PinDone | undefined>).detail
+      setShown((n) => n + 1)
+      if (done?.ok)
+        void reload().finally(() => {
+          pending.delete(done.id)
+          setShown((n) => n + 1)
+        })
     }
-    window.addEventListener(PINNED, changed)
-    return () => window.removeEventListener(PINNED, changed)
-  }, [setData])
-  return pins
+    window.addEventListener(PINNED, heard)
+    return () => window.removeEventListener(PINNED, heard)
+  }, [reload])
+  let data = pins.data
+  for (const [id, { file, pinned }] of pending) {
+    const rest = (data ?? []).filter((f) => f.id !== id)
+    data = pinned ? [...rest, file] : rest
+  }
+  return { ...pins, data }
 }
 
 /** Where a pinned file opens, its name and its icon. */

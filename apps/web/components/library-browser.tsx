@@ -68,7 +68,7 @@ import {
   VideoThumb,
 } from '@/components/library-cards'
 import { PUBLIC_LINK, ShareDialog } from '@/components/share-button'
-import { pinLocally } from '@/components/sidebar-pinned-files'
+import { pinDone, pinLocally } from '@/components/sidebar-pinned-files'
 import { ActorName, size } from '@/components/library-history'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -102,6 +102,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Hint, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   api,
+  uploadNewToLibrary,
   useApi,
   type LibraryFile,
   type LibraryFolder,
@@ -648,9 +649,10 @@ export function LibraryBrowser({
       setError(undefined)
       try {
         await api(`/library/${id}/pin`, { method: on ? 'POST' : 'DELETE' })
+        pinDone(id, true)
         await reload()
       } catch (e) {
-        pinLocally(file, !on)
+        pinDone(id, false)
         setError((e as Error).message)
       } finally {
         setPinMarks(({ [id]: _, ...rest }) => rest)
@@ -664,9 +666,14 @@ export function LibraryBrowser({
       if (!response.ok) throw new Error('This file could not be read to copy it.')
       const name = nameOf(f.path)
       const dot = name.lastIndexOf('.')
-      const copy = dot > 0 ? `${name.slice(0, dot)} copy${name.slice(dot)}` : `${name} copy`
-      const file = new globalThis.File([await response.blob()], copy, { type: f.contentType })
-      await upload([{ file, path: join(parentOf(f.path), copy) }])
+      const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+      // "notes copy.md", else "notes copy 2.md"…: never over a file there, even one made meanwhile.
+      const copyAt = (n: number) =>
+        join(parentOf(f.path), `${stem} copy${n === 1 ? '' : ` ${n}`}${ext}`)
+      const file = new globalThis.File([await response.blob()], nameOf(copyAt(1)), {
+        type: f.contentType,
+      })
+      await uploadNewToLibrary(file, copyAt, new Set(tree.files.map((t) => t.path)))
     })
   const ask = (what: string) => onAsk?.(`Look at ${what} in the library. `)
 

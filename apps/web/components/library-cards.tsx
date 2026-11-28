@@ -268,6 +268,35 @@ export function FolderThumb({ pictures }: { pictures: LibraryFile[] }) {
 
 const texts = new Map<string, string>()
 
+/** How much of a file a card reads: enough for its first lines, whatever the file's size. */
+const START_BYTES = 4096
+
+/**
+ * The first START_BYTES of a file: asked for as a range, and the read stopped there in case the
+ * answer is the whole file.
+ */
+async function readStart(url: string, signal: AbortSignal) {
+  const response = await fetch(url, {
+    credentials: 'include',
+    headers: { Range: `bytes=0-${START_BYTES - 1}` },
+    signal,
+  })
+  if (!response.ok || !response.body) return ''
+  const reader = response.body.getReader()
+  const bytes = new Uint8Array(START_BYTES)
+  let size = 0
+  while (size < START_BYTES) {
+    const { done, value } = await reader.read()
+    if (done) break
+    const take = value.subarray(0, START_BYTES - size)
+    bytes.set(take, size)
+    size += take.length
+  }
+  void reader.cancel().catch(() => {})
+  // A character cut at the end decodes as one replacement mark, past what the card shows.
+  return new TextDecoder().decode(bytes.subarray(0, size))
+}
+
 /** The start of a Markdown file, read once it nears the screen, kept for the session. */
 function useTextStart(file: LibraryFile) {
   const key = `${file.id}:${file.updatedAt}`
@@ -278,12 +307,13 @@ function useTextStart(file: LibraryFile) {
     const node = ref.current
     if (!node) return
     let live = true
+    // Stopped when the card goes: a long list of cards scrolled past leaves no reads behind.
+    const reading = new AbortController()
     const seen = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return
         seen.disconnect()
-        fetch(contentUrl(file.id), { credentials: 'include' })
-          .then((r) => (r.ok ? r.text() : ''))
+        readStart(contentUrl(file.id), reading.signal)
           .then((t) => {
             const start = t.slice(0, 1200)
             texts.set(key, start)
@@ -297,6 +327,7 @@ function useTextStart(file: LibraryFile) {
     return () => {
       live = false
       seen.disconnect()
+      reading.abort()
     }
   }, [key, file.id])
   return { text, ref }
