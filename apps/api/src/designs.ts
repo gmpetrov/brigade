@@ -31,7 +31,8 @@ import {
   type DesignOption,
   type DesignWhere,
   type SaveDesignThumbnail,
-  type SaveBoardPlaces,
+  type CopyDesignPage,
+  type SaveBoards,
   type SaveKnobs,
   type SaveDesignSystem,
   type TeammateDesignSystem,
@@ -364,19 +365,33 @@ export async function openDesignView(
   }
 }
 
+/** Fields of a board the canvas sets; others written in `design.json` stay. */
+const BOARD_FIELDS = ['file', 'title', 'width', 'height', 'x', 'y', 'section'] as const
+
 /**
- * Where a person put a design's boards on its canvas, into `design.json`, as a new version of
- * it. Its other fields stay as written; a design without `boards` gets them, from what it showed.
+ * The boards as a person arranged them on the canvas, into `design.json` as a new version of
+ * it. Each keeps the fields the canvas does not know from the board it was (the same page, in
+ * the same turn); its other fields are the ones given. Then pages no board shows any more,
+ * asked for, go to the trash.
  */
-export async function saveBoardPlaces(
+export async function saveBoards(
   db: ScopedDb,
   scope: Scope,
   actor: Actor,
-  input: z.output<typeof SaveBoardPlaces>,
+  input: z.output<typeof SaveBoards>,
 ) {
   const folder = designFolderOf(input.path)
   if (!folder) throw new HTTPException(400, { message: 'That is not in a design folder' })
-  const row = await libraryRow(db, `${folder}/${DESIGN_MANIFEST}`)
+  const rows = await designRows(db, folder)
+  const pages = new Set(
+    rows.filter((r) => r.path.endsWith('.html')).map((r) => r.path.slice(folder.length + 1)),
+  )
+  const missing = input.boards.find((b) => !pages.has(b.file))
+  if (missing)
+    throw new HTTPException(409, {
+      message: `${missing.file} is not in the design any more. Reload it and try again.`,
+    })
+  const row = rows.find((r) => r.path === `${folder}/${DESIGN_MANIFEST}`) ?? null
   let raw: Record<string, unknown> = {}
   if (row) {
     try {
@@ -386,52 +401,58 @@ export async function saveBoardPlaces(
       // Unreadable: written anew, with what the canvas showed.
     }
   }
-  const manifest = DesignManifest.safeParse(raw).data ?? null
-  const shown = designBoards(manifest)
-  if (
-    (input.places && shown.length !== input.places.length) ||
-    (input.titles && shown.length !== input.titles.length)
-  )
-    throw new HTTPException(409, {
-      message: 'The design changed since it was shown. Reload it and try again.',
-    })
-  // The written entries, where they read, so fields the canvas does not know stay.
-  // Those that read as boards, as the manifest kept them: a bad one was left out of the canvas.
+  // The boards written before, by page, in turn: each new board takes the next of its page's.
   const written = (Array.isArray(raw.boards) ? (raw.boards as unknown[]) : []).filter(
-    (w) => DesignBoard.safeParse(w).success,
+    (w): w is Record<string, unknown> => DesignBoard.safeParse(w).success,
   )
-  const boards = shown.map((b, i) => {
-    const own = manifest?.boards?.length ? written[i] : undefined
-    const base =
-      own && typeof own === 'object'
-        ? (own as Record<string, unknown>)
-        : {
-            file: b.file,
-            ...(b.title ? { title: b.title } : {}),
-            width: b.width,
-            ...(b.height ? { height: b.height } : {}),
-            ...(b.section ? { section: b.section } : {}),
-          }
-    const next: Record<string, unknown> = { ...base }
-    if (input.places) {
-      next.x = Math.round(input.places[i]!.x)
-      next.y = Math.round(input.places[i]!.y)
-    } else if (input.places === null) {
-      delete next.x
-      delete next.y
+  const taken = new Map<string, number>()
+  const boards = input.boards.map((b) => {
+    const turn = taken.get(b.file) ?? 0
+    taken.set(b.file, turn + 1)
+    const before = written.filter((w) => w.file === b.file)[turn] ?? {}
+    const next: Record<string, unknown> = { ...before }
+    for (const field of BOARD_FIELDS) delete next[field]
+    return {
+      ...Object.fromEntries(BOARD_FIELDS.flatMap((f) => (b[f] === undefined ? [] : [[f, b[f]]]))),
+      ...next,
     }
-    if (input.titles) {
-      if (input.titles[i]) next.title = input.titles[i]
-      else delete next.title
-    }
-    return next
   })
   await saveLibraryFile(db, scope, actor, {
     path: `${folder}/${DESIGN_MANIFEST}`,
     bytes: new TextEncoder().encode(`${JSON.stringify({ ...raw, boards }, null, 2)}\n`),
     contentType: 'application/json',
   })
+  const shown = new Set(input.boards.map((b) => b.file))
+  for (const file of new Set(input.trash ?? [])) {
+    if (shown.has(file) || file === DESIGN_ENTRY) continue
+    const page = rows.find((r) => r.path === `${folder}/${file}`)
+    if (page) await trashLibraryFile(db, scope, actor, page.id)
+  }
   return { boards }
+}
+
+/** A copy of a page, beside it (`signin-copy.html`, `signin-copy-2.html`): its new name. */
+export async function copyDesignPage(
+  db: ScopedDb,
+  scope: Scope,
+  actor: Actor,
+  input: z.output<typeof CopyDesignPage>,
+) {
+  const folder = designFolderOf(input.path)
+  if (!folder) throw new HTTPException(400, { message: 'That is not in a design folder' })
+  const rows = await designRows(db, folder)
+  const source = rows.find((r) => r.path === `${folder}/${input.file}`)
+  if (!source) throw new HTTPException(404, { message: `${input.file} is not in the design` })
+  const base = input.file.slice(0, -'.html'.length)
+  const names = new Set(rows.map((r) => r.path.slice(folder.length + 1)))
+  let file = `${base}-copy.html`
+  for (let n = 2; names.has(file); n++) file = `${base}-copy-${n}.html`
+  await saveLibraryFile(db, scope, actor, {
+    path: `${folder}/${file}`,
+    bytes: await readLibraryFile(scope, source),
+    contentType: 'text/html',
+  })
+  return { file }
 }
 
 /** Save the values chosen in the viewer into `knobs.json`, as a new version of it. */

@@ -5,7 +5,8 @@ import {
   DesignEdit,
   LibraryPath,
   OpenDesignView,
-  SaveBoardPlaces,
+  CopyDesignPage,
+  SaveBoards,
   SaveDesignSystem,
   SaveDesignThumbnail,
   SaveKnobs,
@@ -20,7 +21,8 @@ import {
   listDesignOptions,
   listDesignSystems,
   openDesignView,
-  saveBoardPlaces,
+  copyDesignPage,
+  saveBoards,
   saveDesignSystem,
   saveDesignThumbnail,
   saveKnobs,
@@ -87,11 +89,18 @@ export const designs = new Hono<AppEnv>()
     return c.json(await listDesignOptions(db, scope, path))
   })
 
-  /** Where a person put the boards on the canvas, saved into the design's design.json. */
+  /** The boards as a person arranged them on the canvas, saved into the design's design.json. */
   .put('/boards', async (c) => {
     const { scope, db } = c.var
-    const input = await parseBody(c.req.raw, SaveBoardPlaces)
-    return c.json(await saveBoardPlaces(db, scope, { type: 'member', id: scope.memberId }, input))
+    const input = await parseBody(c.req.raw, SaveBoards)
+    return c.json(await saveBoards(db, scope, { type: 'member', id: scope.memberId }, input))
+  })
+
+  /** A copy of a page beside it, for a duplicated board. */
+  .post('/pages/copy', async (c) => {
+    const { scope, db } = c.var
+    const input = await parseBody(c.req.raw, CopyDesignPage)
+    return c.json(await copyDesignPage(db, scope, { type: 'member', id: scope.memberId }, input))
   })
 
   /** The values chosen in the viewer, saved into the design's knobs.json. */

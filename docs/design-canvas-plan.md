@@ -63,13 +63,21 @@ presence come later (end of this file).
      selected boards: their edges and centres snap to the other boards' (Alt
      drag: no snapping), with a red line where they align and the gap to the
      nearest board on each side, in px. Escape while dragging puts them back.
-   - Dropped, every board's place is saved into `design.json` (`PUT
-/api/designs/boards`, one place per board in `designBoards` order), so the
-     rows they sat in stay as drawn; a section's name then sits above its top
-     board. Boards of an options set shown side by side do not move. A move or a
-     new name is a step of undo (⌘Z, ⇧⌘Z) among the pages' changes: undoing a
-     first move takes the places away (`places: null`), so the boards sit in
-     rows again; a name is saved with `titles`.
+   - One board selected shows handles: its right edge sets its width (200 to
+     4000 px), its bottom edge its height (200 to 8000, the page then scrolls
+     inside), the corner both, with the size shown as it moves. ⌘D duplicates
+     the selected boards (each a copy of its page, `name-copy.html`, beside it),
+     ⌫ deletes them (their pages stay in the folder; a design keeps one board).
+     The title's ⋯ menu does both, and copies a link, exports a PNG or opens the
+     page in a new tab.
+   - Each of these saves the design's whole `boards` list into `design.json`
+     (`PUT /api/designs/boards`; fields the canvas does not know stay with their
+     board; a copy is made with `POST /api/designs/pages/copy`). A move gives
+     every board its place, so the rows they sat in stay as drawn; a section's
+     name then sits above its top board. Each is a step of undo (⌘Z, ⇧⌘Z) among
+     the pages' changes: undo saves the list as it was (a first move undone puts
+     the boards back in rows; a duplicate undone sends its copy's page to the
+     trash). Boards of an options set shown side by side do not change.
    - Space + drag, the Hand, the middle button or the trackpad pan.
 4. With an element selected, the properties panel on the right shows its
    computed values and edits them: text (the words, size, weight, line height,

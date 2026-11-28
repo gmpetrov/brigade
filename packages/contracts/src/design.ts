@@ -385,27 +385,19 @@ export function addToHead(html: string, tags: string, options: { first?: boolean
 }
 
 /**
- * A person's changes to the boards on the canvas, saved into `design.json`, each list with one
- * entry per board in the order `designBoards` gives them. `places`: where each board is (every
- * board gets its place, so the rows they sat in stay as drawn); null takes the places away, so
- * the canvas lays them out in rows again (undoing a first move). `titles`: their names; an empty
- * one takes the name away.
+ * The boards a person arranged on the canvas (moved, renamed, resized, duplicated, deleted),
+ * saved into `design.json` as its whole `boards` list. Fields the canvas does not know stay with
+ * their board. `trash`: pages no board shows any more that go to the library's trash (a
+ * duplicate undone); never the design's entry.
  */
-export const SaveBoardPlaces = z.object({
+export const SaveBoards = z.object({
   path: LibraryPath,
-  places: z
-    .array(
-      z.object({
-        x: z.number().min(-200_000).max(200_000),
-        y: z.number().min(-200_000).max(200_000),
-      }),
-    )
-    .min(1)
-    .max(60)
-    .nullable()
-    .optional(),
-  titles: z.array(z.string().trim().max(120)).min(1).max(60).optional(),
+  boards: z.array(DesignBoard).min(1).max(60),
+  trash: z.array(DesignFile).max(60).optional(),
 })
+
+/** A copy of a page of a design, beside it: the page a duplicated board shows. */
+export const CopyDesignPage = z.object({ path: LibraryPath, file: DesignFile })
 
 /** Save the values chosen in the viewer into the design's `knobs.json`. */
 export const SaveKnobs = z.object({

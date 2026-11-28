@@ -204,6 +204,9 @@ function DesignCanvasInner({
   boardActions,
   onPlaceBoards,
   onRenameBoard,
+  onResizeBoard,
+  onDeleteBoards,
+  onDuplicateBoards,
   handle,
   className,
 }: {
@@ -254,6 +257,11 @@ function DesignCanvasInner({
   onPlaceBoards?: (places: { key: string; x: number; y: number }[]) => void
   /** A board's title retyped (double-click it): its new name, empty to take it away. */
   onRenameBoard?: (key: string, title: string) => void
+  /** A selected board resized by its handles: its new width, and height when it was dragged. */
+  onResizeBoard?: (key: string, size: { width: number; height?: number }) => void
+  /** The selected boards, to delete (⌫) or duplicate (⌘D). */
+  onDeleteBoards?: (keys: string[]) => void
+  onDuplicateBoards?: (keys: string[]) => void
   handle?: Ref<CanvasHandle>
   className?: string
 }) {
@@ -326,8 +334,11 @@ function DesignCanvasInner({
   } | null>(null)
   /** Where boards were moved to, in the world, until the design saved with them comes back. */
   const [placed, setPlaced] = useState<Record<string, { x: number; y: number }>>({})
+  /** A board's size set by hand: while its handles are dragged, then until the design comes back. */
+  const [sized, setSized] = useState<Record<string, { width: number; height?: number }>>({})
   useEffect(() => {
     setPlaced({})
+    setSized({})
     setBoardSel([])
   }, [groups])
   const movable = !!onPlaceBoards && groups.length === 1
@@ -410,9 +421,14 @@ function DesignCanvasInner({
           })
         }
       }
-      // Moved by hand, not saved yet; or being moved.
+      // Moved by hand, not saved yet; or being moved. Resized by hand.
       for (const b of boards) {
         if (b.group !== group.key) continue
+        const size = sized[b.key]
+        if (size) {
+          b.width = size.width
+          if (size.height) b.frame = size.height
+        }
         const at = placed[b.key]
         if (at) {
           b.x = at.x
@@ -429,7 +445,7 @@ function DesignCanvasInner({
       top = bottom + GROUP_GAP
     }
     return { boards, titles, sections }
-  }, [groups, heights, widths, placed, moving])
+  }, [groups, heights, widths, placed, moving, sized])
   const layoutRef = useRef(layout)
   layoutRef.current = layout
   // Opened alone: that board only, where it is in the world (the others keep their pictures).
@@ -939,6 +955,56 @@ function DesignCanvasInner({
     target.addEventListener('pointercancel', cancel)
     window.addEventListener('keydown', escape, true)
   }
+  /**
+   * A selected board's handle dragged: its right edge sets its width (200 to 4000 px), its
+   * bottom edge its height (200 to 8000 px, the page scrolling inside), the corner both.
+   */
+  function startResize(e: React.PointerEvent, key: string, edges: { x: boolean; y: boolean }) {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    e.preventDefault()
+    const board = layoutRef.current.boards.find((b) => b.key === key)
+    if (!board) return
+    const start = { x: e.clientX, y: e.clientY, width: board.width, height: board.frame }
+    const target = e.currentTarget as HTMLElement
+    target.setPointerCapture(e.pointerId)
+    let last: { width: number; height?: number } | null = null
+    const move = (m: PointerEvent) => {
+      const z = viewRef.current.zoom
+      last = {
+        width: edges.x
+          ? Math.round(clamp(start.width + (m.clientX - start.x) / z, 200, 4000))
+          : start.width,
+        ...(edges.y
+          ? {
+              height: Math.round(
+                clamp(start.height + (m.clientY - start.y) / z, 200, BOARD_HEIGHT_MAX),
+              ),
+            }
+          : {}),
+      }
+      setSized((all) => ({ ...all, [key]: last! }))
+    }
+    const end = (keep: boolean) => {
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', up)
+      target.removeEventListener('pointercancel', cancel)
+      if (!last || !keep) {
+        setSized((all) => {
+          const { [key]: _, ...rest } = all
+          return rest
+        })
+        return
+      }
+      onResizeBoard?.(key, last)
+    }
+    const up = () => end(true)
+    const cancel = () => end(false)
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', up)
+    target.addEventListener('pointercancel', cancel)
+  }
+
   const boardSelRef = useRef(boardSel)
   boardSelRef.current = boardSel
   const placedRef = useRef(placed)
@@ -1386,6 +1452,18 @@ function DesignCanvasInner({
       setBoardSel([])
       return
     }
+    // ⌫ deletes the selected boards, ⌘D duplicates them.
+    if (boardSelRef.current.length && movable && (e.key === 'Backspace' || e.key === 'Delete')) {
+      e.preventDefault()
+      onDeleteBoards?.(boardSelRef.current)
+      setBoardSel([])
+      return
+    }
+    if (boardSelRef.current.length && movable && (e.metaKey || e.ctrlKey) && e.key === 'd') {
+      e.preventDefault()
+      onDuplicateBoards?.(boardSelRef.current)
+      return
+    }
     // The arrow keys move the selected boards by 10 px, ⇧ by 100; saved once they rest.
     const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
       e.key
@@ -1819,6 +1897,64 @@ function DesignCanvasInner({
           })}
         </div>
       )}
+
+      {/* The handles of the one board selected, to resize it, and its size while they move. */}
+      {!focused &&
+        movable &&
+        mode === 'select' &&
+        boardSel.length === 1 &&
+        onResizeBoard &&
+        (() => {
+          const b = layout.boards.find((x) => x.key === boardSel[0])
+          if (!b) return null
+          const s = screen(b.x, b.y)
+          const w = b.width * view.zoom
+          const h = b.frame * view.zoom
+          const handle =
+            'pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border-2 border-primary bg-background'
+          return (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div
+                aria-label="Resize the width"
+                className="pointer-events-auto absolute w-2 -translate-x-1/2 cursor-ew-resize"
+                style={{ left: s.left + w, top: s.top, height: h }}
+                onPointerDown={(e) => startResize(e, b.key, { x: true, y: false })}
+              />
+              <div
+                aria-label="Resize the height"
+                className="pointer-events-auto absolute h-2 -translate-y-1/2 cursor-ns-resize"
+                style={{ left: s.left, top: s.top + h, width: w }}
+                onPointerDown={(e) => startResize(e, b.key, { x: false, y: true })}
+              />
+              <div
+                aria-label="Resize"
+                className={cn(handle, 'cursor-nwse-resize')}
+                style={{ left: s.left + w, top: s.top + h }}
+                onPointerDown={(e) => startResize(e, b.key, { x: true, y: true })}
+              />
+              <div
+                className={cn(handle, 'pointer-events-none')}
+                style={{ left: s.left, top: s.top }}
+              />
+              <div
+                className={cn(handle, 'pointer-events-none')}
+                style={{ left: s.left + w, top: s.top }}
+              />
+              <div
+                className={cn(handle, 'pointer-events-none')}
+                style={{ left: s.left, top: s.top + h }}
+              />
+              {sized[b.key] && (
+                <span
+                  className="absolute -translate-x-1/2 rounded-sm bg-primary px-1.5 text-[0.6875rem] leading-5 font-medium text-primary-foreground tabular-nums"
+                  style={{ left: s.left + w / 2, top: s.top + h + 8 }}
+                >
+                  {Math.round(b.width)} × {Math.round(b.frame)}
+                </span>
+              )}
+            </div>
+          )
+        })()}
 
       {/* While panning, nothing below takes the pointer. */}
       {panning && <div className="absolute inset-0 cursor-grabbing" />}
