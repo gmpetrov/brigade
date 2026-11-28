@@ -430,6 +430,10 @@ export async function saveBoards(
   const boards = input.boards.map((b) => ({ ...b }))
   // The copies' pages, made for this save only: nobody else can name them until it is written.
   const made: string[] = []
+  // Past this, the manifest may be written even when the save throws (its commit done, a later
+  // step failing): its copies are then kept, since a page left over is harmless and a missing one
+  // is not. Before it, or refused at its commit (StaleMemory), nothing shows them.
+  let writing = false
   let saved
   try {
     for (const c of copies) {
@@ -437,6 +441,7 @@ export async function saveBoards(
       made.push(file)
       boards[c.index] = { ...boards[c.index]!, file }
     }
+    writing = true
     saved = await saveLibraryFile(
       db,
       scope,
@@ -452,7 +457,8 @@ export async function saveBoards(
     )
   } catch (error) {
     // Not written: the copies it made show nowhere, so they go.
-    for (const file of made) {
+    const unwritten = !writing || error instanceof StaleMemory
+    for (const file of unwritten ? made : []) {
       const page = await db.document.findFirst({
         where: { kind: 'library', path: `${folder}/${file}`, deletedAt: null },
         select: { id: true },
@@ -491,10 +497,12 @@ async function copyPage(
   })
   if (!source) throw new HTTPException(409, { message: `${from} is not in the design any more` })
   const bytes = await readLibraryFile(scope, source)
+  // A page's name is 200 characters at most (DesignFile): a long one is cut to fit its suffix.
   const base = from.slice(0, -'.html'.length)
   const names = new Set(rows.map((r) => r.path.slice(folder.length + 1)))
   for (let n = 1; n <= 100; n++) {
-    const file = n === 1 ? `${base}-copy.html` : `${base}-copy-${n}.html`
+    const suffix = n === 1 ? '-copy.html' : `-copy-${n}.html`
+    const file = `${base.slice(0, 200 - suffix.length)}${suffix}`
     if (names.has(file)) continue
     try {
       await saveLibraryFile(
