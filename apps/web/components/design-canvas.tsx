@@ -11,7 +11,20 @@
 // pixels, so they stay sharp at any zoom. Only a few boards are live at once
 // (those filling most of the view, once it holds still); the others, and boards
 // too small on screen to use, show a picture taken of their page.
-import { BOARD_HEIGHT_MAX, screenHeight, type PlacedBoard } from '@brigade/contracts'
+//
+// Boards without a place of their own sit in rows (designBoards), a section's under its name;
+// each row's top follows its boards' heights as their pages are measured. One board can be
+// opened alone (`focus`): fitted whole, or filling the canvas's width and scrolled. A title above
+// each board is as wide as the board on screen, so titles never run into each other, and carries
+// the board's actions. Zoomed in, a map in the corner shows where the view is.
+import {
+  BOARD_GAP,
+  BOARD_HEIGHT_MAX,
+  ROW_GAP,
+  screenHeight,
+  type PlacedBoard,
+} from '@brigade/contracts'
+import { ChevronDown, X } from 'lucide-react'
 import {
   memo,
   useCallback,
@@ -22,8 +35,17 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   type Ref,
 } from 'react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { blobOfDataUrl } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -96,7 +118,13 @@ export type CanvasHandle = {
   /** Retype an element's text in place, in its page. */
   retype: (selected: Selected) => void
   fit: (what?: 'all' | 'selection') => void
+  /** The boards as drawn, in reading order. */
   boards: () => CanvasBoard[]
+  /**
+   * Someone else saved boards (a teammate working on the design): while the view still fits
+   * everything it follows them; once the person moved it, a note says what changed, out of view.
+   */
+  changed: (keys: { added: string[]; changed: string[] }) => void
 }
 
 type FromPage =
@@ -118,9 +146,18 @@ type FromPage =
 /** Messages that change what a page shows. */
 const CHANGES = new Set(['brigade:style', 'brigade:text', 'brigade:attrs', 'brigade:vars'])
 
-/** Space above a group of boards for its name. */
-const GROUP_TITLE = 72
-const GROUP_GAP = 200
+/** Space above a group of boards for its name, and above a section for its own. */
+const GROUP_TITLE = 200
+const GROUP_GAP = 240
+const SECTION_TITLE = 200
+const SECTION_GAP = 200
+/** A board opened alone, filling the canvas's width, grows up to this. */
+const FILL_MAX = 2
+/** Narrower than this on screen, a board's title is its number; narrower still, nothing. */
+const TITLE_SHORT = 64
+const TITLE_NONE = 14
+/** Wide enough on screen for a board's actions beside its title. */
+const TITLE_ACTIONS = 200
 /**
  * Boards that show their live page at once: each is a whole document in a frame, laid out,
  * painted and run, and each zoom paints them all again. The others show a picture of their page.
@@ -157,6 +194,10 @@ function DesignCanvasInner({
   onKeyDown,
   onDoubleClick,
   onDrag,
+  focus = null,
+  fill = false,
+  onOpenBoard,
+  boardActions,
   handle,
   className,
 }: {
@@ -179,6 +220,14 @@ function DesignCanvasInner({
    * from where it started, in the pages' pixels. Cancelled by Escape or a lost pointer.
    */
   onDrag?: (phase: DragPhase, delta: { x: number; y: number }) => void
+  /** One board opened alone (by its key): the others are put away. */
+  focus?: string | null
+  /** The board opened alone fills the canvas's width, and scrolls; else it is fitted whole. */
+  fill?: boolean
+  /** A board's title clicked, or "Show" on a note of changes made out of view: open it alone. */
+  onOpenBoard?: (key: string) => void
+  /** A board's actions, beside its title while the pointer is on it. */
+  boardActions?: (board: CanvasBoard) => ReactNode
   handle?: Ref<CanvasHandle>
   className?: string
 }) {
@@ -234,12 +283,17 @@ function DesignCanvasInner({
   })
   const captures = useRef(new Map<string, (m: Extract<FromPage, { type: 'captured' }>) => void>())
   const fitted = useRef(false)
+  /** Boards someone else added or changed while the person looked elsewhere: a note says so. */
+  const [changes, setChanges] = useState<{ added: string[]; changed: string[]; at: number }>()
 
-  // Groups one under the other, each under its name; boards in a group where it put them.
+  // Groups one under the other, each under its name. In a group, boards laid out in rows go in
+  // their rows, each row under the one before it (its top follows the heights measured), a section
+  // under its name; boards with places of their own go where the design put them.
   const layout = useMemo(() => {
     // `frame`: how tall the board is drawn; `height` stays the one the design set, if any.
     const boards: (CanvasBoard & { group: string; frame: number })[] = []
     const titles: { key: string; title: string; x: number; y: number; width: number }[] = []
+    const sections: { key: string; title: string; x: number; y: number; width: number }[] = []
     let top = 0
     for (const group of groups) {
       if (group.boards.length === 0) continue
@@ -247,26 +301,64 @@ function DesignCanvasInner({
       const y0 = top + (titled ? GROUP_TITLE : 0)
       let bottom = y0
       let right = 0
-      // A board drawn wider pushes the boards after it in its row along by as much.
-      const extra = (b: CanvasBoard) => Math.max(0, (widths[b.key] ?? b.width) - b.width)
-      for (const b of group.boards) {
-        const frame = heights[b.key] ?? startHeight(b)
-        const shift = group.boards
-          .filter((o) => o.y === b.y && o.x < b.x)
-          .reduce((sum, o) => sum + extra(o), 0)
-        const width = b.width + extra(b)
-        boards.push({ ...b, x: b.x + shift, y: y0 + b.y, width, group: group.key, frame })
-        bottom = Math.max(bottom, y0 + b.y + frame)
-        right = Math.max(right, b.x + shift + width)
+      const drawnWidth = (b: CanvasBoard) => Math.max(b.width, widths[b.key] ?? b.width)
+      if (group.boards.every((b) => b.row !== undefined)) {
+        const rows = new Map<number, CanvasBoard[]>()
+        for (const b of group.boards) rows.set(b.row!, [...(rows.get(b.row!) ?? []), b])
+        let y = y0
+        let section: string | undefined
+        let first = true
+        for (const [row, members] of [...rows].sort((a, b) => a[0] - b[0])) {
+          const own = members[0]!.section ?? ''
+          const starts = first || own !== section
+          if (!first) y += starts ? SECTION_GAP + ROW_GAP : ROW_GAP
+          if (starts && own) {
+            y += SECTION_TITLE
+            sections.push({ key: `${group.key}#row${row}`, title: own, x: 0, y, width: 0 })
+          }
+          let x = 0
+          let tallest = 0
+          for (const b of members) {
+            const frame = heights[b.key] ?? startHeight(b)
+            const width = drawnWidth(b)
+            boards.push({ ...b, x, y, width, group: group.key, frame })
+            x += width + BOARD_GAP
+            tallest = Math.max(tallest, frame)
+          }
+          right = Math.max(right, x - BOARD_GAP)
+          y += tallest
+          section = own
+          first = false
+        }
+        bottom = y
+      } else {
+        // A board drawn wider pushes the boards after it in its row along by as much.
+        const extra = (b: CanvasBoard) => drawnWidth(b) - b.width
+        for (const b of group.boards) {
+          const frame = heights[b.key] ?? startHeight(b)
+          const shift = group.boards
+            .filter((o) => o.y === b.y && o.x < b.x)
+            .reduce((sum, o) => sum + extra(o), 0)
+          const width = drawnWidth(b)
+          boards.push({ ...b, x: b.x + shift, y: y0 + b.y, width, group: group.key, frame })
+          bottom = Math.max(bottom, y0 + b.y + frame)
+          right = Math.max(right, b.x + shift + width)
+        }
       }
+      for (const t of sections) if (t.key.startsWith(`${group.key}#`)) t.width = right
       // At the top of its boards: drawn just above their titles.
       if (titled) titles.push({ key: group.key, title: group.title!, x: 0, y: y0, width: right })
       top = bottom + GROUP_GAP
     }
-    return { boards, titles }
+    return { boards, titles, sections }
   }, [groups, heights, widths])
   const layoutRef = useRef(layout)
   layoutRef.current = layout
+  // Opened alone: that board only, where it is in the world (the others keep their pictures).
+  const focused = focus ? layout.boards.find((b) => b.key === focus) : undefined
+  const shownBoards = useMemo(() => (focused ? [focused] : layout.boards), [focused, layout.boards])
+  const focusRef = useRef({ focused, fill })
+  focusRef.current = { focused, fill }
   const boardOf = useCallback(
     (key: string) => layoutRef.current.boards.find((b) => b.key === key),
     [],
@@ -347,7 +439,7 @@ function DesignCanvasInner({
           width: b.width,
           height: b.frame + 28,
         })),
-        ...layoutRef.current.titles.map((t) => ({
+        ...[...layoutRef.current.titles, ...layoutRef.current.sections].map((t) => ({
           x: t.x,
           y: t.y - GROUP_TITLE,
           width: t.width,
@@ -356,6 +448,20 @@ function DesignCanvasInner({
       ]),
     [bounds],
   )
+  /** The board opened alone, in view: fitted whole, or filling the width from its top. */
+  const fitFocused = useCallback(() => {
+    const { focused: b, fill: filling } = focusRef.current
+    if (!b || !size.width) return
+    if (!filling) return fitTo({ x: b.x, y: b.y, width: b.width, height: b.frame })
+    const pad = 24
+    const zoom = clamp((size.width - pad * 2) / b.width, ZOOM_MIN, FILL_MAX)
+    setView({ zoom, x: (size.width - b.width * zoom) / 2 - b.x * zoom, y: pad - b.y * zoom })
+  }, [size, fitTo])
+  /** Everything there is to see: every board, or the one opened alone. */
+  const fitAll = useCallback(() => {
+    if (focusRef.current.focused) fitFocused()
+    else fitTo(allBounds())
+  }, [fitFocused, fitTo, allBounds])
   const selectionBounds = useCallback(() => {
     const items = selection.flatMap((s) => {
       const board = boardOf(s.board)
@@ -364,13 +470,26 @@ function DesignCanvasInner({
     })
     return bounds(items)
   }, [selection, rects, boardOf, bounds])
+  /** The selection in view, else everything. */
+  const zoomToSelection = useCallback(() => {
+    const rect = selectionBounds()
+    if (rect) fitTo(rect)
+    else fitAll()
+  }, [selectionBounds, fitTo, fitAll])
 
   // Fit everything once the boards are laid out, and again as they settle and the canvas changes
-  // size (expanded), until the person moves the view themselves.
+  // size (expanded), until the person moves the view themselves. Opening a board alone, going
+  // back to all of them, or switching between fit and fill fits again.
+  const shownKey = `${focus ?? ''}:${fill}`
+  const lastShown = useRef(shownKey)
   useEffect(() => {
+    if (lastShown.current !== shownKey) {
+      lastShown.current = shownKey
+      fitted.current = false
+    }
     if (fitted.current || !size.width || layout.boards.length === 0) return
-    fitTo(allBounds())
-  }, [size.width, size.height, layout, fitTo, allBounds])
+    fitAll()
+  }, [size.width, size.height, layout, fitAll, shownKey])
 
   /** A wheel over the canvas, or forwarded by a page: x, y on the canvas. */
   const wheel = useCallback(
@@ -812,11 +931,16 @@ function DesignCanvasInner({
         frames.current.get(selected.board)?.focus()
         post(selected.board, { type: 'brigade:edit-text', h: selected.h })
       },
-      fit: (what = 'all') =>
-        fitTo(what === 'selection' ? (selectionBounds() ?? allBounds()) : allBounds()),
+      fit: (what = 'all') => (what === 'selection' ? zoomToSelection() : fitAll()),
       boards: () => layoutRef.current.boards,
+      changed: ({ added, changed }) => {
+        // Still fitting everything by itself: the view follows, nothing to say.
+        if (!fitted.current && !focusRef.current.focused) return
+        const keys = [...added, ...changed]
+        if (keys.length) setChanges({ added, changed, at: Date.now() })
+      },
     }),
-    [post, fitTo, selectionBounds, allBounds, captureBoard, pinnedWhile],
+    [post, fitAll, zoomToSelection, captureBoard, pinnedWhile],
   )
 
   // -- Pointer over a board in Select -----------------------------------------
@@ -971,10 +1095,10 @@ function DesignCanvasInner({
     const mod = e.metaKey || e.ctrlKey
     if (e.shiftKey && e.code === 'Digit1') {
       e.preventDefault()
-      fitTo(allBounds())
+      fitAll()
     } else if (e.shiftKey && e.code === 'Digit2') {
       e.preventDefault()
-      fitTo(selectionBounds() ?? allBounds())
+      zoomToSelection()
     } else if (mod && e.code === 'Digit0') {
       e.preventDefault()
       zoomAt(size.width / 2, size.height / 2, 1 / viewRef.current.zoom)
@@ -1005,7 +1129,7 @@ function DesignCanvasInner({
     const kept = new Set(keepKey ? keepKey.split(',') : [])
     // On a phone a board fitted to the view is narrower than PICTURE_BELOW, and still worth its page.
     const small = Math.min(PICTURE_BELOW, size.width / 2)
-    const ranked = layout.boards.flatMap((b) => {
+    const ranked = shownBoards.flatMap((b) => {
       const left = v.x + b.x * v.zoom
       const top = v.y + b.y * v.zoom
       const w = b.width * v.zoom
@@ -1028,7 +1152,7 @@ function DesignCanvasInner({
         .map((r) => r.key),
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps -- checks: a picture went out of date
-  }, [settled, touch, size.width, size.height, layout.boards, pictures, keepKey, opened, checks])
+  }, [settled, touch, size.width, size.height, shownBoards, pictures, keepKey, opened, checks])
 
   // A tapped board that left the view goes back to its picture when small.
   useEffect(() => {
@@ -1167,7 +1291,7 @@ function DesignCanvasInner({
         className="absolute top-0 left-0 origin-top-left"
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}
       >
-        {layout.boards.map((b) => (
+        {shownBoards.map((b) => (
           <BoardView
             key={b.key}
             board={b}
@@ -1190,35 +1314,27 @@ function DesignCanvasInner({
 
       {/* Above the world, in screen pixels. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        {layout.titles.map((t) => {
-          const s = screen(t.x, t.y)
-          return (
-            <div
-              key={t.key}
-              className="absolute truncate text-base font-semibold text-foreground"
-              style={{
-                left: s.left,
-                top: s.top - 48,
-                maxWidth: Math.max(120, t.width * view.zoom),
-              }}
-            >
-              {t.title}
-            </div>
-          )
-        })}
-        {layout.boards.map((b) => {
-          const s = screen(b.x, b.y)
-          return (
-            <div
-              key={b.key}
-              className="absolute truncate text-xs text-muted-foreground"
-              style={{ left: s.left, top: s.top - 20, maxWidth: Math.max(60, b.width * view.zoom) }}
-            >
-              {b.title ?? b.file}
-              {scrolling[b.key] && ' · scrolls'}
-            </div>
-          )
-        })}
+        {!focused &&
+          [...layout.titles, ...layout.sections].map((t) => {
+            const s = screen(t.x, t.y)
+            const group = layout.titles.includes(t)
+            return (
+              <div
+                key={t.key}
+                className={cn(
+                  'absolute truncate font-semibold text-foreground',
+                  group ? 'text-base' : 'text-sm',
+                )}
+                style={{
+                  left: s.left,
+                  top: s.top - (group ? 56 : 50),
+                  maxWidth: Math.max(160, t.width * view.zoom),
+                }}
+              >
+                {t.title}
+              </div>
+            )
+          })}
         {(mode === 'select' || mode === 'comment') &&
           !dragging &&
           hover &&
@@ -1237,12 +1353,267 @@ function DesignCanvasInner({
         ))}
       </div>
 
+      {/* Each board's title, as wide as the board on screen: titles never run into each other. */}
+      {!focused && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {layout.boards.map((b) => {
+            const s = screen(b.x, b.y)
+            const width = b.width * view.zoom
+            if (width < TITLE_NONE) return null
+            const title = b.title ?? b.file.replace(/\.html$/, '')
+            const shown = width < TITLE_SHORT ? (boardNumber(title) ?? title) : title
+            const selected = selection.some((x) => x.board === b.key)
+            return (
+              <div
+                key={b.key}
+                className="group/title pointer-events-auto absolute flex h-5 items-center gap-1 text-xs text-muted-foreground"
+                style={{ left: s.left, top: s.top - 22, width }}
+              >
+                <button
+                  type="button"
+                  aria-label={`Open ${title} alone`}
+                  className={cn(
+                    'min-w-0 truncate rounded-sm text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+                    selected && 'text-foreground',
+                  )}
+                  onClick={() => onOpenBoard?.(b.key)}
+                >
+                  {shown}
+                  {scrolling[b.key] && width >= TITLE_ACTIONS && ' · scrolls'}
+                </button>
+                {boardActions && width >= TITLE_ACTIONS && (
+                  <span className="ml-auto flex shrink-0 items-center opacity-0 transition-opacity group-focus-within/title:opacity-100 group-hover/title:opacity-100">
+                    {boardActions(b)}
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       {/* While panning, nothing below takes the pointer. */}
       {panning && <div className="absolute inset-0 cursor-grabbing" />}
 
-      <div className="pointer-events-none absolute right-3 bottom-3 rounded-md bg-background/90 px-2 py-1 text-xs text-muted-foreground tabular-nums shadow-sm">
-        {Math.round(view.zoom * 100)}%
+      {changes && (
+        <ChangesNote
+          changes={changes}
+          title={(key) => {
+            const b = layout.boards.find((x) => x.key === key)
+            return b ? (b.title ?? b.file) : undefined
+          }}
+          onShow={(keys) => {
+            setChanges(undefined)
+            const found = layout.boards.filter((b) => keys.includes(b.key))
+            if (!found.length) return
+            if (focused || found.length === 1) return onOpenBoard?.(found[0]!.key)
+            fitted.current = true
+            fitTo(
+              bounds(
+                found.map((b) => ({ x: b.x, y: b.y - 28, width: b.width, height: b.frame + 28 })),
+              ),
+            )
+          }}
+          onClose={() => setChanges(undefined)}
+        />
+      )}
+
+      <div className="pointer-events-none absolute right-3 bottom-3 flex flex-col items-end gap-2">
+        {size.width >= 420 && (
+          <Minimap
+            boards={shownBoards}
+            view={view}
+            size={size}
+            onMove={(x, y) => {
+              fitted.current = true
+              setView((v) => ({
+                ...v,
+                x: size.width / 2 - x * v.zoom,
+                y: size.height / 2 - y * v.zoom,
+              }))
+            }}
+          />
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Zoom, ${Math.round(view.zoom * 100)}%`}
+              className="pointer-events-auto flex h-7 items-center gap-0.5 rounded-md border bg-background/95 px-2 text-xs text-muted-foreground tabular-nums shadow-sm hover:text-foreground"
+            >
+              {Math.round(view.zoom * 100)}%
+              <ChevronDown aria-hidden className="size-3" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" side="top" className="w-56">
+            <DropdownMenuItem onSelect={() => zoomAt(size.width / 2, size.height / 2, 1.25)}>
+              Zoom in
+              <DropdownMenuShortcut>⌘+</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => zoomAt(size.width / 2, size.height / 2, 0.8)}>
+              Zoom out
+              <DropdownMenuShortcut>⌘−</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {[0.5, 1, 2].map((z) => (
+              <DropdownMenuItem
+                key={z}
+                onSelect={() => zoomAt(size.width / 2, size.height / 2, z / viewRef.current.zoom)}
+              >
+                Zoom to {z * 100}%{z === 1 && <DropdownMenuShortcut>⌘0</DropdownMenuShortcut>}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => fitAll()}>
+              {focused ? 'Fit the screen' : 'Fit everything'}
+              <DropdownMenuShortcut>⇧1</DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={selection.length === 0} onSelect={() => zoomToSelection()}>
+              Zoom to the selection
+              <DropdownMenuShortcut>⇧2</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
+    </div>
+  )
+}
+
+/** A board's number, when its title starts with one ("8b · Share" → "8b"). */
+export function boardNumber(title: string) {
+  return /^\s*(\d{1,3}[a-z]?)\b/i.exec(title)?.[1]
+}
+
+/** Where the view is among the boards, once part of them is out of it: click or drag to move it. */
+function Minimap({
+  boards,
+  view,
+  size,
+  onMove,
+}: {
+  boards: { x: number; y: number; width: number; frame: number }[]
+  view: { x: number; y: number; zoom: number }
+  size: { width: number; height: number }
+  onMove: (x: number, y: number) => void
+}) {
+  if (boards.length === 0 || !size.width) return null
+  const left = Math.min(...boards.map((b) => b.x))
+  const top = Math.min(...boards.map((b) => b.y))
+  const right = Math.max(...boards.map((b) => b.x + b.width))
+  const bottom = Math.max(...boards.map((b) => b.y + b.frame))
+  // What the view shows, in the world.
+  const seen = {
+    x: -view.x / view.zoom,
+    y: -view.y / view.zoom,
+    width: size.width / view.zoom,
+    height: size.height / view.zoom,
+  }
+  const slack = 0.02 * Math.max(right - left, bottom - top)
+  const all =
+    seen.x <= left + slack &&
+    seen.y <= top + slack &&
+    seen.x + seen.width >= right - slack &&
+    seen.y + seen.height >= bottom - slack
+  if (all) return null
+  const box = { width: 160, height: 104 }
+  const k = Math.min(box.width / (right - left), box.height / (bottom - top))
+  const w = (right - left) * k
+  const h = (bottom - top) * k
+  const toWorld = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return { x: left + (e.clientX - r.left) / k, y: top + (e.clientY - r.top) / k }
+  }
+  const clip = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+  return (
+    <div
+      role="presentation"
+      className="pointer-events-auto relative cursor-pointer overflow-hidden rounded-md border bg-background/95 shadow-sm"
+      style={{ width: w + 8, height: h + 8, padding: 4 }}
+    >
+      <div
+        className="relative"
+        style={{ width: w, height: h }}
+        onPointerDown={(e) => {
+          e.stopPropagation()
+          e.currentTarget.setPointerCapture(e.pointerId)
+          const p = toWorld(e)
+          onMove(p.x, p.y)
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons !== 1) return
+          const p = toWorld(e)
+          onMove(p.x, p.y)
+        }}
+      >
+        {boards.map((b, i) => (
+          <div
+            key={i}
+            className="absolute rounded-[1px] bg-muted-foreground/25"
+            style={{
+              left: (b.x - left) * k,
+              top: (b.y - top) * k,
+              width: Math.max(1, b.width * k),
+              height: Math.max(1, b.frame * k),
+            }}
+          />
+        ))}
+        <div
+          className="absolute rounded-[2px] border border-primary bg-primary/10"
+          style={{
+            left: clip((seen.x - left) * k, 0, w),
+            top: clip((seen.y - top) * k, 0, h),
+            width: clip((seen.x + seen.width - left) * k, 0, w) - clip((seen.x - left) * k, 0, w),
+            height: clip((seen.y + seen.height - top) * k, 0, h) - clip((seen.y - top) * k, 0, h),
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** Boards someone else added or changed, out of view: what, and a way to see them. */
+function ChangesNote({
+  changes,
+  title,
+  onShow,
+  onClose,
+}: {
+  changes: { added: string[]; changed: string[] }
+  title: (key: string) => string | undefined
+  onShow: (keys: string[]) => void
+  onClose: () => void
+}) {
+  const keys = [...changes.added, ...changes.changed]
+  const first = title(keys[0]!)
+  const text =
+    keys.length === 1 && first
+      ? `${changes.added.length ? 'New' : 'Updated'}: ${first}`
+      : changes.added.length && changes.changed.length
+        ? `${changes.added.length} new, ${changes.changed.length} updated`
+        : changes.added.length
+          ? `${changes.added.length} new screens`
+          : `${changes.changed.length} screens updated`
+  return (
+    <div
+      role="status"
+      className="absolute top-2 left-1/2 z-10 flex max-w-[70%] -translate-x-1/2 items-center gap-1 rounded-full border bg-background py-0.5 pr-0.5 pl-3 text-xs shadow-sm"
+    >
+      <span className="min-w-0 truncate">{text}</span>
+      <button
+        type="button"
+        className="shrink-0 rounded-full px-2 py-1 font-medium text-primary hover:bg-accent"
+        onClick={() => onShow(keys)}
+      >
+        Show
+      </button>
+      <button
+        type="button"
+        aria-label="Dismiss"
+        className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        onClick={onClose}
+      >
+        <X aria-hidden className="size-3" />
+      </button>
     </div>
   )
 }

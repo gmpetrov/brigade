@@ -1,6 +1,6 @@
 # Design canvas: plan
 
-A design opens as a canvas: its boards laid out side by side, panned and zoomed
+A design opens as a canvas: its boards laid out in rows, panned and zoomed
 like Figma. A person selects an element on a board and changes its text, size,
 spacing, colours and links in a properties panel; each change is written into the
 design's HTML as a new version, credited to them. What cannot be changed by hand
@@ -15,7 +15,14 @@ presence come later (end of this file).
 ## What a person sees
 
 1. A design opens on a canvas: one board per screen the teammate made (sign-in,
-   home, settings…), each with its title above it. A design without boards shows
+   home, settings…), each with its title above it. Boards without a place of
+   their own sit in rows: a few (a desktop and a phone, up to three desktops) in
+   one, more wrapped into a grid wider than tall, each `section` on rows of its
+   own under its name. A board's title is as wide as the board on screen, so
+   titles never run into each other: narrow, it shows the board's number
+   (`8b · Share` → `8b`), narrower still nothing. Clicking it opens the board
+   alone; while the pointer is on it, it offers the board's actions (copy a link
+   to it, export it as a PNG, open it in a new tab). A design without boards shows
    its `index.html` once per viewport in its manifest (desktop and mobile side by
    side), a deck as one board. An options set shows each option as a row with its
    name above it, instead of tabs. The title's menu lists the set's options (by
@@ -23,8 +30,28 @@ presence come later (end of this file).
    too, where an option opens alone; ← and → go to the previous and next option
    while the panel has the focus.
 2. Trackpad or wheel pans; pinch or Ctrl/⌘ + wheel zooms; space + drag pans;
-   `⇧1` fits everything, `⇧2` the selection, `⌘0` is 100 %. A zoom menu shows the
-   percentage. Over a board whose page scrolls, the wheel scrolls the page.
+   `⇧1` fits everything, `⇧2` the selection, `⌘0` is 100 %. The zoom menu in the
+   bottom right corner shows the percentage and does the same, plus 50 / 100 /
+   200 %. Above it, once part of the boards is out of view, a map shows where the
+   view is: click or drag in it to move there. Over a board whose page scrolls,
+   the wheel scrolls the page.
+   - Around the canvas, three places. Top left, where you are: all the screens,
+     or one opened alone (the two-button switch), the list of screens (by
+     section, and by option for an options set) to go to one, and in a board
+     opened alone ← and → (or the arrows beside the list) for the previous and
+     next; Escape goes back to all of them. Top right, how it shows: Fit (the
+     board whole) or Fill (as wide as the canvas, scrolled) for a board opened
+     alone, and Knobs. At the bottom, what you do: Select, Comment (with the
+     number of comments waiting in the composer), Hand, Play, undo and redo; in
+     Comment a line above it says what to do. The bar above the canvas holds only
+     the design's title and its menu, Share, expand and close.
+   - A link to one board (`/app/library?design=<folder>&board=<file>`, or a
+     page's path in a message, `acme/pricing.design/signin.html`) opens the design
+     on that board alone.
+   - When someone else saves (a teammate working on the design), a canvas that
+     still fits everything by itself follows: new boards come into view. Once the
+     person moved the view, or opened a board alone, a note at the top says what
+     is new or updated, with Show to go to it.
 3. In **Select** (the default) the boards do not get clicks: hovering outlines an
    element, a click selects it, ⇧-click adds to the selection, Escape selects the
    parent, then nothing. In **Play** the boards work as pages.
@@ -43,8 +70,10 @@ presence come later (end of this file).
    <teammate> to change it" and offers the Ask box. The Ask box (today's comment
    box) is at the top of the panel for any selection; its message names the board,
    the element (`data-id`, else a CSS path) and its line in the file.
-7. Knobs stay as they are, in the panel's Knobs tab. Export, hand-off, reload and
-   open-in-a-tab stay in the toolbar.
+7. Knobs stay in the panel's Knobs tab. A knob may name the boards it is about
+   (`"boards": ["signin.html"]` in `knobs.json`): with a board opened alone or
+   selected, the tab shows that board's knobs, and "Show all" the rest. Export,
+   hand-off, reload and open-in-a-tab stay in the title's menu.
 8. In the narrow panel beside a thread the canvas pans, zooms, selects and asks;
    Edit expands the design over the page, where the properties panel has room.
 9. In Select, dragging a selected element moves it (dragging one not selected
@@ -75,15 +104,24 @@ presence come later (end of this file).
   - `height` px, 200–8000. Absent: the page's own height when it does not depend
     on the frame's (no `vh` sizing), else the viewport's usual height (800 for
     a width over 1000, 1180 over 600, else 844) with the page scrolling inside.
-  - `x`, `y` canvas px, ±200 000; absent = laid out in a row after the previous
-    board, 80 px apart.
+  - `x`, `y` canvas px, ±200 000. Absent on every board: laid out in rows (see
+    `designBoards`); given on one: each board without a place goes after the
+    previous board, 80 px apart.
+  - `section`: up to 80 characters; a section's boards sit together, on rows of
+    their own, under its name.
 - `DesignManifest.boards`: entries parsed one by one, a bad one dropped
   (`DesignBoard.nullable().catch(null)`, then filtered), max 60. The field itself
   falls back to absent, so a bad `boards` never loses the title, kind or viewports.
 - `designBoards(manifest)`: the boards to draw. With `boards`, those; without, one
   board of `index.html` per viewport in `viewports` (desktop 1280, tablet 820,
   mobile 390; desktop alone when none), a deck one 1280-wide board. Then places
-  filled in (`x`, `y`). Shared by the web and the runner's renderer.
+  filled in (`x`, `y`). Without any place given, the boards are put in rows,
+  each with its `row`: sections in the order they first appear, each starting a
+  row; one row while it is at most 4 200 px wide and there is one section, else
+  rows wrapped at the width that makes the whole about 1.6 times wider than
+  tall (from the boards' sizes, a screen's height when unknown), 160 px between
+  rows. The canvas sets each row's top from the heights its pages measure.
+  Shared by the web and the runner's renderer.
 - `DesignView` gains `files: Record<string, string>`: every HTML file of the
   design, by its path in the folder, to its sha256. The view's `url` stays the
   entry; a board's page is that url with its file in place of `index.html`.

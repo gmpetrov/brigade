@@ -18,6 +18,7 @@ import { audit, type Actor } from '../src/audit.js'
 import { prisma, scoped, type Prisma } from '../src/db.js'
 import { editMemory, saveLibraryFile, saveSummary, writeMemory } from '../src/library.js'
 import { SAMPLE_TOOL_MANIFEST, SAMPLE_TOOL_PAGE, SAMPLE_VISUALS } from './seed-tool.js'
+import { SAMPLE_DESIGN_FOLDER, sampleDesignFiles } from './seed-design.js'
 import { sealSecret } from '../src/vault.js'
 import { LONG_THREAD_TITLE, longThreadEvents } from './seed-long-thread.js'
 import { seedPlaybooks } from './seed-playbooks.js'
@@ -1142,6 +1143,9 @@ export async function seedWorkspace(
     { path: `${reviewTool}/index.html`, bytes: new TextEncoder().encode(SAMPLE_TOOL_PAGE) },
     fromNewsletter,
   )
+  // A design Riley made for the Website project: twelve screens in sections, to try the canvas on.
+  for (const [name, text] of Object.entries(sampleDesignFiles()))
+    await file(`${SAMPLE_DESIGN_FOLDER}/${name}`, text, asRiley)
   // A restricted folder: only teammates with a grant reach it.
   const finance = await prisma.libraryFolder.create({
     data: {
