@@ -1690,20 +1690,11 @@ export function libraryTools(options: {
           if (!files.includes(TOOL_MANIFEST))
             throw new Error(`The folder has no ${TOOL_MANIFEST} at its top`)
           const folder = input.folder.replace(/\/+$/, '')
-          // Pins already in the library with the same bytes (a copy of the saved app): nothing to
-          // send, and not counted, so that the pins earlier saves made never stop a save.
-          const inLibrary: string[] = []
-          for (const file of files.filter(isPin)) {
-            const [here, there] = await Promise.all([
-              options.readFile(`${folder}/${file}`),
-              options.readFile(`${options.libraryDir}/${path}/${file}`).catch(() => undefined),
-            ])
-            if (there?.equals(here)) inLibrary.push(file)
-          }
-          const sent = files.filter((f) => !inLibrary.includes(f))
-          if (sent.length > TOOL_FILES_MAX)
+          // Pins are counted once its pages are read (below): a copy of the saved app may hold
+          // many that none of its pages loads.
+          if (files.filter((f) => !isPin(f)).length > TOOL_FILES_MAX)
             throw new Error(
-              `An app can have up to ${TOOL_FILES_MAX} files; this folder has ${sent.length}`,
+              `An app can have up to ${TOOL_FILES_MAX} files; this folder has ${files.length}`,
             )
           const manifest = await options
             .readFile(`${folder}/${TOOL_MANIFEST}`)
@@ -1725,6 +1716,13 @@ export function libraryTools(options: {
           )
           const contents = new Map<string, Buffer>(pinning.files)
           for (const [file, html] of pinning.pages) contents.set(file, Buffer.from(html, 'utf8'))
+          // Pins of the folder none of its pages loads (a copy of the saved app keeps those of
+          // earlier saves): not sent, and not counted, so that they never stop a save. Never left
+          // out unless every page was read, and never one a page loads: the library keeps what it
+          // has of them, and no page this save sends points to one it does not send.
+          const sent = files.filter(
+            (f) => !isPin(f) || pinning.unscanned.length > 0 || pinning.loaded.has(f),
+          )
           const pins = [...pinning.files.keys()]
           const added = pins.filter((f) => !sent.includes(f))
           if (sent.length + added.length > TOOL_FILES_MAX)

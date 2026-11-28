@@ -35,6 +35,11 @@ export type Pinning = {
   unpinned: UnpinnedScript[]
   /** Pages not looked at, with why. */
   unscanned: { file: string; why: string }[]
+  /**
+   * The app's own files its pages load as scripts (`src` relative to them, as paths in its
+   * folder), pins included; complete only when every page was looked at (`unscanned` empty).
+   */
+  loaded: Set<string>
 }
 
 /** A page of the app: its text as it is now, or how to read it. */
@@ -240,6 +245,32 @@ function pinnedName(url: URL, bytes: Buffer, module: boolean, max: number) {
   return `${prefix}${clean.slice(0, room).replace(/[.-]+$/, '') || 'script'}${extension}`
 }
 
+/**
+ * The file of the app a page's relative `src` names, as a path in its folder; undefined for an
+ * address elsewhere (another origin, `/…`, a `data:` one) or above the folder.
+ */
+function ownFile(page: string, src: string) {
+  const value = decode(src)
+    .trim()
+    .replace(/[?#].*$/, '')
+  if (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('/')) return undefined
+  let path: string
+  try {
+    path = decodeURIComponent(value)
+  } catch {
+    path = value
+  }
+  const parts: string[] = page.split('/').slice(0, -1)
+  for (const part of path.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') {
+      if (!parts.length) return undefined
+      parts.pop()
+    } else parts.push(part)
+  }
+  return parts.join('/') || undefined
+}
+
 /** A path relative to a page of the app, to a file at the top of its folder. */
 const fromPage = (page: string, file: string) => '../'.repeat(page.split('/').length - 1) + file
 
@@ -329,6 +360,7 @@ export async function pinScripts(
     pinned: [],
     unpinned: [],
     unscanned: [],
+    loaded: new Set(),
   }
   // One download an address, whichever pages and tags load it; one outcome a tag's kind of check.
   const downloads = new Map<string, Promise<Fetched>>()
@@ -405,7 +437,11 @@ export async function pinScripts(
       const src = attributes.find((a) => a.name === 'src')
       if (src?.value === undefined) continue
       const url = externalUrl(src.value)
-      if (url === undefined) continue
+      if (url === undefined) {
+        const own = ownFile(page.file, src.value)
+        if (own) result.loaded.add(own)
+        continue
+      }
       if (url === 'insecure') {
         const href = decode(src.value).trim()
         if (!result.unpinned.some((u) => u.url === href))
@@ -445,7 +481,10 @@ export async function pinScripts(
       out = out.slice(0, edit.start) + edit.text + out.slice(edit.end)
     rewritten += out.length
     result.pages.set(page.file, out)
-    for (const edit of edits) used.add(edit.file)
+    for (const edit of edits) {
+      used.add(edit.file)
+      result.loaded.add(edit.file)
+    }
   }
   // Only the scripts a rewritten page loads: none for a page left as it was.
   for (const file of [...result.files.keys()]) if (!used.has(file)) result.files.delete(file)

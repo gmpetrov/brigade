@@ -21,8 +21,6 @@ function toolsOf(options: {
   fetch?: (url: string) => Promise<Response>
   /** What the library on this computer has in the app's _pinned/ folder. */
   pinnedBefore?: string[]
-  /** Library paths the library on this computer does not have (else as the folder's). */
-  notInLibrary?: string[]
 }) {
   const asked: Operation[] = []
   const bytes: Record<string, string> = {}
@@ -32,7 +30,6 @@ function toolsOf(options: {
     libraryDir: '/library',
     readFile: async (file) => {
       read.push(file)
-      if (options.notInLibrary?.some((f) => file === `/library/${f}`)) throw new Error('ENOENT')
       return Buffer.from(
         /(app|tool)\.json$/.test(file)
           ? (options.manifest ?? '{"title":"Review"}')
@@ -169,16 +166,16 @@ test("a pin's bytes never change: a script the CDN changed is a new pin", async 
   assert.notDeepEqual(await paths(), first)
 })
 
-test('a copy of the saved app with its earlier pins saves: pins the library has are not sent', async () => {
+test('a copy of the saved app with its earlier pins saves: those no page loads are not sent', async () => {
   const pins = Array.from(
     { length: 250 },
     (_, i) => `_pinned/${i.toString(16).padStart(16, '0')}-lib.js`,
   )
-  const { asked, run } = toolsOf({
+  const { asked, run, read } = toolsOf({
     tools: true,
     files: ['index.html', 'app.json', ...pins],
-    // One of them the library does not have: that one is sent.
-    notInLibrary: [`a.webapp/${pins[7]}`],
+    // The page loads one of them: that one is sent, whatever the library on this computer has.
+    html: `<script src="./${pins[7]}?v=1"></script><script src="app.js"></script>`,
   })
   const result = (await run('save_app', { folder: '/w', path: 'a.webapp' })) as { files: number }
   assert.deepEqual(
@@ -186,6 +183,25 @@ test('a copy of the saved app with its earlier pins saves: pins the library has 
     ['a.webapp/index.html', 'a.webapp/app.json', `a.webapp/${pins[7]}`],
   )
   assert.equal(result.files, 3)
+  assert.ok(!read.some((f) => f.startsWith('/library/')))
+})
+
+test('every pin is sent when a page was not looked at', async () => {
+  const pins = ['_pinned/0000000000000001-a.js', '_pinned/0000000000000002-b.js']
+  const { asked, run } = toolsOf({
+    tools: true,
+    files: ['index.html', 'big.html', 'app.json', ...pins],
+    html: '<script src="app.js"></script>' + ' '.repeat(3 * 1024 * 1024),
+  })
+  const result = (await run('save_app', { folder: '/w', path: 'a.webapp' })) as {
+    notScanned: string
+  }
+  for (const pin of pins)
+    assert.ok(
+      asked.some((o) => o.path === `a.webapp/${pin}`),
+      pin,
+    )
+  assert.match(result.notScanned, /larger than 2 MB/)
 })
 
 test("a pinned script's library path stays within the library's 500 characters", async () => {
