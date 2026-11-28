@@ -316,7 +316,7 @@ export async function openDesignView(
   const latest = [...rows].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
   const sessionId = latest.find((r) => r.updatedInSessionId)?.updatedInSessionId
   const teammateId = latest.find((r) => r.updatedByType === 'teammate')?.updatedById
-  const [session, teammate] = await Promise.all([
+  const [session, teammate, projects] = await Promise.all([
     sessionId
       ? db.session.findFirst({
           where: {
@@ -327,7 +327,15 @@ export async function openDesignView(
         })
       : null,
     teammateId ? db.teammate.findFirst({ where: { id: teammateId, archivedAt: null } }) : null,
+    db.project.findMany({
+      where: { archivedAt: null, folder: { not: null } },
+      select: { id: true, folder: true },
+    }),
   ])
+  // The project whose folder holds the design, the deepest one when folders nest.
+  const project = projects
+    .filter((p) => folder.startsWith(`${p.folder!.replace(/\/+$/, '')}/`))
+    .sort((a, b) => b.folder!.length - a.folder!.length)[0]
   const { token, expiresAt } = viewToken(scope, folder)
   return {
     url: `${env.DESIGN_URL}/v/${token}/${DESIGN_ENTRY}`,
@@ -348,6 +356,7 @@ export async function openDesignView(
         }
       : null,
     teammate: teammate ? { id: teammate.id, name: teammate.name } : null,
+    projectId: project?.id ?? null,
     expiresAt: expiresAt.toISOString(),
   }
 }
