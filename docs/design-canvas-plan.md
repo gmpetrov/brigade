@@ -87,8 +87,9 @@ presence come later (end of this file).
     element does, and leaves a numbered bubble on its element; clicking that
     bubble opens the comment again, to change or remove it. The Comments button
     at the top right lists them (a click goes to one) and sends them all. Away
-    from a thread, the comment goes to the thread that made the design, else a
-    new one.
+    from a thread (or one the member may not write to), comments stack on the
+    canvas, kept for the design, and Send all sends them in one message to the
+    thread that made the design, else a new one.
 11. A save by anyone else shows at once: on `library.updated` the view is fetched
     again and only boards whose page has another version (not one this canvas
     saved) load it; what was selected on them goes. While the person's own

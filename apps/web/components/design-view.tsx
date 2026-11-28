@@ -113,7 +113,10 @@ import { movedTranslate } from '@/lib/design-move'
 import { stepOption } from '@/lib/design-options'
 import {
   addDesignEdit,
+  designEditsOf,
+  designEditText,
   removeDesignEdit,
+  setDesignEdits,
   updateDesignEdit,
   useDesignEdits,
   useEditsSender,
@@ -821,11 +824,13 @@ function DesignFrame({
   const commentFolder = lastBoard?.folder ?? folder
 
   // Beside its thread, a comment waits in the thread's composer with the other edits, to go
-  // in one message (lib/pending-edits.ts); elsewhere, or when that composer cannot take it
-  // (the member may not write there), it goes at once.
-  const designEdits = useDesignEdits(threadId)
+  // in one message (lib/pending-edits.ts). Elsewhere, or when that composer cannot take it
+  // (the member may not write there), comments stack on the canvas, kept for this design
+  // until they are sent together, to the thread that made it (or a new one).
   const editsSender = useEditsSender(threadId)
   const pending = !!threadId && !!editsSender
+  const stackKey = pending ? threadId! : `design:${folder}`
+  const designEdits = useDesignEdits(stackKey)
   const boardKeys = new Set(groups.flatMap((g) => g.boards.map((b) => b.key)))
   const ownEdits = designEdits.filter(
     (e) => folders.includes(e.folder) || (e.board && boardKeys.has(e.board)),
@@ -938,6 +943,65 @@ function DesignFrame({
       setNotice({ text: (e as Error).message, error: true })
       return false
     }
+  }
+
+  /** A comment stacked on the canvas, away from a composer that could take it. */
+  function stack(
+    body: string,
+    at: Target,
+    rect: { x: number; y: number; width: number; height: number },
+  ) {
+    addDesignEdit(stackKey, {
+      folder: at.board.folder,
+      board: at.board.key,
+      rect,
+      label: commentLabel(at, at.board.folder),
+      where: commentWhere({ folder: at.board.folder, target: at }),
+      note: body.trim(),
+    })
+  }
+
+  /** The stacked comments, in one message: to the thread that made the design, else a new one. */
+  async function sendStack() {
+    const list = ownEdits.filter((e) => e.note.trim())
+    if (!list.length || pending) return
+    const text = list.map(designEditText).join('\n\n')
+    const done = () =>
+      setDesignEdits(
+        stackKey,
+        designEditsOf(stackKey).filter((e) => !list.includes(e)),
+      )
+    if (!commentThread) {
+      onStart({
+        title:
+          list.length === 1
+            ? 'Send the comment in a new thread'
+            : `Send ${list.length} comments in a new thread`,
+        description: view?.thread
+          ? `Another member started the thread that made this design. Start one to ${view.teammate?.name ?? 'a teammate'}.`
+          : 'No thread made this design that you can write to. Start one.',
+        text,
+        ...(view?.teammate ? { teammateId: view.teammate.id } : {}),
+      })
+      done()
+      return
+    }
+    setBusy('Sending…')
+    try {
+      await api(`/threads/${commentThread}/messages`, { body: { text } })
+      done()
+      setNotice(
+        commentThread === threadId
+          ? { text: 'Sent to this thread.' }
+          : {
+              text: `Sent to “${view?.thread?.title ?? 'the thread'}”.`,
+              href: `/app/threads/${commentThread}`,
+            },
+      )
+    } catch (e) {
+      setNotice({ text: (e as Error).message, error: true })
+    }
+    setBusy(undefined)
   }
 
   // -- Knobs -------------------------------------------------------------------
@@ -1198,241 +1262,252 @@ function DesignFrame({
 
       <div className="relative flex min-h-0 flex-1">
         <div className="relative flex min-h-0 min-w-0 flex-1">
-          {allBoards.length > 1 && (
-            <div className="pointer-events-none absolute top-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
-              <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-0.5">
-                {(
-                  [
-                    [false, LayoutGrid, 'All the screens'],
-                    [true, Square, 'One screen at a time (← →)'],
-                  ] as const
-                ).map(([one, Icon, label]) => (
-                  <Hint key={label} label={label}>
-                    <button
+          {/* Where you are (left) and how it shows (right): one row, so they never overlap. */}
+          <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start gap-2">
+            {allBoards.length > 1 && (
+              <div className="pointer-events-none flex min-w-0 items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
+                <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-0.5">
+                  {(
+                    [
+                      [false, LayoutGrid, 'All the screens'],
+                      [true, Square, 'One screen at a time (← →)'],
+                    ] as const
+                  ).map(([one, Icon, label]) => (
+                    <Hint key={label} label={label}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={!!focus === one}
+                        aria-label={label}
+                        onClick={() =>
+                          openBoard(
+                            one ? (focus ?? lastBoard?.key ?? allBoards[0]?.key ?? null) : null,
+                          )
+                        }
+                        className={cn(
+                          'flex size-7 items-center justify-center rounded-full',
+                          !!focus === one
+                            ? 'bg-accent text-foreground'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <Icon aria-hidden className="size-3.5" />
+                      </button>
+                    </Hint>
+                  ))}
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
                       type="button"
-                      role="radio"
-                      aria-checked={!!focus === one}
-                      aria-label={label}
-                      onClick={() =>
-                        openBoard(
-                          one ? (focus ?? lastBoard?.key ?? allBoards[0]?.key ?? null) : null,
-                        )
-                      }
-                      className={cn(
-                        'flex size-7 items-center justify-center rounded-full',
-                        !!focus === one
-                          ? 'bg-accent text-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
+                      variant="ghost"
+                      size="sm"
+                      className="min-w-0 shrink justify-start gap-1 px-2"
+                      tooltip="Go to a screen"
                     >
-                      <Icon aria-hidden className="size-3.5" />
-                    </button>
-                  </Hint>
-                ))}
-              </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="min-w-0 shrink justify-start gap-1 px-2"
-                    tooltip="Go to a screen"
-                  >
-                    <span className="truncate">
-                      {focused
-                        ? (focused.title ?? focused.file)
-                        : `All screens · ${allBoards.length}`}
-                    </span>
-                    <ChevronDown aria-hidden className="shrink-0 text-muted-foreground" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-h-[60vh] w-72 overflow-y-auto">
-                  <DropdownMenuRadioGroup
-                    value={focus ?? ''}
-                    onValueChange={(v) => openBoard(v || null)}
-                  >
-                    <DropdownMenuRadioItem value="">
-                      All screens
-                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                        {allBoards.length}
+                      <span className="truncate">
+                        {focused
+                          ? (focused.title ?? focused.file)
+                          : `All screens · ${allBoards.length}`}
                       </span>
-                    </DropdownMenuRadioItem>
-                    {groups.map((g) => (
-                      <BoardList
-                        key={g.key}
-                        title={groups.length > 1 ? g.title : undefined}
-                        boards={g.boards}
-                      />
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                      <ChevronDown aria-hidden className="shrink-0 text-muted-foreground" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="max-h-[60vh] w-72 overflow-y-auto">
+                    <DropdownMenuRadioGroup
+                      value={focus ?? ''}
+                      onValueChange={(v) => openBoard(v || null)}
+                    >
+                      <DropdownMenuRadioItem value="">
+                        All screens
+                        <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                          {allBoards.length}
+                        </span>
+                      </DropdownMenuRadioItem>
+                      {groups.map((g) => (
+                        <BoardList
+                          key={g.key}
+                          title={groups.length > 1 ? g.title : undefined}
+                          boards={g.boards}
+                        />
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {focused && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      tooltip="Previous screen (←)"
+                      aria-label="Previous screen"
+                      disabled={allBoards[0]?.key === focus}
+                      onClick={() => step(-1)}
+                    >
+                      <ChevronLeft aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      tooltip="Next screen (→)"
+                      aria-label="Next screen"
+                      disabled={allBoards.at(-1)?.key === focus}
+                      onClick={() => step(1)}
+                    >
+                      <ChevronRight aria-hidden />
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+
+            <div className="pointer-events-none ml-auto flex shrink-0 items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
               {focused && (
-                <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    tooltip="Previous screen (←)"
-                    aria-label="Previous screen"
-                    disabled={allBoards[0]?.key === focus}
-                    onClick={() => step(-1)}
-                  >
-                    <ChevronLeft aria-hidden />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    tooltip="Next screen (→)"
-                    aria-label="Next screen"
-                    disabled={allBoards.at(-1)?.key === focus}
-                    onClick={() => step(1)}
-                  >
-                    <ChevronRight aria-hidden />
-                  </Button>
-                </>
+                <div role="radiogroup" aria-label="Size" className="flex gap-0.5">
+                  {(
+                    [
+                      [false, 'Fit', 'The whole screen in view'],
+                      [true, 'Fill', 'As wide as the canvas, scroll to see the rest'],
+                    ] as const
+                  ).map(([filling, label, tip]) => (
+                    <Hint key={label} label={tip}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={fill === filling}
+                        onClick={() => setFill(filling)}
+                        className={cn(
+                          'h-7 rounded-full px-2.5 text-xs',
+                          fill === filling
+                            ? 'bg-accent font-medium text-foreground'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    </Hint>
+                  ))}
+                </div>
+              )}
+              {pins.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 gap-1 rounded-full px-2 tabular-nums"
+                      tooltip={
+                        pending
+                          ? 'Comments waiting in the composer'
+                          : 'Your comments, sent together'
+                      }
+                      aria-label={`Comments, ${pins.length}`}
+                    >
+                      <MessageSquare aria-hidden />
+                      {pins.length}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="max-h-[60vh] w-80 overflow-y-auto">
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                      {pins.length === 1 ? '1 comment' : `${pins.length} comments`}
+                      {pending ? ', sent with your next message' : ', sent together'}
+                    </DropdownMenuLabel>
+                    {pins
+                      .slice()
+                      .sort((a, b) => a.n - b.n)
+                      .map((p) => {
+                        const e = ownEdits.find((x) => x.id === p.key)!
+                        return (
+                          <DropdownMenuItem
+                            key={p.key}
+                            className="items-start gap-2"
+                            onSelect={() => goToPin(p.key)}
+                          >
+                            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full rounded-bl-[3px] bg-primary text-[0.625rem] font-semibold text-primary-foreground tabular-nums">
+                              {p.n}
+                            </span>
+                            <span className="flex min-w-0 flex-col">
+                              <span className="truncate text-xs text-muted-foreground">
+                                {boardByKey(p.board)?.title ?? e.label}
+                              </span>
+                              <span className="line-clamp-2 text-sm">
+                                {e.note || 'No note yet'}
+                              </span>
+                            </span>
+                          </DropdownMenuItem>
+                        )
+                      })}
+                    {(!pending || editsSender) && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          disabled={!!(pending && editsSender?.disabled) || !!busy}
+                          onSelect={() => (pending ? editsSender?.send() : void sendStack())}
+                        >
+                          <Send aria-hidden />
+                          Send {pins.length === 1 ? 'it' : `all ${pins.length}`} now
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              <Hint
+                label={mode === 'play' ? 'Stop playing' : 'Play: use the pages as in a browser'}
+              >
+                <button
+                  type="button"
+                  aria-label="Play"
+                  aria-pressed={mode === 'play'}
+                  onClick={() => {
+                    setSelection([])
+                    setMode(mode === 'play' ? 'select' : 'play')
+                  }}
+                  className={cn(
+                    'flex size-7 items-center justify-center rounded-full',
+                    mode === 'play'
+                      ? 'bg-accent text-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Play aria-hidden className="size-3.5" />
+                </button>
+              </Hint>
+              {view && view.knobs.length > 0 && (
+                <Button
+                  type="button"
+                  variant={panel === 'knobs' ? 'secondary' : 'ghost'}
+                  size="icon-sm"
+                  className="rounded-full"
+                  tooltip="Knobs: try values for the design"
+                  aria-label="Knobs"
+                  aria-pressed={panel === 'knobs'}
+                  onClick={() => {
+                    if (wide) {
+                      fold(false)
+                      setTab(panel === 'knobs' && !folded ? 'properties' : 'knobs')
+                    } else setTab(tab === 'knobs' ? null : 'knobs')
+                  }}
+                >
+                  <SlidersHorizontal aria-hidden />
+                </Button>
+              )}
+              {wide && view && folded && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  tooltip="Show the panel"
+                  aria-label="Show the panel"
+                  onClick={() => fold(false)}
+                >
+                  <PanelRightOpen aria-hidden />
+                </Button>
               )}
             </div>
-          )}
-
-          <div className="pointer-events-none absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
-            {focused && (
-              <div role="radiogroup" aria-label="Size" className="flex gap-0.5">
-                {(
-                  [
-                    [false, 'Fit', 'The whole screen in view'],
-                    [true, 'Fill', 'As wide as the canvas, scroll to see the rest'],
-                  ] as const
-                ).map(([filling, label, tip]) => (
-                  <Hint key={label} label={tip}>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={fill === filling}
-                      onClick={() => setFill(filling)}
-                      className={cn(
-                        'h-7 rounded-full px-2.5 text-xs',
-                        fill === filling
-                          ? 'bg-accent font-medium text-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {label}
-                    </button>
-                  </Hint>
-                ))}
-              </div>
-            )}
-            {pins.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 gap-1 rounded-full px-2 tabular-nums"
-                    tooltip="Comments waiting in the composer"
-                    aria-label={`Comments, ${pins.length}`}
-                  >
-                    <MessageSquare aria-hidden />
-                    {pins.length}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-h-[60vh] w-80 overflow-y-auto">
-                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                    {pins.length === 1 ? '1 comment' : `${pins.length} comments`}, sent with your
-                    next message
-                  </DropdownMenuLabel>
-                  {pins
-                    .slice()
-                    .sort((a, b) => a.n - b.n)
-                    .map((p) => {
-                      const e = ownEdits.find((x) => x.id === p.key)!
-                      return (
-                        <DropdownMenuItem
-                          key={p.key}
-                          className="items-start gap-2"
-                          onSelect={() => goToPin(p.key)}
-                        >
-                          <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full rounded-bl-[3px] bg-primary text-[0.625rem] font-semibold text-primary-foreground tabular-nums">
-                            {p.n}
-                          </span>
-                          <span className="flex min-w-0 flex-col">
-                            <span className="truncate text-xs text-muted-foreground">
-                              {boardByKey(p.board)?.title ?? e.label}
-                            </span>
-                            <span className="line-clamp-2 text-sm">{e.note || 'No note yet'}</span>
-                          </span>
-                        </DropdownMenuItem>
-                      )
-                    })}
-                  {editsSender && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        disabled={!!editsSender.disabled}
-                        onSelect={() => editsSender.send()}
-                      >
-                        <Send aria-hidden />
-                        Send {pins.length === 1 ? 'it' : `all ${pins.length}`} now
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-            <Hint label={mode === 'play' ? 'Stop playing' : 'Play: use the pages as in a browser'}>
-              <button
-                type="button"
-                aria-label="Play"
-                aria-pressed={mode === 'play'}
-                onClick={() => {
-                  setSelection([])
-                  setMode(mode === 'play' ? 'select' : 'play')
-                }}
-                className={cn(
-                  'flex size-7 items-center justify-center rounded-full',
-                  mode === 'play'
-                    ? 'bg-accent text-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Play aria-hidden className="size-3.5" />
-              </button>
-            </Hint>
-            {view && view.knobs.length > 0 && (
-              <Button
-                type="button"
-                variant={panel === 'knobs' ? 'secondary' : 'ghost'}
-                size="icon-sm"
-                className="rounded-full"
-                tooltip="Knobs: try values for the design"
-                aria-label="Knobs"
-                aria-pressed={panel === 'knobs'}
-                onClick={() => {
-                  if (wide) {
-                    fold(false)
-                    setTab(panel === 'knobs' && !folded ? 'properties' : 'knobs')
-                  } else setTab(tab === 'knobs' ? null : 'knobs')
-                }}
-              >
-                <SlidersHorizontal aria-hidden />
-              </Button>
-            )}
-            {wide && view && folded && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                tooltip="Show the panel"
-                aria-label="Show the panel"
-                onClick={() => fold(false)}
-              >
-                <PanelRightOpen aria-hidden />
-              </Button>
-            )}
           </div>
 
           {error ? (
@@ -1468,29 +1543,26 @@ function DesignFrame({
                           : ''
                     }
                     {...(edit ? { n: numberOf(edit.id), note: edit.note } : {})}
-                    to={
-                      pending
-                        ? 'Goes with your next message'
-                        : commentThread === threadId && threadId
-                          ? 'To this thread'
-                          : commentThread
-                            ? `To “${view?.thread?.title}”`
-                            : 'To a new thread'
-                    }
+                    to={pending ? 'Goes with your next message' : 'Sent with the other comments'}
                     onClose={() => setBubble(null)}
                     onSave={async (body) => {
-                      if (edit && threadId) {
-                        updateDesignEdit(threadId, edit.id, body.trim())
+                      if (edit) {
+                        updateDesignEdit(stackKey, edit.id, body.trim())
                         setBubble(null)
                         return
                       }
                       if (!bubble.target) return
-                      if (await sendComment(body, bubble.target, bubble.rect)) setBubble(null)
+                      if (pending) {
+                        if (await sendComment(body, bubble.target, bubble.rect)) setBubble(null)
+                        return
+                      }
+                      stack(body, bubble.target, bubble.rect)
+                      setBubble(null)
                     }}
-                    {...(edit && threadId
+                    {...(edit
                       ? {
                           onRemove: () => {
-                            removeDesignEdit(threadId, edit.id)
+                            removeDesignEdit(stackKey, edit.id)
                             setBubble(null)
                           },
                         }
@@ -1535,6 +1607,22 @@ function DesignFrame({
               >
                 Click an element to comment on it · Esc to stop
               </p>
+            )}
+            {!pending && pins.length > 0 && (
+              <div className="pointer-events-auto flex items-center gap-1 rounded-full border bg-background py-1 pr-1 pl-3 text-xs shadow-sm">
+                <span className="text-muted-foreground">
+                  {pins.length === 1 ? '1 comment' : `${pins.length} comments`}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-6 rounded-full px-2.5 text-xs"
+                  disabled={!!busy}
+                  onClick={() => void sendStack()}
+                >
+                  Send {pins.length === 1 ? 'it' : 'all'}
+                </Button>
+              </div>
             )}
             <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm">
               <div role="radiogroup" aria-label="Mode" className="flex shrink-0 gap-0.5">
