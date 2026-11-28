@@ -21,6 +21,7 @@ import {
   designOptionsOf,
   formatMention,
   screenHeight,
+  type DesignBoard,
   type DesignEditOp,
   type DesignKnob,
   type DesignOption,
@@ -31,7 +32,9 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
+  Ellipsis,
   ExternalLink,
   Hand,
   Hammer,
@@ -50,6 +53,7 @@ import {
   Redo2,
   RotateCw,
   SlidersHorizontal,
+  Trash2,
   Square,
   Undo2,
   X,
@@ -99,6 +103,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -961,26 +966,109 @@ function DesignFrame({
     }
   }
 
+  /** A board's place in the design's list: its key ends with it. */
+  const indexOf = (key: string) => Number(key.slice(key.lastIndexOf('#') + 1))
+
   /**
-   * A change to the boards themselves (moved, renamed), saved into `design.json`; undo puts back
-   * what was there, as for a page's change.
+   * The design's boards as `design.json` lists them: its own, else those the canvas shows for it
+   * (its viewports), without places, so they stay in rows.
    */
-  async function changeBoards(
-    after: { places?: { x: number; y: number }[] | null; titles?: string[] },
-    before: { places?: { x: number; y: number }[] | null; titles?: string[] },
-    done: string,
-  ) {
-    const save = (body: typeof after, said: string) =>
-      api('/designs/boards', { method: 'PUT', body: { path: folder, ...body } }).then(
-        () => setNotice({ text: `${said}.` }),
-        (e: Error) => setNotice({ text: e.message, error: true }),
-      )
+  function boardList(): DesignBoard[] {
+    const manifest = view?.manifest ?? null
+    if (manifest?.boards?.length) return manifest.boards
+    return designBoards(manifest).map(({ x: _x, y: _y, row: _row, ...b }) => b)
+  }
+
+  const saveBoards = (boards: DesignBoard[], said: string, trash?: string[]) =>
+    api('/designs/boards', {
+      method: 'PUT',
+      body: { path: folder, boards, ...(trash?.length ? { trash } : {}) },
+    }).then(
+      () => setNotice({ text: `${said}.` }),
+      (e: Error) => {
+        setNotice({ text: e.message, error: true })
+        throw e
+      },
+    )
+
+  /**
+   * A change to the boards themselves (moved, renamed, resized, deleted), saved into
+   * `design.json`; undo puts back the list they had, as for a page's change.
+   */
+  async function changeBoards(after: DesignBoard[], before: DesignBoard[], done: string) {
     setNotice(undefined)
-    await save(after, done)
+    try {
+      await saveBoards(after, done)
+    } catch {
+      return
+    }
     edits.current!.pushStep({
       kind: 'design',
-      undo: () => save(before, `${done}: undone`),
-      redo: () => save(after, `${done}: redone`),
+      undo: () => saveBoards(before, `${done}: undone`).catch(() => {}),
+      redo: () => saveBoards(after, `${done}: redone`).catch(() => {}),
+    })
+  }
+
+  async function deleteBoards(keys: string[]) {
+    const before = boardList()
+    const gone = new Set(keys.filter((k) => k.startsWith(`${folder}#`)).map(indexOf))
+    const after = before.filter((_, i) => !gone.has(i))
+    if (!after.length)
+      return setNotice({ text: 'A design keeps one screen at least.', error: true })
+    setSelection([])
+    if (focus && keys.includes(focus)) openBoard(null)
+    await changeBoards(after, before, gone.size === 1 ? 'Deleted' : `Deleted ${gone.size} screens`)
+  }
+
+  /**
+   * Copies of boards, each beside its own (to its right when boards have places, else after it
+   * in its row), showing a copy of its page. Undo deletes the copies; redo makes them again.
+   */
+  async function duplicateBoards(keys: string[]) {
+    const before = boardList()
+    const which = [...new Set(keys.filter((k) => k.startsWith(`${folder}#`)).map(indexOf))].sort(
+      (a, b) => a - b,
+    )
+    if (!which.length) return
+    const make = async () => {
+      const after = [...before]
+      const made: string[] = []
+      // From the last, so the places of the ones before do not move.
+      for (const i of [...which].reverse()) {
+        const board = before[i]!
+        const { file } = await api<{ file: string }>('/designs/pages/copy', {
+          body: { path: folder, file: board.file },
+        })
+        made.push(file)
+        const copy: DesignBoard = {
+          ...board,
+          file,
+          ...(board.title ? { title: `${board.title} copy` } : {}),
+          ...(board.x !== undefined && board.y !== undefined
+            ? { x: board.x + (board.width ?? 1280) + 80, y: board.y }
+            : {}),
+        }
+        after.splice(i + 1, 0, copy)
+      }
+      await saveBoards(
+        after,
+        which.length === 1 ? 'Duplicated' : `Duplicated ${which.length} screens`,
+      )
+      return made
+    }
+    setNotice(undefined)
+    let made: string[]
+    try {
+      made = await make()
+    } catch (e) {
+      return setNotice({ text: (e as Error).message, error: true })
+    }
+    edits.current!.pushStep({
+      kind: 'design',
+      undo: () => saveBoards(before, 'Duplicate undone', made).catch(() => {}),
+      redo: async () => {
+        made = await make().catch(() => made)
+      },
     })
   }
 
@@ -1608,44 +1696,92 @@ function DesignFrame({
               fill={fill}
               onOpenBoard={openBoard}
               onPlaceBoards={(places) => {
-                // In the order the design lists its boards: their keys end with it.
-                const after = places
-                  .map((p) => ({ ...p, at: Number(p.key.slice(p.key.lastIndexOf('#') + 1)) }))
-                  .sort((a, b) => a.at - b.at)
-                  .map(({ x, y }) => ({ x, y }))
-                // Where they were: their own places, or none (laid out in rows).
-                const shown = designBoards(view?.manifest ?? null)
-                const before = view?.manifest?.boards?.every(
-                  (b) => b.x !== undefined && b.y !== undefined,
+                const before = boardList()
+                const at = new Map(places.map((p) => [indexOf(p.key), p]))
+                void changeBoards(
+                  before.map((b, i) => ({ ...b, x: at.get(i)!.x, y: at.get(i)!.y })),
+                  before,
+                  'Moved',
                 )
-                  ? shown.map(({ x, y }) => ({ x, y }))
-                  : null
-                void changeBoards({ places: after }, { places: before }, 'Moved')
               }}
               onRenameBoard={(key, title) => {
-                const at = Number(key.slice(key.lastIndexOf('#') + 1))
-                const before = designBoards(view?.manifest ?? null).map((b) => b.title ?? '')
-                if ((before[at] ?? '') === title) return
-                const after = before.map((t, i) => (i === at ? title : t))
-                void changeBoards({ titles: after }, { titles: before }, 'Renamed')
+                const before = boardList()
+                const i = indexOf(key)
+                if ((before[i]?.title ?? '') === title) return
+                void changeBoards(
+                  before.map((b, j) => {
+                    if (j !== i) return b
+                    const { title: _, ...rest } = b
+                    return title ? { ...rest, title } : rest
+                  }),
+                  before,
+                  'Renamed',
+                )
               }}
+              onResizeBoard={(key, size) => {
+                const before = boardList()
+                const i = indexOf(key)
+                void changeBoards(
+                  before.map((b, j) => (j === i ? { ...b, ...size } : b)),
+                  before,
+                  'Resized',
+                )
+              }}
+              onDeleteBoards={(keys) => void deleteBoards(keys)}
+              onDuplicateBoards={(keys) => void duplicateBoards(keys)}
               boardActions={(b) => (
                 <>
                   <BoardAction label="Open it alone" onClick={() => openBoard(b.key)}>
                     <Square aria-hidden />
                   </BoardAction>
-                  <BoardAction
-                    label="Copy a link to this screen"
-                    onClick={() => void copyBoardLink(b)}
-                  >
-                    <Link2 aria-hidden />
-                  </BoardAction>
-                  <BoardAction label="Export as an image (.png)" onClick={() => void exportPng(b)}>
-                    <Download aria-hidden />
-                  </BoardAction>
-                  <BoardAction label="Open in a new tab" href={srcs[b.key] ?? b.src}>
-                    <ExternalLink aria-hidden />
-                  </BoardAction>
+                  <DropdownMenu>
+                    <Hint label="More">
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label={`More for ${b.title ?? b.file}`}
+                          className="flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground [&>svg]:size-3.5"
+                          onPointerDown={(e) => e.stopPropagation()}
+                        >
+                          <Ellipsis aria-hidden />
+                        </button>
+                      </DropdownMenuTrigger>
+                    </Hint>
+                    <DropdownMenuContent align="end" className="w-52">
+                      {groups.length === 1 && (
+                        <>
+                          <DropdownMenuItem onSelect={() => void duplicateBoards([b.key])}>
+                            <Copy aria-hidden />
+                            Duplicate
+                            <DropdownMenuShortcut>⌘D</DropdownMenuShortcut>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() => void deleteBoards([b.key])}
+                          >
+                            <Trash2 aria-hidden />
+                            Delete
+                            <DropdownMenuShortcut>⌫</DropdownMenuShortcut>
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                        </>
+                      )}
+                      <DropdownMenuItem onSelect={() => void copyBoardLink(b)}>
+                        <Link2 aria-hidden />
+                        Copy a link to it
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => void exportPng(b)}>
+                        <Download aria-hidden />
+                        Export as an image (.png)
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <a href={srcs[b.key] ?? b.src} target="_blank" rel="noreferrer noopener">
+                          <ExternalLink aria-hidden />
+                          Open in a new tab
+                        </a>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </>
               )}
               onSelect={onSelect}
