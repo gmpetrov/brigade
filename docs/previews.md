@@ -27,7 +27,16 @@ provider and hands out the address with its token (`apps/api/src/app-previews.ts
   When the gateway does not answer, the app gets the provider's origin and
   nobody gets an address: the provider's with its token would open every
   later preview at that port. The runner's proxy gives the app the gateway's
-  host as `Host` and `X-Forwarded-Host`, as a real deploy would. On one level
+  host as `Host` and `X-Forwarded-Host`, as a real deploy would. The provider
+  refuses any request whose `Origin` is not its own address's: a WebSocket
+  ("cross-origin websocket denied"), and (seen on November 28, 2026) any other
+  request that carries one, such as a POST or a DELETE ("cross-origin request
+  denied", 403, before the app; one without an `Origin` passes). So the gateway
+  sends the requests of the preview's own pages (its address, or a grant's)
+  with the provider's origin, and the runner's proxy gives the app the
+  gateway's back (`appOrigin`), the one its CSRF checks, Next's server actions
+  and trusted origins know. Another site's `Origin` goes as it came, for the
+  provider to refuse; a foreign WebSocket the gateway refuses itself. On one level
   of `brigade.surf`, which Cloudflare's free certificate covers
   (`*.brigade.surf`); `<id>.preview.brigade.surf` would need Advanced
   Certificate Manager. Costs: Workers requests (a dev server's page can make
