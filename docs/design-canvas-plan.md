@@ -67,9 +67,9 @@ presence come later (end of this file).
    minutes, like any library save). If someone saved the file meanwhile, the panel
    says so and reloads the board. The gallery's picture follows.
 6. An element a script made or changes says "Made by the page's script: ask
-   <teammate> to change it" and offers the Ask box. The Ask box (today's comment
-   box) is at the top of the panel for any selection; its message names the board,
-   the element (`data-id`, else a CSS path) and its line in the file.
+   <teammate> to change it"; its Ask opens a comment bubble on it (see 10). A
+   comment names the board, the element (`data-id`, else a CSS path) and its
+   line in the file. The panel's tabs are Properties and Knobs.
 7. Knobs stay in the panel's Knobs tab. A knob may name the boards it is about
    (`"boards": ["signin.html"]` in `knobs.json`): with a board opened alone or
    selected, the tab shows that board's knobs, and "Show all" the rest. Export,

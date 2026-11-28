@@ -46,7 +46,6 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Palette,
-  Plus,
   Play,
   Send,
   Redo2,
@@ -285,7 +284,7 @@ function DesignFrame({
   const [mode, setMode] = useState<CanvasMode>('select')
   const [selection, setSelection] = useState<Selected[]>([])
   const [inspected, setInspected] = useState<Record<string, Inspected>>({})
-  const [tab, setTab] = useState<'properties' | 'ask' | 'knobs' | null>(null)
+  const [tab, setTab] = useState<'properties' | 'knobs' | null>(null)
   const [folded, setFolded] = useState(false)
   useEffect(() => setFolded(localStorage.getItem(FOLDED) === '1'), [])
   const fold = (next: boolean) => {
@@ -304,8 +303,6 @@ function DesignFrame({
   const [busy, setBusy] = useState<string>()
   const [slides, setSlides] = useState(0)
   const [, rerender] = useState(0)
-  /** The Ask box takes the focus each time this changes: an element was picked in Comment. */
-  const [askFocus, setAskFocus] = useState(0)
   /** The version of the page each board shows. */
   const shown = useRef(new Map<string, string>())
   /** Each board's address: kept while its page is the one it shows, so a new view does not reload it. */
@@ -1129,29 +1126,6 @@ function DesignFrame({
       onReset={resetKnobs}
     />
   )
-  const askBox = view && (
-    <CommentBox
-      target={target}
-      focus={askFocus}
-      to={
-        commentThread === threadId && threadId
-          ? 'this thread'
-          : commentThread
-            ? `“${view.thread?.title}”`
-            : 'a new thread'
-      }
-      onClear={() => setSelection([])}
-      onSend={sendComment}
-      {...(pending &&
-        editsSender && {
-          pending: {
-            count: editsSender.count,
-            send: editsSender.send,
-            ...(editsSender.disabled && { disabled: editsSender.disabled }),
-          },
-        })}
-    />
-  )
 
   return (
     <div
@@ -1758,7 +1732,6 @@ function DesignFrame({
               {(
                 [
                   ['properties', 'Properties'],
-                  ['ask', 'Ask'],
                   ...(view.knobs.length ? ([['knobs', 'Knobs']] as const) : []),
                 ] as const
               ).map(([t, label]) => (
@@ -1793,8 +1766,6 @@ function DesignFrame({
             </div>
             {panel === 'knobs' ? (
               knobsPanel
-            ) : panel === 'ask' ? (
-              askBox
             ) : lastInspected ? (
               <DesignProperties
                 element={lastInspected}
@@ -1804,7 +1775,15 @@ function DesignFrame({
                 onStyle={onStyle}
                 onAttrs={onAttrs}
                 onText={onText}
-                onAsk={() => setTab('ask')}
+                onAsk={() => {
+                  // A comment on it, in its bubble.
+                  if (last && lastBoard && lastInspected)
+                    setBubble({
+                      board: last.board,
+                      rect: lastInspected.rect,
+                      target: { board: lastBoard, element: lastInspected },
+                    })
+                }}
               />
             ) : (
               <p className="p-3 text-xs text-muted-foreground">
@@ -1821,28 +1800,10 @@ function DesignFrame({
         )}
       </div>
 
-      {!wide && (tab === 'ask' || (tab === 'knobs' && knobsPanel)) && (
-        <section aria-label="Design tools" className="flex max-h-[60%] min-h-0 flex-col border-t">
-          <div role="tablist" className="flex items-center gap-1 px-2 pt-1.5">
-            {(
-              [['ask', 'Comment'], ...(knobsPanel ? ([['knobs', 'Knobs']] as const) : [])] as const
-            ).map(([t, label]) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={tab === t}
-                onClick={() => setTab(t)}
-                className={cn(
-                  'rounded-md px-2 py-1 text-xs',
-                  tab === t
-                    ? 'bg-secondary font-medium'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {label}
-              </button>
-            ))}
+      {!wide && tab === 'knobs' && knobsPanel && (
+        <section aria-label="Knobs" className="flex max-h-[60%] min-h-0 flex-col border-t">
+          <div className="flex items-center gap-1 px-3 pt-1.5">
+            <span className="text-xs font-medium">Knobs</span>
             <span className="flex-1" />
             <Button
               type="button"
@@ -1855,7 +1816,7 @@ function DesignFrame({
             </Button>
           </div>
           <div className="min-h-0 overflow-y-auto [&>div]:max-h-none [&>div]:border-0">
-            {tab === 'ask' ? askBox : knobsPanel}
+            {knobsPanel}
           </div>
         </section>
       )}
@@ -2042,143 +2003,6 @@ function BoardList({ title, boards }: { title?: string | undefined; boards: Canv
         )
       })}
     </>
-  )
-}
-
-function CommentBox({
-  target,
-  focus = 0,
-  to,
-  onClear,
-  onSend,
-  pending,
-}: {
-  target: Target | null
-  /** Takes the focus each time this changes past 0: an element was just picked. */
-  focus?: number
-  to: string
-  onClear: () => void
-  onSend: (body: string) => Promise<boolean>
-  /** Comments wait in the thread's composer: how many wait there, and its send. */
-  pending?: { count: number; send?: () => void; disabled?: string }
-}) {
-  const [body, setBody] = useState('')
-  const [sending, setSending] = useState(false)
-  const box = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    if (focus > 0) box.current?.focus({ preventScroll: true })
-  }, [focus])
-
-  async function send() {
-    if (!body.trim() || sending) return
-    setSending(true)
-    if (await onSend(body)) setBody('')
-    setSending(false)
-  }
-
-  const on = target
-    ? target.element
-      ? target.element.label || target.element.dataId || target.element.tag
-      : (target.board.title ?? target.board.file)
-    : null
-
-  return (
-    <div className="p-3">
-      <div className="flex flex-col rounded-lg border bg-card transition-[box-shadow,border-color] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
-        {on && (
-          <div className="flex px-2 pt-2">
-            <span className="flex min-w-0 items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs">
-              <Hint label={target?.element?.path}>
-                <span className="truncate">{on}</span>
-              </Hint>
-              <Hint label="On the whole design instead">
-                <button
-                  type="button"
-                  aria-label="On the whole design instead"
-                  className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
-                  onClick={onClear}
-                >
-                  <X aria-hidden className="size-3" />
-                </button>
-              </Hint>
-            </span>
-          </div>
-        )}
-        <Textarea
-          ref={box}
-          aria-label="Comment"
-          value={body}
-          rows={3}
-          placeholder={
-            on
-              ? 'What should change here?'
-              : 'What should change? Select an element to point at it.'
-          }
-          onChange={(e) => setBody(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault()
-              void send()
-            }
-          }}
-          className="max-h-60 min-h-20 resize-none rounded-none border-0 bg-transparent text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
-        />
-        <div className="flex items-center gap-2 py-1.5 pr-1.5 pl-3">
-          {pending ? (
-            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-              {pending.count
-                ? `${pending.count} waiting in the composer`
-                : 'Waits in the composer with your other edits'}
-            </span>
-          ) : (
-            <span
-              className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
-              title={`To ${to}`}
-            >
-              To {to}
-            </span>
-          )}
-          {pending ? (
-            <Button
-              size="sm"
-              tooltip="Add to the edits (⌘↵)"
-              disabled={!body.trim() || sending}
-              onClick={() => void send()}
-            >
-              <Plus aria-hidden />
-              Add to edits
-            </Button>
-          ) : (
-            <Button
-              size="icon-sm"
-              tooltip="Send (⌘↵)"
-              aria-label="Send"
-              disabled={!body.trim() || sending}
-              onClick={() => void send()}
-            >
-              <Send aria-hidden />
-            </Button>
-          )}
-        </div>
-      </div>
-      {pending?.send && pending.count > 0 && (
-        <div className="mt-2 flex justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!!pending.disabled}
-            tooltip={
-              pending.disabled ?? 'Send them in one message, with what is written in the composer'
-            }
-            onClick={pending.send}
-          >
-            <Send aria-hidden />
-            Send {pending.count === 1 ? '1 edit' : `${pending.count} edits`}
-          </Button>
-        </div>
-      )}
-    </div>
   )
 }
 
