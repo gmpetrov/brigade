@@ -1392,6 +1392,7 @@ function DesignFrame({
                       MousePointer2,
                       'Select: pick elements to change, drag them to move them (V)',
                     ],
+                    ['hand', Hand, 'Hand: drag to move around the canvas (H)'],
                     [
                       'comment',
                       MessageSquarePlus,
@@ -1399,7 +1400,6 @@ function DesignFrame({
                         ? `Comment: click elements and say what should change on each, then send them together${ownEdits.length ? ` · ${ownEdits.length} waiting in the composer` : ''} (C)`
                         : `Comment: click elements to say what should change${ownEdits.length ? ` · ${ownEdits.length} waiting in the composer` : ''} (C)`,
                     ],
-                    ['hand', Hand, 'Hand: drag to move around the canvas (H)'],
                   ] as const
                 ).map(([m, Icon, title]) => (
                   <Hint key={m} label={title}>
