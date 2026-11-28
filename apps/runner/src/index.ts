@@ -34,6 +34,7 @@ import {
   VERSION,
 } from './config.js'
 import { watchAbuse } from './abuse.js'
+import { needsTimes, stampLogs } from './log-times.js'
 import { useWindowsTools } from './windows.js'
 import { Accounts, machineLogins } from './accounts.js'
 import { missingCli, vendorCli } from './vendor-cli.js'
@@ -158,6 +159,7 @@ async function link(code: string | undefined) {
 }
 
 async function start() {
+  if (needsTimes()) stampLogs()
   const config = await loadConfig()
   if (!config) {
     console.error(

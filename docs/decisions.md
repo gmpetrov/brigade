@@ -547,9 +547,14 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   window of that teammate's Chrome on the desktop, optionally at a URL, and shows the desktop. Whatever a person
   signs in to stays in that teammate's profile only.
 - **Questions.** When the harness asks a person something, the thread waits and a `question` ticket opens; the
-  answer goes back as the tool's result. Claude Code uses its built-in question tool. Codex's adapter has none, so
-  Codex threads get Brigade's `ask_user` tool, which opens the question without waiting: its answer comes as a
-  message, with option labels rather than ids (see Asks on Codex, below). A question asking for a secret takes options, a
+  answer goes back as the tool's result. Every harness asks with Brigade's `ask_user` tool. On Codex, Antigravity
+  and Claude Code it opens the question without waiting: its answer comes as a message, with option labels rather
+  than ids (see Asks on Codex, below); on Pi the turn waits for it. Claude Code's own question tool
+  (`AskUserQuestion`) is turned off (`claude-settings.ts`): it went through a hook Claude Code gives up on after 10
+  minutes, while Brigade still waited on the person. On Nov 28 a question left unanswered that long had Claude Code
+  go on alone, unseen, until its next call of a Brigade tool (`answer_message`), which nothing served, held the turn
+  53 minutes until the member stopped it (`asksOpenAtOnce` in `apps/runner/src/harness/codex-asks.ts`). Its tickets
+  still pause the turn: `open_ticket` is a call of Brigade's own tool, not a hook. A question asking for a secret takes options, a
   credential picked from the vault (sent as its mention, never its value) or a decline. A site that signed the
   teammate out shows up this way, as the teammate asking a person to sign it in again.
 - **Tickets from teammates.** Both harnesses get Brigade's `open_ticket` tool. On Claude Code it has no `execute`,

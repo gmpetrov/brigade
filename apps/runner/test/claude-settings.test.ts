@@ -8,13 +8,17 @@ test("Claude Code's own schedules, memory and other sessions are off in Brigade"
   assert.equal(CLAUDE_SETTINGS.autoMemoryEnabled, false)
 })
 
+test("Claude Code's question tool is off: Brigade's ask_user asks instead (asksOpenAtOnce)", () => {
+  // Claude Code gave up on an answer after 10 minutes while Brigade still waited on the person.
+  assert.ok(CLAUDE_SETTINGS.permissions.deny.includes('AskUserQuestion'))
+})
+
 test('what Brigade relies on in Claude Code stays on, skills included', () => {
   const denied = new Set(CLAUDE_SETTINGS.permissions.deny)
-  // Sub-agents (and SendMessage to go on with one), questions, background work, skills, search.
+  // Sub-agents (and SendMessage to go on with one), background work, skills, search.
   for (const tool of [
     'Agent',
     'SendMessage',
-    'AskUserQuestion',
     'Bash',
     'Monitor',
     'TaskStop',

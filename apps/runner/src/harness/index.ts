@@ -28,6 +28,7 @@ import {
   type TicketAnswer,
   type UsageRunKind,
   antigravityModelId,
+  bareToolName,
   harnessName,
   loginOf,
   runModel,
@@ -98,7 +99,7 @@ import {
   type WaitingApproval,
   type WaitingCall,
 } from './closed-turn.js'
-import { asksWithoutWaiting } from './codex-asks.js'
+import { asksAtOnce, asksOpenAtOnce } from './codex-asks.js'
 import { lostWhy } from './codex-restart.js'
 import {
   changedTools,
@@ -595,14 +596,16 @@ function createAgent(
         // Apps read and used by accessibility refs: on a Mac beside the tools above, on a cloud
         // computer in the teammate's own browser window.
         ...(desktop ? desktopTools(desktop) : {}),
-        // Claude Code asks with its own question tool; Codex's, Pi's and Antigravity's adapters have none.
-        ...(codex || onPi || onAntigravity ? { [ASK_USER_TOOL]: askUserTool } : {}),
+        // Brigade's question tool: no harness's own is used (Claude Code's is turned off,
+        // claude-settings.ts).
+        [ASK_USER_TOOL]: askUserTool,
         [OPEN_TICKET_TOOL]: openTicketTool,
         // Codex ends its turn whatever a call waits on: its asks open, return at once and are
         // answered by a message (codex-asks.ts). So do Antigravity's: a turn of its frozen on a
         // person cannot go on under a new bridge (the ACP adapter replays it only through the
-        // bridge it ran under), so it never waits on one.
-        ...(codex || onAntigravity ? asksWithoutWaiting(openAsk, closedApps) : {}),
+        // bridge it ran under), so it never waits on one. On Claude Code, questions do too
+        // (asksOpenAtOnce); its tickets wait.
+        ...asksAtOnce(spec.teammate.harness, openAsk, closedApps),
         [SHOW_WIDGET_TOOL]: showWidgetTool,
         [WIDGET_GUIDE_TOOL]: widgetGuideTool,
         // A person's message given to the running turn, answered at once (steeredText in threads.ts).
@@ -631,7 +634,7 @@ function createAgent(
           ? { instructions: spec.teammate.instructions }
           : {}),
       // Codex cannot ask before built-in tool calls (spec, known limits). Antigravity can, but a
-      // turn waiting on an approval cannot be continued once parked (asksWithoutWaiting above).
+      // turn waiting on an approval cannot be continued once parked (asksAtOnce above).
       permissionMode: codex || onAntigravity ? 'allow-all' : spec.permissionMode,
       sandboxConfig: { workDir: '.' },
     }),
@@ -1268,9 +1271,6 @@ export class HarnessThread {
    * kept, after them. One that could not be kept never shows. Undefined for any other event.
    */
   private codexAsk(event: AgentEvent): Promise<AgentEvent[]> | undefined {
-    // Antigravity's asks return at once too (createAgent).
-    if (this.spec.teammate.harness !== 'codex' && this.spec.teammate.harness !== 'antigravity')
-      return undefined
     const id =
       event.type === 'ticket.opened'
         ? event.requestId
@@ -1280,6 +1280,10 @@ export class HarnessThread {
     // Seen by the mapper just before it made this event: its call, with its input.
     const call = id === undefined ? undefined : this.toolCalls.get(id)
     if (id === undefined || !call) return undefined
+    // Only an ask that returned at once (createAgent): Antigravity's and Codex's, Claude Code's
+    // questions. One its turn waits on is answered as the call's result.
+    if (!asksOpenAtOnce(this.spec.teammate.harness).has(bareToolName(call.toolName)))
+      return undefined
     const shown = this.keepAsk({ toolCallId: id, toolName: call.toolName, input: call.input }).then(
       () => true,
       (error: unknown) => {
