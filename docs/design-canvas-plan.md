@@ -47,7 +47,7 @@ presence come later (end of this file).
      the thread that made the design, on a wide screen with the design
      beside it; without one the member may write to, the
      new-thread box, with the teammate who made it and the design's project;
-     beside its own thread, only once expanded over it, to go back to it. The bar above the canvas holds only
+     beside its own thread, once expanded over it, it goes back to it; on a phone, where the design covers the thread, it puts the design away to a round button at the right, as a minimized document, which brings it back. The bar above the canvas holds only
      the design's title and its menu, Share, expand and close.
    - A link to one board (`/app/library?design=<folder>&board=<file>`, or a
      page's path in a message, `acme/pricing.design/signin.html`) opens the design

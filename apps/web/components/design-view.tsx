@@ -115,6 +115,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api, blobOfDataUrl, uploadFile } from '@/lib/api'
 import { useStartThread } from '@/lib/start-thread'
+import { useMediaQuery } from '@/lib/use-media-query'
 import { rememberThreadSide } from '@/lib/thread-side'
 import { movedTranslate } from '@/lib/design-move'
 import { stepOption } from '@/lib/design-options'
@@ -232,6 +233,7 @@ function DesignFrame({
   expanded,
   onExpand,
   onCollapse,
+  onMinimize,
   onInfo,
   onStart,
   title,
@@ -254,6 +256,8 @@ function DesignFrame({
   onExpand?: () => void
   /** Back to the panel beside the page (expanded over it). */
   onCollapse?: () => void
+  /** Put away to a button, the page behind showing (a phone, where the panel covers it). */
+  onMinimize?: () => void
   onInfo?: (info: DesignViewInfo) => void
   onStart: (start: Starting) => void
   title: string
@@ -1109,6 +1113,8 @@ function DesignFrame({
    * only once the design is expanded over it, to go back to it.
    */
   const askLabel = `Ask ${madeBy?.name ?? view?.teammate?.name ?? 'a teammate'}`
+  // Wide enough for the panel to sit beside the page (else it covers it).
+  const besidePage = useMediaQuery('(min-width: 1280px)')
   // The teammate's own face, as in the thread; a spark when nobody made it.
   const askIcon = madeBy ? (
     <TeammateAvatar teammate={madeBy} className="size-4 text-[0.5rem]" />
@@ -1117,9 +1123,15 @@ function DesignFrame({
   )
   const askAction: { label: string; tip?: string; href?: string; onClick?: () => void } | null =
     threadId && commentThread === threadId
-      ? expanded && onCollapse
-        ? { label: askLabel, tip: 'Back to the thread, beside the design', onClick: onCollapse }
-        : null
+      ? !besidePage && onMinimize
+        ? {
+            label: askLabel,
+            tip: 'The thread, the design put away to its button',
+            onClick: onMinimize,
+          }
+        : expanded && onCollapse
+          ? { label: askLabel, tip: 'Back to the thread, beside the design', onClick: onCollapse }
+          : null
       : commentThread
         ? {
             label: askLabel,
@@ -2460,6 +2472,8 @@ export function DesignPanel({
 }) {
   const [info, setInfo] = useState<DesignViewInfo>()
   const [expanded, setExpanded] = useState(expand)
+  /** Put away to its button, on a phone: the thread behind shows. */
+  const [minimized, setMinimized] = useState(false)
   const [start, setStart] = useState<Starting>()
   const sideBySide = !!options && options.length > 1
   // The option shown, switched from the title's menu; null: all of them side by side.
@@ -2468,6 +2482,7 @@ export function DesignPanel({
   const [shown, setShown] = useState(folder)
   if (shown !== folder) {
     setShown(folder)
+    setMinimized(false)
     setInfo(undefined)
     setPicked(sideBySide ? null : folder)
   }
@@ -2540,102 +2555,123 @@ export function DesignPanel({
   }, [expanded, start, hidden])
 
   return (
-    <SidePanel
-      aria-label={`Design ${title}`}
-      hidden={hidden}
-      onClose={onClose}
-      onKeyDown={onKeyDown}
-      tabIndex={-1}
-      raiseKey={folder}
-      // Expanded over the whole page; the same element, so the page keeps its state.
-      // The whole screen until the panel sits beside the page: a sheet over a page that
-      // scrolls would fight the canvas for the pointer.
-      className={cn(
-        'outline-none max-xl:top-0 max-xl:h-auto max-xl:rounded-none max-xl:border-t-0',
-        expanded &&
-          'inset-0 z-50 h-auto rounded-none border-0 xl:inset-0 xl:left-0 xl:z-50 xl:w-auto xl:border-l-0',
+    <>
+      <SidePanel
+        aria-label={`Design ${title}`}
+        hidden={hidden || minimized}
+        onClose={onClose}
+        onKeyDown={onKeyDown}
+        tabIndex={-1}
+        raiseKey={folder}
+        // Expanded over the whole page; the same element, so the page keeps its state.
+        // The whole screen until the panel sits beside the page: a sheet over a page that
+        // scrolls would fight the canvas for the pointer.
+        className={cn(
+          'outline-none max-xl:top-0 max-xl:h-auto max-xl:rounded-none max-xl:border-t-0',
+          expanded &&
+            'inset-0 z-50 h-auto rounded-none border-0 xl:inset-0 xl:left-0 xl:z-50 xl:w-auto xl:border-l-0',
+        )}
+      >
+        <DesignFrame
+          key={all ? '' : current}
+          folder={current}
+          {...(current === folder ? { version } : {})}
+          {...(all ? { options: choices.map((o) => o.path) } : {})}
+          threadId={threadId}
+          hidden={hidden}
+          {...(board && current === folder ? { board } : {})}
+          expanded={expanded}
+          onExpand={() => setExpanded(true)}
+          onCollapse={() => setExpanded(false)}
+          onMinimize={() => setMinimized(true)}
+          onInfo={setInfo}
+          onStart={setStart}
+          title={
+            all
+              ? `${choices.length} options for ${designName(parent.replace(/\.options$/, '.design'))}`
+              : title
+          }
+          {...(switchable
+            ? {
+                picker: (
+                  <>
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                      {choices.length} options
+                    </DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={all ? '' : current}
+                      onValueChange={(v) => pick(v || null)}
+                    >
+                      {choices.map((o) => (
+                        <DropdownMenuRadioItem key={o.path} value={o.path}>
+                          <span className="truncate">{titleOf(o.path)}</span>
+                        </DropdownMenuRadioItem>
+                      ))}
+                      <DropdownMenuRadioItem value="">All side by side</DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                  </>
+                ),
+              }
+            : {})}
+          about={
+            <>
+              Design
+              {info?.manifest?.designSystem && ` · ${info.manifest.designSystem}`}
+              {info?.teammate && ` · by ${info.teammate.name}`}
+              {parent && <span className="font-mono"> · {parent}</span>}
+            </>
+          }
+          {...(!all && info?.manifest?.description
+            ? { description: info.manifest.description }
+            : {})}
+          {...(libraryLink
+            ? { libraryHref: `/app/library?design=${encodeURIComponent(current)}` }
+            : {})}
+          controls={
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                tooltip={expanded ? 'Back to the panel' : 'Expand'}
+                aria-label={expanded ? 'Back to the panel' : 'Expand'}
+                // Below xl the panel is the whole screen already.
+                className="max-xl:hidden"
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onClose}
+                aria-label="Close design"
+              >
+                <X aria-hidden />
+              </Button>
+            </>
+          }
+        />
+        {start && !hidden && (
+          <StartThreadDialog start={start} onClose={() => setStart(undefined)} />
+        )}
+      </SidePanel>
+      {minimized && !hidden && (
+        // As a minimized document: a round button at the right, the design back on a tap.
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="fixed top-16 right-3 z-40 rounded-full bg-card/90 shadow-sm backdrop-blur"
+          aria-label={`Open the design ${title}`}
+          tooltip={title}
+          onClick={() => setMinimized(false)}
+        >
+          <Palette aria-hidden />
+        </Button>
       )}
-    >
-      <DesignFrame
-        key={all ? '' : current}
-        folder={current}
-        {...(current === folder ? { version } : {})}
-        {...(all ? { options: choices.map((o) => o.path) } : {})}
-        threadId={threadId}
-        hidden={hidden}
-        {...(board && current === folder ? { board } : {})}
-        expanded={expanded}
-        onExpand={() => setExpanded(true)}
-        onCollapse={() => setExpanded(false)}
-        onInfo={setInfo}
-        onStart={setStart}
-        title={
-          all
-            ? `${choices.length} options for ${designName(parent.replace(/\.options$/, '.design'))}`
-            : title
-        }
-        {...(switchable
-          ? {
-              picker: (
-                <>
-                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                    {choices.length} options
-                  </DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={all ? '' : current}
-                    onValueChange={(v) => pick(v || null)}
-                  >
-                    {choices.map((o) => (
-                      <DropdownMenuRadioItem key={o.path} value={o.path}>
-                        <span className="truncate">{titleOf(o.path)}</span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                    <DropdownMenuRadioItem value="">All side by side</DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                  <DropdownMenuSeparator />
-                </>
-              ),
-            }
-          : {})}
-        about={
-          <>
-            Design
-            {info?.manifest?.designSystem && ` · ${info.manifest.designSystem}`}
-            {info?.teammate && ` · by ${info.teammate.name}`}
-            {parent && <span className="font-mono"> · {parent}</span>}
-          </>
-        }
-        {...(!all && info?.manifest?.description ? { description: info.manifest.description } : {})}
-        {...(libraryLink
-          ? { libraryHref: `/app/library?design=${encodeURIComponent(current)}` }
-          : {})}
-        controls={
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              tooltip={expanded ? 'Back to the panel' : 'Expand'}
-              aria-label={expanded ? 'Back to the panel' : 'Expand'}
-              // Below xl the panel is the whole screen already.
-              className="max-xl:hidden"
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={onClose}
-              aria-label="Close design"
-            >
-              <X aria-hidden />
-            </Button>
-          </>
-        }
-      />
-      {start && !hidden && <StartThreadDialog start={start} onClose={() => setStart(undefined)} />}
-    </SidePanel>
+    </>
   )
 }
