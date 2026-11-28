@@ -150,7 +150,7 @@ const CHANGES = new Set(['brigade:style', 'brigade:text', 'brigade:attrs', 'brig
 const GROUP_TITLE = 200
 const GROUP_GAP = 240
 const SECTION_TITLE = 200
-const SECTION_GAP = 200
+const SECTION_GAP = 360
 /** A board opened alone, filling the canvas's width, grows up to this. */
 const FILL_MAX = 2
 /** Narrower than this on screen, a board's title is its number; narrower still, nothing. */
