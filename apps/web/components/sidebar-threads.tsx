@@ -54,7 +54,12 @@ import { preloadOnPoint } from '@/components/thread-conversation'
 import { useThreadPanel } from '@/components/thread-panel'
 import { FadeText } from '@/components/fade-text'
 import { ListGroupRow } from '@/components/list-group-row'
-import { PinnedFileRows, usePinnedFiles } from '@/components/sidebar-pinned-files'
+import {
+  PinnedFileRow,
+  pinnedFileLink,
+  usePinnedFiles,
+  type PinnedFile,
+} from '@/components/sidebar-pinned-files'
 import { ThreadRow } from '@/components/thread-row'
 import { renameThread, useThreadMenu } from '@/components/thread-menu'
 import { wakeLabel } from '@/lib/snooze'
@@ -668,13 +673,17 @@ export function useSidebarOrder() {
 /** The lists whose rows drag to another place. */
 type DragList = 'pinned' | SidebarList
 
-/** Under Pinned: a thread, or a list (`list`) with its threads' row when any work on it. */
+/**
+ * Under Pinned: a thread, a list (`list`) with its threads' row when any work on it, or a library
+ * file (`file`, its id `file:<documentId>`).
+ */
 type PinnedEntry = {
   id: string
   pinnedAt: string
   position: number
   thread?: ThreadSummary
   list?: PinnedList
+  file?: PinnedFile
 }
 
 const LABELS: Record<string, string> = {
@@ -1081,7 +1090,9 @@ export function SidebarWork({
   // pinned themselves), which leave Threads.
   const pinnedLists = useApi<PinnedList[]>('/lists/pins', ['lists.updated'])
   // The library files this member pinned: under Pinned too, below the threads and lists.
-  const pinnedFiles = usePinnedFiles().data ?? []
+  const pinnedFilesApi = usePinnedFiles()
+  const pinnedFiles = pinnedFilesApi.data
+  const reloadPinnedFiles = pinnedFilesApi.reload
   const pinnedListIds = useMemo(
     () => new Set((pinnedLists.data ?? []).map((l) => l.documentId)),
     [pinnedLists.data],
@@ -1095,7 +1106,7 @@ export function SidebarWork({
     // Threads on it from long ago come with the list's pin.
     await Promise.all([pinnedLists.reload(), reloadThreads()])
   }
-  // Pinned threads and lists: where the member dragged them, else in the order they were
+  // Pinned threads, lists and files: where the member dragged them, else in the order they were
   // pinned, whatever the filter. Pinned since the last drag, at the end. A list is its row
   // with its threads under it, or alone while no thread works on it (`thread` unset).
   const pinned = useMemo((): PinnedEntry[] => {
@@ -1118,13 +1129,20 @@ export function SidebarWork({
           thread: threads && groupByList(threads)[0],
         }
       }),
+      // One just pinned, not yet answered: last.
+      ...(pinnedFiles ?? []).map((f) => ({
+        id: `file:${f.id}`,
+        pinnedAt: f.pinnedAt ?? '9999',
+        position: f.pinPosition ?? Number.MAX_SAFE_INTEGER,
+        file: f,
+      })),
     ]
     const rank = (e: PinnedEntry) => {
       const i = pinOrder?.indexOf(e.id) ?? -1
       return pinOrder ? (i < 0 ? pinOrder.length : i) : e.position
     }
     return entries.sort((a, b) => rank(a) - rank(b) || a.pinnedAt.localeCompare(b.pinnedAt))
-  }, [all, instead, pinOrder, pinnedLists.data, onPinnedList])
+  }, [all, instead, pinOrder, pinnedLists.data, pinnedFiles, onPinnedList])
 
   /** The list's ids with `id` moved before or after `to`; undefined when nothing moves. */
   function moved(list: { id: string }[], id: string, to: { id: string; after: boolean }) {
@@ -1146,8 +1164,9 @@ export function SidebarWork({
     setPinOrder(ids)
     try {
       await api('/threads/pins/order', { method: 'PUT', body: { ids } })
-      // Lists keep their place in their own list: both, or a dragged list jumps back.
-      await Promise.all([reloadThreads(), pinnedLists.reload()])
+      // Lists and files keep their place in their own lists: all of them, or a dragged one jumps
+      // back.
+      await Promise.all([reloadThreads(), pinnedLists.reload(), reloadPinnedFiles()])
     } catch (e) {
       alert(e instanceof Error ? e.message : String(e))
     }
@@ -1447,6 +1466,7 @@ export function SidebarWork({
 
   /** A pinned thread or list; a list no thread works on now, alone. */
   function pinnedRow(p: PinnedEntry, drag?: ComponentProps<'li'>) {
+    if (p.file) return <PinnedFileRow key={p.id} file={p.file} drag={drag} />
     if (p.thread) return row(p.thread, drag)
     const href = `/app/lists/${p.list!.documentId}`
     return (
@@ -1569,6 +1589,20 @@ export function SidebarWork({
             <li aria-hidden className="bg-sidebar-border mx-auto my-1 h-px w-4" />
           )}
           {pinned.map((p) => {
+            // A library file: its icon.
+            if (p.file) {
+              const { href, name, Icon } = pinnedFileLink(p.file)
+              return (
+                <SidebarMenuItem key={p.id}>
+                  <SidebarMenuButton asChild tooltip={name}>
+                    <Link href={href} aria-label={name} data-nav-stop="link">
+                      <Icon aria-hidden />
+                      <span>{name}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )
+            }
             const t = p.thread
             // A list: its icon, and its threads' dot.
             if (!t || isListRow(t)) {
@@ -1626,7 +1660,7 @@ export function SidebarWork({
         </SidebarMenu>
       </SidebarGroup>
 
-      {(pinned.length > 0 || pinnedFiles.length > 0) && (
+      {pinned.length > 0 && (
         <SidebarGroup className="py-1 group-data-[collapsible=icon]:hidden">
           <SidebarGroupLabel>
             <FoldButton
@@ -1638,10 +1672,7 @@ export function SidebarWork({
           </SidebarGroupLabel>
           {!folded.pinned && (
             <SidebarGroupContent>
-              <SidebarMenu>
-                {pinned.map((p) => pinnedRow(p, dragRow('pinned', p.id)))}
-                <PinnedFileRows files={pinnedFiles} />
-              </SidebarMenu>
+              <SidebarMenu>{pinned.map((p) => pinnedRow(p, dragRow('pinned', p.id)))}</SidebarMenu>
             </SidebarGroupContent>
           )}
         </SidebarGroup>

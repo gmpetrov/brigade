@@ -1,7 +1,8 @@
 'use client'
 // The library files this member pinned (the pin on a Library card), under Pinned in the
-// sidebar, below the pinned threads and lists: each opens where the Library opens it, a design
-// in its viewer, an app in its window, any other file in its panel.
+// sidebar among the pinned threads and lists, where the member drags them (sidebar-threads.tsx):
+// each opens where the Library opens it, a design in its viewer, an app in its window, any other
+// file in its panel.
 import {
   designFolderOf,
   designName,
@@ -12,10 +13,14 @@ import {
 import { AppWindow, Palette } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState, type ComponentProps } from 'react'
 import { fileIcon } from '@/components/file-icon'
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { useApi } from '@/lib/api'
+
+/** A pinned file, with when it was pinned and where it sits among the pinned threads and lists
+ * (absent on one just pinned here, which goes last). */
+export type PinnedFile = LibraryFile & { pinnedAt?: string; pinPosition?: number }
 
 const PINNED = 'brigade:library-pin'
 type PinDone = { id: string; ok: boolean }
@@ -45,7 +50,7 @@ export function pinDone(id: string, ok: boolean) {
 
 /** This member's pinned library files, in the order they pinned them; a new one last. */
 export function usePinnedFiles() {
-  const pins = useApi<LibraryFile[]>('/library/pinned', ['library.updated'])
+  const pins = useApi<PinnedFile[]>('/library/pinned', ['library.updated'])
   const [, setShown] = useState(0)
   const { reload } = pins
   useEffect(() => {
@@ -70,7 +75,7 @@ export function usePinnedFiles() {
 }
 
 /** Where a pinned file opens, its name and its icon. */
-function entryOf(f: LibraryFile) {
+export function pinnedFileLink(f: LibraryFile) {
   const design = designFolderOf(f.path)
   if (design)
     return {
@@ -98,33 +103,32 @@ function entryOf(f: LibraryFile) {
   }
 }
 
-/** Their rows; the address read inside a Suspense boundary, as Next asks of search params. */
-export function PinnedFileRows({ files }: { files: LibraryFile[] }) {
+/** One under Pinned, dragged like the threads and lists beside it; the address read inside a
+ * Suspense boundary, as Next asks of search params. */
+export function PinnedFileRow({ file, drag }: { file: LibraryFile; drag?: ComponentProps<'li'> }) {
   return (
     <Suspense>
-      <Rows files={files} />
+      <Row file={file} drag={drag} />
     </Suspense>
   )
 }
 
-function Rows({ files }: { files: LibraryFile[] }) {
+function Row({ file, drag }: { file: LibraryFile; drag?: ComponentProps<'li'> }) {
   const pathname = usePathname()
   const params = useSearchParams()
-  return files.map((f) => {
-    const { key, value, href, name, Icon } = entryOf(f)
-    return (
-      <SidebarMenuItem key={f.id}>
-        <SidebarMenuButton
-          asChild
-          tooltip={name}
-          isActive={pathname === '/app/library' && params.get(key) === value}
-        >
-          <Link href={href} aria-label={name} data-nav-stop="link">
-            <Icon aria-hidden className="size-4 shrink-0" />
-            <span className="truncate">{name}</span>
-          </Link>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    )
-  })
+  const { key, value, href, name, Icon } = pinnedFileLink(file)
+  return (
+    <SidebarMenuItem {...drag}>
+      <SidebarMenuButton
+        asChild
+        tooltip={name}
+        isActive={pathname === '/app/library' && params.get(key) === value}
+      >
+        <Link href={href} aria-label={name} data-nav-stop="link">
+          <Icon aria-hidden className="size-4 shrink-0" />
+          <span className="truncate">{name}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
 }

@@ -557,11 +557,14 @@ export async function pinnedListThreads(db: ScopedDb, memberId: string) {
 
 /** Where a new pin goes under Pinned: after this member's pinned threads and lists alike. */
 export async function nextPinPosition(db: ScopedDb, memberId: string) {
-  const [threads, lists] = await Promise.all([
+  const [threads, lists, files] = await Promise.all([
     db.threadPin.aggregate({ where: { memberId }, _max: { position: true } }),
     db.listPin.aggregate({ where: { memberId }, _max: { position: true } }),
+    db.documentPin.aggregate({ where: { memberId }, _max: { position: true } }),
   ])
-  return Math.max(threads._max.position ?? -1, lists._max.position ?? -1) + 1
+  return (
+    Math.max(threads._max.position ?? -1, lists._max.position ?? -1, files._max.position ?? -1) + 1
+  )
 }
 
 /** Pin it under this member's Pinned, at the end. */

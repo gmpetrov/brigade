@@ -2142,8 +2142,9 @@ export const threads = new Hono<AppEnv>()
   })
 
   /**
-   * This member's pinned threads and lists in the order they dragged them to: the ids, first to
-   * last, a list's as `list:<documentId>` (its sidebar row's).
+   * This member's pinned threads, lists and library files in the order they dragged them to: the
+   * ids, first to last, a list's as `list:<documentId>` (its sidebar row's), a file's as
+   * `file:<documentId>`.
    */
   .put('/pins/order', async (c) => {
     const { scope, db } = c.var
@@ -2156,10 +2157,15 @@ export const threads = new Hono<AppEnv>()
               where: { memberId: scope.memberId, documentId: id.slice('list:'.length) },
               data: { position },
             })
-          : db.threadPin.updateMany({
-              where: { memberId: scope.memberId, sessionId: id },
-              data: { position },
-            }),
+          : id.startsWith('file:')
+            ? db.documentPin.updateMany({
+                where: { memberId: scope.memberId, documentId: id.slice('file:'.length) },
+                data: { position },
+              })
+            : db.threadPin.updateMany({
+                where: { memberId: scope.memberId, sessionId: id },
+                data: { position },
+              }),
       ),
     )
     return c.json({ ok: true })
