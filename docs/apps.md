@@ -80,10 +80,10 @@ comment, CDATA, a `<textarea>` or another element whose content is text. Pins ar
 pages that point to them. Named by content, a pin is never written over with other bytes: a page
 saved before keeps loading what it was saved with, whatever its CDN sends later or another save
 pins. Nothing is ever removed by a save, since a page saved before may still load a pin; those in
-the library that a save neither has nor pins are named in its result (`pinnedBefore`). So that
-they never stop a save, the pins of the folder that none of its pages loads (a copy of the saved
-app keeps those of earlier saves) are not sent, nor counted in its 200 files: never one a page
-loads, and none left out unless every page was read. Pages are read one at
+the library that a save neither has nor pins are named in its result (`pinnedBefore`). Every file of the folder is saved, its
+pins too: nothing a page may load is ever left out. A copy of the saved app keeps the pins of
+earlier saves; when they take it past 200 files, `save_app` refuses and names those no other file
+of the folder mentions, for the teammate to remove. Pages are read one at
 a time, and only those rewritten are kept (20 MB in all); one over 2 MB is not looked at. A pin's
 name is cut to fit the library's 500-character paths. The folder on the
 teammate's computer stays as it was, so each save downloads the scripts again. A script that

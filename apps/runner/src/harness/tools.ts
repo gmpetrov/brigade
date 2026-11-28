@@ -1273,6 +1273,28 @@ export function libraryTools(options: {
     }
     return saved.length
   }
+  /**
+   * When an app has too many files: the pins of its folder (a copy of the saved app keeps those of
+   * earlier saves) whose name no other file of it mentions, for the teammate to remove from the
+   * folder. Only named, never left out of a save here: a page may load one some other way.
+   */
+  const unusedPinsHint = async (folder: string, files: string[]) => {
+    const pins = files.filter(isPin)
+    if (!pins.length) return ''
+    const mentioned = new Set<string>()
+    for (const file of files.filter((f) => !isPin(f))) {
+      const bytes = await options.readFile(`${folder}/${file}`).catch(() => undefined)
+      if (!bytes) continue
+      for (const pin of pins)
+        if (bytes.includes(pin.split('/').pop()!.slice(0, 16))) mentioned.add(pin)
+    }
+    const unused = pins.filter((p) => !mentioned.has(p))
+    return unused.length
+      ? `. ${unused.length} of its pinned scripts are named by none of its other files (pinned by earlier saves): ` +
+          `remove those no page loads from the folder and save again: ${unused.slice(0, 50).join(', ')}` +
+          (unused.length > 50 ? '…' : '')
+      : ''
+  }
   const tools: Record<string, Tool> = {
     search_workspace: tool({
       description:
@@ -1690,11 +1712,10 @@ export function libraryTools(options: {
           if (!files.includes(TOOL_MANIFEST))
             throw new Error(`The folder has no ${TOOL_MANIFEST} at its top`)
           const folder = input.folder.replace(/\/+$/, '')
-          // Pins are counted once its pages are read (below): a copy of the saved app may hold
-          // many that none of its pages loads.
-          if (files.filter((f) => !isPin(f)).length > TOOL_FILES_MAX)
+          if (files.length > TOOL_FILES_MAX)
             throw new Error(
-              `An app can have up to ${TOOL_FILES_MAX} files; this folder has ${files.length}`,
+              `An app can have up to ${TOOL_FILES_MAX} files; this folder has ${files.length}` +
+                (await unusedPinsHint(folder, files)),
             )
           const manifest = await options
             .readFile(`${folder}/${TOOL_MANIFEST}`)
@@ -1716,18 +1737,14 @@ export function libraryTools(options: {
           )
           const contents = new Map<string, Buffer>(pinning.files)
           for (const [file, html] of pinning.pages) contents.set(file, Buffer.from(html, 'utf8'))
-          // Pins of the folder none of its pages loads (a copy of the saved app keeps those of
-          // earlier saves): not sent, and not counted, so that they never stop a save. Never left
-          // out unless every page was read, and never one a page loads: the library keeps what it
-          // has of them, and no page this save sends points to one it does not send.
-          const sent = files.filter(
-            (f) => !isPin(f) || pinning.unscanned.length > 0 || pinning.loaded.has(f),
-          )
+          // Every file of the folder is saved, its pins too: nothing a page may load is left out.
+          const sent = files
           const pins = [...pinning.files.keys()]
           const added = pins.filter((f) => !sent.includes(f))
           if (sent.length + added.length > TOOL_FILES_MAX)
             throw new Error(
-              `An app can have up to ${TOOL_FILES_MAX} files; with its ${added.length} pinned scripts this one has ${sent.length + added.length}`,
+              `An app can have up to ${TOOL_FILES_MAX} files; with its ${added.length} pinned scripts this one has ${sent.length + added.length}` +
+                (await unusedPinsHint(folder, files)),
             )
           let mention: string | undefined
           const saved = await saveFolder(

@@ -166,42 +166,35 @@ test("a pin's bytes never change: a script the CDN changed is a new pin", async 
   assert.notDeepEqual(await paths(), first)
 })
 
-test('a copy of the saved app with its earlier pins saves: those no page loads are not sent', async () => {
+test('a copy with too many earlier pins is refused, naming those no other file mentions', async () => {
   const pins = Array.from(
     { length: 250 },
     (_, i) => `_pinned/${i.toString(16).padStart(16, '0')}-lib.js`,
   )
-  const { asked, run, read } = toolsOf({
-    tools: true,
-    files: ['index.html', 'app.json', ...pins],
-    // The page loads one of them: that one is sent, whatever the library on this computer has.
-    html: `<script src="./${pins[7]}?v=1"></script><script src="app.js"></script>`,
-  })
-  const result = (await run('save_app', { folder: '/w', path: 'a.webapp' })) as { files: number }
-  assert.deepEqual(
-    asked.map((o) => o.path),
-    ['a.webapp/index.html', 'a.webapp/app.json', `a.webapp/${pins[7]}`],
-  )
-  assert.equal(result.files, 3)
-  assert.ok(!read.some((f) => f.startsWith('/library/')))
-})
-
-test('every pin is sent when a page was not looked at', async () => {
-  const pins = ['_pinned/0000000000000001-a.js', '_pinned/0000000000000002-b.js']
   const { asked, run } = toolsOf({
     tools: true,
-    files: ['index.html', 'big.html', 'app.json', ...pins],
-    html: '<script src="app.js"></script>' + ' '.repeat(3 * 1024 * 1024),
+    files: ['index.html', 'app.json', ...pins],
+    // An inline module loads one of them: it is never named as unused.
+    html: `<script type="module">import "./${pins[7]}"</script>`,
   })
-  const result = (await run('save_app', { folder: '/w', path: 'a.webapp' })) as {
-    notScanned: string
-  }
+  await assert.rejects(run('save_app', { folder: '/w', path: 'a.webapp' }), (error: Error) => {
+    assert.match(error.message, /up to 200 files; this folder has 252/)
+    assert.match(error.message, /249 of its pinned scripts are named by none/)
+    assert.ok(!error.message.includes(pins[7]!))
+    return true
+  })
+  assert.equal(asked.length, 0)
+})
+
+test('every pin of the folder is saved, whether or not a page names it', async () => {
+  const pins = ['_pinned/0000000000000001-a.js', '_pinned/0000000000000002-b.js']
+  const { asked, run } = toolsOf({ tools: true, files: ['index.html', 'app.json', ...pins] })
+  await run('save_app', { folder: '/w', path: 'a.webapp' })
   for (const pin of pins)
     assert.ok(
       asked.some((o) => o.path === `a.webapp/${pin}`),
       pin,
     )
-  assert.match(result.notScanned, /larger than 2 MB/)
 })
 
 test("a pinned script's library path stays within the library's 500 characters", async () => {
