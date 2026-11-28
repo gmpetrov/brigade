@@ -63,6 +63,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       finishTurn(threadId)
       return
     }
+    // A dev server the turn left running (FAKE_CODEX_TERMINAL=1): listed for good.
+    case 'thread/backgroundTerminals/list':
+      return answer({ data: process.env.FAKE_CODEX_TERMINAL === '1' ? [{ id: 'dev-server' }] : [] })
     default:
       return answer({})
   }
