@@ -5,8 +5,6 @@ import {
   DesignEdit,
   LibraryPath,
   OpenDesignView,
-  CopyDesignPage,
-  DiscardDesignPages,
   SaveBoards,
   SaveDesignSystem,
   SaveDesignThumbnail,
@@ -22,8 +20,6 @@ import {
   listDesignOptions,
   listDesignSystems,
   openDesignView,
-  copyDesignPage,
-  discardDesignPages,
   saveBoards,
   saveDesignSystem,
   saveDesignThumbnail,
@@ -96,22 +92,6 @@ export const designs = new Hono<AppEnv>()
     const { scope, db } = c.var
     const input = await parseBody(c.req.raw, SaveBoards)
     return c.json(await saveBoards(db, scope, { type: 'member', id: scope.memberId }, input))
-  })
-
-  /** A copy of a page beside it, for a duplicated board. */
-  .post('/pages/copy', async (c) => {
-    const { scope, db } = c.var
-    const input = await parseBody(c.req.raw, CopyDesignPage)
-    return c.json(await copyDesignPage(db, scope, { type: 'member', id: scope.memberId }, input))
-  })
-
-  /** Copies of pages made for boards that were not saved, to the trash if no board shows them. */
-  .post('/pages/discard', async (c) => {
-    const { scope, db } = c.var
-    const input = await parseBody(c.req.raw, DiscardDesignPages)
-    return c.json(
-      await discardDesignPages(db, scope, { type: 'member', id: scope.memberId }, input),
-    )
   })
 
   /** The values chosen in the viewer, saved into the design's knobs.json. */

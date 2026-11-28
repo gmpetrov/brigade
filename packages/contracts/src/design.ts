@@ -411,21 +411,14 @@ export const SaveBoards = z.object({
     .regex(/^[0-9a-f]{64}$/)
     .nullable(),
   trash: z.array(DesignFile).max(60).optional(),
-})
-
-/** A copy of a page of a design, beside it: the page a duplicated board shows. */
-export const CopyDesignPage = z.object({ path: LibraryPath, file: DesignFile })
-
-/**
- * Copies of pages made for boards that were not saved (a duplicate refused): to the trash, those
- * no board of the design shows. Only copies (`<name>-copy.html`, `<name>-copy-2.html`).
- */
-export const DiscardDesignPages = z.object({
-  path: LibraryPath,
-  files: z
-    .array(DesignFile.refine((f) => /-copy(-\d+)?\.html$/.test(f), 'Only copies of pages'))
-    .min(1)
-    .max(60),
+  /**
+   * Boards that are copies (a duplicate): each at its place in `boards`, showing a new copy of
+   * the page `from` (`signin-copy.html`), made as the list is written. Not written, no copy stays.
+   */
+  copies: z
+    .array(z.object({ index: z.number().int().min(0).max(59), from: DesignFile }))
+    .max(60)
+    .optional(),
 })
 
 /** Save the values chosen in the viewer into the design's `knobs.json`. */

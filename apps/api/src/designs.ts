@@ -31,8 +31,6 @@ import {
   type DesignOption,
   type DesignWhere,
   type SaveDesignThumbnail,
-  type CopyDesignPage,
-  type DiscardDesignPages,
   type SaveBoards,
   type SaveKnobs,
   type SaveDesignSystem,
@@ -380,8 +378,10 @@ const writtenBoards = (raw: unknown): Record<string, unknown>[] =>
 /**
  * The boards as a person arranged them on the canvas, into `design.json` as a new version of
  * it, each written as given (fields the canvas does not know came with it). Made on the version
- * the canvas had (`base`): when someone saved it since, nothing is written (409). Then pages no
- * board shows any more, asked for, go to the trash.
+ * the canvas had (`base`): when someone saved it since, nothing is written (409). Boards that
+ * are copies (a duplicate) get a page of their own, made here: a copy no list was written with
+ * goes to the trash before anyone could show it. Then pages no board shows any more, asked for,
+ * go to the trash.
  */
 export async function saveBoards(
   db: ScopedDb,
@@ -395,7 +395,19 @@ export async function saveBoards(
   const pages = new Set(
     rows.filter((r) => r.path.endsWith('.html')).map((r) => r.path.slice(folder.length + 1)),
   )
-  const missing = input.boards.find((b) => !pages.has(b.file))
+  const copies = input.copies ?? []
+  if (new Set(copies.map((c) => c.index)).size !== copies.length)
+    throw new HTTPException(400, { message: 'One copy per board' })
+  for (const c of copies) {
+    if (!input.boards[c.index])
+      throw new HTTPException(400, { message: `No board at place ${c.index}` })
+    if (!pages.has(c.from))
+      throw new HTTPException(409, {
+        message: `${c.from} is not in the design any more. Reload it and try again.`,
+      })
+  }
+  const copied = new Set(copies.map((c) => c.index))
+  const missing = input.boards.find((b, i) => !copied.has(i) && !pages.has(b.file))
   if (missing)
     throw new HTTPException(409, {
       message: `${missing.file} is not in the design any more. Reload it and try again.`,
@@ -415,9 +427,16 @@ export async function saveBoards(
       // Unreadable: written anew, with what the canvas showed.
     }
   }
-  const boards = input.boards
+  const boards = input.boards.map((b) => ({ ...b }))
+  // The copies' pages, made for this save only: nobody else can name them until it is written.
+  const made: string[] = []
   let saved
   try {
+    for (const c of copies) {
+      const file = await copyPage(db, scope, actor, folder, rows, c.from)
+      made.push(file)
+      boards[c.index] = { ...boards[c.index]!, file }
+    }
     saved = await saveLibraryFile(
       db,
       scope,
@@ -432,6 +451,17 @@ export async function saveBoards(
       { expect: input.base ? { sha256: input.base } : { absent: true } },
     )
   } catch (error) {
+    // Not written: the copies it made show nowhere, so they go.
+    for (const file of made) {
+      const page = await db.document.findFirst({
+        where: { kind: 'library', path: `${folder}/${file}`, deletedAt: null },
+        select: { id: true },
+      })
+      if (page)
+        await trashLibraryFile(db, scope, actor, page.id).catch((e) =>
+          console.warn(`designs: copy ${file} not trashed: ${String(e)}`),
+        )
+    }
     if (error instanceof StaleMemory) throw changed()
     throw error
   }
@@ -444,67 +474,45 @@ export async function saveBoards(
   return { boards, sha256: saved.sha256 }
 }
 
-/** A copy of a page, beside it (`signin-copy.html`, `signin-copy-2.html`): its new name. */
-export async function copyDesignPage(
-  db: ScopedDb,
-  scope: Scope,
-  actor: Actor,
-  input: z.output<typeof CopyDesignPage>,
-) {
-  const folder = designFolderOf(input.path)
-  if (!folder) throw new HTTPException(400, { message: 'That is not in a design folder' })
-  const rows = await designRows(db, folder)
-  const source = rows.find((r) => r.path === `${folder}/${input.file}`)
-  if (!source) throw new HTTPException(404, { message: `${input.file} is not in the design` })
-  const base = input.file.slice(0, -'.html'.length)
-  const names = new Set(rows.map((r) => r.path.slice(folder.length + 1)))
-  let file = `${base}-copy.html`
-  for (let n = 2; names.has(file); n++) file = `${base}-copy-${n}.html`
-  await saveLibraryFile(db, scope, actor, {
-    path: `${folder}/${file}`,
-    bytes: await readLibraryFile(scope, source),
-    contentType: 'text/html',
-  })
-  return { file }
-}
-
 /**
- * Copies of pages made for boards that were not saved, to the trash: those no board of the
- * design shows now (read from its `design.json` as it is, whatever version the canvas had).
+ * A copy of a page, beside it (`signin-copy.html`, `signin-copy-2.html`): its new name. Made
+ * only where no file is, checked as it commits, so two copies made at once never share a name.
  */
-export async function discardDesignPages(
+async function copyPage(
   db: ScopedDb,
   scope: Scope,
   actor: Actor,
-  input: z.output<typeof DiscardDesignPages>,
+  folder: string,
+  rows: { path: string }[],
+  from: string,
 ) {
-  const folder = designFolderOf(input.path)
-  if (!folder) throw new HTTPException(400, { message: 'That is not in a design folder' })
-  const rows = await designRows(db, folder)
-  const row = rows.find((r) => r.path === `${folder}/${DESIGN_MANIFEST}`)
-  const shown = new Set<string>()
-  if (row) {
-    let parsed: unknown
+  const source = await db.document.findFirst({
+    where: { kind: 'library', path: `${folder}/${from}`, deletedAt: null },
+  })
+  if (!source) throw new HTTPException(409, { message: `${from} is not in the design any more` })
+  const bytes = await readLibraryFile(scope, source)
+  const base = from.slice(0, -'.html'.length)
+  const names = new Set(rows.map((r) => r.path.slice(folder.length + 1)))
+  for (let n = 1; n <= 100; n++) {
+    const file = n === 1 ? `${base}-copy.html` : `${base}-copy-${n}.html`
+    if (names.has(file)) continue
     try {
-      parsed = JSON.parse(new TextDecoder().decode(await readLibraryFile(scope, row)))
-    } catch {
-      // Unreadable: which pages it shows is not known, so none goes.
-      return { trashed: [] }
+      await saveLibraryFile(
+        db,
+        scope,
+        actor,
+        { path: `${folder}/${file}`, bytes, contentType: 'text/html' },
+        {},
+        { expect: { absent: true } },
+      )
+      return file
+    } catch (error) {
+      // Taken meanwhile: the next name.
+      if (!(error instanceof StaleMemory)) throw error
+      names.add(file)
     }
-    const boards = (parsed as { boards?: unknown } | null)?.boards
-    for (const b of Array.isArray(boards) ? boards : [])
-      if (b && typeof (b as { file?: unknown }).file === 'string')
-        shown.add((b as { file: string }).file)
   }
-  const trashed: string[] = []
-  for (const file of new Set(input.files)) {
-    if (shown.has(file) || file === DESIGN_ENTRY) continue
-    const page = rows.find((r) => r.path === `${folder}/${file}`)
-    if (!page) continue
-    await trashLibraryFile(db, scope, actor, page.id)
-    trashed.push(file)
-  }
-  return { trashed }
+  throw new HTTPException(409, { message: `Too many copies of ${from}` })
 }
 
 /** Save the values chosen in the viewer into `knobs.json`, as a new version of it. */

@@ -78,7 +78,8 @@ presence come later (end of this file).
      page in a new tab.
    - Each of these saves the design's whole `boards` list into `design.json`
      (`PUT /api/designs/boards`; fields the canvas does not know stay with their
-     board; a copy is made with `POST /api/designs/pages/copy`). A move gives
+     board; a duplicate's copies are listed in `copies`, and the API makes their
+     pages as it writes the list, none when it is refused). A move gives
      every board its place, so the rows they sat in stay as drawn; a section's
      name then sits above its top board. Each is a step of undo (⌘Z, ⇧⌘Z) among
      the pages' changes: undo saves the list as it was (a first move undone puts
@@ -89,9 +90,9 @@ presence come later (end of this file).
      someone else in between is refused, 409). A board is named by its place in
      the list, so after a delete or a duplicate the next change waits for the
      canvas to show the new order. Undo and redo apply only on the version the
-     step left, and the history waits while one is on its way. Copies made for a
-     duplicate that was not saved go to the trash
-     (`POST /api/designs/pages/discard`: only `-copy` pages no board shows).
+     step left, and the history waits while one is on its way. A copy's page is
+     made only where no file is, so two duplicates at once never share one, and
+     a copy whose list was not written goes to the trash before anyone shows it.
    - A stacked comment keeps its board's page: a board deleted or duplicated
      before it, its pin stays on that page's board (none if the page went).
    - Space + drag, the Hand, the middle button or the trackpad pan.

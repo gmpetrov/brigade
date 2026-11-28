@@ -151,6 +151,8 @@ type Starting = {
   compose?: (text: string) => string
   /** Once its thread has started with the message: what it carried is sent. */
   onSent?: () => void
+  /** Once it is over: the box closed without sending, or the thread started or failed to. */
+  onSettled?: () => void
 }
 
 /** Wide enough for the properties beside the canvas. */
@@ -1067,24 +1069,33 @@ function DesignFrame({
     return run
   }
 
-  /** Pages copied for boards that were not saved: to the trash, unless a board shows them. */
-  const discardPages = (files: string[]) =>
-    api('/designs/pages/discard', { body: { path: folder, files } }).catch(() => {})
-
-  /** Writes a list over the version `base`, and knows it as the last one. */
+  /**
+   * Writes a list over the version `base`, and knows it as the last one. Boards at `copies` are
+   * copies: the API makes each its page as it writes the list, and gives the list with them.
+   */
   async function putBoards(
     boards: Board[],
     base: string | null,
     order: string | null | 'new',
-    trash?: string[],
+    more: { trash?: string[]; copies?: { index: number; from: string }[] } = {},
   ) {
-    const { sha256 } = await api<{ sha256: string }>('/designs/boards', {
+    const saved = await api<{ sha256: string; boards: Board[] }>('/designs/boards', {
       method: 'PUT',
-      body: { path: folder, boards, base, ...(trash?.length ? { trash } : {}) },
+      body: {
+        path: folder,
+        boards,
+        base,
+        ...(more.trash?.length ? { trash: more.trash } : {}),
+        ...(more.copies?.length ? { copies: more.copies } : {}),
+      },
     })
     if (base) ours.current.add(base)
-    known.current = { boards, sha: sha256, order: order === 'new' ? sha256 : order }
-    return sha256
+    known.current = {
+      boards: saved.boards,
+      sha: saved.sha256,
+      order: order === 'new' ? saved.sha256 : order,
+    }
+    return saved
   }
 
   /**
@@ -1096,7 +1107,7 @@ function DesignFrame({
    * the change again, both only on the version the step left, else they say so and it stays.
    */
   async function changeBoards(
-    change: (boards: Board[]) => Promise<{ after: Board[]; made?: string[] } | null>,
+    change: (boards: Board[]) => { after: Board[]; copies?: Set<Board> } | null,
     done: string,
     options: { reorders?: boolean } = {},
   ) {
@@ -1110,16 +1121,18 @@ function DesignFrame({
     /** The change on the list known now; null when there is nothing to change. */
     const apply = async (said: string) => {
       const current = known.current!
-      const result = await change(current.boards)
+      const result = change(current.boards)
       if (!result) return null
-      const made = result.made ?? []
+      const copies = result.after.flatMap((b, index) =>
+        result.copies?.has(b) ? [{ index, from: b.file }] : [],
+      )
       try {
-        const at = await putBoards(result.after, current.sha, order(current))
+        const saved = await putBoards(result.after, current.sha, order(current), { copies })
         setNotice({ text: `${said}.` })
-        return { before: current.boards, made, at }
+        // The copies' pages, made with it: an undo sends them to the trash.
+        const made = copies.map((c) => saved.boards[c.index]!.file)
+        return { before: current.boards, made, at: saved.sha256 }
       } catch (e) {
-        // Not saved: the pages copied for it go, whatever the manifest says now.
-        if (made.length) await discardPages(made)
         throw fail((e as Error).message)
       }
     }
@@ -1150,7 +1163,9 @@ function DesignFrame({
         onIts(async () => {
           const current = known.current!
           try {
-            s.at = await putBoards(s.before, current.sha, order(current), s.made)
+            s.at = (
+              await putBoards(s.before, current.sha, order(current), { trash: s.made })
+            ).sha256
           } catch (e) {
             throw fail((e as Error).message)
           }
@@ -1175,7 +1190,7 @@ function DesignFrame({
     if (focus && keys.includes(focus)) openBoard(null)
     setSelection([])
     void changeBoards(
-      async (boards) => {
+      (boards) => {
         const after = boards.filter((_, i) => !gone.has(i))
         if (!after.length) {
           setNotice({ text: 'A design keeps one screen at least.', error: true })
@@ -1206,38 +1221,31 @@ function DesignFrame({
 
   /**
    * Copies of boards, each beside its own (to its right, in free room, when boards have places,
-   * else after it in its row), showing a copy of its page. Copies not saved go to the trash.
-   * Undo puts the list back and sends the copies' pages to the trash; redo saves the list with
-   * the copies again (their pages restored from the trash would be a new copy: redo is the list).
+   * else after it in its row), showing a copy of its page, made by the API as it saves the list
+   * (none is made when it is refused). Undo puts the list back and sends the copies' pages to the
+   * trash; redo duplicates again, with new copies.
    */
   function duplicateBoards(keys: string[]) {
     const which = placesOf(keys)
     if (!which.length) return
     void changeBoards(
-      async (boards) => {
+      (boards) => {
         const after = [...boards]
-        const made: string[] = []
-        try {
-          // From the last, so the places of the ones before do not move.
-          for (const i of [...which].reverse()) {
-            const board = boards[i]
-            if (!board) continue
-            const { file } = await api<{ file: string }>('/designs/pages/copy', {
-              body: { path: folder, file: board.file },
-            })
-            made.push(file)
-            after.splice(i + 1, 0, {
-              ...board,
-              file,
-              ...(board.title ? { title: `${board.title} copy`.slice(0, 120) } : {}),
-              ...(board.x !== undefined && board.y !== undefined ? freePlace(after, board) : {}),
-            })
+        const copies = new Set<Board>()
+        // From the last, so the places of the ones before do not move.
+        for (const i of [...which].reverse()) {
+          const board = boards[i]
+          if (!board) continue
+          // Its page for now: the copy's, once saved.
+          const copy: Board = {
+            ...board,
+            ...(board.title ? { title: `${board.title} copy`.slice(0, 120) } : {}),
+            ...(board.x !== undefined && board.y !== undefined ? freePlace(after, board) : {}),
           }
-        } catch (e) {
-          if (made.length) await discardPages(made)
-          throw e
+          copies.add(copy)
+          after.splice(i + 1, 0, copy)
         }
-        return { after, made }
+        return copies.size ? { after, copies } : null
       },
       which.length === 1 ? 'Duplicated' : `Duplicated ${which.length} screens`,
       { reorders: true },
@@ -1370,6 +1378,8 @@ function DesignFrame({
       // Nobody to send it to yet, or no computer to run on: the new-thread box, with a short
       // first line to write over; the comments follow it as they are sent.
       const about = `${list.length === 1 ? 'A comment' : `${list.length} comments`} on ${view?.manifest?.title || designName(folder)}`
+      let settled = () => {}
+      const over = new Promise<void>((resolve) => (settled = resolve))
       onStart({
         title:
           list.length === 1
@@ -1382,10 +1392,12 @@ function DesignFrame({
         compose: (written) => `${written.trim()}\n\n${text}`,
         // The comments stay stacked until the thread has them: the box closed, they wait still.
         onSent: done,
+        // Sending stays on its way until then: another Send all cannot start a second thread.
+        onSettled: settled,
         ...(madeBy ? { teammateId: madeBy.id } : {}),
         ...(view?.projectId ? { projectId: view.projectId } : {}),
       })
-      return
+      return over
     }
     setBusy('Sending…')
     try {
@@ -1943,7 +1955,7 @@ function DesignFrame({
               onPlaceBoards={(places) => {
                 const at = new Map(places.map((p) => [indexOf(p.key), p]))
                 void changeBoards(
-                  async (boards) => ({
+                  (boards) => ({
                     after: boards.map((b, i) => {
                       const p = at.get(i)
                       return p ? { ...b, x: p.x, y: p.y } : b
@@ -1954,7 +1966,7 @@ function DesignFrame({
               }}
               onRenameBoard={(key, title) => {
                 const i = indexOf(key)
-                void changeBoards(async (boards) => {
+                void changeBoards((boards) => {
                   if (!boards[i] || (boards[i].title ?? '') === title) return null
                   return {
                     after: boards.map((b, j) => {
@@ -1969,7 +1981,7 @@ function DesignFrame({
                 const i = indexOf(key)
                 const at = places && new Map(places.map((p) => [indexOf(p.key), p]))
                 void changeBoards(
-                  async (boards) => ({
+                  (boards) => ({
                     after: boards.map((b, j) => {
                       const p = at?.get(j)
                       return { ...b, ...(p ? { x: p.x, y: p.y } : {}), ...(j === i ? size : {}) }
@@ -2591,9 +2603,18 @@ function StartThreadDialog({ start, onClose }: { start: Starting; onClose: () =>
     teammates.find((t) => t.id === chosen) ?? teammates.find((t) => t.id === lastId) ?? teammates[0]
   const { setText } = draft
   useEffect(() => setText(start.text), [start.text, setText])
+  /** Sent: it settles once the thread has started (or failed to), not as the box closes. */
+  const sending = useRef(false)
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog
+      open
+      onOpenChange={(o) => {
+        if (o) return
+        if (!sending.current) start.onSettled?.()
+        onClose()
+      }}
+    >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{start.title}</DialogTitle>
@@ -2617,14 +2638,17 @@ function StartThreadDialog({ start, onClose }: { start: Starting; onClose: () =>
               ? {
                   // Once it has started, what it carried is sent, and the thread opens.
                   onSending: (thread: Promise<{ id: string }>) => {
+                    sending.current = true
                     onClose()
-                    thread.then(
-                      (t) => {
-                        start.onSent!()
-                        router.push(`/app/threads/${t.id}`)
-                      },
-                      () => {},
-                    )
+                    thread
+                      .then(
+                        (t) => {
+                          start.onSent!()
+                          router.push(`/app/threads/${t.id}`)
+                        },
+                        () => {},
+                      )
+                      .finally(() => start.onSettled?.())
                   },
                 }
               : {})}
