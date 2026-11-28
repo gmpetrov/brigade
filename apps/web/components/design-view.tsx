@@ -228,6 +228,7 @@ function DesignFrame({
   threadId,
   expanded,
   onExpand,
+  onCollapse,
   onInfo,
   onStart,
   title,
@@ -248,6 +249,8 @@ function DesignFrame({
   threadId?: string
   expanded: boolean
   onExpand?: () => void
+  /** Back to the panel beside the page (expanded over it). */
+  onCollapse?: () => void
   onInfo?: (info: DesignViewInfo) => void
   onStart: (start: Starting) => void
   title: string
@@ -1096,6 +1099,34 @@ function DesignFrame({
     why?: string
   } = useStartThread(madeBy)
 
+  /**
+   * Ask the teammate about the design: its thread (the one that made it, else a new one with
+   * the teammate who did, in the box). Beside its own thread, the composer is there already:
+   * only once the design is expanded over it, to go back to it.
+   */
+  const askLabel = `Ask ${madeBy?.name ?? view?.teammate?.name ?? 'a teammate'}`
+  const askAction: { label: string; tip?: string; href?: string; onClick?: () => void } | null =
+    threadId && commentThread === threadId
+      ? expanded && onCollapse
+        ? { label: askLabel, tip: 'Back to the thread, beside the design', onClick: onCollapse }
+        : null
+      : commentThread
+        ? { label: askLabel, href: `/app/threads/${commentThread}` }
+        : {
+            label: askLabel,
+            tip: 'Start a thread about this design',
+            onClick: () =>
+              onStart({
+                title: `Ask about ${view?.manifest?.title || designName(folder)}`,
+                description: madeBy
+                  ? `No thread made this design that you can write to. Start one with ${madeBy.name}.`
+                  : 'No thread made this design that you can write to. Start one.',
+                text: `About the design ${mention(folder)}: `,
+                ...(madeBy ? { teammateId: madeBy.id } : {}),
+                ...(view?.projectId ? { projectId: view.projectId } : {}),
+              }),
+          }
+
   /** The stacked comments, in one message: to the thread that made the design, else a new one. */
   async function sendStack() {
     const list = ownEdits.filter((e) => e.note.trim())
@@ -1899,6 +1930,31 @@ function DesignFrame({
               >
                 <Redo2 aria-hidden />
               </Button>
+              {view && askAction && (
+                <>
+                  <span aria-hidden className="mx-0.5 h-5 w-px bg-border" />
+                  {askAction.href ? (
+                    <Button asChild variant="ghost" size="sm" className="h-7 rounded-full px-3">
+                      <Link href={askAction.href}>
+                        <MessageSquare aria-hidden />
+                        {askAction.label}
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 rounded-full px-3"
+                      tooltip={askAction.tip}
+                      onClick={askAction.onClick}
+                    >
+                      <MessageSquare aria-hidden />
+                      {askAction.label}
+                    </Button>
+                  )}
+                </>
+              )}
               {edits.current.busy && (
                 <span className="px-1.5 text-xs text-muted-foreground">Saving…</span>
               )}
@@ -2491,6 +2547,7 @@ export function DesignPanel({
         {...(board && current === folder ? { board } : {})}
         expanded={expanded}
         onExpand={() => setExpanded(true)}
+        onCollapse={() => setExpanded(false)}
         onInfo={setInfo}
         onStart={setStart}
         title={

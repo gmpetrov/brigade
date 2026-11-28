@@ -43,7 +43,10 @@ presence come later (end of this file).
      board whole) or Fill (as wide as the canvas, scrolled) for a board opened
      alone, and Knobs. At the bottom, what you do: Select, Comment (with the
      number of comments waiting in the composer), Hand, Play, undo and redo; in
-     Comment a line above it says what to do. The bar above the canvas holds only
+     Comment a line above it says what to do. At its end, Ask <teammate> opens
+     the thread that made the design; without one the member may write to, the
+     new-thread box, with the teammate who made it and the design's project;
+     beside its own thread, only once expanded over it, to go back to it. The bar above the canvas holds only
      the design's title and its menu, Share, expand and close.
    - A link to one board (`/app/library?design=<folder>&board=<file>`, or a
      page's path in a message, `acme/pricing.design/signin.html`) opens the design
