@@ -52,3 +52,30 @@ test('a version restored by someone else to the one first loaded drops them too'
   edits.seen('x.design', 'index.html', 'A')
   assert.equal(edits.canUndo, false)
 })
+
+test('a change to the design itself is a step of undo among the pages’ changes', async () => {
+  fakeApi()
+  const edits = new DesignEdits({ onSaved() {}, onLost() {}, onChange() {} })
+  edits.seen('x.design', 'index.html', 'original')
+  const calls: string[] = []
+  edits.push(change)
+  edits.pushStep({
+    kind: 'design',
+    undo: () => void calls.push('boards back'),
+    redo: () => void calls.push('boards again'),
+  })
+  // The last change first: the boards, then the page.
+  assert.equal(edits.undo(), null)
+  assert.deepEqual(calls, ['boards back'])
+  assert.deepEqual(edits.undo()?.ops, change.undo)
+  assert.equal(edits.canUndo, false)
+  // Redo in the order they were made.
+  assert.deepEqual(edits.redo()?.ops, change.ops)
+  assert.equal(edits.redo(), null)
+  assert.deepEqual(calls, ['boards back', 'boards again'])
+  // A page saved by someone else keeps the design's steps.
+  edits.seen('x.design', 'index.html', 'teammate')
+  assert.equal(edits.canUndo, true)
+  edits.flushAll()
+  await settle()
+})

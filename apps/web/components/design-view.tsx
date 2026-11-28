@@ -961,6 +961,29 @@ function DesignFrame({
     }
   }
 
+  /**
+   * A change to the boards themselves (moved, renamed), saved into `design.json`; undo puts back
+   * what was there, as for a page's change.
+   */
+  async function changeBoards(
+    after: { places?: { x: number; y: number }[] | null; titles?: string[] },
+    before: { places?: { x: number; y: number }[] | null; titles?: string[] },
+    done: string,
+  ) {
+    const save = (body: typeof after, said: string) =>
+      api('/designs/boards', { method: 'PUT', body: { path: folder, ...body } }).then(
+        () => setNotice({ text: `${said}.` }),
+        (e: Error) => setNotice({ text: e.message, error: true }),
+      )
+    setNotice(undefined)
+    await save(after, done)
+    edits.current!.pushStep({
+      kind: 'design',
+      undo: () => save(before, `${done}: undone`),
+      redo: () => save(after, `${done}: redone`),
+    })
+  }
+
   /** A comment stacked on the canvas, away from a composer that could take it. */
   function stack(
     body: string,
@@ -1500,22 +1523,19 @@ function DesignFrame({
                   <Play aria-hidden className="size-3.5" />
                 </button>
               </Hint>
-              {view && view.knobs.length > 0 && (
+              {view && (wide || view.knobs.length > 0) && (
                 <Button
                   type="button"
-                  variant={panel === 'knobs' ? 'secondary' : 'ghost'}
+                  variant={(wide ? !folded : tab === 'knobs') ? 'secondary' : 'ghost'}
                   size="icon-sm"
                   className="rounded-full"
-                  tooltip="Knobs: try values for the design"
-                  aria-label="Knobs"
-                  aria-pressed={panel === 'knobs'}
+                  tooltip={wide ? (folded ? 'Show the panel' : 'Hide the panel') : 'Knobs'}
+                  aria-label={wide ? 'Panel' : 'Knobs'}
+                  aria-pressed={wide ? !folded : tab === 'knobs'}
                   onClick={() => {
-                    // Beside the canvas: the panel opens on the knobs, and folds again.
-                    if (wide) {
-                      if (panel === 'knobs' && !folded) return fold(true)
-                      fold(false)
-                      setTab('knobs')
-                    } else setTab(tab === 'knobs' ? null : 'knobs')
+                    // Beside the canvas: the panel, on the tab picked last (Properties at first).
+                    if (wide) fold(!folded)
+                    else setTab(tab === 'knobs' ? null : 'knobs')
                   }}
                 >
                   <SlidersHorizontal aria-hidden />
@@ -1589,20 +1609,31 @@ function DesignFrame({
               onOpenBoard={openBoard}
               onPlaceBoards={(places) => {
                 // In the order the design lists its boards: their keys end with it.
-                const ordered = places
+                const after = places
                   .map((p) => ({ ...p, at: Number(p.key.slice(p.key.lastIndexOf('#') + 1)) }))
                   .sort((a, b) => a.at - b.at)
-                setNotice(undefined)
-                api('/designs/boards', {
-                  method: 'PUT',
-                  body: { path: folder, places: ordered.map(({ x, y }) => ({ x, y })) },
-                }).then(
-                  () => setNotice({ text: 'Moved.' }),
-                  (e: Error) => setNotice({ text: e.message, error: true }),
+                  .map(({ x, y }) => ({ x, y }))
+                // Where they were: their own places, or none (laid out in rows).
+                const shown = designBoards(view?.manifest ?? null)
+                const before = view?.manifest?.boards?.every(
+                  (b) => b.x !== undefined && b.y !== undefined,
                 )
+                  ? shown.map(({ x, y }) => ({ x, y }))
+                  : null
+                void changeBoards({ places: after }, { places: before }, 'Moved')
+              }}
+              onRenameBoard={(key, title) => {
+                const at = Number(key.slice(key.lastIndexOf('#') + 1))
+                const before = designBoards(view?.manifest ?? null).map((b) => b.title ?? '')
+                if ((before[at] ?? '') === title) return
+                const after = before.map((t, i) => (i === at ? title : t))
+                void changeBoards({ titles: after }, { titles: before }, 'Renamed')
               }}
               boardActions={(b) => (
                 <>
+                  <BoardAction label="Open it alone" onClick={() => openBoard(b.key)}>
+                    <Square aria-hidden />
+                  </BoardAction>
                   <BoardAction
                     label="Copy a link to this screen"
                     onClick={() => void copyBoardLink(b)}
