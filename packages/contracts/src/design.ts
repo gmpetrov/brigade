@@ -384,6 +384,24 @@ export function addToHead(html: string, tags: string, options: { first?: boolean
   return doctype ? doctype[0] + tags + html.slice(doctype[0].length) : tags + html
 }
 
+/**
+ * Where a person put the boards on the canvas, saved into `design.json`: one place per board,
+ * in the order `designBoards` gives them. Every board gets its place, so the rows they sat in
+ * stay as they were drawn.
+ */
+export const SaveBoardPlaces = z.object({
+  path: LibraryPath,
+  places: z
+    .array(
+      z.object({
+        x: z.number().min(-200_000).max(200_000),
+        y: z.number().min(-200_000).max(200_000),
+      }),
+    )
+    .min(1)
+    .max(60),
+})
+
 /** Save the values chosen in the viewer into the design's `knobs.json`. */
 export const SaveKnobs = z.object({
   path: LibraryPath,

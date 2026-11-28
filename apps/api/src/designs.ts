@@ -12,6 +12,8 @@ import {
   DESIGN_SYSTEM_README,
   DESIGN_THUMBNAIL,
   Choices,
+  DesignBoard,
+  designBoards,
   designFolderOf,
   DesignKnobs,
   designOptionsOf,
@@ -29,6 +31,7 @@ import {
   type DesignOption,
   type DesignWhere,
   type SaveDesignThumbnail,
+  type SaveBoardPlaces,
   type SaveKnobs,
   type SaveDesignSystem,
   type TeammateDesignSystem,
@@ -359,6 +362,61 @@ export async function openDesignView(
     projectId: project?.id ?? null,
     expiresAt: expiresAt.toISOString(),
   }
+}
+
+/**
+ * Where a person put a design's boards on its canvas, into `design.json`, as a new version of
+ * it. Its other fields stay as written; a design without `boards` gets them, from what it showed.
+ */
+export async function saveBoardPlaces(
+  db: ScopedDb,
+  scope: Scope,
+  actor: Actor,
+  input: z.output<typeof SaveBoardPlaces>,
+) {
+  const folder = designFolderOf(input.path)
+  if (!folder) throw new HTTPException(400, { message: 'That is not in a design folder' })
+  const row = await libraryRow(db, `${folder}/${DESIGN_MANIFEST}`)
+  let raw: Record<string, unknown> = {}
+  if (row) {
+    try {
+      const parsed = JSON.parse(new TextDecoder().decode(await readLibraryFile(scope, row)))
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) raw = parsed
+    } catch {
+      // Unreadable: written anew, with what the canvas showed.
+    }
+  }
+  const manifest = DesignManifest.safeParse(raw).data ?? null
+  const shown = designBoards(manifest)
+  if (shown.length !== input.places.length)
+    throw new HTTPException(409, {
+      message: 'The design changed since it was shown. Reload it and move the boards again.',
+    })
+  // The written entries, where they read, so fields the canvas does not know stay.
+  // Those that read as boards, as the manifest kept them: a bad one was left out of the canvas.
+  const written = (Array.isArray(raw.boards) ? (raw.boards as unknown[]) : []).filter(
+    (w) => DesignBoard.safeParse(w).success,
+  )
+  const boards = shown.map((b, i) => {
+    const own = manifest?.boards?.length ? written[i] : undefined
+    const base =
+      own && typeof own === 'object'
+        ? (own as Record<string, unknown>)
+        : {
+            file: b.file,
+            ...(b.title ? { title: b.title } : {}),
+            width: b.width,
+            ...(b.height ? { height: b.height } : {}),
+            ...(b.section ? { section: b.section } : {}),
+          }
+    return { ...base, x: Math.round(input.places[i]!.x), y: Math.round(input.places[i]!.y) }
+  })
+  await saveLibraryFile(db, scope, actor, {
+    path: `${folder}/${DESIGN_MANIFEST}`,
+    bytes: new TextEncoder().encode(`${JSON.stringify({ ...raw, boards }, null, 2)}\n`),
+    contentType: 'application/json',
+  })
+  return { boards }
 }
 
 /** Save the values chosen in the viewer into `knobs.json`, as a new version of it. */

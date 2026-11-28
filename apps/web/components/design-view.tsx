@@ -1587,6 +1587,20 @@ function DesignFrame({
               focus={focus}
               fill={fill}
               onOpenBoard={openBoard}
+              onPlaceBoards={(places) => {
+                // In the order the design lists its boards: their keys end with it.
+                const ordered = places
+                  .map((p) => ({ ...p, at: Number(p.key.slice(p.key.lastIndexOf('#') + 1)) }))
+                  .sort((a, b) => a.at - b.at)
+                setNotice(undefined)
+                api('/designs/boards', {
+                  method: 'PUT',
+                  body: { path: folder, places: ordered.map(({ x, y }) => ({ x, y })) },
+                }).then(
+                  () => setNotice({ text: 'Moved.' }),
+                  (e: Error) => setNotice({ text: e.message, error: true }),
+                )
+              }}
               boardActions={(b) => (
                 <>
                   <BoardAction
