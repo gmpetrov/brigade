@@ -55,6 +55,17 @@ presence come later (end of this file).
 3. In **Select** (the default) the boards do not get clicks: hovering outlines an
    element, a click selects it, ⇧-click adds to the selection, Escape selects the
    parent, then nothing. In **Play** the boards work as pages.
+   - A drag on the canvas itself draws a marquee: the boards it meets are
+     selected (⇧ adds to them), outlined. A click on a board's title selects it,
+     a double-click opens it alone. Dragging a selected board's title moves the
+     selected boards: their edges and centres snap to the other boards' (Alt
+     drag: no snapping), with a red line where they align and the gap to the
+     nearest board on each side, in px. Escape while dragging puts them back.
+   - Dropped, every board's place is saved into `design.json` (`PUT
+/api/designs/boards`, one place per board in `designBoards` order), so the
+     rows they sat in stay as drawn; a section's name then sits above its top
+     board. Boards of an options set shown side by side do not move.
+   - Space + drag, the Hand, the middle button or the trackpad pan.
 4. With an element selected, the properties panel on the right shows its
    computed values and edits them: text (the words, size, weight, line height,
    letter spacing, colour, align), size (width, height: px, auto, fill), layout

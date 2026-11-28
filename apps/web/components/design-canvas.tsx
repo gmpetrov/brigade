@@ -202,6 +202,7 @@ function DesignCanvasInner({
   fill = false,
   onOpenBoard,
   boardActions,
+  onPlaceBoards,
   handle,
   className,
 }: {
@@ -245,6 +246,11 @@ function DesignCanvasInner({
   onOpenBoard?: (key: string) => void
   /** A board's actions, beside its title while the pointer is on it. */
   boardActions?: (board: CanvasBoard) => ReactNode
+  /**
+   * Boards moved by hand (dragged by their title, or selected with a marquee and dragged): where
+   * every board of the design now is, by key, to save. Without it boards do not move.
+   */
+  onPlaceBoards?: (places: { key: string; x: number; y: number }[]) => void
   handle?: Ref<CanvasHandle>
   className?: string
 }) {
@@ -302,6 +308,26 @@ function DesignCanvasInner({
   const fitted = useRef(false)
   /** Boards someone else added or changed while the person looked elsewhere: a note says so. */
   const [changes, setChanges] = useState<{ added: string[]; changed: string[]; at: number }>()
+
+  /** Boards selected as boards (their title clicked, or caught in a marquee), by key. */
+  const [boardSel, setBoardSel] = useState<string[]>([])
+  /** A marquee being drawn on the canvas, in the world. */
+  const [marquee, setMarquee] = useState<Rect | null>(null)
+  /** Boards being dragged, by how far; the guides they snapped to and the gaps around them. */
+  const [moving, setMoving] = useState<{
+    keys: string[]
+    dx: number
+    dy: number
+    guides: { x: number[]; y: number[] }
+    gaps: { x: number; y: number; length: number; across: boolean }[]
+  } | null>(null)
+  /** Where boards were moved to, in the world, until the design saved with them comes back. */
+  const [placed, setPlaced] = useState<Record<string, { x: number; y: number }>>({})
+  useEffect(() => {
+    setPlaced({})
+    setBoardSel([])
+  }, [groups])
+  const movable = !!onPlaceBoards && groups.length === 1
 
   // Groups one under the other, each under its name. In a group, boards laid out in rows go in
   // their rows, each row under the one before it (its top follows the heights measured), a section
@@ -361,14 +387,41 @@ function DesignCanvasInner({
           bottom = Math.max(bottom, y0 + b.y + frame)
           right = Math.max(right, b.x + shift + width)
         }
+        // A section's name above its first board (the top one, then the left one), where the
+        // boards were put: the room left above it is what the rows had for the name.
+        for (const name of new Set(group.boards.map((b) => b.section).filter(Boolean))) {
+          const own = boards.filter((b) => b.group === group.key && b.section === name)
+          const first = own.reduce((a, b) => (b.y < a.y || (b.y === a.y && b.x < a.x) ? b : a))
+          const right = Math.max(...own.filter((b) => b.y === first.y).map((b) => b.x + b.width))
+          sections.push({
+            key: `${group.key}#${name}`,
+            title: name!,
+            x: first.x,
+            y: first.y,
+            width: right - first.x,
+          })
+        }
       }
-      for (const t of sections) if (t.key.startsWith(`${group.key}#`)) t.width = right
+      // Moved by hand, not saved yet; or being moved.
+      for (const b of boards) {
+        if (b.group !== group.key) continue
+        const at = placed[b.key]
+        if (at) {
+          b.x = at.x
+          b.y = at.y
+        }
+        if (moving?.keys.includes(b.key)) {
+          b.x += moving.dx
+          b.y += moving.dy
+        }
+      }
+      for (const t of sections) if (t.key.startsWith(`${group.key}#row`)) t.width = right
       // At the top of its boards: drawn just above their titles.
       if (titled) titles.push({ key: group.key, title: group.title!, x: 0, y: y0, width: right })
       top = bottom + GROUP_GAP
     }
     return { boards, titles, sections }
-  }, [groups, heights, widths])
+  }, [groups, heights, widths, placed, moving])
   const layoutRef = useRef(layout)
   layoutRef.current = layout
   // Opened alone: that board only, where it is in the world (the others keep their pictures).
@@ -684,6 +737,204 @@ function DesignCanvasInner({
       window.removeEventListener('keyup', up)
     }
   }, [])
+
+  /** A point on screen, in the world. */
+  const toWorld = (clientX: number, clientY: number) => {
+    const r = box.current!.getBoundingClientRect()
+    const v = viewRef.current
+    return { x: (clientX - r.left - v.x) / v.zoom, y: (clientY - r.top - v.y) / v.zoom }
+  }
+  const meets = (a: Rect, b: Rect) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+  /** Select: a drag on the canvas draws a marquee; the boards it meets are selected. */
+  function startMarquee(e: React.PointerEvent) {
+    const from = toWorld(e.clientX, e.clientY)
+    const start = { x: e.clientX, y: e.clientY }
+    const adding = e.shiftKey ? boardSelRef.current : []
+    let drawn = false
+    const target = e.currentTarget as HTMLElement
+    target.setPointerCapture(e.pointerId)
+    const move = (m: PointerEvent) => {
+      if (!drawn && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 4) return
+      drawn = true
+      const to = toWorld(m.clientX, m.clientY)
+      const rect = {
+        x: Math.min(from.x, to.x),
+        y: Math.min(from.y, to.y),
+        width: Math.abs(to.x - from.x),
+        height: Math.abs(to.y - from.y),
+      }
+      setMarquee(rect)
+      const caught = layoutRef.current.boards
+        .filter((b) => meets(rect, { x: b.x, y: b.y, width: b.width, height: b.frame }))
+        .map((b) => b.key)
+      setBoardSel([...new Set([...adding, ...caught])])
+    }
+    const end = () => {
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', end)
+      target.removeEventListener('pointercancel', end)
+      setMarquee(null)
+      // A click on the canvas: nothing selected.
+      if (!drawn) {
+        setBoardSel([])
+        if (selectionRef.current.length) onSelectRef.current([])
+      }
+    }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', end)
+    target.addEventListener('pointercancel', end)
+  }
+
+  const SNAP = 6
+  /**
+   * A board's title pressed: it is selected (⇧ adds it), and a drag moves the selected boards,
+   * snapping their edges and centres to the other boards', with the gaps to their neighbours.
+   */
+  function startMove(e: React.PointerEvent, key: string) {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    const current = boardSelRef.current
+    const keys = e.shiftKey
+      ? current.includes(key)
+        ? current.filter((k) => k !== key)
+        : [...current, key]
+      : current.includes(key)
+        ? current
+        : [key]
+    setBoardSel(keys)
+    if (selectionRef.current.length) onSelectRef.current([])
+    box.current?.focus({ preventScroll: true })
+    if (!movable || !keys.includes(key)) return
+    const start = { x: e.clientX, y: e.clientY }
+    const all = layoutRef.current.boards
+    const mine = all.filter((b) => keys.includes(b.key))
+    const others = all.filter((b) => !keys.includes(b.key))
+    const box0 = {
+      l: Math.min(...mine.map((b) => b.x)),
+      t: Math.min(...mine.map((b) => b.y)),
+      r: Math.max(...mine.map((b) => b.x + b.width)),
+      b: Math.max(...mine.map((b) => b.y + b.frame)),
+    }
+    let moved = false
+    let last = { dx: 0, dy: 0 }
+    const target = e.currentTarget as HTMLElement
+    target.setPointerCapture(e.pointerId)
+    const snap = (values: number[], targets: number[], limit: number) => {
+      let best: { by: number; at: number } | null = null
+      for (const v of values)
+        for (const t of targets)
+          if (Math.abs(t - v) <= limit && (!best || Math.abs(t - v) < Math.abs(best.by)))
+            best = { by: t - v, at: t }
+      return best
+    }
+    const move = (m: PointerEvent) => {
+      const z = viewRef.current.zoom
+      if (!moved && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 4) return
+      moved = true
+      let dx = (m.clientX - start.x) / z
+      let dy = (m.clientY - start.y) / z
+      const limit = SNAP / z
+      const bx = (d: number) => [box0.l + d, (box0.l + box0.r) / 2 + d, box0.r + d]
+      const by = (d: number) => [box0.t + d, (box0.t + box0.b) / 2 + d, box0.b + d]
+      const sx = snap(
+        bx(dx),
+        others.flatMap((o) => [o.x, o.x + o.width / 2, o.x + o.width]),
+        limit,
+      )
+      const sy = snap(
+        by(dy),
+        others.flatMap((o) => [o.y, o.y + o.frame / 2, o.y + o.frame]),
+        limit,
+      )
+      if (m.altKey === false && sx) dx += sx.by
+      if (m.altKey === false && sy) dy += sy.by
+      // The gaps to the nearest board on each side that faces it.
+      const l = box0.l + dx
+      const r = box0.r + dx
+      const t = box0.t + dy
+      const b = box0.b + dy
+      const gaps: { x: number; y: number; length: number; across: boolean }[] = []
+      const facingY = others.filter((o) => o.y < b && t < o.y + o.frame)
+      const facingX = others.filter((o) => o.x < r && l < o.x + o.width)
+      const midY =
+        (Math.max(t, ...facingY.map((o) => o.y)) +
+          Math.min(b, ...facingY.map((o) => o.y + o.frame))) /
+        2
+      const midX =
+        (Math.max(l, ...facingX.map((o) => o.x)) +
+          Math.min(r, ...facingX.map((o) => o.x + o.width))) /
+        2
+      const left = facingY
+        .filter((o) => o.x + o.width <= l)
+        .sort((p, q) => q.x + q.width - (p.x + p.width))[0]
+      const right = facingY.filter((o) => o.x >= r).sort((p, q) => p.x - q.x)[0]
+      const above = facingX
+        .filter((o) => o.y + o.frame <= t)
+        .sort((p, q) => q.y + q.frame - (p.y + p.frame))[0]
+      const below = facingX.filter((o) => o.y >= b).sort((p, q) => p.y - q.y)[0]
+      if (left)
+        gaps.push({
+          x: left.x + left.width,
+          y: midY,
+          length: l - (left.x + left.width),
+          across: true,
+        })
+      if (right) gaps.push({ x: r, y: midY, length: right.x - r, across: true })
+      if (above)
+        gaps.push({
+          x: midX,
+          y: above.y + above.frame,
+          length: t - (above.y + above.frame),
+          across: false,
+        })
+      if (below) gaps.push({ x: midX, y: b, length: below.y - b, across: false })
+      last = { dx, dy }
+      setMoving({
+        keys,
+        dx,
+        dy,
+        guides: { x: sx && !m.altKey ? [sx.at] : [], y: sy && !m.altKey ? [sy.at] : [] },
+        gaps,
+      })
+    }
+    const done = (keep: boolean) => {
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', up)
+      target.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('keydown', escape)
+      setMoving(null)
+      if (!moved || !keep || (last.dx === 0 && last.dy === 0)) return
+      const next = { ...placedRef.current }
+      for (const b of mine)
+        next[b.key] = { x: Math.round(b.x + last.dx), y: Math.round(b.y + last.dy) }
+      setPlaced(next)
+      onPlaceBoards?.(
+        layoutRef.current.boards.map((b) => ({
+          key: b.key,
+          x: next[b.key]?.x ?? b.x,
+          y: next[b.key]?.y ?? b.y,
+        })),
+      )
+    }
+    const up = () => done(true)
+    const cancel = () => done(false)
+    const escape = (k: KeyboardEvent) => {
+      if (k.key !== 'Escape') return
+      k.preventDefault()
+      k.stopPropagation()
+      done(false)
+    }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', up)
+    target.addEventListener('pointercancel', cancel)
+    window.addEventListener('keydown', escape, true)
+  }
+  const boardSelRef = useRef(boardSel)
+  boardSelRef.current = boardSel
+  const placedRef = useRef(placed)
+  placedRef.current = placed
 
   function startDrag(e: React.PointerEvent) {
     fitted.current = true
@@ -1012,6 +1263,7 @@ function DesignCanvasInner({
 
   function onOverlayDown(e: React.PointerEvent, board: string) {
     press.current = null
+    if (boardSelRef.current.length) setBoardSel([])
     if (e.pointerType === 'touch' || e.button !== 0 || e.shiftKey || e.altKey) return
     if (modeRef.current !== 'select' || !frames.current.has(board)) return
     const point = pagePoint(e)
@@ -1118,6 +1370,12 @@ function DesignCanvasInner({
     // Escape while dragging puts the selection back where it was.
     if (e.key === 'Escape' && cancelDrag()) {
       e.preventDefault()
+      return
+    }
+    // Escape with boards selected: none.
+    if (e.key === 'Escape' && boardSelRef.current.length) {
+      e.preventDefault()
+      setBoardSel([])
       return
     }
     const mod = e.metaKey || e.ctrlKey
@@ -1292,6 +1550,13 @@ function DesignCanvasInner({
         const own =
           e.target === e.currentTarget || (e.target as HTMLElement).dataset.world !== undefined
         const hand = mode === 'hand' && e.button === 0
+        // Select: a drag on the canvas itself draws a marquee, as on a design tool's canvas.
+        if (own && e.button === 0 && mode === 'select' && panning !== 'space' && !focused) {
+          e.preventDefault()
+          box.current?.focus({ preventScroll: true })
+          startMarquee(e)
+          return
+        }
         if (panning === 'space' || hand || e.button === 1 || (own && e.button === 0)) {
           e.preventDefault()
           if (own && e.button === 0 && !hand && panning !== 'space' && selection.length)
@@ -1364,6 +1629,76 @@ function DesignCanvasInner({
               </div>
             )
           })}
+        {!focused &&
+          layout.boards
+            .filter((b) => boardSel.includes(b.key))
+            .map((b) => {
+              const s = screen(b.x, b.y)
+              return (
+                <div
+                  key={`sel-${b.key}`}
+                  className="absolute rounded-[2px] border-2 border-primary"
+                  style={{
+                    left: s.left - 1,
+                    top: s.top - 1,
+                    width: b.width * view.zoom + 2,
+                    height: b.frame * view.zoom + 2,
+                  }}
+                />
+              )
+            })}
+        {marquee && (
+          <div
+            className="absolute border border-primary bg-primary/10"
+            style={{
+              left: screen(marquee.x, marquee.y).left,
+              top: screen(marquee.x, marquee.y).top,
+              width: marquee.width * view.zoom,
+              height: marquee.height * view.zoom,
+            }}
+          />
+        )}
+        {moving?.guides.x.map((x) => (
+          <div
+            key={`gx-${x}`}
+            className="absolute inset-y-0 w-px bg-rose-500"
+            style={{ left: screen(x, 0).left }}
+          />
+        ))}
+        {moving?.guides.y.map((y) => (
+          <div
+            key={`gy-${y}`}
+            className="absolute inset-x-0 h-px bg-rose-500"
+            style={{ top: screen(0, y).top }}
+          />
+        ))}
+        {moving?.gaps
+          .filter((g) => g.length > 0)
+          .map((g, i) => {
+            const s = screen(g.x, g.y)
+            const length = g.length * view.zoom
+            return (
+              <div
+                key={`gap-${i}`}
+                className="absolute"
+                style={
+                  g.across
+                    ? { left: s.left, top: s.top, width: length, height: 0 }
+                    : { left: s.left, top: s.top, width: 0, height: length }
+                }
+              >
+                <div
+                  className={cn(
+                    'absolute bg-rose-500',
+                    g.across ? 'inset-x-0 top-0 h-px' : 'inset-y-0 left-0 w-px',
+                  )}
+                />
+                <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-rose-500 px-1 text-[0.625rem] leading-4 font-medium text-white tabular-nums">
+                  {Math.round(g.length)}
+                </span>
+              </div>
+            )
+          })}
         {(mode === 'select' || mode === 'comment') &&
           !dragging &&
           hover &&
@@ -1397,12 +1732,15 @@ function DesignCanvasInner({
               >
                 <button
                   type="button"
-                  aria-label={`Open ${title} alone`}
+                  aria-label={`${title}: click to select${movable ? ', drag to move' : ''}, double-click to open it alone`}
                   className={cn(
                     'min-w-0 truncate rounded-sm text-left outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
-                    selected && 'text-foreground',
+                    (selected || boardSel.includes(b.key)) && 'text-primary',
+                    movable && mode === 'select' && 'cursor-move',
                   )}
-                  onClick={() => onOpenBoard?.(b.key)}
+                  onPointerDown={(e) => mode !== 'play' && startMove(e, b.key)}
+                  onDoubleClick={() => onOpenBoard?.(b.key)}
+                  onKeyDown={(e) => e.key === 'Enter' && onOpenBoard?.(b.key)}
                 >
                   {shown}
                   {scrolling[b.key] && width >= TITLE_ACTIONS && ' · scrolls'}
