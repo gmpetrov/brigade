@@ -856,6 +856,13 @@ export type Account = {
   exhaustedUntil: string | null
   isDefault: boolean
   lastUsage: { window: string; utilization: number; resetsAt: string | null }[] | null
+  /** When lastUsage was read (ISO). */
+  lastUsageAt?: string | null
+  /**
+   * Its subscription, by the id of one of its logins: a subscription signed in on several
+   * computers is one row per computer, and shows once. Unset from an older API.
+   */
+  subscription?: string
   computer: { id: string; name: string; kind: 'cloud' | 'member_machine' }
   login: AccountLogin | null
   /** Added by the signed-in member. */

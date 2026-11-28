@@ -225,7 +225,13 @@ export async function syncMachineLogins(
     const existing = await prisma.account.findFirst({
       where: { computerId: computer.id, memberId, provider: login.provider, source: 'machine' },
     })
-    const identity = { email: login.email ?? null, plan: login.plan ?? null }
+    // What the CLI said of it. Codex's `login status` names no one: what a turn read since
+    // (account.identity) stays rather than being cleared at each connection.
+    const identity = login.email
+      ? { email: login.email, plan: login.plan ?? null, vendorOrg: login.org ?? null }
+      : login.provider === 'claude_code'
+        ? { email: null, plan: login.plan ?? null, vendorOrg: null }
+        : {}
     if (existing) {
       await prisma.account.update({
         where: { id: existing.id },

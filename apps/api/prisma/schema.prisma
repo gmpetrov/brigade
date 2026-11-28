@@ -1441,6 +1441,9 @@ model Account {
   /// Reported by the harness after sign-in. Never the credential.
   email          String?
   plan           String?
+  /// Which subscription under that email (src/subscriptions.ts): Claude's organization id, the
+  /// ChatGPT account Codex's limits are counted on. Null until its CLI said (a Claude token can't tell).
+  vendorOrg      String?
   status         AccountStatus       @default(unverified)
   /// Out of usage until this time; another account of the member is used meanwhile.
   exhaustedUntil DateTime?

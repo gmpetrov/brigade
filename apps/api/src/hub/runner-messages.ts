@@ -133,6 +133,7 @@ async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
   }
 
   if (message.type === 'events.waiting') return noteEventsWaiting(hub, conn, message.threads)
+  if (message.type === 'account.identity') return noteIdentity(hub, conn, message)
 
   if (message.type === 'command.ack') {
     const { ackCommands } = await import('../runner-commands.js')
@@ -515,6 +516,7 @@ async function finishLogin(
           // A token cannot tell whose it is: the member may have said.
           email: message.email ?? login.email ?? null,
           plan: message.plan ?? null,
+          vendorOrg: message.org ?? null,
         }
       : { status: 'needs_sign_in' },
   })
@@ -802,6 +804,27 @@ async function noteEventsWaiting(
   const still = new Set([...listed.keys()].filter((id) => before.has(id) || mine.has(id)))
   const changed = hub.setEventsWaiting(conn.computerId, mine, still)
   await hub.broadcastEventsWaiting(changed)
+}
+
+/**
+ * Who an account on this computer is signed in as, as its CLI said after a turn: only an account
+ * of this computer, and only what it said (a Claude token says nothing, the member's email stays).
+ */
+async function noteIdentity(
+  hub: WorkspaceHub,
+  conn: RunnerConn,
+  message: Extract<RunnerToApi, { type: 'account.identity' }>,
+) {
+  const data = {
+    ...(message.email ? { email: message.email } : {}),
+    ...(message.plan ? { plan: message.plan } : {}),
+    ...(message.org ? { vendorOrg: message.org } : {}),
+  }
+  if (!Object.keys(data).length) return
+  await prisma.account.updateMany({
+    where: { id: message.accountId, workspaceId: hub.workspaceId, computerId: conn.computerId },
+    data,
+  })
 }
 
 /** A member's machine read its logins again after hello (machine.logins): as hello's. Onboarding

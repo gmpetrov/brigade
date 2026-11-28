@@ -149,3 +149,32 @@ test('a working default stays the default', { skip }, async () => {
     ['claude working'],
   )
 })
+
+test(
+  'who a machine login is stays when its CLI names no one, and changes when it does',
+  { skip },
+  async () => {
+    const { hub } = fakeHub()
+    const sync = (login: { provider: 'codex' | 'claude_code'; email?: string; org?: string }) =>
+      inHub(hub, () => syncMachineLogins(computer, memberId, [{ loggedIn: true, ...login }]))
+    const machine = (provider: 'codex' | 'claude_code') =>
+      prisma.account.findFirstOrThrow({
+        where: { computerId: computer.id, provider, source: 'machine' },
+      })
+    // Codex's `login status` names no one: what a turn read since (account.identity) stays.
+    await sync({ provider: 'codex' })
+    await prisma.account.update({
+      where: { id: (await machine('codex')).id },
+      data: { email: 'ada@example.com', vendorOrg: 'chatgpt:acct-1' },
+    })
+    await sync({ provider: 'codex' })
+    assert.equal((await machine('codex')).email, 'ada@example.com')
+    assert.equal((await machine('codex')).vendorOrg, 'chatgpt:acct-1')
+    // Claude's status names its organization; signed in as someone else, both change.
+    await sync({ provider: 'claude_code', email: 'ada@example.com', org: 'org-1' })
+    assert.equal((await machine('claude_code')).vendorOrg, 'org-1')
+    await sync({ provider: 'claude_code', email: 'bob@example.com', org: 'org-2' })
+    const claude = await machine('claude_code')
+    assert.deepEqual([claude.email, claude.vendorOrg], ['bob@example.com', 'org-2'])
+  },
+)

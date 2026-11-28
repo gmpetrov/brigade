@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { Hint } from '@/components/ui/tooltip'
 import { api, harnessLabel, type Account, type AccountLogin } from '@/lib/api'
+import { currentUsage } from '@/lib/usage-subscriptions'
 
 export const resetLabel = (iso: string | null) =>
   iso
@@ -47,7 +48,7 @@ export function UsageMeters({
 }) {
   return (
     <div className={cn('flex w-full flex-col gap-1.5 sm:w-28', className)}>
-      {usage.map((l) => {
+      {currentUsage(usage).map((l) => {
         const percent = Math.min(100, Math.max(0, Math.round(l.utilization * 100)))
         const [short, long] = windowLabel(l.window)
         const title = `${long} limit: ${percent}% used${l.resetsAt ? `, resets ${resetLabel(l.resetsAt)}` : ''}`

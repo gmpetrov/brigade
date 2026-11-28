@@ -37,6 +37,7 @@ import { watchAbuse } from './abuse.js'
 import { needsTimes, stampLogs } from './log-times.js'
 import { useWindowsTools } from './windows.js'
 import { Accounts, machineLogins } from './accounts.js'
+import { reportIdentity } from './account-identity.js'
 import { missingCli, vendorCli } from './vendor-cli.js'
 import { sendOnceConnected } from './send-once-connected.js'
 import { cleanRemoved, fenceRemoved } from './harness/antigravity.js'
@@ -425,6 +426,8 @@ async function start() {
     folders,
     streamEnded: (teammateId, sessionId, workDir) =>
       usageLogs.turnEnded(teammateId, sessionId, workDir),
+    accountUsed: (account) =>
+      void reportIdentity(account, (message) => connection.sendIfConnected(message)),
     ...(memoryGuard ? { memoryRoom } : {}),
     ...(backups
       ? {

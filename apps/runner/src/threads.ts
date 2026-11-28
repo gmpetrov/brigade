@@ -32,6 +32,7 @@ import {
   sidePrompt,
   STEER_DELAY_MS,
   withSideContext,
+  type AccountRef,
   type SideExchange,
   type SideRoute,
   THREAD_NOTE_SOURCE,
@@ -479,6 +480,8 @@ export class Threads {
       emit: (sessionId: string, event: AgentEvent) => void
       /** A teammate's stream in a thread ended: what it spent is in its harness's log (usage-logs.ts). */
       streamEnded?: (teammateId: string, sessionId: string, workDir: string) => void
+      /** A turn on this account is over: who it is signed in as is told now and then. */
+      accountUsed?: (account: AccountRef) => void
       callConnector: (
         sessionId: string,
         teammateId: string,
@@ -1238,6 +1241,8 @@ export class Threads {
         seat.spec = spec
         thread.memoryStop = undefined
         const outcome = await seat.harness.run(turn, spec, controller.signal)
+        // Who its account is signed in as, now and then, once the turn is over (account-identity.ts).
+        this.options.accountUsed?.(spec.account)
         const memoryStop = thread.memoryStop
         thread.memoryStop = undefined
         // Its background work stopped with its process: the next try hears what it was.
