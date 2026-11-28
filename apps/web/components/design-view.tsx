@@ -73,6 +73,7 @@ import {
   type ReactNode,
 } from 'react'
 import { TeammateAvatar, useDashboard } from '@/components/dashboard'
+import { MinimizeButton } from '@/components/document-panel'
 import {
   DesignCanvas,
   type CanvasBoard,
@@ -89,6 +90,7 @@ import { DesignProperties, hex } from '@/components/design-properties'
 import { NewThread, useLastTeammate, useThreadDraft } from '@/components/new-thread'
 import { SidePanel } from '@/components/side-panel'
 import { ShareButton, useShare } from '@/components/share-button'
+import { FileHeader, FileKindTile, HeaderDivider } from '@/components/file-frame'
 import { Button } from '@/components/ui/button'
 import { Hint } from '@/components/ui/tooltip'
 import {
@@ -1519,20 +1521,19 @@ function DesignFrame({
         if (step(e.key === 'ArrowRight' ? 1 : -1)) e.preventDefault()
       }}
     >
-      <div className="flex flex-nowrap items-center gap-1 border-b px-2 py-1.5">
+      <FileHeader>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="min-w-0 shrink justify-start gap-1.5 px-1.5"
+              className="h-9 min-w-0 shrink justify-start gap-2 rounded-lg px-1.5"
               tooltip={
                 picker ? 'Switch options, export, hand off' : 'About this design, export, hand off'
               }
             >
-              <Palette aria-hidden className="shrink-0 text-muted-foreground" />
-              <span className="truncate font-semibold">{title}</span>
+              <FileKindTile kind="design" icon={Palette} />
+              <span className="truncate text-[0.9375rem] font-semibold">{title}</span>
               <ChevronDown aria-hidden className="shrink-0 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
@@ -1627,8 +1628,9 @@ function DesignFrame({
         </DropdownMenu>
         <span className="flex-1" />
         {view && <ShareButton key={view.entryId} name={title} link={shareLink} label={!compact} />}
+        <HeaderDivider />
         {controls}
-      </div>
+      </FileHeader>
 
       {(busy || notice) && (
         <p
@@ -2886,6 +2888,7 @@ export function DesignPanel({
             : {})}
           controls={
             <>
+              <MinimizeButton onMinimize={() => setMinimized(true)} />
               <Button
                 type="button"
                 variant="ghost"
