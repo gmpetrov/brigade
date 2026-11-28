@@ -8,7 +8,7 @@ import { prisma, scoped, type Prisma } from '../db.js'
 import type { Session } from '../generated/prisma/client.js'
 import type { AccountStatus, SessionStatus } from '../generated/prisma/enums.js'
 import { autoMergeTurnEnded, resolveTurnEnded } from '../pull-requests.js'
-import { subscriptionLogins } from '../subscriptions.js'
+import { subscriptionLogins, takeSubscriptionLimit } from '../subscriptions.js'
 import type { QueuedMessage } from '../recovery.js'
 import { currentHub } from './context.js'
 
@@ -263,7 +263,14 @@ export async function syncMachineLogins(
         },
       })
     }
-    if (login.loggedIn) await preferWorkingDefault(computer, memberId, login.provider)
+    if (login.loggedIn) {
+      const row = await prisma.account.findFirst({
+        where: { computerId: computer.id, memberId, provider: login.provider, source: 'machine' },
+        select: { id: true },
+      })
+      if (row) await takeSubscriptionLimit(computer.workspaceId, row.id)
+      await preferWorkingDefault(computer, memberId, login.provider)
+    }
   }
 }
 

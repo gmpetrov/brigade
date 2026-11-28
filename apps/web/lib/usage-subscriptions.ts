@@ -17,7 +17,7 @@ export type Subscription = {
   computers: Account['computer'][]
   /** Its latest usage, from whichever login read it last. */
   usage: Account['lastUsage']
-  /** Out of usage until then (ISO), as any of its logins says. */
+  /** Out of usage until then (ISO), once all its logins are: the soonest of their resets. */
   exhaustedUntil: string | null
   mine: boolean
   /** Who added it, for another member's. */
@@ -56,9 +56,10 @@ export function subscriptions(accounts: Account[], now = Date.now()): Subscripti
     const read = logins
       .filter((a) => a.lastUsage?.length)
       .sort((a, b) => time(b.lastUsageAt) - time(a.lastUsageAt))[0]
-    const out = logins
-      .filter((a) => outAt(a, now))
-      .sort((a, b) => time(b.exhaustedUntil) - time(a.exhaustedUntil))[0]
+    // Out once every login is: a reply on one proves it works there (src/subscriptions.ts).
+    const out = logins.every((a) => outAt(a, now))
+      ? [...logins].sort((a, b) => time(a.exhaustedUntil) - time(b.exhaustedUntil))[0]
+      : undefined
     if (!read && !out) return []
     const first = logins[0]!
     if (!first.mine && !out && now - time(read?.lastUsageAt) > OTHERS_STALE_MS) return []

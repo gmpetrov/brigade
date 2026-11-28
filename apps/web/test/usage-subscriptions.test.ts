@@ -53,13 +53,22 @@ test("one subscription's logins show once, with every computer and the latest us
   assert.equal(shown[0]!.isDefault, true)
 })
 
-test('out of usage when one of its logins is', () => {
+test('out of usage once every login is: a reply on one proves it works there', () => {
   const until = new Date(now + 60 * 60_000).toISOString()
-  const [s] = subscriptions(
+  const later = new Date(now + 2 * 60 * 60_000).toISOString()
+  const [working] = subscriptions(
     [account('a1'), account('a2', { subscription: 'a1', exhaustedUntil: until })],
     now,
   )
-  assert.equal(s!.exhaustedUntil, until)
+  assert.equal(working!.exhaustedUntil, null)
+  const [out] = subscriptions(
+    [
+      account('a1', { exhaustedUntil: later }),
+      account('a2', { subscription: 'a1', exhaustedUntil: until }),
+    ],
+    now,
+  )
+  assert.equal(out!.exhaustedUntil, until)
 })
 
 test("nothing to show, or another member's quiet for a week, is left out", () => {

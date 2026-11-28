@@ -61,13 +61,18 @@ Usage row shows how much of each window is gone (from `Account.lastUsage`).
 An `Account` is a login on one computer, so a plan signed in on several is
 several rows with one usage (`apps/api/src/subscriptions.ts`): the same member's,
 provider's and email's, unless their CLIs named two organizations (`vendorOrg`:
-Claude's `orgId`, the ChatGPT account Codex's `account/read` names). The runner
-reads who each account is after a turn on it, every 6 hours at most
-(`account.identity`, `apps/runner/src/account-identity.ts`); a Claude token on a
-cloud computer can't tell, so its member's email stands. A usage reading, a
-reply that worked and a usage limit met apply to all its logins, so a thread is
-not sent to a computer whose login of it is out too; the menu shows it once
-(`subscription` in `GET /accounts`), and a window past its reset shows 0%.
+Claude's `orgId`, the ChatGPT account Codex's `account/read` names). A row whose
+organization is unknown (a Claude token on a cloud computer can't tell) joins
+only when its email's rows name a single one. The runner reads who each account
+is after its turns (`account.identity`, `apps/runner/src/account-identity.ts`):
+the machine's own login, which can be signed in as someone else at any time,
+every minute at most; a login Brigade signed in, every 6 hours. Only a usage
+limit is shared: one login meeting it marks its subscription's others out
+(`takeSubscriptionLimit` too when a login joins late), so no thread is sent into
+it. A reading and a reply that worked stay their own login's, so one delivered
+late can't undo another's. The menu shows each subscription once (`subscription`
+in `GET /accounts`) with its freshest reading, out of usage once all its logins
+are, and a window past its reset at 0%.
 
 The tables give each row's tokens, its share, its turns (a routine's: its runs)
 and its tokens per run, the figure to compare to spot a thread or routine that

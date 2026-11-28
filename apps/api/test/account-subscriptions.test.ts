@@ -67,15 +67,25 @@ test("one member's logins under one email are one subscription, named by the old
   assert.equal(ids.get('a2'), 'a1')
 })
 
-test('two organizations under one email stay apart; an unknown one joins the oldest known', () => {
-  const ids = subscriptionIds([
+test('two organizations under one email stay apart; an unknown one joins only a single one', () => {
+  // Personal and team under one email: a token that can't tell which stands alone.
+  const both = subscriptionIds([
     row('a1'),
     row('a2', { vendorOrg: 'team' }),
     row('a3', { vendorOrg: 'personal' }),
   ])
-  assert.equal(ids.get('a2'), 'a2')
-  assert.equal(ids.get('a3'), 'a3')
-  assert.equal(ids.get('a1'), 'a2')
+  assert.deepEqual(
+    ['a1', 'a2', 'a3'].map((id) => both.get(id)),
+    ['a1', 'a2', 'a3'],
+  )
+  // One organization known: it is that one, oldest or not. None known: the unknown ones are one.
+  const one = subscriptionIds([row('a1'), row('a2', { vendorOrg: 'personal' }), row('a4')])
+  assert.deepEqual(
+    ['a1', 'a2', 'a4'].map((id) => one.get(id)),
+    ['a2', 'a2', 'a2'],
+  )
+  const none = subscriptionIds([row('a1'), row('a4')])
+  assert.equal(none.get('a4'), 'a1')
 })
 
 test("another member's, another provider's and an unknown email stay their own", () => {
@@ -93,6 +103,7 @@ const { prisma } = await import('../src/db.js')
 const { inHub } = await import('../src/hub/context.js')
 const { noteEvents } = await import('../src/hub/thread-events.js')
 const { noteOneAccount } = await import('../src/account-health.js')
+const { takeSubscriptionLimit } = await import('../src/subscriptions.js')
 
 const run = randomUUID().slice(0, 8)
 const org = `org-sub-${run}`
@@ -101,7 +112,8 @@ const memberId = `m-sub-${run}`
 const otherMemberId = `m2-sub-${run}`
 let workspaceId: string
 let session: Awaited<ReturnType<typeof prisma.session.create>>
-const ids: Record<'cloud' | 'mac' | 'team' | 'others' | 'codex', string> = {} as never
+const ids: Record<'cloud' | 'mac' | 'others' | 'codex', string> = {} as never
+let macComputerId: string
 
 before(async () => {
   if (skip) return
@@ -121,6 +133,7 @@ before(async () => {
   const mac = await prisma.computer.create({
     data: { organizationId: org, workspaceId, kind: 'member_machine', memberId, name: 'Mac' },
   })
+  macComputerId = mac.id
   const account = (data: {
     memberId: string
     computerId: string
@@ -154,14 +167,6 @@ before(async () => {
     email: 'Ada@Example.com',
     vendorOrg: 'personal-org',
     label: 'Claude on the Mac',
-  })
-  // A team seat under the same email, newer: another subscription.
-  ids.team = await account({
-    memberId,
-    computerId: mac.id,
-    email: 'ada@example.com',
-    vendorOrg: 'team-org',
-    label: 'Claude team seat',
   })
   // Another member typed the same email on the cloud computer: never theirs to change.
   ids.others = await account({
@@ -225,7 +230,7 @@ test(
           at,
           type: 'account.switched',
           fromAccountId: ids.cloud,
-          toAccountId: ids.team,
+          toAccountId: null,
           reason: 'usage_limit',
           resetsAt,
         },
@@ -244,26 +249,117 @@ test(
     const after = await read()
     assert.equal(after.cloud.exhaustedUntil?.toISOString(), resetsAt)
     assert.equal(after.mac.exhaustedUntil?.toISOString(), resetsAt)
-    assert.equal(after.team.exhaustedUntil, null)
     assert.equal(after.others.exhaustedUntil, null)
     assert.equal(after.codex.exhaustedUntil, null)
   },
 )
 
-test("a login's usage and a reply that worked are its subscription's", { skip }, async () => {
+test("a reading or a reply that worked stays its own login's", { skip }, async () => {
   const limits = [{ window: 'seven_day', utilization: 0.42, resetsAt: null }]
-  await prisma.account.update({ where: { id: ids.mac }, data: { status: 'needs_sign_in' } })
+  const before = (await read()).mac.exhaustedUntil
+  assert.ok(before, 'the Mac is out from the test before')
+  // A reply on the cloud computer, maybe delivered late: the Mac's limit stays.
   await noteOneAccount(session, ids.cloud, [
     { seq: 2, event: { at, type: 'usage.updated', limits } },
     { seq: 3, event: { at, type: 'message.done', id: 'm1', text: 'Done.' } as never },
   ])
   const after = await read()
-  for (const name of ['cloud', 'mac'] as const) {
-    assert.deepEqual(after[name].lastUsage, limits, name)
-    assert.equal(after[name].exhaustedUntil, null, name)
+  assert.deepEqual(after.cloud.lastUsage, limits)
+  assert.equal(after.cloud.exhaustedUntil, null)
+  assert.equal(after.mac.lastUsage, null)
+  assert.equal(after.mac.exhaustedUntil?.toISOString(), before.toISOString())
+})
+
+test(
+  'a login that joins its subscription late is out while another of it is',
+  { skip },
+  async () => {
+    const until = new Date(Date.now() + 2 * 60 * 60_000)
+    await prisma.account.update({ where: { id: ids.cloud }, data: { exhaustedUntil: until } })
+    // Signed in on the Mac before its identity was read (Codex's, after a turn).
+    const late = await prisma.account.create({
+      data: {
+        organizationId: org,
+        workspaceId,
+        memberId,
+        computerId: macComputerId,
+        provider: 'claude_code',
+        source: 'brigade',
+        status: 'ready',
+        label: 'Read late',
+        email: null,
+      },
+    })
+    await takeSubscriptionLimit(workspaceId, late.id)
+    assert.equal(
+      (await prisma.account.findUniqueOrThrow({ where: { id: late.id } })).exhaustedUntil,
+      null,
+    )
+    await prisma.account.update({
+      where: { id: late.id },
+      data: { email: 'ada@example.com', vendorOrg: 'personal-org' },
+    })
+    await takeSubscriptionLimit(workspaceId, late.id)
+    const joined = await prisma.account.findUniqueOrThrow({ where: { id: late.id } })
+    assert.ok(joined.exhaustedUntil && joined.exhaustedUntil >= until)
+    // A later limit of its own is never shortened.
+    const later = new Date(Date.now() + 9 * 60 * 60_000)
+    await prisma.account.update({ where: { id: late.id }, data: { exhaustedUntil: later } })
+    await takeSubscriptionLimit(workspaceId, late.id)
+    assert.equal(
+      (
+        await prisma.account.findUniqueOrThrow({ where: { id: late.id } })
+      ).exhaustedUntil?.toISOString(),
+      later.toISOString(),
+    )
+    await prisma.account.delete({ where: { id: late.id } })
+  },
+)
+
+test("a token can't tell personal from team: its limit stays its own", { skip }, async () => {
+  await prisma.account.updateMany({
+    where: { id: { in: [ids.cloud, ids.mac] } },
+    data: { exhaustedUntil: null },
+  })
+  await prisma.account.create({
+    data: {
+      organizationId: org,
+      workspaceId,
+      memberId,
+      computerId: macComputerId,
+      provider: 'claude_code',
+      source: 'brigade',
+      status: 'ready',
+      label: 'Team seat',
+      email: 'ada@example.com',
+      vendorOrg: 'team-org',
+    },
+  })
+  const kept = new Map<string, unknown>()
+  const hub = {
+    workspaceId,
+    local: <T>(key: string, make: () => T): T => {
+      if (!kept.has(key)) kept.set(key, make())
+      return kept.get(key) as T
+    },
   }
-  // Signed in or not is each login's own.
-  assert.equal(after.mac.status, 'needs_sign_in')
-  for (const name of ['team', 'others', 'codex'] as const)
-    assert.equal(after[name].lastUsage, null, name)
+  const resetsAt = new Date(Date.now() + 60 * 60_000).toISOString()
+  await inHub(hub as never, () =>
+    noteEvents(session, [
+      {
+        seq: 4,
+        event: {
+          at,
+          type: 'account.switched',
+          fromAccountId: ids.cloud,
+          toAccountId: null,
+          reason: 'usage_limit',
+          resetsAt,
+        },
+      },
+    ]),
+  )
+  const after = await read()
+  assert.equal(after.cloud.exhaustedUntil?.toISOString(), resetsAt)
+  assert.equal(after.mac.exhaustedUntil, null)
 })
