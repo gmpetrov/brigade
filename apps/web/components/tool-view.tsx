@@ -22,7 +22,6 @@ import {
   KeyRound,
   Library,
   Maximize2,
-  MessageSquare,
   Minimize2,
   Laptop,
   SquareArrowOutUpRight,
@@ -35,13 +34,20 @@ import {
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { useDashboard } from '@/components/dashboard'
+import { TeammateAvatar, useDashboard } from '@/components/dashboard'
 import { useDocumentDiscussion } from '@/components/document-discussion'
 import {
   libraryDocument,
   MinimizeButton,
   useOptionalDocumentPanel,
 } from '@/components/document-panel'
+import {
+  AskButton,
+  FileHeader,
+  FileKindTile,
+  FloatingBar,
+  HeaderDivider,
+} from '@/components/file-frame'
 import { ProviderTile, providerKind } from '@/components/provider-logo'
 import { SidePanel } from '@/components/side-panel'
 import { Button } from '@/components/ui/button'
@@ -330,18 +336,17 @@ export function ToolPanel({
       )}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-nowrap items-center gap-1 border-b px-2 py-1.5">
+        <FileHeader>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="min-w-0 shrink justify-start gap-1.5 px-1.5"
+                className="h-9 min-w-0 shrink justify-start gap-2 rounded-lg px-1.5"
                 tooltip="About this app"
               >
-                <AppWindow aria-hidden className="shrink-0 text-muted-foreground" />
-                <span className="truncate font-semibold">{title}</span>
+                <FileKindTile kind="app" icon={AppWindow} />
+                <span className="truncate text-[0.9375rem] font-semibold">{title}</span>
                 <ChevronDown aria-hidden className="shrink-0 text-muted-foreground" />
               </Button>
             </DropdownMenuTrigger>
@@ -380,10 +385,6 @@ export function ToolPanel({
                   </a>
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onSelect={again}>
-                <RotateCw aria-hidden />
-                Reload
-              </DropdownMenuItem>
               {/* Brigade.app: the app in a window of its own, from its own icon. */}
               {installed && view && workspace && (
                 <>
@@ -427,43 +428,8 @@ export function ToolPanel({
             </DropdownMenuContent>
           </DropdownMenu>
           <span className="flex-1" />
-          {view && select.available && (picker || opensThread) && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-pressed={select.on}
-              aria-label={select.on ? 'Stop selecting' : 'Select an element'}
-              tooltip={
-                select.on
-                  ? 'Stop selecting (Esc)'
-                  : picker
-                    ? 'Select elements in the app and say what should change on each, then send them together'
-                    : `Select elements in the app: opens its thread with ${discussion?.teammate?.name ?? 'its teammate'} first`
-              }
-              className={cn(select.on && 'bg-primary/12 text-primary hover:text-primary')}
-              onClick={() => {
-                if (picker) select.set(!select.on)
-                else if (opensThread) void ask()
-              }}
-            >
-              <SquareMousePointer aria-hidden />
-            </Button>
-          )}
-          {discussion?.teammate && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              tooltip={`Talk about this app with ${discussion.teammate.name}`}
-              aria-label={`Ask ${discussion.teammate.name}`}
-              onClick={() => void ask()}
-            >
-              <MessageSquare aria-hidden />
-              <span className="max-sm:hidden">Ask {discussion.teammate.name}</span>
-            </Button>
-          )}
           {view && <AccountsButton view={view} onClick={() => setAccountsOpen(true)} />}
+          <HeaderDivider />
           {onMinimize && !expanded && <MinimizeButton onMinimize={onMinimize} />}
           <Button
             type="button"
@@ -485,7 +451,7 @@ export function ToolPanel({
           >
             <X aria-hidden />
           </Button>
-        </div>
+        </FileHeader>
         {select.on && (
           <p className="flex items-center gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
             <SquareMousePointer aria-hidden className="size-4 shrink-0" />
@@ -507,6 +473,63 @@ export function ToolPanel({
               className="block size-full border-0"
             />
           ) : null}
+          {view && (
+            <FloatingBar
+              ask={
+                discussion?.teammate && (
+                  <AskButton
+                    label={`Ask ${discussion.teammate.name}`}
+                    icon={
+                      <TeammateAvatar
+                        teammate={discussion.teammate}
+                        className="size-4 text-[0.5rem]"
+                      />
+                    }
+                    tooltip={`Talk about this app with ${discussion.teammate.name}`}
+                    onClick={() => void ask()}
+                  />
+                )
+              }
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="rounded-full"
+                tooltip="Reload"
+                aria-label="Reload"
+                onClick={again}
+              >
+                <RotateCw aria-hidden />
+              </Button>
+              {select.available && (picker || opensThread) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-pressed={select.on}
+                  aria-label={select.on ? 'Stop selecting' : 'Select an element'}
+                  tooltip={
+                    select.on
+                      ? 'Stop selecting (Esc)'
+                      : picker
+                        ? 'Select elements in the app and say what should change on each, then send them together'
+                        : `Select elements in the app: opens its thread with ${discussion?.teammate?.name ?? 'its teammate'} first`
+                  }
+                  className={cn(
+                    'rounded-full',
+                    select.on && 'bg-primary/12 text-primary hover:text-primary',
+                  )}
+                  onClick={() => {
+                    if (picker) select.set(!select.on)
+                    else if (opensThread) void ask()
+                  }}
+                >
+                  <SquareMousePointer aria-hidden />
+                </Button>
+              )}
+            </FloatingBar>
+          )}
         </div>
       </div>
       {/* Dialogs open over the whole page, outside the panel: none while it is hidden. What the
