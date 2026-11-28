@@ -23,8 +23,9 @@ export type DocumentEditorProps = {
 }
 
 export type DocumentHandle = {
-  undo: () => void
-  redo: () => void
+  /** Unset while it is read only. */
+  undo?: () => void
+  redo?: () => void
   /** Its checklist's ticked lines and all of them, when it has any. */
   progress: { done: number; total: number } | null
   /** A document saved with Save (no collab server): whether it has changes, and Save. */

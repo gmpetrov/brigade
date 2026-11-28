@@ -60,7 +60,15 @@ export function PdfView({
   const [status, setStatus] = useState<{ error?: string; count?: number }>({})
   const reportPage = useRef(onPage)
   reportPage.current = onPage
+  // The page in view: drawn again at another zoom, it opens there, not back on page 1.
+  const inView = useRef(1)
+  // Another file starts at its first page (before the drawing below reads where it was).
+  const drawn = useRef(url)
   useEffect(() => {
+    if (drawn.current !== url) inView.current = 1
+    drawn.current = url
+    const back = inView.current
+    let restored = back <= 1
     let cancelled = false
     let destroy: (() => Promise<void>) | undefined
     let observer: IntersectionObserver | undefined
@@ -85,17 +93,20 @@ export function PdfView({
       setStatus({ count: doc.numPages })
       const root = pages.current
       if (!root) return
-      reportPage.current?.(1, doc.numPages)
+      if (restored) reportPage.current?.(1, doc.numPages)
       // The page most in view, as it scrolls.
       const seen = new Map<number, number>()
       observer = new IntersectionObserver(
         (entries) => {
           for (const e of entries)
             seen.set(Number((e.target as HTMLElement).dataset.page), e.intersectionRatio)
+          // Until the page it was on is drawn again, the first pages are not where it is.
+          if (!restored) return
           let best = 1
           let most = -1
           for (const [n, ratio] of seen)
             if (ratio > most || (ratio === most && n < best)) [best, most] = [n, ratio]
+          inView.current = best
           reportPage.current?.(best, doc.numPages)
         },
         { threshold: [0, 0.25, 0.5, 0.75, 1] },
@@ -115,6 +126,11 @@ export function PdfView({
         canvas.dataset.page = String(n)
         root.append(canvas)
         observer.observe(canvas)
+        if (n === back && !restored) {
+          canvas.scrollIntoView({ block: 'start' })
+          restored = true
+          reportPage.current?.(n, doc.numPages)
+        }
         await page.render({ canvas, viewport }).promise
       }
     })().catch((e: Error) => !cancelled && setStatus({ error: e.message }))

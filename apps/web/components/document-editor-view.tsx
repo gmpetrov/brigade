@@ -107,7 +107,7 @@ function LiveEditor({
     [provider],
   )
   self.current = editor
-  useEditorHandle(editor, onHandle)
+  useEditorHandle(editor, onHandle, held)
 
   useEffect(() => {
     const onStatus = ({ status }: { status: string }) =>
@@ -340,7 +340,12 @@ function SavedDocument({
     void (async () => {
       const blocks = await markdownToBlocks(editor, stored)
       if (!live) return
-      editor.replaceBlocks(editor.document, blocks as never)
+      // Out of the undo history: Undo goes back to the person's own edits, never to before the
+      // document was loaded (an empty page that Save would then write).
+      editor.transact((tr) => {
+        tr.setMeta('addToHistory', false)
+        editor.replaceBlocks(editor.document, blocks as never)
+      })
       // What the editor writes back for the text as stored: unchanged until this differs.
       const text = await blocksToMarkdown(editor, editor.document)
       if (!live) return
@@ -374,6 +379,7 @@ function SavedDocument({
   useEditorHandle(
     editor,
     onHandle,
+    !!session.readOnly,
     !session.readOnly && !DEMO ? { dirty, busy, save: () => void save() } : undefined,
   )
 
@@ -480,6 +486,7 @@ function progressOf(blocks: Blocks) {
 function useEditorHandle(
   editor: DocumentBlockEditor,
   onHandle: DocumentEditorProps['onHandle'],
+  readOnly: boolean,
   saving?: DocumentHandle['saving'],
 ) {
   const [progress, setProgress] = useState(() => progressOf(editor.document))
@@ -497,13 +504,13 @@ function useEditorHandle(
   useEffect(() => {
     if (!onHandle) return
     onHandle({
-      undo: () => editor.undo(),
-      redo: () => editor.redo(),
+      // Read only, nothing to undo: the bar shows no Undo or Redo.
+      ...(readOnly ? {} : { undo: () => editor.undo(), redo: () => editor.redo() }),
       progress,
       ...(dirty !== undefined && busy !== undefined
         ? { saving: { dirty, busy, save: () => save.current?.() } }
         : {}),
     })
-  }, [editor, onHandle, progress, dirty, busy])
+  }, [editor, onHandle, readOnly, progress, dirty, busy])
   useEffect(() => (onHandle ? () => onHandle(null) : undefined), [onHandle])
 }

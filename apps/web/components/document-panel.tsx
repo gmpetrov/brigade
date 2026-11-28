@@ -31,6 +31,8 @@ import {
   Scan,
   Trash2,
   Undo2,
+  Volume2,
+  VolumeX,
   X,
   ZoomIn,
   ZoomOut,
@@ -461,7 +463,10 @@ export function DocumentPanel() {
   const [history, setHistory] = useState(false)
   // The editor again after a restore, with what was restored.
   const [opened, setOpened] = useState(0)
+  // The tab in front now, for what finishes later (a copy made, a rename saved).
+  const frontKey = useRef('')
   const key = JSON.stringify(current?.target ?? null)
+  frontKey.current = key
   // Each tab opens on the file, unless it was opened on its History.
   useEffect(() => setHistory(historyFor === key), [key, historyFor])
   const libraryId = current?.target.kind === 'library' ? current.target.id : null
@@ -510,7 +515,7 @@ export function DocumentPanel() {
   const onPdfPage = useCallback((page: number, count: number) => setPdfPage({ page, count }), [])
   // A video, played from the bar: where it is.
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null)
-  const [playing, setPlaying] = useState({ on: false, time: 0, duration: 0 })
+  const [playing, setPlaying] = useState({ on: false, time: 0, duration: 0, muted: false })
   useEffect(() => {
     if (!videoEl) return
     const update = () =>
@@ -518,8 +523,16 @@ export function DocumentPanel() {
         on: !videoEl.paused,
         time: videoEl.currentTime,
         duration: Number.isFinite(videoEl.duration) ? videoEl.duration : 0,
+        muted: videoEl.muted,
       })
-    const events = ['play', 'pause', 'timeupdate', 'loadedmetadata', 'ended'] as const
+    const events = [
+      'play',
+      'pause',
+      'timeupdate',
+      'loadedmetadata',
+      'ended',
+      'volumechange',
+    ] as const
     for (const e of events) videoEl.addEventListener(e, update)
     update()
     return () => {
@@ -557,7 +570,11 @@ export function DocumentPanel() {
         [folderOf, `${stem} copy${n === 1 ? '' : ` ${n}`}${ext}`].filter(Boolean).join('/')
       const blob = await response.blob()
       const copy = new globalThis.File([blob], `${stem} copy${ext}`, { type: blob.type })
-      open(libraryDocument(await uploadNewToLibrary(copy, copyAt, new Set())))
+      const made = await uploadNewToLibrary(copy, copyAt, new Set())
+      // The copy opens in its own tab only while this file is still in front with nothing
+      // unsaved: a text file's draft, or a document's edits not saved yet, would be lost.
+      if (frontKey.current === key && view !== 'text' && !editing?.saving?.dirty)
+        open(libraryDocument(made))
     } catch (e) {
       alert((e as Error).message)
     }
@@ -671,6 +688,21 @@ export function DocumentPanel() {
       <BarNote>
         {clock(playing.time)} / {clock(playing.duration)}
       </BarNote>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="rounded-full"
+        tooltip={playing.muted ? 'Unmute' : 'Mute'}
+        aria-label={playing.muted ? 'Unmute' : 'Mute'}
+        aria-pressed={playing.muted}
+        disabled={!videoEl}
+        onClick={() => {
+          if (videoEl) videoEl.muted = !videoEl.muted
+        }}
+      >
+        {playing.muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+      </Button>
     </>
   ) : isImage ? (
     <>
@@ -917,28 +949,32 @@ export function DocumentPanel() {
             >
               {inEditorNow && editing && (
                 <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="rounded-full"
-                    tooltip={`Undo (${mac ? '⌘' : 'Ctrl+'}Z)`}
-                    aria-label="Undo"
-                    onClick={editing.undo}
-                  >
-                    <Undo2 aria-hidden />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="rounded-full"
-                    tooltip={`Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`}
-                    aria-label="Redo"
-                    onClick={editing.redo}
-                  >
-                    <Redo2 aria-hidden />
-                  </Button>
+                  {editing.undo && editing.redo && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="rounded-full"
+                        tooltip={`Undo (${mac ? '⌘' : 'Ctrl+'}Z)`}
+                        aria-label="Undo"
+                        onClick={editing.undo}
+                      >
+                        <Undo2 aria-hidden />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="rounded-full"
+                        tooltip={`Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`}
+                        aria-label="Redo"
+                        onClick={editing.redo}
+                      >
+                        <Redo2 aria-hidden />
+                      </Button>
+                    </>
+                  )}
                   {editing.progress && (
                     <BarNote>
                       {editing.progress.done} of {editing.progress.total} done
@@ -958,7 +994,8 @@ export function DocumentPanel() {
             onClose={() => setRenaming(null)}
             onDone={(moved) => {
               setRenaming(null)
-              replace(libraryDocument(moved))
+              // Its tab takes the new name, unless another file came in front meanwhile.
+              if (frontKey.current === key) replace(libraryDocument(moved))
               looked.reload()
             }}
           />

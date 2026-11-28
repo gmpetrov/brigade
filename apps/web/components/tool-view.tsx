@@ -459,7 +459,9 @@ export function ToolPanel({
             stop.
           </p>
         )}
-        <div className="relative min-h-0 flex-1 bg-background">
+        {/* Room under the app for the bar: over it, the bar would take the clicks meant for the
+            app's own controls at its bottom. */}
+        <div className="relative min-h-0 flex-1 bg-background pb-14">
           {error ? (
             <p className="p-4 text-sm text-muted-foreground">{error}</p>
           ) : view ? (
@@ -473,7 +475,7 @@ export function ToolPanel({
               className="block size-full border-0"
             />
           ) : null}
-          {view && (
+          {(view || error) && (
             <FloatingBar
               ask={
                 discussion?.teammate && (
@@ -502,7 +504,7 @@ export function ToolPanel({
               >
                 <RotateCw aria-hidden />
               </Button>
-              {select.available && (picker || opensThread) && (
+              {view && select.available && (picker || opensThread) && (
                 <Button
                   type="button"
                   variant="ghost"
