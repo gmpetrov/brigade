@@ -174,6 +174,23 @@ export const library = new Hono<AppEnv>()
     } satisfies LibraryTree)
   })
 
+  /** This member's pinned files, in the order they pinned them: the sidebar lists them. */
+  .get('/pinned', async (c) => {
+    const { db, scope } = c.var
+    const pins = await db.documentPin.findMany({
+      where: { memberId: scope.memberId, document: { kind: 'library', deletedAt: null } },
+      orderBy: { pinnedAt: 'asc' },
+      select: { documentId: true },
+    })
+    const rows = await db.document.findMany({
+      where: { id: { in: pins.map((p) => p.documentId) }, kind: 'library', deletedAt: null },
+      select: LIBRARY_FILE_COLUMNS,
+    })
+    const files = await libraryFiles(db, rows)
+    const order = new Map(pins.map((p, i) => [p.documentId, i]))
+    return c.json(files.sort((a, b) => order.get(a.id)! - order.get(b.id)!))
+  })
+
   /** The folders people made or set access on. */
   .get('/folders', async (c) => c.json(await explicitFolders(c.var.db)))
 

@@ -1,33 +1,62 @@
 'use client'
-import { FilePlus, FolderPlus, FolderUp, Search, Upload } from 'lucide-react'
+import {
+  ArrowLeft,
+  FileText,
+  Folder,
+  FolderUp,
+  LayoutGrid,
+  List,
+  ListChecks,
+  ListFilter,
+  MessageSquare,
+  Palette,
+  AppWindow,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react'
 import { toolFolderOf, type LibraryFile } from '@brigade/contracts'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { timeAgo } from '@/components/dashboard'
-import { DesignGallery } from '@/components/design-gallery'
-import { ToolGallery } from '@/components/tool-gallery'
 import { DesignSystemsBar } from '@/components/design-systems'
 import { MemoryCard } from '@/components/memory-card'
-import { useDocumentPanel } from '@/components/document-panel'
+import { libraryDocument, useDocumentPanel } from '@/components/document-panel'
 import {
+  ALL,
+  filterOn,
   join,
   LibraryBrowser,
-  LibraryViewSwitch,
   useLibrarySort,
+  type LibraryFilter,
+  type LibraryLayout,
 } from '@/components/library-browser'
+import { LibraryCard } from '@/components/library-cards'
+import { AskDialog, CreateTiles, MAKE_KINDS } from '@/components/library-create'
 import { LibraryTrash } from '@/components/library-trash'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Hint } from '@/components/ui/tooltip'
 import {
   api,
   isAdmin,
@@ -39,6 +68,7 @@ import {
   type SearchHit,
   type Teammate,
 } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 /** The workspace's shared files and memory, and one search over both. */
 export default function LibraryPage() {
@@ -49,7 +79,41 @@ export default function LibraryPage() {
   )
 }
 
-type Tab = 'files' | 'designs' | 'apps' | 'memory' | 'trash'
+/** The files; the memory and the design systems, which open from their cards; the trash. */
+type Mode = 'files' | 'memory' | 'design-systems' | 'trash'
+
+const LAYOUT_KEY = 'brigade.library.layout'
+const FILTER_KEY = 'brigade.library.filter'
+
+/** A choice remembered in this browser. */
+function useStored<T>(key: string, initial: T): [T, (next: T) => void] {
+  const [value, setValue] = useState(initial)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(key)
+      if (raw) setValue({ ...(initial as object), ...JSON.parse(raw) } as T)
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it mounts
+  }, [key])
+  return [
+    value,
+    (next: T) => {
+      setValue(next)
+      try {
+        localStorage.setItem(key, JSON.stringify(next))
+      } catch {}
+    },
+  ]
+}
+
+const TYPE_LABEL: Record<LibraryFilter['type'], string> = {
+  any: 'Any',
+  docs: 'Docs and lists',
+  designs: 'Designs',
+  apps: 'Apps',
+  media: 'Images and video',
+  other: 'Other files',
+}
 
 function LibraryView() {
   const params = useSearchParams()
@@ -57,12 +121,19 @@ function LibraryView() {
   const tree = useApi<LibraryTree>('/library/tree', ['library.updated'])
   const memory = useApi<MemoryOverview>('/library/memory', ['library.updated'])
   const teammates = useApi<Teammate[]>('/teammates', ['teammates.updated'])
+  const systems = useApi<{ id: string; name: string }[]>('/design-systems')
   const me = useApi<Me>('/me')
-  const [tab, setTab] = useState<Tab>('files')
-  const [managing, setManaging] = useState(false)
+  const [mode, setMode] = useState<Mode>('files')
   const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
   const [creating, setCreating] = useState<'file' | 'folder' | null>(null)
+  const [asking, setAsking] = useState<{ message: string; title?: string }>()
   const view = useLibrarySort()
+  const [sort, chooseSort] = view
+  const [{ layout }, setLayout] = useStored<{ layout: LibraryLayout }>(LAYOUT_KEY, {
+    layout: 'cards',
+  })
+  const [filter, setFilter] = useStored<LibraryFilter>(FILTER_KEY, ALL)
   const documents = useDocumentPanel()
   // What the panel saved: sizes, times and memory previews, once it closes or switches.
   const shown = JSON.stringify(documents.current?.target ?? null)
@@ -108,9 +179,11 @@ function LibraryView() {
   const focusTool = params.get('app') ?? appById
   // Apps (docs/apps.md), for people who have them.
   const tools = me.data?.features?.includes('apps') ?? false
+  const admin = me.data ? isAdmin(me.data) : false
   const setFolder = useCallback(
     (path: string) => {
       setCreating(null)
+      setMode('files')
       router.replace(path ? `/app/library?folder=${encodeURIComponent(path)}` : '/app/library', {
         scroll: false,
       })
@@ -119,17 +192,16 @@ function LibraryView() {
   )
   useEffect(() => {
     const asked = focus || focusDesign || focusTool ? 'files' : params.get('tab')
-    // Design systems were a tab of their own: they open beside the designs now.
-    if (asked === 'design-systems') {
-      setTab('designs')
-      setManaging(true)
-      setQuery('')
-      return
-    }
-    const tabs: Tab[] = ['files', 'designs', 'apps', 'memory', 'trash']
-    if (!tabs.includes(asked as Tab)) return
-    setTab(asked as Tab)
+    if (!asked) return
     setQuery('')
+    setSearching(false)
+    // Designs and Apps were tabs: they are cards among the files now, narrowed to their kind.
+    if (asked === 'designs' || asked === 'apps') {
+      setMode('files')
+      setFilter({ ...ALL, type: asked })
+    } else if (asked === 'design-systems') setMode('design-systems')
+    else if (asked === 'memory' || asked === 'trash' || asked === 'files') setMode(asked)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the address asks
   }, [focus, focusDesign, focusTool, params])
 
   async function upload(list: { file: File; path: string }[]) {
@@ -158,41 +230,250 @@ function LibraryView() {
       })),
     )
 
+  /** A blank doc or list in the folder shown, opened in the editor. */
+  async function blank(kind: 'doc' | 'list') {
+    setError(undefined)
+    const base = kind === 'list' ? 'Untitled list' : 'Untitled'
+    const taken = new Set(tree.data?.files.map((f) => f.path))
+    let name = `${base}.md`
+    for (let n = 2; taken.has(join(folder, name)); n++) name = `${base} ${n}.md`
+    try {
+      const file = await api<LibraryFile>('/library/text', {
+        body: { path: join(folder, name), text: kind === 'list' ? '- [ ] ' : '' },
+      })
+      await tree.reload()
+      documents.open(libraryDocument(file))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  const ask = (message: string, title?: string) => setAsking({ message, ...(title && { title }) })
+  const open = (next: Mode) => {
+    setQuery('')
+    setSearching(false)
+    setMode(next)
+  }
+  const searchingNow = searching && query.trim().length > 0
+
+  const workspaceMemory = memory.data?.workspace
+  const extraCards: ReactNode =
+    filterOn(filter) || folder ? null : (
+      <>
+        <LibraryCard
+          kind="memory"
+          label={false}
+          title="Memory"
+          meta={
+            <>
+              {1 + (memory.data?.projects.length ?? 0) + (memory.data?.teammates.length ?? 0)}{' '}
+              memories
+              {workspaceMemory?.updatedAt && ` · ${timeAgo(workspaceMemory.updatedAt)}`}
+            </>
+          }
+          thumb={<MemoryThumb text={workspaceMemory?.text} />}
+          onOpen={() => open('memory')}
+        />
+        <LibraryCard
+          kind="design"
+          label={false}
+          title="Design systems"
+          meta={
+            systems.data
+              ? `${systems.data.length} design system${systems.data.length === 1 ? '' : 's'}`
+              : 'Design systems'
+          }
+          thumb={<SystemsThumb names={systems.data?.map((s) => s.name) ?? []} />}
+          onOpen={() => open('design-systems')}
+        />
+      </>
+    )
+
   return (
     <div data-look="library" className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-extrabold tracking-tight">Library</h1>
-        <div data-corner-clear className="flex items-center gap-2">
-          {uploading && (
-            <span className="truncate text-sm text-muted-foreground">Uploading {uploading}…</span>
+        {mode === 'files' ? (
+          <h1 className="text-3xl font-extrabold tracking-tight">Library</h1>
+        ) : (
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              aria-label="Back to the library"
+              onClick={() => open('files')}
+            >
+              <ArrowLeft />
+            </Button>
+            <h1 className="truncate text-3xl font-extrabold tracking-tight">
+              {mode === 'memory' ? 'Memory' : mode === 'trash' ? 'Trash' : 'Design systems'}
+            </h1>
+          </div>
+        )}
+        {uploading && (
+          <span className="truncate text-sm text-muted-foreground">Uploading {uploading}…</span>
+        )}
+      </header>
+
+      {mode === 'files' && (
+        <div data-corner-clear className="flex flex-wrap items-center gap-2">
+          <Tabs
+            value={filter.scope}
+            onValueChange={(v) => setFilter({ ...filter, scope: v as LibraryFilter['scope'] })}
+          >
+            <TabsList aria-label="Made by">
+              <TabsTrigger value="all">All</TabsTrigger>
+              <TabsTrigger value="mine">By you</TabsTrigger>
+              <TabsTrigger value="teammates">By teammates</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <span className="flex-1" />
+          {searching ? (
+            <div className="relative w-72 max-w-full">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Escape' && (setQuery(''), setSearching(false))}
+                placeholder="Search files, memory and past threads"
+                aria-label="Search the library"
+                className="pr-9 pl-9"
+              />
+              <button
+                type="button"
+                aria-label="Close search"
+                onClick={() => (setQuery(''), setSearching(false))}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              aria-label="Search"
+              tooltip="Search"
+              onClick={() => setSearching(true)}
+            >
+              <Search />
+            </Button>
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="relative rounded-full"
+                aria-label="Filter and sort"
+                tooltip="Filter and sort"
+              >
+                <ListFilter />
+                {filterOn(filter) && (
+                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />
+                )}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  Sort by
+                  <span className="ml-auto text-muted-foreground">
+                    {sort === 'updated' ? 'Last changed' : 'Name'}
+                  </span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup
+                    value={sort}
+                    onValueChange={(v) => chooseSort(v as typeof sort)}
+                  >
+                    <DropdownMenuRadioItem value="updated">
+                      Last changed, every file under this folder
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="name">
+                      Name, this folder only
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  Type
+                  <span className="ml-auto text-muted-foreground">{TYPE_LABEL[filter.type]}</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup
+                    value={filter.type}
+                    onValueChange={(v) =>
+                      setFilter({ ...filter, type: v as LibraryFilter['type'] })
+                    }
+                  >
+                    {(Object.keys(TYPE_LABEL) as LibraryFilter['type'][])
+                      .filter((t) => tools || t !== 'apps')
+                      .map((t) => (
+                        <DropdownMenuRadioItem key={t} value={t}>
+                          {TYPE_LABEL[t]}
+                        </DropdownMenuRadioItem>
+                      ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                checked={filter.pinnedOnly}
+                onCheckedChange={(on) => setFilter({ ...filter, pinnedOnly: on === true })}
+                onSelect={(e) => e.preventDefault()}
+              >
+                Pinned only
+              </DropdownMenuCheckboxItem>
+              {layout === 'cards' && sort === 'updated' && (
+                <DropdownMenuCheckboxItem
+                  checked={filter.folders}
+                  onCheckedChange={(on) => setFilter({ ...filter, folders: on === true })}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  Show folders
+                </DropdownMenuCheckboxItem>
+              )}
+              {filterOn(filter) && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setFilter({ ...ALL, folders: filter.folders })}>
+                    Clear the filter
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Tabs value={layout} onValueChange={(v) => setLayout({ layout: v as LibraryLayout })}>
+            <TabsList aria-label="View">
+              <Hint label="Cards">
+                <TabsTrigger value="cards" aria-label="Cards">
+                  <LayoutGrid aria-hidden />
+                </TabsTrigger>
+              </Hint>
+              <Hint label="List">
+                <TabsTrigger value="list" aria-label="List">
+                  <List aria-hidden />
+                </TabsTrigger>
+              </Hint>
+            </TabsList>
+          </Tabs>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
             className="rounded-full"
-            aria-label="New folder"
-            tooltip="New folder"
-            onClick={() => (
-              setTab('files'),
-              setQuery(''),
-              setCreating(creating === 'folder' ? null : 'folder')
-            )}
+            aria-label="Trash"
+            tooltip="Trash"
+            onClick={() => open('trash')}
           >
-            <FolderPlus />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="rounded-full"
-            aria-label="New file"
-            tooltip="New file"
-            onClick={() => (
-              setTab('files'),
-              setQuery(''),
-              setCreating(creating === 'file' ? null : 'file')
-            )}
-          >
-            <FilePlus />
+            <Trash2 />
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -200,19 +481,63 @@ function LibraryView() {
                 size="icon"
                 className="rounded-full"
                 disabled={Boolean(uploading)}
-                aria-label="Upload"
-                tooltip="Upload"
+                aria-label="New"
+                tooltip="New"
               >
-                <Upload />
+                <Plus />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-56">
+              {(teammates.data?.length ?? 0) > 0 && (
+                <>
+                  <DropdownMenuItem onSelect={() => ask('')}>
+                    <MessageSquare aria-hidden />
+                    Ask a teammate
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              <DropdownMenuLabel className="text-xs text-muted-foreground">Blank</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => void blank('doc')}>
+                <FileText aria-hidden />
+                Doc
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void blank('list')}>
+                <ListChecks aria-hidden />
+                List
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setCreating('file')}>
+                <FileText aria-hidden />
+                File, named here
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setCreating('folder')}>
+                <Folder aria-hidden />
+                Folder
+              </DropdownMenuItem>
+              {(teammates.data?.length ?? 0) > 0 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                    Made by a teammate
+                  </DropdownMenuLabel>
+                  {MAKE_KINDS.filter((k) => k.kind === 'design' || (tools && k.kind === 'app')).map(
+                    (k) => (
+                      <DropdownMenuItem key={k.kind} onSelect={() => ask(k.ask('', folder))}>
+                        {k.kind === 'design' ? <Palette aria-hidden /> : <AppWindow aria-hidden />}
+                        {k.name}…
+                      </DropdownMenuItem>
+                    ),
+                  )}
+                </>
+              )}
+              <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => files.current?.click()}>
                 <Upload aria-hidden />
-                Files
+                Upload files
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => folders.current?.click()}>
-                <FolderUp aria-hidden />A folder
+                <FolderUp aria-hidden />
+                Upload a folder
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -231,43 +556,51 @@ function LibraryView() {
             onChange={(e) => void picked(e.target.files)}
           />
         </div>
-      </header>
-
-      <div className="relative">
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search files, memory and past threads"
-          aria-label="Search the library"
-          className="pl-9"
-        />
-      </div>
+      )}
       {error && <p className="text-sm text-destructive-text">{error}</p>}
 
-      {query.trim() ? (
+      {mode === 'memory' ? (
+        <div className="flex flex-col gap-4">
+          <Memory overview={memory.data} reload={memory.reload} />
+        </div>
+      ) : mode === 'trash' ? (
+        <div className="flex flex-col gap-4">
+          <LibraryTrash
+            onRestored={async (id) => {
+              await tree.reload()
+              setMode('files')
+              router.replace(`/app/library?file=${id}`, { scroll: false })
+            }}
+          />
+        </div>
+      ) : mode === 'design-systems' ? (
+        <DesignSystemsBar
+          tree={tree.data}
+          teammates={teammates.data}
+          admin={admin}
+          open
+          onOpenChange={(o) => !o && open('files')}
+        />
+      ) : searchingNow ? (
         <SearchResults
           query={query.trim()}
-          onMemory={() => (setQuery(''), setTab('memory'))}
-          onFile={() => setQuery('')}
+          onMemory={() => open('memory')}
+          onFile={() => (setQuery(''), setSearching(false))}
         />
       ) : (
-        <Tabs value={tab} onValueChange={(v) => (setTab(v as Tab), setManaging(false))}>
-          <div className="flex items-center gap-2">
-            <TabsList className="min-w-0 justify-start overflow-x-auto">
-              <TabsTrigger value="files">Files</TabsTrigger>
-              <TabsTrigger value="memory">Memory</TabsTrigger>
-              <TabsTrigger value="designs">Designs</TabsTrigger>
-              {tools && <TabsTrigger value="apps">Apps</TabsTrigger>}
-              <TabsTrigger value="trash">Trash</TabsTrigger>
-            </TabsList>
-            {tab === 'files' && <LibraryViewSwitch view={view} className="ml-auto shrink-0" />}
-          </div>
-          <TabsContent value="files" className="flex flex-col gap-4 pt-2">
+        <div className="flex flex-col gap-6">
+          {!folder && !filterOn(filter) && (
+            <CreateTiles
+              folder={folder}
+              teammates={teammates.data}
+              apps={tools}
+              onBlank={(k) => void blank(k)}
+              onUpload={() => files.current?.click()}
+              onAsk={(m) => ask(m)}
+            />
+          )}
+          <div className={cn('flex flex-col gap-4', !folder && 'gap-2.5')}>
+            {!folder && <h2 className="text-sm font-semibold">Recent</h2>}
             <LibraryBrowser
               tree={tree.data}
               folder={folder}
@@ -278,41 +611,87 @@ function LibraryView() {
               reload={tree.reload}
               upload={upload}
               teammates={teammates.data}
-              admin={me.data ? isAdmin(me.data) : false}
+              admin={admin}
               creating={creating}
               setCreating={setCreating}
               view={view}
+              layout={layout}
+              filter={filter}
+              extraCards={extraCards}
+              onAsk={(m) => ask(m, 'Ask a teammate about it')}
             />
-          </TabsContent>
-          <TabsContent value="designs" className="flex flex-col gap-4 pt-2">
-            <DesignSystemsBar
-              tree={tree.data}
-              teammates={teammates.data}
-              admin={me.data ? isAdmin(me.data) : false}
-              open={managing}
-              onOpenChange={setManaging}
-            />
-            <DesignGallery tree={tree.data} />
-          </TabsContent>
-          {tools && (
-            <TabsContent value="apps" className="flex flex-col gap-4 pt-2">
-              <ToolGallery tree={tree.data} />
-            </TabsContent>
-          )}
-          <TabsContent value="memory" className="flex flex-col gap-4 pt-2">
-            <Memory overview={memory.data} reload={memory.reload} />
-          </TabsContent>
-          <TabsContent value="trash" className="flex flex-col gap-4 pt-2">
-            <LibraryTrash
-              onRestored={async (id) => {
-                await tree.reload()
-                router.replace(`/app/library?file=${id}`, { scroll: false })
-              }}
-            />
-          </TabsContent>
-        </Tabs>
+          </div>
+        </div>
+      )}
+      {asking && teammates.data && (
+        <AskDialog
+          message={asking.message}
+          teammates={teammates.data}
+          {...(asking.title && { title: asking.title })}
+          onClose={() => setAsking(undefined)}
+        />
       )}
     </div>
+  )
+}
+
+/** The workspace memory's first lines, by section, on a page. */
+function MemoryThumb({ text }: { text: string | undefined }) {
+  const lines = (text ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('# '))
+    .slice(0, 7)
+  return (
+    <span className="absolute inset-x-[14%] top-4 -bottom-2 flex flex-col gap-1 overflow-hidden rounded-t-lg bg-white px-3.5 py-3 text-neutral-600 shadow-sm">
+      <span className="text-[6.5px] font-bold tracking-wider text-violet-600 uppercase">
+        Workspace
+      </span>
+      {lines.length === 0
+        ? [90, 100, 70].map((w, i) => (
+            <span key={i} className="h-1 rounded-full bg-neutral-200" style={{ width: `${w}%` }} />
+          ))
+        : lines.map((l, i) =>
+            l.startsWith('#') ? (
+              <span
+                key={i}
+                className="text-[6.5px] font-bold tracking-wider text-violet-600 uppercase"
+              >
+                {l.replace(/^#+\s*/, '')}
+              </span>
+            ) : (
+              <span key={i} className="line-clamp-2 text-[7px] leading-snug">
+                {l.replace(/^[-*]\s+/, '').replace(/[*_`]/g, '')}
+              </span>
+            ),
+          )}
+    </span>
+  )
+}
+
+/** Up to three design systems, each a column with its name and a type sample. */
+function SystemsThumb({ names }: { names: string[] }) {
+  const shown = names.length ? names.slice(0, 3) : ['', '', '']
+  return (
+    <span className="absolute inset-x-3.5 top-3.5 -bottom-px grid grid-cols-3 gap-2">
+      {shown.map((name, i) => (
+        <span key={i} className="flex flex-col gap-2 rounded-t-lg border border-b-0 bg-card p-2">
+          <span className="truncate text-[0.625rem] font-bold">{name}</span>
+          <span className="grid grid-cols-2 gap-1">
+            {['var(--chart-2)', 'var(--chart-1)', 'var(--chart-3)', 'var(--foreground)'].map(
+              (c, j) => (
+                <span
+                  key={j}
+                  className="h-3 rounded-sm"
+                  style={{ background: c, opacity: 1 - i * 0.2 }}
+                />
+              ),
+            )}
+          </span>
+          <span className="text-xl leading-none font-extrabold tracking-tighter">Aa</span>
+        </span>
+      ))}
+    </span>
   )
 }
 

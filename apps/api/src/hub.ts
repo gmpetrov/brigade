@@ -159,5 +159,6 @@ onScopedWrite((model, scope) => {
   else if (model === 'Connection' || model === 'Grant') notify('connections.updated')
   else if (model === 'ListItem' || model === 'ListItemThread' || model === 'ListItemPull')
     notify('lists.updated')
-  else if (model === 'LibraryShare') notify('library.updated')
+  // A pin is one member's own, but the sidebar and Library that show it refetch on this.
+  else if (model === 'LibraryShare' || model === 'DocumentPin') notify('library.updated')
 })

@@ -54,6 +54,7 @@ import { preloadOnPoint } from '@/components/thread-conversation'
 import { useThreadPanel } from '@/components/thread-panel'
 import { FadeText } from '@/components/fade-text'
 import { ListGroupRow } from '@/components/list-group-row'
+import { PinnedFileRows, usePinnedFiles } from '@/components/sidebar-pinned-files'
 import { ThreadRow } from '@/components/thread-row'
 import { renameThread, useThreadMenu } from '@/components/thread-menu'
 import { wakeLabel } from '@/lib/snooze'
@@ -1079,6 +1080,8 @@ export function SidebarWork({
   // The lists this member pinned: under Pinned, each with the threads on its items (those not
   // pinned themselves), which leave Threads.
   const pinnedLists = useApi<PinnedList[]>('/lists/pins', ['lists.updated'])
+  // The library files this member pinned: under Pinned too, below the threads and lists.
+  const pinnedFiles = usePinnedFiles().data ?? []
   const pinnedListIds = useMemo(
     () => new Set((pinnedLists.data ?? []).map((l) => l.documentId)),
     [pinnedLists.data],
@@ -1623,7 +1626,7 @@ export function SidebarWork({
         </SidebarMenu>
       </SidebarGroup>
 
-      {pinned.length > 0 && (
+      {(pinned.length > 0 || pinnedFiles.length > 0) && (
         <SidebarGroup className="py-1 group-data-[collapsible=icon]:hidden">
           <SidebarGroupLabel>
             <FoldButton
@@ -1635,7 +1638,10 @@ export function SidebarWork({
           </SidebarGroupLabel>
           {!folded.pinned && (
             <SidebarGroupContent>
-              <SidebarMenu>{pinned.map((p) => pinnedRow(p, dragRow('pinned', p.id)))}</SidebarMenu>
+              <SidebarMenu>
+                {pinned.map((p) => pinnedRow(p, dragRow('pinned', p.id)))}
+                <PinnedFileRows files={pinnedFiles} />
+              </SidebarMenu>
             </SidebarGroupContent>
           )}
         </SidebarGroup>
