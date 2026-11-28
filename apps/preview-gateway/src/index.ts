@@ -22,8 +22,10 @@
 //   its own, or a grant in the host where the browser drops that cookie (src/access.ts).
 //   Anything else gets a page that says to open the preview from Brigade.
 // - Any request let in goes to that address with the token, redirects to it come back
-//   here, and WebSockets (hot reload) pass through.
-// - The runner's proxy gives the app this host as the Host it was asked for (preview-proxy.ts).
+//   here, and WebSockets (hot reload) pass through. The preview's own pages go with the
+//   provider's Origin, the only one it lets in.
+// - The runner's proxy gives the app this host as the Host it was asked for, and this
+//   address as the Origin (preview-proxy.ts).
 // - Browsers ask again for each file before using what they kept (cacheControl).
 import {
   ACCESS_COOKIE,
@@ -202,19 +204,20 @@ async function forward(request: Request, target: Route, view: View) {
   // Its own: the provider's, from the address.
   headers.delete('host')
   headers.set('cookie', withToken(request.headers.get('cookie'), target.token))
-  // The provider refuses a WebSocket (a dev server's hot reload) from any page but its own
-  // address's. It is this address's here: the same check, then its own origin for the provider.
-  // The runner's proxy gives the app this one back (preview-proxy.ts).
+  // The provider refuses any request with an Origin but its own address's: a WebSocket (a dev
+  // server's hot reload, "cross-origin websocket denied"), and (seen on 28 November 2026) any
+  // other with one too ("cross-origin request denied": a POST, a DELETE, a fetch with CORS). The
+  // preview's own pages are this address's here, or a grant's: they go with the provider's
+  // origin, and the runner's proxy gives the app this address back (preview-proxy.ts), the
+  // one its checks of the Origin (CSRF, Next's server actions, trusted origins) know.
+  // Another site's goes as it came: the provider refuses it, as the app would.
   const origin = request.headers.get('origin')
-  const websocket = request.headers.get('upgrade')?.toLowerCase() === 'websocket'
-  if (origin && websocket) {
-    if (origin !== url.origin && origin !== view.grant)
-      return new Response('cross-origin websocket denied', { status: 403 })
-    headers.set('origin', target.origin)
-  } else if (view.grant) {
-    // The app knows the preview by its address here, not a grant's: its checks of the
-    // Origin and Referer (CSRF, Next's server actions) see that one.
-    if (origin === view.grant) headers.set('origin', view.base)
+  const own = !!origin && (origin === url.origin || origin === view.grant)
+  if (own) headers.set('origin', target.origin)
+  else if (origin && request.headers.get('upgrade')?.toLowerCase() === 'websocket')
+    return new Response('cross-origin websocket denied', { status: 403 })
+  if (view.grant) {
+    // Nor does it check the Referer: the app gets this address's (CSRF checks of the Referer).
     const referer = request.headers.get('referer')
     if (referer?.startsWith(`${view.grant}/`))
       headers.set('referer', view.base + referer.slice(view.grant.length))

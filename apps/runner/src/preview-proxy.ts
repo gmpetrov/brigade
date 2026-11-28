@@ -113,6 +113,17 @@ export function behind(options: PreviewProxyOptions, origin: string) {
   if (url.protocol === 'https:') options.publicHost = url.host
 }
 
+/**
+ * The Origin the app gets behind the preview gateway: the provider refuses any request whose
+ * Origin is not its own address's (WebSockets, and writes: a POST, a DELETE), so the gateway
+ * sends the preview's own pages with that one (apps/preview-gateway). The app checks the
+ * Origin against the address people open (CSRF, Next's server actions, trusted origins): it
+ * gets that one back. Another origin goes as it came.
+ */
+export function appOrigin(origin: string, providerHost: string | undefined, publicHost: string) {
+  return providerHost && origin === `https://${providerHost}` ? `https://${publicHost}` : origin
+}
+
 /** The port a request goes to and the path the app sees; null for an unknown /__ports/ port. */
 export function route(url: string, options: Pick<PreviewProxyOptions, 'port' | 'ports'>) {
   if (!url.startsWith(PORTS_PREFIX)) return { port: options.port, path: url, prefix: '' }
@@ -260,6 +271,9 @@ export class PreviewProxy {
           ...(this.options.publicHost && {
             host: this.options.publicHost,
             'x-forwarded-host': this.options.publicHost,
+            ...(req.headers.origin && {
+              origin: appOrigin(req.headers.origin, req.headers.host, this.options.publicHost),
+            }),
           }),
           ...(target.prefix && { 'x-forwarded-prefix': target.prefix }),
           ...(page && { 'accept-encoding': 'identity' }),
@@ -314,15 +328,13 @@ export class PreviewProxy {
     const upstream = net.connect(this.portOf(target.port), this.options.host ?? '127.0.0.1', () => {
       const lines = [`${req.method} ${target.path} HTTP/${req.httpVersion}`]
       const publicHost = this.options.publicHost
-      // The preview gateway sends a WebSocket with the provider's origin, which refuses any
-      // other: the page's, at the public host, is what the app checks (Next's dev origins).
-      const providerOrigin = `https://${req.headers.host}`
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
         const name = req.rawHeaders[i]!
         let value = req.rawHeaders[i + 1]!
         if (publicHost && /^(host|x-forwarded-host)$/i.test(name)) value = publicHost
-        else if (publicHost && /^origin$/i.test(name) && value === providerOrigin)
-          value = `https://${publicHost}`
+        // The page's origin, at the public host, is what the app checks (Next's dev origins).
+        else if (publicHost && /^origin$/i.test(name))
+          value = appOrigin(value, req.headers.host, publicHost)
         lines.push(`${name}: ${value}`)
       }
       upstream.write(`${lines.join('\r\n')}\r\n\r\n`)

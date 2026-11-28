@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import http from 'node:http'
 import { test } from 'node:test'
-import { PreviewProxy, behind, crossSiteCookie, plainCookieRemoval } from '../src/preview-proxy.js'
+import {
+  PreviewProxy,
+  appOrigin,
+  behind,
+  crossSiteCookie,
+  plainCookieRemoval,
+} from '../src/preview-proxy.js'
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
@@ -152,7 +158,11 @@ test('a page the browser left before the app answered does not stop the proxy', 
 test("behind the preview gateway, the app is asked for the gateway's host, WebSockets too", async (t) => {
   const seen: { host?: string; forwarded?: string; origin?: string }[] = []
   const server = http.createServer((req, res) => {
-    seen.push({ host: req.headers.host, forwarded: req.headers['x-forwarded-host'] as string })
+    seen.push({
+      host: req.headers.host,
+      forwarded: req.headers['x-forwarded-host'] as string,
+      ...(req.headers.origin && { origin: req.headers.origin }),
+    })
     res.end('ok')
   })
   server.on('upgrade', (req, socket) => {
@@ -187,6 +197,28 @@ test("behind the preview gateway, the app is asked for the gateway's host, WebSo
       )
       .on('error', fail)
   })
+  // A write from the preview's page: the gateway sends it with the provider's origin too,
+  // since the provider refuses a POST with any other ("cross-origin request denied").
+  const post = (origin: string) =>
+    new Promise<void>((done, fail) => {
+      http
+        .request(
+          {
+            host: '127.0.0.1',
+            port: at,
+            path: '/api/library/text',
+            method: 'POST',
+            agent: false,
+            headers: { ...provider, origin, 'content-type': 'application/json' },
+          },
+          (res) => res.resume().on('end', done),
+        )
+        .on('error', fail)
+        .end('{}')
+    })
+  await post('https://box-1.on.boat.dev')
+  // Another site's, as it came: the app's own checks refuse it.
+  await post('https://evil.example')
   await new Promise<void>((done, fail) => {
     http
       .get({
@@ -208,10 +240,22 @@ test("behind the preview gateway, the app is asked for the gateway's host, WebSo
       })
       .on('error', fail)
   })
+  const gatewayHost = { host: 'abc.brigade.surf', forwarded: 'abc.brigade.surf' }
   assert.deepEqual(seen, [
-    { host: 'abc.brigade.surf', forwarded: 'abc.brigade.surf' },
-    { host: 'abc.brigade.surf', forwarded: 'abc.brigade.surf', origin: 'https://abc.brigade.surf' },
+    gatewayHost,
+    { ...gatewayHost, origin: 'https://abc.brigade.surf' },
+    { ...gatewayHost, origin: 'https://evil.example' },
+    { ...gatewayHost, origin: 'https://abc.brigade.surf' },
   ])
+})
+
+test("appOrigin: the provider's origin becomes the public one; any other stays", () => {
+  const at = (origin: string, host?: string) => appOrigin(origin, host, 'abc.brigade.surf')
+  assert.equal(at('https://box-1.on.boat.dev', 'box-1.on.boat.dev'), 'https://abc.brigade.surf')
+  assert.equal(at('http://box-1.on.boat.dev', 'box-1.on.boat.dev'), 'http://box-1.on.boat.dev')
+  assert.equal(at('https://evil.example', 'box-1.on.boat.dev'), 'https://evil.example')
+  assert.equal(at('null', 'box-1.on.boat.dev'), 'null')
+  assert.equal(at('https://box-1.on.boat.dev'), 'https://box-1.on.boat.dev')
 })
 
 test("the app's cookies are rewritten for the dashboard's frame over HTTPS and on this computer", () => {
