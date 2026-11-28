@@ -1252,68 +1252,85 @@ function DesignFrame({
             </div>
           )}
 
-          {(focused || (view && view.knobs.length > 0) || (wide && view && folded)) && (
-            <div className="pointer-events-none absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
-              {focused && (
-                <div role="radiogroup" aria-label="Size" className="flex gap-0.5">
-                  {(
-                    [
-                      [false, 'Fit', 'The whole screen in view'],
-                      [true, 'Fill', 'As wide as the canvas, scroll to see the rest'],
-                    ] as const
-                  ).map(([filling, label, tip]) => (
-                    <Hint key={label} label={tip}>
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={fill === filling}
-                        onClick={() => setFill(filling)}
-                        className={cn(
-                          'h-7 rounded-full px-2.5 text-xs',
-                          fill === filling
-                            ? 'bg-accent font-medium text-foreground'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {label}
-                      </button>
-                    </Hint>
-                  ))}
-                </div>
-              )}
-              {view && view.knobs.length > 0 && (
-                <Button
-                  type="button"
-                  variant={panel === 'knobs' ? 'secondary' : 'ghost'}
-                  size={compact ? 'icon-sm' : 'sm'}
-                  tooltip="Knobs: try values for the design"
-                  aria-label={compact ? 'Knobs' : undefined}
-                  aria-pressed={panel === 'knobs'}
-                  onClick={() => {
-                    if (wide) {
-                      fold(false)
-                      setTab(panel === 'knobs' && !folded ? 'properties' : 'knobs')
-                    } else setTab(tab === 'knobs' ? null : 'knobs')
-                  }}
-                >
-                  <SlidersHorizontal aria-hidden />
-                  {!compact && 'Knobs'}
-                </Button>
-              )}
-              {wide && view && folded && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  tooltip="Show the panel"
-                  aria-label="Show the panel"
-                  onClick={() => fold(false)}
-                >
-                  <PanelRightOpen aria-hidden />
-                </Button>
-              )}
-            </div>
-          )}
+          <div className="pointer-events-none absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
+            {focused && (
+              <div role="radiogroup" aria-label="Size" className="flex gap-0.5">
+                {(
+                  [
+                    [false, 'Fit', 'The whole screen in view'],
+                    [true, 'Fill', 'As wide as the canvas, scroll to see the rest'],
+                  ] as const
+                ).map(([filling, label, tip]) => (
+                  <Hint key={label} label={tip}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={fill === filling}
+                      onClick={() => setFill(filling)}
+                      className={cn(
+                        'h-7 rounded-full px-2.5 text-xs',
+                        fill === filling
+                          ? 'bg-accent font-medium text-foreground'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  </Hint>
+                ))}
+              </div>
+            )}
+            <Hint label={mode === 'play' ? 'Stop playing' : 'Play: use the pages as in a browser'}>
+              <button
+                type="button"
+                aria-label="Play"
+                aria-pressed={mode === 'play'}
+                onClick={() => {
+                  setSelection([])
+                  setMode(mode === 'play' ? 'select' : 'play')
+                }}
+                className={cn(
+                  'flex size-7 items-center justify-center rounded-full',
+                  mode === 'play'
+                    ? 'bg-accent text-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Play aria-hidden className="size-3.5" />
+              </button>
+            </Hint>
+            {view && view.knobs.length > 0 && (
+              <Button
+                type="button"
+                variant={panel === 'knobs' ? 'secondary' : 'ghost'}
+                size="icon-sm"
+                className="rounded-full"
+                tooltip="Knobs: try values for the design"
+                aria-label="Knobs"
+                aria-pressed={panel === 'knobs'}
+                onClick={() => {
+                  if (wide) {
+                    fold(false)
+                    setTab(panel === 'knobs' && !folded ? 'properties' : 'knobs')
+                  } else setTab(tab === 'knobs' ? null : 'knobs')
+                }}
+              >
+                <SlidersHorizontal aria-hidden />
+              </Button>
+            )}
+            {wide && view && folded && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                tooltip="Show the panel"
+                aria-label="Show the panel"
+                onClick={() => fold(false)}
+              >
+                <PanelRightOpen aria-hidden />
+              </Button>
+            )}
+          </div>
 
           {error ? (
             <p className="p-4 pt-14 text-sm text-destructive-text">{error}</p>
@@ -1383,7 +1400,6 @@ function DesignFrame({
                         : `Comment: click elements to say what should change${ownEdits.length ? ` · ${ownEdits.length} waiting in the composer` : ''} (C)`,
                     ],
                     ['hand', Hand, 'Hand: drag to move around the canvas (H)'],
-                    ['play', Play, 'Play: use the pages'],
                   ] as const
                 ).map(([m, Icon, title]) => (
                   <Hint key={m} label={title}>
@@ -1412,7 +1428,6 @@ function DesignFrame({
                           return
                         }
                         setMode(m)
-                        if (m === 'play') setSelection([])
                       }}
                       className={cn(
                         'relative flex size-7 items-center justify-center rounded-full',
