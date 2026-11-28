@@ -351,24 +351,23 @@ async function enter(
   // too or not, that Origin is the preview's own, which the provider must get as its own.
   const origin = request.headers.get('origin')
   const from = origin && origin !== url.origin ? await grantOrigin(env, id, target, origin) : null
+  // Its preflight is answered here, whatever lets it in (an access token in the address
+  // comes with it): the grant is the same app, and the app may not answer OPTIONS.
+  if (from && request.method === 'OPTIONS' && request.headers.has('access-control-request-method'))
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'access-control-allow-origin': from,
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-methods': request.headers.get('access-control-request-method')!,
+        'access-control-allow-headers': request.headers.get('access-control-request-headers') ?? '',
+        'access-control-max-age': '600',
+        vary: 'Origin',
+      },
+    })
+  if (from) return forward(request, target, { base, grant: from, cors: true })
   if (signedIn || (access !== null && (await validAccess(env.SECRET, id, access))))
-    return forward(request, target, from ? { base, grant: from, cors: true } : { base })
-  if (from) {
-    if (request.method === 'OPTIONS' && request.headers.has('access-control-request-method'))
-      return new Response(null, {
-        status: 204,
-        headers: {
-          'access-control-allow-origin': from,
-          'access-control-allow-credentials': 'true',
-          'access-control-allow-methods': request.headers.get('access-control-request-method')!,
-          'access-control-allow-headers':
-            request.headers.get('access-control-request-headers') ?? '',
-          'access-control-max-age': '600',
-          vary: 'Origin',
-        },
-      })
-    return forward(request, target, { base, grant: from, cors: true })
-  }
+    return forward(request, target, { base })
   return denied(request)
 }
 

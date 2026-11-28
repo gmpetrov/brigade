@@ -424,6 +424,20 @@ test("a page at a grant may ask the preview's own address (CORS), as the same ap
     body: '{}',
   })
   assert.equal(seen[2]!.headers.get('origin'), UPSTREAM)
+  // Its preflight, to the same address with its token (or with the cookie), is answered
+  // here: the app may not answer OPTIONS.
+  for (const [to, headers] of [
+    [await withAccess(origin, '/api/save'), {}],
+    [`${origin}/api/save`, { cookie }],
+  ] as const) {
+    const asked = await call(env, to, {
+      method: 'OPTIONS',
+      headers: { ...headers, origin: grant, 'access-control-request-method': 'POST' },
+    })
+    assert.equal(asked.status, 204)
+    assert.equal(asked.headers.get('access-control-allow-origin'), grant)
+  }
+  assert.equal(seen.length, 3)
   // Signed in, the preview's own page is not a grant: no CORS.
   const own = await call(env, `${origin}/api/save`, {
     method: 'POST',
