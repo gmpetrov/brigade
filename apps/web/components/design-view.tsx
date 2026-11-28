@@ -1718,11 +1718,16 @@ function DesignFrame({
                   'Renamed',
                 )
               }}
-              onResizeBoard={(key, size) => {
+              onResizeBoard={(key, size, places) => {
                 const before = boardList()
                 const i = indexOf(key)
+                const at = places && new Map(places.map((p) => [indexOf(p.key), p]))
                 void changeBoards(
-                  before.map((b, j) => (j === i ? { ...b, ...size } : b)),
+                  before.map((b, j) => ({
+                    ...b,
+                    ...(at ? { x: at.get(j)!.x, y: at.get(j)!.y } : {}),
+                    ...(j === i ? size : {}),
+                  })),
                   before,
                   'Resized',
                 )

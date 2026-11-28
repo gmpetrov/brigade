@@ -258,7 +258,12 @@ function DesignCanvasInner({
   /** A board's title retyped (double-click it): its new name, empty to take it away. */
   onRenameBoard?: (key: string, title: string) => void
   /** A selected board resized by its handles: its new width, and height when it was dragged. */
-  onResizeBoard?: (key: string, size: { width: number; height?: number }) => void
+  onResizeBoard?: (
+    key: string,
+    size: { width: number; height?: number },
+    /** Resized by its left or top edge: every board's place, this one moved. */
+    places?: { key: string; x: number; y: number }[],
+  ) => void
   /** The selected boards, to delete (⌫) or duplicate (⌘D). */
   onDeleteBoards?: (keys: string[]) => void
   onDuplicateBoards?: (keys: string[]) => void
@@ -335,7 +340,9 @@ function DesignCanvasInner({
   /** Where boards were moved to, in the world, until the design saved with them comes back. */
   const [placed, setPlaced] = useState<Record<string, { x: number; y: number }>>({})
   /** A board's size set by hand: while its handles are dragged, then until the design comes back. */
-  const [sized, setSized] = useState<Record<string, { width: number; height?: number }>>({})
+  const [sized, setSized] = useState<
+    Record<string, { width: number; height?: number; x?: number; y?: number }>
+  >({})
   useEffect(() => {
     setPlaced({})
     setSized({})
@@ -428,6 +435,8 @@ function DesignCanvasInner({
         if (size) {
           b.width = size.width
           if (size.height) b.frame = size.height
+          if (size.x !== undefined) b.x = size.x
+          if (size.y !== undefined) b.y = size.y
         }
         const at = placed[b.key]
         if (at) {
@@ -959,29 +968,51 @@ function DesignCanvasInner({
    * A selected board's handle dragged: its right edge sets its width (200 to 4000 px), its
    * bottom edge its height (200 to 8000 px, the page scrolling inside), the corner both.
    */
-  function startResize(e: React.PointerEvent, key: string, edges: { x: boolean; y: boolean }) {
+  function startResize(
+    e: React.PointerEvent,
+    key: string,
+    edges: { left?: boolean; right?: boolean; top?: boolean; bottom?: boolean },
+  ) {
     if (e.button !== 0) return
     e.stopPropagation()
     e.preventDefault()
     const board = layoutRef.current.boards.find((b) => b.key === key)
     if (!board) return
-    const start = { x: e.clientX, y: e.clientY, width: board.width, height: board.frame }
+    const start = {
+      cx: e.clientX,
+      cy: e.clientY,
+      x: board.x,
+      y: board.y,
+      width: board.width,
+      height: board.frame,
+    }
     const target = e.currentTarget as HTMLElement
     target.setPointerCapture(e.pointerId)
-    let last: { width: number; height?: number } | null = null
+    let last: { width: number; height?: number; x?: number; y?: number } | null = null
     const move = (m: PointerEvent) => {
       const z = viewRef.current.zoom
+      const dx = (m.clientX - start.cx) / z
+      const dy = (m.clientY - start.cy) / z
+      const width = Math.round(
+        clamp(
+          edges.right ? start.width + dx : edges.left ? start.width - dx : start.width,
+          200,
+          4000,
+        ),
+      )
+      const height = Math.round(
+        clamp(
+          edges.bottom ? start.height + dy : edges.top ? start.height - dy : start.height,
+          200,
+          BOARD_HEIGHT_MAX,
+        ),
+      )
       last = {
-        width: edges.x
-          ? Math.round(clamp(start.width + (m.clientX - start.x) / z, 200, 4000))
-          : start.width,
-        ...(edges.y
-          ? {
-              height: Math.round(
-                clamp(start.height + (m.clientY - start.y) / z, 200, BOARD_HEIGHT_MAX),
-              ),
-            }
-          : {}),
+        width,
+        ...(edges.top || edges.bottom ? { height } : {}),
+        // Dragged by its left or top: its other edge stays where it was.
+        ...(edges.left ? { x: start.x + start.width - width } : {}),
+        ...(edges.top ? { y: start.y + start.height - height } : {}),
       }
       setSized((all) => ({ ...all, [key]: last! }))
     }
@@ -996,7 +1027,17 @@ function DesignCanvasInner({
         })
         return
       }
-      onResizeBoard?.(key, last)
+      const { x, y, ...size } = last
+      // Moved by its left or top edge: every board gets its place, as for a move.
+      const places =
+        x !== undefined || y !== undefined
+          ? layoutRef.current.boards.map((b) => ({
+              key: b.key,
+              x: b.key === key ? (x ?? b.x) : b.x,
+              y: b.key === key ? (y ?? b.y) : b.y,
+            }))
+          : undefined
+      onResizeBoard?.(key, size, places)
     }
     const up = () => end(true)
     const cancel = () => end(false)
@@ -1910,40 +1951,80 @@ function DesignCanvasInner({
           const s = screen(b.x, b.y)
           const w = b.width * view.zoom
           const h = b.frame * view.zoom
-          const handle =
-            'pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border-2 border-primary bg-background'
+          // Each handle: a square to see, in a larger area to catch the pointer.
+          const corner = (
+            label: string,
+            left: number,
+            top: number,
+            edges: { left?: boolean; right?: boolean; top?: boolean; bottom?: boolean },
+            cursor: string,
+          ) => (
+            <div
+              aria-label={label}
+              className={cn(
+                'pointer-events-auto absolute flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center',
+                cursor,
+              )}
+              style={{ left, top }}
+              onPointerDown={(e) => startResize(e, b.key, edges)}
+            >
+              <span className="size-2.5 rounded-[2px] border-2 border-primary bg-background" />
+            </div>
+          )
           return (
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div
+                aria-label="Resize from the left"
+                className="pointer-events-auto absolute w-2 -translate-x-1/2 cursor-ew-resize"
+                style={{ left: s.left, top: s.top, height: h }}
+                onPointerDown={(e) => startResize(e, b.key, { left: true })}
+              />
               <div
                 aria-label="Resize the width"
                 className="pointer-events-auto absolute w-2 -translate-x-1/2 cursor-ew-resize"
                 style={{ left: s.left + w, top: s.top, height: h }}
-                onPointerDown={(e) => startResize(e, b.key, { x: true, y: false })}
+                onPointerDown={(e) => startResize(e, b.key, { right: true })}
+              />
+              <div
+                aria-label="Resize from the top"
+                className="pointer-events-auto absolute h-2 -translate-y-1/2 cursor-ns-resize"
+                style={{ left: s.left, top: s.top, width: w }}
+                onPointerDown={(e) => startResize(e, b.key, { top: true })}
               />
               <div
                 aria-label="Resize the height"
                 className="pointer-events-auto absolute h-2 -translate-y-1/2 cursor-ns-resize"
                 style={{ left: s.left, top: s.top + h, width: w }}
-                onPointerDown={(e) => startResize(e, b.key, { x: false, y: true })}
+                onPointerDown={(e) => startResize(e, b.key, { bottom: true })}
               />
-              <div
-                aria-label="Resize"
-                className={cn(handle, 'cursor-nwse-resize')}
-                style={{ left: s.left + w, top: s.top + h }}
-                onPointerDown={(e) => startResize(e, b.key, { x: true, y: true })}
-              />
-              <div
-                className={cn(handle, 'pointer-events-none')}
-                style={{ left: s.left, top: s.top }}
-              />
-              <div
-                className={cn(handle, 'pointer-events-none')}
-                style={{ left: s.left + w, top: s.top }}
-              />
-              <div
-                className={cn(handle, 'pointer-events-none')}
-                style={{ left: s.left, top: s.top + h }}
-              />
+              {corner(
+                'Resize',
+                s.left + w,
+                s.top + h,
+                { right: true, bottom: true },
+                'cursor-nwse-resize',
+              )}
+              {corner(
+                'Resize from the top left',
+                s.left,
+                s.top,
+                { left: true, top: true },
+                'cursor-nwse-resize',
+              )}
+              {corner(
+                'Resize from the top right',
+                s.left + w,
+                s.top,
+                { right: true, top: true },
+                'cursor-nesw-resize',
+              )}
+              {corner(
+                'Resize from the bottom left',
+                s.left,
+                s.top + h,
+                { left: true, bottom: true },
+                'cursor-nesw-resize',
+              )}
               {sized[b.key] && (
                 <span
                   className="absolute -translate-x-1/2 rounded-sm bg-primary px-1.5 text-[0.6875rem] leading-5 font-medium text-primary-foreground tabular-nums"

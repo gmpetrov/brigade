@@ -63,9 +63,10 @@ presence come later (end of this file).
      selected boards: their edges and centres snap to the other boards' (Alt
      drag: no snapping), with a red line where they align and the gap to the
      nearest board on each side, in px. Escape while dragging puts them back.
-   - One board selected shows handles: its right edge sets its width (200 to
-     4000 px), its bottom edge its height (200 to 8000, the page then scrolls
-     inside), the corner both, with the size shown as it moves. ⌘D duplicates
+   - One board selected shows handles on its four corners and edges: dragged,
+     they set its width (200 to
+     4000 px) and height (200 to 8000, the page then scrolls
+     inside), its opposite side staying put, with the size shown as it moves. ⌘D duplicates
      the selected boards (each a copy of its page, `name-copy.html`, beside it),
      ⌫ deletes them (their pages stay in the folder; a design keeps one board).
      The title's ⋯ menu does both, and copies a link, exports a PNG or opens the
