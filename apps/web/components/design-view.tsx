@@ -44,7 +44,6 @@ import {
   Minimize2,
   MousePointer2,
   PanelRightClose,
-  PanelRightOpen,
   Palette,
   Play,
   Send,
@@ -714,6 +713,11 @@ function DesignFrame({
 
   function onSelect(next: Selected[]) {
     setSelection(next)
+    // An element picked in Select, the panel folded: it opens on its properties.
+    if (wide && folded && next.length && mode === 'select') {
+      fold(false)
+      setTab('properties')
+    }
     const last = next.at(-1)
     picking.current = mode === 'comment' && last ? `${last.board}:${last.h}` : null
   }
@@ -1506,25 +1510,15 @@ function DesignFrame({
                   aria-label="Knobs"
                   aria-pressed={panel === 'knobs'}
                   onClick={() => {
+                    // Beside the canvas: the panel opens on the knobs, and folds again.
                     if (wide) {
+                      if (panel === 'knobs' && !folded) return fold(true)
                       fold(false)
-                      setTab(panel === 'knobs' && !folded ? 'properties' : 'knobs')
+                      setTab('knobs')
                     } else setTab(tab === 'knobs' ? null : 'knobs')
                   }}
                 >
                   <SlidersHorizontal aria-hidden />
-                </Button>
-              )}
-              {wide && view && folded && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  tooltip="Show the panel"
-                  aria-label="Show the panel"
-                  onClick={() => fold(false)}
-                >
-                  <PanelRightOpen aria-hidden />
                 </Button>
               )}
             </div>
