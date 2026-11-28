@@ -521,6 +521,12 @@ function DesignFrame({
   }
   /** The board before or after the one open alone. */
   function step(by: 1 | -1) {
+    // From all of them: the first screen, or the last.
+    if (!focus) {
+      const first = by > 0 ? allBoards[0] : allBoards.at(-1)
+      if (first) openBoard(first.key)
+      return !!first
+    }
     const at = allBoards.findIndex((b) => b.key === focus)
     const next = allBoards[at + by]
     if (at >= 0 && next) openBoard(next.key)
@@ -1296,6 +1302,34 @@ function DesignFrame({
                     </Hint>
                   ))}
                 </div>
+                {/* Previous and next, side by side before the screen's name: they stay where they
+                    are whatever its length. */}
+                <div className="flex shrink-0 items-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-7 rounded-full"
+                    tooltip="Previous screen (←)"
+                    aria-label="Previous screen"
+                    disabled={allBoards[0]?.key === focus}
+                    onClick={() => step(-1)}
+                  >
+                    <ChevronLeft aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-7 rounded-full"
+                    tooltip="Next screen (→)"
+                    aria-label="Next screen"
+                    disabled={allBoards.at(-1)?.key === focus}
+                    onClick={() => step(1)}
+                  >
+                    <ChevronRight aria-hidden />
+                  </Button>
+                </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -1334,32 +1368,6 @@ function DesignFrame({
                     </DropdownMenuRadioGroup>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                {focused && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      tooltip="Previous screen (←)"
-                      aria-label="Previous screen"
-                      disabled={allBoards[0]?.key === focus}
-                      onClick={() => step(-1)}
-                    >
-                      <ChevronLeft aria-hidden />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      tooltip="Next screen (→)"
-                      aria-label="Next screen"
-                      disabled={allBoards.at(-1)?.key === focus}
-                      onClick={() => step(1)}
-                    >
-                      <ChevronRight aria-hidden />
-                    </Button>
-                  </>
-                )}
               </div>
             )}
 
