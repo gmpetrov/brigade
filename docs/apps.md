@@ -73,14 +73,16 @@ library in threads whose starter has the feature. An app is a folder on the team
 
 A `<script src="https://…">` from a public CDN is pinned as `save_app` saves the app
 (`apps/runner/src/pin-scripts.ts`): the runner downloads it, checks it against the tag's
-`integrity` when it has one, saves it in the app's `_pinned/` folder (named by its address's hash)
+`integrity` when it has one, saves it in the app's `_pinned/` folder (named by its content's hash)
 and points the tag there, with `data-pinned-from` saying where it came from. Only real script
 tags are, as an HTML parser finds them: not a `<script-…>` custom element, nor one written in a
 comment, CDATA, a `<textarea>` or another element whose content is text. Pins are saved before the
-pages that point to them. Named by address, a script saved again writes over its pin, whatever its
-CDN changed, rather than adding one. Pins an earlier save made that this one neither has nor pins are
-named in its result (`pinnedBefore`), never removed by it: a page saved before and not this time may
-still load one, and another save may be under way. Pages are read one at
+pages that point to them. Named by content, a pin is never written over with other bytes: a page
+saved before keeps loading what it was saved with, whatever its CDN sends later or another save
+pins. Nothing is ever removed by a save, since a page saved before may still load a pin; those in
+the library that a save neither has nor pins are named in its result (`pinnedBefore`). So that
+they never stop a save, the pins of a copy of the saved app that the library has with the same
+bytes are not sent again, nor counted in its 200 files. Pages are read one at
 a time, and only those rewritten are kept (20 MB in all); one over 2 MB is not looked at. A pin's
 name is cut to fit the library's 500-character paths. The folder on the
 teammate's computer stays as it was, so each save downloads the scripts again. A script that

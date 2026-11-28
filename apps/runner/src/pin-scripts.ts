@@ -65,6 +65,9 @@ const REDIRECTS_MAX = 5
 const fromCdn = (url: URL) =>
   url.protocol === 'https:' && url.port === '' && PINNED_HOSTS.includes(url.hostname.toLowerCase())
 
+/** A file `pinScripts` names (pinnedName): written once, never with other bytes. */
+export const isPin = (file: string) => /^_pinned\/[0-9a-f]{16}-[^/]+\.m?js$/.test(file)
+
 /** The pages of an app: its HTML files. */
 export const isPage = (file: string) => /\.html?$/i.test(file)
 
@@ -211,13 +214,13 @@ const IMPORTS = new RegExp(
 )
 
 /**
- * A pinned script's name: its address's hash, then its own name, as a script, cut to fit in
+ * A pinned script's name: its content's hash, then its own name, as a script, cut to fit in
  * `max` characters (the library takes paths of up to 500); undefined when even the hash does not.
+ * By content, a pin is never written over with other bytes: a page saved before keeps loading
+ * what it was saved with, whatever its CDN sends later or another save pins.
  */
-function pinnedName(url: URL, module: boolean, max: number) {
-  // By its address: a save that downloads it again writes over the same file, whatever changed
-  // there since, rather than adding one.
-  const hash = createHash('sha256').update(url.href).digest('hex').slice(0, 16)
+function pinnedName(url: URL, bytes: Buffer, module: boolean, max: number) {
+  const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
   const last = url.pathname.split('/').filter(Boolean).pop() ?? ''
   let named = last
   try {
@@ -358,7 +361,7 @@ export async function pinScripts(
           'it is a module that imports other files, which would not load: use a build in one ' +
           'file (a UMD or IIFE script, or a bundled module)',
       }
-    const file = pinnedName(url, module, pathMax)
+    const file = pinnedName(url, fetched.bytes, module, pathMax)
     if (!file) return { why: "the app's library path is too long to hold a pinned script" }
     result.files.set(file, fetched.bytes)
     return { file }

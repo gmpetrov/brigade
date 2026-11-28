@@ -21,6 +21,8 @@ function toolsOf(options: {
   fetch?: (url: string) => Promise<Response>
   /** What the library on this computer has in the app's _pinned/ folder. */
   pinnedBefore?: string[]
+  /** Library paths the library on this computer does not have (else as the folder's). */
+  notInLibrary?: string[]
 }) {
   const asked: Operation[] = []
   const bytes: Record<string, string> = {}
@@ -28,16 +30,17 @@ function toolsOf(options: {
   const tools = libraryTools({
     access: 'read_write',
     libraryDir: '/library',
-    readFile: async (file) => (
-      read.push(file),
-      Buffer.from(
+    readFile: async (file) => {
+      read.push(file)
+      if (options.notInLibrary?.some((f) => file === `/library/${f}`)) throw new Error('ENOENT')
+      return Buffer.from(
         /(app|tool)\.json$/.test(file)
           ? (options.manifest ?? '{"title":"Review"}')
           : /\.html$/.test(file)
             ? (options.html ?? '<p>Hi</p>')
             : '<p>Hi</p>',
       )
-    ),
+    },
     stageFile: async () => {
       throw new Error('not here')
     },
@@ -150,7 +153,7 @@ test('pins an earlier save made and this one no longer has are named, never remo
   assert.doesNotMatch(result.pinnedBefore, /mine/)
 })
 
-test('saving the same scripts again writes over their pins rather than adding some', async () => {
+test("a pin's bytes never change: a script the CDN changed is a new pin", async () => {
   const url = 'https://unpkg.com/dayjs@1'
   let version = 0
   const paths = async () => {
@@ -162,8 +165,27 @@ test('saving the same scripts again writes over their pins rather than adding so
     await run('save_app', { folder: '/w', path: 'a.webapp' })
     return asked.map((o) => o.path).filter((p) => p.includes('/_pinned/'))
   }
-  // What the CDN sends changed (a version tag moved): the same file, in place.
-  assert.deepEqual(await paths(), await paths())
+  const first = await paths()
+  assert.notDeepEqual(await paths(), first)
+})
+
+test('a copy of the saved app with its earlier pins saves: pins the library has are not sent', async () => {
+  const pins = Array.from(
+    { length: 250 },
+    (_, i) => `_pinned/${i.toString(16).padStart(16, '0')}-lib.js`,
+  )
+  const { asked, run } = toolsOf({
+    tools: true,
+    files: ['index.html', 'app.json', ...pins],
+    // One of them the library does not have: that one is sent.
+    notInLibrary: [`a.webapp/${pins[7]}`],
+  })
+  const result = (await run('save_app', { folder: '/w', path: 'a.webapp' })) as { files: number }
+  assert.deepEqual(
+    asked.map((o) => o.path),
+    ['a.webapp/index.html', 'a.webapp/app.json', `a.webapp/${pins[7]}`],
+  )
+  assert.equal(result.files, 3)
 })
 
 test("a pinned script's library path stays within the library's 500 characters", async () => {

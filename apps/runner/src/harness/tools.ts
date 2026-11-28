@@ -61,7 +61,7 @@ import type { LibraryOperation, StagedFile } from '../uploads.js'
 import type { Arrivals, Cut } from './arrivals.js'
 import { answerText, errorMessage } from './events.js'
 import { WIDGET_GUIDE } from './widget-guide.js'
-import { isPage, pinScripts, PINNED_FOLDER } from '../pin-scripts.js'
+import { isPage, isPin, pinScripts, PINNED_FOLDER } from '../pin-scripts.js'
 
 export type ConnectorCaller = (call: {
   connectionId: string
@@ -1689,11 +1689,22 @@ export function libraryTools(options: {
             throw new Error(`The folder has no ${TOOL_ENTRY} at its top`)
           if (!files.includes(TOOL_MANIFEST))
             throw new Error(`The folder has no ${TOOL_MANIFEST} at its top`)
-          if (files.length > TOOL_FILES_MAX)
-            throw new Error(
-              `An app can have up to ${TOOL_FILES_MAX} files; this folder has ${files.length}`,
-            )
           const folder = input.folder.replace(/\/+$/, '')
+          // Pins already in the library with the same bytes (a copy of the saved app): nothing to
+          // send, and not counted, so that the pins earlier saves made never stop a save.
+          const inLibrary: string[] = []
+          for (const file of files.filter(isPin)) {
+            const [here, there] = await Promise.all([
+              options.readFile(`${folder}/${file}`),
+              options.readFile(`${options.libraryDir}/${path}/${file}`).catch(() => undefined),
+            ])
+            if (there?.equals(here)) inLibrary.push(file)
+          }
+          const sent = files.filter((f) => !inLibrary.includes(f))
+          if (sent.length > TOOL_FILES_MAX)
+            throw new Error(
+              `An app can have up to ${TOOL_FILES_MAX} files; this folder has ${sent.length}`,
+            )
           const manifest = await options
             .readFile(`${folder}/${TOOL_MANIFEST}`)
             .then((bytes) => ToolManifest.safeParse(JSON.parse(bytes.toString('utf8'))))
@@ -1715,17 +1726,17 @@ export function libraryTools(options: {
           const contents = new Map<string, Buffer>(pinning.files)
           for (const [file, html] of pinning.pages) contents.set(file, Buffer.from(html, 'utf8'))
           const pins = [...pinning.files.keys()]
-          const added = pins.filter((f) => !files.includes(f))
-          if (files.length + added.length > TOOL_FILES_MAX)
+          const added = pins.filter((f) => !sent.includes(f))
+          if (sent.length + added.length > TOOL_FILES_MAX)
             throw new Error(
-              `An app can have up to ${TOOL_FILES_MAX} files; with its ${added.length} pinned scripts this one has ${files.length + added.length}`,
+              `An app can have up to ${TOOL_FILES_MAX} files; with its ${added.length} pinned scripts this one has ${sent.length + added.length}`,
             )
           let mention: string | undefined
           const saved = await saveFolder(
             folder,
             path,
             // Its pinned scripts first: a page never points to one not saved yet.
-            [...pins, ...files.filter((f) => !pins.includes(f))],
+            [...pins, ...sent.filter((f) => !pins.includes(f))],
             [''],
             { toolCallId, toolName: 'save_app', input },
             (file, output) => {
@@ -1763,8 +1774,8 @@ export function libraryTools(options: {
             ...(unused.length
               ? {
                   pinnedBefore:
-                    `Pinned by an earlier save, and neither in the folder nor pinned now: ${unused.join(', ')}. ` +
-                    'If no page of the app loads one any more, remove it with `delete_from_library`.',
+                    `In its ${PINNED_FOLDER}/ folder in the library, and neither in the folder on this computer nor pinned by this save: ${unused.join(', ')}. ` +
+                    'Saving never removes them, since a page may still load one.',
                 }
               : {}),
             ...(pinning.unscanned.length
