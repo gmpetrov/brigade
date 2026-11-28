@@ -122,6 +122,13 @@ export const SETTINGS_SECTIONS = [
     settings: [],
   },
   {
+    section: 'memory',
+    label: 'Memory',
+    group: 'Teammates',
+    keywords: 'learned knowledge facts summaries',
+    settings: [],
+  },
+  {
     section: 'vault',
     label: 'Secrets',
     group: 'Teammates',

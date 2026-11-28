@@ -200,7 +200,6 @@ export function LibraryBrowser({
   view,
   layout = 'list',
   filter,
-  extraCards,
   onAsk,
   onDesignSystems,
 }: {
@@ -228,8 +227,6 @@ export function LibraryBrowser({
   layout?: LibraryLayout
   /** What the page narrows the entries to (who made them, their kind, pinned only). */
   filter?: LibraryFilter
-  /** Cards shown first at the top of the library, such as Memory. */
-  extraCards?: ReactNode
   /** Opens a new thread with this message, e.g. to ask a teammate about a file. */
   onAsk?: (message: string) => void
   /** Opens the design systems' settings: where each applies, the default. */
@@ -1105,9 +1102,8 @@ export function LibraryBrowser({
         {...dropTarget(folder)}
         className={cn('rounded-xl', over === folder && 'ring-2 ring-primary/40')}
       >
-        {cards && (!empty || (extraCards && !folder)) ? (
+        {cards && !empty ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-4">
-            {!folder && extraCards}
             {shownEntries.map((e) =>
               e.kind === 'folder' ? (
                 <Fragment key={e.folder.path}>{folderCard(e.folder)}</Fragment>

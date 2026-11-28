@@ -20,10 +20,8 @@ import {
 import { toolFolderOf, type LibraryFile } from '@brigade/contracts'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { timeAgo } from '@/components/dashboard'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { DesignSystemsBar } from '@/components/design-systems'
-import { MemoryCard } from '@/components/memory-card'
 import { libraryDocument, useDocumentPanel } from '@/components/document-panel'
 import {
   ALL,
@@ -34,12 +32,11 @@ import {
   type LibraryFilter,
   type LibraryLayout,
 } from '@/components/library-browser'
-import { LibraryCard } from '@/components/library-cards'
 import { AskDialog, CreateTiles, MAKE_KINDS } from '@/components/library-create'
 import { LibraryTrash } from '@/components/library-trash'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -64,13 +61,13 @@ import {
   useApi,
   type LibraryTree,
   type Me,
-  type MemoryOverview,
   type SearchHit,
   type Teammate,
 } from '@/lib/api'
+import { openSettings, settingsHref } from '@/lib/settings-dialog'
 import { cn } from '@/lib/utils'
 
-/** The workspace's shared files and memory, and one search over both. */
+/** The workspace's shared files, and one search over them, its memory and past threads. */
 export default function LibraryPage() {
   return (
     <Suspense>
@@ -79,8 +76,8 @@ export default function LibraryPage() {
   )
 }
 
-/** The files; the memory, which opens from its card; the design systems' settings; the trash. */
-type Mode = 'files' | 'memory' | 'design-systems' | 'trash'
+/** The files; the design systems' settings; the trash. */
+type Mode = 'files' | 'design-systems' | 'trash'
 
 const LAYOUT_KEY = 'brigade.library.layout'
 const FILTER_KEY = 'brigade.library.filter'
@@ -119,7 +116,6 @@ function LibraryView() {
   const params = useSearchParams()
   const router = useRouter()
   const tree = useApi<LibraryTree>('/library/tree', ['library.updated'])
-  const memory = useApi<MemoryOverview>('/library/memory', ['library.updated'])
   const teammates = useApi<Teammate[]>('/teammates', ['teammates.updated'])
   const me = useApi<Me>('/me')
   const [mode, setMode] = useState<Mode>('files')
@@ -134,20 +130,18 @@ function LibraryView() {
   })
   const [filter, setFilter] = useStored<LibraryFilter>(FILTER_KEY, ALL)
   const documents = useDocumentPanel()
-  // What the panel saved: sizes, times and memory previews, once it closes or switches.
+  // What the panel saved: sizes and times, once it closes or switches.
   const shown = JSON.stringify(documents.current?.target ?? null)
   const reloadTree = tree.reload
-  const reloadMemory = memory.reload
   useEffect(() => {
     void reloadTree()
-    void reloadMemory()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the open document changes
   }, [shown])
   const [uploading, setUploading] = useState<string>()
   const [error, setError] = useState<string>()
   const files = useRef<HTMLInputElement>(null)
   const folders = useRef<HTMLInputElement>(null)
-  // ?folder=<path> shows that folder, ?file=<id> that file, ?tab=memory the memory; e.g. from search.
+  // ?folder=<path> shows that folder, ?file=<id> that file; e.g. from search.
   const folder = params.get('folder') ?? ''
   const focus = params.get('file') ?? undefined
   const focusDesign = params.get('design') ?? undefined
@@ -199,7 +193,12 @@ function LibraryView() {
       setMode('files')
       setFilter({ ...ALL, type: asked })
     } else if (asked === 'design-systems') setMode('design-systems')
-    else if (asked === 'memory' || asked === 'trash' || asked === 'files') setMode(asked)
+    // Memory moved to Settings (settings/memory.tsx): an old link opens it there.
+    else if (asked === 'memory') {
+      setMode('files')
+      router.replace('/app/library', { scroll: false })
+      openSettings(settingsHref('memory'))
+    } else if (asked === 'trash' || asked === 'files') setMode(asked)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the address asks
   }, [focus, focusDesign, focusTool, params])
 
@@ -255,27 +254,6 @@ function LibraryView() {
   }
   const searchingNow = searching && query.trim().length > 0
 
-  const workspaceMemory = memory.data?.workspace
-  const extraCards: ReactNode =
-    filterOn(filter) || folder ? null : (
-      <>
-        <LibraryCard
-          kind="memory"
-          label={false}
-          title="Memory"
-          meta={
-            <>
-              {1 + (memory.data?.projects.length ?? 0) + (memory.data?.teammates.length ?? 0)}{' '}
-              memories
-              {workspaceMemory?.updatedAt && ` · ${timeAgo(workspaceMemory.updatedAt)}`}
-            </>
-          }
-          thumb={<MemoryThumb text={workspaceMemory?.text} />}
-          onOpen={() => open('memory')}
-        />
-      </>
-    )
-
   return (
     <div data-look="library" className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-4">
@@ -293,7 +271,7 @@ function LibraryView() {
               <ArrowLeft />
             </Button>
             <h1 className="truncate text-3xl font-extrabold tracking-tight">
-              {mode === 'memory' ? 'Memory' : mode === 'trash' ? 'Trash' : 'Design systems'}
+              {mode === 'trash' ? 'Trash' : 'Design systems'}
             </h1>
           </div>
         )}
@@ -550,11 +528,7 @@ function LibraryView() {
       )}
       {error && <p className="text-sm text-destructive-text">{error}</p>}
 
-      {mode === 'memory' ? (
-        <div className="flex flex-col gap-4">
-          <Memory overview={memory.data} reload={memory.reload} />
-        </div>
-      ) : mode === 'trash' ? (
+      {mode === 'trash' ? (
         <div className="flex flex-col gap-4">
           <LibraryTrash
             onRestored={async (id) => {
@@ -575,7 +549,7 @@ function LibraryView() {
       ) : searchingNow ? (
         <SearchResults
           query={query.trim()}
-          onMemory={() => open('memory')}
+          onMemory={() => openSettings(settingsHref('memory'))}
           onFile={() => (setQuery(''), setSearching(false))}
         />
       ) : (
@@ -607,7 +581,6 @@ function LibraryView() {
               view={view}
               layout={layout}
               filter={filter}
-              extraCards={extraCards}
               onAsk={(m) => ask(m, 'Ask a teammate about it')}
               onDesignSystems={() => open('design-systems')}
             />
@@ -623,122 +596,6 @@ function LibraryView() {
         />
       )}
     </div>
-  )
-}
-
-/** The workspace memory's first lines, by section, on a page. */
-function MemoryThumb({ text }: { text: string | undefined }) {
-  const lines = (text ?? '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('# '))
-    .slice(0, 7)
-  return (
-    <span className="absolute inset-x-[14%] top-4 -bottom-2 flex flex-col gap-1 overflow-hidden rounded-t-lg bg-white px-3.5 py-3 text-neutral-600 shadow-sm">
-      <span className="text-[6.5px] font-bold tracking-wider text-violet-600 uppercase">
-        Workspace
-      </span>
-      {lines.length === 0
-        ? [90, 100, 70].map((w, i) => (
-            <span key={i} className="h-1 rounded-full bg-neutral-200" style={{ width: `${w}%` }} />
-          ))
-        : lines.map((l, i) =>
-            l.startsWith('#') ? (
-              <span
-                key={i}
-                className="text-[6.5px] font-bold tracking-wider text-violet-600 uppercase"
-              >
-                {l.replace(/^#+\s*/, '')}
-              </span>
-            ) : (
-              <span key={i} className="line-clamp-2 text-[7px] leading-snug">
-                {l.replace(/^[-*]\s+/, '').replace(/[*_`]/g, '')}
-              </span>
-            ),
-          )}
-    </span>
-  )
-}
-
-function Memory({
-  overview,
-  reload,
-}: {
-  overview: MemoryOverview | undefined
-  reload: () => Promise<void>
-}) {
-  if (!overview) return <p className="text-sm text-muted-foreground">Loading…</p>
-  return (
-    <>
-      <MemoryCard
-        title="Workspace"
-        description="People, terms, decisions and where things live. Every teammate loads it."
-        file={overview.workspace}
-        target={{ kind: 'workspace_memory' }}
-        onSaved={reload}
-      />
-      {/* A project's empty memory is on its own page; here it would only add an empty card. */}
-      {overview.projects
-        .filter(
-          (p) =>
-            p.memory.documentId &&
-            (p.memory.archived > 0 || p.memory.text.replace(/^#[^\n]*\n+/, '').trim()),
-        )
-        .map((p) => (
-          <MemoryCard
-            key={p.projectId}
-            title={p.name}
-            description={`What teammates know about this project. Every thread in it loads the core; topics, when its work touches them.`}
-            file={p.memory}
-            target={{ kind: 'project_memory', projectId: p.projectId }}
-            onSaved={reload}
-          />
-        ))}
-      {overview.teammates.map((t) => (
-        <MemoryCard
-          key={t.teammateId}
-          title={t.name}
-          description={`What ${t.name} has learned about its job. Only ${t.name} loads it.`}
-          file={t.memory}
-          target={{ kind: 'teammate_memory', teammateId: t.teammateId }}
-          onSaved={reload}
-        />
-      ))}
-      <Card className="gap-0 overflow-hidden pb-0">
-        <CardHeader className="pb-4">
-          <CardTitle>
-            <h2 className="text-base font-bold">Thread summaries</h2>
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Written when a thread goes quiet. Teammates find them with search.
-          </p>
-        </CardHeader>
-        <CardContent className="px-0">
-          {overview.summaries.length === 0 ? (
-            <p className="border-t px-6 py-3 text-sm text-muted-foreground">None yet.</p>
-          ) : (
-            overview.summaries.map((s) => (
-              <div key={s.sessionId} className="flex flex-col gap-1 border-t px-6 py-3">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
-                  <Link
-                    href={`/app/threads/${s.sessionId}`}
-                    className="truncate text-sm font-semibold hover:underline"
-                  >
-                    {s.title}
-                  </Link>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {timeAgo(s.updatedAt)}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {s.text.replace(/^#[^\n]*\n+/, '').trim()}
-                </p>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
-    </>
   )
 }
 
