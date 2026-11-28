@@ -467,9 +467,10 @@ export function DocumentPanel() {
   const frontKey = useRef('')
   const key = JSON.stringify(current?.target ?? null)
   frontKey.current = key
-  // As they are now, for a copy made since: what shows, and whether it has unsaved edits.
+  // What shows now, for a copy made since.
   const frontView = useRef<FileView | 'other'>('other')
-  const frontDirty = useRef(false)
+  // Each Rename or Move dialog opened, numbered: a late answer closes only its own.
+  const dialogs = useRef(0)
   // Each tab opens on the file, unless it was opened on its History.
   useEffect(() => setHistory(historyFor === key), [key, historyFor])
   const libraryId = current?.target.kind === 'library' ? current.target.id : null
@@ -506,9 +507,12 @@ export function DocumentPanel() {
   const mac = useIsMac()
   // What the editor in front offers the bar and the header: undo, redo, a list's progress, Save.
   const [editing, setEditing] = useState<DocumentHandle | null>(null)
-  frontDirty.current = !!editing?.saving?.dirty
   // A Rename or Move dialog, for the file in front when it opened (its tab's key).
-  const [renaming, setRenaming] = useState<{ mode: 'rename' | 'move'; key: string } | null>(null)
+  const [renaming, setRenaming] = useState<{
+    mode: 'rename' | 'move'
+    key: string
+    id: number
+  } | null>(null)
   // An image's zoom (1: it fits), a PDF's zoom and the page in view; each file opens fitted.
   const [zoom, setZoom] = useState(1)
   const [pdfPage, setPdfPage] = useState<{ page: number; count: number }>()
@@ -576,9 +580,10 @@ export function DocumentPanel() {
       const blob = await response.blob()
       const copy = new globalThis.File([blob], `${stem} copy${ext}`, { type: blob.type })
       const made = await uploadNewToLibrary(copy, copyAt, new Set())
-      // The copy opens in its own tab only while this file is still in front with nothing
-      // unsaved: a text file's draft, or a document's edits not saved yet, would be lost.
-      if (frontKey.current === key && frontView.current !== 'text' && !frontDirty.current)
+      // The copy of a file only viewed opens in its own tab, while that file is still in front.
+      // A document or text file's copy stays in the background: switching away from one being
+      // edited could lose what its editor has not saved yet.
+      if (frontKey.current === key && !['editor', 'text'].includes(frontView.current))
         open(libraryDocument(made))
     } catch (e) {
       alert((e as Error).message)
@@ -777,11 +782,15 @@ export function DocumentPanel() {
                   <DropdownMenuSeparator />
                   {view !== 'missing' && (
                     <>
-                      <DropdownMenuItem onSelect={() => setRenaming({ mode: 'rename', key })}>
+                      <DropdownMenuItem
+                        onSelect={() => setRenaming({ mode: 'rename', key, id: ++dialogs.current })}
+                      >
                         <Pencil aria-hidden />
                         Rename
                       </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setRenaming({ mode: 'move', key })}>
+                      <DropdownMenuItem
+                        onSelect={() => setRenaming({ mode: 'move', key, id: ++dialogs.current })}
+                      >
                         <FolderInput aria-hidden />
                         Move to…
                       </DropdownMenuItem>
@@ -1000,8 +1009,9 @@ export function DocumentPanel() {
             onClose={() => setRenaming(null)}
             onDone={(moved) => {
               // Saved after its dialog was dismissed, maybe with another file in front by then:
-              // only this file's dialog closes, and only its own tab takes the new name.
-              setRenaming((r) => (r?.key === key ? null : r))
+              // only this dialog closes, and only its own file's tab takes the new name.
+              const id = renaming.id
+              setRenaming((r) => (r?.id === id ? null : r))
               if (frontKey.current !== key) return
               replace(libraryDocument(moved))
               looked.reload()
