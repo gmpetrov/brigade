@@ -56,7 +56,7 @@ export function subscriptions(accounts: Account[], now = Date.now()): Subscripti
     const read = logins
       .filter((a) => a.lastUsage?.length)
       .sort((a, b) => time(b.lastUsageAt) - time(a.lastUsageAt))[0]
-    // Out once every login is: a reply on one proves it works there (src/subscriptions.ts).
+    // Out once every login is: each keeps its own mark (src/subscriptions.ts in the API).
     const out = logins.every((a) => outAt(a, now))
       ? [...logins].sort((a, b) => time(a.exhaustedUntil) - time(b.exhaustedUntil))[0]
       : undefined

@@ -1,6 +1,5 @@
 // Who each account a turn ran on is signed in as, told to the API (account.identity): one
-// subscription signed in on several computers then shows once in the usage menu, and its limits
-// apply to all its logins. Read from the vendor's own CLI, never from its credentials: Claude's
+// subscription signed in on several computers then shows once in the usage menu. Read from the vendor's own CLI, never from its credentials: Claude's
 // `auth status`, Codex's `account/read` (it calls no model and spends no usage). Read once a turn
 // is over, never holding it up.
 import type { AccountRef, RunnerToApi } from '@brigade/contracts'
@@ -10,8 +9,8 @@ import { readCodexIdentity } from './codex-usage.js'
 /**
  * One read per account at most this often. A login Brigade signed in has a folder of its own and
  * changes only through Brigade's sign-in (account.login.done), so hours; the machine's own login
- * can be signed in as someone else at any time, so after nearly every turn: its usage and limits
- * would otherwise count as the person it was.
+ * can be signed in as someone else at any time, so after nearly every turn: it would otherwise
+ * show under the person it was.
  */
 const EVERY_MS = { brigade: 6 * 60 * 60_000, machine: 60_000 }
 

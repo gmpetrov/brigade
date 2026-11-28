@@ -29,7 +29,6 @@ import { noteDisk } from '../computer-disk.js'
 import { keepFilesApart } from '../event-files.js'
 import { countEvents } from '../event-volume.js'
 import { maskSecretsIn } from '../secrets.js'
-import { takeSubscriptionLimit } from '../subscriptions.js'
 import { dropDeadWaiters, type Live } from '../held-calls.js'
 import type { Session } from '../generated/prisma/client.js'
 import type { SessionStatus } from '../generated/prisma/enums.js'
@@ -530,7 +529,6 @@ async function finishLogin(
     // What the vendor's CLI said, redacted by the runner: the person saw it, support can too.
     ...(!message.ok && message.error ? { data: { error: message.error.slice(0, 300) } } : {}),
   })
-  if (message.ok) await takeSubscriptionLimit(hub.workspaceId, login.accountId)
   // The workspace owner's only login: their Chief runs on it.
   if (message.ok && (await alignChief(conn.workspaceId, login.memberId)))
     hub.notifyList('teammates.updated')
@@ -823,12 +821,10 @@ async function noteIdentity(
     ...(message.org ? { vendorOrg: message.org } : {}),
   }
   if (!Object.keys(data).length) return
-  const { count } = await prisma.account.updateMany({
+  await prisma.account.updateMany({
     where: { id: message.accountId, workspaceId: hub.workspaceId, computerId: conn.computerId },
     data,
   })
-  // Now one with its subscription's other logins: out too while one of them is.
-  if (count) await takeSubscriptionLimit(hub.workspaceId, message.accountId)
 }
 
 /** A member's machine read its logins again after hello (machine.logins): as hello's. Onboarding

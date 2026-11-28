@@ -470,9 +470,9 @@ export const RunnerToApi = z.discriminatedUnion('type', [
    */
   z.object({ type: z.literal('machine.logins'), logins: z.array(MachineLogin) }),
   /**
-   * Who an account on this computer is signed in as, read after a turn on it (at most every few
-   * hours): the usage menu shows one subscription signed in on several computers once, and its
-   * limits apply to all of them (src/subscriptions.ts in the API). An older API drops it.
+   * Who an account on this computer is signed in as, read after a turn on it: the usage menu shows
+   * one subscription signed in on several computers once (src/subscriptions.ts in the API). An
+   * older API drops it.
    */
   z.object({ type: z.literal('account.identity'), accountId: z.string(), ...LoginIdentity }),
   z.object({ type: z.literal('events'), events: z.array(SequencedEvent) }),

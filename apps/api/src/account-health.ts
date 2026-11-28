@@ -111,8 +111,7 @@ export async function noteOneAccount(
         ...(usage?.event.type === 'usage.updated'
           ? { lastUsage: usage.event.limits as Prisma.InputJsonValue, lastUsageAt: new Date() }
           : {}),
-        // A reply also proves usage is back, sooner than the reset said (a plan upgraded). Only
-        // this login's: its subscription's others say so with their own (src/subscriptions.ts).
+        // A reply also proves usage is back, sooner than the reset said (a plan upgraded).
         ...(worked ? { status: 'ready', exhaustedUntil: null } : {}),
       },
     })
