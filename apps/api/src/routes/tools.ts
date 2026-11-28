@@ -53,8 +53,10 @@ export const tools = new Hono<AppEnv>()
 
   /** Allow the accounts again once the tool changed. */
   .post('/accounts/allow', async (c) => {
-    const { path, id } = await parseBody(c.req.raw, ApproveToolChange)
-    return c.json({ allowed: await approveToolChange(c.var.db, c.var.scope, path, id) })
+    const { path, id, revision } = await parseBody(c.req.raw, ApproveToolChange)
+    return c.json({
+      allowed: await approveToolChange(c.var.db, c.var.scope, path, id, revision),
+    })
   })
 
   .post('/state', async (c) => {

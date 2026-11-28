@@ -63,12 +63,53 @@ export function retiredAppFolderRefusal(path: string) {
 /** The library path of an app's manifest. */
 export const toolManifestPath = (folder: string) => `${folder}/${TOOL_MANIFEST}`
 
+/** An App's operation, by the name its catalog gives it (`list_issues`, `search_console_query`). */
+export const ToolOperationName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^\S+$/, 'An operation name, without spaces')
+
+/**
+ * The operations a tool's declarations let it use on an account, given the needs that account
+ * answers (those of its kind): undefined for any, when one of them lists none; else those listed by
+ * one of them. The API calls by this (apps/api/src/tools.ts) and the Accounts panel shows it.
+ */
+export function declaredOperations(
+  needs: readonly Pick<ToolAppNeed, 'operations'>[],
+): string[] | undefined {
+  if (needs.some((need) => need.operations === undefined)) return undefined
+  return [...new Set(needs.flatMap((need) => need.operations ?? []))]
+}
+
+/** Whether a tool's declarations let it use an operation of an account (declaredOperations). */
+export function declaresOperation(
+  needs: readonly Pick<ToolAppNeed, 'operations'>[],
+  operation: string,
+) {
+  if (needs.length === 0) return false
+  const declared = declaredOperations(needs)
+  return declared === undefined || declared.includes(operation)
+}
+
 /** An App a tool asks for: its kind (`github`, `posthog`…) and whether it changes things there. */
 export const ToolAppNeed = z.object({
   kind: z.string().trim().min(1).max(100),
   access: z.enum(['read', 'read_write']).default('read'),
   /** Why, in a line, shown to the person attaching an account. */
   why: z.string().max(300).optional(),
+  /**
+   * The operations it calls, by name (`list_issues`): shown to the person attaching an account,
+   * and the only ones its page may list or call. Left out, every operation of its access. A bad
+   * name is left out; a list left empty that way allows none rather than all.
+   */
+  operations: z
+    .array(ToolOperationName.nullable().catch(null))
+    .max(100)
+    .transform((list) => [...new Set(list.filter((o): o is string => o !== null))])
+    .optional()
+    .catch([]),
 })
 export type ToolAppNeed = z.infer<typeof ToolAppNeed>
 
@@ -126,6 +167,11 @@ export type ToolAccount = {
   /** The tool changed since it was attached: its calls wait until someone allows it again. */
   changed: boolean
   attachedBy: string | null
+  /**
+   * The operations the tool may call with it, as the API decides (declaredOperations): null for
+   * any of its access. Missing from an API older than declarations.
+   */
+  operations?: string[] | null
 }
 
 /** What the dashboard needs to show a tool. */
@@ -143,17 +189,37 @@ export type ToolView = {
   teammate: { id: string; name: string } | null
   accounts: ToolAccount[]
   /** Accounts of the workspace this member may attach, by the App the tool asks for. */
-  attachable: { connectionId: string; kind: string; app: string; account: string }[]
+  attachable: {
+    connectionId: string
+    kind: string
+    app: string
+    account: string
+    /** What the tool could call with it, once attached (ToolAccount's). */
+    operations?: string[] | null
+  }[]
   /** Whether this member may attach and detach accounts. */
   mayAttach: boolean
+  /** The version of its files this view shows (ToolRevision). */
+  revision?: string
   expiresAt: string
 }
+
+/**
+ * The version of an app's files the person looked at (the view's `revision`): attaching an account
+ * or allowing the app again is refused (409 `app_changed`) once it changed since, so that what is
+ * allowed is what the Accounts panel showed. Left out by a dashboard older than it.
+ */
+export const ToolRevision = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/)
+  .optional()
 
 export const AttachToolAccount = z.object({
   path: LibraryPath,
   id: ToolId,
   connectionId: z.string().min(1).max(64),
   access: z.enum(['read', 'read_write']),
+  revision: ToolRevision,
 })
 
 export const DetachToolAccount = z.object({
@@ -163,7 +229,7 @@ export const DetachToolAccount = z.object({
 })
 
 /** Allow a tool's accounts again after it changed: every account attached to it. */
-export const ApproveToolChange = z.object({ path: LibraryPath, id: ToolId })
+export const ApproveToolChange = z.object({ path: LibraryPath, id: ToolId, revision: ToolRevision })
 
 /** Longest key a tool keeps state under, and largest value. */
 export const TOOL_STATE_KEY_MAX = 200

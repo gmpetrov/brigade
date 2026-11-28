@@ -8,7 +8,13 @@
 // button, by the people allowed to. Ask talks about it with a teammate, as for any
 // library file (components/document-discussion.tsx): in the thread that saved it, else
 // in a new one, its mention in the reply box.
-import { PreviewElement, toolName, type ToolView } from '@brigade/contracts'
+import {
+  PreviewElement,
+  declaredOperations,
+  toolName,
+  type ToolAppNeed,
+  type ToolView,
+} from '@brigade/contracts'
 import {
   AppWindow,
   ChevronDown,
@@ -661,7 +667,7 @@ function ToolAccounts({
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
-  const needs = view.manifest?.apps ?? []
+  const needs = needsByKind(view.manifest?.apps ?? [])
   const changed = view.accounts.some((a) => a.changed)
 
   async function run(path: string, body: unknown) {
@@ -672,6 +678,12 @@ function ToolAccounts({
       await onChanged()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      // Changed since it was shown: shown again as it is now, for the person to look at.
+      if (
+        e instanceof ApiError &&
+        (e.body as { code?: unknown } | undefined)?.code === 'app_changed'
+      )
+        await onChanged().catch(() => undefined)
     } finally {
       setBusy(false)
     }
@@ -698,7 +710,11 @@ function ToolAccounts({
               className="self-start"
               disabled={busy || !view.mayAttach}
               onClick={() =>
-                void run('/apps/accounts/allow', { path: view.folder, id: view.toolId })
+                void run('/apps/accounts/allow', {
+                  path: view.folder,
+                  id: view.toolId,
+                  revision: view.revision,
+                })
               }
             >
               Allow the changed app
@@ -737,6 +753,7 @@ function ToolAccounts({
                         {!a.usable && ' · personal: only its owner’s calls use it'}
                         {a.changed && ' · waiting to be allowed again'}
                       </span>
+                      <OperationsLine operations={a.operations} />
                     </span>
                     {view.mayAttach && (
                       <Button
@@ -762,7 +779,10 @@ function ToolAccounts({
                     key={a.connectionId}
                     className="flex items-center gap-2 rounded-md px-3 py-2 text-sm"
                   >
-                    <span className="min-w-0 flex-1 truncate">{a.account}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{a.account}</span>
+                      <OperationsLine operations={a.operations} />
+                    </span>
                     <Button
                       type="button"
                       size="sm"
@@ -774,6 +794,8 @@ function ToolAccounts({
                           id: view.toolId,
                           connectionId: a.connectionId,
                           access: need.access,
+                          // What it shows: refused once the app changed since.
+                          revision: view.revision,
                         })
                       }
                     >
@@ -876,4 +898,42 @@ function useToolSelect(
     [send],
   )
   return { available, on, set }
+}
+
+/**
+ * What an app asks of each App, as attaching an account of it gives it: one entry a kind, however
+ * many app.json lists. It changes things there when one of them does, and may call what the API
+ * lets it call with that account (declaredOperations): any operation when one lists none.
+ */
+function needsByKind(needs: readonly ToolAppNeed[]): ToolAppNeed[] {
+  const kinds = [...new Set(needs.map((n) => n.kind))]
+  return kinds.map((kind) => {
+    const same = needs.filter((n) => n.kind === kind)
+    const why = [...new Set(same.map((n) => n.why).filter((w): w is string => !!w))].join(' ')
+    const operations = declaredOperations(same)
+    return {
+      kind,
+      access: same.some((n) => n.access === 'read_write') ? 'read_write' : 'read',
+      ...(why ? { why } : {}),
+      ...(operations !== undefined ? { operations } : {}),
+    }
+  })
+}
+
+/**
+ * What the app may call with an account, as the API decides it: only the operations its app.json
+ * lists for it, or any of the attachment's access when it lists none for it. Nothing from an API
+ * that does not say.
+ */
+function OperationsLine({ operations }: { operations: string[] | null | undefined }) {
+  if (operations === undefined) return null
+  return (
+    <span className="block text-xs break-words text-muted-foreground">
+      {operations === null
+        ? 'Calls any operation its access allows'
+        : operations.length > 0
+          ? `Only calls ${operations.join(', ')}`
+          : 'Calls none of its operations'}
+    </span>
+  )
 }
