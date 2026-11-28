@@ -592,7 +592,6 @@ function LibraryView() {
           {!folder && !filterOn(filter) && (
             <CreateTiles
               folder={folder}
-              teammates={teammates.data}
               apps={tools}
               onBlank={(k) => void blank(k)}
               onUpload={() => files.current?.click()}
