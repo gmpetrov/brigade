@@ -196,17 +196,29 @@ export async function resolve(key: string, now = new Date()) {
 }
 
 /**
- * For a check over many things (computers, Workers): raise what it found under `prefix`,
- * and resolve the open alerts under it that it no longer finds.
+ * An open alert, as `settle` asks whether one it no longer finds still lasts: `lastAt`, when a
+ * check last raised it.
  */
-export async function settle(prefix: string, found: Alert[], now = new Date()) {
+export type OpenAlert = { key: string; lastAt: Date }
+
+/**
+ * For a check over many things (computers, Workers): raise what it found under `prefix`,
+ * and resolve the open alerts under it that it no longer finds, but those `held` says still
+ * last though not seen now (left as they are: neither told again nor ended).
+ */
+export async function settle(
+  prefix: string,
+  found: Alert[],
+  now = new Date(),
+  held: (alert: OpenAlert) => boolean = () => false,
+) {
   for (const alert of found) await raise(alert, now)
   const open = await prisma.opsAlert.findMany({
     where: { key: { startsWith: prefix }, resolvedAt: null },
-    select: { key: true },
+    select: { key: true, lastAt: true },
   })
   const still = new Set(found.map((a) => a.key))
-  for (const { key } of open) if (!still.has(key)) await resolve(key, now)
+  for (const row of open) if (!still.has(row.key) && !held(row)) await resolve(row.key, now)
 }
 
 /** What is wrong now, for GET /health/ops. */

@@ -32,6 +32,8 @@ const {
   silentTurnProblems,
   silentFor,
   onConnectedRunners,
+  backlogHeld,
+  checkBacklogs,
   backlogMatters,
   backlogProblem,
   BACKLOG_AGE_MS,
@@ -277,6 +279,47 @@ describe('alerts on what waits', () => {
     assert.equal(backlogMatters({ kind: 'member_machine' }, false), false)
     assert.equal(backlogMatters({ kind: 'member_machine' }, true), true)
     assert.equal(backlogMatters({ kind: 'cloud' }, false), true)
+  })
+
+  // 2026-11-28: one command for a member's laptop, waking now and then, raised and resolved
+  // "Commands piling up" 5 times in 2 hours, as its age passed 30 min while it was online.
+  test("a member's machine is not judged by its commands' age, which fail at 24 hours", () => {
+    const laptop = {
+      id: 'm1',
+      name: 'Mac',
+      kind: 'member_machine',
+      status: 'online',
+      updatedAt: new Date(now),
+      workspace: { name: 'Acme' },
+    }
+    const at = (ms: number) => new Date(now - ms)
+    for (const age of [BACKLOG_AGE_MS, 2 * 60 * MIN, 23 * 60 * MIN + 59 * MIN])
+      assert.equal(backlogProblem(laptop, { count: 1, oldest: at(age) }, now), null, `${age}`)
+    // Its runner online yet not taking many: still a backlog, critical by count alone.
+    assert.equal(
+      backlogProblem(laptop, { count: BACKLOG_COUNT, oldest: at(MIN) }, now)?.severity,
+      'warning',
+    )
+    assert.equal(
+      backlogProblem(laptop, { count: 5 * BACKLOG_COUNT, oldest: at(MIN) }, now)?.severity,
+      'critical',
+    )
+    assert.equal(
+      backlogProblem(laptop, { count: BACKLOG_COUNT, oldest: at(10 * 60 * MIN) }, now)?.severity,
+      'warning',
+    )
+  })
+
+  test('an open backlog lasts while a command from before it was last raised still waits', () => {
+    const alert = { key: 'backlog:c1', lastAt: new Date(now - 10 * MIN) }
+    const since = (ms: number) => new Map([['c1', new Date(now - ms)]])
+    // One it was raised for, still waiting (the laptop asleep again, the count dipping).
+    assert.equal(backlogHeld(alert, since(45 * MIN)), true)
+    assert.equal(backlogHeld(alert, since(10 * MIN)), true)
+    // Those went through or failed; only newer ones wait, or none: over.
+    assert.equal(backlogHeld(alert, since(5 * MIN)), false)
+    assert.equal(backlogHeld(alert, new Map()), false)
+    assert.equal(backlogHeld({ ...alert, key: 'backlog:c2' }, since(45 * MIN)), false)
   })
 })
 
@@ -695,6 +738,45 @@ describe('against the database', { skip: !database && 'no database answers' }, (
     const json = await dispatch(t.connection, { id: `json-${suffix}`, type: 'received', ...alert })
     assert.equal(json.started, 1)
     assert.equal(await db.session.count({ where: { triggerId: t.id } }), 1)
+  })
+
+  // A check started at `now`, its commands read later (earlier checks take a while): those that
+  // came meanwhile must hold its alert too, or the laptop asleep at the next check ends it.
+  test('commands queued while the check runs hold its alert, the laptop asleep or not', async () => {
+    const key = `backlog:${ids.laptop}`
+    const tick = Date.now()
+    const queued = new Date(tick + 2_000)
+    await prisma.runnerCommand.createMany({
+      data: Array.from({ length: BACKLOG_COUNT }, () => ({
+        id: randomUUID(),
+        organizationId: ids.org,
+        workspaceId: ids.workspace,
+        computerId: ids.laptop,
+        type: 'thread.prompt',
+        message: { type: 'thread.prompt', text: 'Go on', memberId: null } as never,
+        createdAt: queued,
+      })),
+    })
+    try {
+      const only = (computer: { id: string }) => computer.id === ids.laptop
+      await checkBacklogs(tick, { clock: () => tick + 5_000, online: only })
+      const opened = await prisma.opsAlert.findUniqueOrThrow({ where: { key } })
+      assert.equal(opened.resolvedAt, null)
+      assert.ok(opened.lastAt.getTime() >= queued.getTime(), 'raised once it saw them')
+      // Asleep at the next check, the same commands waiting: it lasts.
+      await checkBacklogs(tick + MIN, { online: () => false })
+      assert.equal((await prisma.opsAlert.findUniqueOrThrow({ where: { key } })).resolvedAt, null)
+      // They went through: over.
+      await prisma.runnerCommand.deleteMany({ where: { computerId: ids.laptop } })
+      await checkBacklogs(tick + 2 * MIN, { online: () => false })
+      assert.notEqual(
+        (await prisma.opsAlert.findUniqueOrThrow({ where: { key } })).resolvedAt,
+        null,
+      )
+    } finally {
+      await prisma.runnerCommand.deleteMany({ where: { computerId: ids.laptop } })
+      await prisma.opsAlert.deleteMany({ where: { key: { in: [key, `backlog:${ids.cloud}`] } } })
+    }
   })
 
   test("a trigger's events for a computer that is down each wait, counted by the backlog check", async () => {
