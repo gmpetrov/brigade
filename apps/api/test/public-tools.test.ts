@@ -166,16 +166,11 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
 
   /** The app's link as a member sees it, and turning it on with these reads. */
   const options = () => request(`/api/library/${entry}/share/app`)
-  const share = async (operations: string[], who: Person = 'ada') => {
+  const share = async (_reads?: string[], who: Person = 'ada') => {
     const { body } = await options()
     return request(`/api/library/${entry}/share`, {
       as: who,
-      body: {
-        app: {
-          operations: operations.map((operation) => ({ connectionId: connection, operation })),
-          revision: body.revision,
-        },
-      },
+      body: { app: { revision: body.revision } },
     })
   }
   const tokenNow = async () =>
@@ -335,9 +330,21 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
       ),
       { notes_count: 0, notes_search: 2 },
     )
-    // Nothing to pick: what a request asks for is ignored, and the link makes only the reads
+    // Nothing to pick: the link makes only the reads
     // the app's queries run, never a write nor a read without a query.
-    const asked = await share(['notes_add_note', 'notes_count', 'notes_nope'])
+    // An older dashboard's ticked reads: refused, to reload, rather than run what was not ticked.
+    const legacy = await request(`/api/library/${entry}/share`, {
+      body: {
+        app: {
+          operations: [{ connectionId: connection, operation: 'notes_count' }],
+          revision: body.revision,
+        },
+      },
+    })
+    assert.equal(legacy.status, 409)
+    assert.equal(legacy.body.code, 'reload')
+    assert.equal(await prisma.libraryShare.count({ where: { organizationId: org } }), 0)
+    const asked = await share()
     assert.equal(asked.status, 200)
     assert.deepEqual(asked.body.share.app.operations, [
       { connectionId: connection, operation: 'notes_search' },
@@ -345,7 +352,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal((await request(`/api/library/${entry}/share`, { method: 'DELETE' })).status, 200)
     // A stale revision is refused.
     const stale = await request(`/api/library/${entry}/share`, {
-      body: { app: { operations: [], revision: '0'.repeat(64) } },
+      body: { app: { revision: '0'.repeat(64) } },
     })
     assert.equal(stale.status, 409)
     assert.equal(stale.body.code, 'app_changed')

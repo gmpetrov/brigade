@@ -109,7 +109,7 @@ export type SharedAppOperation = z.infer<typeof SharedAppOperation>
 /**
  * POST /api/library/:id/share: turns the link on. For an app, the version of its files the member
  * saw (the view's `revision`): its link then makes the reads the app names and fixes the inputs
- * of, decided by the API. `operations` is what an older dashboard sent, ignored.
+ * of, decided by the API. `operations` is what an older dashboard sent: refused, to reload.
  */
 export const ShareFileRequest = z.object({
   app: z

@@ -285,7 +285,9 @@ function AppSharePanel({
     open: a.unavailable ? [] : a.operations.filter((o) => !publicRead(o)),
   }))
   /** Whether some of what the app shows will not load through the link. */
-  const missing = accounts.some((a) => a.unavailable || a.open.length > 0)
+  const missing = accounts.some(
+    (a) => a.unavailable || a.open.length > 0 || !a.operations.some(publicRead),
+  )
 
   /** On: also to share again a changed app. */
   async function turnOn() {
@@ -354,7 +356,7 @@ function AppSharePanel({
               <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
               {accounts.some((a) => a.unavailable)
                 ? 'Some of the app will not load through the link: an account it uses is not one you can share.'
-                : 'Some of the app will not load through the link: it reads without a query its app.json names. Ask the teammate who made it to name its queries.'}
+                : 'Some of the app will not load through the link: it reads without a query its app.json names, or without naming what it calls. Ask the teammate who made it to name its operations and queries.'}
             </p>
           )}
         </div>

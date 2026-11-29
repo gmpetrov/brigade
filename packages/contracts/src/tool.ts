@@ -156,10 +156,23 @@ const QUERY_PARAM = /\{\{([A-Za-z][A-Za-z0-9_]{0,63}):([a-z]+)\}\}/g
 /** Longest string a filled query may hold. */
 const QUERY_STRING_MAX = 50_000
 
+/** Whether a place in a query's text is inside a single-quoted literal of it (`\\` escapes). */
+function quotedAt(text: string, at: number) {
+  let quoted = false
+  for (let i = 0; i < at; i++) {
+    if (text[i] === '\\') i++
+    else if (text[i] === "'") quoted = !quoted
+  }
+  return quoted
+}
+
 /**
  * A query's input with its parameters filled in (docs/apps.md, Queries), or why not: every
- * parameter it uses given, of its type, and none other. A parameter alone in a string of type
- * `int` or `number` becomes a JSON number; elsewhere its value goes in as text.
+ * parameter it uses given, of its type, and none other. A parameter alone in a string is a JSON
+ * value of its own (an `int` or a `number` a JSON number); elsewhere its value goes in as text, where it can only
+ * be a value: a number there is never negative (`x -{{n:int}}` would make `--`, a comment), and a
+ * `word` goes only inside a quoted literal of the template, else it could name a column or end the
+ * query with `--`. A template that puts one elsewhere runs nothing.
  */
 export function fillQuery(
   template: unknown,
@@ -170,7 +183,7 @@ export function fillQuery(
     return { ok: false, error: "A query's parameters are an object of values" }
   const given = params as Record<string, unknown>
   const used = new Set<string>()
-  const value = (name: string, type: string): string | number => {
+  const value = (name: string, type: string, inText: boolean): string | number => {
     if (!Object.hasOwn(QUERY_PARAM_TYPES, type))
       throw new Error(`The query's parameter ${name} has no type Brigade knows: ${type}`)
     used.add(name)
@@ -179,19 +192,26 @@ export function fillQuery(
     const text = typeof v === 'number' ? String(v) : v
     if (
       typeof text !== 'string' ||
-      !new RegExp(`^(?:${QUERY_PARAM_TYPES[type as QueryParamType]})$`).test(text)
+      !new RegExp(`^(?:${QUERY_PARAM_TYPES[type as QueryParamType]})$`).test(text) ||
+      (inText && text.startsWith('-'))
     )
-      throw new Error(`${name} must be a ${type}`)
+      throw new Error(`${name} must be a ${type}${inText ? ', not negative' : ''}`)
     return text
   }
   const fill = (t: unknown, depth: number): unknown => {
     if (depth > 20) throw new Error('The query is too deep')
     if (typeof t === 'string') {
-      const whole = /^\{\{([A-Za-z][A-Za-z0-9_]{0,63}):(int|number)\}\}$/.exec(t)
-      if (whole) return Number(value(whole[1]!, whole[2]!))
-      const out = t.replace(QUERY_PARAM, (_, name: string, type: string) =>
-        String(value(name, type)),
-      )
+      // A whole value: a JSON value of its own, never text of a query.
+      const whole = /^\{\{([A-Za-z][A-Za-z0-9_]{0,63}):([a-z]+)\}\}$/.exec(t)
+      if (whole) {
+        const v = value(whole[1]!, whole[2]!, false)
+        return whole[2] === 'int' || whole[2] === 'number' ? Number(v) : v
+      }
+      const out = t.replace(QUERY_PARAM, (_, name: string, type: string, at: number) => {
+        if (type === 'word' && !quotedAt(t, at))
+          throw new Error(`The query puts ${name}, a word, outside quotes: it runs nothing`)
+        return String(value(name, type, true))
+      })
       if (out.length > QUERY_STRING_MAX) throw new Error('The query is too long')
       return out
     }

@@ -161,7 +161,7 @@ const publicRead = (queries: number) => queries > 0
  * Turns an app's link on, or shares a changed app again: it then runs, as this member, the app's
  * named queries of the reads it names, on the app as they saw it (`revision`). Nothing to pick:
  * which reads those are is the app's, checked here, never the request's (an older dashboard's
- * `operations` are ignored).
+ * `operations` are refused: reload).
  */
 export async function shareApp(
   db: ScopedDb,
@@ -173,6 +173,10 @@ export async function shareApp(
     throw new HTTPException(403, { message: 'Apps are not available in this workspace yet' })
   if (!request.app)
     throw new HTTPException(400, { message: 'Say which version of the app you saw (`revision`)' })
+  // An older dashboard's panel, where the member ticked reads: what it ran would no longer be
+  // what they ticked. Refused rather than guessed, until the page is reloaded.
+  if (request.app.operations !== undefined)
+    throw refused(409, 'Brigade was updated: reload the page to share this app', 'reload')
   const options = await appShareOptions(db, scope, documentId)
   if (request.app.revision !== options.revision)
     throw refused(409, 'The app changed since you looked: look again', 'app_changed')

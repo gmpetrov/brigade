@@ -117,6 +117,32 @@ test("a query is filled in from the app's text and typed values, never a page's 
   assert.equal(fillQuery(visits, { from: '2026-11-01' }).ok, false)
   assert.equal(fillQuery(visits, { from: '2026-11-01', limit: 1, query: 'x' }).ok, false)
   assert.equal(fillQuery(visits, ['x']).ok, false)
+  // In a query's text, a value never changes its syntax: no negative number (`- -1` makes a
+  // comment), and a word only inside quotes. A template that puts a word elsewhere runs nothing.
+  const filter = { query: "SELECT 1 WHERE x > 10 -{{n:int}} AND team = '{{team:word}}'" }
+  assert.deepEqual(fillQuery(filter, { n: 2, team: 'growth-eu' }), {
+    ok: true,
+    input: { query: "SELECT 1 WHERE x > 10 -2 AND team = 'growth-eu'" },
+  })
+  assert.equal(fillQuery(filter, { n: -1, team: 'growth' }).ok, false)
+  assert.equal(fillQuery(filter, { n: '-1', team: 'growth' }).ok, false)
+  assert.equal(fillQuery({ query: 'SELECT {{col:word}} FROM persons' }, { col: 'email' }).ok, false)
+  assert.equal(
+    fillQuery({ query: "SELECT 1 WHERE a = 'it\\'s' AND b = {{w:word}}" }, { w: 'x' }).ok,
+    false,
+  )
+  assert.equal(
+    fillQuery({ query: "SELECT 1 WHERE a = '' AND b = {{w:word}}" }, { w: 'x' }).ok,
+    false,
+  )
+  // A whole value is a JSON value of its own, negative or a word.
+  assert.deepEqual(
+    fillQuery({ offset: '{{n:int}}', event: '{{e:word}}' }, { n: -3, e: 'pageview' }),
+    {
+      ok: true,
+      input: { offset: -3, event: 'pageview' },
+    },
+  )
   // A type Brigade does not know: nothing runs.
   assert.equal(fillQuery({ q: '{{q:text}}' }, { q: 'anything' }).ok, false)
   // Without parameters, as written.
