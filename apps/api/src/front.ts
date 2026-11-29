@@ -81,8 +81,8 @@ const ONE_SHOT = ['/api/auth/', '/api/connections/oauth/']
 
 /**
  * Whether a request can go again after its forward threw: a read with no body (a socket's upgrade
- * is one) that is not one of ONE_SHOT's, whatever its headers say. A write may have run before the object failed to answer, so
- * it is never sent twice.
+ * is one) that is not one of ONE_SHOT's, whatever its headers say. A write may have run before
+ * the object failed to answer, so it is never sent twice.
  */
 const resendable = (request: Request) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false
