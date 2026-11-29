@@ -1805,8 +1805,13 @@ function DesignCanvasInner({
             ready={Boolean(ready[b.key])}
             picture={pictures[b.key]?.url}
             reload={reloads[b.key] ?? 0}
-            // In Hand too: the layer keeps the pages from taking the drag.
-            select={mode !== 'play' && !panning && !(retyping && retyping.board === b.key)}
+            // In Hand too: the layer keeps the pages from taking the drag. In Play, over a board
+            // showing its picture: a tap brings it close and makes it its page.
+            select={
+              (mode !== 'play' || !live.has(b.key)) &&
+              !panning &&
+              !(retyping && retyping.board === b.key)
+            }
             onFrame={onFrame}
             onMove={onBoardMove}
             onDown={onBoardDown}

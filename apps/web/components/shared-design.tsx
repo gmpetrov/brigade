@@ -54,7 +54,8 @@ export function SharedDesign({
   if (boards.length < 2)
     return (
       <iframe
-        src={url}
+        // Its one screen, which may not be index.html; none listed: index.html.
+        src={boards[0]?.src ?? url}
         title={name}
         // The page's own rules (its CSP) sandbox it too: no cookies, no forms, no calls out.
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
