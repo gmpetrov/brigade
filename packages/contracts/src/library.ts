@@ -1,6 +1,7 @@
 // The document library and memory: files in one shared folder per workspace,
 // Markdown memory at three levels, and one search over both.
 import { z } from 'zod'
+import type { DesignManifest } from './design.js'
 
 /**
  * Largest file the library takes, from a member or a teammate: straight to the bucket, never
@@ -107,6 +108,11 @@ export type SharedFile = {
   markdown?: string
   /** A design's page, on the sandbox origin, to show in a frame. */
   url?: string
+  /**
+   * A design's `design.json` (null: none, or unreadable): its boards, each a page beside `url`,
+   * shown on a canvas as in the library.
+   */
+  manifest?: DesignManifest | null
   /** A file's bytes under the link, and the API path (under /api) of its preview when it is a Word document, spreadsheet or deck. */
   contentUrl?: string
   previewPath?: string
