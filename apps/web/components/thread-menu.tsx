@@ -307,9 +307,10 @@ export function ThreadMenu({ thread, onChanged }: { thread: Thread; onChanged: (
           title={thread.title}
           onClose={() => setRenaming(false)}
           onSave={async (next) => {
-            const ok = await renameThread(thread.id, thread.title, next)
+            // Refused (renameThread said why): stays open with what was typed, to try again.
+            if (!(await renameThread(thread.id, thread.title, next))) return
             setRenaming(false)
-            if (ok) void changed()
+            void changed()
           }}
         />
       )}
