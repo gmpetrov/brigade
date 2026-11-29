@@ -33,6 +33,7 @@ const {
   silentFor,
   onConnectedRunners,
   backlogHeld,
+  checkBacklogs,
   backlogMatters,
   backlogProblem,
   BACKLOG_AGE_MS,
@@ -737,6 +738,45 @@ describe('against the database', { skip: !database && 'no database answers' }, (
     const json = await dispatch(t.connection, { id: `json-${suffix}`, type: 'received', ...alert })
     assert.equal(json.started, 1)
     assert.equal(await db.session.count({ where: { triggerId: t.id } }), 1)
+  })
+
+  // A check started at `now`, its commands read later (earlier checks take a while): those that
+  // came meanwhile must hold its alert too, or the laptop asleep at the next check ends it.
+  test('commands queued while the check runs hold its alert, the laptop asleep or not', async () => {
+    const key = `backlog:${ids.laptop}`
+    const tick = Date.now()
+    const queued = new Date(tick + 2_000)
+    await prisma.runnerCommand.createMany({
+      data: Array.from({ length: BACKLOG_COUNT }, () => ({
+        id: randomUUID(),
+        organizationId: ids.org,
+        workspaceId: ids.workspace,
+        computerId: ids.laptop,
+        type: 'thread.prompt',
+        message: { type: 'thread.prompt', text: 'Go on', memberId: null } as never,
+        createdAt: queued,
+      })),
+    })
+    try {
+      const only = (computer: { id: string }) => computer.id === ids.laptop
+      await checkBacklogs(tick, { clock: () => tick + 5_000, online: only })
+      const opened = await prisma.opsAlert.findUniqueOrThrow({ where: { key } })
+      assert.equal(opened.resolvedAt, null)
+      assert.ok(opened.lastAt.getTime() >= queued.getTime(), 'raised once it saw them')
+      // Asleep at the next check, the same commands waiting: it lasts.
+      await checkBacklogs(tick + MIN, { online: () => false })
+      assert.equal((await prisma.opsAlert.findUniqueOrThrow({ where: { key } })).resolvedAt, null)
+      // They went through: over.
+      await prisma.runnerCommand.deleteMany({ where: { computerId: ids.laptop } })
+      await checkBacklogs(tick + 2 * MIN, { online: () => false })
+      assert.notEqual(
+        (await prisma.opsAlert.findUniqueOrThrow({ where: { key } })).resolvedAt,
+        null,
+      )
+    } finally {
+      await prisma.runnerCommand.deleteMany({ where: { computerId: ids.laptop } })
+      await prisma.opsAlert.deleteMany({ where: { key: { in: [key, `backlog:${ids.cloud}`] } } })
+    }
   })
 
   test("a trigger's events for a computer that is down each wait, counted by the backlog check", async () => {

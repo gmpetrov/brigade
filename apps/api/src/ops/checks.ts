@@ -625,9 +625,25 @@ export function backlogHeld(alert: OpenAlert, waitingSince: Map<string, Date>) {
   return !!oldest && oldest.getTime() <= alert.lastAt.getTime()
 }
 
-/** Indexed (RunnerCommand_pending_computer): one row per computer with commands waiting. */
-async function checkBacklogs(now: number) {
+/**
+ * Indexed (RunnerCommand_pending_computer): one row per computer with commands waiting. `clock`:
+ * the time now on `now`'s clock (runChecks starts it at `now`, earlier checks take a while), read
+ * once the commands are: an alert is raised at that time, which every command it saw precedes, so
+ * that backlogHeld holds it for them. `online`: whether a computer's runner is connected.
+ */
+export async function checkBacklogs(
+  now: number,
+  {
+    clock = () => now,
+    online = (computer: { id: string; workspaceId: string }) =>
+      hubs.get(computer.workspaceId).isOnline(computer.id),
+  }: {
+    clock?: () => number
+    online?: (computer: { id: string; workspaceId: string }) => Promise<boolean> | boolean
+  } = {},
+) {
   const waiting = await computersWaiting()
+  const seen = new Date(Math.max(now, clock()))
   const computers = waiting.length
     ? await prisma.computer.findMany({
         where: { id: { in: waiting.map((w) => w.computerId) }, status: { not: 'destroyed' } },
@@ -670,10 +686,9 @@ async function checkBacklogs(now: number) {
       continue
     waitingSince.set(computer.id, w._min.createdAt)
     if (!problem) continue
-    if (backlogMatters(computer, await hubs.get(computer.workspaceId).isOnline(computer.id)))
-      found.push(problem)
+    if (backlogMatters(computer, await online(computer))) found.push(problem)
   }
-  await settle('backlog:', found, new Date(now), (alert) => backlogHeld(alert, waitingSince))
+  await settle('backlog:', found, seen, (alert) => backlogHeld(alert, waitingSince))
 }
 
 /** Brigade's endpoint at Stripe: there, and not disabled by Stripe after days of failures. */
@@ -879,13 +894,14 @@ let running = false
 export async function runChecks(now = Date.now()) {
   if (running) return
   running = true
+  const started = Date.now()
   try {
     // The first four need only the database; the others, Cloudflare's and Stripe's APIs too.
     const steps: [string, () => Promise<unknown>][] = [
       ['failures', () => checkFailures(now)],
       ['computers', () => checkComputers(now)],
       ['events waiting', () => checkEventsWaiting(now)],
-      ['command backlogs', () => checkBacklogs(now)],
+      ['command backlogs', () => checkBacklogs(now, { clock: () => now + Date.now() - started })],
       ['jobs queue', () => checkJobQueues(now)],
       ['silent turns', () => checkSilentTurns(now)],
     ]
