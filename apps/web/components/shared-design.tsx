@@ -2,9 +2,10 @@
 // A design behind its public link (app/s/[token]): every screen of it on a canvas, as in the
 // library, to look at only. Its screens in rows by section, one opened alone (picked from the
 // list, or stepped through with ← →), fitted or filling the width, the zoom and the minimap;
-// Play uses the pages as in a browser. Nothing is edited, commented or asked here. The pages come
-// from the sandbox origin under the link (`/s/<token>/…`), each with the bridge the canvas
-// talks to, for as long as the link is on.
+// Play uses the pages as in a browser. Nothing is edited, commented or asked here. A design of
+// one screen is its page alone, as wide as the window, as before. The pages come from the
+// sandbox origin under the link (`/s/<token>/…`), each with the bridge the canvas talks to, for
+// as long as the link is on.
 import { designBoards, DESIGN_ENTRY, type DesignManifest } from '@brigade/contracts'
 import { Hand, Play } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -47,6 +48,20 @@ export function SharedDesign({
   }, [url, manifest, name])
   const boards = groups[0]!.boards
   const focused = focus ? boards.find((b) => b.key === focus) : undefined
+
+  // One screen (or a design from before boards): the page itself, as wide as the window, as
+  // links showed it before the canvas, so a page made for the window's width keeps its layout.
+  if (boards.length < 2)
+    return (
+      <iframe
+        src={url}
+        title={name}
+        // The page's own rules (its CSP) sandbox it too: no cookies, no forms, no calls out.
+        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
+        referrerPolicy="no-referrer"
+        className="min-h-0 w-full flex-1 border-0 bg-white"
+      />
+    )
 
   return (
     <div

@@ -35,7 +35,8 @@ Brigade"). Under it:
   of it (the boards of its `design.json`, which the link's answer carries as `manifest`) on the
   library's canvas, to look at only (`components/shared-design.tsx`): rows by section, the
   screen list, one screen alone with ← →, Fit / Fill, the zoom and the minimap, and Play to use
-  the pages as in a browser. Nothing is edited, commented or asked there. Each page comes from
+    the pages as in a browser. Nothing is edited, commented or asked there. A design of one
+  screen (or one from before boards) shows its page alone, as wide as the window, as before. Each page comes from
   the sandbox origin (`DESIGN_URL`, `/s/<token>/…`), served as on the canvas (sandboxed, its
   knobs' values applied, with the bridge and element numbers the canvas talks to).
 - **Any other file** as the library previews it (images, video, audio, PDFs, Word documents,

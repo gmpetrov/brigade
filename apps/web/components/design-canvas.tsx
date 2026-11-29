@@ -1595,6 +1595,8 @@ function DesignCanvasInner({
     left: view.x + x * view.zoom,
     top: view.y + y * view.zoom,
   })
+  /** Boards whose picture could not be taken, at the version tried: not tried again. */
+  const uncaptured = useRef(new Set<string>())
   // Live: the boards that fill most of the view, up to a few; a board kept small on screen shows its
   // picture once it has one; a selected one, or one being retyped or captured, stays live.
   const keep = [...selection.map((x) => x.board), ...(retyping ? [retyping.board] : []), ...pinned]
@@ -1615,12 +1617,16 @@ function DesignCanvasInner({
       const across = Math.min(size.width + mx, left + w) - Math.max(-mx, left)
       const down = Math.min(size.height + my, top + h) - Math.max(-my, top)
       const inView = across > 0 && down > 0
-      if (kept.has(b.key)) return [{ key: b.key, rank: Infinity }]
+      // A board opened alone is its page, however tall: the one to use.
+      if (kept.has(b.key) || b.key === focused?.key) return [{ key: b.key, rank: Infinity }]
       // A tapped board stays live while it is in view.
       if (b.key === opened && inView) return [{ key: b.key, rank: Infinity }]
       if (!inView) return []
       // Too small to use: its picture, unless that is out of date.
       if (w < small && pictures[b.key] && !stale.current.has(b.key)) return []
+      // Its picture could not be taken: last, so the others get theirs (and give back their place).
+      if (uncaptured.current.has(`${b.key}:${shas.current.get(b.key) ?? ''}`))
+        return [{ key: b.key, rank: (across * down) / 1e9 }]
       return [{ key: b.key, rank: across * down }]
     })
     return new Set(
@@ -1630,7 +1636,18 @@ function DesignCanvasInner({
         .map((r) => r.key),
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps -- checks: a picture went out of date
-  }, [settled, touch, size.width, size.height, shownBoards, pictures, keepKey, opened, checks])
+  }, [
+    settled,
+    touch,
+    size.width,
+    size.height,
+    shownBoards,
+    focused,
+    pictures,
+    keepKey,
+    opened,
+    checks,
+  ])
 
   // A tapped board that left the view goes back to its picture when small.
   useEffect(() => {
@@ -1646,6 +1663,7 @@ function DesignCanvasInner({
       (k) =>
         ready[k] &&
         k !== retyping?.board &&
+        !uncaptured.current.has(`${k}:${shas.current.get(k) ?? ''}`) &&
         (!pictures[k] || stale.current.has(k) || pictures[k].sha !== shas.current.get(k)),
     )
     if (!key) return
@@ -1667,9 +1685,10 @@ function DesignCanvasInner({
           const before = picturesRef.current[key]
           if (before) URL.revokeObjectURL(before.url)
           setPictures((all) => ({ ...all, [key]: { url, sha } }))
-        }
+        } else uncaptured.current.add(`${key}:${sha}`)
       } catch {
-        // No picture: the board stays live while it is in view.
+        // No picture: the board stays live while it is in view, after the others.
+        uncaptured.current.add(`${key}:${sha}`)
       } finally {
         taking.current = false
         recheck((n) => n + 1)
