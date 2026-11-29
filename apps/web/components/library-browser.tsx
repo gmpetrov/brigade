@@ -262,7 +262,12 @@ export function LibraryBrowser({
   const [renaming, setRenaming] = useState<string>()
   const [access, setAccess] = useState<string>()
   /** The file whose public link a dialog shows: a design's or an app's page for those. */
-  const [sharing, setSharing] = useState<{ id: string; name: string; about?: string }>()
+  const [sharing, setSharing] = useState<{
+    id: string
+    name: string
+    about?: string
+    app?: boolean
+  }>()
   const [error, setError] = useState<string>()
   const [over, setOver] = useState<string | null>(null)
   const own = useLibrarySort()
@@ -778,8 +783,9 @@ export function LibraryBrowser({
                 id: entry.id,
                 name: label,
                 about: toolRow
-                  ? 'The link opens the app read only, without signing in.'
+                  ? 'The link opens the app, live, without signing in: it reads with your accounts, and changes nothing.'
                   : 'The link shows every board of the design, read only, without signing in.',
+                ...(toolRow && { app: true }),
               })
             }
           >
@@ -1167,6 +1173,7 @@ export function LibraryBrowser({
           documentId={sharing.id}
           name={sharing.name}
           about={sharing.about}
+          app={sharing.app}
           onClose={() => setSharing(undefined)}
         />
       )}

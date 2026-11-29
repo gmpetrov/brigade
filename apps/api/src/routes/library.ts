@@ -9,6 +9,7 @@ import {
   MoveLibraryFolder,
   SaveLibraryUpload,
   SetFolderAccess,
+  ShareFileRequest,
   LIBRARY_FILE_MAX,
   LIBRARY_READ_MAX,
   TRASH_DAYS,
@@ -68,7 +69,8 @@ import {
 import { fileKey, versionBytesKey } from '../library-objects.js'
 import { nextPinPosition } from '../lists.js'
 import { inspectObject } from '../object-check.js'
-import { shareFile, shareOf, unshareFile } from '../library-shares.js'
+import { shareFile, shareKind, unshareFile } from '../library-shares.js'
+import { appShareOf, appShareOptions, shareApp } from '../public-tools.js'
 import { libraryPreview } from '../previews.js'
 import { parseBody, requireRole, requireUser, requireWorkspace, type AppEnv } from '../scope.js'
 import { serveObject } from '../serve-object.js'
@@ -591,10 +593,21 @@ export const library = new Hono<AppEnv>()
    * Its public link (docs/public-links.md), or null. POST turns it on (the one it has, or a new
    * one), DELETE turns it off: its address stops working at once. A viewer may only look.
    */
-  .get('/:id/share', async (c) => c.json({ share: await shareOf(c.var.db, c.req.param('id')) }))
+  .get('/:id/share', async (c) =>
+    c.json({ share: await appShareOf(c.var.db, c.var.scope, c.req.param('id')) }),
+  )
+  /** An app's: what its link could call on this member's behalf, to pick from (src/public-tools.ts). */
+  .get('/:id/share/app', async (c) =>
+    c.json(await appShareOptions(c.var.db, c.var.scope, c.req.param('id'))),
+  )
   .post('/:id/share', async (c) => {
     const { scope, db } = c.var
-    return c.json({ share: await shareFile(db, scope, scope.memberId, c.req.param('id')) })
+    const id = c.req.param('id')
+    const request = await parseBody(c.req.raw, ShareFileRequest)
+    // An app's link acts as this member: what it may call is theirs to pick.
+    if (shareKind(await libraryFile(db, id)).kind === 'app')
+      return c.json({ share: await shareApp(db, scope, id, request) })
+    return c.json({ share: await shareFile(db, scope, scope.memberId, id) })
   })
   .delete('/:id/share', async (c) => {
     const { scope, db } = c.var

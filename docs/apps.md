@@ -56,6 +56,8 @@ means a connected app.
 - **Accounts**, when the app asks for Apps: each App it asks for, the accounts attached for it,
   and those the member may attach. A warning shows on the button while one is missing, or while
   the app changed since its accounts were attached.
+- **Share**, in the panel's bar (and Share publicly… in a Library card's menu): the app's public
+  link, live for anyone who opens it (Public links, below).
 - **Confirmations**: before an app writes to an App, or sends a message to its thread, Brigade
   asks in a dialog of its own, outside the app's frame: the operation, the account and its input,
   or the message. Nothing goes unless the person allows it.
@@ -68,7 +70,8 @@ library in threads whose starter has the feature. An app is a folder on the team
 - `index.html`, its scripts, styles and assets, linked by relative paths;
 - `app.json`: `title`, `description`, `reads` (library folders it lists and loads; its own
   always), `apps` (Apps it calls: `{ kind, access: "read" | "read_write", why, operations }`,
-  `operations` the names of those it calls) and `hosts` (public APIs its script calls directly, as
+  `operations` the names of those it calls, `publicInputs` what each may take through a public link)
+  and `hosts` (public APIs its script calls directly, as
   https origins). Lenient: a bad entry is left out, and an `operations` it cannot read allows none.
 
 A `<script src="https://…">` from a public CDN is pinned as `save_app` saves the app
@@ -129,6 +132,63 @@ never reaches a document that replaced the page; the page says `bye` as it goes,
 waiting for (a question to the person included) is dropped. The dashboard
 (`components/tool-view.tsx`, `lib/tool-host.ts`) checks each call again and makes it with the
 person's session (`/api/apps/*`).
+
+## Public links
+
+A member shares an app through a public link (docs/public-links.md), and it stays **live** for
+whoever opens it, signed out: the numbers it reads through the workspace's accounts are as fresh as
+for a member. Since its bridge has no person behind it, the server decides what it may do
+(`apps/api/src/public-tools.ts`), never the app:
+
+- **Who acts.** The link acts as its sharer: the member who turned it on, or last chose what it may
+  call (`createdByMemberId`). Its calls run with the accounts attached to the app, as that member's
+  calls through the app would (a personal account of someone else's is not offered), and the link
+  answers as off once they leave, become a viewer or lose the `apps` feature.
+- **What it may call.** Only reads. Before the link goes on, Share lists each account the app uses
+  on the member's behalf and the read operations its `app.json` names in that App's `operations`
+  (`GET /api/library/:id/share/app`, `namesOperation`; writes never offered). An App asked for
+  without `operations`, which lets the dashboard call every read, offers none to a link: the
+  public only gets reads the app lists by name. The member ticks those anyone with the link
+  may call, none by default. They are kept on the link (`LibraryShare.appOperations`), with the
+  app's files then (`appRevision`): once the app changes, its public calls are refused
+  (`tool_changed`) until a member shares it again, even if its accounts were allowed again for the
+  dashboard. The page, its files and the folders it reads are served from the app as checked
+  against `appRevision` at that request (`serveToolFile`'s `snapshot`), and a call is made only on
+  that same app (`callToolOperation`'s `revision`): a save in between, even one whose accounts
+  were allowed again at once, never runs or opens a folder through the old link. A call outside
+  the list is refused (`not_allowed`), and a write is refused even if one
+  got in (`read_only`, `callToolOperation`'s `readOnly`). The page names accounts by references of
+  the link's own (`account-1`) or their App's kind: no account's or member's id is published.
+- **Inputs the app fixes.** A read takes whatever input the call sends, so one that runs a query
+  (PostHog's `execute-sql`) would let a visitor query whatever the account can read. An app's
+  `app.json` fixes what each read may take through its link (`publicInputs` in an `apps` entry, by
+  operation): templates of the inputs its code sends, whose strings hold typed blanks (`{{date}}`,
+  `{{datetime}}`, `{{int}}`, `{{number}}`, `{{word}}`, and `{{text}}` only as a whole value, such
+  as a label). A visitor's call must match one exactly, same keys and values, each blank filled
+  with a value of its type (`matchesPublicInput` in contracts), else it is refused
+  (`input_not_allowed`) before it is counted or made. The templates are in the hashed files, so
+  changing them waits for a member to share the app again. A read left out of `publicInputs`
+  takes any input: the panel says so under it ("Any input"), and warns that what it can return
+  becomes readable. An unreadable `publicInputs` allows no input to any read.
+- **Nothing written.** State is the shared keys, read (`state.get` and `state.list` with
+  `shared`); a visitor's own keys are always empty, and a write is refused. No message to the
+  thread, no badge. Library files only from the folders `reads` names, under the link's own
+  address (`/s/<token>/_library/<path>`).
+- **Limits.** 60 App calls a minute through one link and 20 from one visitor (a member's is 120),
+  counted in the database: each call is an audit entry (`tool.public_call`, as the sharer, with the
+  link's id, the operation and a keyed hash of the visitor's address, never the address) written
+  before it runs, by one statement after a lock on the link, so a burst never passes the last
+  place twice. Beside that, 240 requests a minute from one visitor in each API process.
+- **Off at once.** Every request of the link reads its row and its sharer: turned off, or its
+  sharer gone, its view, calls, state, files and page answer 404 from the next request. Nothing it
+  serves is kept by a browser (`no-store`), and large or media library files are streamed through
+  the API rather than through a signed bucket address that would outlive the link.
+- **Where it runs.** On the sandbox origin under `/s/<token>/` (`sharedAppFiles`), as a shared
+  design, with the app's CSP (`toolCsp`, scripts from that address only) and a bridge key of the
+  link's own; no select mode. The public page (`apps/web/app/s/[token]`, `components/public-app.tsx`,
+  `lib/public-tool-host.ts`) is the bridge's other end: it posts to `/api/shared/:token/app/call`,
+  `/operations`, `/state` and `/files` without credentials. The page has no cookie and reaches
+  nothing of the API beyond those routes.
 
 ## Installed apps
 
@@ -320,14 +380,22 @@ window's bridge, and uninstalls.
 - **Limits.** 120 App calls a minute for each member through apps (in each API process). Writes
   through an app, and attaching, taking off and allowing accounts, are in the audit log
   (`tool.app_write`, `tool.account_attached`, `tool.account_detached`, `tool.change_allowed`).
+- **Public links act as the sharer and only read.** Live, not a snapshot, as the member chose: a
+  frozen copy of the page would show numbers of the day it was shared. So the person behind the
+  bridge is the sharer, who picks the reads it may make, and the server enforces the rest (Public
+  links, above).
+- **Public inputs are written in the app, not recorded.** Accepting only inputs a member's own
+  calls sent would break each day nobody opened the app (a query's date moves), and a sharer could
+  not see what was allowed. Templates in `app.json` are read by the person sharing (the panel
+  counts them), hashed with the app, and checked the same way for every visitor.
 - **Not yet.** A vault credential for an API without an App (a proxy that adds a key only for its
-  base URL), an app's own AI calls (the teammate is its AI: the app sends to the thread), and
-  sharing an app through a public link (its bridge would have no person behind it).
+  base URL), and an app's own AI calls (the teammate is its AI: the app sends to the thread).
 
 ## Where it is
 
 - Contracts: `packages/contracts/src/tool.ts` (manifest, requests, bridge script).
 - API: `apps/api/src/tools.ts` (views, state, files, accounts, calls, the sandbox host's `/t/`),
+  `apps/api/src/public-tools.ts` (public links: what they may call, their calls, `/s/` for apps),
   `apps/api/src/routes/tools.ts` (`/api/apps/*`, behind the feature), `ToolState` and
   `ToolAccount` (`prisma/schema.prisma`), `tool_state` in `src/library-calls.ts`.
 - Runner: `save_app`, `read_app_state` (`apps/runner/src/harness/tools.ts`), pinning CDN scripts
@@ -339,7 +407,8 @@ window's bridge, and uninstalls.
 - Brigade.app: `apps/desktop/src/app-windows.ts`, `installed-apps.ts`, `app-install-mac.ts`,
   `app-install-win.ts`, `app-install-linux.ts`.
 - Sample: the Acme workspace's `Projects/Fall launch/visual-review.webapp` (`prisma/seed-tool.ts`).
-- Tests: `apps/api/test/tools.test.ts`, `apps/web/test/tool-host.test.ts`,
+- Tests: `apps/api/test/tools.test.ts`, `apps/api/test/public-tools.test.ts`,
+  `apps/web/test/tool-host.test.ts`, `apps/web/test/public-tool-host.test.ts`,
   `apps/desktop/test/installed-apps.test.ts`,
   `apps/runner/test/save-app.test.ts`, `apps/runner/test/pin-scripts.test.ts`,
   `packages/contracts/test/tool.test.mjs`.

@@ -32,6 +32,7 @@ import { credentials } from './routes/credentials.js'
 import { designs, designSystems } from './routes/designs.js'
 import { tools } from './routes/tools.js'
 import { toolPages } from './tools.js'
+import { sharedAppFiles } from './public-tools.js'
 import { security } from './routes/security.js'
 import { skills } from './routes/skills.js'
 import { gitProxy } from './routes/git.js'
@@ -301,6 +302,7 @@ app.route('/v', designFiles)
 // Tools' pages, on the sandbox origin (DESIGN_URL), as designs': signed, short-lived addresses.
 app.route('/t', toolPages)
 // Shared designs' pages, on the sandbox origin, for as long as their public link is on.
+app.route('/s', sharedAppFiles)
 app.route('/s', sharedDesignFiles)
 // The collab server's calls: documents people edit together. Verified by COLLAB_SECRET.
 app.route('/collab', collab)
