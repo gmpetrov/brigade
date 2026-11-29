@@ -31,9 +31,13 @@ Brigade"). Under it:
   files this published text refers to now (not one named only in a comment). Its stored text is
   never served: a document's link has no `/content`. Checklists show where they stand and change
   nothing. The document's discussions are not shown.
-- **A design**, its whole folder: the link is its `index.html`'s. The page frames it from the
-  sandbox origin (`DESIGN_URL`, `/s/<token>/…`), served as on the canvas (sandboxed, its knobs'
-  values applied) but without the canvas's bridge or element numbers.
+- **A design**, its whole folder: the link is its `index.html`'s. The page shows every screen
+  of it (the boards of its `design.json`, which the link's answer carries as `manifest`) on the
+  library's canvas, to look at only (`components/shared-design.tsx`): rows by section, the
+  screen list, one screen alone with ← →, Fit / Fill, the zoom and the minimap, and Play to use
+  the pages as in a browser. Nothing is edited, commented or asked there. Each page comes from
+  the sandbox origin (`DESIGN_URL`, `/s/<token>/…`), served as on the canvas (sandboxed, its
+  knobs' values applied, with the bridge and element numbers the canvas talks to).
 - **Any other file** as the library previews it (images, video, audio, PDFs, Word documents,
   spreadsheets, decks, text), with **Download**. Its bytes come under the link with the
   library's rules: shown inline only for types that cannot run script on the API's origin.
@@ -58,7 +62,9 @@ Every answer is the file as it is now, never cached (`no-store`), and carries
   paths of anything else beyond what the file's own text says.
 - **A design's page stays on the sandbox origin.** Its script runs as on the canvas: sandboxed,
   with no cookies, no forms and no calls beyond public CDNs (`DESIGN_CSP`, `src/designs.ts`). The
-  page at `/s/<token>` frames it, as the dashboard does.
+  page at `/s/<token>` frames its pages on a canvas, as the dashboard does; the bridge only
+  answers the canvas framing it, by postMessage, and can save nothing (saving takes a member's
+  session).
 
 ## Where it is
 
@@ -68,7 +74,8 @@ Every answer is the file as it is now, never cached (`no-store`), and carries
   sandbox host's `/s/<token>/…` (`sharedDesignFiles`, `src/designs.ts`). Turning one on or off is
   in the audit log (`library.shared`, `library.unshared`) and tells dashboards (`library.updated`).
 - Dashboard: `components/share-button.tsx` (the button, its panel, `useShare`), the public page
-  `app/s/[token]/page.tsx`. A bar keeps the link of the file it shows only (`ShareLinks`,
+  `app/s/[token]/page.tsx` (a design on `components/shared-design.tsx`, with the screen list of
+  `components/design-screen-nav.tsx` the library's canvas uses too). A bar keeps the link of the file it shows only (`ShareLinks`,
   `lib/share-state.ts`): a reply about another file (a tab switched while a request was out), or
   answered by a newer one, changes nothing. Turning a link on or off is numbered as its reply
   lands, so a read that started before it never undoes it, and the file is read again after it.

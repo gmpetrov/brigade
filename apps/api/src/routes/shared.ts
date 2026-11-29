@@ -5,7 +5,7 @@ import { LIBRARY_READ_MAX } from '@brigade/contracts'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { serveAsset } from '../assets.js'
-import { designTitle } from '../designs.js'
+import { sharedDesign } from '../designs.js'
 import { readLibraryFile } from '../library.js'
 import { fileKey } from '../library-objects.js'
 import { sharedOr404, sharedView, shareKind, sharesAsset } from '../library-shares.js'
@@ -23,7 +23,7 @@ export const shared = new Hono()
 
   /** What the link shows: the page at <web>/s/<token> reads it. */
   .get('/:token', async (c) => {
-    const view = await sharedView(await sharedOr404(c.req.param('token')), designTitle)
+    const view = await sharedView(await sharedOr404(c.req.param('token')), sharedDesign)
     c.header('cache-control', 'no-store')
     return c.json(view)
   })

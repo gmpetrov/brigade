@@ -30,15 +30,12 @@ import {
 import {
   ArrowUp,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Download,
   Ellipsis,
   ExternalLink,
   Hand,
   Hammer,
-  LayoutGrid,
   Library,
   Link2,
   Maximize2,
@@ -63,7 +60,6 @@ import Link from 'next/link'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import {
-  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -86,6 +82,7 @@ import {
   type Selected,
 } from '@/components/design-canvas'
 import { DesignEdits, type DesignChange } from '@/components/design-edits'
+import { FitFill, ScreenNav, stepScreen, stepsScreens } from '@/components/design-screen-nav'
 import { DesignProperties, hex } from '@/components/design-properties'
 import { NewThread, useLastTeammate, useThreadDraft } from '@/components/new-thread'
 import { SidePanel } from '@/components/side-panel'
@@ -553,18 +550,11 @@ function DesignFrame({
     setSelection([])
     setAllKnobs(false)
   }
-  /** The board before or after the one open alone. */
+  /** The board before or after the one open alone: whether there was one. */
   function step(by: 1 | -1) {
-    // From all of them: the first screen, or the last.
-    if (!focus) {
-      const first = by > 0 ? allBoards[0] : allBoards.at(-1)
-      if (first) openBoard(first.key)
-      return !!first
-    }
-    const at = allBoards.findIndex((b) => b.key === focus)
-    const next = allBoards[at + by]
-    if (at >= 0 && next) openBoard(next.key)
-    return at >= 0 && !!next
+    const next = stepScreen(allBoards, focus, by)
+    if (next) openBoard(next)
+    return !!next
   }
 
   const wide = width >= WIDE
@@ -1511,13 +1501,7 @@ function DesignFrame({
         if (e.defaultPrevented || !focus || selection.length) return
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
-        const target = e.target as HTMLElement
-        if (
-          target.closest(
-            'input, textarea, select, [contenteditable], [role="menu"], [role="slider"], [role="radiogroup"]',
-          )
-        )
-          return
+        if (!stepsScreens(e.target)) return
         if (step(e.key === 'ArrowRight' ? 1 : -1)) e.preventDefault()
       }}
     >
@@ -1657,134 +1641,11 @@ function DesignFrame({
           {/* Where you are (left) and how it shows (right): one row, so they never overlap. */}
           <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start gap-2">
             {allBoards.length > 1 && (
-              <div className="pointer-events-none flex min-w-0 items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
-                <div role="radiogroup" aria-label="Show" className="flex shrink-0 gap-0.5">
-                  {(
-                    [
-                      [false, LayoutGrid, 'All the screens'],
-                      [true, Square, 'One screen at a time (← →)'],
-                    ] as const
-                  ).map(([one, Icon, label]) => (
-                    <Hint key={label} label={label}>
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={!!focus === one}
-                        aria-label={label}
-                        onClick={() =>
-                          openBoard(
-                            one ? (focus ?? lastBoard?.key ?? allBoards[0]?.key ?? null) : null,
-                          )
-                        }
-                        className={cn(
-                          'flex size-7 items-center justify-center rounded-full',
-                          !!focus === one
-                            ? 'bg-accent text-foreground'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        <Icon aria-hidden className="size-3.5" />
-                      </button>
-                    </Hint>
-                  ))}
-                </div>
-                {/* Previous and next, side by side before the screen's name: they stay where they
-                    are whatever its length. */}
-                <div className="flex shrink-0 items-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-7 rounded-full"
-                    tooltip="Previous screen (←)"
-                    aria-label="Previous screen"
-                    disabled={allBoards[0]?.key === focus}
-                    onClick={() => step(-1)}
-                  >
-                    <ChevronLeft aria-hidden />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-7 rounded-full"
-                    tooltip="Next screen (→)"
-                    aria-label="Next screen"
-                    disabled={allBoards.at(-1)?.key === focus}
-                    onClick={() => step(1)}
-                  >
-                    <ChevronRight aria-hidden />
-                  </Button>
-                </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="min-w-0 shrink justify-start gap-1 px-2"
-                      tooltip="Go to a screen"
-                    >
-                      <span className="truncate">
-                        {focused
-                          ? (focused.title ?? focused.file)
-                          : `All screens · ${allBoards.length}`}
-                      </span>
-                      <ChevronDown aria-hidden className="shrink-0 text-muted-foreground" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="max-h-[60vh] w-72 overflow-y-auto">
-                    <DropdownMenuRadioGroup
-                      value={focus ?? ''}
-                      onValueChange={(v) => openBoard(v || null)}
-                    >
-                      <DropdownMenuRadioItem value="">
-                        All screens
-                        <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                          {allBoards.length}
-                        </span>
-                      </DropdownMenuRadioItem>
-                      {groups.map((g) => (
-                        <BoardList
-                          key={g.key}
-                          title={groups.length > 1 ? g.title : undefined}
-                          boards={g.boards}
-                        />
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+              <ScreenNav groups={groups} focus={focus} onOpen={openBoard} start={lastBoard?.key} />
             )}
 
             <div className="pointer-events-none ml-auto flex shrink-0 items-center gap-0.5 rounded-full border bg-background p-1 shadow-sm [&>*]:pointer-events-auto">
-              {focused && (
-                <div role="radiogroup" aria-label="Size" className="flex gap-0.5">
-                  {(
-                    [
-                      [false, 'Fit', 'The whole screen in view'],
-                      [true, 'Fill', 'As wide as the canvas, scroll to see the rest'],
-                    ] as const
-                  ).map(([filling, label, tip]) => (
-                    <Hint key={label} label={tip}>
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={fill === filling}
-                        onClick={() => setFill(filling)}
-                        className={cn(
-                          'h-7 rounded-full px-2.5 text-xs',
-                          fill === filling
-                            ? 'bg-accent font-medium text-foreground'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {label}
-                      </button>
-                    </Hint>
-                  ))}
-                </div>
-              )}
+              {focused && <FitFill fill={fill} onFill={setFill} />}
               {stacked.length > 0 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -2438,36 +2299,6 @@ function BoardAction({
         </button>
       )}
     </Hint>
-  )
-}
-
-/** A design's boards in the screen list, a section under its name. */
-function BoardList({ title, boards }: { title?: string | undefined; boards: CanvasBoard[] }) {
-  let section: string | undefined
-  return (
-    <>
-      {title && (
-        <DropdownMenuLabel className="mt-1 truncate text-xs text-muted-foreground">
-          {title}
-        </DropdownMenuLabel>
-      )}
-      {boards.map((b) => {
-        const heading = b.section && b.section !== section ? b.section : undefined
-        section = b.section
-        return (
-          <Fragment key={b.key}>
-            {heading && (
-              <DropdownMenuLabel className="mt-1 truncate pl-8 text-xs font-medium text-muted-foreground">
-                {heading}
-              </DropdownMenuLabel>
-            )}
-            <DropdownMenuRadioItem value={b.key}>
-              <span className="truncate">{b.title ?? b.file}</span>
-            </DropdownMenuRadioItem>
-          </Fragment>
-        )
-      })}
-    </>
   )
 }
 
