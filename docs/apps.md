@@ -145,12 +145,18 @@ for a member. Since its bridge has no person behind it, the server decides what 
   calls through the app would (a personal account of someone else's is not offered), and the link
   answers as off once they leave, become a viewer or lose the `apps` feature.
 - **What it may call.** Only reads. Before the link goes on, Share lists each account the app uses
-  on the member's behalf and its read operations the app declares (`GET
-/api/library/:id/share/app`, writes never offered); the member ticks those anyone with the link
+  on the member's behalf and the read operations its `app.json` names in that App's `operations`
+  (`GET /api/library/:id/share/app`, `namesOperation`; writes never offered). An App asked for
+  without `operations`, which lets the dashboard call every read, offers none to a link: the
+  public only gets reads the app lists by name. The member ticks those anyone with the link
   may call, none by default. They are kept on the link (`LibraryShare.appOperations`), with the
   app's files then (`appRevision`): once the app changes, its public calls are refused
   (`tool_changed`) until a member shares it again, even if its accounts were allowed again for the
-  dashboard. A call outside the list is refused (`not_allowed`), and a write is refused even if one
+  dashboard. The page, its files and the folders it reads are served from the app as checked
+  against `appRevision` at that request (`serveToolFile`'s `snapshot`), and a call is made only on
+  that same app (`callToolOperation`'s `revision`): a save in between, even one whose accounts
+  were allowed again at once, never runs or opens a folder through the old link. A call outside
+  the list is refused (`not_allowed`), and a write is refused even if one
   got in (`read_only`, `callToolOperation`'s `readOnly`). The page names accounts by references of
   the link's own (`account-1`) or their App's kind: no account's or member's id is published.
 - **Inputs the app fixes.** A read takes whatever input the call sends, so one that runs a query
@@ -173,8 +179,10 @@ for a member. Since its bridge has no person behind it, the server decides what 
   link's id, the operation and a keyed hash of the visitor's address, never the address) written
   before it runs, by one statement after a lock on the link, so a burst never passes the last
   place twice. Beside that, 240 requests a minute from one visitor in each API process.
-- **Off at once.** Every request of the link reads its row: turned off, its view, calls, state,
-  files and page answer 404 from the next request.
+- **Off at once.** Every request of the link reads its row and its sharer: turned off, or its
+  sharer gone, its view, calls, state, files and page answer 404 from the next request. Nothing it
+  serves is kept by a browser (`no-store`), and large or media library files are streamed through
+  the API rather than through a signed bucket address that would outlive the link.
 - **Where it runs.** On the sandbox origin under `/s/<token>/` (`sharedAppFiles`), as a shared
   design, with the app's CSP (`toolCsp`, scripts from that address only) and a bridge key of the
   link's own; no select mode. The public page (`apps/web/app/s/[token]`, `components/public-app.tsx`,

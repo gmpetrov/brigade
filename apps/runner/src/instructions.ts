@@ -605,7 +605,7 @@ function toolSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
       "app's Accounts button; until then, and again after each save that changes the app, its calls are refused. " +
       '`operations` lists, by name, every operation the app calls: the person attaching an account sees them, and ' +
       'Brigade refuses any other (`code` "not_declared"). Always list them; left out, every operation of its access ' +
-      'is allowed.\n' +
+      'is allowed, and a public link of the app offers none.\n' +
       '- `publicInputs` (in an `apps` entry): what a read may take when someone opens the app through its public ' +
       'link, signed out, by operation name: templates of the input your code sends, whose strings hold typed blanks ' +
       '(`{{date}}`, `{{datetime}}`, `{{int}}`, `{{number}}`, `{{word}}`; `{{text}}` only as a whole value, such as a ' +

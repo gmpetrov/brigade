@@ -93,6 +93,17 @@ export function declaresOperation(
   return declared === undefined || declared.includes(operation)
 }
 
+/**
+ * Whether a tool's declarations name an operation of an account: what a public link may offer.
+ * Unlike declaresOperation, an App asked for without its `operations` names none.
+ */
+export function namesOperation(
+  needs: readonly Pick<ToolAppNeed, 'operations'>[],
+  operation: string,
+) {
+  return needs.some((need) => need.operations?.includes(operation) ?? false)
+}
+
 /** An App a tool asks for: its kind (`github`, `posthog`…) and whether it changes things there. */
 export const ToolAppNeed = z.object({
   kind: z.string().trim().min(1).max(100),

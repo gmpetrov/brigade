@@ -32,6 +32,11 @@ export default function SharedPage() {
         })
         if (!current) return
         if (response.status === 404) return setState({ missing: true })
+        if (response.status === 409) {
+          // An app saved since it was shared: the API says so in words.
+          const body = (await response.json().catch(() => null)) as { error?: string } | null
+          return setState({ error: body?.error ?? 'It changed since it was shared.' })
+        }
         if (!response.ok) return setState({ error: `It could not be opened (${response.status})` })
         setState({ file: (await response.json()) as SharedFile })
       } catch {

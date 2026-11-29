@@ -38,6 +38,7 @@ const { library: libraryRoutes } = await import('../src/routes/library.js')
 const { shared: sharedRoutes } = await import('../src/routes/shared.js')
 const { tools: toolRoutes } = await import('../src/routes/tools.js')
 const { PUBLIC_CALLS_PER_MINUTE, sharedAppFiles } = await import('../src/public-tools.js')
+const { callToolOperation } = await import('../src/tools.js')
 
 const app = new Hono()
 app.route('/api/library', libraryRoutes)
@@ -244,7 +245,13 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
       JSON.stringify({
         title: 'Launch tracker',
         reads: ['Launch/data'],
-        apps: [{ kind: 'notes', access: 'read_write' }],
+        apps: [
+          {
+            kind: 'notes',
+            access: 'read_write',
+            operations: ['notes_search', 'notes_count', 'notes_add_note'],
+          },
+        ],
       }),
     )
     await save('Launch/data/a.csv', 'day,visits\n1,10\n')
@@ -362,7 +369,10 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
       html.headers.get('content-security-policy') ?? '',
       new RegExp(`script-src ${env.DESIGN_URL}/s/${token}/ `),
     )
-    assert.equal((await page(`${env.DESIGN_URL}/s/${token}/app.js`)).status, 200)
+    assert.equal(html.headers.get('cache-control'), 'no-store')
+    const script = await page(`${env.DESIGN_URL}/s/${token}/app.js`)
+    assert.equal(script.status, 200)
+    assert.equal(script.headers.get('cache-control'), 'no-store', 'never kept past the link')
 
     // A read picked: made, as the sharer, and in the audit log.
     const read = await visit(token, 'call', {
@@ -473,7 +483,9 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal(files.status, 200)
     assert.equal(files.body.length, 1)
     assert.ok(files.body[0].url.startsWith(`${env.DESIGN_URL}/s/${token}/_library/`))
-    assert.equal((await page(files.body[0].url)).status, 200)
+    const file = await page(files.body[0].url)
+    assert.equal(file.status, 200)
+    assert.equal(file.headers.get('cache-control'), 'no-store')
     assert.equal((await visit(token, 'files', { folder: 'Launch/secret' })).status, 403)
     assert.equal(
       (await page(`${env.DESIGN_URL}/s/${token}/_library/Launch/secret/b.txt`)).status,
@@ -523,6 +535,14 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal(changed.status, 409)
     assert.equal(changed.body.code, 'tool_changed')
     assert.equal((await request(`/api/library/${entry}/share`)).body.share.app.changed, true)
+    // Nor its page, its files or its state: only the app as it was shared is served.
+    const view = await request(`/api/shared/${token}`)
+    assert.equal(view.status, 409)
+    assert.equal(view.body.code, 'tool_changed')
+    assert.equal((await page(`${env.DESIGN_URL}/s/${token}/index.html`)).status, 409)
+    assert.equal((await page(`${env.DESIGN_URL}/s/${token}/app.js`)).status, 409)
+    assert.equal((await visit(token, 'files', { folder: 'Launch/data' })).status, 409)
+    assert.equal((await visit(token, 'state', { op: 'get', key: 'goal' })).status, 409)
     assert.equal((await share(['notes_search'])).status, 200)
     assert.equal(await tokenNow(), token, 'the same link')
     const again = await visit(token, 'call', {
@@ -563,6 +583,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
           {
             kind: 'notes',
             access: 'read_write',
+            operations: ['notes_search', 'notes_count', 'notes_add_note'],
             publicInputs: { notes_search: [{ q: "visits since '{{date}}'" }] },
           },
         ],
@@ -599,6 +620,118 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
       ["visits since '2026-11-01'"],
       'only the fixed input reached the App',
     )
+  })
+
+  test('a folder its app.json starts to read is not public until it is shared again', async () => {
+    const token = await relink()
+    const manifest = {
+      title: 'Launch tracker',
+      reads: ['Launch/data'],
+      apps: [
+        {
+          kind: 'notes',
+          access: 'read_write',
+          operations: ['notes_search', 'notes_count', 'notes_add_note'],
+        },
+      ],
+    }
+    await save(
+      `${TOOL}/app.json`,
+      JSON.stringify({ ...manifest, reads: ['Launch/data', 'Launch/secret'] }),
+    )
+    // Allowed again for the dashboard at once: the link still never opens the new folder.
+    assert.equal((await request('/api/apps/accounts/allow', { body: { path: TOOL } })).status, 200)
+    assert.equal((await visit(token, 'files', { folder: 'Launch/secret' })).status, 409)
+    assert.equal(
+      (await page(`${env.DESIGN_URL}/s/${token}/_library/Launch/secret/b.txt`)).status,
+      409,
+    )
+    // Once a member shares it again, they chose it.
+    assert.equal((await share(['notes_search'])).status, 200)
+    assert.equal((await visit(token, 'files', { folder: 'Launch/secret' })).status, 200)
+    await save(`${TOOL}/app.json`, JSON.stringify(manifest))
+    assert.equal((await request('/api/apps/accounts/allow', { body: { path: TOOL } })).status, 200)
+    assert.equal((await share(['notes_search'])).status, 200)
+  })
+
+  test('a call runs only on the app the link checked, not one saved since', async () => {
+    // As publicCall makes it once checked: a save in between, even allowed again, is refused.
+    const sharer = {
+      ...scope,
+      userId: user('ada'),
+      memberId: member('ada'),
+      role: 'admin' as const,
+    }
+    const call = (revision: string) =>
+      callToolOperation(
+        db,
+        sharer as never,
+        { path: TOOL, id: entry, connectionId: connection, operation: 'notes_search', input: {} },
+        { readOnly: true, revision },
+      )
+    await assert.rejects(call('0'.repeat(64)), (error: unknown) => {
+      assert.ok(error instanceof HTTPException)
+      assert.equal(error.status, 409)
+      return true
+    })
+    const { body } = await options()
+    assert.equal((await call(body.revision)).ok, true)
+  })
+
+  test('the sharer losing their place stops its page and files too', async () => {
+    const token = await relink()
+    const view = await request(`/api/shared/${token}`)
+    await prisma.member.update({ where: { id: member('ada') }, data: { role: 'viewer' } })
+    try {
+      assert.equal((await page(view.body.url)).status, 404)
+      assert.equal(
+        (await page(`${env.DESIGN_URL}/s/${token}/_library/Launch/data/a.csv`)).status,
+        404,
+      )
+      assert.equal((await visit(token, 'files', { folder: 'Launch/data' })).status, 404)
+    } finally {
+      await prisma.member.update({ where: { id: member('ada') }, data: { role: 'admin' } })
+    }
+    assert.equal((await page(view.body.url)).status, 200)
+  })
+
+  test('an App asked for without naming its operations offers none to the link', async () => {
+    const token = await relink()
+    const manifest = {
+      title: 'Launch tracker',
+      reads: ['Launch/data'],
+      apps: [
+        {
+          kind: 'notes',
+          access: 'read_write',
+          operations: ['notes_search', 'notes_count', 'notes_add_note'],
+        },
+      ],
+    }
+    await save(
+      `${TOOL}/app.json`,
+      JSON.stringify({ ...manifest, apps: [{ kind: 'notes', access: 'read_write' }] }),
+    )
+    assert.equal((await request('/api/apps/accounts/allow', { body: { path: TOOL } })).status, 200)
+    assert.deepEqual((await options()).body.accounts[0].operations, [])
+    assert.equal((await share(['notes_search'])).status, 400)
+    // Even with a pick left in the row and the app shared as it is now.
+    assert.equal((await share([])).status, 200)
+    await prisma.libraryShare.updateMany({
+      where: { organizationId: org },
+      data: { appOperations: [{ connectionId: connection, operation: 'notes_search' }] },
+    })
+    const call = await visit(token, 'call', {
+      account: 'account-1',
+      operation: 'notes_search',
+      input: {},
+    })
+    assert.equal(call.status, 403)
+    assert.equal(call.body.code, 'not_allowed')
+    assert.deepEqual((await visit(token, 'operations', { account: 'account-1' })).body, [])
+    await save(`${TOOL}/app.json`, JSON.stringify(manifest))
+    assert.equal((await request('/api/apps/accounts/allow', { body: { path: TOOL } })).status, 200)
+    assert.equal((await share(['notes_search'])).status, 200)
   })
 
   test('turned off, it stops at once: its view, its calls, its page', async () => {

@@ -8,7 +8,7 @@
 //   calls run with the accounts attached to the app, as they would for that member, and stop once
 //   they leave, become a viewer or lose the apps feature.
 // - It reads only. Its App calls are the read operations the sharer picked, among those the app
-//   declares (none by default); a write is refused whatever was picked or attached. State is the
+//   names in its app.json (none by default); a write is refused whatever was picked or attached. State is the
 //   shared keys, read; a visitor keeps none and changes nothing. No message to the thread, no file
 //   written. Library files only from the folders its app.json reads.
 // - The app as it was when they were picked: once its files change, its calls wait until a member
@@ -19,6 +19,7 @@
 import { createHmac } from 'node:crypto'
 import {
   matchesPublicInput,
+  namesOperation,
   publicInputsOf,
   SharedAppOperation,
   TOOL_ENTRY,
@@ -130,8 +131,10 @@ export async function appShareOptions(
         return {
           ...base,
           unavailable: null,
+          // Reads its app.json names: one that asks for an App without listing its operations
+          // offers none to the public, rather than every read the App has.
           operations: operations
-            .filter((o) => !o.write)
+            .filter((o) => !o.write && namesOperation(needsOf(tool.manifest, a.connection), o.name))
             .map((o) => {
               const fixed = publicInputsOf(needsOf(tool.manifest, a.connection), o.name)
               return {
@@ -281,6 +284,8 @@ type PublicApp = Awaited<ReturnType<typeof publicApp>>
 /** What the public page needs to show an app: its page, its bridge's key, the accounts it may call. */
 export async function publicAppView(shared: SharedRow): Promise<SharedFile> {
   const app = await publicApp(shared)
+  // Its page is served only as shared (sharedAppFiles): say so rather than show it broken.
+  unchanged(app)
   const row = shared.document
   return {
     kind: 'app',
@@ -393,7 +398,8 @@ export async function publicCall(
   if (
     !app.picked.some(
       (p) => p.connectionId === account.connectionId && p.operation === input.operation,
-    )
+    ) ||
+    !namesOperation(needsOf(app.tool.manifest, account.connection), input.operation)
   )
     throw refused(
       403,
@@ -422,7 +428,8 @@ export async function publicCall(
       operation: input.operation,
       input: input.input ?? {},
     },
-    { readOnly: true },
+    // The app as checked above: one saved meanwhile is refused, even if allowed again since.
+    { readOnly: true, revision: app.tool.codeHash },
   )
 }
 
@@ -437,9 +444,11 @@ export async function publicOperations(shared: SharedRow, ref: string): Promise<
     id: app.tool.entry.id,
     connectionId: account.connectionId,
   })
+  const needs = needsOf(app.tool.manifest, account.connection)
   return operations.filter(
     (o) =>
       !o.write &&
+      namesOperation(needs, o.name) &&
       app.picked.some((p) => p.connectionId === account.connectionId && p.operation === o.name),
   )
 }
@@ -447,6 +456,7 @@ export async function publicOperations(shared: SharedRow, ref: string): Promise<
 /** The app's shared keys, read: a visitor has none of their own and writes none. */
 export async function publicState(shared: SharedRow, request: PublicToolState) {
   const app = await publicApp(shared)
+  unchanged(app)
   return toolState(shared.db, app.sharer, {
     ...request,
     path: app.tool.folder,
@@ -458,19 +468,25 @@ export async function publicState(shared: SharedRow, request: PublicToolState) {
 /** The files of a folder the app's manifest reads, each with an address under the link. */
 export async function publicFiles(shared: SharedRow, folder: string): Promise<ToolFile[]> {
   const app = await publicApp(shared)
+  // Its reads are in its app.json: a save that adds one waits for a member to share it again.
+  unchanged(app)
   const base = sharedBase(shared.token)
   return toolFiles(
     shared.db,
     app.sharer,
     { path: app.tool.folder, id: app.tool.entry.id, folder },
     (path) => `${base}${TOOL_LIBRARY_PREFIX}/${encodePath(path)}`,
+    app.tool,
   )
 }
 
 /**
  * A shared app's files on the sandbox origin, under `/s/<token>/`: its pages with a bridge of the
  * link's own (no select mode), the library files its manifest reads under `_library/`. Read again
- * for each request, so a link turned off stops at once. A design's are served after this
+ * for each request, so a link turned off stops at once, and only while its sharer still stands
+ * behind it and the app is as they shared it: its files and the folders it reads are served from
+ * that app, never from a save made since. Nothing is kept by a browser (no-store), nor sent
+ * through a signed address that would outlive the link. A design's are served after this
  * (src/designs.ts), which this leaves to.
  */
 export const sharedAppFiles = new Hono().get('/:token/*', async (c: Context, next) => {
@@ -480,6 +496,18 @@ export const sharedAppFiles = new Hono().get('/:token/*', async (c: Context, nex
   if (!shared || kind?.kind !== 'app') return next()
   const rest = askedFile(c.req.path, `/s/${c.req.param('token')}/`)
   if (!rest) return c.text('Not found', 404)
+  const app = await publicApp(shared).catch((error: unknown) => {
+    if (error instanceof HTTPException) return null
+    throw error
+  })
+  if (!app)
+    return c.text('This link is off or no longer exists', 404, { 'cache-control': 'no-store' })
+  if (app.changed)
+    return c.text(
+      'This app changed since it was shared: it opens again once a member shares it again',
+      409,
+      { 'cache-control': 'no-store' },
+    )
   return serveToolFile(c, {
     scope: shared.scope,
     folder: kind.folder,
@@ -488,5 +516,6 @@ export const sharedAppFiles = new Hono().get('/:token/*', async (c: Context, nex
     base: sharedBase(shared.token),
     key: sharedBridgeKey(shared.token),
     select: false,
+    snapshot: app.tool,
   })
 })
