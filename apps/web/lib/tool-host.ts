@@ -12,6 +12,13 @@ import {
 } from '@brigade/contracts'
 import { ApiError } from '@/lib/api'
 
+/**
+ * What an app's frame may ask the browser for, in the dashboard and behind its public link:
+ * fullscreen, for a deck or a film presented from it. The desktop app grants it to frames the
+ * dashboard embeds (apps/desktop/src/windows.ts).
+ */
+export const TOOL_FRAME_ALLOW = 'fullscreen'
+
 /** An answer to the page. */
 export type ToolAnswer =
   | { source: 'brigade-host'; id: string | number; ok: true; result: unknown }

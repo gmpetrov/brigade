@@ -7,7 +7,7 @@ import type { SharedFile } from '@brigade/contracts'
 import { useEffect, useRef } from 'react'
 import { API_URL } from '@/lib/config'
 import { answerPublic, publicPoster } from '@/lib/public-tool-host'
-import { bridgeRequest, connectPort, isBye } from '@/lib/tool-host'
+import { bridgeRequest, connectPort, isBye, TOOL_FRAME_ALLOW } from '@/lib/tool-host'
 
 /** As the dashboard frames an app (components/tool-view.tsx); its CSP sandboxes it too. */
 const SANDBOX =
@@ -57,6 +57,7 @@ export function PublicApp({ file, token }: { file: SharedFile; token: string }) 
       src={file.url}
       title={file.name}
       sandbox={SANDBOX}
+      allow={TOOL_FRAME_ALLOW}
       referrerPolicy="no-referrer"
       className="min-h-0 w-full flex-1 border-0 bg-white"
     />

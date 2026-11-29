@@ -338,6 +338,11 @@ window's bridge, and uninstalls.
   never opens an app). Library files it reads are under `/t/<token>/_library/<path>`, only in the
   folders it declares, served never to run (`content-security-policy: sandbox`); video and large
   files from the bucket's own address. No hosted backend: an app is a page, its data is Brigade's.
+- **An app may go fullscreen.** Its frame, in the dashboard and behind its public link, carries
+  `allow="fullscreen"` (`TOOL_FRAME_ALLOW`, `lib/tool-host.ts`), so a deck or a film made as an app
+  can be presented. In the desktop app, a frame on another origin asks the session's permission
+  handler itself; it grants fullscreen when the window's page is the dashboard
+  (`apps/desktop/src/windows.ts`), and Chromium only lets the frame ask when that `allow` is there.
 - **State is not a library file.** Each save of a library file is a new version, and two people
   saving one file overwrite each other. `ToolState` keeps a key's JSON per app (by its
   `index.html` document, so it follows the app when it moves) and per owner: `shared`, or a
