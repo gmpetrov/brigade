@@ -32,6 +32,15 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Hint } from '@/components/ui/tooltip'
 import { renamedHere } from '@/components/streamed-title'
 import { useThreadPanel } from '@/components/thread-panel'
@@ -256,7 +265,7 @@ export function useThreadMenu({
   return { title, open, setOpen, busy, onMenuKey, content, mayRename: mayChange }
 }
 
-/** A new title for it, from the sidebar row's field or the panel's prompt. */
+/** A new title for it, from the sidebar row's field or the panel's dialog. */
 export async function renameThread(id: string, current: string, next: string) {
   const value = next.trim()
   if (!value || value === current) return false
@@ -278,6 +287,7 @@ export function ThreadMenu({ thread, onChanged }: { thread: Thread; onChanged: (
   const { me } = useDashboard()
   const { reloadThreads } = useThreadPanel()
   const router = useRouter()
+  const [renaming, setRenaming] = useState(false)
   function changed() {
     return Promise.all([onChanged(), reloadThreads()])
   }
@@ -285,14 +295,30 @@ export function ThreadMenu({ thread, onChanged }: { thread: Thread; onChanged: (
     thread,
     memberId: me.memberId,
     admin: isAdmin(me),
-    onRename: () => {
-      const next = prompt('Rename the thread', thread.title)
-      if (next !== null)
-        void renameThread(thread.id, thread.title, next).then((ok) => void (ok && changed()))
-    },
+    // A dialog of the app's own: Electron has no window.prompt, so Brigade.app could not rename.
+    onRename: () => setRenaming(true),
     onChanged: changed,
     onDeleted: () => router.push('/app'),
   })
+  return (
+    <>
+      {renaming && (
+        <RenameDialog
+          title={thread.title}
+          onClose={() => setRenaming(false)}
+          onSave={async (next) => {
+            const ok = await renameThread(thread.id, thread.title, next)
+            setRenaming(false)
+            if (ok) void changed()
+          }}
+        />
+      )}
+      <ThreadMenuButton menu={menu} />
+    </>
+  )
+}
+
+function ThreadMenuButton({ menu }: { menu: ReturnType<typeof useThreadMenu> }) {
   return (
     <DropdownMenu open={menu.open} onOpenChange={menu.setOpen}>
       <Hint label="More">
@@ -308,6 +334,56 @@ export function ThreadMenu({ thread, onChanged }: { thread: Thread; onChanged: (
         {menu.content}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** The thread's new title, typed in a dialog of the app's own (works in Brigade.app too). */
+function RenameDialog({
+  title,
+  onSave,
+  onClose,
+}: {
+  title: string
+  onSave: (next: string) => Promise<void>
+  onClose: () => void
+}) {
+  const [value, setValue] = useState(title)
+  const [busy, setBusy] = useState(false)
+  const unchanged = !value.trim() || value.trim() === title
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Rename the thread</DialogTitle>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (unchanged) return onClose()
+            setBusy(true)
+            void onSave(value).finally(() => setBusy(false))
+          }}
+        >
+          <Input
+            autoFocus
+            aria-label="Thread title"
+            maxLength={200}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          <DialogFooter className="mt-2">
+            <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy || unchanged}>
+              Rename
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
