@@ -135,6 +135,18 @@ test("a query is filled in from the app's text and typed values, never a page's 
     fillQuery({ query: "SELECT 1 WHERE a = '' AND b = {{w:word}}" }, { w: 'x' }).ok,
     false,
   )
+  // A quote in a comment or a quoted name opens no literal.
+  for (const query of [
+    "SELECT 1 /* it's */ WHERE b = {{w:word}} AND internal = 0",
+    "SELECT 1 -- it's\nWHERE b = {{w:word}}",
+    'SELECT "it\'s" WHERE b = {{w:word}}',
+  ])
+    assert.equal(fillQuery({ query }, { w: 'x' }).ok, false, query)
+  assert.equal(fillQuery({ query: "SELECT 1 /* x */ WHERE b = '{{w:word}}'" }, { w: 'x' }).ok, true)
+  // A word never makes a comment with the text around it, wherever it is.
+  for (const w of ['-', '--', 'a--b', '-a', 'a-', 'a b', "a'"])
+    assert.equal(fillQuery({ q: "WHERE b = '{{w:word}}'" }, { w }).ok, false, w)
+  assert.equal(fillQuery({ q: "WHERE b = '{{w:word}}'" }, { w: 'growth-eu.v2' }).ok, true)
   // A whole value is a JSON value of its own, negative or a word.
   assert.deepEqual(
     fillQuery({ offset: '{{n:int}}', event: '{{e:word}}' }, { n: -3, e: 'pageview' }),

@@ -148,7 +148,8 @@ export const QUERY_PARAM_TYPES = {
   datetime: '\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,6})?)?Z?',
   int: '-?\\d{1,15}',
   number: '-?\\d{1,15}(?:\\.\\d{1,15})?',
-  word: '[A-Za-z0-9_.-]{1,100}',
+  // Dashes only between other characters: a word never makes `--` with the text around it.
+  word: '(?=[A-Za-z0-9_.-]{1,100}$)[A-Za-z0-9_.]+(?:-[A-Za-z0-9_.]+)*',
 } as const
 type QueryParamType = keyof typeof QUERY_PARAM_TYPES
 
@@ -156,14 +157,30 @@ const QUERY_PARAM = /\{\{([A-Za-z][A-Za-z0-9_]{0,63}):([a-z]+)\}\}/g
 /** Longest string a filled query may hold. */
 const QUERY_STRING_MAX = 50_000
 
-/** Whether a place in a query's text is inside a single-quoted literal of it (`\\` escapes). */
+/**
+ * Whether a place in a query's text is inside a single-quoted literal of it: `\\` escapes, and
+ * quotes in a comment (`-- …`, `/* … *\/`) or a quoted name (`"…"`, `` `…` ``) count for nothing.
+ */
 function quotedAt(text: string, at: number) {
-  let quoted = false
-  for (let i = 0; i < at; i++) {
-    if (text[i] === '\\') i++
-    else if (text[i] === "'") quoted = !quoted
+  let i = 0
+  while (i < at) {
+    const c = text[i]!
+    const two = text.slice(i, i + 2)
+    let end: number
+    if (two === '--') end = text.indexOf('\n', i)
+    else if (two === '/*') end = text.indexOf('*/', i + 2) + 1
+    else if (c === '"' || c === '`' || c === "'") {
+      end = i + 1
+      while (end < text.length && text[end] !== c) end += text[end] === '\\' ? 2 : 1
+    } else {
+      i++
+      continue
+    }
+    // Inside a single-quoted literal that reaches the place: quoted. Inside anything else: not.
+    if (end === -1 || end === 0 || end >= at) return c === "'" && two !== '--' && two !== '/*'
+    i = end + 1
   }
-  return quoted
+  return false
 }
 
 /**
