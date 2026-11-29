@@ -7,6 +7,7 @@ import {
   DetachToolAccount,
   OpenToolView,
   ToolCall,
+  ToolQuery,
   ToolFilesRequest,
   ToolOperationsRequest,
   ToolStateRequest,
@@ -18,6 +19,7 @@ import {
   approveToolChange,
   attachToolAccount,
   callToolOperation,
+  queryTool,
   detachToolAccount,
   openToolView,
   toolFiles,
@@ -77,4 +79,9 @@ export const tools = new Hono<AppEnv>()
   .post('/call', async (c) => {
     const input = await parseBody(c.req.raw, ToolCall)
     return c.json(await callToolOperation(c.var.db, c.var.scope, input))
+  })
+
+  .post('/query', async (c) => {
+    const input = await parseBody(c.req.raw, ToolQuery)
+    return c.json(await queryTool(c.var.db, c.var.scope, input))
   })

@@ -18,6 +18,8 @@ import {
   ToolManifest,
   declaresOperation,
   declaredOperations,
+  fillQuery,
+  queryOf,
   toolFolderOf,
   toolManifestPath,
   addToHead,
@@ -27,6 +29,7 @@ import {
   type ToolCall,
   type ToolCallResult,
   type ToolFile,
+  type ToolQuery,
   type ToolOperation,
   type ToolStateEntry,
   type ToolStateRequest,
@@ -955,6 +958,57 @@ export async function callToolOperation(
   } catch (error) {
     return { ok: false, error: redact(error instanceof Error ? error.message : String(error)) }
   }
+}
+
+/** A query an app cannot run: by name, with its code. */
+export const queryRefused = (status: 400 | 403 | 404, message: string, code: string) =>
+  new HTTPException(status, { message, res: Response.json({ error: message, code }, { status }) })
+
+/**
+ * Runs one of an app's named queries (docs/apps.md, Queries) for the member viewing it: its
+ * operation and input as its app.json writes them, the page giving only values for its typed
+ * parameters. With the first attached account whose App the query is of (or the one named). A
+ * query reads: a write goes through `apps.call`, which a person confirms.
+ */
+export async function queryTool(
+  db: ScopedDb,
+  scope: WorkspaceScope,
+  input: ToolQuery,
+): Promise<ToolCallResult> {
+  if (scope.role === 'viewer')
+    throw new HTTPException(403, { message: 'Viewers cannot use the connected apps of apps' })
+  const tool = await toolAt(db, scope, input.path, input.id)
+  const attached = await db.toolAccount.findMany({
+    where: {
+      toolId: tool.entry.id,
+      connection: { status: { not: 'removed' } },
+      ...(input.connectionId && { connectionId: input.connectionId }),
+    },
+    include: { connection: { select: ACCOUNT_SELECT } },
+    orderBy: { createdAt: 'asc' },
+  })
+  const found = attached
+    .map((a) => ({ a, query: queryOf(needsOf(tool.manifest, a.connection), input.name) }))
+    .find((f) => f.query)
+  if (!found)
+    throw queryRefused(404, `The app's ${TOOL_MANIFEST} has no query ${input.name}`, 'no_query')
+  const filled = fillQuery(found.query!.input, input.params)
+  if (!filled.ok) throw queryRefused(400, filled.error, 'bad_params')
+  if (!calls.take(scope.memberId))
+    throw new HTTPException(429, { message: 'Too many calls from apps: wait a minute' })
+  return callToolOperation(
+    db,
+    scope,
+    {
+      path: input.path,
+      id: input.id,
+      connectionId: found.a.connectionId,
+      operation: found.query!.operation,
+      input: filled.input,
+    },
+    // Reads only, counted above.
+    { readOnly: true, revision: tool.codeHash },
+  )
 }
 
 // ---------------------------------------------------------------------------

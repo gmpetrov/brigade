@@ -11,8 +11,8 @@ or an investor: the person reading it needs no account, and always sees the late
   Ask and History), any other file's panel (beside Download), a design's bar (a button with
   its text, like Comment and Knobs) and an app's panel (beside Accounts). Its panel has one switch, "Anyone with the link can view",
   the link with **Copy**, and a line on what the link shows. An app's says "Anyone with the link
-  can use it" and first lists the accounts the app uses on the member's behalf, with the read
-  operations to allow (docs/apps.md, Public links).
+  can use it" and lists the accounts the app uses on the member's behalf, and what will not load
+  through the link; there is nothing to pick (docs/apps.md, Public links).
 - While the link is on, the icon is a globe and the bar's caption says **Public link** beside
   the file's folder, as the Library's rows do (a design's row too, from its `index.html`): anyone
   in the workspace sees at a glance what can be read from outside.
@@ -35,8 +35,8 @@ Brigade"). Under it:
   nothing. The document's discussions are not shown.
 - **An app** (docs/apps.md), its whole folder, working live: the link is its `index.html`'s. The
   page frames it from the sandbox origin (`/s/<token>/…`) and is its bridge's other end, calling
-  the link's own routes (`/api/shared/:token/app/*`), which act as the sharer, read only, with the
-  operations they picked and limits of their own.
+  the link's own routes (`/api/shared/:token/app/*`), which act as the sharer, read only, running
+  only the app's own named queries, with limits of their own.
 - **A design**, its whole folder: the link is its `index.html`'s. The page shows every screen
   of it (the boards of its `design.json`, which the link's answer carries as `manifest`) on the
   library's canvas, to look at only (`components/shared-design.tsx`): rows by section, the
@@ -66,7 +66,7 @@ Every answer is the file as it is now, never cached (`no-store`), and carries
   it goes with the file.
 - **Through a link, nothing else of the workspace.** The token names one file; a document's link
   serves only the files it refers to, a design's only its own folder, an app's its folder, the
-  folders its `app.json` reads and the reads its sharer picked, and none reveals ids or paths of
+  folders its `app.json` reads and the queries it names, and none reveals ids or paths of
   anything else beyond what the file's own text says.
 - **A design's page stays on the sandbox origin.** Its script runs as on the canvas: sandboxed,
   with no cookies, no forms and no calls beyond public CDNs (`DESIGN_CSP`, `src/designs.ts`). The

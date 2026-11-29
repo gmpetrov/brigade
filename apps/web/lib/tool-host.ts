@@ -188,6 +188,27 @@ async function perform(host: ToolHost, request: ToolBridgeRequest): Promise<unkn
       if (!result.ok) throw new Refused(result.error, 'app_error')
       return result.output
     }
+    case 'apps.query': {
+      // One of its app.json's queries, filled in by the API: the page gives only its values.
+      const name = text(p.name)
+      if (!name) throw new Refused('Name the query to run')
+      let connectionId: string | undefined
+      if (p.account !== undefined && p.account !== null) {
+        const account = accountFor(view.accounts, p.account)
+        const why = unusable(account, p.account)
+        if (why) throw why
+        connectionId = account!.connectionId
+      }
+      const result = await api<ToolCallResult>('/apps/query', {
+        path,
+        id,
+        name,
+        params: p.params ?? {},
+        ...(connectionId && { connectionId }),
+      })
+      if (!result.ok) throw new Refused(result.error, 'app_error')
+      return result.output
+    }
     case 'badge.set': {
       const count = p.count ?? 0
       if (typeof count !== 'number' || !Number.isInteger(count) || count < 0)

@@ -107,14 +107,14 @@ export const SharedAppOperation = z.object({
 export type SharedAppOperation = z.infer<typeof SharedAppOperation>
 
 /**
- * POST /api/library/:id/share: turns the link on, or changes what an app's may call. For an app,
- * the read operations its page may call for anyone with the link (none by default), and the
- * version of its files they were picked on (the view's `revision`).
+ * POST /api/library/:id/share: turns the link on. For an app, the version of its files the member
+ * saw (the view's `revision`): its link then makes the reads the app names and fixes the inputs
+ * of, decided by the API. `operations` is what an older dashboard sent: refused, to reload.
  */
 export const ShareFileRequest = z.object({
   app: z
     .object({
-      operations: z.array(SharedAppOperation).max(200),
+      operations: z.array(SharedAppOperation).max(200).optional(),
       revision: z.string().regex(/^[0-9a-f]{64}$/),
     })
     .optional(),
@@ -122,12 +122,12 @@ export const ShareFileRequest = z.object({
 export type ShareFileRequest = z.infer<typeof ShareFileRequest>
 
 /**
- * What a member chooses from before sharing an app (GET /api/library/:id/share/app): each account
+ * What a member sees before sharing an app (GET /api/library/:id/share/app): each account
  * attached to it, whether its link could use it on their behalf, and its read operations the app
  * declares. Writes are never offered: a public link refuses them.
  */
 export type AppShareOptions = {
-  /** The app's files now: sent back with the operations picked. */
+  /** The app's files now: sent back to share it. */
   revision: string
   accounts: {
     connectionId: string
@@ -136,10 +136,10 @@ export type AppShareOptions = {
     /** Why the link cannot use it on this member's behalf (a personal account of another, a changed app); null when it can. */
     unavailable: string | null
     /**
-     * `fixedInputs`: how many inputs the app's `publicInputs` lets a visitor send it (0 for none),
-     * or null when it takes any input through the link.
+     * `queries`: how many of the app's named queries run it. Only a read with some runs through
+     * the link, and only as those queries.
      */
-    operations: { name: string; description: string; fixedInputs: number | null }[]
+    operations: { name: string; description: string; queries: number }[]
   }[]
 }
 

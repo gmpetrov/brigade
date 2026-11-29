@@ -3,7 +3,7 @@
 // a document's panel, a file's, a design's. Off, the button is as quiet as History beside it; on,
 // it turns into a globe and the bar's caption says "Public link", so anyone sees at a glance that
 // the file can be read from outside. Its panel turns the link on and off and copies it.
-import type { AppShareOptions, LibraryShare, SharedAppOperation } from '@brigade/contracts'
+import type { AppShareOptions, LibraryShare } from '@brigade/contracts'
 import { Check, Copy, Globe, Share, TriangleAlert } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
@@ -16,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
 import { Hint } from '@/components/ui/tooltip'
 import { api, isViewer, useApi } from '@/lib/api'
@@ -76,7 +75,7 @@ export function ShareButton({
 }: {
   /** The file's or design's name, for the panel's title. */
   name: string
-  /** An app's (its index.html): its link works live, with the reads picked here. */
+  /** An app's (its index.html): its link works live and read only. */
   app?: boolean
   /** The file's link, from useShare. */
   link: ShareLink
@@ -142,7 +141,7 @@ export function ShareDialog({
   /** The file's id; a design's or an app's is its page's. */
   documentId: string
   name: string
-  /** An app's: its link works live, with the reads picked here. */
+  /** An app's: its link works live and read only. */
   app?: boolean
   /** What the link shows, for a kind the default line does not fit. */
   about?: string
@@ -256,12 +255,14 @@ function LinkField({ url }: { url: string }) {
   )
 }
 
-const pickKey = (o: SharedAppOperation) => `${o.connectionId}\n${o.operation}`
+/** Whether a read runs through a public link: some of the app's named queries run it. */
+const publicRead = (o: { queries: number }) => o.queries > 0
 
 /**
  * An app's link (docs/apps.md, Public links): it works live, as the member turning it on, with
- * the accounts attached to the app. Before it goes on, they see which accounts it uses on their
- * behalf and pick the reads anyone with the link may make: none by default, never a write.
+ * the accounts attached to the app. Nothing to pick: the link runs only the queries the app's
+ * app.json names (the API decides), never a write. The panel says which account it uses
+ * on their behalf, and what will not work through it.
  */
 function AppSharePanel({
   link,
@@ -276,41 +277,28 @@ function AppSharePanel({
   const options = useApi<AppShareOptions>(
     documentId && !viewer ? `/library/${encodeURIComponent(documentId)}/share/app` : null,
   )
-  const saved = share?.app?.operations
-  const [picked, setPicked] = useState<Set<string>>()
-  const chosen = picked ?? new Set((saved ?? []).map(pickKey))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const data = options.data
-  /** Whether a read open to any input is offered: what it can return becomes public. */
-  const anyInput = (data?.accounts ?? []).some(
-    (a) => !a.unavailable && a.operations.some((o) => o.fixedInputs === null),
+  const accounts = (data?.accounts ?? []).map((a) => ({
+    ...a,
+    open: a.unavailable ? [] : a.operations.filter((o) => !publicRead(o)),
+  }))
+  /** Whether some of what the app shows will not load through the link. */
+  const missing = accounts.some(
+    (a) => a.unavailable || a.open.length > 0 || !a.operations.some(publicRead),
   )
-  const dirty =
-    Boolean(share) &&
-    picked !== undefined &&
-    (picked.size !== (saved?.length ?? 0) || (saved ?? []).some((o) => !picked.has(pickKey(o))))
 
-  /** On, with the reads picked: also to save a new pick, or to share again a changed app. */
+  /** On: also to share again a changed app. */
   async function turnOn() {
     if (!data) return
     setBusy(true)
     setError(undefined)
     try {
-      const operations = data.accounts.flatMap((a) =>
-        a.operations
-          .filter((o) => chosen.has(pickKey({ connectionId: a.connectionId, operation: o.name })))
-          .map((o) => ({ connectionId: a.connectionId, operation: o.name })),
-      )
-      await turnLink(
-        (on) => link.toggle(on, { app: { operations, revision: data.revision } }),
-        true,
-        onChange,
-      )
-      setPicked(undefined)
+      await turnLink((on) => link.toggle(on, { app: { revision: data.revision } }), true, onChange)
     } catch (e) {
       setError((e as Error).message)
-      // The app changed since: its choices again.
+      // The app changed since: look again.
       void options.reload()
     }
     setBusy(false)
@@ -321,18 +309,10 @@ function AppSharePanel({
     setError(undefined)
     try {
       await turnLink(link.toggle, false, onChange)
-      setPicked(undefined)
     } catch (e) {
       setError((e as Error).message)
     }
     setBusy(false)
-  }
-
-  function flip(key: string, on: boolean) {
-    const next = new Set(chosen)
-    if (on) next.add(key)
-    else next.delete(key)
-    setPicked(next)
   }
 
   return (
@@ -347,88 +327,44 @@ function AppSharePanel({
       </label>
       {share && <LinkField url={share.url} />}
       {share?.app?.changed && (
-        <p className="flex gap-1.5 text-xs leading-relaxed text-warning">
-          <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          The app changed since it was shared: its calls are refused until you share it again.
-        </p>
+        <div className="flex flex-col gap-2">
+          <p className="flex gap-1.5 text-xs leading-relaxed text-warning">
+            <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            The app changed since it was shared: the link waits until you share it again.
+          </p>
+          <Button type="button" size="sm" disabled={busy || !data} onClick={() => void turnOn()}>
+            Share again
+          </Button>
+        </div>
       )}
       {viewer ? null : options.error ? (
         <p className="text-xs text-destructive-text">{options.error.message}</p>
       ) : !data ? (
         <p className="text-xs text-muted-foreground">Loading…</p>
-      ) : data.accounts.length === 0 ? (
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          It uses no connected app: the link shows it as it is, with its shared data, read only.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-2.5">
+      ) : accounts.length === 0 ? null : (
+        <div className="flex flex-col gap-1.5">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            The link uses these accounts on your behalf. Pick the reads anyone with it may make:
-            nothing else, and never a change.
+            Visitors see what the app shows, read live from your account:
           </p>
-          {data.accounts.map((a) => (
-            <div key={a.connectionId} className="flex flex-col gap-1.5 rounded-lg border p-2.5">
-              <p className="truncate text-xs font-medium">
-                {a.app} · {a.account}
-              </p>
-              {a.unavailable ? (
-                <p className="text-xs text-muted-foreground">{a.unavailable}</p>
-              ) : a.operations.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No read it may make.</p>
-              ) : (
-                a.operations.map((o) => {
-                  const key = pickKey({ connectionId: a.connectionId, operation: o.name })
-                  return (
-                    <label key={key} className="flex items-start gap-2 text-xs">
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={chosen.has(key)}
-                        disabled={busy}
-                        onCheckedChange={(on) => flip(key, on === true)}
-                      />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="font-mono break-all">{o.name}</span>
-                        {o.description && (
-                          <span className="line-clamp-2 text-muted-foreground">
-                            {o.description}
-                          </span>
-                        )}
-                        <span
-                          className={cn(
-                            o.fixedInputs === null ? 'text-warning' : 'text-muted-foreground',
-                          )}
-                        >
-                          {o.fixedInputs === null
-                            ? 'Any input: visitors can send their own'
-                            : o.fixedInputs === 0
-                              ? 'No input the app fixes: it cannot be called'
-                              : `Only the ${o.fixedInputs === 1 ? 'input' : `${o.fixedInputs} inputs`} the app fixes`}
-                        </span>
-                      </span>
-                    </label>
-                  )
-                })
-              )}
-            </div>
-          ))}
-          {anyInput && (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              A read open to any input takes a visitor&apos;s own (a query, a filter): all it can
-              return from the account becomes readable through the link. Ask the teammate who made
-              the app to fix its inputs in its app.json.
+          {accounts.map((a) => (
+            <p key={a.connectionId} className="truncate text-xs font-medium">
+              {a.app} · {a.account}
             </p>
-          )}
-          {(dirty || (share?.app?.changed && data)) && (
-            <Button type="button" size="sm" disabled={busy} onClick={() => void turnOn()}>
-              {share?.app?.changed ? 'Share again' : 'Save'}
-            </Button>
+          ))}
+          {missing && (
+            <p className="flex gap-1.5 text-xs leading-relaxed text-warning">
+              <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              {accounts.some((a) => a.unavailable)
+                ? 'Some of the app will not load through the link: an account it uses is not one you can share.'
+                : 'Some of the app will not load through the link: it reads without a query its app.json names, or without naming what it calls. Ask the teammate who made it to name its operations and queries.'}
+            </p>
           )}
         </div>
       )}
       <p className="text-xs leading-relaxed text-muted-foreground">
         {share
-          ? 'Live: visitors see fresh data, with limits on how often it calls. They read its shared data and change nothing; your own data and its thread stay private. Turn it off to stop it at once.'
-          : 'Makes a link anyone can open without signing in.'}
+          ? 'Live and read only: visitors can only load what the app shows, never change anything, and your own data and its thread stay private. Turn it off to stop it at once.'
+          : 'Makes a link anyone can open without signing in. Live and read only.'}
       </p>
       {error && <p className="text-xs text-destructive-text">{error}</p>}
     </>

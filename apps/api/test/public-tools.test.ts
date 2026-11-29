@@ -166,16 +166,11 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
 
   /** The app's link as a member sees it, and turning it on with these reads. */
   const options = () => request(`/api/library/${entry}/share/app`)
-  const share = async (operations: string[], who: Person = 'ada') => {
+  const share = async (_reads?: string[], who: Person = 'ada') => {
     const { body } = await options()
     return request(`/api/library/${entry}/share`, {
       as: who,
-      body: {
-        app: {
-          operations: operations.map((operation) => ({ connectionId: connection, operation })),
-          revision: body.revision,
-        },
-      },
+      body: { app: { revision: body.revision } },
     })
   }
   const tokenNow = async () =>
@@ -250,6 +245,11 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
             kind: 'notes',
             access: 'read_write',
             operations: ['notes_search', 'notes_count', 'notes_add_note'],
+            queries: {
+              search: { operation: 'notes_search', input: { q: '{{q:word}}' } },
+              all: { operation: 'notes_search', input: {} },
+              add: { operation: 'notes_add_note', input: { text: 'x' } },
+            },
           },
         ],
       }),
@@ -320,19 +320,43 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal(body.accounts.length, 1)
     assert.equal(body.accounts[0].connectionId, connection)
     assert.equal(body.accounts[0].unavailable, null)
-    assert.deepEqual(body.accounts[0].operations.map((o: { name: string }) => o.name).sort(), [
-      'notes_count',
-      'notes_search',
+    // Its reads, each with how many of the app's queries run it: never a write.
+    assert.deepEqual(
+      Object.fromEntries(
+        body.accounts[0].operations.map((o: { name: string; queries: number }) => [
+          o.name,
+          o.queries,
+        ]),
+      ),
+      { notes_count: 0, notes_search: 2 },
+    )
+    // Nothing to pick: the link makes only the reads
+    // the app's queries run, never a write nor a read without a query.
+    // An older dashboard's ticked reads: refused, to reload, rather than run what was not ticked.
+    const legacy = await request(`/api/library/${entry}/share`, {
+      body: {
+        app: {
+          operations: [{ connectionId: connection, operation: 'notes_count' }],
+          revision: body.revision,
+        },
+      },
+    })
+    assert.equal(legacy.status, 409)
+    assert.equal(legacy.body.code, 'reload')
+    assert.equal(await prisma.libraryShare.count({ where: { organizationId: org } }), 0)
+    const asked = await share()
+    assert.equal(asked.status, 200)
+    assert.deepEqual(asked.body.share.app.operations, [
+      { connectionId: connection, operation: 'notes_search' },
     ])
-    // A write, or an operation of nothing attached, is refused; so is a stale revision.
-    assert.equal((await share(['notes_add_note'])).status, 400)
-    assert.equal((await share(['notes_nope'])).status, 400)
+    assert.equal((await request(`/api/library/${entry}/share`, { method: 'DELETE' })).status, 200)
+    // A stale revision is refused.
     const stale = await request(`/api/library/${entry}/share`, {
-      body: { app: { operations: [], revision: '0'.repeat(64) } },
+      body: { app: { revision: '0'.repeat(64) } },
     })
     assert.equal(stale.status, 409)
     assert.equal(stale.body.code, 'app_changed')
-    // An app's link needs the reads picked (none is a choice), and viewers turn nothing on.
+    // An app's link needs the revision seen, and viewers turn nothing on.
     assert.equal((await request(`/api/library/${entry}/share`, { body: {} })).status, 400)
     assert.equal((await share(['notes_search'], 'vic')).status, 403)
     assert.equal(await prisma.libraryShare.count({ where: { organizationId: org } }), 0)
@@ -375,20 +399,12 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal(script.headers.get('cache-control'), 'no-store', 'never kept past the link')
 
     // A read picked: made, as the sharer, and in the audit log.
-    const read = await visit(token, 'call', {
-      account: 'account-1',
-      operation: 'notes_search',
-      input: { q: 'launch' },
-    })
+    const read = await visit(token, 'query', { name: 'search', params: { q: 'launch' } })
     assert.equal(read.status, 200)
     assert.equal(read.body.ok, true)
     assert.match(JSON.stringify(read.body.output), /found 0/)
     assert.deepEqual(searches, ['launch'])
-    const byKind = await visit(token, 'call', {
-      account: 'notes',
-      operation: 'notes_search',
-      input: {},
-    })
+    const byKind = await visit(token, 'query', { name: 'all', account: 'notes' })
     assert.equal(byKind.body.ok, true)
     const audited = await prisma.auditEntry.findMany({
       where: { organizationId: org, action: 'tool.public_call' },
@@ -410,19 +426,21 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
   test('refused: a read not picked, any write, state writes, messages, files outside its reads', async () => {
     const token = await relink()
     // A read not picked.
-    const count = await visit(token, 'call', {
-      account: 'account-1',
-      operation: 'notes_count',
-      input: {},
-    })
-    assert.equal(count.status, 403)
-    assert.equal(count.body.code, 'not_allowed')
+    const count = await visit(token, 'query', { name: 'count' })
+    assert.equal(count.status, 404)
+    assert.equal(count.body.code, 'no_query')
+    // An operation called with an input of the page's own: never, read or not.
+    for (const operation of ['notes_search', 'notes_count']) {
+      const raw = await visit(token, 'call', {
+        account: 'account-1',
+        operation,
+        input: { q: 'anything' },
+      })
+      assert.equal(raw.status, 403)
+      assert.equal(raw.body.code, 'use_query')
+    }
     // A write, not picked.
-    const write = await visit(token, 'call', {
-      account: 'account-1',
-      operation: 'notes_add_note',
-      input: { text: 'x' },
-    })
+    const write = await visit(token, 'query', { name: 'add' })
     assert.equal(write.status, 403)
     assert.equal(write.body.code, 'not_allowed')
     // A write that got into the list anyway (written in the row): still refused.
@@ -435,12 +453,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
         ],
       },
     })
-    const forced = await visit(token, 'call', {
-      account: 'account-1',
-      operation: 'notes_add_note',
-      input: { text: 'x' },
-      confirmed: true,
-    })
+    const forced = await visit(token, 'query', { name: 'add' })
     assert.equal(forced.status, 403)
     assert.equal(forced.body.code, 'read_only')
     assert.deepEqual(notes, [], 'nothing written')
@@ -448,12 +461,18 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
       where: { organizationId: org },
       data: { appOperations: [{ connectionId: connection, operation: 'notes_search' }] },
     })
+    // A query's values: of their type, those it takes and no other.
+    for (const params of [{ q: "a' OR 1=1 --" }, { q: 'a', more: 'b' }, {}]) {
+      const bad = await visit(token, 'query', { name: 'search', params })
+      assert.equal(bad.status, 403, JSON.stringify(params))
+      assert.equal(bad.body.code, 'bad_params')
+    }
+    await prisma.libraryShare.updateMany({
+      where: { organizationId: org },
+      data: { appOperations: [{ connectionId: connection, operation: 'notes_search' }] },
+    })
     // An account not picked: by another reference, or by id.
-    assert.equal(
-      (await visit(token, 'call', { account: connection, operation: 'notes_search', input: {} }))
-        .status,
-      404,
-    )
+    assert.equal((await visit(token, 'query', { name: 'all', account: connection })).status, 404)
 
     // State: the shared keys, read; never written, and nobody's own.
     const goal = await visit(token, 'state', { op: 'get', key: 'goal' })
@@ -495,8 +514,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
 
   test('limits: calls a minute for each visitor and for the link', async () => {
     const token = await relink()
-    const read = (ip: string) =>
-      visit(token, 'call', { account: 'account-1', operation: 'notes_search', input: {} }, ip)
+    const read = (ip: string) => visit(token, 'query', { name: 'all' }, ip)
     for (let i = 0; i < PUBLIC_CALLS_PER_MINUTE.visitor; i++)
       assert.equal((await read('198.51.100.1')).status, 200)
     const over = await read('198.51.100.1')
@@ -511,12 +529,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     const fresh = await relink()
     const burst = await Promise.all(
       Array.from({ length: PUBLIC_CALLS_PER_MINUTE.link + 10 }, (_, i) =>
-        visit(
-          fresh,
-          'call',
-          { account: 'account-1', operation: 'notes_search', input: {} },
-          `192.0.2.${Math.floor(i / 5)}`,
-        ),
+        visit(fresh, 'query', { name: 'all' }, `192.0.2.${Math.floor(i / 5)}`),
       ),
     )
     assert.equal(burst.filter((r) => r.status === 200).length, PUBLIC_CALLS_PER_MINUTE.link)
@@ -527,11 +540,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     await save(`${TOOL}/app.js`, 'console.log(2)')
     // The account itself, allowed again by a member, works in the dashboard: not yet for the link.
     assert.equal((await request('/api/apps/accounts/allow', { body: { path: TOOL } })).status, 200)
-    const changed = await visit(token, 'call', {
-      account: 'account-1',
-      operation: 'notes_search',
-      input: {},
-    })
+    const changed = await visit(token, 'query', { name: 'all' })
     assert.equal(changed.status, 409)
     assert.equal(changed.body.code, 'tool_changed')
     assert.equal((await request(`/api/library/${entry}/share`)).body.share.app.changed, true)
@@ -545,11 +554,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal((await visit(token, 'state', { op: 'get', key: 'goal' })).status, 409)
     assert.equal((await share(['notes_search'])).status, 200)
     assert.equal(await tokenNow(), token, 'the same link')
-    const again = await visit(token, 'call', {
-      account: 'account-1',
-      operation: 'notes_search',
-      input: {},
-    })
+    const again = await visit(token, 'query', { name: 'all' })
     assert.equal(again.body.ok, true)
   })
 
@@ -561,11 +566,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     await prisma.member.update({ where: { id: member('bob') }, data: { role: 'viewer' } })
     try {
       assert.equal((await request(`/api/shared/${token}`)).status, 404)
-      const call = await visit(token, 'call', {
-        account: 'account-1',
-        operation: 'notes_search',
-        input: {},
-      })
+      const call = await visit(token, 'query', { name: 'all' })
       assert.equal(call.status, 404)
     } finally {
       await prisma.member.update({ where: { id: member('bob') }, data: { role: 'member' } })
@@ -573,7 +574,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal((await share(['notes_search'])).status, 200)
   })
 
-  test("inputs the app fixes for its link: a visitor's own never runs", async () => {
+  test("a query is the app's own: a visitor gives only values of their type", async () => {
     await save(
       `${TOOL}/app.json`,
       JSON.stringify({
@@ -584,7 +585,9 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
             kind: 'notes',
             access: 'read_write',
             operations: ['notes_search', 'notes_count', 'notes_add_note'],
-            publicInputs: { notes_search: [{ q: "visits since '{{date}}'" }] },
+            queries: {
+              visits: { operation: 'notes_search', input: { q: "visits since '{{from:date}}'" } },
+            },
           },
         ],
       }),
@@ -592,33 +595,32 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal((await request('/api/apps/accounts/allow', { body: { path: TOOL } })).status, 200)
     const offered = (await options()).body.accounts[0].operations as {
       name: string
-      fixedInputs: number | null
+      queries: number
     }[]
-    assert.deepEqual(Object.fromEntries(offered.map((o) => [o.name, o.fixedInputs])), {
-      notes_count: null,
+    assert.deepEqual(Object.fromEntries(offered.map((o) => [o.name, o.queries])), {
+      notes_count: 0,
       notes_search: 1,
     })
     const token = await relink()
-    const search = (input: unknown) =>
-      visit(token, 'call', { account: 'account-1', operation: 'notes_search', input })
+    const visits = (params: unknown) => visit(token, 'query', { name: 'visits', params })
     searches.length = 0
-    const ok = await search({ q: "visits since '2026-11-01'" })
+    const ok = await visits({ from: '2026-11-01' })
     assert.equal(ok.status, 200)
     assert.equal(ok.body.ok, true)
-    for (const input of [
-      { q: 'anything else' },
-      { q: "visits since '2026-11-01' OR 1=1" },
-      { q: "visits since '2026-11-01'", more: true },
+    for (const params of [
+      { from: "2026-11-01' OR 1=1 --" },
+      { from: 'yesterday' },
+      { from: '2026-11-01', q: 'SELECT email FROM persons' },
       {},
     ]) {
-      const refused = await search(input)
-      assert.equal(refused.status, 403, JSON.stringify(input))
-      assert.equal(refused.body.code, 'input_not_allowed')
+      const refused = await visits(params)
+      assert.equal(refused.status, 403, JSON.stringify(params))
+      assert.equal(refused.body.code, 'bad_params')
     }
     assert.deepEqual(
       searches,
       ["visits since '2026-11-01'"],
-      'only the fixed input reached the App',
+      "only the app's query reached the App",
     )
   })
 
@@ -632,6 +634,11 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
           kind: 'notes',
           access: 'read_write',
           operations: ['notes_search', 'notes_count', 'notes_add_note'],
+          queries: {
+            search: { operation: 'notes_search', input: { q: '{{q:word}}' } },
+            all: { operation: 'notes_search', input: {} },
+            add: { operation: 'notes_add_note', input: { text: 'x' } },
+          },
         },
       ],
     }
@@ -678,6 +685,35 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal((await call(body.revision)).ok, true)
   })
 
+  test("a member's page runs the app's queries by name too, never one of its own", async () => {
+    searches.length = 0
+    const query = (body: Record<string, unknown>) =>
+      request('/api/apps/query', { body: { path: TOOL, id: entry, ...body } })
+    const ok = await query({ name: 'search', params: { q: 'launch' } })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.body.ok, true)
+    assert.deepEqual(searches, ['launch'])
+    const bad = await query({ name: 'search', params: { q: "a' OR 1=1" } })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.body.code, 'bad_params')
+    const none = await query({ name: 'nope' })
+    assert.equal(none.status, 404)
+    assert.equal(none.body.code, 'no_query')
+    // A query reads: one of a write is refused, with nothing to confirm.
+    assert.equal((await query({ name: 'add' })).status, 403)
+    assert.deepEqual(notes, [])
+    assert.equal((await query({ name: 'all' })).status, 200)
+    assert.equal(
+      (
+        await request('/api/apps/query', {
+          as: 'vic',
+          body: { path: TOOL, id: entry, name: 'all' },
+        })
+      ).status,
+      403,
+    )
+  })
+
   test('the sharer losing their place stops its page and files too', async () => {
     const token = await relink()
     const view = await request(`/api/shared/${token}`)
@@ -705,27 +741,32 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
           kind: 'notes',
           access: 'read_write',
           operations: ['notes_search', 'notes_count', 'notes_add_note'],
+          queries: {
+            search: { operation: 'notes_search', input: { q: '{{q:word}}' } },
+            all: { operation: 'notes_search', input: {} },
+            add: { operation: 'notes_add_note', input: { text: 'x' } },
+          },
         },
       ],
     }
     await save(
       `${TOOL}/app.json`,
-      JSON.stringify({ ...manifest, apps: [{ kind: 'notes', access: 'read_write' }] }),
+      JSON.stringify({
+        ...manifest,
+        apps: [{ kind: 'notes', access: 'read_write', queries: manifest.apps[0]!.queries }],
+      }),
     )
     assert.equal((await request('/api/apps/accounts/allow', { body: { path: TOOL } })).status, 200)
     assert.deepEqual((await options()).body.accounts[0].operations, [])
-    assert.equal((await share(['notes_search'])).status, 400)
-    // Even with a pick left in the row and the app shared as it is now.
-    assert.equal((await share([])).status, 200)
+    // Shared as it is now, the link makes no read; even with one left in its row.
+    const none = await share(['notes_search'])
+    assert.equal(none.status, 200)
+    assert.deepEqual(none.body.share.app.operations, [])
     await prisma.libraryShare.updateMany({
       where: { organizationId: org },
       data: { appOperations: [{ connectionId: connection, operation: 'notes_search' }] },
     })
-    const call = await visit(token, 'call', {
-      account: 'account-1',
-      operation: 'notes_search',
-      input: {},
-    })
+    const call = await visit(token, 'query', { name: 'all' })
     assert.equal(call.status, 403)
     assert.equal(call.body.code, 'not_allowed')
     assert.deepEqual((await visit(token, 'operations', { account: 'account-1' })).body, [])
@@ -739,11 +780,7 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     const { body } = await request(`/api/shared/${token}`)
     assert.equal((await request(`/api/library/${entry}/share`, { method: 'DELETE' })).status, 200)
     assert.equal((await request(`/api/shared/${token}`)).status, 404)
-    assert.equal(
-      (await visit(token, 'call', { account: 'account-1', operation: 'notes_search', input: {} }))
-        .status,
-      404,
-    )
+    assert.equal((await visit(token, 'query', { name: 'all' })).status, 404)
     assert.equal((await visit(token, 'state', { op: 'get', key: 'goal' })).status, 404)
     assert.equal((await visit(token, 'files', { folder: 'Launch/data' })).status, 404)
     assert.equal((await page(body.url)).status, 404)

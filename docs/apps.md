@@ -70,7 +70,7 @@ library in threads whose starter has the feature. An app is a folder on the team
 - `index.html`, its scripts, styles and assets, linked by relative paths;
 - `app.json`: `title`, `description`, `reads` (library folders it lists and loads; its own
   always), `apps` (Apps it calls: `{ kind, access: "read" | "read_write", why, operations }`,
-  `operations` the names of those it calls, `publicInputs` what each may take through a public link)
+  `operations` the names of those it calls, `queries` its reads by name (Queries, below))
   and `hosts` (public APIs its script calls directly, as
   https origins). Lenient: a bad entry is left out, and an `operations` it cannot read allows none.
 
@@ -114,7 +114,8 @@ The sandbox host adds a script first in the head of an app's pages (`toolBridgeS
 | `state.get/list/set/delete`               | The viewer's own keys; `list(prefix, { after })` gives `{ entries, next }`, about 1 MB of values a page.     |
 | `shared.get/list/set/delete`              | Keys shared by everyone who opens the app; `set(key, value, { version })` writes over the version read only. |
 | `apps.list()`, `apps.operations(account)` | The attached accounts, and an account's operations with their input schemas.                                 |
-| `apps.call(account, operation, input)`    | Calls an operation (named as the teammate's own app for it); an account by kind or id.                       |
+| `apps.query(name, values, account?)`      | Runs one of its `app.json`'s queries, filled in by the API with typed values (Queries, below).               |
+| `apps.call(account, operation, input)`    | Calls an operation (named as the teammate's own app for it); an account by kind or id. For writes.           |
 | `thread.send(text)`                       | Sends a message to the thread, as the viewer, said to come from the app.                                     |
 | `badge.set(count)`, `badge.clear()`       | The app's count on its own icon, once installed on a Mac (below); `{ shown }` says whether it shows.         |
 
@@ -133,6 +134,20 @@ waiting for (a question to the person included) is dropped. The dashboard
 (`components/tool-view.tsx`, `lib/tool-host.ts`) checks each call again and makes it with the
 person's session (`/api/apps/*`).
 
+## Queries
+
+An app reads through queries its `app.json` writes in full, never through text its page builds. In
+an `apps` entry, `queries` names each: `{ "visits": { "operation": "posthog_execute-sql", "input":
+{ "query": "SELECT … >= toDateTime('{{from:date}} 00:00:00')", "context": "Daily visits" } } }`.
+Its strings hold typed parameters `{{name:type}}` (`date`, `datetime`, `int`, `number`, `word`:
+short values that cannot end a quoted string or add to a query; no free text). The page runs one
+with `brigade.apps.query("visits", { from: "2026-11-01" })`; the API fills it in (`fillQuery` in
+contracts: every parameter given, of its type, and no other, else `bad_params`) and calls the
+operation as `apps.call` would, reads only (`POST /api/apps/query`, `queryTool`). Queries are in the
+hashed files, so changing one waits for the app to be allowed again. `apps.call` stays for writes,
+which a person confirms, and members' own reads; through a public link it is refused
+(`use_query`): there only queries run.
+
 ## Public links
 
 A member shares an app through a public link (docs/public-links.md), and it stays **live** for
@@ -144,32 +159,27 @@ for a member. Since its bridge has no person behind it, the server decides what 
   call (`createdByMemberId`). Its calls run with the accounts attached to the app, as that member's
   calls through the app would (a personal account of someone else's is not offered), and the link
   answers as off once they leave, become a viewer or lose the `apps` feature.
-- **What it may call.** Only reads. Before the link goes on, Share lists each account the app uses
-  on the member's behalf and the read operations its `app.json` names in that App's `operations`
-  (`GET /api/library/:id/share/app`, `namesOperation`; writes never offered). An App asked for
-  without `operations`, which lets the dashboard call every read, offers none to a link: the
-  public only gets reads the app lists by name. The member ticks those anyone with the link
-  may call, none by default. They are kept on the link (`LibraryShare.appOperations`), with the
+- **What it may call.** Only the app's queries (Queries, above), of reads. Nothing to pick: Share
+  shows each account the app uses on the member's behalf (`GET /api/library/:id/share/app`), and
+  turning the link on keeps the reads that its `app.json` names in that App's `operations`
+  (`namesOperation`) and that some of its queries run; writes never. An App asked for without
+  `operations` gives none. A read the app makes without a query does not load through the link,
+  and the panel says so. They are kept on the link (`LibraryShare.appOperations`), with the
   app's files then (`appRevision`): once the app changes, its public calls are refused
   (`tool_changed`) until a member shares it again, even if its accounts were allowed again for the
   dashboard. The page, its files and the folders it reads are served from the app as checked
   against `appRevision` at that request (`serveToolFile`'s `snapshot`), and a call is made only on
   that same app (`callToolOperation`'s `revision`): a save in between, even one whose accounts
-  were allowed again at once, never runs or opens a folder through the old link. A call outside
-  the list is refused (`not_allowed`), and a write is refused even if one
+  were allowed again at once, never runs or opens a folder through the old link. A query of an
+  operation outside the list is refused (`not_allowed`), and a write is refused even if one
   got in (`read_only`, `callToolOperation`'s `readOnly`). The page names accounts by references of
   the link's own (`account-1`) or their App's kind: no account's or member's id is published.
-- **Inputs the app fixes.** A read takes whatever input the call sends, so one that runs a query
-  (PostHog's `execute-sql`) would let a visitor query whatever the account can read. An app's
-  `app.json` fixes what each read may take through its link (`publicInputs` in an `apps` entry, by
-  operation): templates of the inputs its code sends, whose strings hold typed blanks (`{{date}}`,
-  `{{datetime}}`, `{{int}}`, `{{number}}`, `{{word}}`, and `{{text}}` only as a whole value, such
-  as a label). A visitor's call must match one exactly, same keys and values, each blank filled
-  with a value of its type (`matchesPublicInput` in contracts), else it is refused
-  (`input_not_allowed`) before it is counted or made. The templates are in the hashed files, so
-  changing them waits for a member to share the app again. A read left out of `publicInputs`
-  takes any input: the panel says so under it ("Any input"), and warns that what it can return
-  becomes readable. An unreadable `publicInputs` allows no input to any read.
+- **Only the app's own queries.** A visitor's page asks a query by name with values
+  (`/api/shared/:token/app/query`, `publicQuery`), filled in on the server from the `app.json`
+  shared. A value of the wrong type, or a parameter the query does not take, is refused
+  (`bad_params`) before it is counted or made, and an operation with an input of the page's own
+  (`/app/call`) never runs (`use_query`). So a link to an app that runs SQL runs only its own
+  SQL, whatever a visitor sends.
 - **Nothing written.** State is the shared keys, read (`state.get` and `state.list` with
   `shared`); a visitor's own keys are always empty, and a write is refused. No message to the
   thread, no badge. Library files only from the folders `reads` names, under the link's own
@@ -382,12 +392,14 @@ window's bridge, and uninstalls.
   (`tool.app_write`, `tool.account_attached`, `tool.account_detached`, `tool.change_allowed`).
 - **Public links act as the sharer and only read.** Live, not a snapshot, as the member chose: a
   frozen copy of the page would show numbers of the day it was shared. So the person behind the
-  bridge is the sharer, who picks the reads it may make, and the server enforces the rest (Public
-  links, above).
-- **Public inputs are written in the app, not recorded.** Accepting only inputs a member's own
-  calls sent would break each day nobody opened the app (a query's date moves), and a sharer could
-  not see what was allowed. Templates in `app.json` are read by the person sharing (the panel
-  counts them), hashed with the app, and checked the same way for every visitor.
+  bridge is the sharer, and the server enforces the rest (Public links, above).
+- **Queries are written in the app, filled in on the server.** A page that builds its query
+  lets whoever runs the page send another; checking a page's input against templates still let the
+  page write the query. Named queries keep the text in `app.json`, hashed with the app, and take
+  only typed values, the same for members and visitors. Recording the queries members' calls sent
+  instead would break each day nobody opened the app (a query's date moves).
+- **Nothing to pick when sharing.** Ticking reads asked the sharer a security question they could
+  not judge; once only the app's own queries run, the safe set is known: its queries' reads.
 - **Not yet.** A vault credential for an API without an App (a proxy that adds a key only for its
   base URL), and an app's own AI calls (the teammate is its AI: the app sends to the thread).
 

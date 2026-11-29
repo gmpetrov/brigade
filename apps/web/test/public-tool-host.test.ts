@@ -32,6 +32,18 @@ test('a read goes to the link, by the account the page names', async () => {
   assert.deepEqual(asked, [['call', { account: 'account-1', operation: 'q', input: { a: 1 } }]])
 })
 
+test("a query goes to the link by name with its values: never a query's text", async () => {
+  const { host: h, asked } = host({ query: { ok: true, output: { rows: [2] } } })
+  const reply = await answerPublic(
+    h,
+    ask('apps.query', { name: 'visits', params: { from: '2026-11-01' } }),
+  )
+  assert.deepEqual(reply.ok && reply.result, { rows: [2] })
+  assert.deepEqual(asked, [['query', { name: 'visits', params: { from: '2026-11-01' } }]])
+  const unnamed = await answerPublic(h, ask('apps.query', {}))
+  assert.equal(unnamed.ok, false)
+})
+
 test("the API's refusal reaches the page with its code; an App's error as app_error", async () => {
   const { host: refused } = host({ call: new PublicRefusal('not picked', 'not_allowed') })
   const no = await answerPublic(refused, ask('apps.call', { account: 'posthog', operation: 'w' }))
@@ -70,7 +82,7 @@ test("apps.list names accounts by the link's references, read only", async () =>
       connectionId: 'account-1',
       kind: 'posthog',
       app: 'PostHog',
-      account: 'PostHog',
+      account: '',
       access: 'read',
       usable: true,
       changed: false,
