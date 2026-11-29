@@ -18,15 +18,16 @@
 //   row: every route reads it, so calls stop at once.
 import { createHmac } from 'node:crypto'
 import {
-  matchesPublicInput,
+  fillQuery,
   namesOperation,
-  publicInputsOf,
+  queriesOf,
+  queryOf,
   SharedAppOperation,
   TOOL_ENTRY,
   toolName,
   type AppShareOptions,
   type LibraryShare,
-  type PublicToolCall,
+  type PublicToolQuery,
   type PublicToolState,
   type ShareFileRequest,
   type SharedFile,
@@ -135,14 +136,11 @@ export async function appShareOptions(
           // offers none to the public, rather than every read the App has.
           operations: operations
             .filter((o) => !o.write && namesOperation(needsOf(tool.manifest, a.connection), o.name))
-            .map((o) => {
-              const fixed = publicInputsOf(needsOf(tool.manifest, a.connection), o.name)
-              return {
-                name: o.name,
-                description: o.description,
-                fixedInputs: fixed?.length ?? null,
-              }
-            }),
+            .map((o) => ({
+              name: o.name,
+              description: o.description,
+              queries: queriesOf(needsOf(tool.manifest, a.connection), o.name),
+            })),
         }
       } catch (error) {
         if (!(error instanceof HTTPException)) throw error
@@ -154,8 +152,16 @@ export async function appShareOptions(
 }
 
 /**
- * Turns an app's link on, or changes what it may call: only reads this member could make through
- * the app now, on the app as they saw it (`revision`). It then acts as them.
+ * Whether a read may run through a public link: some of the app's named queries run it, so a
+ * visitor can only ask what the app itself asks. Even then only as those queries.
+ */
+const publicRead = (queries: number) => queries > 0
+
+/**
+ * Turns an app's link on, or shares a changed app again: it then runs, as this member, the app's
+ * named queries of the reads it names, on the app as they saw it (`revision`). Nothing to pick:
+ * which reads those are is the app's, checked here, never the request's (an older dashboard's
+ * `operations` are ignored).
  */
 export async function shareApp(
   db: ScopedDb,
@@ -166,28 +172,17 @@ export async function shareApp(
   if (!(await featuresOfUser(scope.userId, scope.workspaceId)).has('apps'))
     throw new HTTPException(403, { message: 'Apps are not available in this workspace yet' })
   if (!request.app)
-    throw new HTTPException(400, {
-      message: 'Say which read operations anyone with the link may call (none is a choice)',
-    })
+    throw new HTTPException(400, { message: 'Say which version of the app you saw (`revision`)' })
   const options = await appShareOptions(db, scope, documentId)
   if (request.app.revision !== options.revision)
-    throw refused(409, 'The app changed since you looked: pick again', 'app_changed')
-  const operations = [
-    ...new Map(
-      request.app.operations.map((o) => [`${o.connectionId}\n${o.operation}`, o]),
-    ).values(),
-  ]
-  for (const picked of operations) {
-    const account = options.accounts.find((a) => a.connectionId === picked.connectionId)
-    if (!account || account.unavailable)
-      throw new HTTPException(400, {
-        message: account?.unavailable ?? 'That account is not attached to this app',
-      })
-    if (!account.operations.some((o) => o.name === picked.operation))
-      throw new HTTPException(400, {
-        message: `${picked.operation} is not one of the reads the app declares for ${account.account}`,
-      })
-  }
+    throw refused(409, 'The app changed since you looked: look again', 'app_changed')
+  const operations = options.accounts.flatMap((a) =>
+    a.unavailable
+      ? []
+      : a.operations
+          .filter((o) => publicRead(o.queries))
+          .map((o) => ({ connectionId: a.connectionId, operation: o.name })),
+  )
   await shareFile(db, scope, scope.memberId, documentId, {
     operations,
     revision: options.revision,
@@ -385,38 +380,54 @@ async function spendCall(
     )
 }
 
-/** A read operation the sharer picked, called as them. */
-export async function publicCall(
+/**
+ * `apps.call` through a public link: never. A page there reads only through its app's named
+ * queries (publicQuery), so no visitor sends an operation's input of their own.
+ */
+export function publicCall(): never {
+  throw refused(
+    403,
+    'Through a public link, an app reads only with the queries its app.json names (brigade.apps.query)',
+    'use_query',
+  )
+}
+
+/**
+ * One of the app's named queries (docs/apps.md, Queries), run as the sharer: its operation and
+ * input as the app.json shared writes them, the visitor giving only values for its typed
+ * parameters. Its operation must be a read the link makes (shared with the app as it is now) and
+ * that the app names; never a write.
+ */
+export async function publicQuery(
   shared: SharedRow,
-  input: PublicToolCall,
+  input: PublicToolQuery,
   visitor: string,
 ): Promise<ToolCallResult> {
   const app = await publicApp(shared)
   unchanged(app)
-  const account = accountFor(app, input.account)
-  if (!account) throw refused(404, `No account ${input.account} is open to this link`, 'no_account')
+  const candidates = input.account
+    ? [accountFor(app, input.account)].filter((a) => a !== undefined)
+    : app.accounts
+  const found = candidates
+    .map((account) => {
+      const needs = needsOf(app.tool.manifest, account.connection)
+      return { account, needs, query: queryOf(needs, input.name) }
+    })
+    .find((f) => f.query)
+  if (!found) throw refused(404, `The app has no query ${input.name} open to this link`, 'no_query')
+  const { account, needs, query } = found
   if (
     !app.picked.some(
-      (p) => p.connectionId === account.connectionId && p.operation === input.operation,
+      (p) => p.connectionId === account.connectionId && p.operation === query!.operation,
     ) ||
-    !namesOperation(needsOf(app.tool.manifest, account.connection), input.operation)
+    !namesOperation(needs, query!.operation)
   )
-    throw refused(
-      403,
-      `${input.operation} is not one of the reads this link may make`,
-      'not_allowed',
-    )
-  // The inputs its app.json fixes for its public link, when it does: a visitor's own never runs.
-  const fixed = publicInputsOf(needsOf(app.tool.manifest, account.connection), input.operation)
-  if (fixed && !fixed.some((template) => matchesPublicInput(template, input.input ?? {})))
-    throw refused(
-      403,
-      `That input is not one the app fixes for ${input.operation} on its public link`,
-      'input_not_allowed',
-    )
+    throw refused(403, `${input.name} is not one of the reads this link may make`, 'not_allowed')
+  const filled = fillQuery(query!.input, input.params)
+  if (!filled.ok) throw refused(403, filled.error, 'bad_params')
   await spendCall(shared, app, visitor, {
     connectionId: account.connectionId,
-    operation: input.operation,
+    operation: query!.operation,
   })
   return callToolOperation(
     shared.db,
@@ -425,8 +436,8 @@ export async function publicCall(
       path: app.tool.folder,
       id: app.tool.entry.id,
       connectionId: account.connectionId,
-      operation: input.operation,
-      input: input.input ?? {},
+      operation: query!.operation,
+      input: filled.input,
     },
     // The app as checked above: one saved meanwhile is refused, even if allowed again since.
     { readOnly: true, revision: app.tool.codeHash },

@@ -122,14 +122,17 @@ export const ToolAppNeed = z.object({
     .optional()
     .catch([]),
   /**
-   * The inputs an operation may take through the app's public link (docs/apps.md, Public links),
-   * by operation name: templates of the input the app's code sends, whose strings may hold blanks
-   * of a type (`{{date}}`, PUBLIC_INPUT_BLANKS). A visitor's call must match one, so a read that
-   * runs a query runs only the app's queries. An operation left out takes any input there.
-   * Unreadable, it allows no input to any (null).
+   * Its queries, by name (docs/apps.md, Queries): each an operation and its input, written here,
+   * whose strings hold typed parameters (`{{from:date}}`, QUERY_PARAM_TYPES). Its page runs one by
+   * name with values for them (`brigade.apps.query("visits", { from: "2026-11-01" })`) and Brigade
+   * fills it in: the page never writes a query. Through a public link, only these run.
+   * Unreadable, none (null).
    */
-  publicInputs: z
-    .record(ToolOperationName, z.array(z.unknown()).max(50))
+  queries: z
+    .record(
+      z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/),
+      z.object({ operation: ToolOperationName, input: z.unknown() }),
+    )
     .nullable()
     .optional()
     .catch(null),
@@ -137,96 +140,90 @@ export const ToolAppNeed = z.object({
 export type ToolAppNeed = z.infer<typeof ToolAppNeed>
 
 /**
- * The blanks a public input's template may hold in a string, each what it lets a visitor write
- * there: short values that cannot end a quoted string or add to a query. `{{text}}` is any string,
- * and only as a whole value (a label, such as a query's `context`), never inside another string.
- * A blank for a number (`{{int}}`, `{{number}}`) as a whole value also takes a JSON number.
+ * The types of a query's parameters (`{{name:type}}`), each what a value of it may be: short
+ * values that cannot end a quoted string or add to a query. Never free text.
  */
-export const PUBLIC_INPUT_BLANKS = {
+export const QUERY_PARAM_TYPES = {
   date: '\\d{4}-\\d{2}-\\d{2}',
   datetime: '\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,6})?)?Z?',
   int: '-?\\d{1,15}',
   number: '-?\\d{1,15}(?:\\.\\d{1,15})?',
   word: '[A-Za-z0-9_.-]{1,100}',
 } as const
+type QueryParamType = keyof typeof QUERY_PARAM_TYPES
 
-/** Longest string a public input may hold: a template's or a visitor's. */
-const PUBLIC_INPUT_STRING_MAX = 20_000
-const BLANK = /\{\{([a-z]+)\}\}/g
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/** Whether a string matches a template string: its text as written, its blanks of their type. */
-function matchesString(template: string, value: string) {
-  if (value.length > PUBLIC_INPUT_STRING_MAX || template.length > PUBLIC_INPUT_STRING_MAX)
-    return false
-  if (template === '{{text}}') return true
-  let pattern = ''
-  let at = 0
-  for (const blank of template.matchAll(BLANK)) {
-    const type = blank[1] as keyof typeof PUBLIC_INPUT_BLANKS
-    // An unknown blank, or {{text}} inside a string, matches nothing: never wider than written.
-    if (!Object.hasOwn(PUBLIC_INPUT_BLANKS, type)) return false
-    pattern += escapeRegex(template.slice(at, blank.index)) + `(?:${PUBLIC_INPUT_BLANKS[type]})`
-    at = blank.index + blank[0].length
-  }
-  if (at === 0) return template === value
-  pattern += escapeRegex(template.slice(at))
-  return new RegExp(`^${pattern}$`).test(value)
-}
+const QUERY_PARAM = /\{\{([A-Za-z][A-Za-z0-9_]{0,63}):([a-z]+)\}\}/g
+/** Longest string a filled query may hold. */
+const QUERY_STRING_MAX = 50_000
 
 /**
- * Whether a visitor's input matches an input template (`publicInputs`): the same shape, keys and
- * values, a string's blanks filled with values of their type. Nothing more nor less: no key added
- * or left out, arrays of the same length.
+ * A query's input with its parameters filled in (docs/apps.md, Queries), or why not: every
+ * parameter it uses given, of its type, and none other. A parameter alone in a string of type
+ * `int` or `number` becomes a JSON number; elsewhere its value goes in as text.
  */
-export function matchesPublicInput(template: unknown, value: unknown, depth = 0): boolean {
-  if (depth > 20) return false
-  if (typeof template === 'string') {
-    if (typeof value === 'number' && (template === '{{int}}' || template === '{{number}}'))
-      return Number.isFinite(value) && (template === '{{number}}' || Number.isInteger(value))
-    return typeof value === 'string' && matchesString(template, value)
+export function fillQuery(
+  template: unknown,
+  params: unknown,
+): { ok: true; input: unknown } | { ok: false; error: string } {
+  if (params === undefined || params === null) params = {}
+  if (typeof params !== 'object' || Array.isArray(params))
+    return { ok: false, error: "A query's parameters are an object of values" }
+  const given = params as Record<string, unknown>
+  const used = new Set<string>()
+  const value = (name: string, type: string): string | number => {
+    if (!Object.hasOwn(QUERY_PARAM_TYPES, type))
+      throw new Error(`The query's parameter ${name} has no type Brigade knows: ${type}`)
+    used.add(name)
+    const v = Object.hasOwn(given, name) ? given[name] : undefined
+    if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${name} is not a ${type}`)
+    const text = typeof v === 'number' ? String(v) : v
+    if (
+      typeof text !== 'string' ||
+      !new RegExp(`^(?:${QUERY_PARAM_TYPES[type as QueryParamType]})$`).test(text)
+    )
+      throw new Error(`${name} must be a ${type}`)
+    return text
   }
-  if (template === null || typeof template !== 'object') return Object.is(template, value)
-  if (Array.isArray(template))
-    return (
-      Array.isArray(value) &&
-      value.length === template.length &&
-      template.every((t, i) => matchesPublicInput(t, value[i], depth + 1))
-    )
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const keys = Object.keys(template)
-  const given = Object.keys(value)
-  return (
-    given.length === keys.length &&
-    keys.every(
-      (k) =>
-        Object.hasOwn(value, k) &&
-        matchesPublicInput(
-          (template as Record<string, unknown>)[k],
-          (value as Record<string, unknown>)[k],
-          depth + 1,
-        ),
-    )
-  )
+  const fill = (t: unknown, depth: number): unknown => {
+    if (depth > 20) throw new Error('The query is too deep')
+    if (typeof t === 'string') {
+      const whole = /^\{\{([A-Za-z][A-Za-z0-9_]{0,63}):(int|number)\}\}$/.exec(t)
+      if (whole) return Number(value(whole[1]!, whole[2]!))
+      const out = t.replace(QUERY_PARAM, (_, name: string, type: string) =>
+        String(value(name, type)),
+      )
+      if (out.length > QUERY_STRING_MAX) throw new Error('The query is too long')
+      return out
+    }
+    if (Array.isArray(t)) return t.map((x) => fill(x, depth + 1))
+    if (t !== null && typeof t === 'object')
+      return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, fill(v, depth + 1)]))
+    return t
+  }
+  try {
+    const input = fill(template ?? {}, 0)
+    const extra = Object.keys(given).filter((k) => !used.has(k))
+    if (extra.length) return { ok: false, error: `The query takes no ${extra.join(', ')}` }
+    return { ok: true, input }
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
+  }
 }
 
-/**
- * The inputs an operation may take through a public link, from the needs an account answers:
- * undefined for any (none of them fixes it), else the templates they fix together ([] for none,
- * as when one's `publicInputs` is unreadable).
- */
-export function publicInputsOf(
-  needs: readonly Pick<ToolAppNeed, 'publicInputs'>[],
-  operation: string,
-): unknown[] | undefined {
-  if (needs.some((need) => need.publicInputs === null)) return []
-  const fixed = needs.flatMap((need) =>
-    need.publicInputs && Object.hasOwn(need.publicInputs, operation)
-      ? [need.publicInputs[operation]!]
-      : [],
-  )
-  return fixed.length ? fixed.flat() : undefined
+/** A query of the needs an account answers, by name: undefined when none has it. */
+export function queryOf(needs: readonly Pick<ToolAppNeed, 'queries'>[], name: string) {
+  for (const need of needs)
+    if (need.queries && Object.hasOwn(need.queries, name)) return need.queries[name]!
+  return undefined
 }
+
+/** How many of those needs' queries run an operation. */
+export const queriesOf = (needs: readonly Pick<ToolAppNeed, 'queries'>[], operation: string) =>
+  needs.reduce(
+    (n, need) =>
+      n + Object.values(need.queries ?? {}).filter((q) => q.operation === operation).length,
+    0,
+  )
 
 /** An origin a tool's script may call directly (a public API): `https://api.example.com`. */
 export const ToolHost = z
@@ -460,6 +457,29 @@ export type PublicToolCall = z.infer<typeof PublicToolCall>
 
 export const PublicToolOperations = z.object({ account: z.string().min(1).max(200) })
 
+/** A query of the app's (`queries`) to run, by name, with values for its parameters. */
+const QueryRun = {
+  name: z.string().min(1).max(64),
+  params: z.record(z.string(), z.union([z.string().max(200), z.number()])).optional(),
+}
+
+/** POST /api/apps/query: a member's page runs one of its app's queries. */
+export const ToolQuery = z.object({
+  path: LibraryPath,
+  id: ToolId,
+  ...QueryRun,
+  /** The account to run it with, when several answer it: else the first that does. */
+  connectionId: z.string().min(1).max(64).optional(),
+})
+export type ToolQuery = z.infer<typeof ToolQuery>
+
+/** POST /api/shared/:token/app/query: the same through a public link. */
+export const PublicToolQuery = z.object({
+  ...QueryRun,
+  account: z.string().min(1).max(200).optional(),
+})
+export type PublicToolQuery = z.infer<typeof PublicToolQuery>
+
 /** Only the shared keys, read: a visitor has no state of their own and changes nothing. */
 export const PublicToolState = z.discriminatedUnion('op', [
   z.object({ op: z.literal('get'), key: StateKey }),
@@ -491,6 +511,7 @@ export const TOOL_METHODS = [
   'apps.list',
   'apps.operations',
   'apps.call',
+  'apps.query',
   'thread.send',
   'badge.set',
 ] as const
@@ -602,6 +623,9 @@ const SOURCE = String.raw`(function () {
       },
       call: function (account, operation, input) {
         return call('apps.call', { account: account, operation: operation, input: input || {} })
+      },
+      query: function (name, params, account) {
+        return call('apps.query', { name: name, params: params || {}, account: account })
       },
     },
     thread: {

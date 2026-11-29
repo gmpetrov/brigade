@@ -606,12 +606,13 @@ function toolSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
       '`operations` lists, by name, every operation the app calls: the person attaching an account sees them, and ' +
       'Brigade refuses any other (`code` "not_declared"). Always list them; left out, every operation of its access ' +
       'is allowed, and a public link of the app offers none.\n' +
-      '- `publicInputs` (in an `apps` entry): what a read may take when someone opens the app through its public ' +
-      'link, signed out, by operation name: templates of the input your code sends, whose strings hold typed blanks ' +
-      '(`{{date}}`, `{{datetime}}`, `{{int}}`, `{{number}}`, `{{word}}`; `{{text}}` only as a whole value, such as a ' +
-      "label). A visitor's call must match one. Write one for every read whose input is a query or a filter, such as " +
-      '`{ "posthog_execute-sql": [{ "query": "SELECT … WHERE timestamp >= toDateTime(\'{{date}} 00:00:00\')", ' +
-      '"context": "{{text}}" }] }`, so the link runs only your queries; otherwise a visitor could send their own.\n' +
+      '- `queries` (in an `apps` entry): every read the app makes, by a name of yours: its `operation` and its ' +
+      '`input` written in full, whose strings hold typed parameters `{{name:type}}` (types `date`, `datetime`, `int`, ' +
+      '`number`, `word`; never free text). The page runs one with `brigade.apps.query(name, values)` and Brigade fills ' +
+      'it in, so the page never writes a query or a filter. Always use them for reads, such as ' +
+      '`{ "visits": { "operation": "posthog_execute-sql", "input": { "query": "SELECT … WHERE timestamp >= ' +
+      'toDateTime(\'{{from:date}} 00:00:00\')", "context": "Daily visits" } } }`: when the app is shared through a ' +
+      'public link, only its queries run there, and a read without one does not load.\n' +
       '- `hosts`: public APIs its script calls directly with `fetch`, needing no account. Anything else it calls goes ' +
       'through `window.brigade`.',
     '## window.brigade',
@@ -631,16 +632,18 @@ function toolSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
       'await brigade.shared.set("decisions", next, { version })  // only over the version read; else rejects with code "conflict"\n' +
       'await brigade.apps.list()                            // [{ connectionId, kind, app, account, access, usable, changed }]\n' +
       'await brigade.apps.operations("github")              // [{ name, description, write, inputSchema }]\n' +
-      'await brigade.apps.call("github", "github_list_pull_requests", { repository: "acme/web" })\n' +
+      'await brigade.apps.query("visits", { from: "2026-11-01" })  // one of its app.json\'s queries: what the App returned\n' +
+      'await brigade.apps.call("github", "github_create_issue", { repository: "acme/web", title: "…" })  // a write\n' +
       'await brigade.thread.send("Approved: a.mp4, c.mp4. Rejected: b.mp4.")\n' +
       'await brigade.badge.set(3)                           // its count on its own icon, once installed on a Mac\n' +
       '```\n\n' +
       '- Keys hold JSON up to 100 KB each, up to 2000 keys a person and 2000 shared. Keep what each person does ' +
       '(ratings, notes, their picks) in `state`, and what the team decides together in `shared`, written with the ' +
       'version it read so two people never overwrite each other.\n' +
-      '- `apps.call` takes an account by its kind or `connectionId`, and an operation by the same name as your own tool for it ' +
-      '(`github_list_pull_requests`); `apps.operations` lists those it may call with their input schemas. Its result is what the App ' +
-      'returned. A write (an operation that changes something) needs `"access": "read_write"` and Brigade asks the person ' +
+      '- Read with `apps.query` and the queries of its app.json; never build a query or a filter in the page. ' +
+      '`apps.call` takes an account by its kind or `connectionId`, and an operation by the same name as your own tool for it ' +
+      '(`github_create_issue`); `apps.operations` lists those it may call with their input schemas. Its result is what the App ' +
+      'returned. Keep it for writes: a write (an operation that changes something) needs `"access": "read_write"` and Brigade asks the person ' +
       'to confirm each one in its own dialog: call writes only from a click.\n' +
       '- `thread.send` writes in the thread that saved the app last, as the person, once they confirm. Use it to hand ' +
       'work back ("send my picks"): it is how you learn what they did. You can also read an app\'s state yourself with ' +

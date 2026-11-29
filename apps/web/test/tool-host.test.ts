@@ -54,6 +54,7 @@ function host(options: { accounts?: ToolAccount[]; yes?: boolean; threadId?: str
         const b = body as { confirmed?: boolean }
         if (path === '/apps/call' && !b.confirmed)
           throw new ApiError('A person confirms each write first', 428)
+        if (path === '/apps/query') return { ok: true, output: { rows: 1 } } as T
         return (path === '/apps/call' ? { ok: true, output: { done: 1 } } : { result: 'r' }) as T
       },
       confirm: async (what: ToolConfirm) => {
@@ -83,6 +84,27 @@ test('an account by its id or its kind, a usable one first', () => {
   assert.equal(accountFor(list, 'p')?.connectionId, 'p')
   assert.equal(accountFor(list, 'stripe'), undefined)
   assert.equal(accountFor(list, 42), undefined)
+})
+
+test('a query goes by name with its values, the account only when named', async () => {
+  const h = host()
+  const reply = await answer(
+    h.host,
+    ask('apps.query', { name: 'visits', params: { from: '2026-11-01' } }),
+  )
+  assert.deepEqual(reply, { source: 'brigade-host', id: 'c1', ok: true, result: { rows: 1 } })
+  assert.deepEqual(h.calls, [
+    {
+      path: '/apps/query',
+      body: {
+        path: 'Film/review.webapp',
+        id: 'doc1',
+        name: 'visits',
+        params: { from: '2026-11-01' },
+      },
+    },
+  ])
+  assert.equal(h.asked.length, 0, 'a query reads: nothing to confirm')
 })
 
 test('a write goes once the person confirms it, and not when they do not', async () => {

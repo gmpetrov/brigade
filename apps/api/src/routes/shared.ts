@@ -3,7 +3,7 @@
 // kept out of search engines. A design's page itself is on the sandbox origin (designs.ts).
 import {
   LIBRARY_READ_MAX,
-  PublicToolCall,
+  PublicToolQuery,
   PublicToolFiles,
   PublicToolOperations,
   PublicToolState,
@@ -19,6 +19,7 @@ import { libraryPreview } from '../previews.js'
 import {
   publicAppView,
   publicCall,
+  publicQuery,
   publicFiles,
   publicOperations,
   publicState,
@@ -113,9 +114,14 @@ export const shared = new Hono()
     c.header('cache-control', 'no-store')
   })
   .post('/:token/app/call', async (c) => {
-    const input = await parseBody(c.req.raw, PublicToolCall)
+    // Only for an open link: else as any route of one turned off.
+    await sharedOr404(c.req.param('token'))
+    return publicCall()
+  })
+  .post('/:token/app/query', async (c) => {
+    const input = await parseBody(c.req.raw, PublicToolQuery)
     const shared = await sharedOr404(c.req.param('token'))
-    return c.json(await publicCall(shared, input, visitorOf(c.req.raw.headers)))
+    return c.json(await publicQuery(shared, input, visitorOf(c.req.raw.headers)))
   })
   .post('/:token/app/operations', async (c) => {
     const { account } = await parseBody(c.req.raw, PublicToolOperations)

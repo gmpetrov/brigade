@@ -9,7 +9,7 @@ import type { ToolAnswer } from '@/lib/tool-host'
 export type PublicToolHost = {
   app: NonNullable<SharedFile['app']>
   /** POST to the link's routes: /api/shared/:token/app/<path>. Throws a PublicRefusal when refused. */
-  post: <T>(path: 'call' | 'operations' | 'state' | 'files', body: unknown) => Promise<T>
+  post: <T>(path: 'call' | 'query' | 'operations' | 'state' | 'files', body: unknown) => Promise<T>
 }
 
 /** A call refused, with the code the app's page gets on its Error. */
@@ -61,7 +61,8 @@ async function perform(host: PublicToolHost, request: ToolBridgeRequest): Promis
         connectionId: a.ref,
         kind: a.kind,
         app: a.app,
-        account: a.app,
+        // The account's name stays private: no label or address of the sharer's is published.
+        account: '',
         access: 'read',
         usable: true,
         changed: false,
@@ -80,6 +81,18 @@ async function perform(host: PublicToolHost, request: ToolBridgeRequest): Promis
         account,
         operation,
         input: p.input ?? {},
+      })
+      if (!result.ok) throw new PublicRefusal(result.error, 'app_error')
+      return result.output
+    }
+    case 'apps.query': {
+      const name = text(p.name)
+      if (!name) throw new PublicRefusal('Name the query to run')
+      const account = text(p.account)
+      const result = await host.post<ToolCallResult>('query', {
+        name,
+        params: p.params ?? {},
+        ...(account && { account }),
       })
       if (!result.ok) throw new PublicRefusal(result.error, 'app_error')
       return result.output
