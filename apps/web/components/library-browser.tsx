@@ -175,14 +175,23 @@ export type LibraryFilter = {
   scope: 'all' | 'mine' | 'teammates'
   type: 'any' | 'docs' | 'designs' | 'apps' | 'media' | 'other'
   pinnedOnly: boolean
+  /** Only what anyone with its public link can open (docs/public-links.md). */
+  publicOnly: boolean
   /** Cards: the folders here among the files. */
   folders: boolean
 }
 
-export const ALL: LibraryFilter = { scope: 'all', type: 'any', pinnedOnly: false, folders: true }
+export const ALL: LibraryFilter = {
+  scope: 'all',
+  type: 'any',
+  pinnedOnly: false,
+  publicOnly: false,
+  folders: true,
+}
 
 /** Whether a filter hides anything. */
-export const filterOn = (f: LibraryFilter) => f.scope !== 'all' || f.type !== 'any' || f.pinnedOnly
+export const filterOn = (f: LibraryFilter) =>
+  f.scope !== 'all' || f.type !== 'any' || f.pinnedOnly || f.publicOnly
 
 export function LibraryBrowser({
   tree,
@@ -299,8 +308,10 @@ export function LibraryBrowser({
       designFolderOf(e.folder.path) !== e.folder.path &&
       optionsIn(tree?.files ?? [], e.folder.path).length === 0
     const file = e.kind === 'file' ? e.file : entryFileOf(e.folder.path)
-    if (plainFolder) return filter.scope === 'all' && filter.type === 'any' && !filter.pinnedOnly
+    if (plainFolder) return !filterOn(filter)
     if (filter.pinnedOnly && (!file || !pinned.has(file.id))) return false
+    // A design's or an app's public link is its page's: the entry file's.
+    if (filter.publicOnly && !file?.shared) return false
     if (filter.scope !== 'all') {
       const by = file?.createdBy
       const mine = by?.type === 'member' && by.id === me.memberId
