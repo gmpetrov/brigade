@@ -44,7 +44,9 @@ Cloudflare shipped first, more simply than the phases below:
     overloaded) is caught: the front logs `front: forward failed` with the object, the path
     and the cause, sends a read or a socket's upgrade once more (not when the object says it
     is overloaded), and otherwise answers 503 with `Retry-After`, rather than throwing a bare
-    500 with nothing in its logs. A write is never sent twice: it may have run already.
+    500 with nothing in its logs. A write is never sent twice: it may have run already;
+    nor is a sign-in's or an App's OAuth callback (`/api/auth/`, `/api/connections/oauth/`,
+    any `callback` segment), which consumes its state.
 - **Next to the database.** A request makes about ten queries, each a round trip from the
   `Api` object to Neon in Frankfurt, so where the object runs counts most.
   - An object stays in the data center it was created in, near the Worker that first

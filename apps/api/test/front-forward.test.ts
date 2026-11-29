@@ -8,18 +8,30 @@ const { default: front } = await import('../src/front.js')
 
 type Send = (request: Request) => Promise<Response>
 
-/** A namespace whose objects answer with `send`, counting each call by object name. */
+/**
+ * A namespace whose objects answer with `send`, counting each call by object name. A stub whose
+ * call threw stays broken, as Cloudflare warns it may: only a new stub gets an answer.
+ */
 function namespace(send: Send) {
   const calls: string[] = []
   return {
     calls,
     idFromName: (name: string) => name,
-    get: (id: string) => ({
-      fetch: async (request: Request) => {
-        calls.push(id)
-        return send(request)
-      },
-    }),
+    get: (id: string) => {
+      let broken = false
+      return {
+        fetch: async (request: Request) => {
+          calls.push(id)
+          if (broken) throw new Error('This stub is broken')
+          try {
+            return await send(request)
+          } catch (error) {
+            broken = true
+            throw error
+          }
+        },
+      }
+    },
   }
 }
 
@@ -121,6 +133,23 @@ test('an overloaded object is not asked again at once: 503', async () => {
   assert.equal(result.status, 503)
   assert.equal(api.calls.length, 1)
   assert.equal((lines[0] as [string, Record<string, unknown>])[1].overloaded, true)
+})
+
+test('an OAuth callback is never sent twice: 503 after one try', async () => {
+  for (const path of [
+    '/api/connections/oauth/google/callback?code=c&state=s',
+    '/api/connections/oauth/github/setup?installation_id=1&state=s',
+    '/api/auth/callback/google?code=c&state=s',
+    '/api/other/callback?code=c',
+  ]) {
+    const api = namespace(failing(1))
+    const { result, lines } = await logged(() =>
+      call(new Request(`https://api.test${path}`), { API: api, WEB_URL: WEB }),
+    )
+    assert.equal(result.status, 503, path)
+    assert.equal(api.calls.length, 1, path)
+    assert.equal((lines[0] as [string, Record<string, unknown>])[1].retrying, false, path)
+  }
 })
 
 const upgrade = (workspace: string) =>

@@ -72,12 +72,28 @@ const remember = (workspaceId: string, to: 'api' | 'object') => {
 }
 
 /**
- * Whether a request can go again after its forward threw: a read, or a socket's upgrade (a GET
- * too), neither of which has a body to have been read already. A write may have run before the
- * object failed to answer, so it is never sent twice.
+ * GETs that do something once: sign-ins' and OAuth's callbacks (better-auth's under /api/auth, the
+ * Apps' under /api/connections/oauth, GitHub's setup redirect there too), which consume a state or
+ * a code. Sent twice, the second finds it consumed and shows the browser an error, though the
+ * first one connected the account. Any path with a `callback` segment counts, for those to come.
  */
-const resendable = (request: Request) =>
-  (request.method === 'GET' || request.method === 'HEAD') && request.body === null
+const ONE_SHOT = ['/api/auth/', '/api/connections/oauth/']
+
+/**
+ * Whether a request can go again after its forward threw: a socket's upgrade, or a read with no
+ * body that is not one of ONE_SHOT's. A write may have run before the object failed to answer, so
+ * it is never sent twice.
+ */
+const resendable = (request: Request) => {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false
+  if (request.body !== null) return false
+  if (request.headers.get('upgrade') === 'websocket') return true
+  const { pathname } = new URL(request.url)
+  return (
+    !ONE_SHOT.some((prefix) => pathname.startsWith(prefix)) &&
+    !pathname.split('/').includes('callback')
+  )
+}
 
 /** An object that says it is overloaded is not asked again at once: that would add to its load. */
 const overloaded = (error: unknown) =>
