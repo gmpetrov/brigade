@@ -553,6 +553,54 @@ describe('public links to apps', { skip: !database && 'no database answers' }, (
     assert.equal((await share(['notes_search'])).status, 200)
   })
 
+  test("inputs the app fixes for its link: a visitor's own never runs", async () => {
+    await save(
+      `${TOOL}/app.json`,
+      JSON.stringify({
+        title: 'Launch tracker',
+        reads: ['Launch/data'],
+        apps: [
+          {
+            kind: 'notes',
+            access: 'read_write',
+            publicInputs: { notes_search: [{ q: "visits since '{{date}}'" }] },
+          },
+        ],
+      }),
+    )
+    assert.equal((await request('/api/apps/accounts/allow', { body: { path: TOOL } })).status, 200)
+    const offered = (await options()).body.accounts[0].operations as {
+      name: string
+      fixedInputs: number | null
+    }[]
+    assert.deepEqual(Object.fromEntries(offered.map((o) => [o.name, o.fixedInputs])), {
+      notes_count: null,
+      notes_search: 1,
+    })
+    const token = await relink()
+    const search = (input: unknown) =>
+      visit(token, 'call', { account: 'account-1', operation: 'notes_search', input })
+    searches.length = 0
+    const ok = await search({ q: "visits since '2026-11-01'" })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.body.ok, true)
+    for (const input of [
+      { q: 'anything else' },
+      { q: "visits since '2026-11-01' OR 1=1" },
+      { q: "visits since '2026-11-01'", more: true },
+      {},
+    ]) {
+      const refused = await search(input)
+      assert.equal(refused.status, 403, JSON.stringify(input))
+      assert.equal(refused.body.code, 'input_not_allowed')
+    }
+    assert.deepEqual(
+      searches,
+      ["visits since '2026-11-01'"],
+      'only the fixed input reached the App',
+    )
+  })
+
   test('turned off, it stops at once: its view, its calls, its page', async () => {
     const token = await tokenNow()
     const { body } = await request(`/api/shared/${token}`)

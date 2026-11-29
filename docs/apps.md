@@ -70,7 +70,8 @@ library in threads whose starter has the feature. An app is a folder on the team
 - `index.html`, its scripts, styles and assets, linked by relative paths;
 - `app.json`: `title`, `description`, `reads` (library folders it lists and loads; its own
   always), `apps` (Apps it calls: `{ kind, access: "read" | "read_write", why, operations }`,
-  `operations` the names of those it calls) and `hosts` (public APIs its script calls directly, as
+  `operations` the names of those it calls, `publicInputs` what each may take through a public link)
+  and `hosts` (public APIs its script calls directly, as
   https origins). Lenient: a bad entry is left out, and an `operations` it cannot read allows none.
 
 A `<script src="https://…">` from a public CDN is pinned as `save_app` saves the app
@@ -152,9 +153,17 @@ for a member. Since its bridge has no person behind it, the server decides what 
   dashboard. A call outside the list is refused (`not_allowed`), and a write is refused even if one
   got in (`read_only`, `callToolOperation`'s `readOnly`). The page names accounts by references of
   the link's own (`account-1`) or their App's kind: no account's or member's id is published.
-- **Inputs are the visitor's.** A picked read takes any input the visitor sends, as the app's code
-  would: a read that runs a query (PostHog's `execute-sql`) lets them query whatever the account
-  can read. The panel says so under the operations.
+- **Inputs the app fixes.** A read takes whatever input the call sends, so one that runs a query
+  (PostHog's `execute-sql`) would let a visitor query whatever the account can read. An app's
+  `app.json` fixes what each read may take through its link (`publicInputs` in an `apps` entry, by
+  operation): templates of the inputs its code sends, whose strings hold typed blanks (`{{date}}`,
+  `{{datetime}}`, `{{int}}`, `{{number}}`, `{{word}}`, and `{{text}}` only as a whole value, such
+  as a label). A visitor's call must match one exactly, same keys and values, each blank filled
+  with a value of its type (`matchesPublicInput` in contracts), else it is refused
+  (`input_not_allowed`) before it is counted or made. The templates are in the hashed files, so
+  changing them waits for a member to share the app again. A read left out of `publicInputs`
+  takes any input: the panel says so under it ("Any input"), and warns that what it can return
+  becomes readable. An unreadable `publicInputs` allows no input to any read.
 - **Nothing written.** State is the shared keys, read (`state.get` and `state.list` with
   `shared`); a visitor's own keys are always empty, and a write is refused. No message to the
   thread, no badge. Library files only from the folders `reads` names, under the link's own
@@ -367,9 +376,12 @@ window's bridge, and uninstalls.
   frozen copy of the page would show numbers of the day it was shared. So the person behind the
   bridge is the sharer, who picks the reads it may make, and the server enforces the rest (Public
   links, above).
+- **Public inputs are written in the app, not recorded.** Accepting only inputs a member's own
+  calls sent would break each day nobody opened the app (a query's date moves), and a sharer could
+  not see what was allowed. Templates in `app.json` are read by the person sharing (the panel
+  counts them), hashed with the app, and checked the same way for every visitor.
 - **Not yet.** A vault credential for an API without an App (a proxy that adds a key only for its
-  base URL), an app's own AI calls (the teammate is its AI: the app sends to the thread), and
-  pinning a public read's inputs (to let a visitor call a query only as the app wrote it).
+  base URL), and an app's own AI calls (the teammate is its AI: the app sends to the thread).
 
 ## Where it is
 

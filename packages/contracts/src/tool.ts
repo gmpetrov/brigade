@@ -110,8 +110,112 @@ export const ToolAppNeed = z.object({
     .transform((list) => [...new Set(list.filter((o): o is string => o !== null))])
     .optional()
     .catch([]),
+  /**
+   * The inputs an operation may take through the app's public link (docs/apps.md, Public links),
+   * by operation name: templates of the input the app's code sends, whose strings may hold blanks
+   * of a type (`{{date}}`, PUBLIC_INPUT_BLANKS). A visitor's call must match one, so a read that
+   * runs a query runs only the app's queries. An operation left out takes any input there.
+   * Unreadable, it allows no input to any (null).
+   */
+  publicInputs: z
+    .record(ToolOperationName, z.array(z.unknown()).max(50))
+    .nullable()
+    .optional()
+    .catch(null),
 })
 export type ToolAppNeed = z.infer<typeof ToolAppNeed>
+
+/**
+ * The blanks a public input's template may hold in a string, each what it lets a visitor write
+ * there: short values that cannot end a quoted string or add to a query. `{{text}}` is any string,
+ * and only as a whole value (a label, such as a query's `context`), never inside another string.
+ * A blank for a number (`{{int}}`, `{{number}}`) as a whole value also takes a JSON number.
+ */
+export const PUBLIC_INPUT_BLANKS = {
+  date: '\\d{4}-\\d{2}-\\d{2}',
+  datetime: '\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,6})?)?Z?',
+  int: '-?\\d{1,15}',
+  number: '-?\\d{1,15}(?:\\.\\d{1,15})?',
+  word: '[A-Za-z0-9_.-]{1,100}',
+} as const
+
+/** Longest string a public input may hold: a template's or a visitor's. */
+const PUBLIC_INPUT_STRING_MAX = 20_000
+const BLANK = /\{\{([a-z]+)\}\}/g
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Whether a string matches a template string: its text as written, its blanks of their type. */
+function matchesString(template: string, value: string) {
+  if (value.length > PUBLIC_INPUT_STRING_MAX || template.length > PUBLIC_INPUT_STRING_MAX)
+    return false
+  if (template === '{{text}}') return true
+  let pattern = ''
+  let at = 0
+  for (const blank of template.matchAll(BLANK)) {
+    const type = blank[1] as keyof typeof PUBLIC_INPUT_BLANKS
+    // An unknown blank, or {{text}} inside a string, matches nothing: never wider than written.
+    if (!Object.hasOwn(PUBLIC_INPUT_BLANKS, type)) return false
+    pattern += escapeRegex(template.slice(at, blank.index)) + `(?:${PUBLIC_INPUT_BLANKS[type]})`
+    at = blank.index + blank[0].length
+  }
+  if (at === 0) return template === value
+  pattern += escapeRegex(template.slice(at))
+  return new RegExp(`^${pattern}$`).test(value)
+}
+
+/**
+ * Whether a visitor's input matches an input template (`publicInputs`): the same shape, keys and
+ * values, a string's blanks filled with values of their type. Nothing more nor less: no key added
+ * or left out, arrays of the same length.
+ */
+export function matchesPublicInput(template: unknown, value: unknown, depth = 0): boolean {
+  if (depth > 20) return false
+  if (typeof template === 'string') {
+    if (typeof value === 'number' && (template === '{{int}}' || template === '{{number}}'))
+      return Number.isFinite(value) && (template === '{{number}}' || Number.isInteger(value))
+    return typeof value === 'string' && matchesString(template, value)
+  }
+  if (template === null || typeof template !== 'object') return Object.is(template, value)
+  if (Array.isArray(template))
+    return (
+      Array.isArray(value) &&
+      value.length === template.length &&
+      template.every((t, i) => matchesPublicInput(t, value[i], depth + 1))
+    )
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const keys = Object.keys(template)
+  const given = Object.keys(value)
+  return (
+    given.length === keys.length &&
+    keys.every(
+      (k) =>
+        Object.hasOwn(value, k) &&
+        matchesPublicInput(
+          (template as Record<string, unknown>)[k],
+          (value as Record<string, unknown>)[k],
+          depth + 1,
+        ),
+    )
+  )
+}
+
+/**
+ * The inputs an operation may take through a public link, from the needs an account answers:
+ * undefined for any (none of them fixes it), else the templates they fix together ([] for none,
+ * as when one's `publicInputs` is unreadable).
+ */
+export function publicInputsOf(
+  needs: readonly Pick<ToolAppNeed, 'publicInputs'>[],
+  operation: string,
+): unknown[] | undefined {
+  if (needs.some((need) => need.publicInputs === null)) return []
+  const fixed = needs.flatMap((need) =>
+    need.publicInputs && Object.hasOwn(need.publicInputs, operation)
+      ? [need.publicInputs[operation]!]
+      : [],
+  )
+  return fixed.length ? fixed.flat() : undefined
+}
 
 /** An origin a tool's script may call directly (a public API): `https://api.example.com`. */
 export const ToolHost = z

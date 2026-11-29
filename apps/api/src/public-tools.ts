@@ -18,6 +18,8 @@
 //   row: every route reads it, so calls stop at once.
 import { createHmac } from 'node:crypto'
 import {
+  matchesPublicInput,
+  publicInputsOf,
   SharedAppOperation,
   TOOL_ENTRY,
   toolName,
@@ -49,6 +51,7 @@ import {
   ACCOUNT_SELECT,
   appName,
   bridgeKey,
+  needsOf,
   callToolOperation,
   encodePath,
   serveToolFile,
@@ -129,7 +132,14 @@ export async function appShareOptions(
           unavailable: null,
           operations: operations
             .filter((o) => !o.write)
-            .map((o) => ({ name: o.name, description: o.description })),
+            .map((o) => {
+              const fixed = publicInputsOf(needsOf(tool.manifest, a.connection), o.name)
+              return {
+                name: o.name,
+                description: o.description,
+                fixedInputs: fixed?.length ?? null,
+              }
+            }),
         }
       } catch (error) {
         if (!(error instanceof HTTPException)) throw error
@@ -258,6 +268,7 @@ async function publicApp(shared: SharedRow) {
             connectionId: c.id,
             kind: customMcp(c.app)?.prefix ?? c.kind,
             app: appName(c),
+            connection: c,
           },
         ]
       : []
@@ -388,6 +399,14 @@ export async function publicCall(
       403,
       `${input.operation} is not one of the reads this link may make`,
       'not_allowed',
+    )
+  // The inputs its app.json fixes for its public link, when it does: a visitor's own never runs.
+  const fixed = publicInputsOf(needsOf(app.tool.manifest, account.connection), input.operation)
+  if (fixed && !fixed.some((template) => matchesPublicInput(template, input.input ?? {})))
+    throw refused(
+      403,
+      `That input is not one the app fixes for ${input.operation} on its public link`,
+      'input_not_allowed',
     )
   await spendCall(shared, app, visitor, {
     connectionId: account.connectionId,

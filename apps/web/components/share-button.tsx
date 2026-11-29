@@ -282,7 +282,10 @@ function AppSharePanel({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const data = options.data
-  const usable = data?.accounts.filter((a) => !a.unavailable) ?? []
+  /** Whether a read open to any input is offered: what it can return becomes public. */
+  const anyInput = (data?.accounts ?? []).some(
+    (a) => !a.unavailable && a.operations.some((o) => o.fixedInputs === null),
+  )
   const dirty =
     Boolean(share) &&
     picked !== undefined &&
@@ -390,6 +393,17 @@ function AppSharePanel({
                             {o.description}
                           </span>
                         )}
+                        <span
+                          className={cn(
+                            o.fixedInputs === null ? 'text-warning' : 'text-muted-foreground',
+                          )}
+                        >
+                          {o.fixedInputs === null
+                            ? 'Any input: visitors can send their own'
+                            : o.fixedInputs === 0
+                              ? 'No input the app fixes: it cannot be called'
+                              : `Only the ${o.fixedInputs === 1 ? 'input' : `${o.fixedInputs} inputs`} the app fixes`}
+                        </span>
                       </span>
                     </label>
                   )
@@ -397,10 +411,11 @@ function AppSharePanel({
               )}
             </div>
           ))}
-          {usable.length > 0 && (
+          {anyInput && (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Visitors can call a picked read with inputs of their own (a query, a filter): all it
-              can return from the account becomes readable through the link.
+              A read open to any input takes a visitor&apos;s own (a query, a filter): all it can
+              return from the account becomes readable through the link. Ask the teammate who made
+              the app to fix its inputs in its app.json.
             </p>
           )}
           {(dirty || (share?.app?.changed && data)) && (

@@ -134,7 +134,11 @@ export type AppShareOptions = {
     account: string
     /** Why the link cannot use it on this member's behalf (a personal account of another, a changed app); null when it can. */
     unavailable: string | null
-    operations: { name: string; description: string }[]
+    /**
+     * `fixedInputs`: how many inputs the app's `publicInputs` lets a visitor send it (0 for none),
+     * or null when it takes any input through the link.
+     */
+    operations: { name: string; description: string; fixedInputs: number | null }[]
   }[]
 }
 

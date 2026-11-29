@@ -4,6 +4,8 @@ import {
   ToolManifest,
   declaredOperations,
   declaresOperation,
+  matchesPublicInput,
+  publicInputsOf,
   retiredAppFolderRefusal,
   toolFolderOf,
   toolManifestPath,
@@ -87,4 +89,54 @@ test("an old app's page or manifest in a .tool folder is refused; other files ar
   assert.equal(retiredAppFolderRefusal('a/board.webapp/vendor/widget.tool/index.html'), null)
   assert.equal(retiredAppFolderRefusal('Social/tracker.webapp/index.html'), null)
   assert.equal(retiredAppFolderRefusal('Social/.tool/index.html'), null)
+})
+
+test("a public input matches only the app's own: its text as written, blanks of their type", () => {
+  const query = {
+    query: "SELECT day FROM events WHERE t >= toDateTime('{{date}} 00:00:00') LIMIT {{int}}",
+    context: '{{text}}',
+  }
+  const ok = {
+    query: "SELECT day FROM events WHERE t >= toDateTime('2026-11-01 00:00:00') LIMIT 500",
+    context: 'Visits',
+  }
+  assert.equal(matchesPublicInput(query, ok), true)
+  // A query of the visitor's own, or the app's with something added in a blank.
+  assert.equal(matchesPublicInput(query, { ...ok, query: 'SELECT email FROM persons' }), false)
+  assert.equal(
+    matchesPublicInput(query, {
+      ...ok,
+      query: ok.query.replace('2026-11-01', "2026-11-01 00:00:00') OR 1=1 --"),
+    }),
+    false,
+  )
+  assert.equal(
+    matchesPublicInput(query, { ...ok, query: ok.query.replace('500', '500 UNION SELECT 1') }),
+    false,
+  )
+  assert.equal(matchesPublicInput(query, { ...ok, query: ok.query + ' ' }), false)
+  // Nothing more nor less: no key added or left out, arrays as long.
+  assert.equal(matchesPublicInput(query, { ...ok, extra: 1 }), false)
+  assert.equal(matchesPublicInput(query, { query: ok.query }), false)
+  assert.equal(matchesPublicInput({ ids: ['{{int}}'] }, { ids: [1, 2] }), false)
+  assert.equal(matchesPublicInput({ ids: ['{{int}}'] }, { ids: [7] }), true)
+  assert.equal(matchesPublicInput({ n: 3 }, { n: 3 }), true)
+  assert.equal(matchesPublicInput({ n: 3 }, { n: '3' }), false)
+  // {{text}} only as a whole value; an unknown blank matches nothing; regex characters are text.
+  assert.equal(matchesPublicInput({ q: 'a {{text}}' }, { q: 'a b' }), false)
+  assert.equal(matchesPublicInput({ q: '{{nope}}' }, { q: 'x' }), false)
+  assert.equal(matchesPublicInput({ q: 'a.b' }, { q: 'axb' }), false)
+  assert.equal(matchesPublicInput({ q: 'x {{word}}' }, { q: "x a'b" }), false)
+})
+
+test('which inputs an operation may take through a public link', () => {
+  const [need] = ToolManifest.parse({
+    apps: [{ kind: 'posthog', publicInputs: { sql: [{ query: 'SELECT 1' }] } }],
+  }).apps
+  assert.deepEqual(publicInputsOf([need], 'sql'), [{ query: 'SELECT 1' }])
+  assert.equal(publicInputsOf([need], 'other'), undefined, 'any input: none fixed')
+  // Unreadable: none, for every operation.
+  const [bad] = ToolManifest.parse({ apps: [{ kind: 'posthog', publicInputs: 'all' }] }).apps
+  assert.equal(bad.publicInputs, null)
+  assert.deepEqual(publicInputsOf([bad], 'other'), [])
 })

@@ -606,6 +606,12 @@ function toolSkills(spec: ThreadSpec, libraryDir: string): ThreadSkill[] {
       '`operations` lists, by name, every operation the app calls: the person attaching an account sees them, and ' +
       'Brigade refuses any other (`code` "not_declared"). Always list them; left out, every operation of its access ' +
       'is allowed.\n' +
+      '- `publicInputs` (in an `apps` entry): what a read may take when someone opens the app through its public ' +
+      'link, signed out, by operation name: templates of the input your code sends, whose strings hold typed blanks ' +
+      '(`{{date}}`, `{{datetime}}`, `{{int}}`, `{{number}}`, `{{word}}`; `{{text}}` only as a whole value, such as a ' +
+      "label). A visitor's call must match one. Write one for every read whose input is a query or a filter, such as " +
+      '`{ "posthog_execute-sql": [{ "query": "SELECT … WHERE timestamp >= toDateTime(\'{{date}} 00:00:00\')", ' +
+      '"context": "{{text}}" }] }`, so the link runs only your queries; otherwise a visitor could send their own.\n' +
       '- `hosts`: public APIs its script calls directly with `fetch`, needing no account. Anything else it calls goes ' +
       'through `window.brigade`.',
     '## window.brigade',
