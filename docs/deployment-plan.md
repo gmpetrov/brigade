@@ -40,6 +40,11 @@ Cloudflare shipped first, more simply than the phases below:
     for 2 hours (`Access-Control-Max-Age`), which helps the VPS too.
   - It needs the dashboard's origins for that: `WEB_URL` in `wrangler.front.jsonc`, the
     same as `brigade-api`'s `WEB_URL` secret. Change both together.
+  - A forward to the Api object or a hub object that throws (the object resetting or
+    overloaded) is caught: the front logs `front: forward failed` with the object, the path
+    and the cause, sends a read or a socket's upgrade once more (not when the object says it
+    is overloaded), and otherwise answers 503 with `Retry-After`, rather than throwing a bare
+    500 with nothing in its logs. A write is never sent twice: it may have run already.
 - **Next to the database.** A request makes about ten queries, each a round trip from the
   `Api` object to Neon in Frankfurt, so where the object runs counts most.
   - An object stays in the data center it was created in, near the Worker that first
