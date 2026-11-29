@@ -11,7 +11,7 @@ import {
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { serveAsset } from '../assets.js'
-import { designTitle } from '../designs.js'
+import { sharedDesign } from '../designs.js'
 import { readLibraryFile } from '../library.js'
 import { fileKey } from '../library-objects.js'
 import { sharedOr404, sharedView, shareKind, sharesAsset } from '../library-shares.js'
@@ -43,7 +43,7 @@ export const shared = new Hono()
     const view =
       shareKind(shared.document).kind === 'app'
         ? await publicAppView(shared)
-        : await sharedView(shared, designTitle)
+        : await sharedView(shared, sharedDesign)
     c.header('cache-control', 'no-store')
     return c.json(view)
   })

@@ -1,7 +1,8 @@
 // Public links to library files (docs/public-links.md). A member turns one on for a file, and
 // anyone with its address, <web>/s/<token>, reads the file as it is now without signing in: a
-// Markdown document shown as a page, a design in a frame from the sandbox origin (DESIGN_URL), any
-// other file shown or downloaded. A design's link is its index.html's and shows its whole folder.
+// Markdown document shown as a page, a design's screens on a read-only canvas (its pages from the
+// sandbox origin, DESIGN_URL), any other file shown or downloaded. A design's link is its
+// index.html's and shows its whole folder.
 //
 // The token is the only key: random and unguessable, kept in the row, so turning the link off
 // (deleting the row) closes it at once, and turning it on again gives a new address. Through it,
@@ -14,6 +15,7 @@ import {
   parseMentions,
   TOOL_ENTRY,
   toolFolderOf,
+  type DesignManifest,
   type LibraryShare,
   type SharedAppOperation,
   type SharedFile,
@@ -219,7 +221,12 @@ export function publicMarkdown(text: string, token: string) {
 /** What anyone with the link reads of it: GET /api/shared/:token. */
 export async function sharedView(
   shared: SharedRow,
-  designTitle: (scope: Scope, db: ScopedDb, folder: string) => Promise<string>,
+  /** A design's title and manifest (src/designs.ts, which imports this file). */
+  designOf: (
+    scope: Scope,
+    db: ScopedDb,
+    folder: string,
+  ) => Promise<{ title: string; manifest: DesignManifest | null }>,
 ): Promise<SharedFile> {
   const { document: row, token } = shared
   const kind = shareKind(row)
@@ -230,13 +237,16 @@ export async function sharedView(
     updatedAt: row.updatedAt.toISOString(),
   }
   if (kind.kind === 'app') throw new Error('An app’s link is read by publicAppView')
-  if (kind.kind === 'design')
+  if (kind.kind === 'design') {
+    const design = await designOf(shared.scope, shared.db, kind.folder)
     return {
       ...base,
       kind: 'design',
-      name: await designTitle(shared.scope, shared.db, kind.folder),
+      name: design.title,
       url: `${env.DESIGN_URL}/s/${encodeURIComponent(token)}/${DESIGN_ENTRY}`,
+      manifest: design.manifest,
     }
+  }
   const name = row.path.split('/').pop()!
   if (kind.kind === 'document') {
     const text = new TextDecoder().decode(await readLibraryFile(shared.scope, row))

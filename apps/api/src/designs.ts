@@ -665,15 +665,16 @@ export function askedFile(path: string, prefix: string) {
 }
 
 /**
- * A file of a design's folder on the sandbox origin, its pages with the knobs' values. On the
- * canvas (`canvas`), its pages also carry the bridge and their elements' numbers.
+ * A file of a design's folder on the sandbox origin, its pages with the knobs' values. Its pages
+ * also carry the bridge and their elements' numbers: the canvas around them (in the library, or
+ * read-only behind a public link: `shared`, kept out of search engines) talks to them through it.
  */
 async function serveDesignFile(
   c: Context,
   scope: Scope,
   folder: string,
   rest: string[],
-  canvas: boolean,
+  from: 'canvas' | 'shared',
 ) {
   const db = scoped(scope)
   const row = await libraryRow(db, [folder, ...rest].join('/'))
@@ -691,7 +692,7 @@ async function serveDesignFile(
     'access-control-allow-origin': '*',
     // A page is numbered from its bytes of now: a cached one would number another version.
     'cache-control': html ? 'no-store' : 'private, max-age=60',
-    ...(!canvas && { 'x-robots-tag': 'noindex, nofollow' }),
+    ...(from === 'shared' && { 'x-robots-tag': 'noindex, nofollow' }),
   }
   // Any other file as it streams, by ranges: a video beside the page can be hundreds of MB.
   if (!html) return serveObject(c, fileKey(scope, row), headers)
@@ -700,7 +701,7 @@ async function serveDesignFile(
     db,
     folder,
     new TextDecoder().decode(await readLibraryFile(scope, row)),
-    canvas ? { file: rest.join('/'), sha256: row.sha256 } : undefined,
+    { file: rest.join('/'), sha256: row.sha256 },
   )
   return c.body(new TextEncoder().encode(page), 200, headers)
 }
@@ -712,12 +713,19 @@ export const designFiles = new Hono().get('/:token/*', async (c) => {
   if (!claim) return c.text('This link has expired. Open the design again.', 410)
   const rest = askedFile(c.req.path, `/v/${c.req.param('token')}/`)
   if (!rest) return c.text('Not found', 404)
-  return serveDesignFile(c, { organizationId: claim.o, workspaceId: claim.w }, claim.p, rest, true)
+  return serveDesignFile(
+    c,
+    { organizationId: claim.o, workspaceId: claim.w },
+    claim.p,
+    rest,
+    'canvas',
+  )
 })
 
 /**
  * A shared design's files, under `/s/<share token>/` (src/library-shares.ts): as people see it,
- * without the canvas's bridge, for as long as its link is on. Framed by the page at <web>/s/<token>.
+ * with the bridge for the read-only canvas of the page at <web>/s/<token>, which frames them,
+ * for as long as its link is on.
  */
 export const sharedDesignFiles = new Hono().get('/:token/*', async (c) => {
   if (separateHost && c.req.header('host') !== designHost) return c.text('Not found', 404)
@@ -727,8 +735,18 @@ export const sharedDesignFiles = new Hono().get('/:token/*', async (c) => {
     return c.text('This link is off or no longer exists.', 404)
   const rest = askedFile(c.req.path, `/s/${c.req.param('token')}/`)
   if (!rest) return c.text('Not found', 404)
-  return serveDesignFile(c, shared.scope, design.folder, rest, false)
+  return serveDesignFile(c, shared.scope, design.folder, rest, 'shared')
 })
+
+/** A shared design's title and manifest, for the canvas its public link shows. */
+export async function sharedDesign(scope: Scope, db: ScopedDb, folder: string) {
+  const manifest = await readJson(
+    scope,
+    await libraryRow(db, `${folder}/${DESIGN_MANIFEST}`),
+    DesignManifest,
+  )
+  return { title: manifest?.title || designName(folder), manifest: manifest ?? null }
+}
 
 /** A design's title for people: its `design.json` title, else its folder's name. */
 export async function designTitle(scope: Scope, db: ScopedDb, folder: string) {
