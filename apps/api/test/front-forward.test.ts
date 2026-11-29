@@ -142,13 +142,16 @@ test('an OAuth callback is never sent twice: 503 after one try', async () => {
     '/api/auth/callback/google?code=c&state=s',
     '/api/other/callback?code=c',
   ]) {
-    const api = namespace(failing(1))
-    const { result, lines } = await logged(() =>
-      call(new Request(`https://api.test${path}`), { API: api, WEB_URL: WEB }),
-    )
-    assert.equal(result.status, 503, path)
-    assert.equal(api.calls.length, 1, path)
-    assert.equal((lines[0] as [string, Record<string, unknown>])[1].retrying, false, path)
+    // An Upgrade header does not make one resendable: only /runner/ws and /api/ws are sockets.
+    for (const headers of [{}, { upgrade: 'websocket' }]) {
+      const api = namespace(failing(1))
+      const { result, lines } = await logged(() =>
+        call(new Request(`https://api.test${path}`, { headers }), { API: api, WEB_URL: WEB }),
+      )
+      assert.equal(result.status, 503, path)
+      assert.equal(api.calls.length, 1, path)
+      assert.equal((lines[0] as [string, Record<string, unknown>])[1].retrying, false, path)
+    }
   }
 })
 

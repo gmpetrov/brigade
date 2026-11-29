@@ -80,14 +80,13 @@ const remember = (workspaceId: string, to: 'api' | 'object') => {
 const ONE_SHOT = ['/api/auth/', '/api/connections/oauth/']
 
 /**
- * Whether a request can go again after its forward threw: a socket's upgrade, or a read with no
- * body that is not one of ONE_SHOT's. A write may have run before the object failed to answer, so
+ * Whether a request can go again after its forward threw: a read with no body (a socket's upgrade
+ * is one) that is not one of ONE_SHOT's, whatever its headers say. A write may have run before the object failed to answer, so
  * it is never sent twice.
  */
 const resendable = (request: Request) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false
   if (request.body !== null) return false
-  if (request.headers.get('upgrade') === 'websocket') return true
   const { pathname } = new URL(request.url)
   return (
     !ONE_SHOT.some((prefix) => pathname.startsWith(prefix)) &&
