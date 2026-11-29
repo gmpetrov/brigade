@@ -19,7 +19,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { Fragment, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { useDashboard, isAdmin } from '@/components/dashboard'
 import {
   DropdownMenu,
@@ -288,6 +288,8 @@ export function ThreadMenu({ thread, onChanged }: { thread: Thread; onChanged: (
   const { reloadThreads } = useThreadPanel()
   const router = useRouter()
   const [renaming, setRenaming] = useState(false)
+  // The dialog has no trigger of its own: closed, it gives the focus back to this ⋮.
+  const more = useRef<HTMLButtonElement>(null)
   function changed() {
     return Promise.all([onChanged(), reloadThreads()])
   }
@@ -305,6 +307,7 @@ export function ThreadMenu({ thread, onChanged }: { thread: Thread; onChanged: (
       {renaming && (
         <RenameDialog
           title={thread.title}
+          returnFocus={() => more.current?.focus()}
           onClose={() => setRenaming(false)}
           onSave={async (next) => {
             // Refused (renameThread said why): stays open with what was typed, to try again.
@@ -314,16 +317,23 @@ export function ThreadMenu({ thread, onChanged }: { thread: Thread; onChanged: (
           }}
         />
       )}
-      <ThreadMenuButton menu={menu} />
+      <ThreadMenuButton menu={menu} triggerRef={more} />
     </>
   )
 }
 
-function ThreadMenuButton({ menu }: { menu: ReturnType<typeof useThreadMenu> }) {
+function ThreadMenuButton({
+  menu,
+  triggerRef,
+}: {
+  menu: ReturnType<typeof useThreadMenu>
+  triggerRef: Ref<HTMLButtonElement>
+}) {
   return (
     <DropdownMenu open={menu.open} onOpenChange={menu.setOpen}>
       <Hint label="More">
         <DropdownMenuTrigger
+          ref={triggerRef}
           aria-label={`${menu.title}: more`}
           disabled={menu.busy}
           className="-my-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 data-[state=open]:bg-accent data-[state=open]:text-foreground [&>svg]:size-4"
@@ -343,8 +353,10 @@ function RenameDialog({
   title,
   onSave,
   onClose,
+  returnFocus,
 }: {
   title: string
+  returnFocus: () => void
   onSave: (next: string) => Promise<void>
   onClose: () => void
 }) {
@@ -353,7 +365,14 @@ function RenameDialog({
   const unchanged = !value.trim() || value.trim() === title
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
+      <DialogContent
+        aria-describedby={undefined}
+        className="sm:max-w-md"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          returnFocus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Rename the thread</DialogTitle>
         </DialogHeader>
