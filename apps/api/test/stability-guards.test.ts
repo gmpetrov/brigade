@@ -309,10 +309,10 @@ describe('alerts on what waits', () => {
     )
   })
 
-  test('an open backlog lasts while a command from before it opened still waits', () => {
-    const alert = { key: 'backlog:c1', firstAt: new Date(now - 10 * MIN) }
+  test('an open backlog lasts while a command from before it was last raised still waits', () => {
+    const alert = { key: 'backlog:c1', lastAt: new Date(now - 10 * MIN) }
     const since = (ms: number) => new Map([['c1', new Date(now - ms)]])
-    // The command that opened it, still waiting (the laptop asleep again, the count dipping).
+    // One it was raised for, still waiting (the laptop asleep again, the count dipping).
     assert.equal(backlogHeld(alert, since(45 * MIN)), true)
     assert.equal(backlogHeld(alert, since(10 * MIN)), true)
     // Those went through or failed; only newer ones wait, or none: over.

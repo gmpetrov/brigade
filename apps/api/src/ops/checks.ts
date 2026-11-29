@@ -613,14 +613,16 @@ export const backlogMatters = (computer: { kind: string }, online: boolean) =>
 
 /**
  * Whether an open backlog alert the check does not find now still lasts: its computer still has
- * a command waiting since before the alert opened, one of those that opened it. A laptop that
- * falls asleep again, or a count that dips under the threshold, does not end it, to open it
- * again minutes later; it ends once those commands went through or failed. `waitingSince`: the
- * oldest command waiting, by computer, of the computers the check still watches.
+ * a command waiting since before the check last raised it (its `lastAt`), one of those it was
+ * raised for. A laptop that falls asleep again, or a count that dips under the threshold, does
+ * not end it, to open it again minutes later; it ends once every command it was last raised for
+ * went through or failed. Not `firstAt`: an alert opened again within FLAP_MS keeps its old one,
+ * older than the commands that opened it again. `waitingSince`: the oldest command waiting, by
+ * computer, of the computers the check still watches.
  */
 export function backlogHeld(alert: OpenAlert, waitingSince: Map<string, Date>) {
   const oldest = waitingSince.get(alert.key.slice('backlog:'.length))
-  return !!oldest && oldest.getTime() <= alert.firstAt.getTime()
+  return !!oldest && oldest.getTime() <= alert.lastAt.getTime()
 }
 
 /** Indexed (RunnerCommand_pending_computer): one row per computer with commands waiting. */

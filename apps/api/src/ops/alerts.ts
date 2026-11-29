@@ -195,8 +195,11 @@ export async function resolve(key: string, now = new Date()) {
   await prisma.opsAlert.update({ where: { key }, data: { resolvedAt: now } })
 }
 
-/** An open alert, as `settle` asks whether one it no longer finds still lasts. */
-export type OpenAlert = { key: string; firstAt: Date }
+/**
+ * An open alert, as `settle` asks whether one it no longer finds still lasts: `lastAt`, when a
+ * check last raised it.
+ */
+export type OpenAlert = { key: string; lastAt: Date }
 
 /**
  * For a check over many things (computers, Workers): raise what it found under `prefix`,
@@ -212,7 +215,7 @@ export async function settle(
   for (const alert of found) await raise(alert, now)
   const open = await prisma.opsAlert.findMany({
     where: { key: { startsWith: prefix }, resolvedAt: null },
-    select: { key: true, firstAt: true },
+    select: { key: true, lastAt: true },
   })
   const still = new Set(found.map((a) => a.key))
   for (const row of open) if (!still.has(row.key) && !held(row)) await resolve(row.key, now)
