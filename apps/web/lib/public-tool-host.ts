@@ -109,14 +109,14 @@ export async function answerPublic(
   }
 }
 
-/** POST to an app's link routes, the way the public page does: no cookie, the API's error as a refusal. */
+/** POST to an app's link routes, as the public page reads the link: the API's error as a refusal. */
 export function publicPoster(apiUrl: string, token: string): PublicToolHost['post'] {
   return async <T>(path: string, body: unknown) => {
     const response = await fetch(`${apiUrl}/api/shared/${encodeURIComponent(token)}/app/${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-      credentials: 'omit',
+      // As the page reads the link: cross-origin in production, so no cookie goes, and none is read.
       cache: 'no-store',
     })
     const reply = (await response.json().catch(() => ({}))) as {

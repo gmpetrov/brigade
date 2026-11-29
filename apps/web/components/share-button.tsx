@@ -94,7 +94,7 @@ export function ShareButton({
   if (viewer && !share) return null
 
   const Icon = share ? Globe : Share
-  const hint = share ? 'Public link: anyone with it can view' : 'Share'
+  const hint = share ? `Public link: anyone with it can ${app ? 'use it' : 'view'}` : 'Share'
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Hint label={hint}>
@@ -412,7 +412,7 @@ function AppSharePanel({
       )}
       <p className="text-xs leading-relaxed text-muted-foreground">
         {share
-          ? 'Live: visitors see fresh data, with limits on how often it calls. Its state and the thread stay private. Turn it off to stop it at once.'
+          ? 'Live: visitors see fresh data, with limits on how often it calls. They read its shared data and change nothing; your own data and its thread stay private. Turn it off to stop it at once.'
           : 'Makes a link anyone can open without signing in.'}
       </p>
       {error && <p className="text-xs text-destructive-text">{error}</p>}
