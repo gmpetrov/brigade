@@ -23,7 +23,7 @@ import {
   type RunnerAway,
 } from '../runner-away.js'
 import { computersWaiting } from '../runner-commands.js'
-import { raise, resolve, seenAt, settle, type Alert } from './alerts.js'
+import { raise, resolve, seenAt, settle, type Alert, type OpenAlert } from './alerts.js'
 import { failuresOf, summary, type Failure } from './failures.js'
 import { opened, openNow } from './last-seen.js'
 
@@ -578,7 +578,12 @@ async function checkSilentTurns(now: number) {
 
 /** Commands waiting for a computer's runner: this many is a backlog… */
 export const BACKLOG_COUNT = 20
-/** …or the oldest this old. */
+/**
+ * …or, for a cloud computer, the oldest this old. A member's machine is not judged by age: its
+ * commands wait for its runner while it sleeps, as they are meant to, and fail past
+ * GIVE_UP_MS with a ticket in their threads (src/runner-commands.ts); on 2026-11-28 one command
+ * for a laptop that woke now and then raised and resolved its alert 5 times in 2 hours.
+ */
 export const BACKLOG_AGE_MS = 30 * MINUTE
 
 type Waiting = { count: number; oldest: Date }
@@ -587,17 +592,18 @@ type Computer = CloudComputer & { kind: string }
 /** A computer's commands piling up while its runner does not take them, if they do. */
 export function backlogProblem(computer: Computer, waiting: Waiting, now: number): Alert | null {
   const age = now - waiting.oldest.getTime()
-  if (waiting.count < BACKLOG_COUNT && age < BACKLOG_AGE_MS) return null
-  const critical = waiting.count >= 5 * BACKLOG_COUNT || age >= 6 * BACKLOG_AGE_MS
+  const cloud = computer.kind === 'cloud'
+  const old = cloud && age >= BACKLOG_AGE_MS
+  if (waiting.count < BACKLOG_COUNT && !old) return null
+  const critical = waiting.count >= 5 * BACKLOG_COUNT || (cloud && age >= 6 * BACKLOG_AGE_MS)
   return {
     key: `backlog:${computer.id}`,
     severity: critical ? 'critical' : 'warning',
     title: `Commands piling up for ${computer.name} (${computer.workspace.name}, ${computer.id})`,
-    detail: `${waiting.count} command(s) not acknowledged by its runner, the oldest for ${Math.round(age / MINUTE)} min. It is ${computer.kind === 'cloud' ? computer.status : 'a member’s machine'}. They go once its runner connects; past 24 hours each fails, with a ticket in its thread.`,
+    detail: `${waiting.count} command(s) not acknowledged by its runner, the oldest for ${Math.round(age / MINUTE)} min. It is ${cloud ? computer.status : 'a member’s machine'}. They go once its runner connects; past 24 hours each fails, with a ticket in its thread.`,
   }
 }
 
-/** Indexed (RunnerCommand_pending_computer): one row per computer with commands waiting. */
 /**
  * Whether a computer's backlog is one: a member's machine that is offline (a laptop asleep)
  * keeps what was sent to it until it wakes, which is how it works.
@@ -605,6 +611,19 @@ export function backlogProblem(computer: Computer, waiting: Waiting, now: number
 export const backlogMatters = (computer: { kind: string }, online: boolean) =>
   computer.kind === 'cloud' || online
 
+/**
+ * Whether an open backlog alert the check does not find now still lasts: its computer still has
+ * a command waiting since before the alert opened, one of those that opened it. A laptop that
+ * falls asleep again, or a count that dips under the threshold, does not end it, to open it
+ * again minutes later; it ends once those commands went through or failed. `waitingSince`: the
+ * oldest command waiting, by computer, of the computers the check still watches.
+ */
+export function backlogHeld(alert: OpenAlert, waitingSince: Map<string, Date>) {
+  const oldest = waitingSince.get(alert.key.slice('backlog:'.length))
+  return !!oldest && oldest.getTime() <= alert.firstAt.getTime()
+}
+
+/** Indexed (RunnerCommand_pending_computer): one row per computer with commands waiting. */
 async function checkBacklogs(now: number) {
   const waiting = await computersWaiting()
   const computers = waiting.length
@@ -621,7 +640,16 @@ async function checkBacklogs(now: number) {
         },
       })
     : []
+  const open = new Set(
+    (
+      await prisma.opsAlert.findMany({
+        where: { key: { startsWith: 'backlog:' }, resolvedAt: null },
+        select: { key: true },
+      })
+    ).map((a) => a.key),
+  )
   const found: Alert[] = []
+  const waitingSince = new Map<string, Date>()
   for (const w of waiting) {
     const computer = computers.find((c) => c.id === w.computerId)
     if (!computer || !w._min.createdAt) continue
@@ -630,18 +658,20 @@ async function checkBacklogs(now: number) {
       { count: w._count._all, oldest: w._min.createdAt },
       now,
     )
-    if (!problem) continue
-    if (!backlogMatters(computer, await hubs.get(computer.workspaceId).isOnline(computer.id)))
-      continue
+    if (!problem && !open.has(`backlog:${computer.id}`)) continue
     // A cloud computer without a plan is meant to be off (checkComputers).
     if (
-      computer.kind !== 'cloud' ||
-      !billingEnabled() ||
-      (await cloudEntitled(computer.workspaceId))
+      computer.kind === 'cloud' &&
+      billingEnabled() &&
+      !(await cloudEntitled(computer.workspaceId))
     )
+      continue
+    waitingSince.set(computer.id, w._min.createdAt)
+    if (!problem) continue
+    if (backlogMatters(computer, await hubs.get(computer.workspaceId).isOnline(computer.id)))
       found.push(problem)
   }
-  await settle('backlog:', found, new Date(now))
+  await settle('backlog:', found, new Date(now), (alert) => backlogHeld(alert, waitingSince))
 }
 
 /** Brigade's endpoint at Stripe: there, and not disabled by Stripe after days of failures. */

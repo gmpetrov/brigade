@@ -32,6 +32,7 @@ const {
   silentTurnProblems,
   silentFor,
   onConnectedRunners,
+  backlogHeld,
   backlogMatters,
   backlogProblem,
   BACKLOG_AGE_MS,
@@ -277,6 +278,47 @@ describe('alerts on what waits', () => {
     assert.equal(backlogMatters({ kind: 'member_machine' }, false), false)
     assert.equal(backlogMatters({ kind: 'member_machine' }, true), true)
     assert.equal(backlogMatters({ kind: 'cloud' }, false), true)
+  })
+
+  // 2026-11-28: one command for a member's laptop, waking now and then, raised and resolved
+  // "Commands piling up" 5 times in 2 hours, as its age passed 30 min while it was online.
+  test("a member's machine is not judged by its commands' age, which fail at 24 hours", () => {
+    const laptop = {
+      id: 'm1',
+      name: 'Mac',
+      kind: 'member_machine',
+      status: 'online',
+      updatedAt: new Date(now),
+      workspace: { name: 'Acme' },
+    }
+    const at = (ms: number) => new Date(now - ms)
+    for (const age of [BACKLOG_AGE_MS, 2 * 60 * MIN, 23 * 60 * MIN + 59 * MIN])
+      assert.equal(backlogProblem(laptop, { count: 1, oldest: at(age) }, now), null, `${age}`)
+    // Its runner online yet not taking many: still a backlog, critical by count alone.
+    assert.equal(
+      backlogProblem(laptop, { count: BACKLOG_COUNT, oldest: at(MIN) }, now)?.severity,
+      'warning',
+    )
+    assert.equal(
+      backlogProblem(laptop, { count: 5 * BACKLOG_COUNT, oldest: at(MIN) }, now)?.severity,
+      'critical',
+    )
+    assert.equal(
+      backlogProblem(laptop, { count: BACKLOG_COUNT, oldest: at(10 * 60 * MIN) }, now)?.severity,
+      'warning',
+    )
+  })
+
+  test('an open backlog lasts while a command from before it opened still waits', () => {
+    const alert = { key: 'backlog:c1', firstAt: new Date(now - 10 * MIN) }
+    const since = (ms: number) => new Map([['c1', new Date(now - ms)]])
+    // The command that opened it, still waiting (the laptop asleep again, the count dipping).
+    assert.equal(backlogHeld(alert, since(45 * MIN)), true)
+    assert.equal(backlogHeld(alert, since(10 * MIN)), true)
+    // Those went through or failed; only newer ones wait, or none: over.
+    assert.equal(backlogHeld(alert, since(5 * MIN)), false)
+    assert.equal(backlogHeld(alert, new Map()), false)
+    assert.equal(backlogHeld({ ...alert, key: 'backlog:c2' }, since(45 * MIN)), false)
   })
 })
 

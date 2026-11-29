@@ -795,4 +795,29 @@ describe('alerts in the database', { skip }, () => {
     )
     assert.deepEqual(kinds(), ['firing', 'firing', 'resolved'])
   })
+
+  // 2026-11-28: a laptop with one command waiting, online then asleep then online again, sent
+  // 10 emails in 2 hours: each run it was not seen ended the alert, the next one opened it again.
+  test('settle leaves open what it no longer finds while the check says it still lasts', async () => {
+    const group = `${prefix}backlog:`
+    const key = `${group}m1`
+    const commandAt = at(-46 * MIN)
+    const waitingSince = new Map([['m1', commandAt]])
+    const held = (alert: { key: string; firstAt: Date }) =>
+      checks.backlogHeld({ ...alert, key: alert.key.slice(prefix.length) }, waitingSince)
+    const problem = { key, severity: 'warning' as const, title: 'Commands piling up for Mac' }
+    // Online, asleep, online, asleep… each minute for two hours, the same command waiting.
+    for (let minute = 0; minute < 120; minute++)
+      await settle(group, minute % 7 < 3 ? [problem] : [], at(minute * MIN), held)
+    assert.deepEqual(kinds(), ['firing'])
+    assert.equal((await prisma.opsAlert.findUniqueOrThrow({ where: { key } })).resolvedAt, null)
+    // It went through: only a newer command waits, and the next run ends it.
+    waitingSince.set('m1', at(119 * MIN))
+    await settle(group, [], at(120 * MIN), held)
+    assert.deepEqual(kinds(), ['firing', 'resolved'])
+    // Without a check that holds it, it ends as soon as it is not seen (as before).
+    await settle(group, [problem], at(200 * MIN))
+    await settle(group, [], at(201 * MIN))
+    assert.deepEqual(kinds(), ['firing', 'resolved', 'firing', 'resolved'])
+  })
 })
