@@ -331,6 +331,33 @@ export const ToolCall = z.object({
 })
 export type ToolCall = z.infer<typeof ToolCall>
 
+/**
+ * What the page of an app's public link (docs/apps.md, Public links) asks the API, through the
+ * public page around it (apps/web/app/s/[token]): POST /api/shared/:token/app/<what>. An account
+ * is named by the link's reference for it (SharedFile's `app.accounts`), or by its App's kind.
+ */
+export const PublicToolCall = z.object({
+  account: z.string().min(1).max(200),
+  operation: z.string().min(1).max(200),
+  input: z.unknown(),
+})
+export type PublicToolCall = z.infer<typeof PublicToolCall>
+
+export const PublicToolOperations = z.object({ account: z.string().min(1).max(200) })
+
+/** Only the shared keys, read: a visitor has no state of their own and changes nothing. */
+export const PublicToolState = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('get'), key: StateKey }),
+  z.object({
+    op: z.literal('list'),
+    prefix: z.string().max(TOOL_STATE_KEY_MAX).optional(),
+    after: z.string().max(TOOL_STATE_KEY_MAX).optional(),
+  }),
+])
+export type PublicToolState = z.infer<typeof PublicToolState>
+
+export const PublicToolFiles = z.object({ folder: LibraryPath })
+
 /** The answer to a tool's call: what the App returned. */
 export type ToolCallResult = { ok: true; output: unknown } | { ok: false; error: string }
 

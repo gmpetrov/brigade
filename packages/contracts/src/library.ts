@@ -83,16 +83,66 @@ export const LibraryShare = z.object({
   /** brigade.lol/s/<token>: anyone with it reads the file as it is now, without signing in. */
   url: z.string(),
   createdAt: z.string(),
-  /** The member who turned it on, by name; null once they left. */
+  /** The member who turned it on, by name; null once they left. An app's link acts as them. */
   createdBy: z.string().nullable(),
+  /**
+   * An app's link (docs/apps.md, Public links): the read operations anyone with it may call, and
+   * whether the app changed since they were picked (its public calls are refused until then).
+   */
+  app: z
+    .object({
+      operations: z.array(z.object({ connectionId: z.string(), operation: z.string() })),
+      changed: z.boolean(),
+    })
+    .optional(),
 })
 export type LibraryShare = z.infer<typeof LibraryShare>
 
+/** One read operation of an attached account that an app's public link lets anyone call. */
+export const SharedAppOperation = z.object({
+  connectionId: z.string().min(1).max(64),
+  operation: z.string().min(1).max(200),
+})
+export type SharedAppOperation = z.infer<typeof SharedAppOperation>
+
+/**
+ * POST /api/library/:id/share: turns the link on, or changes what an app's may call. For an app,
+ * the read operations its page may call for anyone with the link (none by default), and the
+ * version of its files they were picked on (the view's `revision`).
+ */
+export const ShareFileRequest = z.object({
+  app: z
+    .object({
+      operations: z.array(SharedAppOperation).max(200),
+      revision: z.string().regex(/^[0-9a-f]{64}$/),
+    })
+    .optional(),
+})
+export type ShareFileRequest = z.infer<typeof ShareFileRequest>
+
+/**
+ * What a member chooses from before sharing an app (GET /api/library/:id/share/app): each account
+ * attached to it, whether its link could use it on their behalf, and its read operations the app
+ * declares. Writes are never offered: a public link refuses them.
+ */
+export type AppShareOptions = {
+  /** The app's files now: sent back with the operations picked. */
+  revision: string
+  accounts: {
+    connectionId: string
+    app: string
+    account: string
+    /** Why the link cannot use it on this member's behalf (a personal account of another, a changed app); null when it can. */
+    unavailable: string | null
+    operations: { name: string; description: string }[]
+  }[]
+}
+
 /** The library file a public link shows, as anyone with the link reads it: GET /api/shared/:token. */
 export type SharedFile = {
-  /** A Markdown document, a design (its whole folder) or any other file. */
-  kind: 'document' | 'design' | 'file'
-  /** The file's name, or the design's title. */
+  /** A Markdown document, a design (its whole folder), an app (docs/apps.md) or any other file. */
+  kind: 'document' | 'design' | 'app' | 'file'
+  /** The file's name, or the design's or the app's title. */
   name: string
   /** The workspace that shares it. */
   workspace: string
@@ -105,8 +155,16 @@ export type SharedFile = {
    * under the link.
    */
   markdown?: string
-  /** A design's page, on the sandbox origin, to show in a frame. */
+  /** A design's or an app's page, on the sandbox origin, to show in a frame. */
   url?: string
+  /**
+   * An app's: the key its page's bridge connects with, and the accounts its page may call through
+   * the link, each by a reference of the link's own (never the account's id).
+   */
+  app?: {
+    bridgeKey: string
+    accounts: { ref: string; kind: string; app: string }[]
+  }
   /** A file's bytes under the link, and the API path (under /api) of its preview when it is a Word document, spreadsheet or deck. */
   contentUrl?: string
   previewPath?: string

@@ -3,8 +3,8 @@
 // a document's panel, a file's, a design's. Off, the button is as quiet as History beside it; on,
 // it turns into a globe and the bar's caption says "Public link", so anyone sees at a glance that
 // the file can be read from outside. Its panel turns the link on and off and copies it.
-import type { LibraryShare } from '@brigade/contracts'
-import { Check, Copy, Globe, Share } from 'lucide-react'
+import type { AppShareOptions, LibraryShare, SharedAppOperation } from '@brigade/contracts'
+import { Check, Copy, Globe, Share, TriangleAlert } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { useMaybeDashboard } from '@/components/dashboard'
@@ -16,9 +16,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
 import { Hint } from '@/components/ui/tooltip'
-import { api, isViewer } from '@/lib/api'
+import { api, isViewer, useApi } from '@/lib/api'
 import { DEMO } from '@/lib/demo/flag'
 import { ShareLinks, turnLink } from '@/lib/share-state'
 import { useLive } from '@/lib/use-live'
@@ -33,10 +34,10 @@ import { cn } from '@/lib/utils'
 export function useShare(documentId: string | null | undefined) {
   const [links] = useState(
     () =>
-      new ShareLinks((id, method) =>
+      new ShareLinks((id, method, body) =>
         api<{ share: LibraryShare | null }>(`/library/${encodeURIComponent(id)}/share`, {
           method,
-          ...(method === 'POST' && { body: {} }),
+          ...(method === 'POST' && { body: body ?? {} }),
         }).then((r) => r.share),
       ),
   )
@@ -53,10 +54,11 @@ export function useShare(documentId: string | null | undefined) {
     () => links.refresh(),
   )
   const toggle = useCallback(
-    (on: boolean) => (documentId ? links.toggle(documentId, on) : Promise.resolve(null)),
+    (on: boolean, body?: unknown) =>
+      documentId ? links.toggle(documentId, on, body) : Promise.resolve(null),
     [links, documentId],
   )
-  return { share, toggle }
+  return { documentId: documentId ?? null, share, toggle }
 }
 
 export type ShareLink = ReturnType<typeof useShare>
@@ -69,10 +71,13 @@ export function ShareButton({
   name,
   link,
   label,
+  app,
   onChange,
 }: {
   /** The file's or design's name, for the panel's title. */
   name: string
+  /** An app's (its index.html): its link works live, with the reads picked here. */
+  app?: boolean
   /** The file's link, from useShare. */
   link: ShareLink
   /** Shows "Share" beside the icon, in a bar whose other buttons say what they do. */
@@ -110,10 +115,16 @@ export function ShareButton({
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="z-50 flex w-80 max-w-[calc(100vw-1rem)] origin-(--radix-popover-content-transform-origin) flex-col gap-3 rounded-xl border bg-popover p-3.5 text-sm text-popover-foreground shadow-md data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="z-50 flex max-h-[min(36rem,calc(100dvh-6rem))] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto origin-(--radix-popover-content-transform-origin) flex-col gap-3 rounded-xl border bg-popover p-3.5 text-sm text-popover-foreground shadow-md data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
           <p className="truncate font-semibold">Share “{name}”</p>
-          <SharePanel key={String(open)} link={link} viewer={viewer} onChange={onChange} />
+          <SharePanel
+            key={String(open)}
+            link={link}
+            viewer={viewer}
+            app={app}
+            onChange={onChange}
+          />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -125,11 +136,14 @@ export function ShareDialog({
   documentId,
   name,
   about,
+  app,
   onClose,
 }: {
   /** The file's id; a design's or an app's is its page's. */
   documentId: string
   name: string
+  /** An app's: its link works live, with the reads picked here. */
+  app?: boolean
   /** What the link shows, for a kind the default line does not fit. */
   about?: string
   onClose: () => void
@@ -149,7 +163,7 @@ export function ShareDialog({
         ) : link.share === undefined ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : (
-          <SharePanel link={link} viewer={viewer} />
+          <SharePanel link={link} viewer={viewer} app={app} />
         )}
       </DialogContent>
     </Dialog>
@@ -158,6 +172,21 @@ export function ShareDialog({
 
 /** The switch, the link with Copy, and what the link shows. */
 function SharePanel({
+  link,
+  viewer,
+  app,
+  onChange,
+}: {
+  link: ShareLink
+  viewer: boolean
+  app?: boolean
+  onChange?: (shared: boolean) => void
+}) {
+  if (app) return <AppSharePanel link={link} viewer={viewer} onChange={onChange} />
+  return <FileSharePanel link={link} viewer={viewer} onChange={onChange} />
+}
+
+function FileSharePanel({
   link,
   viewer,
   onChange,
@@ -169,7 +198,6 @@ function SharePanel({
   const { share } = link
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
-  const [copied, setCopied] = useState(false)
 
   async function toggle(on: boolean) {
     setBusy(true)
@@ -182,11 +210,6 @@ function SharePanel({
     setBusy(false)
   }
 
-  function copy() {
-    if (!share) return
-    void navigator.clipboard.writeText(share.url).then(() => setCopied(true))
-  }
-
   return (
     <>
       <label className="flex items-center gap-2.5 text-sm">
@@ -197,24 +220,199 @@ function SharePanel({
         />
         Anyone with the link can view
       </label>
-      {share && (
-        <div className="flex items-center gap-2">
-          <input
-            readOnly
-            value={share.url.replace(/^https?:\/\//, '')}
-            aria-label="Public link"
-            onFocus={(e) => e.currentTarget.select()}
-            className="h-8 min-w-0 flex-1 rounded-md border bg-muted px-2 font-mono text-xs"
-          />
-          <Button type="button" variant="outline" size="sm" onClick={copy}>
-            {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-            {copied ? 'Copied' : 'Copy'}
-          </Button>
+      {share && <LinkField url={share.url} />}
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {share
+          ? 'Read only, always the latest version. Discussions and the rest of the library stay private. Turn it off to stop sharing.'
+          : 'Makes a link anyone can open without signing in.'}
+      </p>
+      {error && <p className="text-xs text-destructive-text">{error}</p>}
+    </>
+  )
+}
+
+/** The link, with Copy. */
+function LinkField({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        readOnly
+        value={url.replace(/^https?:\/\//, '')}
+        aria-label="Public link"
+        onFocus={(e) => e.currentTarget.select()}
+        className="h-8 min-w-0 flex-1 rounded-md border bg-muted px-2 font-mono text-xs"
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true))}
+      >
+        {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+        {copied ? 'Copied' : 'Copy'}
+      </Button>
+    </div>
+  )
+}
+
+const pickKey = (o: SharedAppOperation) => `${o.connectionId}\n${o.operation}`
+
+/**
+ * An app's link (docs/apps.md, Public links): it works live, as the member turning it on, with
+ * the accounts attached to the app. Before it goes on, they see which accounts it uses on their
+ * behalf and pick the reads anyone with the link may make: none by default, never a write.
+ */
+function AppSharePanel({
+  link,
+  viewer,
+  onChange,
+}: {
+  link: ShareLink
+  viewer: boolean
+  onChange?: (shared: boolean) => void
+}) {
+  const { share, documentId } = link
+  const options = useApi<AppShareOptions>(
+    documentId && !viewer ? `/library/${encodeURIComponent(documentId)}/share/app` : null,
+  )
+  const saved = share?.app?.operations
+  const [picked, setPicked] = useState<Set<string>>()
+  const chosen = picked ?? new Set((saved ?? []).map(pickKey))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const data = options.data
+  const usable = data?.accounts.filter((a) => !a.unavailable) ?? []
+  const dirty =
+    Boolean(share) &&
+    picked !== undefined &&
+    (picked.size !== (saved?.length ?? 0) || (saved ?? []).some((o) => !picked.has(pickKey(o))))
+
+  /** On, with the reads picked: also to save a new pick, or to share again a changed app. */
+  async function turnOn() {
+    if (!data) return
+    setBusy(true)
+    setError(undefined)
+    try {
+      const operations = data.accounts.flatMap((a) =>
+        a.operations
+          .filter((o) => chosen.has(pickKey({ connectionId: a.connectionId, operation: o.name })))
+          .map((o) => ({ connectionId: a.connectionId, operation: o.name })),
+      )
+      await turnLink(
+        (on) => link.toggle(on, { app: { operations, revision: data.revision } }),
+        true,
+        onChange,
+      )
+      setPicked(undefined)
+    } catch (e) {
+      setError((e as Error).message)
+      // The app changed since: its choices again.
+      void options.reload()
+    }
+    setBusy(false)
+  }
+
+  async function turnOff() {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await turnLink(link.toggle, false, onChange)
+      setPicked(undefined)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setBusy(false)
+  }
+
+  function flip(key: string, on: boolean) {
+    const next = new Set(chosen)
+    if (on) next.add(key)
+    else next.delete(key)
+    setPicked(next)
+  }
+
+  return (
+    <>
+      <label className="flex items-center gap-2.5 text-sm">
+        <Switch
+          checked={Boolean(share)}
+          disabled={busy || viewer || (!share && !data)}
+          onCheckedChange={(on) => void (on ? turnOn() : turnOff())}
+        />
+        Anyone with the link can use it
+      </label>
+      {share && <LinkField url={share.url} />}
+      {share?.app?.changed && (
+        <p className="flex gap-1.5 text-xs leading-relaxed text-warning">
+          <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          The app changed since it was shared: its calls are refused until you share it again.
+        </p>
+      )}
+      {viewer ? null : options.error ? (
+        <p className="text-xs text-destructive-text">{options.error.message}</p>
+      ) : !data ? (
+        <p className="text-xs text-muted-foreground">Loading…</p>
+      ) : data.accounts.length === 0 ? (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          It uses no connected app: the link shows it as it is, with its shared data, read only.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            The link uses these accounts on your behalf. Pick the reads anyone with it may make:
+            nothing else, and never a change.
+          </p>
+          {data.accounts.map((a) => (
+            <div key={a.connectionId} className="flex flex-col gap-1.5 rounded-lg border p-2.5">
+              <p className="truncate text-xs font-medium">
+                {a.app} · {a.account}
+              </p>
+              {a.unavailable ? (
+                <p className="text-xs text-muted-foreground">{a.unavailable}</p>
+              ) : a.operations.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No read it may make.</p>
+              ) : (
+                a.operations.map((o) => {
+                  const key = pickKey({ connectionId: a.connectionId, operation: o.name })
+                  return (
+                    <label key={key} className="flex items-start gap-2 text-xs">
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={chosen.has(key)}
+                        disabled={busy}
+                        onCheckedChange={(on) => flip(key, on === true)}
+                      />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="font-mono break-all">{o.name}</span>
+                        {o.description && (
+                          <span className="line-clamp-2 text-muted-foreground">
+                            {o.description}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  )
+                })
+              )}
+            </div>
+          ))}
+          {usable.length > 0 && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Visitors can call a picked read with inputs of their own (a query, a filter): all it
+              can return from the account becomes readable through the link.
+            </p>
+          )}
+          {(dirty || (share?.app?.changed && data)) && (
+            <Button type="button" size="sm" disabled={busy} onClick={() => void turnOn()}>
+              {share?.app?.changed ? 'Share again' : 'Save'}
+            </Button>
+          )}
         </div>
       )}
       <p className="text-xs leading-relaxed text-muted-foreground">
         {share
-          ? 'Read only, always the latest version. Discussions and the rest of the library stay private. Turn it off to stop sharing.'
+          ? 'Live: visitors see fresh data, with limits on how often it calls. Its state and the thread stay private. Turn it off to stop it at once.'
           : 'Makes a link anyone can open without signing in.'}
       </p>
       {error && <p className="text-xs text-destructive-text">{error}</p>}

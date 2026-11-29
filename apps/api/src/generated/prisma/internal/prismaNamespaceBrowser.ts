@@ -1359,7 +1359,9 @@ export const LibraryShareScalarFieldEnum = {
   documentId: 'documentId',
   token: 'token',
   createdByMemberId: 'createdByMemberId',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  appOperations: 'appOperations',
+  appRevision: 'appRevision'
 } as const
 
 export type LibraryShareScalarFieldEnum = (typeof LibraryShareScalarFieldEnum)[keyof typeof LibraryShareScalarFieldEnum]

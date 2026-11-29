@@ -56,6 +56,8 @@ means a connected app.
 - **Accounts**, when the app asks for Apps: each App it asks for, the accounts attached for it,
   and those the member may attach. A warning shows on the button while one is missing, or while
   the app changed since its accounts were attached.
+- **Share**, in the panel's bar (and Share publicly… in a Library card's menu): the app's public
+  link, live for anyone who opens it (Public links, below).
 - **Confirmations**: before an app writes to an App, or sends a message to its thread, Brigade
   asks in a dialog of its own, outside the app's frame: the operation, the account and its input,
   or the message. Nothing goes unless the person allows it.
@@ -129,6 +131,47 @@ never reaches a document that replaced the page; the page says `bye` as it goes,
 waiting for (a question to the person included) is dropped. The dashboard
 (`components/tool-view.tsx`, `lib/tool-host.ts`) checks each call again and makes it with the
 person's session (`/api/apps/*`).
+
+## Public links
+
+A member shares an app through a public link (docs/public-links.md), and it stays **live** for
+whoever opens it, signed out: the numbers it reads through the workspace's accounts are as fresh as
+for a member. Since its bridge has no person behind it, the server decides what it may do
+(`apps/api/src/public-tools.ts`), never the app:
+
+- **Who acts.** The link acts as its sharer: the member who turned it on, or last chose what it may
+  call (`createdByMemberId`). Its calls run with the accounts attached to the app, as that member's
+  calls through the app would (a personal account of someone else's is not offered), and the link
+  answers as off once they leave, become a viewer or lose the `apps` feature.
+- **What it may call.** Only reads. Before the link goes on, Share lists each account the app uses
+  on the member's behalf and its read operations the app declares (`GET
+/api/library/:id/share/app`, writes never offered); the member ticks those anyone with the link
+  may call, none by default. They are kept on the link (`LibraryShare.appOperations`), with the
+  app's files then (`appRevision`): once the app changes, its public calls are refused
+  (`tool_changed`) until a member shares it again, even if its accounts were allowed again for the
+  dashboard. A call outside the list is refused (`not_allowed`), and a write is refused even if one
+  got in (`read_only`, `callToolOperation`'s `readOnly`). The page names accounts by references of
+  the link's own (`account-1`) or their App's kind: no account's or member's id is published.
+- **Inputs are the visitor's.** A picked read takes any input the visitor sends, as the app's code
+  would: a read that runs a query (PostHog's `execute-sql`) lets them query whatever the account
+  can read. The panel says so under the operations.
+- **Nothing written.** State is the shared keys, read (`state.get` and `state.list` with
+  `shared`); a visitor's own keys are always empty, and a write is refused. No message to the
+  thread, no badge. Library files only from the folders `reads` names, under the link's own
+  address (`/s/<token>/_library/<path>`).
+- **Limits.** 60 App calls a minute through one link and 20 from one visitor (a member's is 120),
+  counted in the database: each call is an audit entry (`tool.public_call`, as the sharer, with the
+  link's id, the operation and a keyed hash of the visitor's address, never the address) written
+  before it runs, by one statement after a lock on the link, so a burst never passes the last
+  place twice. Beside that, 240 requests a minute from one visitor in each API process.
+- **Off at once.** Every request of the link reads its row: turned off, its view, calls, state,
+  files and page answer 404 from the next request.
+- **Where it runs.** On the sandbox origin under `/s/<token>/` (`sharedAppFiles`), as a shared
+  design, with the app's CSP (`toolCsp`, scripts from that address only) and a bridge key of the
+  link's own; no select mode. The public page (`apps/web/app/s/[token]`, `components/public-app.tsx`,
+  `lib/public-tool-host.ts`) is the bridge's other end: it posts to `/api/shared/:token/app/call`,
+  `/operations`, `/state` and `/files` without credentials. The page has no cookie and reaches
+  nothing of the API beyond those routes.
 
 ## Installed apps
 
@@ -320,14 +363,19 @@ window's bridge, and uninstalls.
 - **Limits.** 120 App calls a minute for each member through apps (in each API process). Writes
   through an app, and attaching, taking off and allowing accounts, are in the audit log
   (`tool.app_write`, `tool.account_attached`, `tool.account_detached`, `tool.change_allowed`).
+- **Public links act as the sharer and only read.** Live, not a snapshot, as the member chose: a
+  frozen copy of the page would show numbers of the day it was shared. So the person behind the
+  bridge is the sharer, who picks the reads it may make, and the server enforces the rest (Public
+  links, above).
 - **Not yet.** A vault credential for an API without an App (a proxy that adds a key only for its
   base URL), an app's own AI calls (the teammate is its AI: the app sends to the thread), and
-  sharing an app through a public link (its bridge would have no person behind it).
+  pinning a public read's inputs (to let a visitor call a query only as the app wrote it).
 
 ## Where it is
 
 - Contracts: `packages/contracts/src/tool.ts` (manifest, requests, bridge script).
 - API: `apps/api/src/tools.ts` (views, state, files, accounts, calls, the sandbox host's `/t/`),
+  `apps/api/src/public-tools.ts` (public links: what they may call, their calls, `/s/` for apps),
   `apps/api/src/routes/tools.ts` (`/api/apps/*`, behind the feature), `ToolState` and
   `ToolAccount` (`prisma/schema.prisma`), `tool_state` in `src/library-calls.ts`.
 - Runner: `save_app`, `read_app_state` (`apps/runner/src/harness/tools.ts`), pinning CDN scripts
@@ -339,7 +387,8 @@ window's bridge, and uninstalls.
 - Brigade.app: `apps/desktop/src/app-windows.ts`, `installed-apps.ts`, `app-install-mac.ts`,
   `app-install-win.ts`, `app-install-linux.ts`.
 - Sample: the Acme workspace's `Projects/Fall launch/visual-review.webapp` (`prisma/seed-tool.ts`).
-- Tests: `apps/api/test/tools.test.ts`, `apps/web/test/tool-host.test.ts`,
+- Tests: `apps/api/test/tools.test.ts`, `apps/api/test/public-tools.test.ts`,
+  `apps/web/test/tool-host.test.ts`, `apps/web/test/public-tool-host.test.ts`,
   `apps/desktop/test/installed-apps.test.ts`,
   `apps/runner/test/save-app.test.ts`, `apps/runner/test/pin-scripts.test.ts`,
   `packages/contracts/test/tool.test.mjs`.

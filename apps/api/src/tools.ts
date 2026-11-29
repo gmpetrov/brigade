@@ -107,7 +107,7 @@ export const codeHashOf = (folder: string, rows: { path: string; sha256: string 
     )
     .digest('hex')
 
-type Tool = {
+export type Tool = {
   folder: string
   rows: Row[]
   entry: Row
@@ -116,7 +116,7 @@ type Tool = {
 }
 
 /** The tool a library path is in, or is: its folder, files, page and manifest. */
-async function toolAt(db: ScopedDb, scope: Scope, path: string, id?: string): Promise<Tool> {
+export async function toolAt(db: ScopedDb, scope: Scope, path: string, id?: string): Promise<Tool> {
   const folder = toolFolderOf(path)
   if (!folder) throw new HTTPException(400, { message: 'That is not in an app folder' })
   const rows = await toolRows(db, folder)
@@ -132,7 +132,7 @@ async function toolAt(db: ScopedDb, scope: Scope, path: string, id?: string): Pr
 }
 
 /** Whether a library path is one of the folders a tool reads (or the tool's own). */
-const readable = (tool: { folder: string; manifest: ToolManifest | null }, path: string) =>
+export const readable = (tool: { folder: string; manifest: ToolManifest | null }, path: string) =>
   [tool.folder, ...(tool.manifest?.reads ?? [])].some(
     (folder) => path === folder || path.startsWith(`${folder}/`),
   )
@@ -190,7 +190,7 @@ export const bridgeKey = (token: string) =>
 /** Library files a tool reads are under this, in its address: `/t/<token>/_library/<path>`. */
 export const TOOL_LIBRARY_PREFIX = '_library'
 
-const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
+export const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/')
 
 // ---------------------------------------------------------------------------
 // Opening a tool
@@ -216,7 +216,7 @@ type AccountRow = {
 }
 
 /** The App's name for people: a custom one's, else the catalog's. */
-const appName = (c: AccountRow) => c.app.name ?? appCatalog[c.kind]?.name ?? c.kind
+export const appName = (c: AccountRow) => c.app.name ?? appCatalog[c.kind]?.name ?? c.kind
 
 /** Whether a viewer's calls may use an account: as in a thread they started (apps.ts usableIn). */
 export const usableBy = (c: { reach: string; createdByMemberId: string }, memberId: string) =>
@@ -235,7 +235,10 @@ export const mayAttachAccount = (
   (c.createdByMemberId === scope.memberId || (c.reach === 'workspace' && admin(scope)))
 
 /** What a tool asks of an account's App: its needs of that kind, or a custom server's prefix. */
-const needsOf = (manifest: ToolManifest | null, c: { kind: string; app: { mcp: unknown } }) =>
+export const needsOf = (
+  manifest: ToolManifest | null,
+  c: { kind: string; app: { mcp: unknown } },
+) =>
   (manifest?.apps ?? []).filter(
     (need) => need.kind === c.kind || need.kind === customMcp(c.app)?.prefix,
   )
@@ -244,7 +247,7 @@ const needsOf = (manifest: ToolManifest | null, c: { kind: string; app: { mcp: u
 const askedFor = (manifest: ToolManifest | null, c: { kind: string; app: { mcp: unknown } }) =>
   needsOf(manifest, c).length > 0
 
-const ACCOUNT_SELECT = {
+export const ACCOUNT_SELECT = {
   id: true,
   kind: true,
   label: true,
@@ -704,6 +707,8 @@ export async function toolFiles(
   db: ScopedDb,
   scope: WorkspaceScope,
   input: { path: string; id?: string; folder: string },
+  /** Where its page loads a file from: under the app's signed address, else under its public link's. */
+  urlOf?: (path: string) => string,
 ): Promise<ToolFile[]> {
   const tool = await toolAt(db, scope, input.path, input.id)
   const folder = input.folder.replace(/\/+$/, '')
@@ -718,13 +723,16 @@ export async function toolFiles(
     select: { path: true, contentType: true, size: true, updatedAt: true },
   })
   const { token } = toolToken(scope, tool.folder, Date.now(), tool.entry.id)
+  const url =
+    urlOf ??
+    ((path: string) => `${env.DESIGN_URL}/t/${token}/${TOOL_LIBRARY_PREFIX}/${encodePath(path)}`)
   return rows.map((r) => ({
     path: r.path,
     name: r.path.split('/').pop()!,
     contentType: r.contentType,
     size: r.size,
     updatedAt: r.updatedAt.toISOString(),
-    url: `${env.DESIGN_URL}/t/${token}/${TOOL_LIBRARY_PREFIX}/${encodePath(r.path)}`,
+    url: url(r.path),
   }))
 }
 
@@ -736,7 +744,7 @@ export async function toolFiles(
 const calls = rateLimit(120, 60_000)
 
 /** An attached account a viewer may call now, with its App's state; throws why not. */
-async function callableAccount(
+export async function callableAccount(
   db: ScopedDb,
   scope: WorkspaceScope,
   tool: Tool,
@@ -820,6 +828,15 @@ async function operationOf(
   return connectors[connection.kind]?.operations[name] as Operation | undefined
 }
 
+/** A write through an app's public link: never, whatever was picked or attached. */
+export const readOnly = (what: string) => {
+  const message = `${what} changes things: an app's public link only reads`
+  return new HTTPException(403, {
+    message,
+    res: Response.json({ error: message, code: 'read_only' }, { status: 403 }),
+  })
+}
+
 /** Files go to an App only from a thread. */
 const noFiles = () => Promise.reject(new Error('Files are not available to apps'))
 
@@ -831,10 +848,15 @@ export async function callToolOperation(
   db: ScopedDb,
   scope: WorkspaceScope,
   input: ToolCall,
+  /**
+   * For an app's public link (src/public-tools.ts), as its sharer: reads only, whatever the
+   * attachment allows, and within the link's own limits rather than the member's.
+   */
+  options: { readOnly?: boolean } = {},
 ): Promise<ToolCallResult> {
   if (scope.role === 'viewer')
     throw new HTTPException(403, { message: 'Viewers cannot use the connected apps of apps' })
-  if (!calls.take(scope.memberId))
+  if (!options.readOnly && !calls.take(scope.memberId))
     throw new HTTPException(429, { message: 'Too many calls from apps: wait a minute' })
   const tool = await toolAt(db, scope, input.path, input.id)
   const { attached, connection } = await callableAccount(db, scope, tool, input.connectionId)
@@ -862,6 +884,7 @@ export async function callToolOperation(
     })
   if (operation.files)
     throw new HTTPException(400, { message: `${input.operation} sends files: not from an app` })
+  if (operation.write && options.readOnly) throw readOnly(input.operation)
   if (operation.write && attached.access !== 'read_write')
     throw new HTTPException(403, {
       message: `${input.operation} changes things: the account is attached to read only`,
@@ -992,9 +1015,38 @@ export const toolPages = new Hono().get('/:token/*', async (c) => {
   if (!claim) return c.text('This link has expired. Open the app again.', 410)
   const rest = askedFile(c.req.path, `/t/${c.req.param('token')}/`)
   if (!rest) return c.text('Not found', 404)
-  const scope = { organizationId: claim.o, workspaceId: claim.w }
+  return serveToolFile(c, {
+    scope: { organizationId: claim.o, workspaceId: claim.w },
+    folder: claim.p,
+    ...(claim.i && { entryId: claim.i }),
+    rest,
+    base: toolScripts(token),
+    key: bridgeKey(token),
+    select: true,
+  })
+})
+
+/**
+ * A file of an app under its address (`base`, ending in `/`): its own files, the library files it
+ * reads under `_library/`, and with `select`, the module that draws an element picked in it. Its
+ * pages get the bridge with `key`. Under its signed address (`/t/`, above), or its public link's
+ * (`/s/`, src/public-tools.ts), which has no select mode.
+ */
+export async function serveToolFile(
+  c: Context,
+  input: {
+    scope: Scope
+    folder: string
+    /** The app's index.html it is for: another app at its folder is never served. */
+    entryId?: string
+    rest: string[]
+    base: string
+    key: string
+    select: boolean
+  },
+) {
+  const { scope, folder, rest } = input
   const db = scoped(scope)
-  const folder = claim.p
   // What it serves, read in one query: the app's entry (checked), its manifest and the file asked
   // for, when it is the app's own (under _library/ too). Made for one app, the address serves
   // nothing once another is at its folder (it moved, the folder reused), not even when that
@@ -1012,7 +1064,7 @@ export const toolPages = new Hono().get('/:token/*', async (c) => {
     omit: { text: true },
   })
   const rowAt = (path: string) => rows.find((r) => r.path === path)
-  if (claim.i && rowAt(`${folder}/${TOOL_ENTRY}`)?.id !== claim.i)
+  if (input.entryId && rowAt(`${folder}/${TOOL_ENTRY}`)?.id !== input.entryId)
     return c.text('This app moved. Open it again.', 410)
   const manifest = await readManifest(scope, rowAt(toolManifestPath(folder)))
   if (library) {
@@ -1021,7 +1073,7 @@ export const toolPages = new Hono().get('/:token/*', async (c) => {
     const row = own ? rowAt(asked) : await libraryRow(db, asked)
     return row ? serveLibraryFile(c, scope, row) : c.text('Not found', 404)
   }
-  if (rest.join('/') === TOOL_SCREENSHOT)
+  if (input.select && rest.join('/') === TOOL_SCREENSHOT)
     return c.body(SCREENSHOT_MODULE, 200, {
       'content-type': 'text/javascript; charset=utf-8',
       'x-content-type-options': 'nosniff',
@@ -1038,7 +1090,7 @@ export const toolPages = new Hono().get('/:token/*', async (c) => {
       ? `${row.contentType}; charset=utf-8`
       : row.contentType,
     // Scripts from the tool's own files only: not the _library files beside them under this address.
-    'content-security-policy': toolCsp(manifest?.hosts, toolScripts(token)),
+    'content-security-policy': toolCsp(manifest?.hosts, input.base),
     'x-content-type-options': 'nosniff',
     // The address carries the token: never sent on to the sites a tool loads from.
     'referrer-policy': 'no-referrer',
@@ -1051,9 +1103,11 @@ export const toolPages = new Hono().get('/:token/*', async (c) => {
   const page = addToHead(
     new TextDecoder().decode(await readLibraryFile(scope, row)),
     // The bridge, then picking elements for the panel's select mode (contracts' element-select.ts).
-    toolBridgeScript(bridgeKey(token)) +
-      `<script data-brigade-select>${elementSelectScript(`${toolScripts(token)}${TOOL_SCREENSHOT}`)}</script>`,
+    toolBridgeScript(input.key) +
+      (input.select
+        ? `<script data-brigade-select>${elementSelectScript(`${input.base}${TOOL_SCREENSHOT}`)}</script>`
+        : ''),
     { first: true },
   )
   return c.body(new TextEncoder().encode(page), 200, headers)
-})
+}

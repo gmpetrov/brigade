@@ -49,6 +49,7 @@ import {
   HeaderDivider,
 } from '@/components/file-frame'
 import { ProviderTile, providerKind } from '@/components/provider-logo'
+import { ShareButton, useShare } from '@/components/share-button'
 import { SidePanel } from '@/components/side-panel'
 import { Button } from '@/components/ui/button'
 import {
@@ -288,6 +289,8 @@ export function ToolPanel({
     [toolId, threadId, folder],
   )
   const discussion = useDocumentDiscussion(file)
+  // Its public link, live for anyone who opens it (docs/apps.md, Public links): its page's.
+  const shareLink = useShare(toolId)
   const documents = useOptionalDocumentPanel()
   // Ask opens a thread as the page: on a wide screen the tool moves to the document panel first,
   // which stays beside it. Below, a panel covers the page: it steps aside for the thread.
@@ -428,6 +431,7 @@ export function ToolPanel({
             </DropdownMenuContent>
           </DropdownMenu>
           <span className="flex-1" />
+          {view && <ShareButton key={view.toolId} name={title} link={shareLink} app />}
           {view && <AccountsButton view={view} onClick={() => setAccountsOpen(true)} />}
           <HeaderDivider />
           {onMinimize && !expanded && <MinimizeButton onMinimize={onMinimize} />}

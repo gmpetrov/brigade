@@ -1,14 +1,16 @@
 'use client'
 // A library file behind its public link (docs/public-links.md), for anyone with the address,
-// signed in or not: a document as a page, a design in a frame from the sandbox origin, any other
-// file shown as the library shows it, with a download. A thin bar above says what it is and who
+// signed in or not: a document as a page, a design in a frame from the sandbox origin, an app
+// there too, working live (components/public-app.tsx), any other file shown as the library shows
+// it, with a download. A thin bar above says what it is and who
 // shares it. A link turned off, or a file gone, says only that.
 import type { SharedFile } from '@brigade/contracts'
-import { Download, FileText, Palette } from 'lucide-react'
+import { AppWindow, Download, FileText, Palette } from 'lucide-react'
 import { useParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { BrigadeMark } from '@/components/brigade-mark'
 import { FilePreview } from '@/components/file-preview'
+import { PublicApp } from '@/components/public-app'
 import { PublicMarkdown } from '@/components/public-markdown'
 import { Button } from '@/components/ui/button'
 import { API_URL } from '@/lib/config'
@@ -68,7 +70,7 @@ export default function SharedPage() {
       </Shell>
     )
 
-  const Icon = file.kind === 'design' ? Palette : FileText
+  const Icon = file.kind === 'design' ? Palette : file.kind === 'app' ? AppWindow : FileText
   return (
     <Shell
       bar={
@@ -91,7 +93,9 @@ export default function SharedPage() {
         </>
       }
     >
-      {file.kind === 'design' && file.url ? (
+      {file.kind === 'app' && file.url ? (
+        <PublicApp file={file} token={token} />
+      ) : file.kind === 'design' && file.url ? (
         <iframe
           src={file.url}
           title={file.name}

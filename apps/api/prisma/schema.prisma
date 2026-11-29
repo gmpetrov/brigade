@@ -2412,9 +2412,16 @@ model LibraryShare {
   document          Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
   /// The address's secret: random, unguessable (src/library-shares.ts).
   token             String    @unique
-  /// The member who turned it on. No relation: kept once they leave.
+  /// The member who turned it on, or last chose what an app's link may call: an app's link acts
+  /// as them. No relation: kept once they leave.
   createdByMemberId String?
   createdAt         DateTime  @default(now())
+  /// An app's link (docs/apps.md, Public links): the read operations its page may call for anyone
+  /// with the link, as the sharer picked them, `[{ connectionId, operation }]`. Null: none.
+  appOperations     Json?
+  /// The app's files (codeHashOf) when they were picked: once the app changes, its public calls
+  /// are refused until a member picks them again.
+  appRevision       String?
 
   @@index([workspaceId])
 }
