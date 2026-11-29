@@ -405,6 +405,13 @@ function LibraryView() {
               >
                 Pinned only
               </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={filter.publicOnly}
+                onCheckedChange={(on) => setFilter({ ...filter, publicOnly: on === true })}
+                onSelect={(e) => e.preventDefault()}
+              >
+                Public links only
+              </DropdownMenuCheckboxItem>
               {layout === 'cards' && sort === 'updated' && (
                 <DropdownMenuCheckboxItem
                   checked={filter.folders}
