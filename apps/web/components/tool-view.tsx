@@ -73,7 +73,14 @@ import { installApp, useInstalledApps } from '@/lib/desktop-apps'
 import { appWindowBridge, desktopBridge } from '@/lib/desktop-bridge'
 import { useElementPicker, type ElementPicker } from '@/lib/element-pickers'
 import { minimizesOnPageChange } from '@/lib/tool-aside'
-import { answer, bridgeRequest, connectPort, isBye, type ToolConfirm } from '@/lib/tool-host'
+import {
+  answer,
+  bridgeRequest,
+  connectPort,
+  isBye,
+  TOOL_FRAME_ALLOW,
+  type ToolConfirm,
+} from '@/lib/tool-host'
 import { cn } from '@/lib/utils'
 
 /** The frame's permissions: as a design's, its CSP the same (src/tools.ts on the API). */
@@ -475,6 +482,7 @@ export function ToolPanel({
               src={view.url}
               title={title}
               sandbox={SANDBOX}
+              allow={TOOL_FRAME_ALLOW}
               referrerPolicy="no-referrer"
               className="block size-full border-0"
             />
@@ -630,6 +638,7 @@ export function ToolWindow({
             src={view.url}
             title={title}
             sandbox={SANDBOX}
+            allow={TOOL_FRAME_ALLOW}
             referrerPolicy="no-referrer"
             className="block size-full border-0"
           />

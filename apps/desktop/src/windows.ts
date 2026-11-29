@@ -121,13 +121,17 @@ export function setUpSession() {
   ])
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
     const url = details.requestingUrl || contents.getURL()
+    // Fullscreen from a frame the dashboard embeds (an app, a preview), on an origin of its own:
+    // Chromium lets a frame ask only when the dashboard's `allow` on it grants fullscreen.
+    if (permission === 'fullscreen' && onDashboard(contents.getURL())) return callback(true)
     if (!onDashboard(url)) return callback(false)
     // Dictation records the microphone; nothing films.
     if (permission === 'media')
       return callback(!('mediaTypes' in details && details.mediaTypes?.includes('video')))
     callback(allowed.has(permission))
   })
-  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) => {
+  session.defaultSession.setPermissionCheckHandler((contents, permission, origin) => {
+    if (permission === 'fullscreen' && contents && onDashboard(contents.getURL())) return true
     if (!onDashboard(origin)) return false
     return permission === 'media' || allowed.has(permission)
   })

@@ -139,7 +139,7 @@ function Shell({ bar, children }: { bar?: React.ReactNode; children: React.React
           className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <BrigadeMark className="size-4" />
-          <span className="max-sm:hidden">Made with Brigade</span>
+          <span>Made with Brigade</span>
         </a>
       </header>
       {children}
