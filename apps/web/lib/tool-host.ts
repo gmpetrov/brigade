@@ -14,10 +14,12 @@ import { ApiError } from '@/lib/api'
 
 /**
  * What an app's frame may ask the browser for, in the dashboard and behind its public link:
- * fullscreen, for a deck or a film presented from it. The desktop app grants it to frames the
- * dashboard embeds (apps/desktop/src/windows.ts).
+ * fullscreen, for a deck or a film presented from it, and autoplay, so its sound can start
+ * without a click in the frame once the person has clicked in the page around it (Chrome
+ * otherwise blocks sound in a frame from another origin until it is clicked). The desktop app
+ * grants fullscreen to frames the dashboard embeds (apps/desktop/src/windows.ts).
  */
-export const TOOL_FRAME_ALLOW = 'fullscreen'
+export const TOOL_FRAME_ALLOW = 'fullscreen; autoplay'
 
 /** An answer to the page. */
 export type ToolAnswer =
