@@ -43,7 +43,7 @@ async function reachable() {
     await client.end().catch(() => {})
   }
 }
-const skip = (await reachable()) ? false : 'no database to reach (apps/api/.env DATABASE_URL)'
+const skip = (await reachable()) ? false : 'no database answers (apps/api/.env DATABASE_URL)'
 
 const { env } = await import('../src/config.js')
 const { app } = await import('../src/app.js')
