@@ -9,16 +9,18 @@ export { Prisma }
 
 /**
  * A Prisma client on its own pool of connections. pool: what limits it (a workspace's hub object
- * keeps few connections, and lets them go soon, so that it can hibernate).
+ * keeps few connections, and lets them go soon, so that it can hibernate). keepPool: the pool
+ * outlives $disconnect, so that the client connects again on its next query.
  */
 export function newPrismaClient(
   connectionString: string,
   pool: { max?: number; idleTimeoutMillis?: number } = {},
+  { keepPool = false } = {},
 ) {
   const connections = new pg.Pool({ connectionString, ...pool })
   retryReads(connections)
   const client = new PrismaClient({
-    adapter: new PrismaPg(connections, { disposeExternalPool: true }),
+    adapter: new PrismaPg(connections, { disposeExternalPool: !keepPool }),
     log: [{ emit: 'event', level: 'query' }],
   })
   client.$on('query', (event) => countQuery(event.duration))
@@ -26,33 +28,67 @@ export function newPrismaClient(
 }
 
 /**
- * The client of each Durable Object that has its own, by the object's id: the latest one made in
- * this isolate for it.
+ * How long a Durable Object's client stays connected with nothing running: a little longer than
+ * its pool keeps an idle connection.
  */
+export const OBJECT_CLIENT_IDLE_MS = 6_000
+
+/** The client of each Durable Object that has its own, by the object's id, in this isolate. */
 const objectOwned = new Map<string, PrismaClient>()
 
 /**
  * A client of its own for the Durable Object `objectId` (a workspace's hub, src/hub-object.ts),
- * made each time the object wakes; the one made for it before, by an instance of it the runtime
- * has let go since (hibernated or evicted), is disconnected. A client never disconnected keeps
- * its query compiler, about 1 MB in the WebAssembly memory of the isolate that the garbage
- * collector never frees: made on every wake, hubs that woke every minute or so ran their isolate
- * past its 128 MB and had it reset (Nov 25 to 29, 2026). The object that made it is gone, and was
- * idle longer than its pool keeps a connection, so this closes nothing in use.
+ * made each time the object wakes, and `use`, to run what queries through it.
+ *
+ * A connected client keeps its query compiler, about 1 MB of the isolate's WebAssembly memory that
+ * only $disconnect frees, never the garbage collector. Made on every wake and never disconnected,
+ * hubs waking every minute or so ran their shared isolate past its 128 MB and had it reset (Nov 25
+ * to 29, 2026). So the client is disconnected once nothing has run through `use` for
+ * OBJECT_CLIENT_IDLE_MS (a pending timer keeps the object from hibernating until then), and
+ * connects again by itself on its next query (its pool is kept), work left running in the
+ * background included. An instance let go before its timer went (evicted) has its client closed
+ * when the object wakes again in this isolate.
  */
 export function objectPrismaClient(
   objectId: string,
   connectionString: string,
   pool: { max?: number; idleTimeoutMillis?: number } = {},
+  idleMs = OBJECT_CLIENT_IDLE_MS,
 ) {
-  const before = objectOwned.get(objectId)
-  if (before)
-    void before
+  const close = (client: PrismaClient) =>
+    void client
       .$disconnect()
-      .catch((error: unknown) => console.warn(`db: an earlier client not closed: ${String(error)}`))
-  const client = newPrismaClient(connectionString, pool)
+      .catch((error: unknown) => console.warn(`db: a hub's client not closed: ${String(error)}`))
+  const before = objectOwned.get(objectId)
+  if (before) close(before)
+  const client = newPrismaClient(connectionString, pool, { keepPool: true })
   objectOwned.set(objectId, client)
-  return client
+
+  let running = 0
+  let idle: ReturnType<typeof setTimeout> | undefined
+  const done = () => {
+    if (--running) return
+    clearTimeout(idle)
+    idle = setTimeout(() => close(client), idleMs)
+  }
+  const use = <T>(fn: () => T): T => {
+    running++
+    clearTimeout(idle)
+    let result: T
+    try {
+      result = fn()
+    } catch (error) {
+      done()
+      throw error
+    }
+    if (result instanceof Promise) {
+      result.then(done, done)
+      return result
+    }
+    done()
+    return result
+  }
+  return { client, use }
 }
 
 /**

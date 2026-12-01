@@ -212,9 +212,9 @@ export class WorkspaceHubObject extends DurableObject<Env> {
         // scoped writes' hooks), as in the Api object: its runner messages may need any of them.
         import('./app.js'),
       ])
-    // Its own client, made again each wake: the one of its instance before, if in this isolate,
-    // is closed, or its memory would stay taken for good (src/db.ts).
-    const client = objectPrismaClient(
+    // Its own client, made again each wake, and disconnected once idle, or its memory would stay
+    // taken for good (src/db.ts).
+    const { client, use } = objectPrismaClient(
       this.ctx.id.toString(),
       this.env.DB_HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL!,
       POOL,
@@ -232,9 +232,11 @@ export class WorkspaceHubObject extends DurableObject<Env> {
           .catch((error: unknown) => console.error(`failure not counted: ${String(error)}`)),
       )
     const run = <T>(fn: () => T): T =>
-      withPrismaClient(client, () =>
-        failures.withFailureSink(sink, () =>
-          runIn({ kind: 'hub', workspaceId }, () => inHub(hub, fn)),
+      use(() =>
+        withPrismaClient(client, () =>
+          failures.withFailureSink(sink, () =>
+            runIn({ kind: 'hub', workspaceId }, () => inHub(hub, fn)),
+          ),
         ),
       )
     host.hub = hub
