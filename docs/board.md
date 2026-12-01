@@ -38,6 +38,12 @@ same question is `Projects/Brigade/investigations/agent-work-tracking-competitor
   days closes with its thread, as Stopped does. Reply buttons ("Build it", "Not yet") do not
   wait: they offer a next step a person may leave, and almost every reply ends on some; Today
   lists those it left as loose ends.
+- **The card a thread ends on is noted as its events are stored** (`Session.choicesSeq`, true
+  up to `choicesThrough`): Home, the Board, lists and pushes read that card by its key rather
+  than searching every idle thread's events for one, which was a seventh of the database's
+  time. A thread whose note is not true up to its last event (one from before it, or one an
+  older API wrote to during a rollout) is looked up in its events as before, and noted then,
+  without counting as activity.
 - **A choice can be dismissed** without picking: Dismiss on the card, in the thread or on
   Today (`POST /api/threads/:id/choices/dismiss` with the card's event `seq`, who may change
   the thread). The card shows Dismissed, it waits on nobody, and the thread stops, with no turn

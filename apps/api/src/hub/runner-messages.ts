@@ -27,6 +27,7 @@ import { beingDeleted } from '../deletion-fence.js'
 import { noteAbuse } from '../computer-abuse.js'
 import { noteDisk } from '../computer-disk.js'
 import { keepFilesApart } from '../event-files.js'
+import { choicesAfter } from '../choices-waiting.js'
 import { countEvents } from '../event-volume.js'
 import { maskSecretsIn } from '../secrets.js'
 import { dropDeadWaiters, type Live } from '../held-calls.js'
@@ -688,7 +689,16 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
       (current, e) => statusAfter(current, e.event),
       session.status,
     )
-    await prisma.session.update({ where: { id: session.id }, data: { lastSeq, status } })
+    // The choices card it now ends on (src/choices-waiting.ts), from the one it noted: only
+    // when that one is true up to here. Else it is looked up in its events when next asked.
+    const choices =
+      session.choicesThrough === session.lastSeq
+        ? { choicesSeq: choicesAfter(session.choicesSeq, fresh), choicesThrough: lastSeq }
+        : {}
+    await prisma.session.update({
+      where: { id: session.id },
+      data: { lastSeq, status, ...choices },
+    })
     // What they weigh, by workspace and day and by thread (src/event-volume.ts). Not awaited,
     // nor tried again: counting never holds a thread back.
     void countEvents(session, session.lastSeq, lastSeq).catch((error) =>

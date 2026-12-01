@@ -765,6 +765,12 @@ model Session {
   /// The choices card a person dismissed without picking (its tool.started seq): it and those
   /// before it wait on nobody; choices offered after it do (src/choices-waiting.ts).
   choicesDismissedSeq  Int?
+  /// The choices card its events end on with no message after it (its tool.started seq), worked
+  /// out as they are stored, up to choicesThrough (src/choices-waiting.ts). Null: none.
+  choicesSeq           Int?
+  /// The lastSeq choicesSeq is true at. When it is not lastSeq (a thread from before it, or one
+  /// an older API wrote to), the card is looked for in its events, and noted here then.
+  choicesThrough       Int?               @default(0)
   /// Highest contiguous event sequence number stored.
   lastSeq              Int                @default(0)
   /// Its events up to this one are kept cold, in the bucket (src/cold-events.ts): the heavy ones

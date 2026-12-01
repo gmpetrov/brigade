@@ -560,6 +560,8 @@ export const SessionScalarFieldEnum = {
   doneByType: 'doneByType',
   doneById: 'doneById',
   choicesDismissedSeq: 'choicesDismissedSeq',
+  choicesSeq: 'choicesSeq',
+  choicesThrough: 'choicesThrough',
   lastSeq: 'lastSeq',
   coldSeq: 'coldSeq',
   move: 'move',
