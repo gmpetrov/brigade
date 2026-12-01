@@ -28,6 +28,8 @@ export type AggregateSession = {
 
 export type SessionAvgAggregateOutputType = {
   choicesDismissedSeq: number | null
+  choicesSeq: number | null
+  choicesThrough: number | null
   lastSeq: number | null
   coldSeq: number | null
   movedSeq: number | null
@@ -36,6 +38,8 @@ export type SessionAvgAggregateOutputType = {
 
 export type SessionSumAggregateOutputType = {
   choicesDismissedSeq: number | null
+  choicesSeq: number | null
+  choicesThrough: number | null
   lastSeq: number | null
   coldSeq: number | null
   movedSeq: number | null
@@ -74,6 +78,8 @@ export type SessionMinAggregateOutputType = {
   doneByType: $Enums.ActorType | null
   doneById: string | null
   choicesDismissedSeq: number | null
+  choicesSeq: number | null
+  choicesThrough: number | null
   lastSeq: number | null
   coldSeq: number | null
   movedAt: Date | null
@@ -127,6 +133,8 @@ export type SessionMaxAggregateOutputType = {
   doneByType: $Enums.ActorType | null
   doneById: string | null
   choicesDismissedSeq: number | null
+  choicesSeq: number | null
+  choicesThrough: number | null
   lastSeq: number | null
   coldSeq: number | null
   movedAt: Date | null
@@ -181,6 +189,8 @@ export type SessionCountAggregateOutputType = {
   doneByType: number
   doneById: number
   choicesDismissedSeq: number
+  choicesSeq: number
+  choicesThrough: number
   lastSeq: number
   coldSeq: number
   move: number
@@ -207,6 +217,8 @@ export type SessionCountAggregateOutputType = {
 
 export type SessionAvgAggregateInputType = {
   choicesDismissedSeq?: true
+  choicesSeq?: true
+  choicesThrough?: true
   lastSeq?: true
   coldSeq?: true
   movedSeq?: true
@@ -215,6 +227,8 @@ export type SessionAvgAggregateInputType = {
 
 export type SessionSumAggregateInputType = {
   choicesDismissedSeq?: true
+  choicesSeq?: true
+  choicesThrough?: true
   lastSeq?: true
   coldSeq?: true
   movedSeq?: true
@@ -253,6 +267,8 @@ export type SessionMinAggregateInputType = {
   doneByType?: true
   doneById?: true
   choicesDismissedSeq?: true
+  choicesSeq?: true
+  choicesThrough?: true
   lastSeq?: true
   coldSeq?: true
   movedAt?: true
@@ -306,6 +322,8 @@ export type SessionMaxAggregateInputType = {
   doneByType?: true
   doneById?: true
   choicesDismissedSeq?: true
+  choicesSeq?: true
+  choicesThrough?: true
   lastSeq?: true
   coldSeq?: true
   movedAt?: true
@@ -360,6 +378,8 @@ export type SessionCountAggregateInputType = {
   doneByType?: true
   doneById?: true
   choicesDismissedSeq?: true
+  choicesSeq?: true
+  choicesThrough?: true
   lastSeq?: true
   coldSeq?: true
   move?: true
@@ -502,6 +522,8 @@ export type SessionGroupByOutputType = {
   doneByType: $Enums.ActorType | null
   doneById: string | null
   choicesDismissedSeq: number | null
+  choicesSeq: number | null
+  choicesThrough: number | null
   lastSeq: number
   coldSeq: number
   move: runtime.JsonValue | null
@@ -580,6 +602,8 @@ export type SessionWhereInput = {
   doneByType?: Prisma.EnumActorTypeNullableFilter<"Session"> | $Enums.ActorType | null
   doneById?: Prisma.StringNullableFilter<"Session"> | string | null
   choicesDismissedSeq?: Prisma.IntNullableFilter<"Session"> | number | null
+  choicesSeq?: Prisma.IntNullableFilter<"Session"> | number | null
+  choicesThrough?: Prisma.IntNullableFilter<"Session"> | number | null
   lastSeq?: Prisma.IntFilter<"Session"> | number
   coldSeq?: Prisma.IntFilter<"Session"> | number
   move?: Prisma.JsonNullableFilter<"Session">
@@ -685,6 +709,8 @@ export type SessionOrderByWithRelationInput = {
   doneByType?: Prisma.SortOrderInput | Prisma.SortOrder
   doneById?: Prisma.SortOrderInput | Prisma.SortOrder
   choicesDismissedSeq?: Prisma.SortOrderInput | Prisma.SortOrder
+  choicesSeq?: Prisma.SortOrderInput | Prisma.SortOrder
+  choicesThrough?: Prisma.SortOrderInput | Prisma.SortOrder
   lastSeq?: Prisma.SortOrder
   coldSeq?: Prisma.SortOrder
   move?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -796,6 +822,8 @@ export type SessionWhereUniqueInput = Prisma.AtLeast<{
   doneByType?: Prisma.EnumActorTypeNullableFilter<"Session"> | $Enums.ActorType | null
   doneById?: Prisma.StringNullableFilter<"Session"> | string | null
   choicesDismissedSeq?: Prisma.IntNullableFilter<"Session"> | number | null
+  choicesSeq?: Prisma.IntNullableFilter<"Session"> | number | null
+  choicesThrough?: Prisma.IntNullableFilter<"Session"> | number | null
   lastSeq?: Prisma.IntFilter<"Session"> | number
   coldSeq?: Prisma.IntFilter<"Session"> | number
   move?: Prisma.JsonNullableFilter<"Session">
@@ -898,6 +926,8 @@ export type SessionOrderByWithAggregationInput = {
   doneByType?: Prisma.SortOrderInput | Prisma.SortOrder
   doneById?: Prisma.SortOrderInput | Prisma.SortOrder
   choicesDismissedSeq?: Prisma.SortOrderInput | Prisma.SortOrder
+  choicesSeq?: Prisma.SortOrderInput | Prisma.SortOrder
+  choicesThrough?: Prisma.SortOrderInput | Prisma.SortOrder
   lastSeq?: Prisma.SortOrder
   coldSeq?: Prisma.SortOrder
   move?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -961,6 +991,8 @@ export type SessionScalarWhereWithAggregatesInput = {
   doneByType?: Prisma.EnumActorTypeNullableWithAggregatesFilter<"Session"> | $Enums.ActorType | null
   doneById?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
   choicesDismissedSeq?: Prisma.IntNullableWithAggregatesFilter<"Session"> | number | null
+  choicesSeq?: Prisma.IntNullableWithAggregatesFilter<"Session"> | number | null
+  choicesThrough?: Prisma.IntNullableWithAggregatesFilter<"Session"> | number | null
   lastSeq?: Prisma.IntWithAggregatesFilter<"Session"> | number
   coldSeq?: Prisma.IntWithAggregatesFilter<"Session"> | number
   move?: Prisma.JsonNullableWithAggregatesFilter<"Session">
@@ -1008,6 +1040,8 @@ export type SessionCreateInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1106,6 +1140,8 @@ export type SessionUncheckedCreateInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1188,6 +1224,8 @@ export type SessionUpdateInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1286,6 +1324,8 @@ export type SessionUncheckedUpdateInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1376,6 +1416,8 @@ export type SessionCreateManyInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1423,6 +1465,8 @@ export type SessionUpdateManyMutationInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1471,6 +1515,8 @@ export type SessionUncheckedUpdateManyInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1546,6 +1592,8 @@ export type SessionCountOrderByAggregateInput = {
   doneByType?: Prisma.SortOrder
   doneById?: Prisma.SortOrder
   choicesDismissedSeq?: Prisma.SortOrder
+  choicesSeq?: Prisma.SortOrder
+  choicesThrough?: Prisma.SortOrder
   lastSeq?: Prisma.SortOrder
   coldSeq?: Prisma.SortOrder
   move?: Prisma.SortOrder
@@ -1570,6 +1618,8 @@ export type SessionCountOrderByAggregateInput = {
 
 export type SessionAvgOrderByAggregateInput = {
   choicesDismissedSeq?: Prisma.SortOrder
+  choicesSeq?: Prisma.SortOrder
+  choicesThrough?: Prisma.SortOrder
   lastSeq?: Prisma.SortOrder
   coldSeq?: Prisma.SortOrder
   movedSeq?: Prisma.SortOrder
@@ -1608,6 +1658,8 @@ export type SessionMaxOrderByAggregateInput = {
   doneByType?: Prisma.SortOrder
   doneById?: Prisma.SortOrder
   choicesDismissedSeq?: Prisma.SortOrder
+  choicesSeq?: Prisma.SortOrder
+  choicesThrough?: Prisma.SortOrder
   lastSeq?: Prisma.SortOrder
   coldSeq?: Prisma.SortOrder
   movedAt?: Prisma.SortOrder
@@ -1661,6 +1713,8 @@ export type SessionMinOrderByAggregateInput = {
   doneByType?: Prisma.SortOrder
   doneById?: Prisma.SortOrder
   choicesDismissedSeq?: Prisma.SortOrder
+  choicesSeq?: Prisma.SortOrder
+  choicesThrough?: Prisma.SortOrder
   lastSeq?: Prisma.SortOrder
   coldSeq?: Prisma.SortOrder
   movedAt?: Prisma.SortOrder
@@ -1684,6 +1738,8 @@ export type SessionMinOrderByAggregateInput = {
 
 export type SessionSumOrderByAggregateInput = {
   choicesDismissedSeq?: Prisma.SortOrder
+  choicesSeq?: Prisma.SortOrder
+  choicesThrough?: Prisma.SortOrder
   lastSeq?: Prisma.SortOrder
   coldSeq?: Prisma.SortOrder
   movedSeq?: Prisma.SortOrder
@@ -2847,6 +2903,8 @@ export type SessionCreateWithoutStartedByInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -2943,6 +3001,8 @@ export type SessionUncheckedCreateWithoutStartedByInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -3062,6 +3122,8 @@ export type SessionScalarWhereInput = {
   doneByType?: Prisma.EnumActorTypeNullableFilter<"Session"> | $Enums.ActorType | null
   doneById?: Prisma.StringNullableFilter<"Session"> | string | null
   choicesDismissedSeq?: Prisma.IntNullableFilter<"Session"> | number | null
+  choicesSeq?: Prisma.IntNullableFilter<"Session"> | number | null
+  choicesThrough?: Prisma.IntNullableFilter<"Session"> | number | null
   lastSeq?: Prisma.IntFilter<"Session"> | number
   coldSeq?: Prisma.IntFilter<"Session"> | number
   move?: Prisma.JsonNullableFilter<"Session">
@@ -3109,6 +3171,8 @@ export type SessionCreateWithoutWorkspaceInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -3205,6 +3269,8 @@ export type SessionUncheckedCreateWithoutWorkspaceInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -3313,6 +3379,8 @@ export type SessionCreateWithoutComputerInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -3409,6 +3477,8 @@ export type SessionUncheckedCreateWithoutComputerInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -3517,6 +3587,8 @@ export type SessionCreateWithoutTeammateInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -3613,6 +3685,8 @@ export type SessionUncheckedCreateWithoutTeammateInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -3721,6 +3795,8 @@ export type SessionCreateWithoutReadsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -3818,6 +3894,8 @@ export type SessionUncheckedCreateWithoutReadsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -3915,6 +3993,8 @@ export type SessionUpdateWithoutReadsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4012,6 +4092,8 @@ export type SessionUncheckedUpdateWithoutReadsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4093,6 +4175,8 @@ export type SessionCreateWithoutPinsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4190,6 +4274,8 @@ export type SessionUncheckedCreateWithoutPinsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4287,6 +4373,8 @@ export type SessionUpdateWithoutPinsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4384,6 +4472,8 @@ export type SessionUncheckedUpdateWithoutPinsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4465,6 +4555,8 @@ export type SessionCreateWithoutLatersInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4562,6 +4654,8 @@ export type SessionUncheckedCreateWithoutLatersInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4659,6 +4753,8 @@ export type SessionUpdateWithoutLatersInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4756,6 +4852,8 @@ export type SessionUncheckedUpdateWithoutLatersInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4837,6 +4935,8 @@ export type SessionCreateWithoutChildrenInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -4934,6 +5034,8 @@ export type SessionUncheckedCreateWithoutChildrenInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5020,6 +5122,8 @@ export type SessionCreateWithoutParentInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5116,6 +5220,8 @@ export type SessionUncheckedCreateWithoutParentInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5208,6 +5314,8 @@ export type SessionCreateWithoutStartedThreadsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5305,6 +5413,8 @@ export type SessionUncheckedCreateWithoutStartedThreadsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5391,6 +5501,8 @@ export type SessionCreateWithoutStartedFromInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5488,6 +5600,8 @@ export type SessionUncheckedCreateWithoutStartedFromInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5590,6 +5704,8 @@ export type SessionUpdateWithoutChildrenInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5687,6 +5803,8 @@ export type SessionUncheckedUpdateWithoutChildrenInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5795,6 +5913,8 @@ export type SessionUpdateWithoutStartedThreadsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5892,6 +6012,8 @@ export type SessionUncheckedUpdateWithoutStartedThreadsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -5989,6 +6111,8 @@ export type SessionCreateWithoutTaskInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6086,6 +6210,8 @@ export type SessionUncheckedCreateWithoutTaskInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6183,6 +6309,8 @@ export type SessionUpdateWithoutTaskInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6280,6 +6408,8 @@ export type SessionUncheckedUpdateWithoutTaskInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6361,6 +6491,8 @@ export type SessionCreateWithoutReportingSchedulesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6458,6 +6590,8 @@ export type SessionUncheckedCreateWithoutReportingSchedulesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6544,6 +6678,8 @@ export type SessionCreateWithoutScheduleInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6640,6 +6776,8 @@ export type SessionUncheckedCreateWithoutScheduleInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6743,6 +6881,8 @@ export type SessionUpdateWithoutReportingSchedulesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6840,6 +6980,8 @@ export type SessionUncheckedUpdateWithoutReportingSchedulesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -6937,6 +7079,8 @@ export type SessionCreateWithoutChiefDecisionsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7034,6 +7178,8 @@ export type SessionUncheckedCreateWithoutChiefDecisionsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7120,6 +7266,8 @@ export type SessionCreateWithoutChiefDecisionInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7217,6 +7365,8 @@ export type SessionUncheckedCreateWithoutChiefDecisionInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7314,6 +7464,8 @@ export type SessionUpdateWithoutChiefDecisionsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7411,6 +7563,8 @@ export type SessionUncheckedUpdateWithoutChiefDecisionsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7503,6 +7657,8 @@ export type SessionUpdateWithoutChiefDecisionInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7600,6 +7756,8 @@ export type SessionUncheckedUpdateWithoutChiefDecisionInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7681,6 +7839,8 @@ export type SessionCreateWithoutChiefPassInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7778,6 +7938,8 @@ export type SessionUncheckedCreateWithoutChiefPassInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7875,6 +8037,8 @@ export type SessionUpdateWithoutChiefPassInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -7972,6 +8136,8 @@ export type SessionUncheckedUpdateWithoutChiefPassInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8053,6 +8219,8 @@ export type SessionCreateWithoutGoalsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8150,6 +8318,8 @@ export type SessionUncheckedCreateWithoutGoalsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8247,6 +8417,8 @@ export type SessionUpdateWithoutGoalsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8344,6 +8516,8 @@ export type SessionUncheckedUpdateWithoutGoalsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8425,6 +8599,8 @@ export type SessionCreateWithoutWakeupsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8522,6 +8698,8 @@ export type SessionUncheckedCreateWithoutWakeupsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8619,6 +8797,8 @@ export type SessionUpdateWithoutWakeupsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8716,6 +8896,8 @@ export type SessionUncheckedUpdateWithoutWakeupsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8797,6 +8979,8 @@ export type SessionCreateWithoutReplyWatchesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8894,6 +9078,8 @@ export type SessionUncheckedCreateWithoutReplyWatchesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -8991,6 +9177,8 @@ export type SessionUpdateWithoutReplyWatchesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9088,6 +9276,8 @@ export type SessionUncheckedUpdateWithoutReplyWatchesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9169,6 +9359,8 @@ export type SessionCreateWithoutTeammatesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9266,6 +9458,8 @@ export type SessionUncheckedCreateWithoutTeammatesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9363,6 +9557,8 @@ export type SessionUpdateWithoutTeammatesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9460,6 +9656,8 @@ export type SessionUncheckedUpdateWithoutTeammatesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9541,6 +9739,8 @@ export type SessionCreateWithoutEventsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9638,6 +9838,8 @@ export type SessionUncheckedCreateWithoutEventsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9735,6 +9937,8 @@ export type SessionUpdateWithoutEventsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9832,6 +10036,8 @@ export type SessionUncheckedUpdateWithoutEventsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -9913,6 +10119,8 @@ export type SessionCreateWithoutColdChunksInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10010,6 +10218,8 @@ export type SessionUncheckedCreateWithoutColdChunksInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10107,6 +10317,8 @@ export type SessionUpdateWithoutColdChunksInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10204,6 +10416,8 @@ export type SessionUncheckedUpdateWithoutColdChunksInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10285,6 +10499,8 @@ export type SessionCreateWithoutEventVolumeInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10382,6 +10598,8 @@ export type SessionUncheckedCreateWithoutEventVolumeInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10479,6 +10697,8 @@ export type SessionUpdateWithoutEventVolumeInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10576,6 +10796,8 @@ export type SessionUncheckedUpdateWithoutEventVolumeInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10657,6 +10879,8 @@ export type SessionCreateWithoutTokenUsageInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10754,6 +10978,8 @@ export type SessionUncheckedCreateWithoutTokenUsageInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10851,6 +11077,8 @@ export type SessionUpdateWithoutTokenUsageInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -10948,6 +11176,8 @@ export type SessionUncheckedUpdateWithoutTokenUsageInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11029,6 +11259,8 @@ export type SessionCreateWithoutAccountInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11125,6 +11357,8 @@ export type SessionUncheckedCreateWithoutAccountInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11233,6 +11467,8 @@ export type SessionCreateWithoutPullRequestsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11330,6 +11566,8 @@ export type SessionUncheckedCreateWithoutPullRequestsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11416,6 +11654,8 @@ export type SessionCreateWithoutReviewsOfInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11513,6 +11753,8 @@ export type SessionUncheckedCreateWithoutReviewsOfInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11610,6 +11852,8 @@ export type SessionUpdateWithoutPullRequestsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11707,6 +11951,8 @@ export type SessionUncheckedUpdateWithoutPullRequestsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11799,6 +12045,8 @@ export type SessionUpdateWithoutReviewsOfInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11896,6 +12144,8 @@ export type SessionUncheckedUpdateWithoutReviewsOfInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -11977,6 +12227,8 @@ export type SessionCreateWithoutCommentsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12074,6 +12326,8 @@ export type SessionUncheckedCreateWithoutCommentsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12171,6 +12425,8 @@ export type SessionUpdateWithoutCommentsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12268,6 +12524,8 @@ export type SessionUncheckedUpdateWithoutCommentsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12349,6 +12607,8 @@ export type SessionCreateWithoutConnectionCallsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12446,6 +12706,8 @@ export type SessionUncheckedCreateWithoutConnectionCallsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12543,6 +12805,8 @@ export type SessionUpdateWithoutConnectionCallsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12640,6 +12904,8 @@ export type SessionUncheckedUpdateWithoutConnectionCallsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12721,6 +12987,8 @@ export type SessionCreateWithoutTriggerInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12817,6 +13085,8 @@ export type SessionUncheckedCreateWithoutTriggerInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -12925,6 +13195,8 @@ export type SessionCreateWithoutTicketsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13022,6 +13294,8 @@ export type SessionUncheckedCreateWithoutTicketsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13119,6 +13393,8 @@ export type SessionUpdateWithoutTicketsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13216,6 +13492,8 @@ export type SessionUncheckedUpdateWithoutTicketsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13297,6 +13575,8 @@ export type SessionCreateWithoutDocumentsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13394,6 +13674,8 @@ export type SessionUncheckedCreateWithoutDocumentsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13491,6 +13773,8 @@ export type SessionUpdateWithoutDocumentsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13588,6 +13872,8 @@ export type SessionUncheckedUpdateWithoutDocumentsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13669,6 +13955,8 @@ export type SessionCreateWithoutListItemsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13766,6 +14054,8 @@ export type SessionUncheckedCreateWithoutListItemsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13863,6 +14153,8 @@ export type SessionUpdateWithoutListItemsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -13960,6 +14252,8 @@ export type SessionUncheckedUpdateWithoutListItemsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14041,6 +14335,8 @@ export type SessionCreateWithoutSentAttachmentsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14138,6 +14434,8 @@ export type SessionUncheckedCreateWithoutSentAttachmentsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14235,6 +14533,8 @@ export type SessionUpdateWithoutSentAttachmentsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14332,6 +14632,8 @@ export type SessionUncheckedUpdateWithoutSentAttachmentsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14413,6 +14715,8 @@ export type SessionCreateWithoutAttachmentsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14510,6 +14814,8 @@ export type SessionUncheckedCreateWithoutAttachmentsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14607,6 +14913,8 @@ export type SessionUpdateWithoutAttachmentsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14704,6 +15012,8 @@ export type SessionUncheckedUpdateWithoutAttachmentsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14785,6 +15095,8 @@ export type SessionCreateWithoutProjectInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14882,6 +15194,8 @@ export type SessionUncheckedCreateWithoutProjectInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -14989,6 +15303,8 @@ export type SessionCreateWithoutRootOfPlaybookRunInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15086,6 +15402,8 @@ export type SessionUncheckedCreateWithoutRootOfPlaybookRunInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15172,6 +15490,8 @@ export type SessionCreateWithoutPlaybookRunInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15269,6 +15589,8 @@ export type SessionUncheckedCreateWithoutPlaybookRunInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15371,6 +15693,8 @@ export type SessionUpdateWithoutRootOfPlaybookRunInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15468,6 +15792,8 @@ export type SessionUncheckedUpdateWithoutRootOfPlaybookRunInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15565,6 +15891,8 @@ export type SessionCreateWithoutPlaybookDryRunsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15662,6 +15990,8 @@ export type SessionUncheckedCreateWithoutPlaybookDryRunsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15759,6 +16089,8 @@ export type SessionUpdateWithoutPlaybookDryRunsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15856,6 +16188,8 @@ export type SessionUncheckedUpdateWithoutPlaybookDryRunsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -15937,6 +16271,8 @@ export type SessionCreateWithoutFollowersInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16034,6 +16370,8 @@ export type SessionUncheckedCreateWithoutFollowersInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16120,6 +16458,8 @@ export type SessionCreateWithoutFollowingInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16217,6 +16557,8 @@ export type SessionUncheckedCreateWithoutFollowingInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16314,6 +16656,8 @@ export type SessionUpdateWithoutFollowersInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16411,6 +16755,8 @@ export type SessionUncheckedUpdateWithoutFollowersInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16503,6 +16849,8 @@ export type SessionUpdateWithoutFollowingInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16600,6 +16948,8 @@ export type SessionUncheckedUpdateWithoutFollowingInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16681,6 +17031,8 @@ export type SessionCreateWithoutMailAliasesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16778,6 +17130,8 @@ export type SessionUncheckedCreateWithoutMailAliasesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16875,6 +17229,8 @@ export type SessionUpdateWithoutMailAliasesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -16972,6 +17328,8 @@ export type SessionUncheckedUpdateWithoutMailAliasesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17053,6 +17411,8 @@ export type SessionCreateWithoutMailMessagesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17150,6 +17510,8 @@ export type SessionUncheckedCreateWithoutMailMessagesInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17247,6 +17609,8 @@ export type SessionUpdateWithoutMailMessagesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17344,6 +17708,8 @@ export type SessionUncheckedUpdateWithoutMailMessagesInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17425,6 +17791,8 @@ export type SessionCreateWithoutHeldCallsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17522,6 +17890,8 @@ export type SessionUncheckedCreateWithoutHeldCallsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17619,6 +17989,8 @@ export type SessionUpdateWithoutHeldCallsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17716,6 +18088,8 @@ export type SessionUncheckedUpdateWithoutHeldCallsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17797,6 +18171,8 @@ export type SessionCreateWithoutRunnerCommandsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17894,6 +18270,8 @@ export type SessionUncheckedCreateWithoutRunnerCommandsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -17991,6 +18369,8 @@ export type SessionUpdateWithoutRunnerCommandsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18088,6 +18468,8 @@ export type SessionUncheckedUpdateWithoutRunnerCommandsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18169,6 +18551,8 @@ export type SessionCreateWithoutFolderBackupsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18266,6 +18650,8 @@ export type SessionUncheckedCreateWithoutFolderBackupsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18363,6 +18749,8 @@ export type SessionUpdateWithoutFolderBackupsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18460,6 +18848,8 @@ export type SessionUncheckedUpdateWithoutFolderBackupsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18541,6 +18931,8 @@ export type SessionCreateWithoutInitiativeInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18638,6 +19030,8 @@ export type SessionUncheckedCreateWithoutInitiativeInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18745,6 +19139,8 @@ export type SessionCreateWithoutInitiativeActionsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18842,6 +19238,8 @@ export type SessionUncheckedCreateWithoutInitiativeActionsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -18939,6 +19337,8 @@ export type SessionUpdateWithoutInitiativeActionsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19036,6 +19436,8 @@ export type SessionUncheckedUpdateWithoutInitiativeActionsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19117,6 +19519,8 @@ export type SessionCreateWithoutInitiativeOutputsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19214,6 +19618,8 @@ export type SessionUncheckedCreateWithoutInitiativeOutputsInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19311,6 +19717,8 @@ export type SessionUpdateWithoutInitiativeOutputsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19408,6 +19816,8 @@ export type SessionUncheckedUpdateWithoutInitiativeOutputsInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19496,6 +19906,8 @@ export type SessionCreateManyStartedByInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19543,6 +19955,8 @@ export type SessionUpdateWithoutStartedByInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19639,6 +20053,8 @@ export type SessionUncheckedUpdateWithoutStartedByInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19728,6 +20144,8 @@ export type SessionUncheckedUpdateManyWithoutStartedByInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19782,6 +20200,8 @@ export type SessionCreateManyWorkspaceInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19829,6 +20249,8 @@ export type SessionUpdateWithoutWorkspaceInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -19925,6 +20347,8 @@ export type SessionUncheckedUpdateWithoutWorkspaceInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20014,6 +20438,8 @@ export type SessionUncheckedUpdateManyWithoutWorkspaceInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20068,6 +20494,8 @@ export type SessionCreateManyComputerInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20115,6 +20543,8 @@ export type SessionUpdateWithoutComputerInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20211,6 +20641,8 @@ export type SessionUncheckedUpdateWithoutComputerInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20300,6 +20732,8 @@ export type SessionUncheckedUpdateManyWithoutComputerInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20354,6 +20788,8 @@ export type SessionCreateManyTeammateInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20401,6 +20837,8 @@ export type SessionUpdateWithoutTeammateInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20497,6 +20935,8 @@ export type SessionUncheckedUpdateWithoutTeammateInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20586,6 +21026,8 @@ export type SessionUncheckedUpdateManyWithoutTeammateInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20640,6 +21082,8 @@ export type SessionCreateManyParentInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20695,6 +21139,8 @@ export type SessionCreateManyStartedFromInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20741,6 +21187,8 @@ export type SessionUpdateWithoutParentInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20837,6 +21285,8 @@ export type SessionUncheckedUpdateWithoutParentInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20926,6 +21376,8 @@ export type SessionUncheckedUpdateManyWithoutParentInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -20973,6 +21425,8 @@ export type SessionUpdateWithoutStartedFromInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21070,6 +21524,8 @@ export type SessionUncheckedUpdateWithoutStartedFromInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21159,6 +21615,8 @@ export type SessionUncheckedUpdateManyWithoutStartedFromInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21212,6 +21670,8 @@ export type SessionCreateManyScheduleInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21259,6 +21719,8 @@ export type SessionUpdateWithoutScheduleInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21355,6 +21817,8 @@ export type SessionUncheckedUpdateWithoutScheduleInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21444,6 +21908,8 @@ export type SessionUncheckedUpdateManyWithoutScheduleInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21498,6 +21964,8 @@ export type SessionCreateManyAccountInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21545,6 +22013,8 @@ export type SessionUpdateWithoutAccountInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21641,6 +22111,8 @@ export type SessionUncheckedUpdateWithoutAccountInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21730,6 +22202,8 @@ export type SessionUncheckedUpdateManyWithoutAccountInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21784,6 +22258,8 @@ export type SessionCreateManyTriggerInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21831,6 +22307,8 @@ export type SessionUpdateWithoutTriggerInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -21927,6 +22405,8 @@ export type SessionUncheckedUpdateWithoutTriggerInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22016,6 +22496,8 @@ export type SessionUncheckedUpdateManyWithoutTriggerInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22071,6 +22553,8 @@ export type SessionCreateManyProjectInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22117,6 +22601,8 @@ export type SessionUpdateWithoutProjectInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22214,6 +22700,8 @@ export type SessionUncheckedUpdateWithoutProjectInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22303,6 +22791,8 @@ export type SessionUncheckedUpdateManyWithoutProjectInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22357,6 +22847,8 @@ export type SessionCreateManyPlaybookRunInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22403,6 +22895,8 @@ export type SessionUpdateWithoutPlaybookRunInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22500,6 +22994,8 @@ export type SessionUncheckedUpdateWithoutPlaybookRunInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22589,6 +23085,8 @@ export type SessionUncheckedUpdateManyWithoutPlaybookRunInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22643,6 +23141,8 @@ export type SessionCreateManyInitiativeInput = {
   doneByType?: $Enums.ActorType | null
   doneById?: string | null
   choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
   lastSeq?: number
   coldSeq?: number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22689,6 +23189,8 @@ export type SessionUpdateWithoutInitiativeInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22786,6 +23288,8 @@ export type SessionUncheckedUpdateWithoutInitiativeInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -22875,6 +23379,8 @@ export type SessionUncheckedUpdateManyWithoutInitiativeInput = {
   doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
   doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
   coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
   move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -23248,6 +23754,8 @@ export type SessionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   doneByType?: boolean
   doneById?: boolean
   choicesDismissedSeq?: boolean
+  choicesSeq?: boolean
+  choicesThrough?: boolean
   lastSeq?: boolean
   coldSeq?: boolean
   move?: boolean
@@ -23354,6 +23862,8 @@ export type SessionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   doneByType?: boolean
   doneById?: boolean
   choicesDismissedSeq?: boolean
+  choicesSeq?: boolean
+  choicesThrough?: boolean
   lastSeq?: boolean
   coldSeq?: boolean
   move?: boolean
@@ -23424,6 +23934,8 @@ export type SessionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   doneByType?: boolean
   doneById?: boolean
   choicesDismissedSeq?: boolean
+  choicesSeq?: boolean
+  choicesThrough?: boolean
   lastSeq?: boolean
   coldSeq?: boolean
   move?: boolean
@@ -23494,6 +24006,8 @@ export type SessionSelectScalar = {
   doneByType?: boolean
   doneById?: boolean
   choicesDismissedSeq?: boolean
+  choicesSeq?: boolean
+  choicesThrough?: boolean
   lastSeq?: boolean
   coldSeq?: boolean
   move?: boolean
@@ -23516,7 +24030,7 @@ export type SessionSelectScalar = {
   initiativeId?: boolean
 }
 
-export type SessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "startedByMemberId" | "computerId" | "accountId" | "title" | "status" | "private" | "othersMayPrompt" | "controlledByMemberId" | "askedByMemberId" | "origin" | "parentId" | "rootId" | "wakeEach" | "parentTeammateId" | "awaited" | "awaitUntil" | "report" | "reportDeliveredAt" | "reportDueAt" | "triggerId" | "conversationKey" | "scheduleId" | "archivedAt" | "doneAt" | "doneSummary" | "doneByType" | "doneById" | "choicesDismissedSeq" | "lastSeq" | "coldSeq" | "move" | "movedAt" | "movedFrom" | "movedSeq" | "effort" | "createdAt" | "updatedAt" | "taskId" | "startedFromId" | "projectId" | "playbookRunId" | "playbookTeammate" | "surfacedAt" | "quiet" | "chiefDecisionId" | "chiefPassId" | "chiefWordSeq" | "initiativeId", ExtArgs["result"]["session"]>
+export type SessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "startedByMemberId" | "computerId" | "accountId" | "title" | "status" | "private" | "othersMayPrompt" | "controlledByMemberId" | "askedByMemberId" | "origin" | "parentId" | "rootId" | "wakeEach" | "parentTeammateId" | "awaited" | "awaitUntil" | "report" | "reportDeliveredAt" | "reportDueAt" | "triggerId" | "conversationKey" | "scheduleId" | "archivedAt" | "doneAt" | "doneSummary" | "doneByType" | "doneById" | "choicesDismissedSeq" | "choicesSeq" | "choicesThrough" | "lastSeq" | "coldSeq" | "move" | "movedAt" | "movedFrom" | "movedSeq" | "effort" | "createdAt" | "updatedAt" | "taskId" | "startedFromId" | "projectId" | "playbookRunId" | "playbookTeammate" | "surfacedAt" | "quiet" | "chiefDecisionId" | "chiefPassId" | "chiefWordSeq" | "initiativeId", ExtArgs["result"]["session"]>
 export type SessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   teammate?: boolean | Prisma.TeammateDefaultArgs<ExtArgs>
@@ -23817,6 +24331,16 @@ export type $SessionPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
      * before it wait on nobody; choices offered after it do (src/choices-waiting.ts).
      */
     choicesDismissedSeq: number | null
+    /**
+     * The choices card its events end on with no message after it (its tool.started seq), worked
+     * out as they are stored, up to choicesThrough (src/choices-waiting.ts). Null: none.
+     */
+    choicesSeq: number | null
+    /**
+     * The lastSeq choicesSeq is true at. When it is not lastSeq (a thread from before it, or one
+     * an older API wrote to), the card is looked for in its events, and noted here then.
+     */
+    choicesThrough: number | null
     /**
      * Highest contiguous event sequence number stored.
      */
@@ -24402,6 +24926,8 @@ export interface SessionFieldRefs {
   readonly doneByType: Prisma.FieldRef<"Session", 'ActorType'>
   readonly doneById: Prisma.FieldRef<"Session", 'String'>
   readonly choicesDismissedSeq: Prisma.FieldRef<"Session", 'Int'>
+  readonly choicesSeq: Prisma.FieldRef<"Session", 'Int'>
+  readonly choicesThrough: Prisma.FieldRef<"Session", 'Int'>
   readonly lastSeq: Prisma.FieldRef<"Session", 'Int'>
   readonly coldSeq: Prisma.FieldRef<"Session", 'Int'>
   readonly move: Prisma.FieldRef<"Session", 'Json'>

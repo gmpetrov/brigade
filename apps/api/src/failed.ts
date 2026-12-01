@@ -155,38 +155,70 @@ export type FailingRoutine = Failure & {
   couldNotStart: boolean
 }
 
+/** A routine's run, as its failure is read: where it reports and who put it away, now. */
+const runSelect = (now = new Date()) =>
+  ({
+    id: true,
+    scheduleId: true,
+    createdAt: true,
+    status: true,
+    parentId: true,
+    archivedAt: true,
+    updatedAt: true,
+    laters: { where: { until: { gt: now } }, select: { memberId: true } },
+    parent: {
+      select: {
+        laters: { where: { until: { gt: now } }, select: { memberId: true } },
+      },
+    },
+  }) satisfies Prisma.SessionSelect
+
+/**
+ * Each of these routines' latest run, by routine. Two queries that each return a row per routine:
+ * a relation read with `take: 1` would load every run of every routine (Prisma cuts the list after
+ * reading it), a cost that grows with each firing.
+ */
+async function latestRuns(db: ScopedDb, scheduleIds: string[]) {
+  const runs = new Map<string, Prisma.SessionGetPayload<{ select: ReturnType<typeof runSelect> }>>()
+  if (!scheduleIds.length) return runs
+  const latest = await db.session.groupBy({
+    by: ['scheduleId'],
+    where: { scheduleId: { in: scheduleIds } },
+    _max: { createdAt: true },
+  })
+  const at = new Map(latest.map((l) => [l.scheduleId, l._max.createdAt?.getTime()]))
+  const dates = latest.flatMap((l) => (l._max.createdAt ? [l._max.createdAt] : []))
+  if (!dates.length) return runs
+  const found = await db.session.findMany({
+    where: { scheduleId: { in: scheduleIds }, createdAt: { in: dates } },
+    // Two runs of a routine created in the same millisecond: one of them, always the same.
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    select: runSelect(),
+  })
+  for (const run of found)
+    if (
+      run.scheduleId &&
+      !runs.has(run.scheduleId) &&
+      at.get(run.scheduleId) === run.createdAt.getTime()
+    )
+      runs.set(run.scheduleId, run)
+  return runs
+}
+
 /** Each routine's failure, waiting yet or not; `where` narrows to one owner's. */
 async function routineFailures(db: ScopedDb, where: { ownerMemberId?: string }) {
-  const schedules = await db.schedule.findMany({
+  const found = await db.schedule.findMany({
     where: {
       pausedAt: null,
       ...(where.ownerMemberId ? { ownerMemberId: where.ownerMemberId } : {}),
     },
-    select: {
-      id: true,
-      title: true,
-      ownerMemberId: true,
-      lastError: true,
-      updatedAt: true,
-      sessions: {
-        orderBy: { createdAt: 'desc' },
-        take: 1,
-        select: {
-          id: true,
-          status: true,
-          parentId: true,
-          archivedAt: true,
-          updatedAt: true,
-          laters: { where: { until: { gt: new Date() } }, select: { memberId: true } },
-          parent: {
-            select: {
-              laters: { where: { until: { gt: new Date() } }, select: { memberId: true } },
-            },
-          },
-        },
-      },
-    },
+    select: { id: true, title: true, ownerMemberId: true, lastError: true, updatedAt: true },
   })
+  const latest = await latestRuns(
+    db,
+    found.map((s) => s.id),
+  )
+  const schedules = found.map((s) => ({ ...s, run: latest.get(s.id) }))
   const notStarted = schedules.filter((s) => s.lastError)
   // The question ticket a firing that could not start opened: while open, it waits instead.
   const [asked, runs] = await Promise.all([
@@ -203,7 +235,7 @@ async function routineFailures(db: ScopedDb, where: { ownerMemberId?: string }) 
     failuresOf(
       db,
       schedules.flatMap((s) => {
-        const run = s.sessions[0]
+        const run = s.run
         const putAway = (run?.laters ?? [])
           .concat(run?.parent?.laters ?? [])
           .some((l) => l.memberId === s.ownerMemberId)
@@ -213,7 +245,7 @@ async function routineFailures(db: ScopedDb, where: { ownerMemberId?: string }) 
   ])
   const ticketed = new Set(asked.map((t) => (t.payload as { scheduleId?: string }).scheduleId))
   return schedules.flatMap((s): FailingRoutine[] => {
-    const run = s.sessions[0]
+    const run = s.run
     const failed = run && runs.get(run.id)
     const of = {
       scheduleId: s.id,
