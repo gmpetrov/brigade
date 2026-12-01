@@ -11,6 +11,7 @@ import {
   MCP_PROTOCOL,
   type TeammateHarness,
   type ThreadSpec,
+  threadModel,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { mayWrite } from './account-sharing.js'
@@ -262,6 +263,10 @@ export async function specFor(
   if (teammate.harness === 'antigravity') await antigravityAllowed(thread)
   // The login its turns run on: Pi's is its model's vendor's (loginOf).
   const login = loginOf(teammate.harness, teammate.model)
+  // The thread's own model for the teammate that started it, picked in its composer: one on the
+  // same login (threadModel), else none once the teammate moved to a harness that can't run it.
+  const own = threadModel(teammate.harness, teammate.model, thread.model)
+  const model = teammate.id === thread.teammateId && own !== teammate.model ? own : null
   // Each a trip to the database, none waiting on another: asked together.
   const [
     [account, ...fallbacks],
@@ -406,11 +411,12 @@ export async function specFor(
       name: teammate.name,
       instructions: teammate.instructions,
       harness: teammate.harness,
-      model: teammate.model,
+      model: model ?? teammate.model,
       kind: teammate.kind,
     },
     permissionMode: permissionMode(thread.computer.kind),
     effort: Effort.nullable().catch(null).parse(thread.effort),
+    model,
     // A guess at the person's next message after each turn, on the starter's account: in a
     // thread a member started, while they keep it on. Older runners ignore it.
     suggestions:

@@ -8,6 +8,14 @@ feature, or Pi, behind the `pi_harness` feature. The login a turn runs on is
 Antigravity's own, and for Pi the login of its model's vendor (a Claude model on a Claude login, a
 GPT model on a ChatGPT one). Accounts, usage, limits and fallbacks are the login's.
 
+A thread can run its starting teammate on another model than the teammate's own (`Session.model`,
+picked in the composer's + menu, `apps/web/components/thread-model.tsx`): only one of its harness's
+models on the same login (`threadModels`), so the thread keeps its account and its conversation. The
+spec runs it as `teammate.model` and names it in `model` (`threadModel` in
+`apps/api/src/thread-spec.ts`), back to the teammate's own once the teammate moves to a harness that
+can't run it. `model` is in the runner's `agentKey`, so a change applies from the next turn; other
+teammates in the thread keep their own.
+
 ## Antigravity
 
 Antigravity (`apps/runner/src/harness/antigravity.ts`) is Google's own agent CLI, `agy`, driven over

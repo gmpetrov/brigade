@@ -59,6 +59,7 @@ import {
   type Upload,
 } from '@/components/attachments'
 import { EffortButton, type EffortPick } from '@/components/effort'
+import { ModelButton, type ModelPick, modelSetting, pickedModel } from '@/components/thread-model'
 import { Composer } from '@/components/composer'
 import {
   DictationBar,
@@ -404,9 +405,14 @@ export function ThreadConversation({
   const [effortPicked, setEffortPicked] = useState<{ value: Effort | null }>()
   // The turn running when it was picked: that turn keeps the effort it started with.
   const [effortTurn, setEffortTurn] = useState<string>()
+  // The model likewise: just picked, and the turn running then.
+  const [modelPicked, setModelPicked] = useState<{ value: string | null }>()
+  const [modelTurn, setModelTurn] = useState<string>()
   useEffect(() => {
     setEffortPicked(undefined)
     setEffortTurn(undefined)
+    setModelPicked(undefined)
+    setModelTurn(undefined)
   }, [id])
   // Its machine went offline: Wait keeps the card offering the cloud computer away.
   const [waitForMachine, setWaitForMachine] = useState(false)
@@ -964,10 +970,28 @@ export function ThreadConversation({
     files.uploads.length === 0
       ? guess.text
       : undefined
+  // The model the thread runs its starting teammate on, picked in the + menu.
+  const model: ModelPick = {
+    value: modelPicked ? modelPicked.value : t.model,
+    name: t.teammate.name,
+    harness: t.teammate.harness as TeammateHarness,
+    own: t.teammate.model,
+    onPick: (value) => {
+      setModelPicked({ value })
+      setModelTurn(busy ? turnId : undefined)
+      setError(undefined)
+      api(`/threads/${id}`, { method: 'PATCH', body: { model: value } })
+        .then(() => thread.reload())
+        .catch((e: Error) => setError(e.message))
+        .finally(() => setModelPicked(undefined))
+    },
+  }
+  const modelLater = busy && !!turnId && modelTurn === turnId
+  const modelLine = modelSetting(model)
   const effort: EffortPick = {
     value: effortPicked ? effortPicked.value : t.effort,
-    // The starting teammate's model: where Default sits.
-    fallback: defaultEffort(t.teammate.harness as TeammateHarness, t.teammate.model),
+    // The starting teammate's model in this thread: where Default sits.
+    fallback: defaultEffort(t.teammate.harness as TeammateHarness, pickedModel(model)),
     onPick: (value) => {
       setEffortPicked({ value })
       setEffortTurn(busy ? turnId : undefined)
@@ -2010,6 +2034,7 @@ export function ThreadConversation({
                         onFiles={files.add}
                         effort={effort}
                         effortLater={effortLater}
+                        settings={modelLine ? [modelLine] : []}
                         {...(phone
                           ? {}
                           : {
@@ -2048,6 +2073,7 @@ export function ThreadConversation({
                         suggestion={suggestion}
                       />
                     </div>
+                    <ModelButton model={model} later={modelLater} className="mb-1" />
                     <EffortButton effort={effort} later={effortLater} className="mb-1" />
                     <DictationButton
                       status={dictationStatus}

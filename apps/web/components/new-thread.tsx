@@ -22,6 +22,13 @@ import {
   withDictated,
 } from '@/components/dictation'
 import { EffortButton, type EffortPick } from '@/components/effort'
+import {
+  ModelButton,
+  modelChanged,
+  type ModelPick,
+  modelSetting,
+  pickedModel,
+} from '@/components/thread-model'
 import { TeammateAvatar, timeAgo, useDashboard } from '@/components/dashboard'
 import { AskedDocument } from '@/components/document-panel'
 import { StatusDot } from '@/components/status-badge'
@@ -328,6 +335,8 @@ export function useThreadDraft() {
   const [projectId, setProjectId] = useState<string>()
   // How hard its teammates think, from the + menu; null: the harness's default.
   const [effort, setEffort] = useState<Effort | null>(null)
+  // The model its teammate runs on in it, from the + menu; null: the teammate's own.
+  const [model, setModel] = useState<string | null>(null)
   const files = useUploads()
   return {
     text,
@@ -340,6 +349,8 @@ export function useThreadDraft() {
     setProjectId,
     effort,
     setEffort,
+    model,
+    setModel,
     files,
   }
 }
@@ -355,6 +366,8 @@ export type SentMessage = {
   text: string
   uploads: Upload[]
   effort: Effort | null
+  /** Unset in a message kept before there was a model to pick. */
+  model?: string | null
   projectId?: string
   computerId?: string
   accountId?: string
@@ -455,6 +468,8 @@ export function NewThread({
     setProjectId: setPicked,
     effort: effortValue,
     setEffort: setEffortValue,
+    model: modelValue,
+    setModel: setModelValue,
     files,
   } = draft ?? own
   // Another page's project: what was picked for the last one no longer holds. Not as the box
@@ -476,9 +491,19 @@ export function NewThread({
   }
   const computers = useApi<ComputersResponse>('/computers')
   const accounts = useApi<Account[]>('/accounts')
+  // Picked for one teammate, a model another can't run is left out (pickedModel).
+  const model: ModelPick = {
+    value: modelValue,
+    name: teammate.name,
+    harness: teammate.harness,
+    own: teammate.model,
+    onPick: setModelValue,
+  }
+  const modelToSend = modelChanged(model) ? pickedModel(model) : null
+  const modelLine = modelSetting(model)
   const effort: EffortPick = {
     value: effortValue,
-    fallback: defaultEffort(teammate.harness, teammate.model),
+    fallback: defaultEffort(teammate.harness, pickedModel(model)),
     onPick: setEffortValue,
   }
   const [error, setError] = useState<string>()
@@ -494,6 +519,7 @@ export function NewThread({
     setText(back.text)
     files.put(back.uploads)
     setEffortValue(back.effort)
+    setModelValue(back.model ?? null)
     setPicked(back.projectId)
     setComputerId(back.computerId)
     setAccountId(back.accountId)
@@ -570,6 +596,7 @@ export function NewThread({
         attachmentIds,
         ...(projectId !== 'none' && { projectId }),
         ...(effortValue && { effort: effortValue }),
+        ...(modelToSend && { model: modelToSend }),
       },
     })
 
@@ -601,6 +628,7 @@ export function NewThread({
           text,
           uploads: taken.uploads,
           effort: effortValue,
+          model: modelToSend,
           projectId,
           computerId: computer!.id,
           accountId: account!.id,
@@ -616,6 +644,7 @@ export function NewThread({
       )
       if (only === undefined) setText('')
       setEffortValue(null)
+      setModelValue(null)
       const started = sending.then(
         async () => {
           // Its conversation takes over once what it opens on is in: no blank in between.
@@ -648,8 +677,9 @@ export function NewThread({
       const thread = await create(text, only === undefined ? files.ids : [])
       if (only === undefined) files.clear()
       // The effort went with that thread; the next one starts on Default, even from a
-      // draft that outlives the box (the threads panel).
+      // draft that outlives the box (the threads panel). The model too.
       setEffortValue(null)
+      setModelValue(null)
       if (onStarted) {
         if (only === undefined) setText('')
         setBusy(false)
@@ -817,6 +847,7 @@ export function NewThread({
   // Where it runs is rarely changed: picked in the + menu, and shown in the row only when it
   // is not the default, so a thread does not go to another computer or account unnoticed.
   const settings: ComposerSetting[] = [
+    ...(modelLine ? [modelLine] : []),
     ...(online.length > 1
       ? [
           {
@@ -962,6 +993,7 @@ export function NewThread({
               esc to close · ↵ to send
             </span>
             <div className="flex items-center gap-1">
+              <ModelButton model={model} />
               <EffortButton effort={effort} />
               {mic}
               {send}
@@ -992,6 +1024,7 @@ export function NewThread({
               <div className={cn('mb-1', dictation.active && 'hidden')}>{add}</div>
               <div className="min-w-0 flex-1">{composer}</div>
               <div className={cn('mb-1 flex items-center gap-1', dictation.active && 'hidden')}>
+                <ModelButton model={model} />
                 <EffortButton effort={effort} />
                 {mic}
                 {send}
@@ -1025,6 +1058,7 @@ export function NewThread({
             {projectPicker}
             {where}
             <div className="ml-auto flex items-center gap-1">
+              <ModelButton model={model} />
               <EffortButton effort={effort} />
               {mic}
               {send}

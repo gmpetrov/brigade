@@ -204,6 +204,26 @@ export const harnessName = (harness: TeammateHarness) =>
 export const isHarnessModel = (harness: TeammateHarness, model: string | null) =>
   model === null || HARNESS_MODELS[harness].some((m) => m.id === model)
 
+/**
+ * The models a thread can run its teammate on instead of its own: its harness's, on the same
+ * login (a Pi teammate stays on its vendor's), so the thread keeps its account and conversation.
+ */
+export const threadModels = (harness: TeammateHarness, teammateModel: string | null) =>
+  (HARNESS_MODELS[harness] as readonly HarnessModel[]).filter(
+    (m) => loginOf(harness, m.id) === loginOf(harness, teammateModel),
+  )
+
+/**
+ * The model a turn runs the teammate on: the thread's, while its harness can still run it on the
+ * same login (the teammate may have moved since), else the teammate's own.
+ */
+export const threadModel = (
+  harness: TeammateHarness,
+  teammateModel: string | null,
+  model: string | null | undefined,
+) =>
+  model && threadModels(harness, teammateModel).some((m) => m.id === model) ? model : teammateModel
+
 /** The vendor's name for a model id, or the id itself for one no longer listed. */
 export const modelLabel = (harness: TeammateHarness, model: string | null) =>
   model === null ? 'Default' : (HARNESS_MODELS[harness].find((m) => m.id === model)?.label ?? model)

@@ -65,6 +65,8 @@ import {
   type ApiToRunner,
   type PreviewView,
   type ThreadPreviewState,
+  type TeammateHarness,
+  threadModels,
 } from '@brigade/contracts'
 import { Hono, type Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
@@ -1333,6 +1335,7 @@ export const threads = new Hono<AppEnv>()
       ),
     ])
     if (!teammate) throw new HTTPException(404, { message: 'Teammate not found' })
+    if (input.model) threadModelAllowed(teammate, input.model)
     if (!computer || (computer.kind === 'member_machine' && computer.memberId !== scope.memberId)) {
       throw new HTTPException(404, { message: 'Computer not found' })
     }
@@ -1396,6 +1399,7 @@ export const threads = new Hono<AppEnv>()
       attachmentIds: input.attachmentIds,
       projectId,
       effort: input.effort ?? null,
+      model: input.model ?? null,
       ...(listItemIds ? { listItemIds } : {}),
       // The member's box gets the message back: no failed thread of it is left.
       dropUnstarted: true,
@@ -2373,7 +2377,8 @@ export const threads = new Hono<AppEnv>()
 
   /**
    * Only the starter changes who may prompt on their subscription and whether it is
-   * private; who may write in it changes its effort, which the next turn runs with.
+   * private; who may write in it changes its effort and its teammate's model, which the next
+   * turn runs with.
    */
   .patch('/:id', async (c) => {
     const { scope, db } = c.var
@@ -2386,7 +2391,8 @@ export const threads = new Hono<AppEnv>()
       throw new HTTPException(403, {
         message: 'Only the member who started this thread can change it',
       })
-    if (input.effort !== undefined) mayPrompt(thread, scope)
+    if (input.effort !== undefined || input.model !== undefined) mayPrompt(thread, scope)
+    if (input.model) threadModelAllowed(thread.teammate, input.model)
     await db.session.updateMany({ where: { id: thread.id }, data: input })
     await audit({
       ...scope,
@@ -2398,3 +2404,13 @@ export const threads = new Hono<AppEnv>()
     void hubs.get(scope.workspaceId).broadcast(threadUpdated(thread.id, thread.status))
     return c.json({ ok: true })
   })
+
+/**
+ * A model a thread may run its starting teammate on (threadModels): its harness's, on the same
+ * login, so the thread keeps its account and conversation.
+ */
+function threadModelAllowed(teammate: { harness: string; model: string | null }, model: string) {
+  const harness = teammate.harness as TeammateHarness
+  if (!threadModels(harness, teammate.model).some((m) => m.id === model))
+    throw new HTTPException(400, { message: 'Not a model this teammate can run in this thread' })
+}
