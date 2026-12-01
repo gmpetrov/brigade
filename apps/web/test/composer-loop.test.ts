@@ -142,8 +142,12 @@ describe('composer', { skip }, () => {
   })
 
   test('a typed change is reported once, and nothing comes back into the editor', async () => {
+    // Its own starting text, set as a draft would be: the case runs alone too.
+    await page.evaluate(() => (window as any).page.setText('hello @[Ada](teammate:t1) '))
+    await settle()
+    await changes()
     await page.locator('.ProseMirror').click()
-    await page.keyboard.press('End')
+    await page.keyboard.press('Control+End')
     await watchEditor()
     await page.keyboard.type('x')
     await settle()
