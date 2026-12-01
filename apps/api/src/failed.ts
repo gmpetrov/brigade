@@ -187,10 +187,15 @@ async function latestRuns(db: ScopedDb, scheduleIds: string[]) {
     _max: { createdAt: true },
   })
   const at = new Map(latest.map((l) => [l.scheduleId, l._max.createdAt?.getTime()]))
-  const dates = latest.flatMap((l) => (l._max.createdAt ? [l._max.createdAt] : []))
-  if (!dates.length) return runs
+  const pairs = latest.flatMap((l) =>
+    l.scheduleId && l._max.createdAt
+      ? [{ scheduleId: l.scheduleId, createdAt: l._max.createdAt }]
+      : [],
+  )
+  if (!pairs.length) return runs
   const found = await db.session.findMany({
-    where: { scheduleId: { in: scheduleIds }, createdAt: { in: dates } },
+    // Each routine's own latest time: a run of one at another's time is not read.
+    where: { OR: pairs },
     // Two runs of a routine created in the same millisecond: one of them, always the same.
     orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     select: runSelect(),

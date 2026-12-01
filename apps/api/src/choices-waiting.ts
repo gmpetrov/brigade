@@ -19,6 +19,8 @@ import { type Prisma, prisma, type ScopedDb } from './db.js'
 const DAY = 24 * 60 * 60_000
 /** A choice nobody made waits this long, then closes with its thread, as Stopped does. */
 export const CHOICE_DAYS = STOPPED_DAYS
+/** The highest seq a column holds (a PostgreSQL integer). */
+const LAST_INT = 2_147_483_647
 /** Threads whose events are read in one query: a few, so the query stays small. */
 const CHUNK = 200
 
@@ -134,6 +136,13 @@ async function notedCards(db: ScopedDb, threads: Floor[]) {
 }
 
 /**
+ * Up to where a thread's events are looked at: its lastSeq, the contiguous events the runner's
+ * note builds on, so the note is true where it says. One stored past a gap is not read until
+ * the gap fills, as the thread shows it. A thread before its first event: all of them.
+ */
+const through = (t: Floor) => (t.lastSeq > 0 ? t.lastSeq : LAST_INT)
+
+/**
  * The card each of these threads ends on, looked for in their events: the latest one after the
  * last message in it. Then noted on the thread, unless an event was stored meanwhile; without
  * touching its updatedAt, which is its activity.
@@ -143,14 +152,20 @@ async function lookedUp(db: ScopedDb, threads: Floor[]) {
   if (!threads.length) return cards
   const written = await db.sessionEvent.groupBy({
     by: ['sessionId'],
-    where: { sessionId: { in: threads.map((t) => t.id) }, type: 'message.user' },
+    where: {
+      OR: threads.map((t) => ({ sessionId: t.id, seq: { lte: through(t) } })),
+      type: 'message.user',
+    },
     _max: { seq: true },
   })
   const after = new Map(written.map((w) => [w.sessionId, w._max.seq ?? -1]))
   // Only what came after each one's last message: one turn or a few, never the whole thread.
   const offers = await db.sessionEvent.findMany({
     where: {
-      OR: threads.map((t) => ({ sessionId: t.id, seq: { gt: after.get(t.id) ?? -1 } })),
+      OR: threads.map((t) => ({
+        sessionId: t.id,
+        seq: { gt: after.get(t.id) ?? -1, lte: through(t) },
+      })),
       type: 'tool.started',
       data: { path: ['toolName'], string_ends_with: OFFER_CHOICES_TOOL },
     },

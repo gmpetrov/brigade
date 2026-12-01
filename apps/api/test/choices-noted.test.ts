@@ -38,7 +38,7 @@ async function reachable() {
     await client.end().catch(() => {})
   }
 }
-const skip = (await reachable()) ? false : 'no database to reach (apps/api/.env DATABASE_URL)'
+const skip = (await reachable()) ? false : 'no database answers (apps/api/.env DATABASE_URL)'
 
 const { prisma, scoped } = await import('../src/db.js')
 const { choicesAfter, choicesWaitingAmong } = await import('../src/choices-waiting.js')
@@ -161,7 +161,7 @@ async function send(sessionId: string, events: Event[], first: number) {
 }
 
 /** Store these events as an older API did: lastSeq moves, the card is not noted. */
-async function storeUnnoted(sessionId: string, events: Event[], first: number) {
+async function storeUnnoted(sessionId: string, events: Event[], first: number, moves = true) {
   await prisma.sessionEvent.createMany({
     data: events.map((event, i) => ({
       ...scope,
@@ -172,8 +172,9 @@ async function storeUnnoted(sessionId: string, events: Event[], first: number) {
       at: new Date(),
     })),
   })
-  await prisma.$executeRaw`
-    UPDATE "Session" SET "lastSeq" = ${first + events.length - 1} WHERE id = ${sessionId}`
+  if (moves)
+    await prisma.$executeRaw`
+      UPDATE "Session" SET "lastSeq" = ${first + events.length - 1} WHERE id = ${sessionId}`
 }
 
 const waiting = async (sessionId: string) =>
@@ -271,4 +272,27 @@ test('a thread an older API wrote to is looked up again', { skip }, async () => 
     },
     { seq: null, through: 10 },
   )
+})
+
+test('a card stored past a gap is not noted before the gap fills', { skip }, async () => {
+  const sessionId = await newThread({ choicesThrough: null })
+  await storeUnnoted(sessionId, [person('Rename Home'), card('First?'), ...reply('Ok.')], 1)
+  // A later turn's card arrived before the events 5 and 6: stored, lastSeq still 4.
+  await storeUnnoted(sessionId, [card('Later?')], 7, false)
+  assert.equal(await waiting(sessionId), 'First?', 'up to lastSeq, as the thread shows it')
+  const noted = await thread(sessionId)
+  assert.deepEqual({ seq: noted.choicesSeq, through: noted.choicesThrough }, { seq: 2, through: 4 })
+
+  // Part of the gap fills: a person's message closes the first card.
+  await send(sessionId, [person('Go with 1')], 5)
+  assert.equal((await thread(sessionId)).choicesSeq, null)
+  assert.equal(await waiting(sessionId), undefined)
+
+  // The rest of it: the later card is reached, and waits.
+  await send(sessionId, [{ type: 'turn.started', teammateId, accountId: 'a' }], 6)
+  assert.deepEqual(
+    { ...(await thread(sessionId)), updatedAt: undefined },
+    { lastSeq: 7, choicesSeq: 7, choicesThrough: 7, updatedAt: undefined },
+  )
+  assert.equal(await waiting(sessionId), 'Later?')
 })
