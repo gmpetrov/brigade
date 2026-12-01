@@ -204,25 +204,29 @@ export const harnessName = (harness: TeammateHarness) =>
 export const isHarnessModel = (harness: TeammateHarness, model: string | null) =>
   model === null || HARNESS_MODELS[harness].some((m) => m.id === model)
 
-/**
- * The models a thread can run its teammate on instead of its own: its harness's, on the same
- * login (a Pi teammate stays on its vendor's), so the thread keeps its account and conversation.
- */
-export const threadModels = (harness: TeammateHarness, teammateModel: string | null) =>
-  (HARNESS_MODELS[harness] as readonly HarnessModel[]).filter(
-    (m) => loginOf(harness, m.id) === loginOf(harness, teammateModel),
-  )
+/** Every harness a teammate can run on, as TeammateHarness lists them. */
+const HARNESS_IDS = Object.keys(HARNESS_MODELS) as readonly TeammateHarness[]
+
+/** A harness and one of its models: what a teammate's turns run on. */
+export type HarnessRun = { harness: TeammateHarness; model: string | null }
 
 /**
- * The model a turn runs the teammate on: the thread's, while its harness can still run it on the
- * same login (the teammate may have moved since), else the teammate's own.
+ * What a thread runs its starting teammate on: the harness and model picked for the thread
+ * (Session.harness, Session.model), while that harness still lists the model, else the teammate's
+ * own. Another harness than the teammate's runs on its own login, in a new session told the
+ * conversation so far, as when a teammate is moved to another harness.
  */
-export const threadModel = (
-  harness: TeammateHarness,
-  teammateModel: string | null,
-  model: string | null | undefined,
-) =>
-  model && threadModels(harness, teammateModel).some((m) => m.id === model) ? model : teammateModel
+export const threadRun = (
+  teammate: HarnessRun,
+  thread: { harness: string | null; model: string | null },
+): HarnessRun => {
+  const harness = (HARNESS_IDS as readonly string[]).includes(thread.harness ?? '')
+    ? (thread.harness as TeammateHarness)
+    : null
+  return harness && thread.model && HARNESS_MODELS[harness].some((m) => m.id === thread.model)
+    ? { harness, model: thread.model }
+    : teammate
+}
 
 /** The vendor's name for a model id, or the id itself for one no longer listed. */
 export const modelLabel = (harness: TeammateHarness, model: string | null) =>

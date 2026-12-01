@@ -193,8 +193,9 @@ export const ThreadSpec = z.object({
   /** The thread's effort for every teammate in it; null: the harness's default. */
   effort: Effort.nullable().default(null),
   /**
-   * The model the thread runs this teammate on instead of its own (threadModel), already in
-   * `teammate.model`; null: its own. In the agent's key, so a change applies from the next turn.
+   * The model the thread runs this teammate on instead of its own (threadRun), already in
+   * `teammate.harness` and `teammate.model`; null: its own. In the agent's key, so a change
+   * applies from the next turn.
    */
   model: z.string().nullable().default(null),
   /**

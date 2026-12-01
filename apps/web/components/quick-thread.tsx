@@ -47,7 +47,7 @@ export function QuickThread() {
             text: draft.text,
             uploads: files.take().uploads,
             effort: draft.effort,
-            model: draft.model,
+            run: draft.run,
             projectId: draft.projectId,
             computerId: draft.computerId,
             accountId: draft.accountId,
@@ -55,7 +55,7 @@ export function QuickThread() {
         : undefined
     draft.setText(message.text)
     draft.setEffort(message.effort)
-    draft.setModel(message.model ?? null)
+    draft.setRun(message.run ?? null)
     draft.setProjectId(message.projectId)
     draft.setComputerId(message.computerId)
     draft.setAccountId(message.accountId)

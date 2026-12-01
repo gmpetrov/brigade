@@ -34,6 +34,7 @@ import {
   type ReactNode,
 } from 'react'
 import { EffortBars, type EffortPick, EffortSlider } from '@/components/effort'
+import { ModelMenu, type ModelPick } from '@/components/thread-model'
 import { useFileLinks } from '@/components/file-links'
 import { RenewingAudio, RenewingVideo } from '@/components/renewing-media'
 import { Button } from '@/components/ui/button'
@@ -312,7 +313,7 @@ export function ComputerIcon({ cloud, className }: { cloud: boolean; className?:
 /**
  * The composer's +, like Claude's: attach files, teach the teammate a task by
  * recording it on its computer, continue the thread on another computer, or
- * change how hard its teammates think, or settings rarely changed (where a new
+ * change its teammate's model or how hard its teammates think, or settings rarely changed (where a new
  * thread runs, on which account). `teach` is unset where teaching is not
  * offered (phones), and a reason where it is not possible yet; `move` is unset
  * where the thread cannot move.
@@ -322,6 +323,7 @@ export function ComposerMenu({
   teach,
   move,
   settings = [],
+  model,
   effort,
   effortLater,
 }: {
@@ -329,6 +331,8 @@ export function ComposerMenu({
   teach?: (() => void) | string
   move?: { targets: MoveTarget[]; onPick: (target: MoveTarget) => void }
   settings?: ComposerSetting[]
+  /** The harness and model the thread runs its teammate on (thread-model.tsx). */
+  model?: ModelPick
   effort?: EffortPick
   /** A turn is running: a new effort waits for the next one. */
   effortLater?: boolean
@@ -467,9 +471,22 @@ export function ComposerMenu({
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
               ))}
-              {effort && (
+              {model && (
                 <>
                   {!(move && move.targets.length > 1) && settings.length === 0 && (
+                    <DropdownMenuSeparator />
+                  )}
+                  <ModelMenu
+                    model={model}
+                    onPicked={() => {
+                      picked.current = true
+                    }}
+                  />
+                </>
+              )}
+              {effort && (
+                <>
+                  {!(move && move.targets.length > 1) && settings.length === 0 && !model && (
                     <DropdownMenuSeparator />
                   )}
                   <DropdownMenuItem

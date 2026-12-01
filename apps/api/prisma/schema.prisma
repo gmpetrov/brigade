@@ -784,7 +784,9 @@ model Session {
   movedSeq             Int?
   /// How hard its teammates think (ThreadSpec.effort): low, medium, high, xhigh or max. Null: the harness's default.
   effort               String?
-  /// The model its starting teammate runs on in it, instead of its own (threadModel). Null: the teammate's own.
+  /// The harness and model its starting teammate runs on in it, instead of its own (threadRun).
+  /// Null: the teammate's own.
+  harness              String?
   model                String?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt

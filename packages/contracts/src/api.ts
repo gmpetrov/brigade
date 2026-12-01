@@ -353,6 +353,18 @@ const hasContent = (m: { text: string; attachmentIds: string[] }) =>
  */
 export const NewThreadId = z.string().regex(/^c[a-z0-9]{24}$/, 'Not a thread id')
 
+/**
+ * A harness and one of its models, picked for one thread (threadRun): any harness its starter
+ * may run teammates on, with an account of its login on the thread's computer.
+ */
+export const ThreadRun = z
+  .object({ harness: TeammateHarness, model: z.string().min(1).max(100) })
+  .refine((r) => isHarnessModel(r.harness, r.model), {
+    path: ['model'],
+    message: 'Not a model this harness runs',
+  })
+export type ThreadRun = z.infer<typeof ThreadRun>
+
 export const StartThread = z
   .object({
     /** Its id, chosen beforehand (NewThreadId): refused when a thread has it already. */
@@ -368,8 +380,8 @@ export const StartThread = z
     projectId: z.string().nullish(),
     /** How hard its teammates think; omit for the harness's default. */
     effort: Effort.nullish(),
-    /** The model its teammate runs on in it (threadModels); omit for the teammate's own. */
-    model: z.string().min(1).max(100).nullish(),
+    /** The harness and model its teammate runs on in it (threadRun); omit for the teammate's own. */
+    run: ThreadRun.nullish(),
     /** Lines of a list it works on, attached before its first turn so its teammate knows. */
     listLines: StartOnLines.optional(),
     /**
@@ -437,12 +449,12 @@ export const SendMessage = z
   })
   .refine(hasContent, { path: ['text'], message: 'Write a message or attach a file' })
 /**
- * Change a thread: its effort and its teammate's model from the next turn on (null: the default,
+ * Change a thread: its effort and its teammate's harness and model from the next turn on (null: the default,
  * the teammate's own model); who may prompt and private, by its starter only.
  */
 export const UpdateThread = z.object({
   effort: Effort.nullable().optional(),
-  model: z.string().min(1).max(100).nullable().optional(),
+  run: ThreadRun.nullable().optional(),
   othersMayPrompt: z.boolean().optional(),
   private: z.boolean().optional(),
 })

@@ -34,6 +34,8 @@ import {
   suggestionFor,
   toolFolderOf,
   designFolderOf,
+  type HarnessId,
+  type HarnessRun,
 } from '@brigade/contracts'
 import Link from 'next/link'
 import {
@@ -59,7 +61,13 @@ import {
   type Upload,
 } from '@/components/attachments'
 import { EffortButton, type EffortPick } from '@/components/effort'
-import { ModelButton, type ModelPick, modelSetting, pickedModel } from '@/components/thread-model'
+import {
+  ModelButton,
+  noAccountLine,
+  type ModelPick,
+  pickedRun,
+  threadHarnesses,
+} from '@/components/thread-model'
 import { Composer } from '@/components/composer'
 import {
   DictationBar,
@@ -406,7 +414,7 @@ export function ThreadConversation({
   // The turn running when it was picked: that turn keeps the effort it started with.
   const [effortTurn, setEffortTurn] = useState<string>()
   // The model likewise: just picked, and the turn running then.
-  const [modelPicked, setModelPicked] = useState<{ value: string | null }>()
+  const [modelPicked, setModelPicked] = useState<{ value: HarnessRun | null }>()
   const [modelTurn, setModelTurn] = useState<string>()
   useEffect(() => {
     setEffortPicked(undefined)
@@ -971,27 +979,48 @@ export function ThreadConversation({
       ? guess.text
       : undefined
   // The model the thread runs its starting teammate on, picked in the + menu.
-  const model: ModelPick = {
-    value: modelPicked ? modelPicked.value : t.model,
-    name: t.teammate.name,
+  // What its starting teammate runs on in this thread, picked in the + menu: its own by default.
+  const own: HarnessRun = {
     harness: t.teammate.harness as TeammateHarness,
-    own: t.teammate.model,
-    onPick: (value) => {
-      setModelPicked({ value })
+    model: t.teammate.model,
+  }
+  const threadPick: HarnessRun | null =
+    t.harness && t.model ? { harness: t.harness as TeammateHarness, model: t.model } : null
+  const model: ModelPick = {
+    value: modelPicked ? modelPicked.value : threadPick,
+    name: t.teammate.name,
+    own,
+    harnesses: threadHarnesses(me.features, own.harness, threadPick?.harness),
+    // Its starter's accounts run it: only they see which logins they have here.
+    ...(t.startedByMemberId === me.memberId && accounts.data
+      ? {
+          unusable: (login: HarnessId) =>
+            accounts.data!.some(
+              (a) =>
+                a.computer.id === t.computer.id &&
+                a.provider === login &&
+                (a.status === 'ready' || a.status === 'unverified'),
+            )
+              ? undefined
+              : noAccountLine(login),
+        }
+      : {}),
+    onPick: (run) => {
+      setModelPicked({ value: run })
       setModelTurn(busy ? turnId : undefined)
       setError(undefined)
-      api(`/threads/${id}`, { method: 'PATCH', body: { model: value } })
+      api(`/threads/${id}`, { method: 'PATCH', body: { run } })
         .then(() => thread.reload())
         .catch((e: Error) => setError(e.message))
         .finally(() => setModelPicked(undefined))
     },
   }
   const modelLater = busy && !!turnId && modelTurn === turnId
-  const modelLine = modelSetting(model)
+  const running = pickedRun(model)
   const effort: EffortPick = {
     value: effortPicked ? effortPicked.value : t.effort,
     // The starting teammate's model in this thread: where Default sits.
-    fallback: defaultEffort(t.teammate.harness as TeammateHarness, pickedModel(model)),
+    fallback: defaultEffort(running.harness, running.model),
     onPick: (value) => {
       setEffortPicked({ value })
       setEffortTurn(busy ? turnId : undefined)
@@ -1077,7 +1106,14 @@ export function ThreadConversation({
   // Where the thread can continue: its starter moves it, it runs on their accounts. The cloud
   // computer or a machine of theirs, with an account for each of its teammates.
   // Each login its teammates run on (for Pi, its model's vendor's: loginOf).
-  const logins = new Set(people.map((p) => loginOf(p.harness as TeammateHarness, p.model)))
+  // The starting teammate's, on what the thread runs it on (threadRun).
+  const logins = new Set(
+    people.map((p) =>
+      p.id === t.teammate.id
+        ? loginOf(running.harness, running.model)
+        : loginOf(p.harness as TeammateHarness, p.model),
+    ),
+  )
   const hasAccounts = (computerId: string) =>
     [...logins].every((login) =>
       (accounts.data ?? []).some(
@@ -2034,7 +2070,7 @@ export function ThreadConversation({
                         onFiles={files.add}
                         effort={effort}
                         effortLater={effortLater}
-                        settings={modelLine ? [modelLine] : []}
+                        model={model}
                         {...(phone
                           ? {}
                           : {

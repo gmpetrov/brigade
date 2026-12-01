@@ -752,7 +752,8 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   private: boolean
   /** How hard its teammates think, from the next turn on; null: the harness's default. */
   effort: Effort | null
-  /** The model its starting teammate runs on in it, from the next turn on; null: its own. */
+  /** The harness and model its starting teammate runs on in it, from the next turn on; null: its own. */
+  harness: string | null
   model: string | null
   controlledByMemberId: string | null
   mayPrompt: boolean

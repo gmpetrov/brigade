@@ -11,7 +11,8 @@ import {
   MCP_PROTOCOL,
   type TeammateHarness,
   type ThreadSpec,
-  threadModel,
+  threadRun,
+  type HarnessRun,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { mayWrite } from './account-sharing.js'
@@ -203,6 +204,27 @@ export async function usableGrants(
     })
 }
 
+/** Pi and Antigravity run only where they are open to the thread's person and its runner knows them. */
+export async function harnessAllowed(thread: LoadedThread, harness: TeammateHarness) {
+  if (harness === 'pi') await piAllowed(thread)
+  if (harness === 'antigravity') await antigravityAllowed(thread)
+}
+
+/**
+ * A harness and model picked for a thread (ThreadRun): open to its person, and with an account of
+ * its login they may use on the thread's computer, so that its next turn can run.
+ */
+export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: HarnessRun) {
+  await harnessAllowed(thread, run.harness)
+  const login = loginOf(run.harness, run.model)
+  const [account] = await usableAccounts(db, {
+    memberId: thread.startedByMemberId,
+    computerId: thread.computerId,
+    provider: login,
+  })
+  if (!account) throw noAccount(login)
+}
+
 /**
  * A teammate on Pi runs only where the pi_harness feature is open to the person the thread works
  * for, and on a runner that knows Pi (PI_PROTOCOL): an older one could not read its spec.
@@ -257,16 +279,17 @@ export async function specFor(
   thread: LoadedThread,
   options: { requireUsage?: boolean; teammate?: ThreadTeammate } = {},
 ): Promise<ThreadSpec> {
-  // The teammate whose turn it is; by default the one asked last.
-  const teammate = options.teammate ?? currentTeammate(thread)
-  if (teammate.harness === 'pi') await piAllowed(thread)
-  if (teammate.harness === 'antigravity') await antigravityAllowed(thread)
+  // The teammate whose turn it is; by default the one asked last. The one that started the thread
+  // runs on the harness and model picked for it in its composer, if any (threadRun).
+  const asked = options.teammate ?? currentTeammate(thread)
+  const picked = asked.id === thread.teammateId ? threadRun(asked, thread) : asked
+  const teammate = { ...asked, harness: picked.harness, model: picked.model }
+  // What the spec names as the thread's own pick: none when it is the teammate's own.
+  const model =
+    picked.harness !== asked.harness || picked.model !== asked.model ? picked.model : null
+  await harnessAllowed(thread, teammate.harness)
   // The login its turns run on: Pi's is its model's vendor's (loginOf).
   const login = loginOf(teammate.harness, teammate.model)
-  // The thread's own model for the teammate that started it, picked in its composer: one on the
-  // same login (threadModel), else none once the teammate moved to a harness that can't run it.
-  const own = threadModel(teammate.harness, teammate.model, thread.model)
-  const model = teammate.id === thread.teammateId && own !== teammate.model ? own : null
   // Each a trip to the database, none waiting on another: asked together.
   const [
     [account, ...fallbacks],
@@ -411,7 +434,7 @@ export async function specFor(
       name: teammate.name,
       instructions: teammate.instructions,
       harness: teammate.harness,
-      model: model ?? teammate.model,
+      model: teammate.model,
       kind: teammate.kind,
     },
     permissionMode: permissionMode(thread.computer.kind),

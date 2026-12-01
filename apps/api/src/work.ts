@@ -18,7 +18,7 @@ import { HTTPException } from 'hono/http-exception'
 import { attachToThread, detach } from './attachments.js'
 import { audit } from './audit.js'
 import { capLabel, turnCapReached } from './caps.js'
-import type { RunnerToApi } from '@brigade/contracts'
+import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
 import { scoped, type Scope, type ScopedDb } from './db.js'
 import { refuseWhileDeleting } from './deletion-fence.js'
 import { describeError, hubs, threadUpdated } from './hub.js'
@@ -570,8 +570,8 @@ export async function startThread(
     initiativeId?: string | null
     /** How hard its teammates think; none: the harness's default. */
     effort?: Effort | null
-    /** The model its teammate runs on in it (threadModel); none: the teammate's own. */
-    model?: string | null
+    /** The harness and model its teammate runs on in it (threadRun); none: the teammate's own. */
+    run?: HarnessRun | null
     /** The playbook run it is the root thread of: out of the sidebar until a person takes part. */
     playbookRunId?: string
     /**
@@ -629,13 +629,15 @@ export async function startThread(
       (id) => id !== input.teammate.id,
     ),
   ]
+  // What its teammate runs on in it: the harness and model picked for it, else its own.
+  const runs = input.run ?? input.teammate
   const [account] = await usableAccounts(db, {
     memberId: input.memberId,
     computerId: input.computer.id,
-    provider: loginOf(input.teammate.harness, input.teammate.model),
+    provider: loginOf(runs.harness, runs.model),
     preferredId: input.accountId ?? null,
   })
-  if (!account) throw noAccount(loginOf(input.teammate.harness, input.teammate.model))
+  if (!account) throw noAccount(loginOf(runs.harness, runs.model))
   const made =
     input.id && !input.fresh ? await db.session.findFirst({ where: { id: input.id } }) : null
   const created =
@@ -660,7 +662,7 @@ export async function startThread(
         ...(input.projectId ? { projectId: input.projectId } : {}),
         ...(input.initiativeId ? { initiativeId: input.initiativeId } : {}),
         ...(input.effort ? { effort: input.effort } : {}),
-        ...(input.model ? { model: input.model } : {}),
+        ...(input.run ? { harness: input.run.harness, model: input.run.model } : {}),
         ...(input.playbookRunId ? { playbookRunId: input.playbookRunId } : {}),
         ...(input.quiet ? { quiet: true } : {}),
         ...(input.chiefPassId ? { chiefPassId: input.chiefPassId } : {}),
@@ -772,7 +774,7 @@ export async function startThread(
                   : input.byTeammateId
                     ? 'teammate'
                     : 'member'),
-            harness: input.teammate.harness,
+            harness: runs.harness,
           },
           data: {
             teammateId: input.teammate.id,
