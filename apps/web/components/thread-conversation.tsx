@@ -280,7 +280,7 @@ export function ThreadConversation({
   /** Floats over the top of the conversation, which scrolls under it. */
   top?: ReactNode
 }) {
-  const { me, projects } = useDashboard()
+  const { me, projects, reloadTeammates } = useDashboard()
   const fetched = useApi<Thread>(`/threads/${id}`)
   // Taking control or handing it back shows here at once, while the API takes it.
   const thread = { ...fetched, data: useControlled(fetched.data) }
@@ -1003,6 +1003,18 @@ export function ThreadConversation({
             )
               ? undefined
               : noAccountLine(login),
+        }
+      : {}),
+    // Owners and admins change a teammate: its model everywhere, and the thread back to Default.
+    ...(isAdmin(me)
+      ? {
+          onSave: (run: HarnessRun) => {
+            setError(undefined)
+            api(`/teammates/${t.teammate.id}`, { method: 'PATCH', body: run })
+              .then(() => api(`/threads/${id}`, { method: 'PATCH', body: { run: null } }))
+              .then(() => Promise.all([thread.reload(), reloadTeammates()]))
+              .catch((e: Error) => setError(e.message))
+          },
         }
       : {}),
     onPick: (run) => {

@@ -45,6 +45,8 @@ export type ModelPick = {
    */
   unusable?: (login: ReturnType<typeof loginOf>) => string | undefined
   onPick: (run: HarnessRun | null) => void
+  /** Make the thread's pick the teammate's own model everywhere: for owners and admins only. */
+  onSave?: (run: HarnessRun) => void
 }
 
 /** What a teammate on these harnesses runs commands like, said under the harness's name. */
@@ -94,14 +96,18 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
     onPicked?.()
     model.onPick(run)
   }
+  const changed = !same(picked, model.own)
   return (
     <>
+      {/* What a pick here changes: this thread, never the teammate. */}
+      <p className="truncate px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
+        This thread only · {model.name} stays on {runLabel(model.own)}
+      </p>
+      <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={() => pick(null)}>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate">Default</span>
-          <span className="truncate text-xs text-muted-foreground">
-            {model.name}’s model: {runLabel(model.own)}
-          </span>
+          <span className="truncate text-xs text-muted-foreground">{runLabel(model.own)}</span>
         </span>
         {same(picked, model.own) && <Check aria-label="Picked" className="ml-auto" />}
       </DropdownMenuItem>
@@ -135,6 +141,22 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
             })}
         </Fragment>
       ))}
+      {/* Off the teammate's own, an admin can keep it: it becomes the teammate's model everywhere. */}
+      {changed && model.onSave && (
+        <div className="sticky bottom-0 -mx-1 -mb-1 border-t bg-popover p-1">
+          <DropdownMenuItem
+            className="text-primary focus:text-primary"
+            onSelect={() => {
+              onPicked?.()
+              model.onSave!(picked)
+            }}
+          >
+            <span className="truncate">
+              Make {modelLabel(picked.harness, picked.model)} {model.name}’s model
+            </span>
+          </DropdownMenuItem>
+        </div>
+      )}
     </>
   )
 }

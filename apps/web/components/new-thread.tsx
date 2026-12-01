@@ -461,7 +461,7 @@ export function NewThread({
 }) {
   const router = useRouter()
   const pathname = usePathname()
-  const { me, projects } = useDashboard()
+  const { me, projects, reloadTeammates } = useDashboard()
   const pickable = projects.filter((p) => !p.archivedAt)
   // A project page's own project first; else the one picked last, while it is still pickable.
   const [last, remember] = useLastProject()
@@ -508,6 +508,20 @@ export function NewThread({
     own: teammateRun,
     harnesses: threadHarnesses(me.features, teammateRun.harness, runValue?.harness),
     onPick: setRunValue,
+    // Owners and admins change a teammate: its model everywhere, and this box back to Default.
+    ...(isAdmin(me)
+      ? {
+          onSave: (run: HarnessRun) => {
+            setError(undefined)
+            api(`/teammates/${teammate.id}`, { method: 'PATCH', body: run })
+              .then(() => {
+                setRunValue(null)
+                return reloadTeammates()
+              })
+              .catch((e: Error) => setError(e.message))
+          },
+        }
+      : {}),
   }
   const running = pickedRun(modelBase)
   const runToSend = modelChanged(modelBase) ? running : null
