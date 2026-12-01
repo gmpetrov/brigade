@@ -214,7 +214,7 @@ export class WorkspaceHubObject extends DurableObject<Env> {
       ])
     // Its own client, made again each wake, and disconnected once idle, or its memory would stay
     // taken for good (src/db.ts).
-    const { client, use } = objectPrismaClient(
+    const client = objectPrismaClient(
       this.ctx.id.toString(),
       this.env.DB_HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL!,
       POOL,
@@ -232,11 +232,9 @@ export class WorkspaceHubObject extends DurableObject<Env> {
           .catch((error: unknown) => console.error(`failure not counted: ${String(error)}`)),
       )
     const run = <T>(fn: () => T): T =>
-      use(() =>
-        withPrismaClient(client, () =>
-          failures.withFailureSink(sink, () =>
-            runIn({ kind: 'hub', workspaceId }, () => inHub(hub, fn)),
-          ),
+      withPrismaClient(client, () =>
+        failures.withFailureSink(sink, () =>
+          runIn({ kind: 'hub', workspaceId }, () => inHub(hub, fn)),
         ),
       )
     host.hub = hub
