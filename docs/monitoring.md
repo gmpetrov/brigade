@@ -225,6 +225,14 @@ object reset twice at 01:56 UTC with no line in its logs: its cause is unknown. 
 again every event the API had not acknowledged (its outbox), a thread's page asks for what
 followed its last event (`subscribe` with `afterSeq`), and the dashboard's lists fetch again.
 
+From Nov 25 to 29 hubs were reset past their memory (`Durable Object's isolate exceeded its
+memory limit`), each at the moment one woke. A hub object makes a database client each time it
+wakes (every minute or so for some), and objects share an isolate: a client never disconnected
+keeps its query compiler, about 1 MB of the isolate's WebAssembly memory, for good, until the
+isolate passed its 128 MB. A hub now closes the client its instance before made
+(`objectPrismaClient`, `src/db.ts`) as it makes its own; `db: an earlier client not closed`
+in the logs says one could not be.
+
 A whole Worker that does not deploy or load (its cron with it) is not seen from inside
 Cloudflare: for that, an uptime monitor outside (Better Stack, UptimeRobot…) on
 `https://api.brigade.lol/health/ops` with `Authorization: Bearer <OPS_TOKEN>` answers 200

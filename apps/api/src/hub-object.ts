@@ -201,7 +201,7 @@ export class WorkspaceHubObject extends DurableObject<Env> {
       throw new Error(`The hub of ${workspaceId} was asked for ${given}`)
     // Kept once a socket or an operation of the workspace came (accept, call): a name no
     // workspace has leaves nothing behind.
-    const [{ newPrismaClient, withPrismaClient }, { inHub }, { runIn }, failures, hubs] =
+    const [{ objectPrismaClient, withPrismaClient }, { inHub }, { runIn }, failures, hubs] =
       await Promise.all([
         import('./db.js'),
         import('./hub/context.js'),
@@ -212,7 +212,10 @@ export class WorkspaceHubObject extends DurableObject<Env> {
         // scoped writes' hooks), as in the Api object: its runner messages may need any of them.
         import('./app.js'),
       ])
-    const client = newPrismaClient(
+    // Its own client, made again each wake: the one of its instance before, if in this isolate,
+    // is closed, or its memory would stay taken for good (src/db.ts).
+    const client = objectPrismaClient(
+      this.ctx.id.toString(),
       this.env.DB_HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL!,
       POOL,
     )

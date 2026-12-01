@@ -26,6 +26,36 @@ export function newPrismaClient(
 }
 
 /**
+ * The client of each Durable Object that has its own, by the object's id: the latest one made in
+ * this isolate for it.
+ */
+const objectOwned = new Map<string, PrismaClient>()
+
+/**
+ * A client of its own for the Durable Object `objectId` (a workspace's hub, src/hub-object.ts),
+ * made each time the object wakes; the one made for it before, by an instance of it the runtime
+ * has let go since (hibernated or evicted), is disconnected. A client never disconnected keeps
+ * its query compiler, about 1 MB in the WebAssembly memory of the isolate that the garbage
+ * collector never frees: made on every wake, hubs that woke every minute or so ran their isolate
+ * past its 128 MB and had it reset (Nov 25 to 29, 2026). The object that made it is gone, and was
+ * idle longer than its pool keeps a connection, so this closes nothing in use.
+ */
+export function objectPrismaClient(
+  objectId: string,
+  connectionString: string,
+  pool: { max?: number; idleTimeoutMillis?: number } = {},
+) {
+  const before = objectOwned.get(objectId)
+  if (before)
+    void before
+      .$disconnect()
+      .catch((error: unknown) => console.warn(`db: an earlier client not closed: ${String(error)}`))
+  const client = newPrismaClient(connectionString, pool)
+  objectOwned.set(objectId, client)
+  return client
+}
+
+/**
  * An error of a connection the database (or Hyperdrive in front of it) closed, rather than of
  * the query: Postgres's connection exceptions (class 08, as Hyperdrive's 08006 "Connection to the
  * origin database was lost"), an administrator's shutdown (57P01), a reset socket, or node-postgres
