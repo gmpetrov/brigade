@@ -107,7 +107,9 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
       <DropdownMenuItem onSelect={() => pick(null)}>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate">Default</span>
-          <span className="truncate text-xs text-muted-foreground">{runLabel(model.own)}</span>
+          <span className="truncate text-xs text-muted-foreground first-letter:uppercase">
+            {runLabel(model.own)}
+          </span>
         </span>
         {same(picked, model.own) && <Check aria-label="Picked" className="ml-auto" />}
       </DropdownMenuItem>
@@ -143,7 +145,7 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
       ))}
       {/* Off the teammate's own, an admin can keep it: it becomes the teammate's model everywhere. */}
       {changed && model.onSave && (
-        <div className="sticky bottom-0 -mx-1 -mb-1 border-t bg-popover p-1">
+        <div className="sticky -bottom-1 -mx-1 -mb-1 border-t bg-popover p-1">
           <DropdownMenuItem
             className="text-primary focus:text-primary"
             onSelect={() => {
