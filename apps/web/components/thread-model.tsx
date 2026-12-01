@@ -13,7 +13,7 @@ import {
   type TeammateHarness,
   threadRun,
 } from '@brigade/contracts'
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { Fragment } from 'react'
 import { HarnessLogo } from '@/components/harness-logo'
 import {
@@ -22,9 +22,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
@@ -168,26 +165,39 @@ export const noAccountLine = (login: ReturnType<typeof loginOf>) =>
   `No ${loginName(login)} account on this computer`
 
 const LIST =
-  'max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-80 overflow-y-auto'
+  'max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto'
 
-/** The + menu's Model line, opening the list beside it. */
-export function ModelMenu({ model, onPicked }: { model: ModelPick; onPicked?: () => void }) {
+/**
+ * The + menu's Model line: it opens the list in the menu's place, as Effort opens its slider (a
+ * submenu beside it ran off a phone's screen).
+ */
+export function ModelLine({ model, onOpen }: { model: ModelPick; onOpen: () => void }) {
   const picked = pickedRun(model)
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>
-        <HarnessLogo harness={picked.harness} />
-        Model
-        <span className="ml-auto max-w-32 truncate pl-3 text-xs text-muted-foreground">
-          {modelChanged(model) ? modelLabel(picked.harness, picked.model) : 'Default'}
-        </span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className={LIST}>
-        <ModelItems model={model} {...(onPicked ? { onPicked } : {})} />
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+    <DropdownMenuItem
+      onSelect={(e) => {
+        // Stay open: the list takes the menu's place.
+        e.preventDefault()
+        onOpen()
+      }}
+    >
+      <HarnessLogo harness={picked.harness} />
+      Model
+      <span className="ml-auto max-w-32 truncate pl-3 text-xs text-muted-foreground">
+        {modelChanged(model) ? modelLabel(picked.harness, picked.model) : 'Default'}
+      </span>
+      <ChevronRight aria-hidden className="text-muted-foreground" />
+    </DropdownMenuItem>
   )
 }
+
+/** The list in the + menu's place, from ModelLine. */
+export function ModelList({ model, onPicked }: { model: ModelPick; onPicked?: () => void }) {
+  return <ModelItems model={model} {...(onPicked ? { onPicked } : {})} />
+}
+
+/** The menu holding the list: as wide as a phone allows, scrolling within the screen. */
+export const MODEL_LIST = LIST
 
 /** Next to send, off the teammate's own: the model's name, opening the list. */
 export function ModelButton({
