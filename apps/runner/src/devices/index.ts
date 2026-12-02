@@ -8,6 +8,7 @@ import type {
   DeviceInputEvent,
   DeviceListResponse,
   DevicePlatform,
+  DevicePlatformAvailability,
   DeviceScreenState,
   DeviceSummary,
   DeviceTurnConfig,
@@ -112,6 +113,8 @@ export class DeviceManager {
   >()
   /** Last discovered device catalog so open() can pick a device without re-listing. */
   private lastDevices: DeviceSummary[] = []
+  /** Whether each platform could be used when last listed, and why not. */
+  private lastPlatforms: DevicePlatformAvailability[] = []
   /** Teammate that opened each device, kept with it so a restored device reports to the same one. */
   private readonly openedBy = new Map<string, string>()
   /** Settles once the devices open before a restart are back (restore()); calls that ask whether a device is open wait for it. */
@@ -335,6 +338,7 @@ export class DeviceManager {
     await this.ready
     const { platforms, devices, detail } = await this.host.listDevices()
     this.lastDevices = devices
+    this.lastPlatforms = platforms
     return {
       platforms,
       devices,
@@ -386,6 +390,14 @@ export class DeviceManager {
       await this.list(input.sessionId)
     }
     const target = this.pickDevice({ deviceId: input.deviceId, platform: input.platform })
+    // A platform the computer cannot stream (a missing SDK tool, an old emulator) says why at once,
+    // rather than after a boot that cannot come online.
+    const platform = this.lastPlatforms.find((p) => p.platform === target.platform)
+    if (platform && !platform.available && !target.booted) {
+      throw new Error(
+        platform.reason ?? `${target.platform} devices cannot be opened on this computer.`,
+      )
+    }
     const starting: DeviceInfo = {
       deviceId: target.id,
       platform: target.platform,
