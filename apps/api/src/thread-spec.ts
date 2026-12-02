@@ -211,18 +211,54 @@ export async function harnessAllowed(thread: LoadedThread, harness: TeammateHarn
   if (harness === 'antigravity') await antigravityAllowed(thread)
 }
 
-/** The thread's runner makes its agent anew on a change of the thread's model; unknown (offline): yes. */
-async function takesThreadRun(thread: LoadedThread) {
+/**
+ * A computer's runner makes its agent anew on a change of the thread's model (THREAD_RUN_PROTOCOL);
+ * unknown (offline): yes, as most have updated by the time it connects.
+ */
+export async function takesThreadRun(workspaceId: string, computerId: string) {
   const protocol = await hubs
-    .get(thread.workspaceId)
-    .runnerProtocol(thread.computer.id)
+    .get(workspaceId)
+    .runnerProtocol(computerId)
     .catch(() => undefined)
   return protocol === undefined || protocol >= THREAD_RUN_PROTOCOL
 }
 
-/** A turn runs, is queued, or waits on a person in it: its model stays as it is until that ends. */
+/** The runner this far is too old for a thread's own model. */
+export const tooOldForThreadRun = () =>
+  new HTTPException(409, {
+    message:
+      "This computer's Brigade is too old to change the model in a thread. It updates by itself after a quiet while; try again then.",
+  })
+
+/** Why a thread's model can't change now: a turn runs, waits or is queued, or it moves. */
+const notBetweenTurns = (thread: { teammate: { name: string } }) =>
+  new HTTPException(409, {
+    message: `${thread.teammate.name}'s model changes between turns: try again once this one ends.`,
+  })
+
+/**
+ * Keep a thread's pick, only while nothing runs, waits, is queued for its computer or moves in it,
+ * checked in the same statement as the write: a prompt or a move that came in since the checks
+ * above is not given another model than the one it was made with.
+ */
+export async function saveThreadRun(thread: LoadedThread, run: HarnessRun | null) {
+  const saved = await prisma.$executeRaw`
+    UPDATE "Session" SET harness = ${run?.harness ?? null}, model = ${run?.model ?? null}
+    WHERE id = ${thread.id} AND "workspaceId" = ${thread.workspaceId}
+      AND status NOT IN ('running', 'starting', 'waiting', 'paused') AND move IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM "RunnerCommand" c
+        WHERE c."sessionId" = ${thread.id} AND c.status = 'pending' AND c.type = 'thread.prompt'
+      )`
+  if (!saved) throw notBetweenTurns(thread)
+}
+
+/**
+ * A turn runs, is queued, waits on a person, or is paused to go on later (an account out of
+ * usage) in it: its model stays as it is until that ends.
+ */
 const threadBusy = (status: string) =>
-  status === 'running' || status === 'starting' || status === 'waiting'
+  status === 'running' || status === 'starting' || status === 'waiting' || status === 'paused'
 
 /**
  * A harness and model picked for a thread (ThreadRun): open to its person, with an account of its
@@ -231,16 +267,9 @@ const threadBusy = (status: string) =>
  * run on another model, or in another harness's session, than the one it started in.
  */
 export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: HarnessRun | null) {
-  if (threadBusy(thread.status))
-    throw new HTTPException(409, {
-      message: `${thread.teammate.name}'s model changes between turns: try again once this one ends.`,
-    })
+  if (threadBusy(thread.status) || thread.move) throw notBetweenTurns(thread)
   if (!run) return
-  if (!(await takesThreadRun(thread)))
-    throw new HTTPException(409, {
-      message:
-        "This computer's Brigade is too old to change the model in a thread. It updates by itself after a quiet while; try again then.",
-    })
+  if (!(await takesThreadRun(thread.workspaceId, thread.computer.id))) throw tooOldForThreadRun()
   await harnessAllowed(thread, run.harness)
   const login = loginOf(run.harness, run.model)
   const [account] = await usableAccounts(db, {
@@ -310,7 +339,9 @@ export async function specFor(
   const asked = options.teammate ?? currentTeammate(thread)
   // Not on a runner that would keep a warm session on the teammate's own model (THREAD_RUN_PROTOCOL).
   const picked =
-    asked.id === thread.teammateId && thread.harness && (await takesThreadRun(thread))
+    asked.id === thread.teammateId &&
+    thread.harness &&
+    (await takesThreadRun(thread.workspaceId, thread.computer.id))
       ? threadRun(asked, thread)
       : asked
   const teammate = { ...asked, harness: picked.harness, model: picked.model }

@@ -419,7 +419,10 @@ export function ThreadConversation({
   // The model just picked, until the thread comes back with it; a message sent meanwhile waits
   // for it to be saved, so that it runs on it.
   const [modelPicked, setModelPicked] = useState<{ value: HarnessRun | null }>()
-  const modelSaving = useRef<Promise<unknown>>(undefined)
+  // Resolves to whether it was saved.
+  const modelSaving = useRef<Promise<boolean>>(undefined)
+  // A message waits on it: another press of send doesn't send it twice.
+  const awaitingPick = useRef(false)
   useEffect(() => {
     setEffortPicked(undefined)
     setEffortTurn(undefined)
@@ -1024,15 +1027,21 @@ export function ThreadConversation({
       : {}),
     // It changes between turns only (the API refuses it during one): a queued message or an
     // answer to a waiting call keeps the model its turn started on.
-    ...(busy || current === 'waiting'
+    ...(busy || current === 'waiting' || current === 'paused'
       ? { locked: `${t.teammate.name}’s model changes once this turn ends` }
       : {}),
     onPick: (run) => {
       setModelPicked({ value: run })
       setError(undefined)
       const saving = api(`/threads/${id}`, { method: 'PATCH', body: { run } })
-        .then(() => thread.reload())
-        .catch((e: Error) => setError(e.message))
+        .then(() => {
+          void thread.reload()
+          return true
+        })
+        .catch((e: Error) => {
+          setError(e.message)
+          return false
+        })
         .finally(() => setModelPicked(undefined))
       modelSaving.current = saving
     },
@@ -1239,8 +1248,15 @@ export function ThreadConversation({
   async function send(e?: React.FormEvent) {
     e?.preventDefault()
     if (!ready || deciding) return
-    // A model just picked: the message goes once it is saved, to run on it.
-    await modelSaving.current
+    // A model just picked: the message goes once it is saved, to run on it, and stays in the box
+    // with why when it was refused.
+    if (modelSaving.current) {
+      if (awaitingPick.current) return
+      awaitingPick.current = true
+      const saved = await modelSaving.current.finally(() => (awaitingPick.current = false))
+      modelSaving.current = undefined
+      if (!saved) return
+    }
     const written = text.trim()
     const replying = replyTo
     const moving = moveTo

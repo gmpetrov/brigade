@@ -101,8 +101,11 @@ import {
   noteAsker,
   requireMayPrompt,
   specFor,
+  saveThreadRun,
+  takesThreadRun,
   teammateIn,
   threadRunAllowed,
+  tooOldForThreadRun,
   type LoadedThread,
 } from '../thread-spec.js'
 import { movePublic, requestMove } from '../move.js'
@@ -1345,6 +1348,10 @@ export const threads = new Hono<AppEnv>()
     if (!computer || (computer.kind === 'member_machine' && computer.memberId !== scope.memberId)) {
       throw new HTTPException(404, { message: 'Computer not found' })
     }
+    // Only on a runner that runs a thread's own model (THREAD_RUN_PROTOCOL): an older one would
+    // show it picked and run the teammate's own.
+    if (input.run && !(await takesThreadRun(scope.workspaceId, computer.id)))
+      throw tooOldForThreadRun()
     // The setup thread is made once: started again, the one made already is the answer.
     const setupId = input.setup ? setupThreadId(scope.workspaceId, teammate.id) : undefined
     if (input.setup && teammate.kind !== 'chief')
@@ -2400,13 +2407,9 @@ export const threads = new Hono<AppEnv>()
     if (input.effort !== undefined || input.run !== undefined) mayPrompt(thread, scope)
     if (input.run !== undefined) await threadRunAllowed(db, thread, input.run)
     const { run, ...rest } = input
-    await db.session.updateMany({
-      where: { id: thread.id },
-      data: {
-        ...rest,
-        ...(run !== undefined ? { harness: run?.harness ?? null, model: run?.model ?? null } : {}),
-      },
-    })
+    if (run !== undefined) await saveThreadRun(thread, run)
+    if (Object.keys(rest).length)
+      await db.session.updateMany({ where: { id: thread.id }, data: rest })
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },

@@ -18,6 +18,7 @@ import {
   type ThreadAttachmentRef,
   loginOf,
   threadRun,
+  THREAD_RUN_PROTOCOL,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { attachToThread } from './attachments.js'
@@ -86,11 +87,14 @@ async function checkTarget(db: ScopedDb, thread: LoadedThread, computerId: strin
     throw new HTTPException(404, { message: 'Computer not found' })
   // Each login its teammates run on (Pi's: its model's vendor's); the starter's, on the harness
   // and model picked for the thread (threadRun).
+  // A runner there that may be too old for the thread's own model (THREAD_RUN_PROTOCOL) runs the
+  // teammate's own: an account for both, so the message waits for neither.
+  const old = thread.harness ? await runnerTooOldOrUnknown(thread.workspaceId, computerId) : false
   const needs = new Set(
-    (thread.teammates.length ? thread.teammates.map((t) => t.teammate) : [thread.teammate]).map(
+    (thread.teammates.length ? thread.teammates.map((t) => t.teammate) : [thread.teammate]).flatMap(
       (t) => {
         const run = t.id === thread.teammateId ? threadRun(t, thread) : t
-        return loginOf(run.harness, run.model)
+        return [loginOf(run.harness, run.model), ...(old ? [loginOf(t.harness, t.model)] : [])]
       },
     ),
   )
@@ -425,4 +429,13 @@ export function movePublic(value: unknown) {
         ...(move.waitingFor ? { waitingFor: move.waitingFor } : {}),
       }
     : null
+}
+
+/** The runner there is older than THREAD_RUN_PROTOCOL, or not connected to say. */
+async function runnerTooOldOrUnknown(workspaceId: string, computerId: string) {
+  const protocol = await hubs
+    .get(workspaceId)
+    .runnerProtocol(computerId)
+    .catch(() => undefined)
+  return protocol === undefined || protocol < THREAD_RUN_PROTOCOL
 }
