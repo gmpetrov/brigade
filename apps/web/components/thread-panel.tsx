@@ -728,7 +728,7 @@ const STACKED = 3
 
 /**
  * Where and who: the project's icon, the avatars of the thread's teammates (who leads it
- * first), then the thread's title with who leads it under it (or the teammate's name). It grows to show a › on hover; a click opens and closes the details
+ * first), then the thread's title (or the teammate's name). It grows to show a › on hover; a click opens and closes the details
  * beside it: the thread's, its computer's, the teammate's.
  */
 function DetailsPill({
@@ -760,17 +760,13 @@ function DetailsPill({
   const shown = open && !covered && !documents.current
   const Label = heading ? 'h1' : 'span'
   const pill = useSlideAcross<HTMLButtonElement>()
-  // Under a thread's title: who leads it, and how many others (all of them on hover).
-  const lead = threadId ? teammates[0] : undefined
-  const names = lead ? teammates.map((p) => p.name).join(', ') : ''
-  const badge = lead && `${lead.name}${teammates.length > 1 ? ` +${teammates.length - 1}` : ''}`
   return (
     <Hint label={shown ? 'Hide details' : `Details: ${details}`}>
       <button
         ref={pill}
         type="button"
         data-look="thread-pill"
-        className="group pointer-events-auto flex h-11 max-w-full min-w-0 items-center gap-2.5 rounded-full bg-card/90 pr-4 pl-2.5 text-sm font-medium shadow-sm backdrop-blur transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent"
+        className="group pointer-events-auto flex h-11 max-w-full min-w-0 items-center gap-2.5 rounded-full bg-card/90 pr-4 pl-2.5 text-[0.9375rem] font-semibold shadow-sm backdrop-blur transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent"
         aria-pressed={shown}
         onClick={() => {
           if (shown) return setDetails(false)
@@ -820,21 +816,10 @@ function DetailsPill({
             ))}
           </span>
         )}
-        {/* The title, and under it who leads it in small grey text: both fit the pill's height. */}
-        <span className="flex min-w-0 flex-col items-start">
-          {/* Capped, so a long title keeps it a pill: the whole of it on hover. */}
-          <Label className={cn('max-w-72 min-w-0 truncate', badge && 'leading-4')} title={label}>
-            {threadId ? <StreamedTitle threadId={threadId} text={label} /> : label}
-          </Label>
-          {badge && (
-            <span
-              title={names}
-              className="text-xs leading-4 font-normal whitespace-nowrap text-muted-foreground"
-            >
-              {badge}
-            </span>
-          )}
-        </span>
+        {/* Capped, so a long title keeps it a pill: the whole of it on hover. */}
+        <Label className="max-w-72 min-w-0 truncate" title={label}>
+          {threadId ? <StreamedTitle threadId={threadId} text={label} /> : label}
+        </Label>
         {machine && (
           <span title={`Runs on ${machine}`} className="-ml-0.5 flex shrink-0">
             <Laptop aria-hidden className="size-4 text-muted-foreground" />
