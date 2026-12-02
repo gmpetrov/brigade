@@ -198,9 +198,20 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   reads the body first answers 400 or 422 to any key, and a wrong key then passes the sign-in and
   fails at the first turn), keeps address, key and models as `endpoint.json`, 0600 in a 0700 folder,
   backed up like the other logins (`apps/runner/src/endpoint.ts`), and sends the models back
-  (`account.login.done`'s `models`). The models list is read up to 2 MiB, and the file keeps its
-  first models only when all of them would pass 60 KB (`fitted`), so that it, and its key, stays
-  within a backup's 64 KiB a file.
+  (`account.login.done`'s `models`). An endpoint that never worked (never ready, no models), added
+  at a wrong address, has Change address in its row: the dashboard removes it and adds it again at
+  the new address, a fresh account with a fresh sign-in, so nothing is moved under a running sign-in
+  and nothing pinned it yet (a working endpoint is pointed elsewhere by removing and adding it by
+  hand). That removal (`DELETE /accounts/:id?unused=1`) claims the account under its row's lock
+  (`Account.removingAt`), refusing one that is ready or has models (409), before its computer is
+  told: a sign-in's outcome (`finishLogin`) waits for that lock and writes only to a row not being
+  removed, so one that landed first keeps the account and one that ends after writes nothing,
+  however long the removal takes; no sign-in starts on a claimed account. The claim is never lifted:
+  a removal its computer could not take leaves the account blocked until Remove goes through. The
+  runner's removal stops the account's sign-in and waits for a key rename under way before deleting
+  the folder. The models list is read up to 2 MiB, and the file keeps its first models only when all
+  of them would pass 60 KB (`fitted`), so that it, and its key, stays within a backup's 64 KiB a
+  file.
   - **How the runner calls it** (`apps/runner/src/endpoint-net.ts`). Every call to an endpoint goes
     through `endpointRequest`, which follows no redirect (an endpoint cannot send the runner on to
     another address). On a cloud computer, whose runner reaches what its teammates may not (the
