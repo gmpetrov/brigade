@@ -139,6 +139,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useStackedRow } from '@/hooks/use-stacked-row'
 import {
   designEditText,
   removeDesignEdit,
@@ -373,6 +374,8 @@ export function ThreadConversation({
   const [stopping, setStopping] = useState<string>()
   // Text added from elsewhere (a document's Ask) lands here with the cursor after it.
   const [text, setText] = useReplyDraft(id, () => focusComposer())
+  // Once the message wraps, it takes the box's whole width, its controls on a line below.
+  const row = useStackedRow(text)
   // Dictation: its words go in the box; with send pressed while recording, they go at once.
   const dictationStatus = useDictationStatus()
   const sendDictated = useRef(false)
@@ -2075,8 +2078,14 @@ export function ThreadConversation({
                     onRemove={files.remove}
                   />
                   {dictation.active && <DictationBar dictation={dictation} />}
-                  <div className={cn('flex items-end gap-1', dictation.active && 'hidden')}>
-                    <div className="mb-1">
+                  <div
+                    className={cn(
+                      'flex items-end gap-1',
+                      row.stacked && 'flex-wrap',
+                      dictation.active && 'hidden',
+                    )}
+                  >
+                    <div className={cn('mb-1', row.stacked && 'mr-auto')}>
                       {/* The + on phones too: teaching needs a desktop, so not there. */}
                       <ComposerMenu
                         onFiles={files.add}
@@ -2104,7 +2113,10 @@ export function ThreadConversation({
                           : {})}
                       />
                     </div>
-                    <div className="min-w-0 flex-1">
+                    <div
+                      ref={row.ref}
+                      className={cn('min-w-0 flex-1', row.stacked && 'order-first basis-full')}
+                    >
                       <Composer
                         bare
                         threadId={id}

@@ -30,6 +30,7 @@ import {
   withDictated,
 } from '@/components/dictation'
 import { EffortButton, type EffortPick } from '@/components/effort'
+import { useStackedRow } from '@/hooks/use-stacked-row'
 import {
   ModelButton,
   modelChanged,
@@ -481,6 +482,8 @@ export function NewThread({
     setRun: setRunValue,
     files,
   } = draft ?? own
+  // In the one-line box, once the message wraps, it takes the whole width, its controls below.
+  const row = useStackedRow(text)
   // Another page's project: what was picked for the last one no longer holds. Not as the box
   // mounts: a draft that outlives it (the threads panel's) keeps its pick.
   const pageProject = useRef(initialProject)
@@ -1062,9 +1065,16 @@ export function NewThread({
           >
             {uploads}
             {/* Dictating, its bar takes the line (it is in `composer`), its own controls in it. */}
-            <div className="flex items-end gap-1">
-              <div className={cn('mb-1', dictation.active && 'hidden')}>{add}</div>
-              <div className="min-w-0 flex-1">{composer}</div>
+            <div className={cn('flex items-end gap-1', row.stacked && 'flex-wrap')}>
+              <div className={cn('mb-1', row.stacked && 'mr-auto', dictation.active && 'hidden')}>
+                {add}
+              </div>
+              <div
+                ref={row.ref}
+                className={cn('min-w-0 flex-1', row.stacked && 'order-first basis-full')}
+              >
+                {composer}
+              </div>
               <div className={cn('mb-1 flex items-center gap-1', dictation.active && 'hidden')}>
                 <ModelButton model={model} />
                 <EffortButton effort={effort} />
