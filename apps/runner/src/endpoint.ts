@@ -93,8 +93,9 @@ export async function listModels(
  * Check the key itself, at no cost: an endpoint's `/models` may answer without one (OpenUncensored's
  * does), so its list says nothing of the key. An empty chat completion is refused before it is read
  * when its key is wrong (401 or 403), and for its missing model otherwise (400): nothing runs, nothing
- * is billed. Throws only when the endpoint refuses the key; an endpoint that answers otherwise, or
- * not at all, is taken at its list.
+ * is billed. At best: an endpoint that reads the body before the key answers 400 or 422 to any key,
+ * and a wrong one then passes, to fail at the first turn. Throws only when the endpoint refuses the
+ * key; an endpoint that answers otherwise, or not at all, is taken at its list.
  */
 export async function checkKey(
   baseUrl: string,
