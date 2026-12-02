@@ -571,6 +571,7 @@ export const SessionScalarFieldEnum = {
   effort: 'effort',
   harness: 'harness',
   model: 'model',
+  runSeq: 'runSeq',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   taskId: 'taskId',

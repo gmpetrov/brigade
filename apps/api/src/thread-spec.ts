@@ -213,16 +213,21 @@ export async function harnessAllowed(thread: LoadedThread, harness: TeammateHarn
 }
 
 /**
- * The harness and model the teammate's turn under way in the thread started on (its latest
- * turn.started, with no turn.completed after it), as the teammate's own when it is that, or a model
- * its harness still lists. None before its first turn, once that turn completed, or from a runner
- * before PI_PROTOCOL, whose turn.started names neither.
+ * The harness and model the teammate's turn under way in the thread started on: its latest
+ * turn.started since the pick was saved (Session.runSeq: a turn started before had ended then, the
+ * pick being saved only between turns, whether it completed or failed), with no turn.completed
+ * after it; as the teammate's own when it is that, or a model its harness still lists. None before
+ * such a turn, or from a runner before PI_PROTOCOL, whose turn.started names neither.
  */
-async function runningOn(threadId: string, teammate: HarnessRun & { id: string }) {
+async function runningOn(
+  thread: { id: string; runSeq: number | null },
+  teammate: HarnessRun & { id: string },
+) {
   const row = await prisma.sessionEvent.findFirst({
     where: {
-      sessionId: threadId,
+      sessionId: thread.id,
       type: 'turn.started',
+      seq: { gt: thread.runSeq ?? -1 },
       data: { path: ['teammateId'], equals: teammate.id },
     },
     orderBy: { seq: 'desc' },
@@ -233,7 +238,7 @@ async function runningOn(threadId: string, teammate: HarnessRun & { id: string }
   if (
     row &&
     (await prisma.sessionEvent.count({
-      where: { sessionId: threadId, type: 'turn.completed', seq: { gt: row.seq } },
+      where: { sessionId: thread.id, type: 'turn.completed', seq: { gt: row.seq } },
     }))
   )
     return undefined
@@ -279,7 +284,8 @@ const notBetweenTurns = (thread: { teammate: { name: string } }) =>
  */
 export async function saveThreadRun(thread: LoadedThread, run: HarnessRun | null) {
   const saved = await prisma.$executeRaw`
-    UPDATE "Session" SET harness = ${run?.harness ?? null}, model = ${run?.model ?? null}
+    UPDATE "Session"
+    SET harness = ${run?.harness ?? null}, model = ${run?.model ?? null}, "runSeq" = "lastSeq"
     WHERE id = ${thread.id} AND "workspaceId" = ${thread.workspaceId}
       AND status NOT IN ('running', 'starting', 'waiting', 'paused') AND move IS NULL
       AND NOT EXISTS (
@@ -387,7 +393,7 @@ export async function specFor(
     asked.id !== thread.teammateId
       ? asked
       : threadBusy(thread.status)
-        ? ((await runningOn(thread.id, asked)) ?? pick)
+        ? ((await runningOn(thread, asked)) ?? pick)
         : pick
   const teammate = { ...asked, harness: picked.harness, model: picked.model }
   // What the spec names as the thread's own pick: none when it is the teammate's own.

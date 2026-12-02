@@ -788,6 +788,9 @@ model Session {
   /// Null: the teammate's own.
   harness              String?
   model                String?
+  /// The thread's lastSeq when its pick was saved (saveThreadRun): a turn started before it had
+  /// ended then, as a pick is saved only between turns. Null: never picked.
+  runSeq               Int?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
   events               SessionEvent[]

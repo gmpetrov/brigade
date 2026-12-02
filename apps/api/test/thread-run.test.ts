@@ -71,7 +71,11 @@ describe("a thread's own model", { skip: !database && 'no database answers' }, (
     await prisma.user.deleteMany({ where: { id: userId } })
   })
 
-  async function thread(status: string, pick: { harness: string; model: string } | null) {
+  async function thread(
+    status: string,
+    pick: { harness: string; model: string } | null,
+    more: Record<string, unknown> = {},
+  ) {
     const session = await db.session.create({
       data: {
         teammateId,
@@ -81,6 +85,7 @@ describe("a thread's own model", { skip: !database && 'no database answers' }, (
         title: 'Pick',
         status,
         ...(pick ?? {}),
+        ...more,
       } as never,
     })
     await db.threadTeammate.create({ data: { sessionId: session.id, teammateId } as never })
@@ -156,6 +161,49 @@ describe("a thread's own model", { skip: !database && 'no database answers' }, (
     const spec = await specFor(db, await loadThread(db, id))
     assert.equal(spec.teammate.harness, 'claude_code')
     assert.equal(spec.teammate.model, 'claude-haiku-5-5')
+  })
+
+  test('a message waiting for its turn after a failed one takes the pick, saved after that turn', async () => {
+    const { specFor, loadThread } = await import('../src/thread-spec.js')
+    // The Codex turn failed (an error, no turn.completed); the pick was saved after it (runSeq 2).
+    const id = await thread('running', haiku, { runSeq: 2, lastSeq: 2 })
+    const at = new Date()
+    await db.sessionEvent.createMany({
+      data: [
+        {
+          sessionId: id,
+          seq: 1,
+          type: 'turn.started',
+          data: {
+            type: 'turn.started',
+            at: at.toISOString(),
+            teammateId,
+            accountId: claude,
+            harness: 'codex',
+            model: 'gpt-6.2-sol',
+          },
+          at,
+        },
+        {
+          sessionId: id,
+          seq: 2,
+          type: 'error',
+          data: { type: 'error', at: at.toISOString(), teammateId, message: 'boom' },
+          at,
+        },
+      ],
+    } as never)
+    const spec = await specFor(db, await loadThread(db, id))
+    assert.equal(spec.teammate.harness, 'claude_code')
+    assert.equal(spec.teammate.model, 'claude-haiku-5-5')
+  })
+
+  test('saving a pick notes where the thread was', async () => {
+    const { saveThreadRun, loadThread } = await import('../src/thread-spec.js')
+    const id = await thread('idle', null, { lastSeq: 7 })
+    await saveThreadRun(await loadThread(db, id), haiku as never)
+    const saved = await db.session.findFirstOrThrow({ where: { id } })
+    assert.equal(saved.runSeq, 7)
   })
 
   test('the pick is kept only between turns', async () => {
