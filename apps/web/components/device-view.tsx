@@ -74,6 +74,8 @@ const TOUCH_FILLER = '_'.repeat(64)
 /** An input channel closed while the video plays is opened again, this many times, waiting longer each time. */
 const INPUT_RETRIES = 3
 const INPUT_RETRY_MS = 2_000
+/** A device the computer forgot is opened again at most this often by its view. */
+const REOPEN_EVERY_MS = 30_000
 
 export function DeviceView({
   threadId,
@@ -120,6 +122,8 @@ export function DeviceView({
   const inputRef = useRef<DeviceInputChannel | undefined>(undefined)
   const rtcRef = useRef<ReturnType<typeof createDeviceWebRtcClient> | undefined>(undefined)
   const activePointerRef = useRef<number | null>(null)
+  /** When this view last opened its device again for a computer that no longer had it open. */
+  const reopenedAtRef = useRef(0)
   const isTouchScreen = useTouchScreen()
 
   // Prefer live event state; fall back to local open result until the event arrives.
@@ -291,6 +295,23 @@ export function DeviceView({
       onStatus: (status, detail) => {
         setStreamStatus(status)
         setStreamDetail(detail)
+        // The computer forgot the device (a runner that restarted before it kept them, or lost
+        // its state) while it still runs: open it again rather than retry a stream it refuses.
+        // Opening reports it starting, then running, which connects a new stream.
+        if (
+          detail &&
+          /not open in this thread/i.test(detail) &&
+          mayControl &&
+          Date.now() - reopenedAtRef.current > REOPEN_EVERY_MS
+        ) {
+          reopenedAtRef.current = Date.now()
+          void api(`/threads/${threadId}/device/open`, {
+            method: 'POST',
+            body: { deviceId: activeId, platform: activePlatform, boot: false },
+          }).catch((error: unknown) =>
+            setActionError(error instanceof Error ? error.message : String(error)),
+          )
+        }
       },
       onVideoSize: (width, height) => setVideoSize({ width, height }),
     })
@@ -401,6 +422,7 @@ export function DeviceView({
   // Active device view (starting or running).
   if (activeDevice) {
     const isRunning = activeDevice.status === 'running'
+    const hasFrame = videoSize.width > 0 && videoSize.height > 0
     const isAndroid = activeDevice.platform === 'android'
     const statusDot =
       !isRunning || streamStatus === 'connecting' || streamStatus === 'reconnecting'
@@ -595,7 +617,7 @@ export function DeviceView({
               // below holds the place, and the video fades in over it once live.
               streamStatus === 'live'
                 ? 'opacity-100'
-                : isRunning && streamStatus === 'reconnecting'
+                : isRunning && streamStatus === 'reconnecting' && hasFrame
                   ? 'opacity-40'
                   : 'pointer-events-none absolute inset-3 opacity-0',
             )}
@@ -665,18 +687,27 @@ export function DeviceView({
             }}
           />
 
-          {(!isRunning || streamStatus === 'connecting' || streamStatus === 'closed') && (
+          {/* The phone holds the place until a frame shows, reconnecting or failed included:
+              the bare video before its first frame is a small black box. */}
+          {(!isRunning ||
+            streamStatus === 'connecting' ||
+            streamStatus === 'closed' ||
+            (!hasFrame && (streamStatus === 'reconnecting' || streamStatus === 'error'))) && (
             <DevicePlaceholder
               name={activeDevice.name}
               platform={activeDevice.platform}
               status={
                 !isRunning
                   ? `Starting ${activeDevice.name}…`
-                  : (streamDetail ?? `Connecting to ${activeDevice.name}…`)
+                  : streamStatus === 'error'
+                    ? ''
+                    : streamStatus === 'reconnecting'
+                      ? 'Reconnecting…'
+                      : (streamDetail ?? `Connecting to ${activeDevice.name}…`)
               }
             />
           )}
-          {isRunning && streamStatus === 'reconnecting' && (
+          {isRunning && streamStatus === 'reconnecting' && hasFrame && (
             <p
               role="status"
               className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background/80 px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-sm"
