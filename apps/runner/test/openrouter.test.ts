@@ -305,3 +305,72 @@ test('a sign-in cancelled while its key is being renamed into place says the key
     loginFileOps.rename = real
   }
 })
+
+test('an account removed while its key is being renamed into place keeps no key', async () => {
+  await mkdir(dirOf('or-12'), { recursive: true })
+  const real = loginFileOps.rename
+  let entered!: () => void
+  let release!: () => void
+  const inRename = new Promise<void>((r) => (entered = r))
+  const held = new Promise<void>((r) => (release = r))
+  loginFileOps.rename = async (from, to) => {
+    entered()
+    await held
+    await real(from, to)
+  }
+  try {
+    const { fetcher } = openRouter({ label: 'Fixture' })
+    const accounts = new Accounts(
+      { prompt: () => undefined, done: () => undefined },
+      async () => {
+        throw new Error('An OpenRouter sign-in runs no CLI')
+      },
+      fetcher,
+    )
+    await accounts.start('rm1', account('or-12'))
+    accounts.submit('rm1', KEY)
+    await inRename
+    // The removal waits for the rename under way, then takes the folder and the key with it.
+    let removed = false
+    const removal = accounts.remove(account('or-12')).then(() => (removed = true))
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(removed, false)
+    release()
+    await removal
+    await assert.rejects(stat(dirOf('or-12')), { code: 'ENOENT' })
+  } finally {
+    loginFileOps.rename = real
+  }
+})
+
+test('an account removed while its key is being checked keeps no key', async () => {
+  let checked!: () => void
+  let answer!: () => void
+  const inCheck = new Promise<void>((r) => (checked = r))
+  const answered = new Promise<void>((r) => (answer = r))
+  const outcomes: Done[] = []
+  const { fetcher: real } = openRouter({ label: 'Fixture' })
+  const accounts = new Accounts(
+    { prompt: () => undefined, done: (_id, d) => outcomes.push(d) },
+    async () => {
+      throw new Error('An OpenRouter sign-in runs no CLI')
+    },
+    (async (input: string | URL | Request, init?: RequestInit) => {
+      checked()
+      await answered
+      return real(input, init)
+    }) as typeof fetch,
+  )
+  await accounts.start('rm2', account('or-13'))
+  accounts.submit('rm2', KEY)
+  await inCheck
+  await accounts.remove(account('or-13'))
+  // OpenRouter answers once the folder is gone: the sign-in was stopped, and writes nothing.
+  answer()
+  await new Promise((r) => setTimeout(r, 20))
+  await assert.rejects(stat(dirOf('or-13')), { code: 'ENOENT' })
+  assert.deepEqual(
+    outcomes.map((o) => o.ok),
+    [false],
+  )
+})

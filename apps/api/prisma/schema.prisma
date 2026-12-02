@@ -1472,6 +1472,9 @@ model Account {
   status         AccountStatus       @default(unverified)
   /// Out of usage until this time; another account of the member is used meanwhile.
   exhaustedUntil DateTime?
+  /// Its removal began (Change address): from then on a sign-in's outcome is not written to it,
+  /// nor does a new one start, and only its removal goes on (routes/accounts.ts).
+  removingAt     DateTime?
   isDefault      Boolean             @default(false)
   lastUsage      Json?
   lastUsageAt    DateTime?

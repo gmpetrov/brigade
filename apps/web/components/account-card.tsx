@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { EndpointUrl } from '@brigade/contracts'
 import { Cloud, EllipsisVertical, Laptop } from 'lucide-react'
 import { HarnessLogo } from '@/components/harness-logo'
 import { Button } from '@/components/ui/button'
@@ -104,6 +105,32 @@ export function AccountRow({
   admin?: boolean
 }) {
   const exhausted = a.exhaustedUntil && new Date(a.exhaustedUntil) > new Date()
+  // Change address: an endpoint that never worked (never ready, no models listed), typed at a
+  // wrong address. It is removed and added again at the new one, a fresh account with a fresh
+  // sign-in: nothing is moved under a running sign-in, and nothing pinned it yet. A working
+  // endpoint is pointed elsewhere by removing and adding it by hand.
+  const [address, setAddress] = useState<string | null>(null)
+  const editAddress =
+    a.mine &&
+    a.provider === 'endpoint' &&
+    a.source === 'brigade' &&
+    a.status !== 'ready' &&
+    !a.endpoint?.models.length
+  const validAddress = address !== null && EndpointUrl.safeParse(address.trim()).success
+  async function moveAddress(baseUrl: string) {
+    // Only while it still never worked: the API reads it again, and keeps one that signed in since.
+    await api(`/accounts/${a.id}?unused=1`, { method: 'DELETE' })
+    // The label stays, unless it was the old address's host (the default): the new one names it.
+    const oldHost = a.endpoint?.baseUrl ? new URL(a.endpoint.baseUrl).host : undefined
+    await api('/accounts', {
+      body: {
+        computerId: a.computer.id,
+        provider: 'endpoint',
+        baseUrl,
+        ...(a.label && a.label !== oldHost ? { label: a.label } : {}),
+      },
+    })
+  }
   const signingIn =
     a.status === 'signing_in' && login && login.state !== 'done' && login.state !== 'failed'
   const canSignInAgain =
@@ -224,10 +251,16 @@ export function AccountRow({
                     : 'Sign in again'}
                 </DropdownMenuItem>
               )}
+              {editAddress && (
+                <DropdownMenuItem onSelect={() => setAddress(a.endpoint?.baseUrl ?? '')}>
+                  Change address
+                </DropdownMenuItem>
+              )}
               {a.mine &&
-                ((!a.isDefault && a.status === 'ready') || exhausted || canSignInAgain) && (
-                  <DropdownMenuSeparator />
-                )}
+                ((!a.isDefault && a.status === 'ready') ||
+                  exhausted ||
+                  canSignInAgain ||
+                  editAddress) && <DropdownMenuSeparator />}
               {removable && (
                 <DropdownMenuItem
                   variant="destructive"
@@ -249,6 +282,43 @@ export function AccountRow({
         )}
       </div>
 
+      {address !== null && editAddress && (
+        <Card className="mx-4 mb-4 gap-3 p-4">
+          <form
+            className="flex flex-col gap-3 text-sm"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!validAddress || !editAddress) return
+              const baseUrl = address.trim()
+              setAddress(null)
+              void onAct(moveAddress(baseUrl))
+            }}
+          >
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`address-${a.id}`}>Address</Label>
+              <Input
+                id={`address-${a.id}`}
+                type="url"
+                required
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="https://api.together.xyz/v1"
+                autoComplete="off"
+              />
+              <p className="text-xs text-muted-foreground">
+                Where its /models and /chat/completions are, usually ending in /v1. This endpoint is
+                added again at this address, and you paste its key again.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setAddress(null)}>
+                Cancel
+              </Button>
+              <Button disabled={!validAddress}>Continue</Button>
+            </div>
+          </form>
+        </Card>
+      )}
       {signingIn && (
         <AccountLoginSteps account={a} login={login} onAct={onAct} className="mx-4 mb-4" />
       )}

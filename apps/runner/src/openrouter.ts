@@ -137,6 +137,13 @@ export async function commitLoginFile(
   return commit
 }
 
+/** Once the folder's commits under way have ended, landed or not (an account's removal waits). */
+export const commitsEnded = (dir: string) =>
+  (committing.get(dir) ?? Promise.resolve()).then(
+    () => undefined,
+    () => undefined,
+  )
+
 /** Keep the key in the account's folder (commitLoginFile): false when `current` said no. */
 export const saveKey = (
   dir: string,
