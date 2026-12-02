@@ -640,7 +640,14 @@ function createAgent(
         // Chief writes people's rules with them.
         ...(chief ? chiefTools(callSchedule, { pass: false }) : {}),
       }
+  // Read together, at once: the account's Codex model (codex-plan.ts) can change while a thread
+  // attaches, and the agent, its key and the model it is known to run must agree.
+  const run = withModel(spec.teammate, spec.account, spec.effort)
+  const made = agentKey(spec)
   return {
+    /** The key and model the agent was made with (Live.made, Live.model). */
+    made,
+    model: run.model,
     agent: new HarnessAgent({
       harness,
       tools,
@@ -648,7 +655,7 @@ function createAgent(
       toolApproval: Object.fromEntries(
         Object.keys(tools).map((name) => [name, 'not-applicable' as const]),
       ),
-      ...withModel(spec.teammate, spec.account, spec.effort),
+      ...run,
       ...(onPi
         ? {
             instructions: [pi?.instructions, spec.teammate.instructions]
@@ -2807,7 +2814,7 @@ export class HarnessThread {
       readFile: (file) => this.readFile(file, 1024 * 1024, 'A secret file'),
     })
     const computer = this.computerUse()
-    const { agent, tools, specs, apps } = createAgent(
+    const { agent, tools, specs, apps, made, model } = createAgent(
       this.spec,
       (call) => this.callWithFiles(call),
       credentials,
@@ -2965,8 +2972,8 @@ export class HarnessThread {
           ? { codexHome: env.CODEX_HOME }
           : {}),
         harness: this.spec.teammate.harness,
-        made: agentKey(this.spec),
-        model: withModel(this.spec.teammate, this.spec.account, this.spec.effort).model,
+        made,
+        ...(model ? { model } : {}),
       },
       specs,
       resume,
