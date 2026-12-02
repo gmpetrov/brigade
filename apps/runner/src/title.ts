@@ -2,8 +2,12 @@
 // message, and reading its answer. The API keeps the title unless a person renamed it.
 import { type HarnessId, mentionsToText } from '@brigade/contracts'
 
-/** A small, fast model per harness: a title is a few words. Not a member's setting. */
-export const TITLE_MODEL: Record<HarnessId, string> = {
+/**
+ * A small, fast model per login: a title is a few words. Not a member's setting. None on an
+ * OpenRouter key, which runs it on the teammate's own model: one the person picked and knows the
+ * key may use (a key or its account can be limited to some models and providers).
+ */
+export const TITLE_MODEL: Partial<Record<HarnessId, string>> = {
   claude_code: 'claude-haiku-5-5',
   codex: 'gpt-6-luna',
   // As `agy acp` takes it: the model with its thinking level (antigravityModelId).

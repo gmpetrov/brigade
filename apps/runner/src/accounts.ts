@@ -23,6 +23,7 @@ import {
   machineAgyLogin,
   signInDir,
 } from './harness/antigravity.js'
+import { KeyLogin } from './openrouter.js'
 import { shareAccount } from './teammates.js'
 import { harnessEnv } from './harness/env.js'
 import { vendorCli, type Vendor } from './vendor-cli.js'
@@ -52,7 +53,8 @@ function configEnv(account: AccountRef): Record<string, string> {
   const dir = accountDir(account)
   if (!dir) return {}
   // Antigravity's folder is given per turn, with its login copied there (harness/antigravity.ts).
-  if (account.provider === 'antigravity') return {}
+  // An OpenRouter key is read by Pi in the runner itself (harness/pi.ts), never by a CLI.
+  if (account.provider === 'antigravity' || account.provider === 'openrouter') return {}
   return account.provider === 'codex' ? { CODEX_HOME: dir } : { CLAUDE_CONFIG_DIR: dir }
 }
 
@@ -62,7 +64,7 @@ function configEnv(account: AccountRef): Record<string, string> {
  */
 export function accountToken(account: AccountRef): Record<string, string> {
   const dir = accountDir(account)
-  if (!dir || account.provider === 'codex' || account.provider === 'antigravity') return {}
+  if (!dir || account.provider !== 'claude_code') return {}
   try {
     const token = readFileSync(join(dir, TOKEN_FILE), 'utf8').trim()
     return token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {}
@@ -368,7 +370,7 @@ const claudeIdentity = (status: ClaudeStatus): Identity => ({
  * Nothing for a long-lived token (a workspace computer's), which cannot tell.
  */
 export async function identity(account: AccountRef): Promise<Identity> {
-  if (account.provider === 'codex' || account.provider === 'antigravity') return {}
+  if (account.provider !== 'claude_code') return {}
   const out = await run('claude', ['auth', 'status', '--json'], configEnv(account))
   if (out === undefined) return {}
   try {
@@ -470,7 +472,7 @@ async function run(
 }
 
 export class Accounts {
-  private logins = new Map<string, Login>()
+  private logins = new Map<string, Login | KeyLogin>()
   /**
    * Sign-ins waiting for their CLI to install (Windows' first one): cancelled meanwhile, or given
    * way to a newer one for the same account, they never start.
@@ -484,6 +486,8 @@ export class Accounts {
     },
     /** The vendor CLI for a sign-in, installed if need be (vendor-cli.ts); tests give their own. */
     private readonly cliFor: typeof vendorCli = vendorCli,
+    /** OpenRouter's API, for the key check (openrouter.ts); tests give their own. */
+    private readonly fetcher: typeof fetch = fetch,
   ) {}
 
   async start(loginId: string, account: AccountRef) {
@@ -497,6 +501,23 @@ export class Accounts {
         if (waiting.account.id === account.id) waiting.cancelled = true
     }
     replace()
+    // An OpenRouter account: no CLI, the key is pasted and checked (openrouter.ts).
+    if (account.provider === 'openrouter') {
+      await mkdir(dir, { recursive: true, mode: 0o700 })
+      const login = new KeyLogin(
+        account,
+        dir,
+        (prompt) => this.send.prompt(loginId, prompt),
+        (done) => {
+          this.logins.delete(loginId)
+          this.send.done(loginId, done)
+        },
+        LOGIN_TIMEOUT_MS,
+        this.fetcher,
+      )
+      this.logins.set(loginId, login)
+      return
+    }
     const waiting = { account, cancelled: false }
     this.installing.set(loginId, waiting)
     let cli: [string, string[]] | undefined
@@ -564,6 +585,10 @@ export class Accounts {
       await fenceRemoved(account.id)
       return cleanRemoved({ accountsDir: ACCOUNTS_DIR, copies: CLOUD })
     }
+    // An OpenRouter key has nothing to sign out of: it goes with its folder (the person may also
+    // delete it on OpenRouter).
+    if (account.provider === 'openrouter')
+      return void (await rm(dir, { recursive: true, force: true }))
     await run(
       account.provider === 'codex' ? 'codex' : 'claude',
       account.provider === 'codex' ? ['logout'] : ['auth', 'logout'],

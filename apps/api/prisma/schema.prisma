@@ -514,14 +514,16 @@ model Runner {
   @@index([workspaceId])
 }
 
-/// What runs a teammate (Teammate.harness), and a login's CLI (Account.provider: claude_code, codex
-/// or antigravity). pi: Pi, on the login of its model's vendor (loginOf), behind the pi_harness
-/// feature. antigravity: Google's Antigravity CLI on a Google account, behind antigravity_harness.
+/// What runs a teammate (Teammate.harness), and a login's CLI (Account.provider: claude_code, codex,
+/// antigravity or openrouter). pi: Pi, on the login of its model's vendor (loginOf), behind the
+/// pi_harness feature. antigravity: Google's Antigravity CLI on a Google account, behind
+/// antigravity_harness. openrouter: an OpenRouter API key, only an account's (Pi runs on it).
 enum Harness {
   claude_code
   codex
   pi
   antigravity
+  openrouter
 }
 
 /// chief: the teammate every workspace has one of. It sets up the team and routes work.

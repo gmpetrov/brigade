@@ -111,12 +111,64 @@ const ANTIGRAVITY_MODELS = [
   },
 ] as const satisfies readonly HarnessModel[]
 
+/** What starts the id of a model Pi runs on an OpenRouter account: `openrouter/<OpenRouter's id>`. */
+export const OPENROUTER_PREFIX = 'openrouter/'
+
+// Models Pi runs on an OpenRouter account (an API key the person pays OpenRouter for), as
+// `openrouter/` and OpenRouter's own id: chosen for tool use over long agent sessions, each in Pi's
+// own OpenRouter catalog (@earendil-works/pi-ai's openrouter.models), which Pi only runs a model
+// from. Their efforts are the thinking levels that catalog gives each.
+const OPENROUTER_MODELS = [
+  {
+    id: 'openrouter/anthropic/claude-opus-5.5',
+    label: 'Claude Opus 5.5 (OpenRouter)',
+    description: 'Anthropic’s Opus 5.5, billed to your OpenRouter credits.',
+    efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+  },
+  {
+    id: 'openrouter/moonshotai/kimi-k3.1-pro',
+    label: 'Kimi K3.1 Pro',
+    description: 'Moonshot’s strongest Kimi, for long agentic coding work.',
+    efforts: ['low', 'high', 'max'],
+  },
+  {
+    id: 'openrouter/z-ai/glm-5.3',
+    label: 'GLM 5.3',
+    description: 'Z.ai’s open-weight model: capable and inexpensive.',
+    efforts: ['low', 'high', 'max'],
+  },
+  {
+    id: 'openrouter/qwen/qwen3.8-max-0902',
+    label: 'Qwen3.8 Max',
+    description: 'Alibaba’s largest Qwen.',
+    efforts: ['low', 'medium', 'high', 'xhigh'],
+  },
+  {
+    id: 'openrouter/x-ai/grok-4.7',
+    label: 'Grok 4.7',
+    description: 'xAI’s latest Grok.',
+    efforts: ['low', 'medium', 'high', 'xhigh'],
+  },
+  {
+    id: 'openrouter/google/gemini-4-argon',
+    label: 'Gemini 4 Argon',
+    description: 'Google’s Gemini 4, through Google’s API.',
+    efforts: ['low', 'medium', 'high'],
+  },
+  {
+    id: 'openrouter/deepseek/deepseek-v4.1-flash',
+    label: 'DeepSeek V4.1 Flash',
+    description: 'Very fast and very cheap, for simple tasks.',
+    efforts: ['low', 'high', 'max'],
+  },
+] as const satisfies readonly HarnessModel[]
+
 export const HARNESS_MODELS = {
   claude_code: CLAUDE_MODELS,
   codex: CODEX_MODELS,
   // Pi calls the vendor's API itself, on the login of the model's vendor (loginOf): Claude's
-  // models on a Claude login, GPT's on a ChatGPT one.
-  pi: [...CLAUDE_MODELS, ...CODEX_MODELS],
+  // models on a Claude login, GPT's on a ChatGPT one, OpenRouter's on an OpenRouter key.
+  pi: [...CLAUDE_MODELS, ...CODEX_MODELS, ...OPENROUTER_MODELS],
   antigravity: ANTIGRAVITY_MODELS,
 } as const satisfies Record<TeammateHarness, readonly HarnessModel[]>
 
@@ -178,17 +230,41 @@ export const antigravityModelId = (model: string | null, effort: Effort | null) 
 }
 
 /**
+ * A harness as the database keeps it (its Harness enum, which Account.provider shares): a
+ * TeammateHarness, or a login only an account has (openrouter), which no teammate row holds.
+ */
+export type StoredHarness = TeammateHarness | HarnessId
+
+/**
+ * A stored harness as a teammate runs it: the API takes only a TeammateHarness for a teammate, so
+ * any other value (an account's login) reads as Claude Code, the database's default.
+ */
+export const teammateHarness = (harness: StoredHarness): TeammateHarness =>
+  harness === 'openrouter' ? 'claude_code' : harness
+
+/**
  * The login a teammate's turns run on: Claude Code's and Codex's own, and for Pi the login of its
  * model's vendor. Accounts, usage and limits are the login's; the harness only runs the turns.
  */
-export const loginOf = (harness: TeammateHarness, model: string | null): HarnessId => {
+export const loginOf = (harness: StoredHarness, model: string | null): HarnessId => {
   if (harness !== 'pi') return harness
-  return CODEX_MODELS.some((m) => m.id === runModel(harness, model)) ? 'codex' : 'claude_code'
+  const id = runModel(harness, model)
+  if (id?.startsWith(OPENROUTER_PREFIX)) return 'openrouter'
+  return CODEX_MODELS.some((m) => m.id === id) ? 'codex' : 'claude_code'
 }
 
-/** A login's vendor, as people know it: Claude, Codex (ChatGPT) or Antigravity (Google). */
+/**
+ * A login's vendor, as people know it: Claude, Codex (ChatGPT), Antigravity (Google) or
+ * OpenRouter.
+ */
 export const loginName = (login: HarnessId) =>
-  login === 'codex' ? 'Codex' : login === 'antigravity' ? 'Antigravity' : 'Claude'
+  login === 'codex'
+    ? 'Codex'
+    : login === 'antigravity'
+      ? 'Antigravity'
+      : login === 'openrouter'
+        ? 'OpenRouter'
+        : 'Claude'
 
 /** The harness as its vendor names it. */
 export const harnessName = (harness: TeammateHarness) =>
@@ -217,7 +293,7 @@ export type HarnessRun = { harness: TeammateHarness; model: string | null }
  * conversation so far, as when a teammate is moved to another harness.
  */
 export const threadRun = (
-  teammate: HarnessRun,
+  teammate: { harness: StoredHarness; model: string | null },
   thread: { harness: string | null; model: string | null },
 ): HarnessRun => {
   const harness = (HARNESS_IDS as readonly string[]).includes(thread.harness ?? '')
@@ -225,7 +301,7 @@ export const threadRun = (
     : null
   return harness && thread.model && HARNESS_MODELS[harness].some((m) => m.id === thread.model)
     ? { harness, model: thread.model }
-    : teammate
+    : { harness: teammateHarness(teammate.harness), model: teammate.model }
 }
 
 /** The vendor's name for a model id, or the id itself for one no longer listed. */

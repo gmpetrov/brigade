@@ -55,15 +55,16 @@ export const CLIPBOARD_MAX = 1_000_000
 
 /**
  * A login's provider: the vendor CLI it signs in with (Claude Code, Codex, or Antigravity's `agy`
- * for a Google account, behind the antigravity_harness feature).
+ * for a Google account, behind the antigravity_harness feature), or an OpenRouter API key, which
+ * only Pi runs on (behind the pi_harness feature, from OPENROUTER_PROTOCOL on).
  */
-export const HarnessId = z.enum(['claude_code', 'codex', 'antigravity'])
+export const HarnessId = z.enum(['claude_code', 'codex', 'antigravity', 'openrouter'])
 
 /**
  * What runs a teammate's turns. Claude Code, Codex and Antigravity (Google's `agy acp`, behind the
  * antigravity_harness feature) are each their own login's CLI. Pi (behind the pi_harness feature)
- * runs inside the runner on one of the Claude or Codex logins, the one its model is from (loginOf
- * in models.ts). A new harness goes here, with its login in loginOf.
+ * runs inside the runner on one of the Claude, Codex or OpenRouter logins, the one its model is
+ * from (loginOf in models.ts). A new harness goes here, with its login in loginOf.
  */
 export const TeammateHarness = z.enum(['claude_code', 'codex', 'pi', 'antigravity'])
 export type TeammateHarness = z.infer<typeof TeammateHarness>
@@ -430,6 +431,8 @@ export const ACCOUNT_LOGIN_FILES = [
   'auth.json',
   // Antigravity's Google login (antigravity.ts), kept beside the account's folder by the runner.
   'antigravity-oauth-token',
+  // An OpenRouter account's API key (openrouter.ts), the runner's alone.
+  'openrouter-api-key',
 ] as const
 export const AccountLogin = z.object({
   files: z

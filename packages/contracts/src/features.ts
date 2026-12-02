@@ -88,8 +88,9 @@ export const FEATURES = {
       'Teammates on Pi (docs/harnesses.md), beside Claude Code and Codex: Pi runs inside the runner ' +
       'on the Claude or ChatGPT login already on the computer, for its model. It calls the ' +
       'providers as Claude Code and Codex do, which their terms do not allow a third-party client ' +
-      'to, so a provider may suspend the login it runs on. Opened to Brigade’s own workspace only, ' +
-      'to benchmark Pi against Claude Code and Codex.',
+      'to, so a provider may suspend the login it runs on. With it, OpenRouter accounts too (an API ' +
+      'key the member pays OpenRouter for), which Pi runs OpenRouter’s models on. Opened to ' +
+      'Brigade’s own workspace only, to benchmark Pi against Claude Code and Codex.',
     default: false,
   },
   themes: {

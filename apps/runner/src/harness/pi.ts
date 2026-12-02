@@ -13,6 +13,8 @@
 // - Codex: the access token in its auth.json. One about to expire is refreshed by Codex itself
 //   (refreshCodexLogin, a `codex app-server` asked `account/read` with refreshToken), then read
 //   again.
+// - OpenRouter: the account's API key (openrouter.ts), which never expires nor refreshes, read by
+//   the runner alone: it never reaches the teammate's sandbox.
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -22,21 +24,24 @@ import {
   type Effort,
   type HarnessId,
   type ThreadSkill,
+  OPENROUTER_PREFIX,
   SKILL_ENTRY,
 } from '@brigade/contracts'
 import { accountDir, accountToken } from '../accounts.js'
 import { refreshCodexLogin } from '../codex-usage.js'
+import { readKey } from '../openrouter.js'
 import type { PiPackage } from '../pi-package.js'
 
 type Credential = NonNullable<Awaited<ReturnType<PiCredentialStore['read']>>>
 
 /**
- * Pi's provider for a login: Anthropic's API, or the ChatGPT backend Codex uses. None for a Google
- * account (Antigravity's): Pi never runs on one (loginOf).
+ * Pi's provider for a login: Anthropic's API, the ChatGPT backend Codex uses, or OpenRouter's API.
+ * None for a Google account (Antigravity's): Pi never runs on one (loginOf).
  */
 export const PI_PROVIDER: Partial<Record<HarnessId, string>> = {
   claude_code: 'anthropic',
   codex: 'openai-codex',
+  openrouter: 'openrouter',
 }
 
 /** How long a token must still hold for a request to go out on it, as Pi itself asks (5 min). */
@@ -105,6 +110,16 @@ async function readLogin(
 ): Promise<Credential | undefined> {
   if (providerId !== PI_PROVIDER[account.provider]) return undefined
   const now = options.now?.() ?? Date.now()
+  if (account.provider === 'openrouter') {
+    // Only ever signed in through Brigade: its key is in the account's folder.
+    const dir = accountDir(account)
+    const key = dir ? await readKey(dir) : undefined
+    if (!key)
+      throw new PiLoginError(
+        'Pi found no OpenRouter key to run on: sign in to this OpenRouter account again under Accounts.',
+      )
+    return { type: 'api_key', key }
+  }
   const dir = loginDir(account, options.env ?? process.env, options.home ?? homedir())
   if (account.provider === 'claude_code') {
     // A long-lived token (cloud computers): Pi sends it as Claude Code does, with its headers.
@@ -191,11 +206,15 @@ export function loginCredentials(
   }
 }
 
-/** Pi's model reference: the provider of the teammate's login, so Pi never picks another one. */
+/**
+ * Pi's model reference: the provider of the teammate's login, so Pi never picks another one. An
+ * OpenRouter model's id is already `openrouter/` and OpenRouter's own (OPENROUTER_PREFIX).
+ */
 export const piModel = (account: AccountRef, model: string) => {
   const provider = PI_PROVIDER[account.provider]
   if (!provider) throw new PiLoginError('Pi does not run on a Google account')
-  return `${provider}/${model}`
+  const id = model.startsWith(OPENROUTER_PREFIX) ? model.slice(OPENROUTER_PREFIX.length) : model
+  return `${provider}/${id}`
 }
 
 /** Brigade's skills as Pi lists them: written in the thread's `.agents/skills` (skills.ts). */

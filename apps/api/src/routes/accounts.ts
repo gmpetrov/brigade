@@ -1,5 +1,6 @@
 import {
   ANTIGRAVITY_PROTOCOL,
+  OPENROUTER_PROTOCOL,
   AddAccount,
   SubmitLoginCode,
   UpdateAccount,
@@ -33,7 +34,9 @@ export const accountRef = (a: AccountRow): AccountRef => ({
 
 /** An account row's login: claude_code for any other value, as before Antigravity. */
 const loginOfRow = (provider: string): HarnessId =>
-  provider === 'codex' || provider === 'antigravity' ? provider : 'claude_code'
+  provider === 'codex' || provider === 'antigravity' || provider === 'openrouter'
+    ? provider
+    : 'claude_code'
 
 const providerName = (provider: string) => loginName(loginOfRow(provider))
 
@@ -180,6 +183,19 @@ export const accounts = new Hono<AppEnv>()
         throw new HTTPException(409, {
           message:
             "This computer's Brigade is too old to sign in to Antigravity. It updates by itself after a quiet while; try again then.",
+        })
+    }
+    // OpenRouter keys, which only Pi runs on: behind its feature, on a runner that keeps them.
+    if (input.provider === 'openrouter') {
+      requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'pi_harness')
+      const protocol = await hubs
+        .get(scope.workspaceId)
+        .runnerProtocol(computer.id)
+        .catch(() => undefined)
+      if (protocol !== undefined && protocol < OPENROUTER_PROTOCOL)
+        throw new HTTPException(409, {
+          message:
+            "This computer's Brigade is too old to add an OpenRouter account. It updates by itself after a quiet while; try again then.",
         })
     }
     // Onboarding's retry, under a lock on the member, computer and provider: a sign-in of theirs

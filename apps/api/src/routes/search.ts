@@ -548,7 +548,9 @@ export const search = new Hono<AppEnv>()
               ? 'Codex'
               : a.provider === 'antigravity'
                 ? 'Antigravity'
-                : 'Claude',
+                : a.provider === 'openrouter'
+                  ? 'OpenRouter'
+                  : 'Claude',
             a.email,
           ]
             .filter(Boolean)

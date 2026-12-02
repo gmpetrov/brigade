@@ -146,8 +146,16 @@ export * from './usage.js'
  * 58: a thread's own harness and model (THREAD_RUN_PROTOCOL): ThreadSpec.model, in the agent's key.
  * 59: device simulators (DEVICE_PROTOCOL, docs/devices.md): ThreadSpec.devices; device.changed
  *     events; device.* runner/hub messages for WebRTC signaling, input bridging and device_* tools.
+ * 60: OpenRouter accounts (OPENROUTER_PROTOCOL): an account's provider may be `openrouter`, an API
+ *     key pasted at its sign-in, which Pi runs its OpenRouter models on.
  */
-export const PROTOCOL_VERSION = 59
+export const PROTOCOL_VERSION = 60
+/**
+ * Runners from this version on sign in OpenRouter accounts (an API key) and run Pi's OpenRouter
+ * models on them. The API signs in none and starts no turn on one on an older runner, whose
+ * messages would not parse: it says the computer's Brigade must update first.
+ */
+export const OPENROUTER_PROTOCOL = 60
 /**
  * Runners from this version on make a session's agent anew when the thread's own model changes
  * (ThreadSpec.model in agentKey). An older one would keep a warm session on the old model while

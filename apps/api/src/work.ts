@@ -7,7 +7,7 @@ import {
   type HarnessId,
   loginName,
   loginOf,
-  type TeammateHarness,
+  type StoredHarness,
   mentionedIds,
   type ReplyTo,
   RETRY_PROTOCOL,
@@ -523,7 +523,7 @@ export async function startThread(
   db: ScopedDb,
   scope: Scope,
   input: {
-    teammate: { id: string; name: string; harness: TeammateHarness; model: string | null }
+    teammate: { id: string; name: string; harness: StoredHarness; model: string | null }
     computer: { id: string }
     memberId: string
     accountId?: string | null

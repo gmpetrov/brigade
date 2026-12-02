@@ -25,7 +25,8 @@ import {
   loginOf,
   loginName,
   harnessName,
-  type TeammateHarness,
+  type StoredHarness,
+  teammateHarness,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { parse as parseYaml } from 'yaml'
@@ -64,7 +65,7 @@ export const REVIEW_CLAIM_MS = 5 * 60_000
 type Teammate = {
   id: string
   name: string
-  harness: TeammateHarness
+  harness: StoredHarness
   model: string | null
   kind: string
 }
@@ -358,7 +359,7 @@ async function pickReviewer(
       })
     if (!(await runs(asked)))
       throw new HTTPException(409, {
-        message: `${asked.name} runs on ${harnessName(asked.harness)}, and the person has no ${loginName(loginOf(asked.harness, asked.model))} account on this computer.`,
+        message: `${asked.name} runs on ${harnessName(teammateHarness(asked.harness))}, and the person has no ${loginName(loginOf(asked.harness, asked.model))} account on this computer.`,
       })
     return asked
   }
