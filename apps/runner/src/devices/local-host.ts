@@ -220,13 +220,22 @@ async function isCommandOnPath(command: string, env: NodeJS.ProcessEnv): Promise
   }
 }
 
+export const ANDROID_CMDLINE_TOOLS_MISSING = (root: string) =>
+  `Android SDK Command-line Tools are missing from ${root}. Install them in Android Studio: Settings → Languages & Frameworks → Android SDK → SDK Tools → Android SDK Command-line Tools (latest).`
+
+export const ANDROID_EMULATOR_TOO_OLD = (root: string) =>
+  `The Android Emulator in ${root} is too old to stream (it takes no camera image file). Update it in Android Studio: Settings → Languages & Frameworks → Android SDK → SDK Tools → Android Emulator.`
+
 export function detectAndroidSdk(
   env: NodeJS.ProcessEnv = process.env,
   os: NodeJS.Platform = process.platform,
-): { root: string | null; adb: boolean; emulator: boolean } {
+): { root: string | null; adb: boolean; emulator: boolean; avdmanager: boolean } {
   const windows = os === 'win32'
   const adbName = windows ? 'adb.exe' : 'adb'
   const emuName = windows ? 'emulator.exe' : 'emulator'
+  // Where expo-device-hub looks for it (AVDMANAGER_SUBPATH): it lists AVDs with it, and without it
+  // every listing fails, so an emulator it boots never shows as online.
+  const avdName = join('cmdline-tools', 'latest', 'bin', windows ? 'avdmanager.bat' : 'avdmanager')
   const home = env.HOME ?? env.USERPROFILE ?? homedir()
   const explicit = [env.ANDROID_HOME?.trim(), env.ANDROID_SDK_ROOT?.trim()].filter(
     (v): v is string => !!v,
@@ -240,16 +249,19 @@ export function detectAndroidSdk(
   for (const root of candidates) {
     const adb = existsSync(join(root, 'platform-tools', adbName))
     const emulator = existsSync(join(root, 'emulator', emuName))
-    if (adb || emulator) return { root, adb, emulator }
+    if (adb || emulator) {
+      return { root, adb, emulator, avdmanager: existsSync(join(root, avdName)) }
+    }
   }
   if (explicit[0]) {
     return {
       root: explicit[0],
       adb: existsSync(join(explicit[0], 'platform-tools', adbName)),
       emulator: existsSync(join(explicit[0], 'emulator', emuName)),
+      avdmanager: existsSync(join(explicit[0], avdName)),
     }
   }
-  return { root: null, adb: false, emulator: false }
+  return { root: null, adb: false, emulator: false, avdmanager: false }
 }
 
 function buildHostEnv(
@@ -578,6 +590,36 @@ export class LocalDeviceHost {
     }
   }
 
+  /** Whether the emulator takes `-camera-* imagefile:`, which the hub passes it; per emulator revision. */
+  private cameraImageByRevision = new Map<string, boolean>()
+
+  private async emulatorTakesCameraImage(
+    sdkRoot: string,
+    env: NodeJS.ProcessEnv,
+  ): Promise<boolean> {
+    let revision = ''
+    try {
+      revision = await readFile(join(sdkRoot, 'emulator', 'source.properties'), 'utf8')
+    } catch {
+      // No revision to key it by: asked each time.
+    }
+    const known = revision ? this.cameraImageByRevision.get(revision) : undefined
+    if (known !== undefined) return known
+    let takes: boolean
+    try {
+      const { stdout, stderr } = await run('emulator', ['-help-camera-back'], {
+        env,
+        timeout: 10_000,
+      })
+      takes = /imagefile:/.test(`${stdout}\n${stderr}`)
+    } catch {
+      // Could not ask: let the boot say what is wrong rather than hide the platform.
+      return true
+    }
+    if (revision) this.cameraImageByRevision.set(revision, takes)
+    return takes
+  }
+
   async platformAvailability(): Promise<DevicePlatformAvailability[]> {
     const hostEnv = this.hostEnv()
     const ios: DevicePlatformAvailability =
@@ -604,7 +646,19 @@ export class LocalDeviceHost {
             available: false,
             reason: `Android SDK Platform-Tools are missing from ${sdk.root}.`,
           }
-        : { platform: 'android', available: true }
+        : !sdk.avdmanager
+          ? {
+              platform: 'android',
+              available: false,
+              reason: ANDROID_CMDLINE_TOOLS_MISSING(sdk.root),
+            }
+          : sdk.emulator && !(await this.emulatorTakesCameraImage(sdk.root, hostEnv))
+            ? {
+                platform: 'android',
+                available: false,
+                reason: ANDROID_EMULATOR_TOO_OLD(sdk.root),
+              }
+            : { platform: 'android', available: true }
 
     return [ios, android]
   }
@@ -915,7 +969,8 @@ export class LocalDeviceHost {
     }
     // Append stopped Android AVDs if the SDK emulator binary is present and the hub skipped them.
     const sdk = detectAndroidSdk(this.env, this.os)
-    if (sdk.root && sdk.emulator) {
+    const androidReady = platforms.some((p) => p.platform === 'android' && p.available)
+    if (androidReady && sdk.root && sdk.emulator) {
       const avds = await run('emulator', ['-list-avds'], {
         env: this.hostEnv(),
         timeout: 10_000,
