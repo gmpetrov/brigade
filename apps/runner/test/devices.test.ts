@@ -1137,3 +1137,298 @@ test('PeerRegistry and LocalDeviceHost keep passive heartbeating viewers alive >
     await rm(raceRoot, { recursive: true, force: true })
   }
 })
+
+test('DeviceManager keeps open devices across a runner restart and drops those shut down meanwhile', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-restore-'))
+  let booted = new Set(['UDID-1', 'UDID-2'])
+  const device = (id: string) => ({
+    id,
+    name: `iPhone ${id}`,
+    platform: 'ios' as const,
+    version: 'iOS 18.2',
+    booted: booted.has(id),
+    physical: false,
+  })
+  const stubHost = {
+    listDevices: async () => ({
+      platforms: [{ platform: 'ios' as const, available: true }],
+      devices: [device('UDID-1'), device('UDID-2')],
+    }),
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    webrtcOffer: async () => 'v=0\r\nanswer',
+    webrtcClose: async () => {},
+    releaseAgentSession: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+  const caffeinate = () =>
+    new CaffeinateLock(join(root, 'caffeinate.json'), 'linux') as CaffeinateLock
+  const make = (events: Array<{ sessionId: string; info: DeviceInfo; teammateId?: string }>) =>
+    new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: caffeinate(),
+      emitChanged: (sessionId, info, teammateId) => events.push({ sessionId, info, teammateId }),
+      onScreen: () => {},
+      onInputClosed: () => {},
+    })
+
+  try {
+    const first = make([])
+    await first.start()
+    await first.open({ sessionId: 's1', deviceId: 'UDID-1', teammateId: 't1' })
+    await first.open({ sessionId: 's2', deviceId: 'UDID-2', teammateId: 't2' })
+    await first.open({ sessionId: 's3', deviceId: 'UDID-1' })
+    await first.close({ sessionId: 's3' })
+    // An update stops the runner: helpers go, the simulators keep running.
+    await first.stopAll()
+    assert.equal(first.isOpen('s1', 'UDID-1'), false)
+
+    // UDID-2 is shut down while no runner runs.
+    booted = new Set(['UDID-1'])
+    const events: Array<{ sessionId: string; info: DeviceInfo; teammateId?: string }> = []
+    const second = make(events)
+    const starting = second.start()
+    // A stream asking before the restore is done waits for it rather than being refused.
+    const answer = second.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: '33333333-3333-4333-8333-333333333333',
+      sdp: 'v=0\r\noffer',
+    })
+    await starting
+    assert.equal(await answer, 'v=0\r\nanswer')
+    assert.equal(second.isOpen('s1', 'UDID-1'), true)
+    assert.equal(second.isOpen('s2', 'UDID-2'), false)
+    assert.equal(second.isOpen('s3', 'UDID-1'), false)
+    assert.deepEqual(
+      events.map((e) => [e.sessionId, e.info.deviceId, e.info.status, e.teammateId]),
+      [['s2', 'UDID-2', 'stopped', 't2']],
+    )
+    assert.equal((await second.list('s1')).open[0]?.deviceId, 'UDID-1')
+
+    // Opening it again (for a launcher) keeps it open once; closing it is remembered too.
+    await second.open({ sessionId: 's1', deviceId: 'UDID-1', teammateId: 't1' })
+    assert.equal(second.openForThread('s1').length, 1)
+    await second.close({ sessionId: 's1' })
+    await second.stopAll()
+    const third = make([])
+    await third.start()
+    assert.equal(third.has('s1'), false)
+
+    // A damaged file restores nothing and does not throw.
+    await writeFile(join(root, 'open.json'), '{not json')
+    const fourth = make([])
+    await fourth.start()
+    assert.equal(fourth.has('s1'), false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('LocalDeviceHost starts a hub for a call without TURN with the last viewer TURN still valid', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-turn-'))
+  const host = new LocalDeviceHost(root)
+  const spawned: Array<unknown> = []
+  const fakeHub = () => ({
+    child: { exitCode: null },
+    origin: 'http://127.0.0.1:1',
+    token: 'tok',
+    hasTurn: true,
+  })
+  const internals = host as unknown as {
+    spawnHub: (turn?: unknown) => Promise<unknown>
+    hub?: unknown
+  }
+  internals.spawnHub = async (turn) => {
+    spawned.push(turn)
+    return fakeHub()
+  }
+  const turn = {
+    turnUrls: ['turn:turn.cloudflare.com:3478'],
+    turnUsername: 'u',
+    turnCredential: 'c',
+    expiresAt: Date.now() + 3_600_000,
+  }
+  try {
+    // A viewer's offer brings TURN; the hub dies (a restart); the input channel starts it again.
+    await host.ensureHub(turn)
+    internals.hub = undefined
+    await host.ensureHub()
+    assert.deepEqual(spawned, [turn, turn])
+    // Expired ones are not used.
+    internals.hub = undefined
+    ;(host as unknown as { lastTurn: unknown }).lastTurn = {
+      ...turn,
+      expiresAt: Date.now() + 1_000,
+    }
+    await host.ensureHub()
+    assert.equal(spawned.at(-1), undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('DeviceManager restores neither another emulator on a reused serial nor a deleted thread', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-restore2-'))
+  let listed = [
+    {
+      id: 'emulator-5554',
+      name: 'Pixel_9_Pro',
+      platform: 'android' as const,
+      version: 'Android',
+      booted: true,
+      physical: false,
+    },
+    {
+      id: 'UDID-1',
+      name: 'iPhone 17',
+      platform: 'ios' as const,
+      version: 'iOS 27.0',
+      booted: true,
+      physical: false,
+    },
+  ]
+  const stubHost = {
+    listDevices: async () => ({ platforms: [], devices: listed }),
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    releaseAgentSession: async () => {},
+    webrtcClose: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+  const deleted = new Set<string>()
+  const make = (events: Array<{ sessionId: string; info: DeviceInfo }>) =>
+    new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: new CaffeinateLock(join(root, 'caffeinate.json'), 'linux'),
+      emitChanged: (sessionId, info) => events.push({ sessionId, info }),
+      onScreen: () => {},
+      onInputClosed: () => {},
+      threadGone: async (sessionId) => deleted.has(sessionId),
+    })
+  try {
+    const first = make([])
+    await first.start()
+    await first.open({ sessionId: 'android', deviceId: 'emulator-5554' })
+    await first.open({ sessionId: 'kept', deviceId: 'UDID-1' })
+    await first.open({ sessionId: 'deleted', deviceId: 'UDID-1' })
+    await first.stopAll()
+
+    // Another emulator took emulator-5554; the thread "deleted" went while no runner ran.
+    listed = [{ ...listed[0]!, name: 'Pixel_8' }, listed[1]!]
+    deleted.add('deleted')
+    const events: Array<{ sessionId: string; info: DeviceInfo }> = []
+    const second = make(events)
+    await second.start()
+    assert.equal(second.isOpen('android', 'emulator-5554'), false)
+    assert.ok(
+      events.some(
+        (e) =>
+          e.sessionId === 'android' && e.info.status === 'stopped' && e.info.name === 'Pixel_9_Pro',
+      ),
+    )
+    assert.equal(second.isOpen('kept', 'UDID-1'), true)
+    // The deletion check runs in the background, after the restore.
+    for (let i = 0; i < 50 && second.isOpen('deleted', 'UDID-1'); i++) {
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    assert.equal(second.isOpen('deleted', 'UDID-1'), false)
+    await second.stopAll()
+    const third = make([])
+    await third.start()
+    assert.equal(third.has('deleted'), false)
+    assert.equal(third.isOpen('kept', 'UDID-1'), true)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('DeviceManager closes restored devices nobody claims, retries the deletion check, and skips serial-named emulators', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-claim-'))
+  const listed = [
+    {
+      id: 'emulator-5554',
+      name: 'emulator-5554',
+      platform: 'android' as const,
+      version: 'Android',
+      booted: true,
+      physical: false,
+    },
+    {
+      id: 'UDID-1',
+      name: 'iPhone 17',
+      platform: 'ios' as const,
+      version: 'iOS 27.0',
+      booted: true,
+      physical: false,
+    },
+  ]
+  const stubHost = {
+    listDevices: async () => ({ platforms: [], devices: listed }),
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    webrtcOffer: async () => 'v=0\r\nanswer',
+    releaseAgentSession: async () => {},
+    webrtcClose: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+  let probes = 0
+  const make = (claimMs: number) =>
+    new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: new CaffeinateLock(join(root, 'caffeinate.json'), 'linux'),
+      emitChanged: () => {},
+      onScreen: () => {},
+      onInputClosed: () => {},
+      restoreClaimMs: claimMs,
+      threadGone: async () => {
+        probes += 1
+        throw new Error('offline')
+      },
+    })
+  const until = async (check: () => boolean) => {
+    for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
+  }
+  try {
+    const first = make(60_000)
+    await first.start()
+    await first.open({ sessionId: 'android', deviceId: 'emulator-5554' })
+    await first.open({ sessionId: 'watched', deviceId: 'UDID-1' })
+    await first.open({ sessionId: 'moved', deviceId: 'UDID-1' })
+    await first.stopAll()
+
+    const second = make(150)
+    await second.start()
+    // Its identity cannot be confirmed: not restored.
+    assert.equal(second.isOpen('android', 'emulator-5554'), false)
+    assert.equal(second.isOpen('moved', 'UDID-1'), true)
+    // A viewer comes back to "watched"; "moved" is never claimed and closes.
+    await second.webrtcOffer({
+      sessionId: 'watched',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: '66666666-6666-4666-8666-666666666666',
+      sdp: 'v=0\r\noffer',
+    })
+    await until(() => !second.isOpen('moved', 'UDID-1'))
+    assert.equal(second.isOpen('moved', 'UDID-1'), false)
+    assert.equal(second.isOpen('watched', 'UDID-1'), true)
+    // The deletion check failed (offline) and was asked once per restored thread at least.
+    assert.ok(probes >= 2)
+    await second.stopAll()
+    const third = make(60_000)
+    await third.start()
+    assert.equal(third.has('moved'), false)
+    assert.equal(third.isOpen('watched', 'UDID-1'), true)
+    await third.stopAll()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

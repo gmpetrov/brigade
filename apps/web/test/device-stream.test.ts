@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import {
   createDeviceWebRtcClient,
   hasNonLocalIceServers,
+  hasRelayIceCandidate,
   hasRemoteIceCandidate,
+  hasTurnIceServers,
   isH264MimeType,
   isPeerConnectionConnected,
   normalizeTouchPoint,
@@ -60,6 +62,16 @@ test('WebRTC codec and ICE candidate helpers classify H.264 and srflx/relay cand
   assert.equal(hasRemoteIceCandidate(hostOnly), false)
   assert.equal(hasRemoteIceCandidate(withSrflx), true)
   assert.equal(hasRemoteIceCandidate(withRelay), true)
+  // With TURN, the offer goes once a relay candidate is in: a server-reflexive one is not enough.
+  assert.equal(hasRelayIceCandidate(withSrflx), false)
+  assert.equal(hasRelayIceCandidate(withRelay), true)
+  assert.equal(hasTurnIceServers([{ urls: ['stun:stun.cloudflare.com:3478'] }]), false)
+  assert.equal(
+    hasTurnIceServers([
+      { urls: ['stun:stun.cloudflare.com:3478', 'turn:turn.cloudflare.com:3478'] },
+    ]),
+    true,
+  )
 
   assert.equal(hasNonLocalIceServers([]), false)
   assert.equal(hasNonLocalIceServers([{ urls: ['stun:stun.cloudflare.com:3478'] }]), true)

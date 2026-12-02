@@ -60,7 +60,14 @@ the install across restarts.
   `LocalDeviceHost`. Because `expo-device-hub` takes TURN flags at process start and each peer
   authenticates to TURN independently, `LocalDeviceHost` keeps the hub running across multiple
   viewers and restarts it only when idle and either upgrading from STUN-only or approaching
-  credential expiry (simulators themselves remain booted).
+  credential expiry (simulators themselves remain booted). It remembers the last viewer's TURN
+  credentials in memory and starts a hub with them when a call without TURN starts it (the
+  agent's `device_open`, an input channel), so the next offer does not restart it. The dashboard
+  opens its input channel only once its first offer is answered, so that offer starts the hub
+  with TURN rather than restarting one started without it (which cut the input channel with
+  "Server stopping"). The browser sends its offer as soon as it holds a relay candidate (with
+  TURN) or a server-reflexive one (STUN only), rather than waiting for ICE gathering to
+  complete, which often took the full 2–4 s wait.
 
 ### Per-session `agent-device` launcher (`apps/runner/src/devices/agent-shim.ts`)
 
@@ -84,6 +91,19 @@ bound device. Launchers are removed when the device closes and pruned on runner 
   `xcodebuild` processes are never swept by command line). On graceful shutdown or runner
   auto-update (`updater.handOver`), `DeviceManager.stopAll()` stops helpers and `caffeinate`
   while leaving simulators booted.
+- The devices open in each thread are kept in `<state>/devices/open.json`, written on each open
+  and close. On startup, `DeviceManager.start()` reaps orphans, then restores them: a device still
+  booted is open again in its thread (its sleep lock taken again, the dashboard's stream
+  reconnects), one shut down meanwhile is reported `stopped`. Calls that ask whether a device is
+  open wait for this, so a stream reconnecting right after an update is not refused. The agent's
+  launcher is not rebound: the teammate calls `device_open` again, which attaches to the booted
+  device. A device is restored only when the same id, platform and name are booted (an emulator
+  named by its serial is not: the next one on that serial could not be told apart). A restored
+  device of a thread the API deleted meanwhile (410 from `/runner/folders/<thread>/-`, asked again
+  while offline) closes; one no viewer's offer nor `device_open` takes up within 15 minutes
+  closes too, so a thread moved or deleted unseen keeps no device or sleep lock for good.
+- The Device view stays connected while its thread is hidden (`components/kept-previews.tsx`
+  keeps the panel mounted, as for web previews), so coming back to the thread finds it live.
 
 ## Agent tools (`apps/runner/src/harness/tools.ts`)
 

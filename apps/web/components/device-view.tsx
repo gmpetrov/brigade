@@ -71,6 +71,10 @@ const SPECIAL_KEYS = new Set([
 
 const TOUCH_FILLER = '_'.repeat(64)
 
+/** An input channel closed while the video plays is opened again, this many times, waiting longer each time. */
+const INPUT_RETRIES = 3
+const INPUT_RETRY_MS = 2_000
+
 export function DeviceView({
   threadId,
   device,
@@ -95,6 +99,8 @@ export function DeviceView({
   const [closing, setClosing] = useState(false)
   const [takingShot, setTakingShot] = useState(false)
   const [actionError, setActionError] = useState<string>()
+  // Why the input channel of the current stream closed; one replaced by a new stream says nothing.
+  const [inputError, setInputError] = useState<string>()
   const [localDevice, setLocalDevice] = useState<DeviceInfo>()
   const [iceServers, setIceServers] = useState<DeviceIceServer[]>()
   const [streamStatus, setStreamStatus] = useState<DeviceStreamStatus>('connecting')
@@ -212,28 +218,64 @@ export function DeviceView({
     }
   }
 
-  // Establish WebRTC video + WorkspaceHub input channel whenever a device is running and visible.
+  // Establish WebRTC video + WorkspaceHub input channel whenever a device is running. Kept while its
+  // thread is hidden (components/kept-previews.tsx keeps the panel mounted), so coming back finds it
+  // live rather than connecting again.
   const activeId = activeDevice?.status === 'running' ? activeDevice.deviceId : undefined
   const activePlatform: DevicePlatform | undefined =
     activeDevice?.status === 'running' ? activeDevice.platform : undefined
 
   useEffect(() => {
-    if (hidden || !activeId || !activePlatform || !videoRef.current) return
+    if (!activeId || !activePlatform || !videoRef.current) return
     setStreamStatus('connecting')
     setStreamDetail(undefined)
-    const input = createDeviceInputChannel({
-      threadId,
-      deviceId: activeId,
-      platform: activePlatform,
-      onScreen: (next) => setScreen(next),
-      onClosed: (reason) => {
-        if (reason) setActionError(reason)
-      },
-      onPeerExpired: (peerSessionId, reason) => {
-        rtcRef.current?.handlePeerExpired(peerSessionId, reason)
-      },
-    })
-    inputRef.current = input
+    setInputError(undefined)
+    let disposed = false
+    // Opened once an offer is answered: the offer starts the computer's device hub with its TURN
+    // credentials. Opened first, the input channel started a hub without them, which the offer
+    // then restarted (seconds lost, and that channel closed with "Server stopping"). Opened again
+    // on each answer, since a runner restart that the video comes back from drops the computer's
+    // side of it, and again shortly after it closes on its own while the video plays.
+    let input: DeviceInputChannel | undefined
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let retries = 0
+    const openInput = () => {
+      clearTimeout(retry)
+      if (disposed) return
+      // Forgotten first, so its close is not taken for one to recover from.
+      const previous = input
+      input = undefined
+      previous?.close()
+      const channel = createDeviceInputChannel({
+        threadId,
+        deviceId: activeId,
+        platform: activePlatform,
+        onScreen: (next) => {
+          if (channel !== input) return
+          retries = 0
+          setInputError(undefined)
+          setScreen(next)
+        },
+        onClosed: (reason) => {
+          if (disposed || channel !== input) return
+          if (reason) setInputError(reason)
+          input = undefined
+          inputRef.current = undefined
+          // Closed by the computer, its socket may still be open: closed here too, so no socket
+          // nor keepalive is left behind by a retry.
+          channel.close()
+          if (retries < INPUT_RETRIES) {
+            retries += 1
+            retry = setTimeout(openInput, INPUT_RETRY_MS * retries)
+          }
+        },
+        onPeerExpired: (peerSessionId, reason) => {
+          rtcRef.current?.handlePeerExpired(peerSessionId, reason)
+        },
+      })
+      input = channel
+      inputRef.current = channel
+    }
 
     const rtc = createDeviceWebRtcClient({
       threadId,
@@ -241,7 +283,11 @@ export function DeviceView({
       platform: activePlatform,
       video: videoRef.current,
       ...(iceServers ? { initialIceServers: iceServers } : {}),
-      sendHeartbeat: (peerSessionId) => input.sendHeartbeat(peerSessionId),
+      sendHeartbeat: (peerSessionId) => input?.sendHeartbeat(peerSessionId) ?? false,
+      onAnswered: () => {
+        retries = 0
+        openInput()
+      },
       onStatus: (status, detail) => {
         setStreamStatus(status)
         setStreamDetail(detail)
@@ -251,14 +297,16 @@ export function DeviceView({
     rtcRef.current = rtc
 
     return () => {
+      disposed = true
+      clearTimeout(retry)
       rtc.close()
       rtcRef.current = undefined
-      input.close()
+      input?.close()
       inputRef.current = undefined
     }
     // iceServers is intentionally read when connection starts, not used to tear down an active stream.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threadId, activeId, activePlatform, hidden])
+  }, [threadId, activeId, activePlatform])
 
   const sendPointer = (phase: 'begin' | 'move' | 'end', clientX: number, clientY: number) => {
     const video = videoRef.current
@@ -488,14 +536,17 @@ export function DeviceView({
           )}
         </div>
 
-        {actionError && (
+        {(actionError ?? inputError) && (
           <div className="flex items-center gap-2 border-b bg-destructive/10 px-3 py-1.5 text-xs text-destructive-text">
             <CircleAlert aria-hidden className="size-3.5 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{actionError}</span>
+            <span className="min-w-0 flex-1 truncate">{actionError ?? inputError}</span>
             <button
               type="button"
               className="shrink-0 underline"
-              onClick={() => setActionError(undefined)}
+              onClick={() => {
+                setActionError(undefined)
+                setInputError(undefined)
+              }}
             >
               Dismiss
             </button>

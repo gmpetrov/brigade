@@ -614,12 +614,16 @@ export class LocalDeviceHost {
     return this.toolchain
   }
 
+  /** The latest TURN credentials a viewer brought, in memory only: a hub started without any uses them. */
+  private lastTurn?: DeviceTurnConfig
+
   /**
    * Ensures expo-device-hub is running in WebRTC mode. Never restarts while another live viewer is
    * actively streaming (a second viewer's fresh per-request TURN credentials do not require
    * restarting the hub). Stale/detached peers are pruned before checking the live viewer count.
    */
   async ensureHub(turn?: DeviceTurnConfig): Promise<RunningHub> {
+    if (hasTurnCredentials(turn)) this.lastTurn = turn
     if (this.hub && this.hub.child.exitCode === null) {
       const expired = this.peers.prune()
       for (const peer of expired) {
@@ -636,7 +640,16 @@ export class LocalDeviceHost {
       await this.stopHub()
     }
     if (this.hubStarting) return this.hubStarting
-    this.hubStarting = this.spawnHub(turn).finally(() => {
+    // Started by a call without TURN (the agent's device_open, an input channel), the hub takes the
+    // last credentials still valid, so the next viewer's offer does not restart it for want of them.
+    const usable =
+      turn ??
+      (this.lastTurn &&
+      (this.lastTurn.expiresAt === undefined ||
+        Date.now() + TURN_REFRESH_BUFFER_MS < this.lastTurn.expiresAt)
+        ? this.lastTurn
+        : undefined)
+    this.hubStarting = this.spawnHub(usable).finally(() => {
       this.hubStarting = undefined
     })
     return this.hubStarting

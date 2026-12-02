@@ -404,6 +404,12 @@ async function start() {
         peerSessionId,
         ...(reason ? { reason } : {}),
       }),
+    // 410 when the thread is deleted, whatever teammate is named (routes/runner-folders.ts).
+    threadGone: async (sessionId) => {
+      const response = await folderRequest({ sessionId, teammateId: '-' }, '')
+      await response.body?.cancel()
+      return response.status === 410
+    },
   })
   // Apps teammates run for people to try. On a cloud computer the API has their ports hosted.
   const previews = new Previews({
@@ -1120,9 +1126,9 @@ async function start() {
   // anything looks for quiet threads (their containers, their namespaces); what needs the API
   // waits for the connection (startAgain).
   void previews.adopt()
-  void devices
-    .reapOrphans()
-    .catch((error) => console.warn(`device orphan cleanup failed: ${String(error)}`))
+  // Device helpers left by the runner before this one go, and the devices threads had open
+  // (before an update, a crash) are theirs again.
+  void devices.start()
   connection.start()
 
   // Free disk now and then: checkouts of quiet threads that hold nothing GitHub lacks.
