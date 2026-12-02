@@ -200,8 +200,8 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   endpoint that never worked (never ready, no models), added at a wrong address, has Change address
   in its row: the dashboard removes it and adds it again at the new address, a fresh account with a
   fresh sign-in, so nothing is moved under a running sign-in and nothing pinned it yet (a working
-  endpoint is pointed elsewhere by removing and adding it by hand). That removal (`DELETE
-  /accounts/:id?unused=1`) and a sign-in ending meanwhile are ordered by the row's lock: the
+  endpoint is pointed elsewhere by removing and adding it by hand). That removal
+  (`DELETE /accounts/:id?unused=1`) and a sign-in ending meanwhile are ordered by the row's lock: the
   removal holds it while it checks the row, tells the computer and deletes the row, and the
   sign-in's outcome (`finishLogin`) writes only to a row still there. One that landed first keeps
   the account (409); one that ends after writes nothing. The runner's removal stops the account's
