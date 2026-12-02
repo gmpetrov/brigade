@@ -39,6 +39,7 @@ import { promisify } from 'node:util'
 import type { ShotResult } from '../design-shot.js'
 import { accountDir, accountEnv, accountToken } from '../accounts.js'
 import { codexHomeEnv, machineCodexEnv } from '../codex-home.js'
+import { readAntigravityLimits } from '../antigravity-usage.js'
 import { readCodexLimits } from '../codex-usage.js'
 import {
   browserMcpServer,
@@ -1108,6 +1109,13 @@ export class HarnessThread {
         const account = this.current
         void keyLimits(account, accountDir(account)).then((limits) => {
           if (limits.length) this.emit({ type: 'usage.updated', accountId: account.id, limits })
+        })
+      }
+      // Nor Antigravity's: `agy usage --json`, read once the turn is over without holding it up.
+      if (result && this.current.provider === 'antigravity') {
+        const account = this.current
+        void readAntigravityLimits(account).then((limits) => {
+          if (limits?.length) this.emit({ type: 'usage.updated', accountId: account.id, limits })
         })
       }
     }

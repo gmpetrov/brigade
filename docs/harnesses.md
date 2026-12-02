@@ -124,9 +124,17 @@ user on a cloud computer, and is handed over across a runner update.
   and the person's answer comes as a message; its turns run commands and edit files without
   asking (`allow-all`). The ACP adapter continues a turn frozen on a person only under the bridge it
   ran under, which a parked session no longer has, so a turn never waits on one.
+- **Usage limits.** Antigravity's ACP stream reports no limits; after a turn, the runner runs
+  `agy usage --json` (introduced in CLI 1.5.22; `apps/runner/src/antigravity-usage.ts`), throttled
+  to once every 5 minutes per account and serialized because each launch unpacks ~1 GB. Since
+  `agy usage` ignores `--gemini-dir` and reads `$HOME/.gemini/antigravity-cli/antigravity-oauth-token`
+  (and on macOS, the login Keychain for `$HOME`), a Brigade-signed-in account runs it with a
+  private `.usage-home` inside the account's own folder holding a `0600` copy of its login; a
+  machine account runs in the person's own home. Only the Gemini buckets (`five_hour`, `seven_day`)
+  are reported, since Brigade runs Gemini models on Antigravity. Google's quota errors are also
+  recognised as out of usage.
 - **What it lacks next to Claude Code.** No side replies (a message steers the running turn); no
-  usage limits read (Google's quota errors are recognised as out of
-  usage); no per-response token log (the turn's totals are counted); Windows.
+  per-response token log (the turn's totals are counted); Windows.
 
 ## Pi
 
