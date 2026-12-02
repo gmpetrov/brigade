@@ -264,3 +264,36 @@ test(
     }
   },
 )
+
+test('Change address removes only an endpoint that never worked', { skip }, async () => {
+  const db = scoped({ organizationId: org, workspaceId })
+  const make = async (status: string, models: string[]) =>
+    (
+      await db.account.create({
+        data: {
+          memberId: member('ada'),
+          computerId: adaMac,
+          provider: 'endpoint',
+          source: 'machine',
+          label: 'api.openuncensored.com',
+          status,
+          isDefault: false,
+          endpoint: { baseUrl: 'https://api.openuncensored.com', models },
+        },
+      } as never)
+    ).id
+  // Signed in meanwhile (another tab): kept, whatever the form still showed.
+  const live = await make('ready', ['m'])
+  assert.equal(
+    (await call('ada', `/api/accounts/${live}?unused=1`, { method: 'DELETE' })).status,
+    409,
+  )
+  assert.equal(await prisma.account.count({ where: { id: live } }), 1)
+  // Never worked: removed.
+  const fresh = await make('needs_sign_in', [])
+  assert.equal(
+    (await call('ada', `/api/accounts/${fresh}?unused=1`, { method: 'DELETE' })).status,
+    204,
+  )
+  assert.equal(await prisma.account.count({ where: { id: fresh } }), 0)
+})

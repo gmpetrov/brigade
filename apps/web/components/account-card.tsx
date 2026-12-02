@@ -118,7 +118,8 @@ export function AccountRow({
     !a.endpoint?.models.length
   const validAddress = address !== null && EndpointUrl.safeParse(address.trim()).success
   async function moveAddress(baseUrl: string) {
-    await api(`/accounts/${a.id}`, { method: 'DELETE' })
+    // Only while it still never worked: the API reads it again, and keeps one that signed in since.
+    await api(`/accounts/${a.id}?unused=1`, { method: 'DELETE' })
     // The label stays, unless it was the old address's host (the default): the new one names it.
     const oldHost = a.endpoint?.baseUrl ? new URL(a.endpoint.baseUrl).host : undefined
     await api('/accounts', {
@@ -281,13 +282,13 @@ export function AccountRow({
         )}
       </div>
 
-      {address !== null && (
+      {address !== null && editAddress && (
         <Card className="mx-4 mb-4 gap-3 p-4">
           <form
             className="flex flex-col gap-3 text-sm"
             onSubmit={(e) => {
               e.preventDefault()
-              if (!validAddress) return
+              if (!validAddress || !editAddress) return
               const baseUrl = address.trim()
               setAddress(null)
               void onAct(moveAddress(baseUrl))

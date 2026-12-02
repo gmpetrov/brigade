@@ -414,6 +414,16 @@ export const accounts = new Hono<AppEnv>()
     const hub = hubs.get(scope.workspaceId)
     await requireKeyRunner(scope, account.computerId, account.provider, 'remove')
     await hub.cancelLogin(account.id)
+    // `?unused=1` (the dashboard's Change address): removed only while it never worked, read
+    // again once its sign-in is cancelled, so one that finished meanwhile (in another tab, say)
+    // is kept rather than removed from under the threads that picked it since.
+    if (c.req.query('unused') === '1') {
+      const now = await db.account.findFirst({ where: { id: account.id } })
+      if (now && (now.status === 'ready' || (endpointOfRow(now)?.models.length ?? 0) > 0))
+        throw new HTTPException(409, {
+          message: 'This endpoint signed in meanwhile and is in use: it was kept.',
+        })
+    }
     if (account.source === 'brigade') {
       // An OpenRouter key only to a runner that keeps them, checked on the connection it goes to:
       // one that connected since the check above would drop it, and its key would stay.
