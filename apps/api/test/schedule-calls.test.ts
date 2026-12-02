@@ -285,6 +285,48 @@ describe("a teammate's schedules", { skip: !database && 'no database answers' },
       orderBy: { createdAt: 'desc' },
     })
     assert.deepEqual([run.harness, run.model, run.effort], ['codex', 'gpt-6.2-sol', 'xhigh'])
+
+    // Its first prompt keeps them, though a runner too old for a thread's own model connected
+    // since the start's check: the hub holds such a prompt for an updated one, rather than run
+    // Riley's own model on Claude.
+    const { THREAD_RUN_PROTOCOL } = await import('@brigade/contracts')
+    const { localHub } = await import('../src/hub/memory-host.js')
+    const { fakeRunner } = await import('./in-hub.js')
+    const { specFor, loadThread } = await import('../src/thread-spec.js')
+    await db.account.create({
+      data: {
+        memberId: ids.bob,
+        computerId: ids.computer,
+        provider: 'claude_code',
+        label: 'Claude',
+        status: 'ready',
+      } as never,
+    })
+    const old = await fakeRunner(scope, ids.computer)
+    try {
+      localHub(scope.workspaceId).runners.get(ids.computer)!.protocolVersion =
+        THREAD_RUN_PROTOCOL - 1
+      const spec = await old.run(async () => specFor(db, await loadThread(db, run.id)))
+      assert.equal(spec.teammate.harness, 'codex')
+      assert.equal(spec.model, 'gpt-6.2-sol')
+      assert.equal(spec.effort, 'xhigh')
+      assert.equal(spec.account.provider, 'codex')
+      // Once a turn has started, an old runner runs the teammate's own, as before.
+      await db.sessionEvent.create({
+        data: {
+          sessionId: run.id,
+          seq: 1000,
+          type: 'turn.started',
+          data: {},
+          at: new Date(),
+        } as never,
+      })
+      const later = await old.run(async () => specFor(db, await loadThread(db, run.id)))
+      assert.equal(later.teammate.harness, 'claude_code')
+      assert.equal(later.model, null)
+    } finally {
+      old.close()
+    }
     await db.account.deleteMany({ where: { memberId: ids.bob } })
   })
 

@@ -206,6 +206,9 @@ export function ScheduleDialog({
     setError(undefined)
   }, [open, schedule, initialProject, initialCron])
 
+  // As the dialog opened: only a change to them is sent.
+  const initialRun = runKey(savedRun(schedule))
+  const initialEffort = schedule?.effort ?? DEFAULT
   const teammate = teammateId ?? teammates[0]?.id
   const chosen = teammates.find((t) => t.id === teammate)
   const harnesses = threadHarnesses(me.features, chosen?.harness, runOfKey(run)?.harness)
@@ -226,8 +229,11 @@ export function ScheduleDialog({
         instructions,
         cron,
         timezone,
-        run: runOfKey(run),
-        effort: effort === DEFAULT ? null : (effort as Effort),
+        // Only what was changed here: a model or effort a teammate set meanwhile stays.
+        ...(run !== initialRun ? { run: runOfKey(run) } : {}),
+        ...(effort !== initialEffort
+          ? { effort: effort === DEFAULT ? null : (effort as Effort) }
+          : {}),
         // Reporting to a thread, it stays in that thread's project.
         ...(reports ? {} : { projectId: projectId === 'none' ? null : projectId }),
       }

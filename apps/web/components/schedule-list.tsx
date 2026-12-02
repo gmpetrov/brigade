@@ -1,5 +1,5 @@
 'use client'
-import { effortLabel, modelLabel } from '@brigade/contracts'
+import { effortLabel, isHarnessModel, modelLabel } from '@brigade/contracts'
 import {
   ChevronRight,
   History,
@@ -130,7 +130,8 @@ function ScheduleRow({
     )
   meta.push(<span key="teammate">{schedule.teammate.name}</span>)
   // Its own model and effort, when it has them: the teammate's otherwise.
-  if (schedule.harness && schedule.model)
+  // A model its harness no longer lists runs as the teammate's own (threadRun): not shown.
+  if (schedule.harness && schedule.model && isHarnessModel(schedule.harness, schedule.model))
     meta.push(<span key="model">{modelLabel(schedule.harness, schedule.model)}</span>)
   if (schedule.effort) meta.push(<span key="effort">{effortLabel(schedule.effort)} effort</span>)
   if (showProject && schedule.project) meta.push(<span key="project">{schedule.project.name}</span>)
