@@ -84,6 +84,9 @@ export async function readKey(dir: string): Promise<string | undefined> {
   return key?.trim() || undefined
 }
 
+/** The rename that lands a login file: a seam for tests, which hold it midway. */
+export const loginFileOps = { rename }
+
 /** Each folder's commit under way: one at a time, in the order they were asked. */
 const committing = new Map<string, Promise<unknown>>()
 
@@ -98,6 +101,8 @@ export async function commitLoginFile(
   name: string,
   content: string,
   current: () => boolean = () => true,
+  /** Told once the rename is under way: from then on it lands, whatever is asked meanwhile. */
+  renaming: () => void = () => {},
 ): Promise<boolean> {
   const before = committing.get(dir) ?? Promise.resolve()
   const commit = before
@@ -113,7 +118,8 @@ export async function commitLoginFile(
           await rm(temp, { force: true })
           return false
         }
-        await rename(temp, join(dir, name))
+        renaming()
+        await loginFileOps.rename(temp, join(dir, name))
       } catch (error) {
         await rm(temp, { force: true })
         throw error
@@ -132,8 +138,12 @@ export async function commitLoginFile(
 }
 
 /** Keep the key in the account's folder (commitLoginFile): false when `current` said no. */
-export const saveKey = (dir: string, key: string, current?: () => boolean) =>
-  commitLoginFile(dir, OPENROUTER_KEY_FILE, `${key}\n`, current)
+export const saveKey = (
+  dir: string,
+  key: string,
+  current?: () => boolean,
+  committing?: () => void,
+) => commitLoginFile(dir, OPENROUTER_KEY_FILE, `${key}\n`, current, committing)
 
 /**
  * Which key it is, for telling two accounts apart without the key (Account.vendorOrg): two keys
@@ -153,6 +163,8 @@ type Done = { ok: boolean; error?: string; email?: string; org?: string }
 export class KeyLogin {
   private finished = false
   private checking = false
+  /** Its key's rename is under way: it lands, so the sign-in ends saying so, cancelled or not. */
+  private committing = false
   private readonly timer: NodeJS.Timeout
 
   constructor(
@@ -181,7 +193,13 @@ export class KeyLogin {
           throw new Error('That is not an OpenRouter API key: it starts with sk-or-.')
         const info = await checkKey(key, this.fetcher)
         // Kept only while this is still the account's sign-in (not cancelled, not replaced).
-        if (!(await saveKey(this.dir, key, () => !this.finished))) return
+        const kept = await saveKey(
+          this.dir,
+          key,
+          () => !this.finished,
+          () => (this.committing = true),
+        )
+        if (!kept) return
         this.finish({ ok: true, org: keyId(key), ...(info.label ? { email: info.label } : {}) })
       } catch (error) {
         this.finish({
@@ -194,8 +212,12 @@ export class KeyLogin {
     })()
   }
 
-  /** Stop it: the account's key, if it had one, stays. */
+  /**
+   * Stop it: the account's key, if it had one, stays. Once its own key's rename is under way, too
+   * late: the key lands, and the sign-in ends saying it did (a replacing sign-in commits after it).
+   */
   cancel(reason = 'Cancelled', _keepDir = false) {
+    if (this.committing) return
     this.finish({ ok: false, error: reason })
   }
 

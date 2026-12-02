@@ -12,8 +12,16 @@ const home = await mkdtemp(join(tmpdir(), 'brigade-openrouter-'))
 process.env.BRIGADE_HOME = home
 process.env.BRIGADE_ACCOUNTS_DIR = join(home, 'accounts')
 const { Accounts } = await import('../src/accounts.js')
-const { checkKey, keyId, keyLimits, readKey, saveKey, OPENROUTER_KEY_FILE, OPENROUTER_KEYS_URL } =
-  await import('../src/openrouter.js')
+const {
+  checkKey,
+  keyId,
+  keyLimits,
+  loginFileOps,
+  readKey,
+  saveKey,
+  OPENROUTER_KEY_FILE,
+  OPENROUTER_KEYS_URL,
+} = await import('../src/openrouter.js')
 const { loginCredentials, PiLoginError, piModel } = await import('../src/harness/pi.js')
 const { readLogin, writeLogin } = await import('../src/account-backups.js')
 const { EventMapper } = await import('../src/harness/events.js')
@@ -256,4 +264,44 @@ test('a key OpenRouter no longer knows, or none left, reads as signed out; out o
   assert.ok(
     !signedOut('402: Insufficient credits. Add more using https://openrouter.ai/settings/credits'),
   )
+})
+
+test('a sign-in cancelled while its key is being renamed into place says the key landed', async () => {
+  const OLD = 'sk-or-v1-0000000000000000000000000000old'
+  await mkdir(dirOf('or-11'), { recursive: true })
+  await writeFile(join(dirOf('or-11'), OPENROUTER_KEY_FILE), `${OLD}\n`)
+  const real = loginFileOps.rename
+  let entered!: () => void
+  let release!: () => void
+  const inRename = new Promise<void>((r) => (entered = r))
+  const held = new Promise<void>((r) => (release = r))
+  loginFileOps.rename = async (from, to) => {
+    entered()
+    await held
+    await real(from, to)
+  }
+  try {
+    const outcomes: Done[] = []
+    const { fetcher } = openRouter({ label: 'Fixture' })
+    const accounts = new Accounts(
+      { prompt: () => undefined, done: (_id, d) => outcomes.push(d) },
+      async () => {
+        throw new Error('An OpenRouter sign-in runs no CLI')
+      },
+      fetcher,
+    )
+    await accounts.start('rot', account('or-11'))
+    accounts.submit('rot', KEY)
+    await inRename
+    // Too late: the rename is under way. Nothing is said until it lands, then what happened.
+    accounts.cancel('rot')
+    assert.deepEqual(outcomes, [])
+    release()
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(await readKey(dirOf('or-11')), KEY)
+    assert.equal(outcomes.length, 1)
+    assert.equal(outcomes[0]!.ok, true)
+  } finally {
+    loginFileOps.rename = real
+  }
 })

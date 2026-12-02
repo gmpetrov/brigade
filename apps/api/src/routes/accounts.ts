@@ -347,14 +347,20 @@ export const accounts = new Hono<AppEnv>()
     await requireKeyRunner(scope, account.computerId, account.provider, 'remove')
     await hub.cancelLogin(account.id)
     if (account.source === 'brigade') {
+      // An OpenRouter key only to a runner that keeps them, checked on the connection it goes to:
+      // one that connected since the check above would drop it, and its key would stay.
+      const keys = account.provider === 'openrouter'
       if (
-        !(await hub.sendToRunner(account.computerId, {
-          type: 'account.remove',
-          account: accountRef(account),
-        }))
+        !(await hub.sendToRunner(
+          account.computerId,
+          { type: 'account.remove', account: accountRef(account) },
+          keys ? { minProtocol: OPENROUTER_PROTOCOL } : {},
+        ))
       ) {
         throw new HTTPException(409, {
-          message: 'That computer is offline. Start it to remove the login stored there.',
+          message: keys
+            ? "That computer is offline, or its Brigade is too old to remove this key. Start it, or try again once it has updated, to remove the key stored there."
+            : 'That computer is offline. Start it to remove the login stored there.',
         })
       }
     }
