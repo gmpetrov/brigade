@@ -214,8 +214,12 @@ export async function readEndpoint(dir: string): Promise<Endpoint | undefined> {
 }
 
 /** Keep it in the account's folder (commitLoginFile): false when `current` said no. */
-export const saveEndpoint = (dir: string, endpoint: Endpoint, current?: () => boolean) =>
-  commitLoginFile(dir, ENDPOINT_FILE, JSON.stringify(fitted(endpoint)), current)
+export const saveEndpoint = (
+  dir: string,
+  endpoint: Endpoint,
+  current?: () => boolean,
+  renaming?: () => void,
+) => commitLoginFile(dir, ENDPOINT_FILE, JSON.stringify(fitted(endpoint)), current, renaming)
 
 type Prompt = { url: string; flow: 'paste' }
 type Done = { ok: boolean; error?: string; email?: string; org?: string; models?: string[] }
@@ -228,6 +232,8 @@ type Done = { ok: boolean; error?: string; email?: string; org?: string; models?
 export class EndpointLogin {
   private finished = false
   private checking = false
+  /** Its file's rename is under way: it lands, so the sign-in ends saying so, cancelled or not. */
+  private committing = false
   private readonly timer: NodeJS.Timeout
 
   constructor(
@@ -264,6 +270,7 @@ export class EndpointLogin {
           this.dir,
           { baseUrl: this.baseUrl, key, models },
           () => !this.finished,
+          () => (this.committing = true),
         )
         if (!kept) return
         this.finish({
@@ -284,8 +291,12 @@ export class EndpointLogin {
     })()
   }
 
-  /** Stop it: what the account had stays. */
+  /**
+   * Stop it: what the account had stays. Once its own file's rename is under way, too late: it
+   * lands, and the sign-in ends saying it did (a replacing sign-in commits after it).
+   */
   cancel(reason = 'Cancelled', _keepDir = false) {
+    if (this.committing) return
     this.finish({ ok: false, error: reason })
   }
 

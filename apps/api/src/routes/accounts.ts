@@ -397,12 +397,17 @@ export const accounts = new Hono<AppEnv>()
     if (account.source === 'brigade') {
       // An OpenRouter key only to a runner that keeps them, checked on the connection it goes to:
       // one that connected since the check above would drop it, and its key would stay.
-      const keys = account.provider === 'openrouter'
+      const keys = account.provider === 'openrouter' || account.provider === 'endpoint'
       if (
         !(await hub.sendToRunner(
           account.computerId,
           { type: 'account.remove', account: accountRef(account) },
-          keys ? { minProtocol: OPENROUTER_PROTOCOL } : {},
+          keys
+            ? {
+                minProtocol:
+                  account.provider === 'endpoint' ? ENDPOINT_PROTOCOL : OPENROUTER_PROTOCOL,
+              }
+            : {},
         ))
       ) {
         throw new HTTPException(409, {
