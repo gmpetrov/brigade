@@ -5,11 +5,11 @@
 // the address, the key and the models in the account's folder, readable by the runner alone, and
 // backed up like the other logins (account-backups.ts). Pi runs inside the runner and reads it there
 // (harness/pi.ts): the key never reaches a teammate's environment, its commands or its files.
-import { randomUUID } from 'node:crypto'
-import { chmod, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type AccountRef, EndpointModels, EndpointUrl } from '@brigade/contracts'
 import { CLOUD } from './config.js'
+import { commitLoginFile, keyId } from './openrouter.js'
 
 /** The account's file in its folder (ACCOUNT_LOGIN_FILES): its address, key and models. */
 export const ENDPOINT_FILE = 'endpoint.json'
@@ -128,23 +128,12 @@ export async function readEndpoint(dir: string): Promise<Endpoint | undefined> {
   }
 }
 
-/** Keep it in the account's folder, the runner's alone: a new file renamed over the old. */
-export async function saveEndpoint(dir: string, endpoint: Endpoint) {
-  const temp = join(dir, `.${ENDPOINT_FILE}.${randomUUID()}`)
-  try {
-    await writeFile(temp, JSON.stringify(endpoint), { mode: 0o600 })
-    await chmod(temp, 0o600)
-    await rename(temp, join(dir, ENDPOINT_FILE))
-  } catch (error) {
-    await rm(temp, { force: true })
-    throw error
-  }
-  // The folder too: teammates never reach it (a Claude or Codex account's is shared with them).
-  await chmod(dir, 0o700)
-}
+/** Keep it in the account's folder (commitLoginFile): false when `current` said no. */
+export const saveEndpoint = (dir: string, endpoint: Endpoint, current?: () => boolean) =>
+  commitLoginFile(dir, ENDPOINT_FILE, JSON.stringify(endpoint), current)
 
 type Prompt = { url: string; flow: 'paste' }
-type Done = { ok: boolean; error?: string; email?: string; models?: string[] }
+type Done = { ok: boolean; error?: string; email?: string; org?: string; models?: string[] }
 
 /**
  * An endpoint's sign-in: it asks for the key at once (the dashboard's paste step), lists the
@@ -180,9 +169,20 @@ export class EndpointLogin {
       try {
         if (/\s/.test(key)) throw new Error('An API key has no spaces in it.')
         const models = await listModels(this.baseUrl, key, this.fetcher)
-        if (this.finished) return
-        await saveEndpoint(this.dir, { baseUrl: this.baseUrl, key, models })
-        this.finish({ ok: true, email: new URL(this.baseUrl).host, models })
+        // Kept only while this is still the account's sign-in (not cancelled, not replaced).
+        const kept = await saveEndpoint(
+          this.dir,
+          { baseUrl: this.baseUrl, key, models },
+          () => !this.finished,
+        )
+        if (!kept) return
+        this.finish({
+          ok: true,
+          email: new URL(this.baseUrl).host,
+          // Two keys for one address are two accounts: told apart by a digest, never the key.
+          org: keyId(`${this.baseUrl}\n${key}`),
+          models,
+        })
       } catch (error) {
         this.finish({
           ok: false,

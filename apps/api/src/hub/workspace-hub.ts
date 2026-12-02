@@ -13,6 +13,7 @@ import {
   type RunnerToApi,
   THREAD_RUN_PROTOCOL,
   OPENROUTER_PROTOCOL,
+  ENDPOINT_PROTOCOL,
 } from '@brigade/contracts'
 import { inlineCatalogs, takesCatalogs } from '../catalogs.js'
 import { wake } from '../cloud.js'
@@ -638,13 +639,17 @@ export class WorkspaceHub {
       await unclaim(message.commandId)
       return
     }
-    // A turn on an OpenRouter account, queued while the computer was away, for a runner too old to
-    // read it (OPENROUTER_PROTOCOL): it stays pending for the updated one.
+    // A turn on an OpenRouter account or an endpoint, queued while the computer was away, for a
+    // runner too old to read it (OPENROUTER_PROTOCOL, ENDPOINT_PROTOCOL): it stays pending for the
+    // updated one.
     if (
       message.type === 'thread.prompt' &&
-      protocol < OPENROUTER_PROTOCOL &&
       [message.thread, ...message.then].some((spec) =>
-        [spec.account, ...spec.fallbacks].some((a) => a.provider === 'openrouter'),
+        [spec.account, ...spec.fallbacks].some(
+          (a) =>
+            (a.provider === 'openrouter' && protocol < OPENROUTER_PROTOCOL) ||
+            (a.provider === 'endpoint' && protocol < ENDPOINT_PROTOCOL),
+        ),
       )
     ) {
       await unclaim(message.commandId)

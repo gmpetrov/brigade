@@ -18,6 +18,7 @@ process.env.BRIGADE_HOME = home
 process.env.BRIGADE_ACCOUNTS_DIR = join(home, 'accounts')
 const { Accounts } = await import('../src/accounts.js')
 const { ENDPOINT_FILE, listModels, readEndpoint, reachable } = await import('../src/endpoint.js')
+const { keyId } = await import('../src/openrouter.js')
 const { createPiHarness, endpointOf, loginCredentials, piModel } =
   await import('../src/harness/pi.js')
 const { readLogin, writeLogin } = await import('../src/account-backups.js')
@@ -32,6 +33,10 @@ const pi = await loadPi(
 )
 
 const KEY = 'tgp_v1_0123456789abcdef'
+/** File modes are POSIX: Windows has none to check (Windows CI runs this file too). */
+const assertMode = async (path: string, mode: number) => {
+  if (process.platform !== 'win32') assert.equal((await stat(path)).mode & 0o777, mode)
+}
 const account = (id: string): AccountRef => ({ id, provider: 'endpoint', source: 'brigade' })
 const dirOf = (id: string) => join(home, 'accounts', id)
 
@@ -104,10 +109,9 @@ after(async () => {
 /** A sign-in through Accounts, as the runner runs one. */
 function signIn() {
   const prompts: { url: string; flow: string }[] = []
-  let resolve!: (done: { ok: boolean; error?: string; email?: string; models?: string[] }) => void
-  const done = new Promise<{ ok: boolean; error?: string; email?: string; models?: string[] }>(
-    (r) => (resolve = r),
-  )
+  type Done = { ok: boolean; error?: string; email?: string; org?: string; models?: string[] }
+  let resolve!: (done: Done) => void
+  const done = new Promise<Done>((r) => (resolve = r))
   const accounts = new Accounts(
     { prompt: (_id, prompt) => prompts.push(prompt), done: (_id, d) => resolve(d) },
     async () => {
@@ -128,6 +132,7 @@ test('the sign-in lists the endpoint’s models with the key, and keeps address,
   assert.deepEqual(result, {
     ok: true,
     email: new URL(baseUrl).host,
+    org: keyId(`${baseUrl}\n${KEY}`),
     models: ['Qwen/Qwen3.8-Coder', 'meta-llama/Llama-4-Maverick'],
   })
   assert.deepEqual(
@@ -139,8 +144,8 @@ test('the sign-in lists the endpoint’s models with the key, and keeps address,
     key: KEY,
     models: ['Qwen/Qwen3.8-Coder', 'meta-llama/Llama-4-Maverick'],
   })
-  assert.equal((await stat(join(dirOf('ep-1'), ENDPOINT_FILE))).mode & 0o777, 0o600)
-  assert.equal((await stat(dirOf('ep-1'))).mode & 0o777, 0o700)
+  await assertMode(join(dirOf('ep-1'), ENDPOINT_FILE), 0o600)
+  await assertMode(dirOf('ep-1'), 0o700)
 })
 
 test('a key the endpoint refuses fails the sign-in without saying the key, and keeps what it had', async () => {
@@ -199,7 +204,7 @@ test('the endpoint is backed up with the other logins, and comes back to a folde
   const restored = join(home, 'restored', 'ep-1')
   await writeLogin(restored, 'ep-1', login!)
   assert.deepEqual(await readEndpoint(restored), await readEndpoint(dirOf('ep-1')))
-  assert.equal((await stat(join(restored, ENDPOINT_FILE))).mode & 0o777, 0o600)
+  await assertMode(join(restored, ENDPOINT_FILE), 0o600)
 })
 
 test('Pi reads the key under the account’s own provider, and names its models there', async () => {

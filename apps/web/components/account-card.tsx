@@ -369,8 +369,9 @@ export function AccountLoginSteps({
             Brigade lists its models with it.
           </p>
           <p className="text-muted-foreground">
-            The key is kept on the computer, where only Brigade reads it: your teammates&apos;
-            commands and files never see it.
+            {a.computer.kind === 'cloud'
+              ? 'The key is kept on the cloud computer, where only Brigade reads it: your teammates’ commands and files never see it.'
+              : 'The key is kept on this computer, in your user’s Brigade folder: Brigade never puts it in a teammate’s environment, but commands here run as you and could read it.'}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor={`code-${a.id}`} className="sr-only">
