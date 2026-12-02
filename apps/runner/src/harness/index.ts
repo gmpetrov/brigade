@@ -38,6 +38,7 @@ import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { ShotResult } from '../design-shot.js'
 import { accountDir, accountEnv, accountToken } from '../accounts.js'
+import { codexHomeEnv, machineCodexEnv } from '../codex-home.js'
 import { readCodexLimits } from '../codex-usage.js'
 import {
   browserMcpServer,
@@ -664,6 +665,8 @@ type Live = {
   sandbox: ReturnType<typeof createLocalSandboxSession>
   account: AccountRef
   credentials: ThreadCredentials
+  /** The CODEX_HOME it runs with, when not the machine's (codex-home.ts): its side replies' too. */
+  codexHome?: string
   /** The harness it runs on (TeammateHarness): a teammate moved to another starts anew. */
   harness?: string
   /** The connector tools, effort and suggestions the agent was made with (agentKey). */
@@ -837,6 +840,12 @@ function resumable(harness: ThreadSpec['teammate']['harness'], resume: unknown):
   return typeof threadId === 'string' && threadId
     ? { ...base, harnessId: 'codex', data: { threadId } }
     : undefined
+}
+
+/** The Codex thread a saved conversation resumes, if it is one. */
+export function codexThreadId(resume: unknown): string | undefined {
+  const state = resumable('codex', resume) as { data: { threadId: string } } | undefined
+  return state?.data.threadId
 }
 
 /** One thread: one harness session in its own working directory. */
@@ -1582,7 +1591,10 @@ export class HarnessThread {
     const spec = this.spec
     const codex = spec.teammate.harness === 'codex'
     const env = {
-      ...(await prepare(this.workDir, live.account, spec.sessionId, this.runAs)),
+      // In the home of the turn's Codex thread, which it forks.
+      ...(await prepare(this.workDir, live.account, spec.sessionId, this.runAs, {
+        home: live.codexHome,
+      })),
       // Its prompt is read once, and its tools differ from the turn's: no cache to share.
       CLAUDE_CODE_PROMPT_CACHE_TTL: '5m',
       // The bridges' patches: fork, write nothing, only read, wherever the turn can.
@@ -2675,7 +2687,9 @@ export class HarnessThread {
 
   private async attachHolding(account: AccountRef, release?: () => void): Promise<Live> {
     const env = {
-      ...(await prepare(this.workDir, account, this.spec.sessionId, this.runAs)),
+      ...(await prepare(this.workDir, account, this.spec.sessionId, this.runAs, {
+        thread: codexThreadId(savedResume(this.saved, this.spec, account)),
+      })),
       ...gitEnv(this.spec.git),
     }
     // On a cloud computer the teammate has its own browser, signed in where a person signed it in.
@@ -2883,6 +2897,9 @@ export class HarnessThread {
         sandbox,
         account,
         credentials,
+        ...(!this.runAs && env.CODEX_HOME && account.source === 'machine'
+          ? { codexHome: env.CODEX_HOME }
+          : {}),
         harness: this.spec.teammate.harness,
         made: agentKey(this.spec),
       },
@@ -3184,11 +3201,28 @@ export class HarnessThread {
  * The working directory and harness environment for an account: on a cloud
  * computer the teammate's own Linux user, home and private config directory.
  */
-async function prepare(workDir: string, account: AccountRef, sessionId: string, runAs?: string) {
+async function prepare(
+  workDir: string,
+  account: AccountRef,
+  sessionId: string,
+  runAs?: string,
+  /**
+   * The machine's own Codex login: the Codex thread the session resumes, whose home it keeps
+   * (machineCodexEnv), or the home to run in, as the thread's running session does (sideReply).
+   */
+  codex: { thread?: string } | { home: string | undefined } = {},
+) {
   if (!runAs) {
     await mkdir(workDir, { recursive: true })
+    const codexHome =
+      account.provider === 'codex' && account.source === 'machine'
+        ? 'home' in codex
+          ? codex.home
+          : await machineCodexEnv(codex.thread)
+        : undefined
     return harnessEnv({
       ...accountEnv(account),
+      ...codexHomeEnv(codexHome),
       ...(account.provider === 'antigravity'
         ? await antigravityEnv({ account, accountDir: accountDir(account), home: homedir() })
         : {}),

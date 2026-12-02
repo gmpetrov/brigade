@@ -25,6 +25,34 @@ pick saved in a race with it never moves it. Only on a runner from
 kept prompt with a pick waits for it to update. On Claude Code's Default, the composer names the model the
 account last ran when asked for none (`Account.defaultModel`, noted with the turn's usage).
 
+## Codex
+
+- **Its home on a member's machine** (`apps/runner/src/codex-home.ts`). Codex saves each thread
+  (`sessions/`, its state database) in its home, and the person's own ChatGPT and Codex desktop
+  apps list every thread in `~/.codex` as one of theirs. Turns on an account signed in through
+  Brigade already run in that account's folder (`CODEX_HOME`). Turns on the machine's own login
+  (the account's `source` is `machine`) run in Brigade's own home, `~/.brigade/codex-home`. It
+  links to the machine's `auth.json`, `config.toml`, `AGENTS.md`, `AGENTS.override.md` and
+  `skills`, so they run signed in and configured as before. Codex keeps a linked `auth.json`
+  linked: it writes a refreshed login to the link's target and takes that target's commit lock,
+  so both homes stay on one login (codex-rs `storage_file.rs`, `storage_commit.rs`; checked with
+  0.169.1). Turns stay in `~/.codex` in these cases:
+  - a thread whose Codex thread is already there (`.jsonl` or `.jsonl.zst`), so its
+    conversation goes on. A thread already in Brigade's home stays there whatever changed since;
+  - a login kept in the keyring (`cli_auth_credentials_store` other than `file`), which Codex
+    keys by its home's path;
+  - Windows, where a link needs rights the person may not have.
+
+  Codex's state database (which the person's apps list threads from) stays in Brigade's home too:
+  a turn there gets `CODEX_SQLITE_HOME`, and Brigade's patch of the Codex bridge starts app-server
+  with `--config sqlite_home=…` (`BRIGADE_CODEX_SQLITE_HOME`), which wins over a `sqlite_home` in
+  the person's config.toml, even one added after the thread started. An administrator's exact
+  `sqlite_home` requirement (`/etc/codex/requirements.toml`, or a managed profile on a Mac) wins
+  over it, as Codex means it to: there every home shares the database the organization chose,
+  Brigade's threads included, as before Brigade had a home of its own. A side reply forks the turn's
+  thread in the turn's home (`Live.codexHome`). Usage is read from
+  both homes (`usage-logs.ts`).
+
 ## Antigravity
 
 Antigravity (`apps/runner/src/harness/antigravity.ts`) is Google's own agent CLI, `agy`, driven over
