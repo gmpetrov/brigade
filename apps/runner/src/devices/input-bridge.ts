@@ -13,8 +13,11 @@ const IOS_MSG_TOUCH = 0x03
 const IOS_MSG_BUTTON = 0x04
 const IOS_MSG_KEY = 0x06
 const IOS_MSG_ORIENTATION = 0x07
+const IOS_MSG_PASTE = 0x12
 const IOS_TAG_SCREEN_CONFIG = 0x82
 const IOS_TAG_INPUT_ADMITTED = 0x83
+const IOS_TAG_PASTE_RESULT = 0x92
+const IOS_MAX_PASTE_BYTES = 64 * 1024
 
 const IOS_ORIENTATIONS: readonly DeviceOrientation[] = [
   'portrait',
@@ -122,6 +125,40 @@ export function hidUsageForCode(code: string): number | null {
   return HID_USAGE_BY_CODE[code] ?? null
 }
 
+function hidMappingForChar(ch: string): { usage: number; shift: boolean } | undefined {
+  const code = ch.charCodeAt(0)
+  if (code >= 97 && code <= 122) return { usage: 0x04 + (code - 97), shift: false }
+  if (code >= 65 && code <= 90) return { usage: 0x04 + (code - 65), shift: true }
+  if (code >= 49 && code <= 57) return { usage: 0x1e + (code - 49), shift: false }
+  if (code === 48) return { usage: 0x27, shift: false }
+  const mapped = HID_ASCII_MAP[ch]
+  return mapped ? { usage: mapped.usage, shift: mapped.shift === true } : undefined
+}
+
+/** True when every character can be typed directly via US-QWERTY HID key presses on iOS. */
+export function isPlainIosAsciiText(text: string): boolean {
+  const normalized = text.replace(/\r\n?/g, '\n')
+  if (normalized.length === 0) return true
+  for (const ch of normalized) {
+    if (ch.length !== 1 || !hidMappingForChar(ch)) return false
+  }
+  return true
+}
+
+/** Truncates UTF-8 text safely to `maxBytes` without splitting surrogate pairs / code points. */
+function truncateUtf8(text: string, maxBytes: number): string {
+  if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text
+  let out = ''
+  let bytes = 0
+  for (const ch of text) {
+    const size = Buffer.byteLength(ch, 'utf8')
+    if (bytes + size > maxBytes) break
+    out += ch
+    bytes += size
+  }
+  return out
+}
+
 /**
  * Translates text (typed characters, pasted strings, or mobile touch-keyboard input) into a
  * sequence of USB HID key down/up events for serve-sim, using Left Shift for capitals and shifted
@@ -131,34 +168,13 @@ export function iosHidSequenceForText(text: string): Array<{ type: 'down' | 'up'
   const events: Array<{ type: 'down' | 'up'; usage: number }> = []
   const normalized = text.replace(/\r\n?/g, '\n').slice(0, IOS_MAX_TEXT_CHARS)
   for (const ch of normalized) {
-    const code = ch.charCodeAt(0)
-    let usage: number | undefined
-    let shift = false
-    if (code >= 97 && code <= 122) {
-      // a-z
-      usage = 0x04 + (code - 97)
-    } else if (code >= 65 && code <= 90) {
-      // A-Z
-      usage = 0x04 + (code - 65)
-      shift = true
-    } else if (code >= 49 && code <= 57) {
-      // 1-9
-      usage = 0x1e + (code - 49)
-    } else if (code === 48) {
-      // 0
-      usage = 0x27
-    } else {
-      const mapped = HID_ASCII_MAP[ch]
-      if (mapped) {
-        usage = mapped.usage
-        shift = mapped.shift === true
-      }
-    }
-    if (usage === undefined) continue
-    if (shift) events.push({ type: 'down', usage: HID_USAGE_SHIFT_LEFT })
-    events.push({ type: 'down', usage })
-    events.push({ type: 'up', usage })
-    if (shift) events.push({ type: 'up', usage: HID_USAGE_SHIFT_LEFT })
+    if (ch.length !== 1) continue
+    const mapped = hidMappingForChar(ch)
+    if (!mapped) continue
+    if (mapped.shift) events.push({ type: 'down', usage: HID_USAGE_SHIFT_LEFT })
+    events.push({ type: 'down', usage: mapped.usage })
+    events.push({ type: 'up', usage: mapped.usage })
+    if (mapped.shift) events.push({ type: 'up', usage: HID_USAGE_SHIFT_LEFT })
   }
   return events
 }
@@ -220,6 +236,7 @@ type BridgeEntry = {
   screen?: DeviceScreenState
   admitted: boolean
   closed: boolean
+  pasteRequestId: number
 }
 
 export class DeviceInputBridge {
@@ -265,6 +282,7 @@ export class DeviceInputBridge {
       ws,
       admitted: input.platform === 'android',
       closed: false,
+      pasteRequestId: 0,
     }
     this.bridges.set(input.streamId, entry)
 
@@ -294,6 +312,20 @@ export class DeviceInputBridge {
         if (entry.screen) {
           entry.screen = { ...entry.screen, inputConnected: !entry.screen.inputUnavailable }
           this.onScreen(entry.streamId, entry.screen)
+        }
+        return
+      }
+      if (bytes[0] === IOS_TAG_PASTE_RESULT) {
+        try {
+          const parsed = JSON.parse(bytes.subarray(1).toString('utf8')) as {
+            ok?: unknown
+            error?: unknown
+          }
+          if (parsed.ok === false && typeof parsed.error === 'string') {
+            console.warn(`device ${entry.deviceId}: paste failed: ${parsed.error}`)
+          }
+        } catch {
+          // Ignore malformed paste response.
         }
         return
       }
@@ -367,8 +399,21 @@ export class DeviceInputBridge {
         return
       }
       case 'text': {
-        for (const step of iosHidSequenceForText(event.text)) {
-          entry.ws.send(taggedJson(IOS_MSG_KEY, step))
+        if (!event.text) return
+        if (isPlainIosAsciiText(event.text)) {
+          for (const step of iosHidSequenceForText(event.text)) {
+            entry.ws.send(taggedJson(IOS_MSG_KEY, step))
+          }
+        } else {
+          // Non-ASCII characters (accents, emoji, etc.) go through serve-sim's native pasteboard
+          // message (tag 0x12) so they are pasted cleanly instead of dropped.
+          entry.pasteRequestId += 1
+          entry.ws.send(
+            taggedJson(IOS_MSG_PASTE, {
+              requestId: entry.pasteRequestId,
+              text: truncateUtf8(event.text, IOS_MAX_PASTE_BYTES),
+            }),
+          )
         }
         return
       }

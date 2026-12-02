@@ -198,6 +198,52 @@ export function parseSimctlDevices(stdout: string): DeviceSummary[] {
   return results
 }
 
+/** Extracts PIDs of orphaned agent-device XCTest runners (`xcodebuild` running `AgentDeviceRunnerUITests`). */
+export function findOrphanRunnerTestPids(psOutput: string, selfPid = process.pid): number[] {
+  const pids: number[] = []
+  for (const rawLine of psOutput.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const match = /^(\d+)\s+(.+)$/.exec(line)
+    if (!match) continue
+    const pid = Number(match[1])
+    const cmd = match[2]!
+    if (!Number.isSafeInteger(pid) || pid <= 1 || pid === selfPid) continue
+    if (!/\bxcodebuild\b/.test(cmd) || !cmd.includes('AgentDeviceRunnerUITests')) continue
+    if (/^\s*(?:grep|rg|awk|sed)\b/.test(cmd)) continue
+    pids.push(pid)
+  }
+  return pids
+}
+
+function iosFormFactorRank(device: DeviceSummary): number {
+  if (device.platform !== 'ios') return 0
+  if (/\biPhone\b/i.test(device.name)) return 0
+  if (/\biPad\b/i.test(device.name)) return 1
+  return 2
+}
+
+/**
+ * Sorts discovered devices: booted first, then hub-returned (last-used) order, then iPhones
+ * before iPads, then newest OS version, then name.
+ */
+export function sortDevices(
+  devices: readonly DeviceSummary[],
+  hubOrder?: ReadonlyMap<string, number>,
+): DeviceSummary[] {
+  return [...devices].sort((a, b) => {
+    if (a.booted !== b.booted) return a.booted ? -1 : 1
+    const aRank = hubOrder?.get(a.id) ?? Number.POSITIVE_INFINITY
+    const bRank = hubOrder?.get(b.id) ?? Number.POSITIVE_INFINITY
+    if (aRank !== bRank) return aRank - bRank
+    const aForm = iosFormFactorRank(a)
+    const bForm = iosFormFactorRank(b)
+    if (aForm !== bForm) return aForm - bForm
+    const ver = b.version.localeCompare(a.version, undefined, { numeric: true })
+    return ver !== 0 ? ver : a.name.localeCompare(b.name, undefined, { numeric: true })
+  })
+}
+
 export function buildHubArgs(options: {
   entryPath: string
   port: number
@@ -271,10 +317,11 @@ export class LocalDeviceHost {
     return buildHostEnv(this.env, sdk.root, this.os)
   }
 
-  /** Reaps orphaned hub and daemon processes left behind by a previous runner crash/update. */
+  /** Reaps orphaned hub, daemon, and XCTest runner processes left behind by a previous runner crash/update. */
   async reapOrphans(): Promise<void> {
     await this.reapStaleHub()
     await this.stopStaleDaemon()
+    await this.reapOrphanXcTestRunners()
   }
 
   private async reapStaleHub(): Promise<void> {
@@ -313,6 +360,11 @@ export class LocalDeviceHost {
       if (pid !== undefined && !isProcessAlive(pid)) {
         await rm(this.daemonFilePath, { force: true }).catch(() => undefined)
         return
+      }
+      // Close any Brigade sessions the old daemon still holds before shutting it down so it can
+      // stop its XCTest runner cleanly.
+      if (typeof record.httpPort === 'number' && typeof record.token === 'string') {
+        await this.closeDaemonSessions(`http://127.0.0.1:${record.httpPort}`, record.token)
       }
       // On startup after a crash, `this.toolchain` is not cached yet; resolve an already-installed
       // toolchain without triggering a download so `daemon stop` runs cleanly.
@@ -355,6 +407,67 @@ export class LocalDeviceHost {
     }
     if (pid === undefined || !isProcessAlive(pid)) {
       await rm(this.daemonFilePath, { force: true }).catch(() => undefined)
+    }
+  }
+
+  private async closeDaemonSessions(baseUrl: string, token: string): Promise<void> {
+    try {
+      const listRes = await fetch(`${baseUrl}/rpc`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 'list-sessions',
+          method: 'agent_device.command',
+          params: { command: 'session_list', positionals: [], flags: {} },
+        }),
+        signal: AbortSignal.timeout(4_000),
+      })
+      if (!listRes.ok) return
+      const payload = (await listRes.json().catch(() => ({}))) as {
+        result?: { sessions?: Array<{ name?: string; session?: string }> }
+      }
+      const sessions = (payload.result?.sessions ?? [])
+        .map((s) => s.name ?? s.session)
+        .filter((s): s is string => typeof s === 'string' && s.startsWith('brigade-'))
+      for (const session of sessions) {
+        await fetch(`${baseUrl}/rpc`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: `close-${session}`,
+            method: 'agent_device.command',
+            params: { command: 'close', session, positionals: [], flags: {} },
+          }),
+          signal: AbortSignal.timeout(5_000),
+        }).catch(() => undefined)
+      }
+    } catch {
+      // Best-effort cleanup before daemon stop.
+    }
+  }
+
+  /** Reaps orphaned `xcodebuild` AgentDeviceRunnerUITests processes left behind after a crash on macOS. */
+  private async reapOrphanXcTestRunners(): Promise<void> {
+    if (this.os !== 'darwin') return
+    try {
+      const { stdout } = await run('ps', ['-eo', 'pid=,command='], { timeout: 5_000 })
+      for (const pid of findOrphanRunnerTestPids(stdout)) {
+        try {
+          process.kill(pid, 'SIGTERM')
+        } catch {
+          // Already exited.
+        }
+      }
+    } catch {
+      // Best-effort cleanup.
     }
   }
 
@@ -652,6 +765,10 @@ export class LocalDeviceHost {
       emulators?: DeviceSummary[]
       errors?: Array<{ message: string }>
     }
+    const hubOrder = new Map<string, number>()
+    for (const sim of body.simulators ?? []) {
+      if (!hubOrder.has(sim.id)) hubOrder.set(sim.id, hubOrder.size)
+    }
     const devices: DeviceSummary[] = [...(body.simulators ?? []), ...(body.emulators ?? [])]
     // Merge all available iOS simulators (including never-booted ones that serve-sim omits).
     if (this.os === 'darwin' && platforms.some((p) => p.platform === 'ios' && p.available)) {
@@ -689,14 +806,9 @@ export class LocalDeviceHost {
         }
       }
     }
-    // Keep booted devices at the top, then sort by newest version and name for predictable picking.
-    devices.sort((a, b) => {
-      if (a.booted !== b.booted) return a.booted ? -1 : 1
-      const ver = b.version.localeCompare(a.version, undefined, { numeric: true })
-      return ver !== 0 ? ver : a.name.localeCompare(b.name, undefined, { numeric: true })
-    })
+    const sorted = sortDevices(devices, hubOrder)
     const detail = body.errors?.map((e) => e.message).join('\n') || undefined
-    return { platforms, devices, ...(detail ? { detail } : {}) }
+    return { platforms, devices: sorted, ...(detail ? { detail } : {}) }
   }
 
   async bootDevice(device: DeviceSummary, turn?: DeviceTurnConfig): Promise<string> {

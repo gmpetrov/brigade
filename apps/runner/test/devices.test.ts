@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { execFile, spawn } from 'node:child_process'
+import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,9 +34,16 @@ import {
   chunkAndroidText,
   hidUsageForCode,
   iosHidSequenceForText,
+  isPlainIosAsciiText,
   remapIosTouch,
 } from '../src/devices/input-bridge.js'
-import { LocalDeviceHost, buildHubArgs, parseSimctlDevices } from '../src/devices/local-host.js'
+import {
+  LocalDeviceHost,
+  buildHubArgs,
+  findOrphanRunnerTestPids,
+  parseSimctlDevices,
+  sortDevices,
+} from '../src/devices/local-host.js'
 import { DEVICE_MANIFEST_DIR, deviceInstallDir } from '../src/devices/toolchain.js'
 import { agentKey } from '../src/harness/index.js'
 
@@ -419,12 +427,15 @@ test('iOS text input converts characters to HID key presses with Shift and strea
     })
     await screenReady
     bridge.send('st-ios', { type: 'text', text: 'Ab' })
+    bridge.send('st-ios', { type: 'text', text: 'Café 🚀' })
     await new Promise((r) => setTimeout(r, 80))
   } finally {
     bridge.close('st-ios')
     await new Promise<void>((resolve) => wss.close(() => resolve()))
   }
 
+  assert.equal(isPlainIosAsciiText('Wifi 2!\r\n'), true)
+  assert.equal(isPlainIosAsciiText('Café 🚀'), false)
   assert.deepEqual(received, [
     { tag: 0x06, body: { type: 'down', usage: 0xe1 } },
     { tag: 0x06, body: { type: 'down', usage: 0x04 } },
@@ -432,13 +443,53 @@ test('iOS text input converts characters to HID key presses with Shift and strea
     { tag: 0x06, body: { type: 'up', usage: 0xe1 } },
     { tag: 0x06, body: { type: 'down', usage: 0x05 } },
     { tag: 0x06, body: { type: 'up', usage: 0x05 } },
+    { tag: 0x12, body: { requestId: 1, text: 'Café 🚀' } },
   ])
 })
 
-test('LocalDeviceHost.reapOrphans terminates an orphaned agent-device daemon after a crash', async () => {
+test('LocalDeviceHost.reapOrphans closes open sessions, terminates stale daemon, and identifies orphan xcodebuild runners', async () => {
+  // Verify ps parsing matches only AgentDeviceRunnerUITests xcodebuild processes.
+  const psSample = [
+    '  123 /usr/bin/xcodebuild test-without-building -only-testing:AgentDeviceRunnerUITests/RunnerTests',
+    '  456 /usr/bin/xcodebuild build -scheme MyUserApp',
+    '  789 grep xcodebuild AgentDeviceRunnerUITests',
+    `  ${process.pid} xcodebuild AgentDeviceRunnerUITests`,
+  ].join('\n')
+  assert.deepEqual(findOrphanRunnerTestPids(psSample), [123])
+
   const root = await mkdtemp(join(tmpdir(), 'brigade-reap-'))
   const daemonDir = join(root, 'agent-device')
   await mkdir(daemonDir, { recursive: true })
+
+  // Fake local daemon RPC server recording session_list and close calls before termination.
+  const rpcCalls: Array<{ command?: string; session?: string }> = []
+  const rpcServer = createServer((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => {
+      body += chunk
+    })
+    req.on('end', () => {
+      const parsed = JSON.parse(body || '{}') as {
+        params?: { command?: string; session?: string }
+      }
+      rpcCalls.push({ command: parsed.params?.command, session: parsed.params?.session })
+      res.writeHead(200, { 'content-type': 'application/json' })
+      if (parsed.params?.command === 'session_list') {
+        res.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            result: { sessions: [{ name: 'brigade-abc123' }, { name: 'other-user-session' }] },
+          }),
+        )
+      } else {
+        res.end(JSON.stringify({ jsonrpc: '2.0', result: { ok: true } }))
+      }
+    })
+  })
+  await new Promise<void>((resolve) => rpcServer.listen(0, '127.0.0.1', resolve))
+  const rpcAddr = rpcServer.address()
+  assert.ok(rpcAddr && typeof rpcAddr === 'object')
+
   const child = spawn(
     process.execPath,
     ['-e', 'setInterval(() => {}, 60000)', '--', 'agent-device', '--state-dir', daemonDir],
@@ -449,7 +500,7 @@ test('LocalDeviceHost.reapOrphans terminates an orphaned agent-device daemon aft
   try {
     await writeFile(
       join(daemonDir, 'daemon.json'),
-      JSON.stringify({ httpPort: 59999, token: 'tok', pid: child.pid }),
+      JSON.stringify({ httpPort: rpcAddr.port, token: 'tok', pid: child.pid }),
       'utf8',
     )
     // Fresh LocalDeviceHost has no cached toolchain, matching runner startup after a crash.
@@ -457,7 +508,12 @@ test('LocalDeviceHost.reapOrphans terminates an orphaned agent-device daemon aft
     await host.reapOrphans()
     await exited
     await assert.rejects(() => stat(join(daemonDir, 'daemon.json')))
+    assert.deepEqual(rpcCalls, [
+      { command: 'session_list', session: undefined },
+      { command: 'close', session: 'brigade-abc123' },
+    ])
   } finally {
+    await new Promise<void>((resolve) => rpcServer.close(() => resolve()))
     try {
       child.kill('SIGKILL')
     } catch {
@@ -465,6 +521,54 @@ test('LocalDeviceHost.reapOrphans terminates an orphaned agent-device daemon aft
     }
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('sortDevices puts booted first, preserves hub last-used order, and orders iPhones before iPads', () => {
+  const devices = [
+    {
+      id: 'ipad-18',
+      name: 'iPad Pro 13-inch',
+      platform: 'ios' as const,
+      version: 'iOS 18.2',
+      booted: false,
+      physical: false,
+    },
+    {
+      id: 'iphone-17',
+      name: 'iPhone 17',
+      platform: 'ios' as const,
+      version: 'iOS 18.2',
+      booted: false,
+      physical: false,
+    },
+    {
+      id: 'iphone-last',
+      name: 'iPhone 16 Pro',
+      platform: 'ios' as const,
+      version: 'iOS 18.1',
+      booted: false,
+      physical: false,
+    },
+    {
+      id: 'ipad-booted',
+      name: 'iPad Air',
+      platform: 'ios' as const,
+      version: 'iOS 18.0',
+      booted: true,
+      physical: false,
+    },
+  ]
+  // Without hub order: booted first, then iPhones (newest OS first), then iPads.
+  assert.deepEqual(
+    sortDevices(devices).map((d) => d.id),
+    ['ipad-booted', 'iphone-17', 'iphone-last', 'ipad-18'],
+  )
+  // With hub last-used order: booted first, then hub's last-used device, then iPhones before iPads.
+  const hubOrder = new Map([['iphone-last', 0]])
+  assert.deepEqual(
+    sortDevices(devices, hubOrder).map((d) => d.id),
+    ['ipad-booted', 'iphone-last', 'iphone-17', 'ipad-18'],
+  )
 })
 
 test('parseSimctlDevices includes never-booted iOS simulators and excludes unavailable/non-iOS ones', () => {
