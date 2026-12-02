@@ -24,18 +24,21 @@ import {
   Copy,
   ExternalLink,
   GitCommitHorizontal,
+  Globe,
   LoaderCircle,
   Play,
   Power,
   RotateCw,
   ScrollText,
   ShieldQuestion,
+  Smartphone,
   Square,
   SquareMousePointer,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CodeWorkspace } from '@/components/code-workspace'
+import { DeviceView, deviceLive, type ThreadDevice } from '@/components/device-view'
 import { PanelExpandButton, SidePanel, usePanelFull } from '@/components/side-panel'
 
 /** The preview's name among the panels beside a page. */
@@ -191,6 +194,9 @@ function LivePreviewPanel({
   code: codeOptions,
   expectedCommit,
   hidden = false,
+  modeSwitch,
+  showDevice = false,
+  deviceContent,
 }: {
   threadId: string
   preview: ThreadPreview
@@ -226,6 +232,11 @@ function LivePreviewPanel({
    * frame as it was left, and no longer keeping the preview running.
    */
   hidden?: boolean
+  /** Optional Web | Device segmented switch rendered in the panel header. */
+  modeSwitch?: ReactNode
+  /** When true, displays `deviceContent` inside the panel body instead of the web preview. */
+  showDevice?: boolean
+  deviceContent?: ReactNode
 }) {
   const [view, setView] = useState<PreviewView>()
   const [error, setError] = useState<string>()
@@ -398,125 +409,130 @@ function LivePreviewPanel({
       rememberFull={`brigade:preview-full:${threadId}`}
     >
       <div className="flex flex-nowrap items-center gap-1 border-b px-3 py-2.5">
-        {/* One bar for the page: where it stands, its address and commit, and its tools. */}
-        <div className="@container/bar flex h-8 min-w-0 flex-1 items-center gap-0.5 rounded-lg border bg-card pr-0.5 pl-2.5">
-          <Hint label={status.label}>
-            <span
-              role="img"
-              aria-label={`Preview: ${status.label}`}
-              className={cn('mr-1 size-2 shrink-0 rounded-full', status.dot)}
-            />
-          </Hint>
-          {view && (
-            <BarButton label="Reload" title="Reload the page" onClick={() => reload()}>
-              <RotateCw aria-hidden />
-            </BarButton>
-          )}
-          {view ? (
-            <PathField
-              key={preview.previewId}
-              page={select.page ?? opened?.path ?? new URL(view.url).pathname}
-              onOpen={(path) => {
-                if (!select.navigate(path)) reload(path)
-              }}
-            />
-          ) : (
-            <Hint
-              label={`${preview.cwd ? `${preview.cwd}$ ` : ''}${preview.command} (port ${preview.port})`}
-            >
-              <span className={cn('min-w-0 flex-1 truncate px-1 text-xs', status.text)}>
-                {status.label}
-              </span>
+        {modeSwitch}
+        {showDevice ? (
+          <div className="min-w-0 flex-1" />
+        ) : (
+          /* One bar for the page: where it stands, its address and commit, and its tools. */
+          <div className="@container/bar flex h-8 min-w-0 flex-1 items-center gap-0.5 rounded-lg border bg-card pr-0.5 pl-2.5">
+            <Hint label={status.label}>
+              <span
+                role="img"
+                aria-label={`Preview: ${status.label}`}
+                className={cn('mr-1 size-2 shrink-0 rounded-full', status.dot)}
+              />
             </Hint>
-          )}
-          {(preview.repository || preview.commit) && (
-            <Hint label={[preview.repository, preview.commit].filter(Boolean).join(' · ')}>
-              <span className="hidden shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.6875rem] whitespace-nowrap text-muted-foreground @[22rem]/bar:inline">
-                {[preview.repository?.split('/').pop(), preview.commit && short(preview.commit)]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            </Hint>
-          )}
-          {view && (
-            <>
-              <BarButton
-                label={copied ? 'Copied' : 'Copy link'}
-                title={
-                  copied
-                    ? 'Copied'
-                    : 'Copy link: whoever opens it in the next 5 minutes can use the preview while it runs'
-                }
-                onClick={() =>
-                  void copyAddress(() => fresh(false)).then(
-                    () => {
-                      setCopied(true)
-                      setTimeout(() => setCopied(false), 1500)
-                    },
-                    (e: Error) => setError(e.message),
-                  )
-                }
-              >
-                {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+            {view && (
+              <BarButton label="Reload" title="Reload the page" onClick={() => reload()}>
+                <RotateCw aria-hidden />
               </BarButton>
-              <Button asChild variant="ghost" size="icon-xs" tooltip="Open in a new tab">
-                <a
-                  href={view.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Open in a new tab"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    void openTab()
-                  }}
+            )}
+            {view ? (
+              <PathField
+                key={preview.previewId}
+                page={select.page ?? opened?.path ?? new URL(view.url).pathname}
+                onOpen={(path) => {
+                  if (!select.navigate(path)) reload(path)
+                }}
+              />
+            ) : (
+              <Hint
+                label={`${preview.cwd ? `${preview.cwd}$ ` : ''}${preview.command} (port ${preview.port})`}
+              >
+                <span className={cn('min-w-0 flex-1 truncate px-1 text-xs', status.text)}>
+                  {status.label}
+                </span>
+              </Hint>
+            )}
+            {(preview.repository || preview.commit) && (
+              <Hint label={[preview.repository, preview.commit].filter(Boolean).join(' · ')}>
+                <span className="hidden shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.6875rem] whitespace-nowrap text-muted-foreground @[22rem]/bar:inline">
+                  {[preview.repository?.split('/').pop(), preview.commit && short(preview.commit)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </Hint>
+            )}
+            {view && (
+              <>
+                <BarButton
+                  label={copied ? 'Copied' : 'Copy link'}
+                  title={
+                    copied
+                      ? 'Copied'
+                      : 'Copy link: whoever opens it in the next 5 minutes can use the preview while it runs'
+                  }
+                  onClick={() =>
+                    void copyAddress(() => fresh(false)).then(
+                      () => {
+                        setCopied(true)
+                        setTimeout(() => setCopied(false), 1500)
+                      },
+                      (e: Error) => setError(e.message),
+                    )
+                  }
                 >
-                  <ExternalLink aria-hidden className="size-3.5" />
-                </a>
-              </Button>
-            </>
-          )}
-          <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
-          {view && select.available && onPick && (
+                  {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+                </BarButton>
+                <Button asChild variant="ghost" size="icon-xs" tooltip="Open in a new tab">
+                  <a
+                    href={view.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open in a new tab"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      void openTab()
+                    }}
+                  >
+                    <ExternalLink aria-hidden className="size-3.5" />
+                  </a>
+                </Button>
+              </>
+            )}
+            <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
+            {view && select.available && onPick && (
+              <BarButton
+                label={select.on === 'mention' ? 'Stop selecting' : 'Select an element'}
+                title={
+                  select.on === 'mention'
+                    ? 'Stop selecting (Esc)'
+                    : 'Select elements in the page and say what should change on each, then send them together'
+                }
+                pressed={select.on === 'mention'}
+                onClick={() => select.set(select.on === 'mention' ? false : 'mention')}
+              >
+                <SquareMousePointer aria-hidden />
+              </BarButton>
+            )}
+            {coding && (
+              <BarButton
+                label={showCode ? 'Hide the code' : 'Show the code'}
+                title={
+                  showCode
+                    ? 'Hide the code'
+                    : 'Show the code beside the preview: what you save shows in it'
+                }
+                pressed={showCode}
+                onClick={() => {
+                  if (showCode && select.on === 'code') select.set(false)
+                  setCodePanel(threadId, { open: !showCode })
+                }}
+              >
+                <CodeXml aria-hidden />
+              </BarButton>
+            )}
             <BarButton
-              label={select.on === 'mention' ? 'Stop selecting' : 'Select an element'}
-              title={
-                select.on === 'mention'
-                  ? 'Stop selecting (Esc)'
-                  : 'Select elements in the page and say what should change on each, then send them together'
-              }
-              pressed={select.on === 'mention'}
-              onClick={() => select.set(select.on === 'mention' ? false : 'mention')}
+              label={showLogs ? 'Hide output' : 'Show output'}
+              title={showLogs ? 'Hide output' : "Show the app's output"}
+              pressed={showLogs}
+              disabled={!live}
+              onClick={() => setShowLogs(!showLogs)}
             >
-              <SquareMousePointer aria-hidden />
+              <ScrollText aria-hidden />
             </BarButton>
-          )}
-          {coding && (
-            <BarButton
-              label={showCode ? 'Hide the code' : 'Show the code'}
-              title={
-                showCode
-                  ? 'Hide the code'
-                  : 'Show the code beside the preview: what you save shows in it'
-              }
-              pressed={showCode}
-              onClick={() => {
-                if (showCode && select.on === 'code') select.set(false)
-                setCodePanel(threadId, { open: !showCode })
-              }}
-            >
-              <CodeXml aria-hidden />
-            </BarButton>
-          )}
-          <BarButton
-            label={showLogs ? 'Hide output' : 'Show output'}
-            title={showLogs ? 'Hide output' : "Show the app's output"}
-            pressed={showLogs}
-            disabled={!live}
-            onClick={() => setShowLogs(!showLogs)}
-          >
-            <ScrollText aria-hidden />
-          </BarButton>
-        </div>
+          </div>
+        )}
         <PanelExpandButton />
         <Button
           type="button"
@@ -530,258 +546,262 @@ function LivePreviewPanel({
         </Button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <PreviewSplit
-          code={
-            showCode && coding ? (
-              <CodeWorkspace
-                threadId={threadId}
-                // Kept away from its thread: its files are no longer watched.
-                shown={!hidden}
-                teammateId={preview.teammateId!}
-                teammateName={coding.teammateName}
-                mayEdit={coding.mayEdit}
-                cwd={preview.cwd}
-                picking={select.on === 'code'}
-                onPick={
-                  select.available
-                    ? () => {
-                        code.clear()
-                        select.set(select.on === 'code' ? false : 'code')
-                      }
-                    : undefined
-                }
-                className="min-h-0 flex-1"
-              />
-            ) : null
-          }
-        >
-          {running && view ? (
-            <>
-              {otherCommit && (
-                <Notice icon={<GitCommitHorizontal aria-hidden className="size-4 shrink-0" />}>
-                  It runs <span className="font-mono">{short(preview.commit!)}</span>; the pull
-                  request is at <span className="font-mono">{short(expectedCommit)}</span>.
-                  {onAsk && (
-                    <NoticeAction
-                      onClick={() =>
-                        onAsk(
-                          `Please update your checkout to the latest commit of the pull request (${short(expectedCommit)}) and start its preview again.`,
-                        )
-                      }
-                    >
-                      Ask {teammateName} to update it
-                    </NoticeAction>
-                  )}
-                </Notice>
-              )}
-              {phase === 'checking' && (
-                <Notice
-                  icon={<LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />}
-                >
-                  Checking its pages as a person would open them…
-                </Notice>
-              )}
-              {phase === 'attention' && (
-                <Notice
-                  tone="destructive"
-                  icon={<CircleAlert aria-hidden className="size-4 shrink-0" />}
-                >
-                  {failedPages.length
-                    ? `The check found problems on ${failedPages.join(', ')}.`
-                    : 'The check found problems.'}
-                  {onAsk && (
-                    <NoticeAction
-                      onClick={() =>
-                        onAsk(
-                          `The preview's check found problems${failedPages.length ? ` on ${failedPages.join(', ')}` : ''}. Please fix them and check it again.`,
-                        )
-                      }
-                    >
-                      Ask {teammateName} to fix it
-                    </NoticeAction>
-                  )}
-                </Notice>
-              )}
-              {select.on === 'mention' && (
-                <Notice icon={<SquareMousePointer aria-hidden className="size-4 shrink-0" />}>
-                  Click an element to add it to your edits, then say what should change there
-                  {picked > 0 && ` · ${picked} added`}. Esc to stop.
-                </Notice>
-              )}
-              {select.on === 'code' && (
-                <Notice icon={<CodeXml aria-hidden className="size-4 shrink-0" />}>
-                  Click an element to open its code. Esc to stop.
-                </Notice>
-              )}
-              {code.state && (
-                <CodeNotice state={code.state} onOpen={code.open} onClose={code.clear} />
-              )}
-              {view.local && (
-                <p className="border-b px-3 py-1.5 text-xs text-muted-foreground">
-                  The app runs on {computerName}, so it opens there only, at{' '}
-                  <span className="font-mono text-foreground">{address}</span>.
-                </p>
-              )}
-              {localAccess === 'ask' && (
-                <Notice icon={<ShieldQuestion aria-hidden className="size-4 shrink-0" />}>
-                  To show it here, your browser asks to let this page reach apps on this computer:
-                  choose Allow.
-                  <NoticeAction onClick={() => void openTab()}>Open in a new tab</NoticeAction>
-                </Notice>
-              )}
-              {localAccess === 'denied' || localAccess === 'tab' ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
-                  <p className="max-w-sm">
-                    {localAccess === 'tab'
-                      ? 'This browser does not show an app running on this computer inside a page of Brigade. Open it in a new tab, or use Chrome or Brigade.app to see it here.'
-                      : 'Your browser blocks this page from reaching apps on this computer. To see it here, allow Local network access in the site settings (left of the address bar), then reload. Or open it in a new tab.'}
-                  </p>
-                  <Button size="sm" variant="outline" onClick={() => void openTab()}>
-                    <ExternalLink aria-hidden />
-                    Open in a new tab
-                  </Button>
-                </div>
-              ) : (
-                <iframe
-                  ref={select.frame}
-                  key={`${preview.previewId}:${frame}`}
-                  src={opened?.url ?? view.url}
-                  title={`Preview of the app ${teammateName} runs`}
-                  className="min-h-0 w-full flex-1 border-0 bg-white"
-                  // Its own origin, apart from the dashboard's: scripts and forms run as they would in a tab,
-                  // and what it opens (a sign-in tab) is a plain tab, without the frame's sandbox.
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
-                  allow={frameAllow(view.local)}
-                  referrerPolicy="no-referrer"
+      {showDevice ? (
+        deviceContent
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <PreviewSplit
+            code={
+              showCode && coding ? (
+                <CodeWorkspace
+                  threadId={threadId}
+                  // Kept away from its thread: its files are no longer watched.
+                  shown={!hidden}
+                  teammateId={preview.teammateId!}
+                  teammateName={coding.teammateName}
+                  mayEdit={coding.mayEdit}
+                  cwd={preview.cwd}
+                  picking={select.on === 'code'}
+                  onPick={
+                    select.available
+                      ? () => {
+                          code.clear()
+                          select.set(select.on === 'code' ? false : 'code')
+                        }
+                      : undefined
+                  }
+                  className="min-h-0 flex-1"
                 />
-              )}
-            </>
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
-              {preview.status === 'starting' ? (
-                <>
-                  <LoaderCircle aria-hidden className="size-5 animate-spin" />
-                  <p className="font-medium text-foreground">
-                    {preview.reason ??
-                      (phase === 'setup' ? 'Running its setup' : 'Starting the app')}
-                    {elapsed && (
-                      <span className="font-normal text-muted-foreground"> · {elapsed}</span>
-                    )}
-                  </p>
-                  {phase === 'setup' && (
-                    <p className="max-w-xs">
-                      Installing, starting its services and adding sample data. The first start can
-                      take a few minutes; later ones are quicker.
-                    </p>
-                  )}
-                  {lastLine && (
-                    <p
-                      className="max-w-full rounded bg-muted px-2 py-1 font-mono text-xs"
-                      title={lastLine}
-                    >
-                      <span className="block truncate">{lastLine}</span>
-                    </p>
-                  )}
-                </>
-              ) : running && !view && !error ? (
-                <>
-                  <LoaderCircle aria-hidden className="size-5 animate-spin" />
-                  <p>Opening the preview…</p>
-                </>
-              ) : running ? null : (
-                <>
-                  <p className="max-w-sm font-medium text-foreground">
-                    {endedText(preview.status as 'failed' | 'stopped', preview.reason)}
-                  </p>
-                  {waking && (
-                    <p className="max-w-xs">
-                      Starting the cloud computer first. It takes a minute or so; the preview starts
-                      once it is up.
-                    </p>
-                  )}
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {mayControl && onStart ? (
-                      <Button size="sm" disabled={starting} onClick={onStart}>
-                        {starting ? (
-                          <LoaderCircle aria-hidden className="animate-spin" />
-                        ) : (
-                          <Play aria-hidden />
-                        )}
-                        Start again
-                      </Button>
-                    ) : (
-                      !mayControl && <p>Ask {teammateName} to start it again.</p>
-                    )}
-                    {preview.status === 'failed' && onAsk && (
-                      <Button
-                        size="sm"
-                        variant="outline"
+              ) : null
+            }
+          >
+            {running && view ? (
+              <>
+                {otherCommit && (
+                  <Notice icon={<GitCommitHorizontal aria-hidden className="size-4 shrink-0" />}>
+                    It runs <span className="font-mono">{short(preview.commit!)}</span>; the pull
+                    request is at <span className="font-mono">{short(expectedCommit)}</span>.
+                    {onAsk && (
+                      <NoticeAction
                         onClick={() =>
                           onAsk(
-                            `The preview failed${preview.reason ? `: ${preview.reason}` : ''}. Please fix it and start it again.`,
+                            `Please update your checkout to the latest commit of the pull request (${short(expectedCommit)}) and start its preview again.`,
+                          )
+                        }
+                      >
+                        Ask {teammateName} to update it
+                      </NoticeAction>
+                    )}
+                  </Notice>
+                )}
+                {phase === 'checking' && (
+                  <Notice
+                    icon={<LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />}
+                  >
+                    Checking its pages as a person would open them…
+                  </Notice>
+                )}
+                {phase === 'attention' && (
+                  <Notice
+                    tone="destructive"
+                    icon={<CircleAlert aria-hidden className="size-4 shrink-0" />}
+                  >
+                    {failedPages.length
+                      ? `The check found problems on ${failedPages.join(', ')}.`
+                      : 'The check found problems.'}
+                    {onAsk && (
+                      <NoticeAction
+                        onClick={() =>
+                          onAsk(
+                            `The preview's check found problems${failedPages.length ? ` on ${failedPages.join(', ')}` : ''}. Please fix them and check it again.`,
                           )
                         }
                       >
                         Ask {teammateName} to fix it
-                      </Button>
+                      </NoticeAction>
                     )}
+                  </Notice>
+                )}
+                {select.on === 'mention' && (
+                  <Notice icon={<SquareMousePointer aria-hidden className="size-4 shrink-0" />}>
+                    Click an element to add it to your edits, then say what should change there
+                    {picked > 0 && ` · ${picked} added`}. Esc to stop.
+                  </Notice>
+                )}
+                {select.on === 'code' && (
+                  <Notice icon={<CodeXml aria-hidden className="size-4 shrink-0" />}>
+                    Click an element to open its code. Esc to stop.
+                  </Notice>
+                )}
+                {code.state && (
+                  <CodeNotice state={code.state} onOpen={code.open} onClose={code.clear} />
+                )}
+                {view.local && (
+                  <p className="border-b px-3 py-1.5 text-xs text-muted-foreground">
+                    The app runs on {computerName}, so it opens there only, at{' '}
+                    <span className="font-mono text-foreground">{address}</span>.
+                  </p>
+                )}
+                {localAccess === 'ask' && (
+                  <Notice icon={<ShieldQuestion aria-hidden className="size-4 shrink-0" />}>
+                    To show it here, your browser asks to let this page reach apps on this computer:
+                    choose Allow.
+                    <NoticeAction onClick={() => void openTab()}>Open in a new tab</NoticeAction>
+                  </Notice>
+                )}
+                {localAccess === 'denied' || localAccess === 'tab' ? (
+                  <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+                    <p className="max-w-sm">
+                      {localAccess === 'tab'
+                        ? 'This browser does not show an app running on this computer inside a page of Brigade. Open it in a new tab, or use Chrome or Brigade.app to see it here.'
+                        : 'Your browser blocks this page from reaching apps on this computer. To see it here, allow Local network access in the site settings (left of the address bar), then reload. Or open it in a new tab.'}
+                    </p>
+                    <Button size="sm" variant="outline" onClick={() => void openTab()}>
+                      <ExternalLink aria-hidden />
+                      Open in a new tab
+                    </Button>
                   </div>
-                </>
-              )}
-              {error && <p className="text-destructive-text">{error}</p>}
+                ) : (
+                  <iframe
+                    ref={select.frame}
+                    key={`${preview.previewId}:${frame}`}
+                    src={opened?.url ?? view.url}
+                    title={`Preview of the app ${teammateName} runs`}
+                    className="min-h-0 w-full flex-1 border-0 bg-white"
+                    // Its own origin, apart from the dashboard's: scripts and forms run as they would in a tab,
+                    // and what it opens (a sign-in tab) is a plain tab, without the frame's sandbox.
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+                    allow={frameAllow(view.local)}
+                    referrerPolicy="no-referrer"
+                  />
+                )}
+              </>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+                {preview.status === 'starting' ? (
+                  <>
+                    <LoaderCircle aria-hidden className="size-5 animate-spin" />
+                    <p className="font-medium text-foreground">
+                      {preview.reason ??
+                        (phase === 'setup' ? 'Running its setup' : 'Starting the app')}
+                      {elapsed && (
+                        <span className="font-normal text-muted-foreground"> · {elapsed}</span>
+                      )}
+                    </p>
+                    {phase === 'setup' && (
+                      <p className="max-w-xs">
+                        Installing, starting its services and adding sample data. The first start
+                        can take a few minutes; later ones are quicker.
+                      </p>
+                    )}
+                    {lastLine && (
+                      <p
+                        className="max-w-full rounded bg-muted px-2 py-1 font-mono text-xs"
+                        title={lastLine}
+                      >
+                        <span className="block truncate">{lastLine}</span>
+                      </p>
+                    )}
+                  </>
+                ) : running && !view && !error ? (
+                  <>
+                    <LoaderCircle aria-hidden className="size-5 animate-spin" />
+                    <p>Opening the preview…</p>
+                  </>
+                ) : running ? null : (
+                  <>
+                    <p className="max-w-sm font-medium text-foreground">
+                      {endedText(preview.status as 'failed' | 'stopped', preview.reason)}
+                    </p>
+                    {waking && (
+                      <p className="max-w-xs">
+                        Starting the cloud computer first. It takes a minute or so; the preview
+                        starts once it is up.
+                      </p>
+                    )}
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {mayControl && onStart ? (
+                        <Button size="sm" disabled={starting} onClick={onStart}>
+                          {starting ? (
+                            <LoaderCircle aria-hidden className="animate-spin" />
+                          ) : (
+                            <Play aria-hidden />
+                          )}
+                          Start again
+                        </Button>
+                      ) : (
+                        !mayControl && <p>Ask {teammateName} to start it again.</p>
+                      )}
+                      {preview.status === 'failed' && onAsk && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            onAsk(
+                              `The preview failed${preview.reason ? `: ${preview.reason}` : ''}. Please fix it and start it again.`,
+                            )
+                          }
+                        >
+                          Ask {teammateName} to fix it
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                )}
+                {error && <p className="text-destructive-text">{error}</p>}
+              </div>
+            )}
+          </PreviewSplit>
+
+          {showLogs && (
+            <div className="flex max-h-[40%] min-h-32 flex-col border-t">
+              <div className="flex items-center gap-2 px-3 py-1.5">
+                <span className="flex-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                  Output
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  tooltip="Refresh"
+                  aria-label="Refresh output"
+                  onClick={() => void loadLogs()}
+                >
+                  <RotateCw aria-hidden />
+                </Button>
+              </div>
+              <pre className="min-h-0 flex-1 overflow-auto px-3 pb-3 font-mono text-xs whitespace-pre-wrap">
+                {logs ?? 'Loading…'}
+              </pre>
             </div>
           )}
-        </PreviewSplit>
 
-        {showLogs && (
-          <div className="flex max-h-[40%] min-h-32 flex-col border-t">
-            <div className="flex items-center gap-2 px-3 py-1.5">
-              <span className="flex-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                Output
-              </span>
+          {mayControl && live && (
+            <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
+              {running && error && <p className="text-xs text-destructive-text">{error}</p>}
+              <span className="flex-1" />
               <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                tooltip="Refresh"
-                aria-label="Refresh output"
-                onClick={() => void loadLogs()}
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => void control('restart')}
               >
-                <RotateCw aria-hidden />
+                <Power aria-hidden />
+                Restart
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => void control('stop')}
+              >
+                <Square aria-hidden />
+                Stop
               </Button>
             </div>
-            <pre className="min-h-0 flex-1 overflow-auto px-3 pb-3 font-mono text-xs whitespace-pre-wrap">
-              {logs ?? 'Loading…'}
-            </pre>
-          </div>
-        )}
-
-        {mayControl && live && (
-          <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
-            {running && error && <p className="text-xs text-destructive-text">{error}</p>}
-            <span className="flex-1" />
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => void control('restart')}
-            >
-              <Power aria-hidden />
-              Restart
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => void control('stop')}
-            >
-              <Square aria-hidden />
-              Stop
-            </Button>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </SidePanel>
   )
 }
@@ -1349,12 +1369,182 @@ function NoticeAction({ onClick, children }: { onClick: () => void; children: Re
   )
 }
 
+export type PreviewPanelDevices = {
+  enabled: boolean
+  device?: ThreadDevice
+  cloud: boolean
+  online: boolean
+  request?: { mode: 'web' | 'device'; key: number }
+}
+
+export type PreviewPanelProps = Omit<
+  Parameters<typeof LivePreviewPanel>[0],
+  'preview' | 'modeSwitch' | 'showDevice' | 'deviceContent'
+> & {
+  preview?: ThreadPreview
+  devices?: PreviewPanelDevices
+}
+
+function ModeSwitch({
+  mode,
+  onChange,
+  webLive,
+  hasLiveDevice,
+}: {
+  mode: 'web' | 'device'
+  onChange: (mode: 'web' | 'device') => void
+  webLive: boolean
+  hasLiveDevice: boolean
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Preview view"
+      className="mr-1 inline-flex h-8 shrink-0 items-center rounded-lg border bg-muted/50 p-0.5"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === 'web'}
+        onClick={() => onChange('web')}
+        className={cn(
+          'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors',
+          mode === 'web'
+            ? 'bg-background text-foreground shadow-xs'
+            : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        <Globe aria-hidden className="size-3.5" />
+        <span>Web</span>
+        {webLive && <span aria-hidden className="size-1.5 rounded-full bg-success" />}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === 'device'}
+        onClick={() => onChange('device')}
+        className={cn(
+          'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors',
+          mode === 'device'
+            ? 'bg-background text-foreground shadow-xs'
+            : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        <Smartphone aria-hidden className="size-3.5" />
+        <span>Device</span>
+        {hasLiveDevice && <span aria-hidden className="size-1.5 rounded-full bg-success" />}
+      </button>
+    </div>
+  )
+}
+
 /** In the demo, what it would show: there is no computer behind it (components/demo-machine.tsx). */
-export function PreviewPanel(props: Parameters<typeof LivePreviewPanel>[0]) {
-  if (DEMO && props.hidden) return null
-  return DEMO ? (
-    <DemoMachine what="preview" onClose={props.onClose} />
-  ) : (
-    <LivePreviewPanel {...props} />
+export function PreviewPanel({ preview, devices, ...rest }: PreviewPanelProps) {
+  const devicesEnabled = !!devices?.enabled
+  const [mode, setMode] = useState<'web' | 'device'>(() => {
+    if (!devicesEnabled) return 'web'
+    if (devices.request) return devices.request.mode
+    if (!preview) return 'device'
+    return deviceLive(devices.device) && !previewLive(preview) ? 'device' : 'web'
+  })
+
+  const lastRequestKey = useRef(devices?.request?.key)
+  useEffect(() => {
+    if (!devicesEnabled || !devices?.request) return
+    if (devices.request.key === lastRequestKey.current) return
+    lastRequestKey.current = devices.request.key
+    setMode(devices.request.mode)
+  }, [devicesEnabled, devices?.request])
+
+  if (DEMO && rest.hidden) return null
+  if (DEMO) return <DemoMachine what="preview" onClose={rest.onClose} />
+
+  const modeSwitch = devicesEnabled ? (
+    <ModeSwitch
+      mode={mode}
+      onChange={setMode}
+      webLive={previewLive(preview)}
+      hasLiveDevice={deviceLive(devices?.device)}
+    />
+  ) : undefined
+
+  const deviceContent = devicesEnabled ? (
+    <DeviceView
+      threadId={rest.threadId}
+      device={devices.device}
+      computerName={rest.computerName}
+      computerCloud={devices.cloud}
+      computerOnline={devices.online}
+      mayControl={rest.mayControl}
+      hidden={rest.hidden || mode !== 'device'}
+    />
+  ) : undefined
+
+  if (preview) {
+    return (
+      <LivePreviewPanel
+        {...rest}
+        preview={preview}
+        modeSwitch={modeSwitch}
+        showDevice={devicesEnabled && mode === 'device'}
+        deviceContent={deviceContent}
+      />
+    )
+  }
+
+  if (!devicesEnabled) return null
+
+  return (
+    <SidePanel
+      aria-label="Preview"
+      name={PREVIEW_PANEL}
+      hidden={rest.hidden}
+      onClose={rest.onClose}
+      rememberFull={`brigade:preview-full:${rest.threadId}`}
+    >
+      <div className="flex flex-nowrap items-center gap-1 border-b px-3 py-2.5">
+        {modeSwitch}
+        <div className="min-w-0 flex-1" />
+        <PanelExpandButton />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={rest.onClose}
+          aria-label="Close preview"
+          tooltip="Close"
+        >
+          <X aria-hidden />
+        </Button>
+      </div>
+      {mode === 'device' ? (
+        deviceContent
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+          <Globe aria-hidden className="size-8 text-muted-foreground" />
+          <div className="max-w-sm space-y-1">
+            <p className="text-sm font-medium text-foreground">No web preview running</p>
+            <p className="text-xs text-muted-foreground">
+              Start a web preview for this thread or switch to Device to stream a simulator.
+            </p>
+          </div>
+          {rest.mayControl && rest.onStart && (
+            <Button type="button" size="sm" disabled={rest.starting} onClick={rest.onStart}>
+              {rest.starting ? (
+                <>
+                  <LoaderCircle aria-hidden className="mr-1.5 size-3.5 animate-spin" />
+                  Starting…
+                </>
+              ) : (
+                <>
+                  <Play aria-hidden className="mr-1.5 size-3.5" />
+                  Start web preview
+                </>
+              )}
+            </Button>
+          )}
+        </div>
+      )}
+    </SidePanel>
   )
 }

@@ -67,6 +67,7 @@ import {
 } from '@brigade/contracts'
 import {
   Globe,
+  Smartphone,
   ChevronDown,
   Check,
   ChevronRight,
@@ -349,6 +350,15 @@ export type Item =
       failed?: string[]
       reason?: string
     }
+  | {
+      kind: 'device'
+      key: string
+      deviceId: string
+      name: string
+      platform: 'ios' | 'android'
+      status: 'running' | 'failed' | 'stopped'
+      reason?: string
+    }
 
 export type Limits = NonNullable<Extract<AgentEvent, { type: 'usage.updated' }>['limits']>
 
@@ -412,6 +422,7 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
     let turnFailed = false
     let turnStartedAt: number | undefined
     let lastPreview: { previewId: string; status: string } | undefined
+    let lastDevice: { deviceId: string; status: string } | undefined
     // The running turn's background work, by task id: Claude Code sends every one still running at each change.
     let background = new Map<string, BackgroundTask>()
     // The running turn only waits on that work: 'steered' once a message went in.
@@ -845,6 +856,21 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
             status,
             ...(e.repository ? { repository: e.repository } : {}),
             ...(e.check?.failed?.length ? { failed: e.check.failed } : {}),
+            ...(e.reason ? { reason: e.reason } : {}),
+          })
+          break
+        }
+        case 'device.changed': {
+          if (e.status === 'starting') break
+          if (lastDevice?.deviceId === e.deviceId && lastDevice.status === e.status) break
+          lastDevice = { deviceId: e.deviceId, status: e.status }
+          add({
+            kind: 'device',
+            key: `dv${seq}`,
+            deviceId: e.deviceId,
+            name: e.name,
+            platform: e.platform,
+            status: e.status,
             ...(e.reason ? { reason: e.reason } : {}),
           })
           break
@@ -2640,6 +2666,7 @@ export function ThreadItems({
   teammate,
   teammates = [],
   onOpenPreview,
+  onOpenDevice,
   previewStart,
   working = false,
   starting = false,
@@ -2698,6 +2725,8 @@ export function ThreadItems({
   teammates?: { id: string; name: string; harness: string }[]
   /** Opens the thread's preview beside it; set while one runs. */
   onOpenPreview?: () => void
+  /** Opens the thread's live device simulator view beside it; set while one runs. */
+  onOpenDevice?: () => void
   /** Starts the thread's preview, for a teammate's preview button. Unset where it cannot. */
   previewStart?: ReplyPreview
   /** A teammate's turn runs now: its latest steps show live, with how long it has worked. */
@@ -3362,6 +3391,29 @@ export function ThreadItems({
               !items.slice(i + 1).some((later) => later.kind === 'preview') && (
                 <Button type="button" size="sm" variant="outline" onClick={onOpenPreview}>
                   Open preview
+                </Button>
+              )}
+          </div>
+        )
+      case 'device':
+        return (
+          <div
+            key={item.key}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
+          >
+            <Smartphone aria-hidden className="size-4 shrink-0" />
+            <span>
+              {item.status === 'running'
+                ? `${item.name} live`
+                : item.status === 'failed'
+                  ? `${item.name} failed${item.reason ? `: ${item.reason}` : ''}`
+                  : `${item.name} closed${item.reason && item.reason !== 'Closed' ? `: ${item.reason}` : ''}`}
+            </span>
+            {item.status === 'running' &&
+              onOpenDevice &&
+              !items.slice(i + 1).some((later) => later.kind === 'device') && (
+                <Button type="button" size="sm" variant="outline" onClick={onOpenDevice}>
+                  Open device
                 </Button>
               )}
           </div>

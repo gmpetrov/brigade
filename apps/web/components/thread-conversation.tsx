@@ -83,6 +83,7 @@ import { TeachTask } from '@/components/teach-task'
 import { AskedDocument, DocumentsButton, useDocumentPanel } from '@/components/document-panel'
 import { FileLinksProvider } from '@/components/file-links'
 import { FilePanel } from '@/components/file-panel'
+import { deviceLive, useThreadDevice } from '@/components/device-view'
 import {
   dropKeptDesign,
   dropKeptPreview,
@@ -359,9 +360,16 @@ export function ThreadConversation({
   }, [opened, delivered, id])
   const outputs = useThreadOutputs(events)
   const preview = useCheckedPreview(id, useThreadPreview(events))
-  // Preview is offered once there is something to preview: a preview it had, or code it checked out.
+  const devicesEnabled = me.features?.includes('devices') ?? false
+  const device = useThreadDevice(events)
+  const hasLiveDevice = devicesEnabled && deviceLive(device)
+  // Preview is offered once there is something to preview: a preview it had, code it checked out,
+  // or a device simulator on the member's local computer (when the devices feature is enabled).
   const repositories = useThreadRepositories(events)
-  const offersPreview = !!preview || repositories.length > 0
+  const offersPreview =
+    !!preview ||
+    repositories.length > 0 ||
+    (devicesEnabled && (!!device || thread.data?.computer.kind === 'member_machine'))
   // Whose code its Changes show: the teammate that last checked out code here.
   const codeTeammateId = useMemo(() => {
     const event = events.findLast(
@@ -638,13 +646,34 @@ export function ThreadConversation({
     setChangesOpen(false)
     setFile(f)
   }
-  const openPreview = () => {
+  const [previewModeRequest, setPreviewModeRequest] = useState<{
+    mode: 'web' | 'device'
+    key: number
+  }>()
+  const openPreview = (mode?: 'web' | 'device') => {
     if (!expanded) onExpand()
     documents.close()
     setFile(undefined)
     setChangesOpen(false)
+    if (mode) setPreviewModeRequest((prev) => ({ mode, key: (prev?.key ?? 0) + 1 }))
     setPreviewing(true)
   }
+  const lastLiveDeviceRef = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!devicesEnabled) return
+    const key =
+      device && (device.status === 'starting' || device.status === 'running')
+        ? `${device.deviceId}:${device.status}`
+        : undefined
+    if (key && key !== lastLiveDeviceRef.current) {
+      const prevDeviceId = lastLiveDeviceRef.current?.split(':')[0]
+      lastLiveDeviceRef.current = key
+      if (prevDeviceId !== device!.deviceId) openPreview('device')
+    } else if (!key) {
+      lastLiveDeviceRef.current = undefined
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- auto-open once per device launch
+  }, [devicesEnabled, device?.deviceId, device?.status])
   useEffect(() => {
     if (documents.current) {
       setFile(undefined)
@@ -1573,9 +1602,12 @@ export function ThreadConversation({
       disabled={previewStart.busy}
       onClick={() => {
         if (previewing) return setPreviewing(false)
-        if (live) return openPreview()
+        if (live) return openPreview('web')
+        if (hasLiveDevice) return openPreview('device')
+        if (!preview && devicesEnabled && t.computer.kind === 'member_machine')
+          return openPreview('device')
         // Stopped: the panel says what happens while it starts again.
-        if (preview) openPreview()
+        if (preview) openPreview('web')
         void previewStart.start()
       }}
       tooltip={
@@ -1591,13 +1623,23 @@ export function ThreadConversation({
       ) : (
         <Globe aria-hidden />
       )}
-      {preview && live && (
+      {((preview && live) || hasLiveDevice) && (
         <span
           className={cn(
             'absolute top-0.5 right-0.5 size-2 rounded-full ring-2 ring-card',
-            PHASE[previewPhase(preview)].dot,
+            preview && live
+              ? PHASE[previewPhase(preview)].dot
+              : device?.status === 'running'
+                ? 'bg-success'
+                : 'bg-warning animate-pulse',
           )}
-          aria-label={PHASE[previewPhase(preview)].label}
+          aria-label={
+            preview && live
+              ? PHASE[previewPhase(preview)].label
+              : device?.status === 'running'
+                ? 'Device live'
+                : 'Device starting'
+          }
           role="img"
         />
       )}
@@ -1677,12 +1719,23 @@ export function ThreadConversation({
       )}
 
       {/* Rendered by the dashboard, so its frame stays as it was while another thread shows. */}
-      {previewing && preview && (
+      {previewing && (preview || devicesEnabled) && (
         <KeepPreview
           shown={expanded && !file && !documents.current}
           threadId={t.id}
-          preview={preview}
-          teammateName={people.find((p) => p.id === preview.teammateId)?.name ?? answering.name}
+          {...(preview ? { preview } : {})}
+          {...(devicesEnabled
+            ? {
+                devices: {
+                  enabled: true,
+                  ...(device ? { device } : {}),
+                  cloud: t.computer.kind === 'cloud',
+                  online: !!machineOnline,
+                  ...(previewModeRequest ? { request: previewModeRequest } : {}),
+                },
+              }
+            : {})}
+          teammateName={people.find((p) => p.id === preview?.teammateId)?.name ?? answering.name}
           computerName={t.computer.name}
           mayControl={t.mayPrompt}
           onClose={() => setPreviewing(false)}
@@ -1886,7 +1939,8 @@ export function ThreadConversation({
                             queueAction(messageId, { action }),
                         }
                       : {})}
-                    onOpenPreview={previewLive(preview) ? openPreview : undefined}
+                    onOpenPreview={previewLive(preview) ? () => openPreview('web') : undefined}
+                    onOpenDevice={hasLiveDevice ? () => openPreview('device') : undefined}
                     previewStart={{
                       live,
                       busy: previewStart.busy,

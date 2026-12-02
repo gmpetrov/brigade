@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { MessageAttachment } from './attachments.js'
 import { PROPOSE_TEAM_TOOL } from './chief.js'
 import { CredentialKind } from './credentials.js'
+import { DeviceInfo } from './devices.js'
 import { EnvName, PreviewInfo } from './previews.js'
 import { RepositoryName } from './repositories.js'
 
@@ -732,6 +733,8 @@ export const AgentEvent = z.discriminatedUnion('type', [
   }),
   /** A thread's live preview started, answers, failed or stopped. The latest one is its state. */
   z.object({ ...base, type: z.literal('preview.changed'), ...PreviewInfo.shape }),
+  /** A thread's live device simulator started, answers, failed or stopped. The latest one is its state. */
+  z.object({ ...base, type: z.literal('device.changed'), ...DeviceInfo.shape }),
   /**
    * The repositories checked out in a teammate's folder of the thread ("owner/name"),
    * after a turn that changed them. The latest one per teammate is what the thread

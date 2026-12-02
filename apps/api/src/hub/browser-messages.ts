@@ -1,16 +1,27 @@
 // A dashboard's messages, as its workspace's hub takes them (src/hub/workspace-hub.ts): it
 // follows threads (their events replayed, then live), says when it is in view, and relays
 // takeover terminals to the runner that runs their shell.
-import { BrowserToApi } from '@brigade/contracts'
+import { BrowserToApi, DEVICE_PROTOCOL } from '@brigade/contracts'
 import { audit } from '../audit.js'
 import { sequenced, threadEvents } from '../cold-events.js'
 import { prisma, scoped } from '../db.js'
+import { featuresOfMember } from '../features.js'
 import { historyContext, pageStart } from '../thread-history.js'
 import { specFor } from '../thread-spec.js'
 import type { BrowserConn } from './host.js'
 import type { WorkspaceHub } from './workspace-hub.js'
 
-export async function onBrowserMessage(hub: WorkspaceHub, conn: BrowserConn, raw: string) {
+export type BrowserMessageDeps = {
+  hasDevicesFeature?: (memberId: string, workspaceId: string) => Promise<boolean>
+  dropLapsed?: (hub: WorkspaceHub, conn: BrowserConn) => Promise<boolean>
+}
+
+export async function onBrowserMessage(
+  hub: WorkspaceHub,
+  conn: BrowserConn,
+  raw: string,
+  deps: BrowserMessageDeps = {},
+) {
   // Closed by the hub (dropMember): what still arrives on it is not heard.
   if (!hub.browsers.has(conn)) return
   const send = (message: Parameters<WorkspaceHub['send']>[1]) => hub.send(conn, message)
@@ -38,9 +49,49 @@ export async function onBrowserMessage(hub: WorkspaceHub, conn: BrowserConn, raw
     hub.sendToRunner(terminal.computerId, message)
     return
   }
-  // What opens a thread or a terminal finds the membership as the socket knows it, or closes it.
+  if (message.type === 'device.input.send' || message.type === 'device.input.close') {
+    const stream = (conn.deviceStreams ?? []).find((s) => s.streamId === message.streamId)
+    if (!stream) return
+    if (message.type === 'device.input.close') hub.removeDeviceStream(conn, message.streamId)
+    hub.sendToRunner(stream.computerId, message)
+    return
+  }
+  if (message.type === 'device.peer.heartbeat') {
+    const lapsed = deps.dropLapsed
+      ? await deps.dropLapsed(hub, conn)
+      : (await hub.dropLapsed([conn])).size > 0
+    if (lapsed) return
+    const allowed = deps.hasDevicesFeature
+      ? await deps.hasDevicesFeature(scope.memberId, scope.workspaceId)
+      : (await featuresOfMember(scope.memberId, scope.workspaceId)).has('devices')
+    if (!allowed) {
+      closeSocketDeviceStreams(hub, conn, 'Device simulators are not enabled for this workspace')
+      hub.removeDevicePeer(conn, message.peerSessionId)
+      send({
+        type: 'device.peer.expired',
+        peerSessionId: message.peerSessionId,
+        reason: 'Device simulators are not enabled for this workspace',
+      })
+      return
+    }
+    const stream = (conn.deviceStreams ?? []).find((s) => s.sessionId === message.sessionId)
+    if (stream) {
+      hub.noteDevicePeer(conn, {
+        peerSessionId: message.peerSessionId,
+        computerId: stream.computerId,
+      })
+      hub.sendToRunner(stream.computerId, {
+        type: 'device.peer.heartbeat',
+        peerSessionId: message.peerSessionId,
+      })
+      return
+    }
+    return relayDeviceHeartbeat(hub, conn, message)
+  }
+  // What opens a thread, a terminal or a device input stream checks membership first.
   if ((await hub.dropLapsed([conn])).size) return
   if (message.type === 'terminal.open') return openTerminal(hub, conn, message)
+  if (message.type === 'device.input.open') return openDeviceInput(hub, conn, message)
 
   const session = await prisma.session.findFirst({
     where: {
@@ -134,5 +185,87 @@ async function openTerminal(
     actor: { type: 'member', id: scope.memberId },
     action: 'takeover.terminal_opened',
     target: { type: 'thread', id: thread.id },
+  })
+}
+
+/** A device simulator input bridge on the member's local computer (docs/devices.md). */
+async function openDeviceInput(
+  hub: WorkspaceHub,
+  conn: BrowserConn,
+  message: Extract<BrowserToApi, { type: 'device.input.open' }>,
+) {
+  const { scope } = conn
+  const fail = (reason: string) => {
+    hub.removeDeviceStream(conn, message.streamId)
+    hub.send(conn, {
+      type: 'device.input.closed',
+      streamId: message.streamId,
+      reason,
+    })
+  }
+  const features = await featuresOfMember(scope.memberId, scope.workspaceId)
+  if (!features.has('devices')) return fail('Device simulators are not enabled for this workspace')
+  const db = scoped(scope)
+  const thread = await db.session.findFirst({
+    where: { id: message.sessionId },
+    include: { computer: true },
+  })
+  if (!thread) return fail('Thread not found')
+  if (thread.computer.kind !== 'member_machine')
+    return fail('Device simulators are only available on your local computer in Phase 1')
+  if (thread.computer.memberId !== scope.memberId)
+    return fail('Only the owner of this computer can control its device simulators')
+  if (!hub.isOnline(thread.computerId)) return fail('The computer is offline')
+  const protocol = hub.runnerProtocol(thread.computerId)
+  if (protocol !== undefined && protocol < DEVICE_PROTOCOL)
+    return fail("This computer's Brigade runner is too old for device simulators; update it first")
+  if (hub.deviceStreamOf(message.streamId)) return
+  hub.addDeviceStream(conn, {
+    streamId: message.streamId,
+    computerId: thread.computerId,
+    sessionId: thread.id,
+  })
+  const sent = hub.sendToRunner(thread.computerId, {
+    type: 'device.input.open',
+    streamId: message.streamId,
+    sessionId: thread.id,
+    deviceId: message.deviceId,
+    platform: message.platform,
+  })
+  if (!sent) return fail('The computer is offline')
+}
+
+function closeSocketDeviceStreams(hub: WorkspaceHub, conn: BrowserConn, reason: string) {
+  const streams = conn.deviceStreams ?? []
+  if (streams.length === 0) return
+  conn.deviceStreams = []
+  hub.host.persist(conn)
+  for (const s of streams) {
+    hub.sendToRunner(s.computerId, { type: 'device.input.close', streamId: s.streamId })
+    hub.send(conn, { type: 'device.input.closed', streamId: s.streamId, reason })
+  }
+}
+
+/** Relays a WebRTC viewer presence heartbeat when no input stream is currently attached on this socket. */
+async function relayDeviceHeartbeat(
+  hub: WorkspaceHub,
+  conn: BrowserConn,
+  message: Extract<BrowserToApi, { type: 'device.peer.heartbeat' }>,
+) {
+  const { scope } = conn
+  const db = scoped(scope)
+  const thread = await db.session.findFirst({
+    where: { id: message.sessionId },
+    include: { computer: true },
+  })
+  if (!thread || thread.computer.kind !== 'member_machine') return
+  if (thread.computer.memberId !== scope.memberId) return
+  hub.noteDevicePeer(conn, {
+    peerSessionId: message.peerSessionId,
+    computerId: thread.computerId,
+  })
+  hub.sendToRunner(thread.computerId, {
+    type: 'device.peer.heartbeat',
+    peerSessionId: message.peerSessionId,
   })
 }

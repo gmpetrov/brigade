@@ -153,6 +153,7 @@ export function instructions(
     projectDocuments(spec),
     spec.git && code(spec),
     PREVIEWS,
+    spec.devices && DEVICES,
     // Where its starter chose a machine of its own for the thread (the preview_machines feature).
     spec.machine && CLOUD && machine(spec),
     skills(spec),
@@ -1086,6 +1087,15 @@ const PREVIEWS =
   'the test setup itself fails (a server that will not start, a sign-in, a port), stop and say what you ' +
   'could not check, rather than debugging the setup. ' +
   'Before you start, set up, check or save one, read the `brigade-previews` skill.'
+
+const DEVICES =
+  '## Devices\n\n' +
+  'When the work involves an iOS or Android app on a simulator or emulator, use `device_list` to see what is ' +
+  'available on this computer, `device_open` to boot or attach a device (which opens the live Device view for ' +
+  'the member and returns a pre-bound `agent-device` launcher path to drive the app via accessibility snapshots ' +
+  'and actions), `device_screenshot` to inspect the screen (it saves a PNG in `images/`), and `device_close` ' +
+  'when finished. In Phase 1, simulators run on the member’s local computer (Mac / PC) and stream live to any ' +
+  'browser over WebRTC; on a cloud computer, `device_list` reports that local simulators are unavailable.'
 
 /**
  * Heavy work: a thread with a machine of its own runs there what the shared computer cannot take

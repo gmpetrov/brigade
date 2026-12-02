@@ -14,6 +14,7 @@ export * from './commands.js'
 export * from './credentials.js'
 export * from './decisions.js'
 export * from './design.js'
+export * from './devices.js'
 export * from './dictation.js'
 export * from './email.js'
 export * from './errors.js'
@@ -143,8 +144,10 @@ export * from './usage.js'
  *     start_child's `computer`, `files`, `repos` and `wake`; a sub-thread above the last level starts
  *     its own; the report status `needs_parent`; follow_thread on any thread it may write in.
  * 58: a thread's own harness and model (THREAD_RUN_PROTOCOL): ThreadSpec.model, in the agent's key.
+ * 59: device simulators (DEVICE_PROTOCOL, docs/devices.md): ThreadSpec.devices; device.changed
+ *     events; device.* runner/hub messages for WebRTC signaling, input bridging and device_* tools.
  */
-export const PROTOCOL_VERSION = 58
+export const PROTOCOL_VERSION = 59
 /**
  * Runners from this version on make a session's agent anew when the thread's own model changes
  * (ThreadSpec.model in agentKey). An older one would keep a warm session on the old model while

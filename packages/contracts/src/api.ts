@@ -1,6 +1,7 @@
 // HTTP payloads and the browser WebSocket protocol.
 import { z } from 'zod'
 import { AttachmentIds } from './attachments.js'
+import { DeviceInputEvent, DevicePlatform, DeviceScreenState } from './devices.js'
 import { AskReply, QuestionAnswer, ReplyTo, SequencedEvent, TicketAnswer } from './events.js'
 import { LibraryAccess, LibraryPath } from './library.js'
 import { StartOnLines } from './lists.js'
@@ -544,6 +545,26 @@ export const BrowserToApi = z.discriminatedUnion('type', [
     data: z.string().max(65_536),
   }),
   z.object({ type: z.literal('terminal.close'), terminalId: z.string() }),
+  /** Input channel for a live device simulator on the member's computer (docs/devices.md). */
+  z.object({
+    type: z.literal('device.input.open'),
+    streamId: z.string().uuid(),
+    sessionId: z.string(),
+    deviceId: z.string().min(1).max(256),
+    platform: DevicePlatform,
+  }),
+  z.object({
+    type: z.literal('device.input.send'),
+    streamId: z.string(),
+    event: DeviceInputEvent,
+  }),
+  z.object({ type: z.literal('device.input.close'), streamId: z.string() }),
+  /** Presence heartbeat sent every ~30 s while a browser WebRTC viewer is connected (docs/devices.md). */
+  z.object({
+    type: z.literal('device.peer.heartbeat'),
+    sessionId: z.string(),
+    peerSessionId: z.uuid(),
+  }),
   /** The dashboard is in view or not: notifications wait while a member is looking. */
   z.object({ type: z.literal('presence'), visible: z.boolean() }),
   /**
@@ -618,6 +639,23 @@ export const ApiToBrowser = z.discriminatedUnion('type', [
     type: z.literal('terminal.exit'),
     terminalId: z.string(),
     code: z.number().int().nullable(),
+  }),
+  /** Screen state and input readiness from a thread's device simulator input bridge. */
+  z.object({
+    type: z.literal('device.screen'),
+    streamId: z.string(),
+    screen: DeviceScreenState,
+  }),
+  z.object({
+    type: z.literal('device.input.closed'),
+    streamId: z.string(),
+    reason: z.string().optional(),
+  }),
+  /** A WebRTC viewer's peer session expired or was closed on the runner; the browser should reconnect. */
+  z.object({
+    type: z.literal('device.peer.expired'),
+    peerSessionId: z.uuid(),
+    reason: z.string().optional(),
   }),
   /** Sign-in progress, sent only to the member who owns the account. */
   z.object({

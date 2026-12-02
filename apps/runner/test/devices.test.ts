@@ -1,0 +1,1139 @@
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { execFile, spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { promisify } from 'node:util'
+import {
+  DeviceWebRtcCloseRequest,
+  DeviceWebRtcOfferRequest,
+  type DeviceInfo,
+  type ThreadSpec,
+} from '@brigade/contracts'
+import { WebSocketServer } from 'ws'
+import {
+  agentDeviceSessionName,
+  agentDeviceTargetArgs,
+  bindAgentDeviceLauncher,
+  pruneAgentDeviceLaunchers,
+  removeAgentDeviceLauncher,
+  writeAgentDeviceConfig,
+} from '../src/devices/agent-shim.js'
+import { CaffeinateLock } from '../src/devices/caffeinate.js'
+import {
+  CLOUD_PHASE1_NOTICE,
+  DeviceManager,
+  buildAgentQuickStart,
+  pngDimensions,
+} from '../src/devices/index.js'
+import {
+  DeviceInputBridge,
+  chunkAndroidText,
+  hidUsageForCode,
+  iosHidSequenceForText,
+  isPlainIosAsciiText,
+  remapIosTouch,
+} from '../src/devices/input-bridge.js'
+import {
+  LocalDeviceHost,
+  PEER_HEARTBEAT_TIMEOUT_MS,
+  PeerRegistry,
+  buildHubArgs,
+  parseSimctlDevices,
+  shouldRestartHub,
+  sortDevices,
+} from '../src/devices/local-host.js'
+import { DEVICE_MANIFEST_DIR, deviceInstallDir } from '../src/devices/toolchain.js'
+import { agentKey } from '../src/harness/index.js'
+
+const execFileAsync = promisify(execFile)
+
+test('devices manifest pins expo-device-hub and agent-device with lockfile integrity hashes', async () => {
+  const pkg = JSON.parse(await readFile(join(DEVICE_MANIFEST_DIR, 'package.json'), 'utf8')) as {
+    dependencies: Record<string, string>
+  }
+  assert.equal(pkg.dependencies['expo-device-hub'], '0.26.1')
+  assert.equal(pkg.dependencies['agent-device'], '0.21.41')
+  const lock = await readFile(join(DEVICE_MANIFEST_DIR, 'pnpm-lock.yaml'), 'utf8')
+  assert.match(lock, /integrity:\s+sha512-/)
+  const dir1 = await deviceInstallDir(DEVICE_MANIFEST_DIR, '/tmp/brigade-test-devices')
+  const dir2 = await deviceInstallDir(DEVICE_MANIFEST_DIR, '/tmp/brigade-test-devices')
+  assert.deepEqual(dir1, dir2)
+  assert.match(dir1.dir, /^\/tmp\/brigade-test-devices\/[a-f0-9]{16}$/)
+})
+
+test('CaffeinateLock reference-counts macOS sleep locks and stays idle on Linux', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-caf-'))
+  try {
+    const spawned: Array<{ cmd: string; args: string[]; killed: boolean }> = []
+    const lock = new CaffeinateLock(join(root, 'caffeinate.json'), 'darwin', (cmd, args) => {
+      const ee = new EventEmitter() as EventEmitter & {
+        pid: number
+        kill: () => boolean
+      }
+      const entry = { cmd, args, killed: false }
+      spawned.push(entry)
+      ee.pid = 999991
+      ee.kill = () => {
+        entry.killed = true
+        ee.emit('exit', 0, null)
+        return true
+      }
+      return ee
+    })
+
+    await lock.acquire('t1:d1')
+    assert.equal(lock.active, true)
+    assert.equal(lock.count, 1)
+    assert.equal(spawned.length, 1)
+    assert.deepEqual(spawned[0], { cmd: 'caffeinate', args: ['-di'], killed: false })
+
+    // Second holder reuses the same process.
+    await lock.acquire('t1:d2')
+    assert.equal(lock.count, 2)
+    assert.equal(spawned.length, 1)
+
+    // Releasing first holder keeps lock active.
+    await lock.release('t1:d1')
+    assert.equal(lock.active, true)
+    assert.equal(spawned[0]!.killed, false)
+
+    // Releasing last holder kills caffeinate.
+    await lock.release('t1:d2')
+    assert.equal(lock.active, false)
+    assert.equal(spawned[0]!.killed, true)
+
+    // Non-macOS never spawns caffeinate.
+    const linuxSpawns: string[] = []
+    const linuxLock = new CaffeinateLock(join(root, 'linux.json'), 'linux', (cmd) => {
+      linuxSpawns.push(cmd)
+      throw new Error('should not spawn on linux')
+    })
+    await linuxLock.acquire('t1:d1')
+    assert.equal(linuxSpawns.length, 0)
+    await linuxLock.release('t1:d1')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('agent-device launcher binds session/device flags, strips env, blocks daemon subcommands and prunes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-shim-'))
+  try {
+    const session = agentDeviceSessionName('thread_1', 'ABC-123')
+    assert.deepEqual(agentDeviceTargetArgs('ios', 'ABC-123'), [
+      '--platform',
+      'ios',
+      '--udid',
+      'ABC-123',
+    ])
+    assert.deepEqual(agentDeviceTargetArgs('android', 'emulator-5554'), [
+      '--platform',
+      'android',
+      '--serial',
+      'emulator-5554',
+    ])
+
+    const configPath = await writeAgentDeviceConfig(root, session, {
+      baseUrl: 'http://127.0.0.1:45123',
+      token: 'secret-token',
+    })
+    const cfgStat = await stat(configPath)
+    assert.equal(cfgStat.mode & 0o777, 0o600)
+
+    // Fake agent-device CLI that echoes its argv and env as JSON.
+    const fakeEntry = join(root, 'fake-agent-device.mjs')
+    await writeFile(
+      fakeEntry,
+      'process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), env: Object.keys(process.env).filter(k => k.startsWith("AGENT_DEVICE_")) }))\n',
+      'utf8',
+    )
+
+    const launcher = await bindAgentDeviceLauncher({
+      stateRoot: root,
+      session,
+      entryPath: fakeEntry,
+      configPath,
+      platform: 'ios',
+      deviceId: 'ABC-123',
+    })
+
+    // Normal command forwards pre-bound flags and strips ambient AGENT_DEVICE_* env vars.
+    const ok = await execFileAsync(launcher, ['snapshot', '-i', '-d', '4', '-s', 'Settings'], {
+      env: { ...process.env, AGENT_DEVICE_TOKEN: 'leaked', AGENT_DEVICE_SESSION: 'evil' },
+    })
+    const parsed = JSON.parse(ok.stdout) as { argv: string[]; env: string[] }
+    assert.deepEqual(parsed.env, ['AGENT_DEVICE_NO_UPDATE_NOTIFIER'])
+    assert.deepEqual(parsed.argv, [
+      'snapshot',
+      '-i',
+      '-d',
+      '4',
+      '-s',
+      'Settings',
+      '--platform',
+      'ios',
+      '--udid',
+      'ABC-123',
+      '--config',
+      configPath,
+      '--session',
+      session,
+    ])
+
+    // Managed subcommand is blocked with non-zero exit code.
+    await assert.rejects(() => execFileAsync(launcher, ['daemon', 'stop']), /Brigade manages/i)
+
+    // Locked session/device/daemon flags cannot be overridden by the agent.
+    for (const badArgs of [
+      ['snapshot', '--session', 'other-session'],
+      ['snapshot', '--session=other-session'],
+      ['snapshot', '--udid', 'OTHER-UDID'],
+      ['snapshot', '--udid=OTHER-UDID'],
+      ['snapshot', '--serial', 'emulator-5554'],
+      ['snapshot', '--platform', 'android'],
+      ['snapshot', '--device', 'iPhone 15'],
+      ['snapshot', '--config', '/tmp/evil.json'],
+      ['snapshot', '--state-dir', '/tmp/other'],
+    ]) {
+      await assert.rejects(() => execFileAsync(launcher, badArgs), /Brigade binds/i)
+    }
+
+    // Pruning keeps active sessions and removes stale ones.
+    const stale = agentDeviceSessionName('thread_old', 'OLD-1')
+    const staleCfg = await writeAgentDeviceConfig(root, stale, {
+      baseUrl: 'http://127.0.0.1:45123',
+      token: 't',
+    })
+    const staleLauncher = await bindAgentDeviceLauncher({
+      stateRoot: root,
+      session: stale,
+      entryPath: fakeEntry,
+      configPath: staleCfg,
+      platform: 'android',
+      deviceId: 'emulator-5554',
+    })
+    await pruneAgentDeviceLaunchers(root, new Set([session]))
+    await assert.doesNotReject(() => stat(launcher))
+    await assert.rejects(() => stat(staleLauncher))
+
+    await removeAgentDeviceLauncher(root, session)
+    await assert.rejects(() => stat(launcher))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('input-bridge helpers remap iOS rotations, map HID keys and chunk Android UTF-8 text', () => {
+  // Portrait framebuffer (390x844) remaps according to orientation.
+  assert.deepEqual(
+    remapIosTouch(0.25, 0.75, { width: 390, height: 844, orientation: 'portrait' }),
+    {
+      x: 0.25,
+      y: 0.75,
+    },
+  )
+  // Landscape left: (x, y) -> (y, 1 - x)
+  assert.deepEqual(
+    remapIosTouch(0.25, 0.75, { width: 390, height: 844, orientation: 'landscape_left' }),
+    { x: 0.75, y: 0.75 },
+  )
+  // Landscape right: (x, y) -> (1 - y, x)
+  assert.deepEqual(
+    remapIosTouch(0.25, 0.75, { width: 390, height: 844, orientation: 'landscape_right' }),
+    { x: 0.25, y: 0.25 },
+  )
+  // Upside down: (x, y) -> (1 - x, 1 - y)
+  assert.deepEqual(
+    remapIosTouch(0.25, 0.75, { width: 390, height: 844, orientation: 'portrait_upside_down' }),
+    { x: 0.75, y: 0.25 },
+  )
+  // Already-landscape framebuffer needs no remap.
+  assert.deepEqual(
+    remapIosTouch(0.25, 0.75, { width: 844, height: 390, orientation: 'landscape_left' }),
+    { x: 0.25, y: 0.75 },
+  )
+
+  assert.equal(hidUsageForCode('KeyA'), 0x04)
+  assert.equal(hidUsageForCode('Enter'), 0x28)
+  assert.equal(hidUsageForCode('Backspace'), 0x2a)
+  assert.equal(hidUsageForCode('NonExistentKey'), null)
+
+  // Multibyte emoji text chunked cleanly below 300 UTF-8 bytes without splitting code points.
+  const longEmoji = '🚀'.repeat(120) // 480 UTF-8 bytes
+  const chunks = chunkAndroidText(longEmoji)
+  assert.ok(chunks.length >= 2)
+  for (const chunk of chunks) {
+    assert.ok(Buffer.byteLength(chunk, 'utf8') <= 300)
+  }
+  assert.equal(chunks.join(''), longEmoji)
+})
+
+test('buildHubArgs enables WebRTC H.264, STUN, optional TURN and platform scoping', () => {
+  const macStunOnly = buildHubArgs({
+    entryPath: '/opt/hub.js',
+    port: 4999,
+    os: 'darwin',
+  })
+  assert.ok(macStunOnly.includes('--transport'))
+  assert.ok(macStunOnly.includes('webrtc'))
+  assert.ok(macStunOnly.includes('--webrtc-codec'))
+  assert.ok(macStunOnly.includes('h264'))
+  assert.ok(macStunOnly.includes('stun:stun.cloudflare.com:3478'))
+  assert.ok(!macStunOnly.includes('--turn-url'))
+  assert.ok(!macStunOnly.includes('--platform'))
+
+  const linuxWithTurn = buildHubArgs({
+    entryPath: '/opt/hub.js',
+    port: 4999,
+    os: 'linux',
+    turn: {
+      stunUrls: ['stun:stun.cloudflare.com:3478'],
+      turnUrls: [
+        'turn:turn.cloudflare.com:3478?transport=udp',
+        'turns:turn.cloudflare.com:5349?transport=tcp',
+      ],
+      turnUsername: 'u1',
+      turnCredential: 'c1',
+      expiresAt: Date.now() + 60_000,
+    },
+  })
+  assert.ok(linuxWithTurn.includes('--turn-url'))
+  assert.ok(linuxWithTurn.includes('--turn-username'))
+  assert.ok(linuxWithTurn.includes('u1'))
+  assert.ok(linuxWithTurn.includes('--turn-credential'))
+  assert.ok(linuxWithTurn.includes('c1'))
+  assert.ok(linuxWithTurn.includes('--platform'))
+  assert.ok(linuxWithTurn.includes('android'))
+})
+
+test('DeviceManager enforces Phase 1 local scope on cloud computers and parses PNG dimensions', async () => {
+  const closedStreams: Array<{ streamId: string; reason?: string }> = []
+  const manager = new DeviceManager({
+    stateRoot: '/tmp/brigade-cloud-devices-unused',
+    cloud: true,
+    emitChanged: () => {},
+    onScreen: () => {},
+    onInputClosed: (streamId, reason) => closedStreams.push({ streamId, reason }),
+  })
+
+  const listed = await manager.list('s1')
+  assert.equal(listed.devices.length, 0)
+  assert.equal(listed.detail, CLOUD_PHASE1_NOTICE)
+  assert.equal(
+    listed.platforms.every((p) => !p.available),
+    true,
+  )
+
+  await assert.rejects(() => manager.open({ sessionId: 's1', platform: 'ios' }), /Phase 2/)
+  await assert.rejects(() => manager.screenshot({ sessionId: 's1' }), /Phase 2/)
+  await manager.openInputBridge({
+    streamId: 'st1',
+    sessionId: 's1',
+    deviceId: 'd1',
+    platform: 'ios',
+  })
+  assert.deepEqual(closedStreams, [{ streamId: 'st1', reason: CLOUD_PHASE1_NOTICE }])
+
+  // Valid PNG IHDR header with 390x844 dimensions.
+  const png = Buffer.alloc(24)
+  png.writeUInt32BE(0x89504e47, 0)
+  png.writeUInt32BE(0x0d0a1a0a, 4)
+  png.writeUInt32BE(13, 8)
+  png.writeUInt32BE(0x49484452, 12)
+  png.writeUInt32BE(390, 16)
+  png.writeUInt32BE(844, 20)
+  assert.deepEqual(pngDimensions(png), { width: 390, height: 844 })
+  assert.deepEqual(pngDimensions(Buffer.from('not a png')), { width: 0, height: 0 })
+
+  const quick = buildAgentQuickStart(
+    {
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      name: 'iPhone 16',
+      version: 'iOS 18.2',
+      physical: false,
+      status: 'running',
+    } satisfies DeviceInfo,
+    '/tmp/agent-device-launcher',
+  )
+  assert.match(quick, /\/tmp\/agent-device-launcher snapshot -i/)
+})
+
+test('agentKey changes when devices flag flips on, and stays backward-compatible when off', () => {
+  const base = { connectors: [], effort: null } as unknown as ThreadSpec
+  const withDevices = { connectors: [], effort: null, devices: true } as unknown as ThreadSpec
+  assert.equal(agentKey(base), JSON.stringify([null, [], undefined]))
+  assert.notEqual(agentKey(base), agentKey(withDevices))
+})
+
+test('iOS text input converts characters to HID key presses with Shift and streams through DeviceInputBridge', async () => {
+  // 'Hi!\r\n' -> Shift+H, i, Shift+!, Enter (normalized single newline)
+  assert.deepEqual(iosHidSequenceForText('Hi!\r\n'), [
+    { type: 'down', usage: 0xe1 },
+    { type: 'down', usage: 0x0b },
+    { type: 'up', usage: 0x0b },
+    { type: 'up', usage: 0xe1 },
+    { type: 'down', usage: 0x0c },
+    { type: 'up', usage: 0x0c },
+    { type: 'down', usage: 0xe1 },
+    { type: 'down', usage: 0x1e },
+    { type: 'up', usage: 0x1e },
+    { type: 'up', usage: 0xe1 },
+    { type: 'down', usage: 0x28 },
+    { type: 'up', usage: 0x28 },
+  ])
+
+  const received: Array<{ tag: number; body: Record<string, unknown> }> = []
+  const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })
+  await new Promise<void>((resolve) => wss.once('listening', resolve))
+  const address = wss.address()
+  assert.ok(address && typeof address === 'object')
+
+  let resolveScreen!: () => void
+  const screenReady = new Promise<void>((resolve) => {
+    resolveScreen = resolve
+  })
+  const bridge = new DeviceInputBridge(
+    () => resolveScreen(),
+    () => {},
+  )
+
+  try {
+    wss.on('connection', (ws) => {
+      // Admit input and send portrait screen config just like serve-sim.
+      ws.send(Buffer.from([0x83]))
+      const cfg = Buffer.from(
+        JSON.stringify({ width: 390, height: 844, orientation: 'portrait' }),
+        'utf8',
+      )
+      ws.send(Buffer.concat([Buffer.from([0x82]), cfg]))
+      ws.on('message', (raw) => {
+        const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw as ArrayBuffer)
+        received.push({
+          tag: buf[0]!,
+          body: JSON.parse(buf.subarray(1).toString('utf8')) as Record<string, unknown>,
+        })
+      })
+    })
+    bridge.open({
+      streamId: 'st-ios',
+      sessionId: 'sess-1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      hubOrigin: `http://127.0.0.1:${address.port}`,
+      hubToken: 'tok',
+    })
+    await screenReady
+    bridge.send('st-ios', { type: 'text', text: 'Ab' })
+    bridge.send('st-ios', { type: 'text', text: 'Café 🚀' })
+    await new Promise((r) => setTimeout(r, 80))
+  } finally {
+    bridge.close('st-ios')
+    await new Promise<void>((resolve) => wss.close(() => resolve()))
+  }
+
+  assert.equal(isPlainIosAsciiText('Wifi 2!\r\n'), true)
+  assert.equal(isPlainIosAsciiText('Café 🚀'), false)
+  assert.deepEqual(received, [
+    { tag: 0x06, body: { type: 'down', usage: 0xe1 } },
+    { tag: 0x06, body: { type: 'down', usage: 0x04 } },
+    { tag: 0x06, body: { type: 'up', usage: 0x04 } },
+    { tag: 0x06, body: { type: 'up', usage: 0xe1 } },
+    { tag: 0x06, body: { type: 'down', usage: 0x05 } },
+    { tag: 0x06, body: { type: 'up', usage: 0x05 } },
+    { tag: 0x12, body: { requestId: 1, text: 'Café 🚀' } },
+  ])
+})
+
+test('LocalDeviceHost.reapOrphans closes Brigade daemon sessions over RPC, terminates stale daemon, and never kills external xcodebuild processes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-reap-'))
+  const daemonDir = join(root, 'agent-device')
+  await mkdir(daemonDir, { recursive: true })
+
+  // Fake local daemon RPC server recording session_list and close calls before termination.
+  const rpcCalls: Array<{ command?: string; session?: string }> = []
+  const rpcServer = createServer((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => {
+      body += chunk
+    })
+    req.on('end', () => {
+      const parsed = JSON.parse(body || '{}') as {
+        params?: { command?: string; session?: string }
+      }
+      rpcCalls.push({ command: parsed.params?.command, session: parsed.params?.session })
+      res.writeHead(200, { 'content-type': 'application/json' })
+      if (parsed.params?.command === 'session_list') {
+        res.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            result: { sessions: [{ name: 'brigade-abc123' }, { name: 'other-user-session' }] },
+          }),
+        )
+      } else {
+        res.end(JSON.stringify({ jsonrpc: '2.0', result: { ok: true } }))
+      }
+    })
+  })
+  await new Promise<void>((resolve) => rpcServer.listen(0, '127.0.0.1', resolve))
+  const rpcAddr = rpcServer.address()
+  assert.ok(rpcAddr && typeof rpcAddr === 'object')
+
+  const child = spawn(
+    process.execPath,
+    ['-e', 'setInterval(() => {}, 60000)', '--', 'agent-device', '--state-dir', daemonDir],
+    { stdio: 'ignore' },
+  )
+  // Simulate an external standalone xcodebuild process on the same machine; reapOrphans must not touch it.
+  const externalXcode = spawn(
+    process.execPath,
+    [
+      '-e',
+      'setInterval(() => {}, 60000)',
+      '--',
+      'xcodebuild',
+      'AgentDeviceRunnerUITests',
+      'UDID-1',
+    ],
+    { stdio: 'ignore' },
+  )
+  assert.ok(child.pid && child.pid > 1)
+  assert.ok(externalXcode.pid && externalXcode.pid > 1)
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+  try {
+    await writeFile(
+      join(daemonDir, 'daemon.json'),
+      JSON.stringify({ httpPort: rpcAddr.port, token: 'tok', pid: child.pid }),
+      'utf8',
+    )
+    // Fresh LocalDeviceHost has no cached toolchain, matching runner startup after a crash.
+    const host = new LocalDeviceHost(root)
+    await host.reapOrphans()
+    await exited
+    await assert.rejects(() => stat(join(daemonDir, 'daemon.json')))
+    assert.deepEqual(rpcCalls, [
+      { command: 'session_list', session: undefined },
+      { command: 'close', session: 'brigade-abc123' },
+    ])
+    // External xcodebuild process is still running untouched.
+    assert.equal(externalXcode.exitCode, null)
+  } finally {
+    await new Promise<void>((resolve) => rpcServer.close(() => resolve()))
+    for (const proc of [child, externalXcode]) {
+      try {
+        proc.kill('SIGKILL')
+      } catch {
+        // Already dead.
+      }
+    }
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('sortDevices puts booted first, preserves hub last-used order, and orders iPhones before iPads', () => {
+  const devices = [
+    {
+      id: 'ipad-18',
+      name: 'iPad Pro 13-inch',
+      platform: 'ios' as const,
+      version: 'iOS 18.2',
+      booted: false,
+      physical: false,
+    },
+    {
+      id: 'iphone-17',
+      name: 'iPhone 17',
+      platform: 'ios' as const,
+      version: 'iOS 18.2',
+      booted: false,
+      physical: false,
+    },
+    {
+      id: 'iphone-last',
+      name: 'iPhone 16 Pro',
+      platform: 'ios' as const,
+      version: 'iOS 18.1',
+      booted: false,
+      physical: false,
+    },
+    {
+      id: 'ipad-booted',
+      name: 'iPad Air',
+      platform: 'ios' as const,
+      version: 'iOS 18.0',
+      booted: true,
+      physical: false,
+    },
+  ]
+  // Without hub order: booted first, then iPhones (newest OS first), then iPads.
+  assert.deepEqual(
+    sortDevices(devices).map((d) => d.id),
+    ['ipad-booted', 'iphone-17', 'iphone-last', 'ipad-18'],
+  )
+  // With hub last-used order: booted first, then hub's last-used device, then iPhones before iPads.
+  const hubOrder = new Map([['iphone-last', 0]])
+  assert.deepEqual(
+    sortDevices(devices, hubOrder).map((d) => d.id),
+    ['ipad-booted', 'iphone-last', 'iphone-17', 'ipad-18'],
+  )
+})
+
+test('parseSimctlDevices includes never-booted iOS simulators and excludes unavailable/non-iOS ones', () => {
+  const sample = JSON.stringify({
+    devices: {
+      'com.apple.CoreSimulator.SimRuntime.iOS-18-2': [
+        { udid: 'U1', name: 'iPhone 16 Pro', state: 'Shutdown', isAvailable: true },
+        { udid: 'U2', name: 'iPhone 16', state: 'Booted', isAvailable: true },
+        { udid: 'U3', name: 'Broken Sim', state: 'Shutdown', isAvailable: false },
+      ],
+      'com.apple.CoreSimulator.SimRuntime.iOS-17-5-1': [
+        { udid: 'U4', name: 'iPhone SE', state: 'Shutdown', isAvailable: true },
+      ],
+      'com.apple.CoreSimulator.SimRuntime.watchOS-11-2': [
+        { udid: 'W1', name: 'Apple Watch', state: 'Shutdown', isAvailable: true },
+      ],
+    },
+  })
+  assert.deepEqual(parseSimctlDevices(sample), [
+    {
+      id: 'U1',
+      name: 'iPhone 16 Pro',
+      platform: 'ios',
+      version: 'iOS 18.2',
+      booted: false,
+      physical: false,
+    },
+    {
+      id: 'U2',
+      name: 'iPhone 16',
+      platform: 'ios',
+      version: 'iOS 18.2',
+      booted: true,
+      physical: false,
+    },
+    {
+      id: 'U4',
+      name: 'iPhone SE',
+      platform: 'ios',
+      version: 'iOS 17.5.1',
+      booted: false,
+      physical: false,
+    },
+  ])
+})
+
+test('WebRTC offer and close contracts require a valid UUID peerSessionId', () => {
+  const validUuid = '11111111-1111-4111-8111-111111111111'
+  assert.equal(
+    DeviceWebRtcOfferRequest.safeParse({
+      deviceId: 'U1',
+      platform: 'ios',
+      peerSessionId: validUuid,
+      sdp: 'v=0\r\n',
+    }).success,
+    true,
+  )
+  assert.equal(
+    DeviceWebRtcOfferRequest.safeParse({
+      deviceId: 'U1',
+      platform: 'ios',
+      peerSessionId: 'not-a-uuid',
+      sdp: 'v=0\r\n',
+    }).success,
+    false,
+  )
+  assert.equal(
+    DeviceWebRtcCloseRequest.safeParse({
+      deviceId: 'U1',
+      platform: 'ios',
+      peerSessionId: 'not-a-uuid',
+    }).success,
+    false,
+  )
+})
+
+test('shouldRestartHub never cuts an active viewer and never restarts just for a second viewer fresh TURN creds', () => {
+  const now = 1_000_000
+  const turnA = {
+    stunUrls: ['stun:stun.cloudflare.com:3478'],
+    turnUrls: ['turn:turn.cloudflare.com:3478?transport=udp'],
+    turnUsername: 'viewer-1',
+    turnCredential: 'secret-1',
+    expiresAt: now + 3_600_000,
+  }
+  const turnB = {
+    ...turnA,
+    turnUsername: 'viewer-2',
+    turnCredential: 'secret-2',
+  }
+
+  // Hub already running with valid TURN: second viewer's fresh credentials never restart it.
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: turnA.expiresAt,
+      incomingTurn: turnB,
+      activePeerCount: 1,
+      now,
+    }),
+    false,
+  )
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: turnA.expiresAt,
+      incomingTurn: turnB,
+      activePeerCount: 0,
+      now,
+    }),
+    false,
+  )
+
+  // STUN-only hub upgrades to TURN when idle, but never while a viewer is live.
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: false,
+      incomingTurn: turnA,
+      activePeerCount: 0,
+      now,
+    }),
+    true,
+  )
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: false,
+      incomingTurn: turnA,
+      activePeerCount: 1,
+      now,
+    }),
+    false,
+  )
+
+  // Expired TURN restarts when idle, but never cuts a live viewer.
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: now + 10_000,
+      incomingTurn: turnB,
+      activePeerCount: 0,
+      now,
+    }),
+    true,
+  )
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: now + 10_000,
+      incomingTurn: turnB,
+      activePeerCount: 1,
+      now,
+    }),
+    false,
+  )
+})
+
+test('DeviceManager closes input/WebRTC on close, refuses late offers without acquiring caffeinate, and reports shutdown errors', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-mgr-'))
+  const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })
+  await new Promise<void>((resolve) => wss.once('listening', resolve))
+  const wsAddr = wss.address()
+  assert.ok(wsAddr && typeof wsAddr === 'object')
+
+  const fakeCafSpawns: Array<{ killed: boolean }> = []
+  const caffeinate = new CaffeinateLock(join(root, 'caffeinate.json'), 'darwin', () => {
+    const ee = new EventEmitter() as EventEmitter & { pid: number; kill: () => boolean }
+    const rec = { killed: false }
+    fakeCafSpawns.push(rec)
+    ee.pid = 999992
+    ee.kill = () => {
+      rec.killed = true
+      ee.emit('exit', 0, null)
+      return true
+    }
+    return ee
+  })
+
+  let attachCalls = 0
+  let webrtcOfferCalls = 0
+  const closedPeers: string[] = []
+  let failShutdown = false
+
+  const stubHost = {
+    listDevices: async () => ({
+      platforms: [{ platform: 'ios' as const, available: true }],
+      devices: [
+        {
+          id: 'UDID-1',
+          name: 'iPhone 16',
+          platform: 'ios' as const,
+          version: 'iOS 18.2',
+          booted: true,
+          physical: false,
+        },
+      ],
+    }),
+    attachDevice: async () => {
+      attachCalls += 1
+      return { origin: `http://127.0.0.1:${wsAddr.port}`, token: 'tok' }
+    },
+    webrtcOffer: async () => {
+      webrtcOfferCalls += 1
+      return 'v=0\r\nanswer'
+    },
+    webrtcClose: async ({ peerSessionId }: { peerSessionId: string }) => {
+      closedPeers.push(peerSessionId)
+    },
+    releaseAgentSession: async () => {},
+    shutdownDevice: async () => {
+      if (failShutdown) throw new Error('simctl shutdown timed out')
+    },
+  } as unknown as LocalDeviceHost
+
+  const events: DeviceInfo[] = []
+  const closedStreams: Array<{ streamId: string; reason?: string }> = []
+  const manager = new DeviceManager({
+    stateRoot: root,
+    cloud: false,
+    host: stubHost,
+    caffeinate,
+    emitChanged: (_sessionId, info) => events.push(info),
+    onScreen: () => {},
+    onInputClosed: (streamId, reason) => closedStreams.push({ streamId, reason }),
+  })
+
+  try {
+    // Open booted device, connect WebRTC peer & input bridge.
+    await manager.open({ sessionId: 's1', deviceId: 'UDID-1', platform: 'ios', forAgent: false })
+    assert.equal(caffeinate.active, true)
+    const peerId = '11111111-1111-4111-8111-111111111111'
+    const answer = await manager.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: peerId,
+      sdp: 'v=0\r\noffer',
+    })
+    assert.equal(answer, 'v=0\r\nanswer')
+    await manager.openInputBridge({
+      streamId: 'stream-1',
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+    })
+    assert.equal(manager.inputBridge.count, 1)
+
+    // Close without shutting down simulator: input bridge + WebRTC peer + caffeinate all close.
+    await manager.close({ sessionId: 's1', deviceId: 'UDID-1', shutdown: false })
+    assert.equal(manager.isOpen('s1', 'UDID-1'), false)
+    assert.equal(manager.inputBridge.count, 0)
+    assert.deepEqual(closedPeers, [peerId])
+    assert.ok(closedStreams.some((s) => s.streamId === 'stream-1' && s.reason === 'Device closed'))
+    assert.equal(caffeinate.active, false)
+    assert.equal(caffeinate.count, 0)
+
+    // Reconnecting input bridge on closed session is refused without touching host.
+    const attachesBefore = attachCalls
+    await manager.openInputBridge({
+      streamId: 'stream-2',
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+    })
+    assert.equal(attachCalls, attachesBefore)
+    assert.ok(
+      closedStreams.some((s) => s.streamId === 'stream-2' && /not open/i.test(s.reason ?? '')),
+    )
+
+    // Late WebRTC offer on closed session is refused and NEVER re-acquires caffeinate.
+    const offersBefore = webrtcOfferCalls
+    await assert.rejects(
+      () =>
+        manager.webrtcOffer({
+          sessionId: 's1',
+          deviceId: 'UDID-1',
+          platform: 'ios',
+          peerSessionId: '22222222-2222-4222-8222-222222222222',
+          sdp: 'v=0\r\nlate',
+        }),
+      /not open/i,
+    )
+    assert.equal(webrtcOfferCalls, offersBefore)
+    assert.equal(caffeinate.active, false)
+    assert.equal(caffeinate.count, 0)
+
+    // Failed shutdown reports the error while still cleaning up session state & caffeinate.
+    await manager.open({ sessionId: 's2', deviceId: 'UDID-1', platform: 'ios', forAgent: false })
+    assert.equal(caffeinate.active, true)
+    failShutdown = true
+    await assert.rejects(
+      () => manager.close({ sessionId: 's2', deviceId: 'UDID-1', shutdown: true }),
+      /simctl shutdown timed out/,
+    )
+    assert.equal(manager.isOpen('s2', 'UDID-1'), false)
+    assert.equal(caffeinate.active, false)
+    const lastEvent = events.at(-1)
+    assert.equal(lastEvent?.status, 'stopped')
+    assert.match(lastEvent?.reason ?? '', /shutdown failed: simctl shutdown timed out/)
+  } finally {
+    await new Promise<void>((resolve) => wss.close(() => resolve()))
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('PeerRegistry and LocalDeviceHost keep passive heartbeating viewers alive >10m, prune silent peers after 90s, and prevent phantom viewers', async () => {
+  const registry = new PeerRegistry()
+  const t0 = 1_000_000
+
+  // 1. Close arrives before offer: register() refuses and liveCount stays 0.
+  const peerA = '11111111-1111-4111-8111-111111111111'
+  registry.markClosed(peerA, t0)
+  assert.equal(
+    registry.register(
+      { peerSessionId: peerA, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+      t0 + 100,
+    ),
+    false,
+  )
+  assert.equal(registry.liveCount(t0 + 100), 0)
+
+  // 2. Passive viewer sending heartbeats every 30 s with ZERO taps/typing survives > 10 minutes
+  //    and blocks hub restarts even when TURN is expiring or a second viewer arrives.
+  const passivePeer = '22222222-2222-4222-8222-222222222222'
+  assert.equal(
+    registry.register(
+      { peerSessionId: passivePeer, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+      t0,
+    ),
+    true,
+  )
+  let now = t0
+  for (let i = 0; i < 24; i++) {
+    // 24 * 30s = 12 minutes (> 10 min) of pure watching, zero input
+    now += 30_000
+    assert.deepEqual(registry.heartbeat(passivePeer, now), { status: 'ok' })
+    assert.equal(registry.liveCount(now), 1)
+  }
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: now - 1_000,
+      incomingTurn: {
+        stunUrls: ['stun:stun.cloudflare.com:3478'],
+        turnUrls: ['turn:turn.cloudflare.com:3478'],
+        turnUsername: 'viewer-2',
+        turnCredential: 'secret-2',
+        expiresAt: now + 3_600_000,
+      },
+      activePeerCount: registry.liveCount(now),
+      now,
+    }),
+    false,
+  )
+
+  // 3. Silent viewer with no heartbeat for >= 90 s is pruned and tombstoned (refused thereafter).
+  const silentPeer = '33333333-3333-4333-8333-333333333333'
+  assert.equal(
+    registry.register(
+      { peerSessionId: silentPeer, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+      now,
+    ),
+    true,
+  )
+  assert.equal(registry.liveCount(now + PEER_HEARTBEAT_TIMEOUT_MS - 1), 2)
+  // Advance past 90 s while keeping passivePeer heartbeating? Let's let both stop to verify expiry:
+  const expired = registry.prune(now + PEER_HEARTBEAT_TIMEOUT_MS)
+  assert.equal(expired.length, 2)
+  assert.equal(registry.liveCount(now + PEER_HEARTBEAT_TIMEOUT_MS), 0)
+  // Pruned peer is tombstoned: late heartbeats and late re-registrations are refused.
+  assert.equal(registry.isClosed(silentPeer, now + PEER_HEARTBEAT_TIMEOUT_MS + 100), true)
+  assert.deepEqual(registry.heartbeat(silentPeer, now + PEER_HEARTBEAT_TIMEOUT_MS + 100), {
+    status: 'unknown',
+  })
+  assert.equal(
+    registry.register(
+      { peerSessionId: silentPeer, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+      now + PEER_HEARTBEAT_TIMEOUT_MS + 100,
+    ),
+    false,
+  )
+
+  // 4. End-to-end LocalDeviceHost: passive viewer survives ensureHub() & second viewer,
+  //    while out-of-order webrtcClose before & mid-flight leaves 0 phantom viewers.
+  const raceRoot = await mkdtemp(join(tmpdir(), 'brigade-peer-race-'))
+  const expiredNotices: Array<{ peerSessionId: string; reason: string }> = []
+  const host = new LocalDeviceHost(
+    raceRoot,
+    process.platform,
+    process.env,
+    (peerSessionId, reason) => expiredNotices.push({ peerSessionId, reason }),
+  )
+  const hubCloses: string[] = []
+  let releaseOffer!: () => void
+  const offerHeld = new Promise<void>((resolve) => {
+    releaseOffer = resolve
+  })
+  let holdNextOffer = false
+  const fakeHub = createServer((req, res) => {
+    let body = ''
+    req.on('data', (c) => (body += c))
+    req.on('end', () => {
+      if (req.url?.includes('/webrtc/offer')) {
+        const reply = () => {
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ type: 'answer', sdp: 'v=0\r\nanswer' }))
+        }
+        if (holdNextOffer) {
+          holdNextOffer = false
+          void offerHeld.then(reply)
+        } else {
+          reply()
+        }
+        return
+      }
+      if (req.url?.includes('/webrtc/close')) {
+        const parsed = JSON.parse(body || '{}') as { sessionId?: string }
+        if (parsed.sessionId) hubCloses.push(parsed.sessionId)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true }))
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+    })
+  })
+  await new Promise<void>((resolve) => fakeHub.listen(0, '127.0.0.1', resolve))
+  const hubAddr = fakeHub.address()
+  assert.ok(hubAddr && typeof hubAddr === 'object')
+  let hubKilled = false
+  const initialHub = {
+    child: {
+      exitCode: null,
+      kill: () => {
+        hubKilled = true
+        return true
+      },
+    },
+    origin: `http://127.0.0.1:${hubAddr.port}`,
+    token: 'tok',
+    port: hubAddr.port,
+    hasTurn: false,
+  }
+  ;(host as unknown as Record<string, unknown>).hub = initialHub
+  try {
+    // 4a. Passive viewer connects and sends heartbeat; ensureHub() with TURN & second viewer keeps hub alive.
+    const viewer1 = '66666666-6666-4666-8666-666666666666'
+    const viewer2 = '77777777-7777-4777-8777-777777777777'
+    await host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: viewer1,
+      sdp: 'v=0\r\n',
+    })
+    assert.equal(host.heartbeatPeer(viewer1), true)
+    const sameHub = await host.ensureHub({
+      stunUrls: ['stun:stun.cloudflare.com:3478'],
+      turnUrls: ['turn:turn.cloudflare.com:3478'],
+      turnUsername: 'u2',
+      turnCredential: 'c2',
+      expiresAt: Date.now() + 3_600_000,
+    })
+    assert.equal(sameHub, initialHub)
+    assert.equal(hubKilled, false)
+    await host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: viewer2,
+      sdp: 'v=0\r\n',
+      turn: {
+        stunUrls: ['stun:stun.cloudflare.com:3478'],
+        turnUrls: ['turn:turn.cloudflare.com:3478'],
+        turnUsername: 'u2',
+        turnCredential: 'c2',
+        expiresAt: Date.now() + 3_600_000,
+      },
+    })
+    assert.equal(hubKilled, false)
+    assert.equal(host.peers.liveCount(), 2)
+    await host.webrtcClose({ deviceId: 'UDID-1', platform: 'ios', peerSessionId: viewer1 })
+    await host.webrtcClose({ deviceId: 'UDID-1', platform: 'ios', peerSessionId: viewer2 })
+    assert.equal(host.peers.liveCount(), 0)
+
+    // 4b. Close before offer -> offer rejected immediately, liveCount stays 0.
+    const preClosed = '44444444-4444-4444-8444-444444444444'
+    await host.webrtcClose({ deviceId: 'UDID-1', platform: 'ios', peerSessionId: preClosed })
+    await assert.rejects(
+      () =>
+        host.webrtcOffer({
+          sessionId: 's1',
+          deviceId: 'UDID-1',
+          platform: 'ios',
+          peerSessionId: preClosed,
+          sdp: 'v=0\r\n',
+        }),
+      /already closed/i,
+    )
+    assert.equal(host.peers.liveCount(), 0)
+
+    // 4c. Close arrives while offer is in flight -> hub peer is torn down, offer rejects, liveCount stays 0.
+    const midFlight = '55555555-5555-4555-8555-555555555555'
+    holdNextOffer = true
+    const inFlight = host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: midFlight,
+      sdp: 'v=0\r\n',
+    })
+    await new Promise((r) => setTimeout(r, 30))
+    await host.webrtcClose({ deviceId: 'UDID-1', platform: 'ios', peerSessionId: midFlight })
+    releaseOffer()
+    await assert.rejects(() => inFlight, /closed while connecting/i)
+    assert.equal(host.peers.liveCount(), 0)
+    assert.ok(hubCloses.filter((id) => id === midFlight).length >= 2)
+
+    // 4d. After a >90s WorkspaceHub cut, the first heartbeat back tears down the peer on the hub
+    //     (/webrtc/close), notifies the browser via onPeerExpired, tombstones it, and leaves
+    //     liveCount() === 0 so no forgotten viewer can keep playing across a hub restart.
+    const cutViewer = '88888888-8888-4888-8888-888888888888'
+    await host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: cutViewer,
+      sdp: 'v=0\r\n',
+    })
+    const closesBeforeCut = hubCloses.filter((id) => id === cutViewer).length
+    const noticesBeforeCut = expiredNotices.length
+    const afterCut = Date.now() + PEER_HEARTBEAT_TIMEOUT_MS + 1_000
+    assert.equal(host.heartbeatPeer(cutViewer, afterCut), false)
+    // Wait briefly for the loopback POST /webrtc/close to land on fakeHub.
+    for (
+      let i = 0;
+      i < 20 && hubCloses.filter((id) => id === cutViewer).length === closesBeforeCut;
+      i++
+    ) {
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    assert.equal(hubCloses.filter((id) => id === cutViewer).length, closesBeforeCut + 1)
+    assert.equal(host.peers.liveCount(afterCut), 0)
+    assert.equal(host.peers.isClosed(cutViewer, afterCut), true)
+    assert.deepEqual(expiredNotices.slice(noticesBeforeCut), [
+      { peerSessionId: cutViewer, reason: 'Viewer heartbeat timed out' },
+    ])
+
+    // A subsequent heartbeat for the already-tombstoned peer still emits expiry so a browser
+    // that missed the first notice reconnects cleanly with a new peerSessionId.
+    assert.equal(host.heartbeatPeer(cutViewer, afterCut + 500), false)
+    assert.equal(expiredNotices.length, noticesBeforeCut + 2)
+    assert.equal(expiredNotices.at(-1)?.peerSessionId, cutViewer)
+  } finally {
+    await new Promise<void>((resolve) => fakeHub.close(() => resolve()))
+    await rm(raceRoot, { recursive: true, force: true })
+  }
+})
