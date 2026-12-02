@@ -37,6 +37,18 @@ docs/hand-offs.md).
 - **Never silent.** When a run cannot start, the owner gets a `question` ticket. Only
   one is open per schedule at a time, as for triggers.
 - **History is the threads.** No separate table of runs: `Session.scheduleId` lists them.
+- **Its own model and effort, optionally.** A schedule may name the harness and model
+  (`Schedule.harness`, `model`) and the effort (`Schedule.effort`) its runs start on, as a
+  thread's pick does (`Session.harness`, `model`, `effort`; threadRun). Unset, a run uses the
+  teammate's own model and the harness's default effort. The editor offers them as Model and
+  Effort; a teammate passes `model` (an id) and `effort` to its schedule tools only when the
+  person asks.
+  - Pi and Antigravity only while they are open to the owner, checked on save and on each
+    firing. The model's account is looked for as each run starts (startThread); none
+    usable is a failed firing, with its ticket.
+  - A runner too old to run a thread's own model (THREAD_RUN_PROTOCOL) fails the firing
+    rather than run the teammate's own model in silence.
+  - A model its harness no longer lists falls back to the teammate's own (threadRun).
 - **Teammates create schedules too**, when someone asks in a thread for recurring work.
   - Only in a member's thread, never one started by a trigger or a schedule. An event
     cannot set up recurring work, and a schedule cannot multiply itself.
@@ -123,18 +135,21 @@ handled by `handleScheduleCall` in `schedules.ts`, and answered with `connector.
   the thread's starter while no other member asks in it. A thread several people ask in, or
   one another member alone asks in, has no such person: it makes, lists and changes no
   schedule, and says why.
-- `create_schedule { title, instructions, cron, timezone? }`
+- `create_schedule { title, instructions, cron, timezone?, attachToThread?, model?, effort? }`
   - Creates a schedule for the calling teammate, owned by the thread's starter.
   - Refused in a thread started by a trigger or a schedule, and in a thread several people
     ask in: a person sets one up from a thread of their own.
   - If `timezone` is missing, it uses the owner's latest schedule, else UTC.
+  - `model` is a model's id alone (`claude-sonnet-5-5`): its harness is the teammate's
+    own when that lists it, else the model's vendor's (`scheduleRunOf`).
   - The result describes when it runs, in words, and gives the next 3 runs, so the
     teammate can confirm with the person in one line.
 - `list_schedules {}`
   - Lists the schedules this teammate runs that the thread's starter owns: title, when,
     next run, paused. Never another member's, with their instructions. In a thread several
     people ask in, none, with a `note` saying why.
-- `update_schedule { scheduleId, title?, instructions?, cron?, timezone?, paused? }`
+- `update_schedule { scheduleId, title?, instructions?, cron?, timezone?, paused?, model?, effort? }`
+  - `model` or `effort` `"default"` puts back the teammate's own model or the default effort.
   - Changes a schedule this teammate runs. Only from a thread whose starter owns it,
     working for them alone. Another member's schedule is refused with the message of an
     unknown id, so the thread learns nothing of it.

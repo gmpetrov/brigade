@@ -4,6 +4,9 @@
 // set them up from a member's thread with their schedule tools.
 import {
   cronProblem,
+  Effort,
+  type HarnessRun,
+  modelLabel,
   nextRun,
   nextRuns,
   scheduledRunMessage,
@@ -12,6 +15,9 @@ import {
   type ScheduleOperation,
   isChiefOperation,
   isTriggerOperation,
+  scheduleModelIds,
+  scheduleRunOf,
+  threadRun,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { handleAppCall } from './app-calls.js'
@@ -32,7 +38,14 @@ import { handleTriggerCall } from './trigger-calls.js'
 import { onDecided, type Live, type Resume } from './held-calls.js'
 import { hubs, scheduleUpdated } from './hub.js'
 import type { WorkspaceScope } from './scope.js'
-import { actingTeammate, loadThread, shownAccounts } from './thread-spec.js'
+import { featuresOfMember } from './features.js'
+import {
+  actingTeammate,
+  loadThread,
+  shownAccounts,
+  takesThreadRun,
+  tooOldForThreadRun,
+} from './thread-spec.js'
 import { projectWhere, usableProject } from './projects.js'
 import { handleListCall, isListOperation } from './lists.js'
 import { handleWakeup, isWakeupOperation } from './wakeups.js'
@@ -54,6 +67,10 @@ type Changes = {
   timezone?: string
   paused?: boolean
   projectId?: string | null
+  /** null: back to the teammate's own model. */
+  run?: HarnessRun | null
+  /** null: back to the harness's default. */
+  effort?: Effort | null
 }
 
 const findSchedule = (db: ScopedDb, id: string) =>
@@ -151,6 +168,28 @@ function checked(cron: string, timezone: string) {
   if (problem) throw new HTTPException(400, { message: problem })
 }
 
+/**
+ * Pi and Antigravity only where they are open to the member whose accounts the runs use, as for a
+ * thread they start (POST /threads). Their account is looked for as each run starts.
+ */
+async function runOpen(memberId: string, workspaceId: string, run: HarnessRun | null | undefined) {
+  if (run?.harness !== 'pi' && run?.harness !== 'antigravity') return
+  const feature = run.harness === 'pi' ? 'pi_harness' : 'antigravity_harness'
+  if (!(await featuresOfMember(memberId, workspaceId)).has(feature))
+    throw new HTTPException(409, { message: 'This harness is not open to this workspace' })
+}
+
+/** The model a schedule's runs start on, while its harness still lists it; null: the teammate's own. */
+const scheduleRun = (schedule: { harness: string | null; model: string | null }) => {
+  const own = { harness: 'claude_code', model: null } as const
+  const run = threadRun(own, schedule)
+  return run === own ? null : run
+}
+
+/** Its effort, while it is one Brigade knows; null: the harness's default. */
+const scheduleEffort = (schedule: { effort: string | null }) =>
+  Effort.nullable().catch(null).parse(schedule.effort)
+
 async function changed(scope: Scope, actor: Actor, action: string, id: string, data?: object) {
   await audit({
     ...scope,
@@ -177,11 +216,16 @@ export async function createSchedule(
     parentSessionId?: string | null
     /** The mission it is a routine of (docs/missions.md). */
     initiativeId?: string | null
+    /** The model its runs start on; none: the teammate's own. */
+    run?: HarnessRun | null | undefined
+    /** How hard its runs think; none: the harness's default. */
+    effort?: Effort | null | undefined
   },
   by: { memberId: string; teammateId?: string },
 ) {
   await requireTeammate(db, input.teammateId)
   checked(input.cron, input.timezone)
+  await runOpen(by.memberId, scope.workspaceId, input.run)
   const projectId = await usableProject(db, input.projectId)
   const schedule = await db.schedule.create({
     data: {
@@ -195,6 +239,9 @@ export async function createSchedule(
       projectId: projectId ?? null,
       parentSessionId: input.parentSessionId ?? null,
       initiativeId: input.initiativeId ?? null,
+      harness: input.run?.harness ?? null,
+      model: input.run?.model ?? null,
+      effort: input.effort ?? null,
       nextRunAt: upcoming(input.cron, input.timezone),
     } as never,
   })
@@ -221,6 +268,7 @@ async function applyChanges(
   const timezone = changes.timezone ?? schedule.timezone
   const timing = cron !== schedule.cron || timezone !== schedule.timezone
   if (timing) checked(cron, timezone)
+  if (changes.run) await runOpen(schedule.ownerMemberId, scope.workspaceId, changes.run)
   // Reporting to a thread, it is in that thread's project: moving the thread moves it.
   if (
     schedule.parentSessionId &&
@@ -243,6 +291,10 @@ async function applyChanges(
       ...(changes.title ? { title: changes.title } : {}),
       ...(changes.instructions ? { instructions: changes.instructions } : {}),
       ...(projectId !== undefined ? { projectId } : {}),
+      ...(changes.run !== undefined
+        ? { harness: changes.run?.harness ?? null, model: changes.run?.model ?? null }
+        : {}),
+      ...(changes.effort !== undefined ? { effort: changes.effort } : {}),
       cron,
       timezone,
       ...(paused
@@ -379,6 +431,18 @@ export async function fire(schedule: Schedule, dueAt: Date): Promise<Firing> {
     }))
   if (!computer) return failed('the workspace has no computer')
 
+  // Its own model, where the harness is still open to its owner and the computer's runner runs a
+  // thread's own model (THREAD_RUN_PROTOCOL): an older one would run the teammate's own.
+  const ownRun = scheduleRun(schedule)
+  try {
+    await runOpen(schedule.ownerMemberId, scope.workspaceId, ownRun)
+    if (ownRun && !(await takesThreadRun(scope.workspaceId, computer.id)))
+      throw tooOldForThreadRun()
+  } catch (error) {
+    if (error instanceof HTTPException) return failed(error.message)
+    throw error
+  }
+
   // A playbook's schedule: each firing a run, within its runs a day.
   const run = schedule.playbookInstallationId
     ? await beginRun(db, schedule.playbookInstallationId)
@@ -412,6 +476,8 @@ export async function fire(schedule: Schedule, dueAt: Date): Promise<Firing> {
       },
       // A run reporting to a thread is in that thread's project, wherever it has moved.
       projectId: parent ? parent.projectId : schedule.projectId,
+      run: ownRun,
+      effort: scheduleEffort(schedule),
       ...(runId ? { playbookRunId: runId } : {}),
     })
     if (runId) await settleRun(db, runId, outcome === 'offline' ? null : thread.id)
@@ -489,14 +555,32 @@ const brief = (s: {
   cron: string
   timezone: string
   pausedAt: Date | null
+  harness: string | null
+  model: string | null
+  effort: string | null
 }) => ({
   scheduleId: s.id,
   title: s.title,
   cron: s.cron,
   timezone: s.timezone,
   paused: s.pausedAt !== null,
+  // Its runs' own model and effort; unset: the teammate's own model, the harness's default effort.
+  ...(scheduleRun(s)
+    ? { model: s.model, modelName: modelLabel(scheduleRun(s)!.harness, s.model) }
+    : {}),
+  ...(scheduleEffort(s) ? { effort: s.effort } : {}),
   nextRuns: s.pausedAt ? [] : nextRuns(s.cron, s.timezone, 3).map((d) => localTime(d, s.timezone)),
 })
+
+/** The model a teammate's tool names by its id alone (scheduleRunOf), or why none runs it. */
+function toolRun(harness: string, model: string): HarnessRun | { error: string } {
+  const run = scheduleRunOf(harness as HarnessRun['harness'], model)
+  return (
+    run ?? {
+      error: `No harness runs a model called "${model}". The models: ${scheduleModelIds().join(', ')}.`,
+    }
+  )
+}
 
 /** Why a thread several people ask in sets up no schedule. */
 const SEVERAL_CREATE =
@@ -660,6 +744,8 @@ export async function handleScheduleCall(
       const timezone = op.timezone ?? (await memberTimezone(db, person))
       const problem = cronProblem(op.cron, timezone)
       if (problem) return fail(problem)
+      const run = op.model ? toolRun(teammate.harness, op.model) : null
+      if (run && 'error' in run) return fail(run.error)
       const schedule = await createSchedule(
         db,
         scope,
@@ -675,6 +761,8 @@ export async function handleScheduleCall(
           parentSessionId: op.attachToThread === false ? null : session.id,
           // Made in a mission's thread, it is the mission's routine (docs/missions.md).
           initiativeId: await missionIdOfThread(db, session.id),
+          run,
+          effort: op.effort ?? null,
         },
         // Owned by the thread's starter: they asked, and its runs spend their accounts.
         { memberId: person, teammateId: teammate.id },
@@ -707,8 +795,16 @@ export async function handleScheduleCall(
     // Another member's reads as no schedule at all: the thread learns nothing of it.
     const schedule = await db.schedule.findFirst({ where: { ...theirs, id: op.scheduleId } })
     if (!schedule) return fail('No schedule of yours has that id; list_schedules shows them')
-    const { scheduleId: _, name: __, ...changes } = op
-    const updated = await applyChanges(db, scope, { ...schedule, teammate }, changes, actor)
+    const { scheduleId: _, name: __, model, ...changes } = op
+    const run = typeof model === 'string' ? toolRun(teammate.harness, model) : model
+    if (run && 'error' in run) return fail(run.error)
+    const updated = await applyChanges(
+      db,
+      scope,
+      { ...schedule, teammate },
+      { ...changes, ...(run !== undefined ? { run } : {}) },
+      actor,
+    )
     return done(brief(updated))
   } catch (error) {
     if (error instanceof HTTPException) return fail(error.message)

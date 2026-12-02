@@ -57,6 +57,9 @@ import {
   type DevicePlatform,
   type ScheduleOperation,
   GoalContractInput,
+  EFFORTS,
+  type Effort,
+  scheduleModelIds,
 } from '@brigade/contracts'
 import { ComputerUseError, Line, type RequestOptions } from '../computer-use.js'
 import type { AppInput } from './desktop-tools.js'
@@ -1998,6 +2001,12 @@ const CRON =
   '"30 7 * * 1" for 07:30 on Mondays, "0 */2 * * *" every two hours. Runs at least 5 minutes apart.'
 const TIMEZONE =
   'IANA timezone the hours are in, e.g. "Europe/Paris". Use the person\'s if you know it.'
+const SCHEDULE_MODEL =
+  'The model its runs start on instead of your own, by id: only when the person asks for one. ' +
+  `One of: ${scheduleModelIds().join(', ')}.`
+const SCHEDULE_EFFORT =
+  'How hard its runs think instead of the default: only when the person asks for it.'
+const EFFORT_IDS = EFFORTS.map((e) => e.id)
 
 /**
  * Chief for the person (docs/chief-answers.md). In its daily pass, the thread Brigade starts for
@@ -2343,6 +2352,8 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
         cron: string
         timezone?: string
         attachToThread?: boolean
+        model?: string
+        effort?: Effort
       }>({
         type: 'object',
         properties: {
@@ -2355,6 +2366,8 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
             description:
               'true (default): each run reports to this thread as its child. false: runs are threads of their own.',
           },
+          model: { type: 'string', description: SCHEDULE_MODEL },
+          effort: { type: 'string', enum: EFFORT_IDS, description: SCHEDULE_EFFORT },
         },
         required: ['title', 'instructions', 'cron'],
       }),
@@ -2367,6 +2380,8 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
             cron: input.cron,
             ...(input.timezone ? { timezone: input.timezone } : {}),
             ...(input.attachToThread !== undefined ? { attachToThread: input.attachToThread } : {}),
+            ...(input.model ? { model: input.model } : {}),
+            ...(input.effort ? { effort: input.effort } : {}),
           },
           toolCallId,
           toolName: 'create_schedule',
@@ -2383,8 +2398,8 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
     }),
     update_schedule: tool({
       description:
-        'Change one of your schedules when the person asks: its title, instructions or timing, or pause and ' +
-        'resume it (paused). Only schedules that run on the accounts of the person in this thread. ' +
+        'Change one of your schedules when the person asks: its title, instructions, timing, model or effort, or ' +
+        'pause and resume it (paused). Only schedules that run on the accounts of the person in this thread. ' +
         'Deleting is done by people, on the Routines page.',
       inputSchema: jsonSchema<{
         scheduleId: string
@@ -2393,6 +2408,8 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
         cron?: string
         timezone?: string
         paused?: boolean
+        model?: string
+        effort?: Effort | 'default'
       }>({
         type: 'object',
         properties: {
@@ -2402,16 +2419,33 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
           cron: { type: 'string', description: CRON },
           timezone: { type: 'string', description: TIMEZONE },
           paused: { type: 'boolean', description: 'true pauses it, false resumes it' },
+          model: {
+            type: 'string',
+            description: `${SCHEDULE_MODEL} "default": back to your own model.`,
+          },
+          effort: {
+            type: 'string',
+            enum: [...EFFORT_IDS, 'default'],
+            description: `${SCHEDULE_EFFORT} "default": back to the default.`,
+          },
         },
         required: ['scheduleId'],
       }),
-      execute: (input, { toolCallId }) =>
-        call({
-          operation: { name: 'update', ...input },
+      execute: (input, { toolCallId }) => {
+        const { model, effort, ...rest } = input
+        return call({
+          operation: {
+            name: 'update',
+            ...rest,
+            // "default" puts back the teammate's own model, or the harness's own effort.
+            ...(model ? { model: model === 'default' ? null : model } : {}),
+            ...(effort ? { effort: effort === 'default' ? null : effort } : {}),
+          },
           toolCallId,
           toolName: 'update_schedule',
           input,
-        }),
+        })
+      },
     }),
     list_triggers: tool({
       description:
