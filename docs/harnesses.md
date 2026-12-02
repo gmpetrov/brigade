@@ -200,7 +200,12 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   endpoint that never worked (never ready, no models), added at a wrong address, has Change address
   in its row: the dashboard removes it and adds it again at the new address, a fresh account with a
   fresh sign-in, so nothing is moved under a running sign-in and nothing pinned it yet (a working
-  endpoint is pointed elsewhere by removing and adding it by hand). The models list is read up to 2
+  endpoint is pointed elsewhere by removing and adding it by hand). That removal (`DELETE
+  /accounts/:id?unused=1`) and a sign-in ending meanwhile are ordered by the row's lock: the
+  removal holds it while it checks the row, tells the computer and deletes the row, and the
+  sign-in's outcome (`finishLogin`) writes only to a row still there. One that landed first keeps
+  the account (409); one that ends after writes nothing. The runner's removal stops the account's
+  sign-in and waits for a key rename under way before deleting the folder. The models list is read up to 2
   MiB, and the file keeps its first models only when all of them would pass 60 KB (`fitted`), so
   that it, and its key, stays within a backup's 64 KiB a file.
   - **How the runner calls it** (`apps/runner/src/endpoint-net.ts`). Every call to an endpoint goes

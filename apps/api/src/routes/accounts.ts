@@ -414,40 +414,51 @@ export const accounts = new Hono<AppEnv>()
     const hub = hubs.get(scope.workspaceId)
     await requireKeyRunner(scope, account.computerId, account.provider, 'remove')
     await hub.cancelLogin(account.id)
-    // `?unused=1` (the dashboard's Change address): removed only while it never worked, read
-    // again once its sign-in is cancelled, so one that finished meanwhile (in another tab, say)
-    // is kept rather than removed from under the threads that picked it since.
-    if (c.req.query('unused') === '1') {
-      const now = await db.account.findFirst({ where: { id: account.id } })
-      if (now && (now.status === 'ready' || (endpointOfRow(now)?.models.length ?? 0) > 0))
+    // Under the row's lock, which a sign-in's outcome waits for (finishLogin writes the row): one
+    // ends before the other. A sign-in that landed first is seen below; one that ends after finds
+    // no row and writes nothing. The computer is told to remove the login only from here, once
+    // the row goes with it: a removal refused leaves both, as they were.
+    await prisma.$transaction(async (tx) => {
+      const [now] = await tx.$queryRaw<{ status: string; endpoint: unknown }[]>`
+        SELECT status, endpoint FROM "Account"
+        WHERE id = ${account.id} AND "workspaceId" = ${scope.workspaceId}
+        FOR UPDATE`
+      if (!now) return
+      // `?unused=1` (the dashboard's Change address): removed only while it never worked, so one
+      // that signed in meanwhile (in another tab, say) is kept rather than removed from under the
+      // threads that picked it since.
+      if (
+        c.req.query('unused') === '1' &&
+        (now.status === 'ready' || (endpointOfRow(now)?.models.length ?? 0) > 0)
+      )
         throw new HTTPException(409, {
           message: 'This endpoint signed in meanwhile and is in use: it was kept.',
         })
-    }
-    if (account.source === 'brigade') {
-      // An OpenRouter key only to a runner that keeps them, checked on the connection it goes to:
-      // one that connected since the check above would drop it, and its key would stay.
-      const keys = account.provider === 'openrouter' || account.provider === 'endpoint'
-      if (
-        !(await hub.sendToRunner(
-          account.computerId,
-          { type: 'account.remove', account: accountRef(account) },
-          keys
-            ? {
-                minProtocol:
-                  account.provider === 'endpoint' ? ENDPOINT_PROTOCOL : OPENROUTER_PROTOCOL,
-              }
-            : {},
-        ))
-      ) {
-        throw new HTTPException(409, {
-          message: keys
-            ? 'That computer is offline, or its Brigade is too old to remove this key. Start it, or try again once it has updated, to remove the key stored there.'
-            : 'That computer is offline. Start it to remove the login stored there.',
-        })
+      if (account.source === 'brigade') {
+        // An OpenRouter key only to a runner that keeps them, checked on the connection it goes
+        // to: one that connected since the check above would drop it, and its key would stay.
+        const keys = account.provider === 'openrouter' || account.provider === 'endpoint'
+        if (
+          !(await hub.sendToRunner(
+            account.computerId,
+            { type: 'account.remove', account: accountRef(account) },
+            keys
+              ? {
+                  minProtocol:
+                    account.provider === 'endpoint' ? ENDPOINT_PROTOCOL : OPENROUTER_PROTOCOL,
+                }
+              : {},
+          ))
+        ) {
+          throw new HTTPException(409, {
+            message: keys
+              ? 'That computer is offline, or its Brigade is too old to remove this key. Start it, or try again once it has updated, to remove the key stored there.'
+              : 'That computer is offline. Start it to remove the login stored there.',
+          })
+        }
       }
-    }
-    await db.account.deleteMany({ where: { id: account.id } })
+      await tx.account.deleteMany({ where: { id: account.id } })
+    })
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },

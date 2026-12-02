@@ -297,3 +297,112 @@ test('Change address removes only an endpoint that never worked', { skip }, asyn
   )
   assert.equal(await prisma.account.count({ where: { id: fresh } }), 0)
 })
+
+test(
+  'a sign-in that ends while Change address removes its endpoint: one waits for the other',
+  { skip },
+  async () => {
+    const { hubs } = await import('../src/hub.js')
+    const { finishLogin } = await import('../src/hub/runner-messages.js')
+    const db = scoped({ organizationId: org, workspaceId })
+    const make = async () =>
+      (
+        await db.account.create({
+          data: {
+            memberId: member('ada'),
+            computerId: cloud,
+            provider: 'endpoint',
+            source: 'brigade',
+            label: 'api.example.com',
+            status: 'needs_sign_in',
+            isDefault: false,
+            endpoint: { baseUrl: 'https://api.example.com/v1', models: [] },
+          },
+        } as never)
+      ).id
+    // Its runner's word that the key was kept, as it reaches the hub.
+    const signedIn = (accountId: string) =>
+      finishLogin(
+        { workspaceId, notifyList: () => undefined } as never,
+        { organizationId: org, workspaceId },
+        {
+          loginId: `l-${accountId}`,
+          accountId,
+          memberId: member('ada'),
+          computerId: cloud,
+          account: { id: accountId, provider: 'endpoint', source: 'brigade' },
+          baseUrl: 'https://api.example.com/v1',
+          last: { type: 'account.login', accountId, state: 'verifying' },
+        },
+        { type: 'account.login.done', loginId: `l-${accountId}`, ok: true, models: ['m'] },
+      )
+    const removals: string[] = []
+    let onRemove: (accountId: string) => Promise<boolean> = async () => true
+    const get = hubs.get
+    hubs.get = (id: string) =>
+      new Proxy(get(id), {
+        get: (target, name) =>
+          name === 'runnerProtocol'
+            ? async () => 99
+            : name === 'cancelLogin'
+              ? async () => undefined
+              : name === 'sendToRunner'
+                ? async (_: string, message: { type: string; account?: { id: string } }) => {
+                    if (message.type !== 'account.remove') return true
+                    removals.push(message.account!.id)
+                    return onRemove(message.account!.id)
+                  }
+                : Reflect.get(target, name),
+      })
+    try {
+      // The removal first: the sign-in's outcome waits for it, then finds no account to write.
+      const first = await make()
+      let completion: Promise<boolean> | undefined
+      let waited = false
+      onRemove = async (accountId) => {
+        let settled = false
+        completion = signedIn(accountId).finally(() => (settled = true))
+        await new Promise((r) => setTimeout(r, 300))
+        waited = !settled
+        return true
+      }
+      assert.equal(
+        (await call('ada', `/api/accounts/${first}?unused=1`, { method: 'DELETE' })).status,
+        204,
+      )
+      assert.equal(waited, true, 'the sign-in’s outcome waited for the removal')
+      assert.equal(await completion, false)
+      assert.equal(await prisma.account.count({ where: { id: first } }), 0)
+      assert.deepEqual(removals, [first])
+
+      // The sign-in first: the account is kept, and its computer is never told to remove its key.
+      const second = await make()
+      onRemove = async () => true
+      assert.equal(await signedIn(second), true)
+      assert.equal(
+        (await call('ada', `/api/accounts/${second}?unused=1`, { method: 'DELETE' })).status,
+        409,
+      )
+      assert.deepEqual(removals, [first])
+      assert.equal(
+        (await prisma.account.findUniqueOrThrow({ where: { id: second } })).status,
+        'ready',
+      )
+
+      // A removal its computer could not take: the account stays, and a sign-in still lands.
+      const third = await make()
+      onRemove = async () => false
+      assert.equal(
+        (await call('ada', `/api/accounts/${third}?unused=1`, { method: 'DELETE' })).status,
+        409,
+      )
+      assert.equal(await signedIn(third), true)
+      assert.equal(
+        (await prisma.account.findUniqueOrThrow({ where: { id: third } })).status,
+        'ready',
+      )
+    } finally {
+      hubs.get = get
+    }
+  },
+)

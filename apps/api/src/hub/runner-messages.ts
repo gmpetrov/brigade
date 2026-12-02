@@ -498,40 +498,34 @@ async function noteLogin(
   // meanwhile finds it rather than starting another (logins.ts startLogin).
   if (login.finishing) return
   updateLogin(login.loginId, { finishing: true })
+  let landed: boolean
   try {
-    await finishLogin(hub, conn, login, message)
+    landed = await finishLogin(hub, conn, login, message)
   } finally {
     endLogin(login.loginId)
   }
+  // Removed meanwhile: it did not sign in, whatever its computer said.
+  const error = landed ? message.error : 'This account was removed.'
   hub.sendToMember(login.memberId, {
     type: 'account.login',
     accountId: login.accountId,
-    state: message.ok ? 'done' : 'failed',
-    ...(message.error ? { error: message.error } : {}),
+    state: landed && message.ok ? 'done' : 'failed',
+    ...(error ? { error } : {}),
   })
 }
 
-/** A sign-in's outcome on its account: its row, its tickets, its audit line, Chief. */
-async function finishLogin(
-  hub: WorkspaceHub,
-  conn: RunnerConn,
+/**
+ * A sign-in's outcome on its account: its row, its tickets, its audit line, Chief. Written only
+ * to a row still there: one removed meanwhile (the account's removal holds its row's lock, which
+ * this write waits for) takes none of it. Whether it landed.
+ */
+export async function finishLogin(
+  hub: Pick<WorkspaceHub, 'workspaceId' | 'notifyList'>,
+  conn: Pick<RunnerConn, 'organizationId' | 'workspaceId'>,
   login: PendingLogin,
   message: Extract<RunnerToApi, { type: 'account.login.done' }>,
 ) {
-  if (message.ok) {
-    const resolved = await prisma.ticket.updateManyAndReturn({
-      where: {
-        type: 'sign_in',
-        status: 'open',
-        workspaceId: hub.workspaceId,
-        payload: { path: ['accountId'], equals: login.accountId },
-      },
-      data: { status: 'resolved', resolvedByMemberId: login.memberId, resolvedAt: new Date() },
-      select: { workspaceId: true },
-    })
-    if (resolved.length) hub.notifyList('tickets.updated')
-  }
-  await prisma.account.update({
+  const { count } = await prisma.account.updateMany({
     where: { id: login.accountId },
     data: message.ok
       ? {
@@ -548,6 +542,20 @@ async function finishLogin(
         }
       : { status: 'needs_sign_in' },
   })
+  if (!count) return false
+  if (message.ok) {
+    const resolved = await prisma.ticket.updateManyAndReturn({
+      where: {
+        type: 'sign_in',
+        status: 'open',
+        workspaceId: hub.workspaceId,
+        payload: { path: ['accountId'], equals: login.accountId },
+      },
+      data: { status: 'resolved', resolvedByMemberId: login.memberId, resolvedAt: new Date() },
+      select: { workspaceId: true },
+    })
+    if (resolved.length) hub.notifyList('tickets.updated')
+  }
   await audit({
     organizationId: conn.organizationId,
     workspaceId: conn.workspaceId,
@@ -560,6 +568,7 @@ async function finishLogin(
   // The workspace owner's only login: their Chief runs on it.
   if (message.ok && (await alignChief(conn.workspaceId, login.memberId)))
     hub.notifyList('teammates.updated')
+  return true
 }
 
 /**
