@@ -14,8 +14,9 @@ import {
   threadRun,
 } from '@brigade/contracts'
 import { Check, ChevronRight, TriangleAlert } from 'lucide-react'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { HarnessLogo } from '@/components/harness-logo'
+import { ModelSearchField, modelMatches, NoModelFound } from '@/components/model-search'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -106,7 +107,7 @@ function runLabel(run: HarnessRun, accountModel?: string | null) {
   return accountModel ? knownLabel(run.harness, accountModel) : 'Account default'
 }
 
-/** The list: Default (the teammate's own), then each harness's models under its name. */
+/** The list: a search, Default (the teammate's own), then each harness's models under its name. */
 function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => void }) {
   const picked = pickedRun(model)
   const pick = (run: HarnessRun | null) => {
@@ -115,18 +116,34 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
   }
   const changed = !same(picked, model.own)
   const endpoints = useEndpointModels()
+  const [query, setQuery] = useState('')
+  const ownLabel = runLabel(model.own, model.accountModel)
+  const showDefault = modelMatches(query, 'Default', ownLabel, harnessLabel(model.own.harness))
+  // Each harness's models the search finds; the teammate's own is Default, above.
+  const groups = model.harnesses
+    .map((harness) => ({
+      harness,
+      models: pickableModels(harness, endpoints).filter(
+        (m) =>
+          !(harness === model.own.harness && m.id === model.own.model) &&
+          modelMatches(query, m.label, m.description, harnessLabel(harness)),
+      ),
+    }))
+    .filter((g) => g.models.length)
   return (
     <>
-      <DropdownMenuItem onSelect={() => pick(null)}>
-        Default
-        <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">
-          {runLabel(model.own, model.accountModel)}
-        </span>
-        <Check aria-label="Picked" className={cn(!same(picked, model.own) && 'invisible')} />
-      </DropdownMenuItem>
-      {model.harnesses.map((harness) => (
+      <ModelSearchField query={query} onQuery={setQuery} />
+      {!showDefault && groups.length === 0 && <NoModelFound />}
+      {showDefault && (
+        <DropdownMenuItem onSelect={() => pick(null)}>
+          Default
+          <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">{ownLabel}</span>
+          <Check aria-label="Picked" className={cn(!same(picked, model.own) && 'invisible')} />
+        </DropdownMenuItem>
+      )}
+      {groups.map(({ harness, models }, i) => (
         <Fragment key={harness}>
-          <DropdownMenuSeparator />
+          {(showDefault || i > 0) && <DropdownMenuSeparator />}
           <DropdownMenuLabel className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <HarnessLogo harness={harness} className="size-3.5" />
             {harnessLabel(harness)}
@@ -139,32 +156,29 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
               </Hint>
             )}
           </DropdownMenuLabel>
-          {pickableModels(harness, endpoints)
-            // The teammate's own is Default, above.
-            .filter((m) => !(harness === model.own.harness && m.id === model.own.model))
-            .map((m) => {
-              const run = { harness, model: m.id }
-              const why = model.unusable?.(run)
-              return (
-                <DropdownMenuItem
-                  key={m.id}
-                  disabled={!!why}
-                  title={why ?? m.description}
-                  onSelect={() => pick(run)}
-                >
-                  <span className="truncate">{m.label}</span>
-                  {why && (
-                    <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">
-                      No account
-                    </span>
-                  )}
-                  <Check
-                    aria-label="Picked"
-                    className={cn(!why && 'ml-auto', !same(picked, run) && 'invisible')}
-                  />
-                </DropdownMenuItem>
-              )
-            })}
+          {models.map((m) => {
+            const run = { harness, model: m.id }
+            const why = model.unusable?.(run)
+            return (
+              <DropdownMenuItem
+                key={m.id}
+                disabled={!!why}
+                title={why ?? m.description}
+                onSelect={() => pick(run)}
+              >
+                <span className="truncate">{m.label}</span>
+                {why && (
+                  <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">
+                    No account
+                  </span>
+                )}
+                <Check
+                  aria-label="Picked"
+                  className={cn(!why && 'ml-auto', !same(picked, run) && 'invisible')}
+                />
+              </DropdownMenuItem>
+            )
+          })}
         </Fragment>
       ))}
       {/* Off the teammate's own, an admin can keep it: it becomes the teammate's model everywhere. */}

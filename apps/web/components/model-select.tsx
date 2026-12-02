@@ -12,6 +12,7 @@ import {
 import { Fragment, useState } from 'react'
 import { isAdmin, useDashboard } from '@/components/dashboard'
 import { HarnessLogo } from '@/components/harness-logo'
+import { ModelSearchField, modelMatches, NoModelFound } from '@/components/model-search'
 import {
   Select,
   SelectContent,
@@ -58,6 +59,9 @@ const defaultLine = (h: Harness) =>
         ? modelLabel(h, ANTIGRAVITY_DEFAULT_MODEL)
         : 'The account’s default model'
 
+/** The line of a model saved before the list, no longer in it. */
+const LEGACY_LINE = 'Saved earlier; not in the current list'
+
 /**
  * The model picker. `saved` is what the teammate was saved with: a model saved before the list
  * existed stays selectable until it's changed, and Pi or Antigravity stay offered to a teammate
@@ -96,11 +100,28 @@ export function ModelSelect({
       ? saved
       : null
   const inline = variant === 'inline'
+  const [query, setQuery] = useState('')
+  // Each agent's models the search finds: its Default, its list, and a model saved before the list.
+  const groups = harnesses
+    .map((h) => {
+      const found = (label: string, line: string) =>
+        modelMatches(query, label, line, harnessLabel(h))
+      return {
+        harness: h,
+        default: found('Default', defaultLine(h)),
+        models: pickableModels(h, endpoints).filter((m) => found(m.label, m.description)),
+        legacy: legacy?.harness === h && found(legacy.model!, LEGACY_LINE) ? legacy : null,
+      }
+    })
+    .filter((g) => g.default || g.models.length || g.legacy)
 
   return (
     <Select
       value={valueOf(value)}
       onValueChange={(next) => onChange(choiceOf(next))}
+      onOpenChange={(open) => {
+        if (!open) setQuery('')
+      }}
       disabled={disabled}
     >
       <SelectTrigger
@@ -126,7 +147,9 @@ export function ModelSelect({
         </SelectValue>
       </SelectTrigger>
       <SelectContent position="popper" align="start" className={cn('max-h-96', inline && 'w-80')}>
-        {harnesses.map((h, i) => (
+        <ModelSearchField query={query} onQuery={setQuery} />
+        {groups.length === 0 && <NoModelFound />}
+        {groups.map(({ harness: h, ...found }, i) => (
           <Fragment key={h}>
             {i > 0 && <SelectSeparator />}
             <SelectGroup>
@@ -138,17 +161,19 @@ export function ModelSelect({
               {inline && CAVEATS[h] && (
                 <p className="px-2 pb-1 text-xs text-warning">{CAVEATS[h]}</p>
               )}
-              <ModelOption value={`${h}:${DEFAULT_MODEL}`} label="Default">
-                {defaultLine(h)}
-              </ModelOption>
-              {pickableModels(h, endpoints).map((m) => (
+              {found.default && (
+                <ModelOption value={`${h}:${DEFAULT_MODEL}`} label="Default">
+                  {defaultLine(h)}
+                </ModelOption>
+              )}
+              {found.models.map((m) => (
                 <ModelOption key={m.id} value={`${h}:${m.id}`} label={m.label}>
                   {m.description}
                 </ModelOption>
               ))}
-              {legacy && legacy.harness === h && (
-                <ModelOption value={`${h}:${legacy.model}`} label={legacy.model!}>
-                  Saved earlier; not in the current list
+              {found.legacy && (
+                <ModelOption value={`${h}:${found.legacy.model}`} label={found.legacy.model!}>
+                  {LEGACY_LINE}
                 </ModelOption>
               )}
             </SelectGroup>
