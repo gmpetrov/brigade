@@ -416,14 +416,15 @@ export function ThreadConversation({
   const [effortPicked, setEffortPicked] = useState<{ value: Effort | null }>()
   // The turn running when it was picked: that turn keeps the effort it started with.
   const [effortTurn, setEffortTurn] = useState<string>()
-  // The model likewise: just picked, and the turn running then.
+  // The model just picked, until the thread comes back with it; a message sent meanwhile waits
+  // for it to be saved, so that it runs on it.
   const [modelPicked, setModelPicked] = useState<{ value: HarnessRun | null }>()
-  const [modelTurn, setModelTurn] = useState<string>()
+  const modelSaving = useRef<Promise<unknown>>(undefined)
   useEffect(() => {
     setEffortPicked(undefined)
     setEffortTurn(undefined)
     setModelPicked(undefined)
-    setModelTurn(undefined)
+    modelSaving.current = undefined
   }, [id])
   // Its machine went offline: Wait keeps the card offering the cloud computer away.
   const [waitForMachine, setWaitForMachine] = useState(false)
@@ -1021,17 +1022,21 @@ export function ThreadConversation({
           },
         }
       : {}),
+    // It changes between turns only (the API refuses it during one): a queued message or an
+    // answer to a waiting call keeps the model its turn started on.
+    ...(busy || current === 'waiting'
+      ? { locked: `${t.teammate.name}’s model changes once this turn ends` }
+      : {}),
     onPick: (run) => {
       setModelPicked({ value: run })
-      setModelTurn(busy ? turnId : undefined)
       setError(undefined)
-      api(`/threads/${id}`, { method: 'PATCH', body: { run } })
+      const saving = api(`/threads/${id}`, { method: 'PATCH', body: { run } })
         .then(() => thread.reload())
         .catch((e: Error) => setError(e.message))
         .finally(() => setModelPicked(undefined))
+      modelSaving.current = saving
     },
   }
-  const modelLater = busy && !!turnId && modelTurn === turnId
   const running = pickedRun(model)
   const effort: EffortPick = {
     value: effortPicked ? effortPicked.value : t.effort,
@@ -1234,6 +1239,8 @@ export function ThreadConversation({
   async function send(e?: React.FormEvent) {
     e?.preventDefault()
     if (!ready || deciding) return
+    // A model just picked: the message goes once it is saved, to run on it.
+    await modelSaving.current
     const written = text.trim()
     const replying = replyTo
     const moving = moveTo
@@ -2134,7 +2141,7 @@ export function ThreadConversation({
                         suggestion={suggestion}
                       />
                     </div>
-                    <ModelButton model={model} later={modelLater} className="mb-1" />
+                    <ModelButton model={model} className="mb-1" />
                     <EffortButton effort={effort} later={effortLater} className="mb-1" />
                     <DictationButton
                       status={dictationStatus}

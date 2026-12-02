@@ -203,6 +203,46 @@ test(
 )
 
 test(
+  "a turn's start and its usage noted apart still name the account's own model",
+  { skip },
+  async () => {
+    await prisma.account.update({ where: { id: ada }, data: { defaultModel: null } })
+    const t = await thread()
+    const started = event({
+      type: 'turn.started',
+      teammateId: riley,
+      accountId: ada,
+      harness: 'claude_code',
+      model: null,
+    })
+    // Stored with the thread's events, as the hub does, then noted with nothing spent.
+    await prisma.sessionEvent.create({
+      data: {
+        ...scope,
+        sessionId: t.id,
+        seq: started.seq,
+        type: 'turn.started',
+        data: started.event as never,
+        at: new Date(),
+      },
+    })
+    await noteTokenUsage({ ...t, accountId: ada }, [started])
+    // Its usage comes in a later run of events, without the turn's start.
+    await noteTokenUsage({ ...t, accountId: ada }, [
+      event({
+        type: 'usage.updated',
+        teammateId: riley,
+        inputTokens: 10,
+        outputTokens: 1,
+        model: 'claude-sonnet-5-5',
+      }),
+    ])
+    const own = await prisma.account.findUniqueOrThrow({ where: { id: ada } })
+    assert.equal(own.defaultModel, 'claude-sonnet-5-5')
+  },
+)
+
+test(
   'after an account runs out mid-turn, what follows is the next account’s',
   { skip },
   async () => {

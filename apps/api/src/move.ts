@@ -12,7 +12,13 @@
 // keeps its folders: the checkouts still come back from their backups on GitHub.
 // Its steps run in the workspace's hub (src/hub/), which holds the computers' sockets.
 import { randomUUID } from 'node:crypto'
-import { MOVE_PROTOCOL, type ReplyTo, type ThreadAttachmentRef, loginOf } from '@brigade/contracts'
+import {
+  MOVE_PROTOCOL,
+  type ReplyTo,
+  type ThreadAttachmentRef,
+  loginOf,
+  threadRun,
+} from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { attachToThread } from './attachments.js'
 import { audit } from './audit.js'
@@ -78,10 +84,14 @@ async function checkTarget(db: ScopedDb, thread: LoadedThread, computerId: strin
     (computer.kind === 'member_machine' && computer.memberId !== thread.startedByMemberId)
   )
     throw new HTTPException(404, { message: 'Computer not found' })
-  // Each login its teammates run on (Pi's: its model's vendor's).
+  // Each login its teammates run on (Pi's: its model's vendor's); the starter's, on the harness
+  // and model picked for the thread (threadRun).
   const needs = new Set(
     (thread.teammates.length ? thread.teammates.map((t) => t.teammate) : [thread.teammate]).map(
-      (t) => loginOf(t.harness, t.model),
+      (t) => {
+        const run = t.id === thread.teammateId ? threadRun(t, thread) : t
+        return loginOf(run.harness, run.model)
+      },
     ),
   )
   for (const provider of needs) {

@@ -2398,7 +2398,7 @@ export const threads = new Hono<AppEnv>()
         message: 'Only the member who started this thread can change it',
       })
     if (input.effort !== undefined || input.run !== undefined) mayPrompt(thread, scope)
-    if (input.run) await threadRunAllowed(db, thread, input.run)
+    if (input.run !== undefined) await threadRunAllowed(db, thread, input.run)
     const { run, ...rest } = input
     await db.session.updateMany({
       where: { id: thread.id },

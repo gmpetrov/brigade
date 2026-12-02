@@ -43,6 +43,8 @@ export type ModelPick = {
   unusable?: (login: ReturnType<typeof loginOf>) => string | undefined
   /** The model its account ran when asked for none (Account.defaultModel): Default's name on Claude Code. */
   accountModel?: string | null
+  /** Why it can't change now (a turn runs or waits in the thread); unset: it can. */
+  locked?: string
   onPick: (run: HarnessRun | null) => void
   /** Make the thread's pick the teammate's own model everywhere: for owners and admins only. */
   onSave?: (run: HarnessRun) => void
@@ -198,6 +200,8 @@ export function ModelLine({ model, onOpen }: { model: ModelPick; onOpen: () => v
   const picked = pickedRun(model)
   return (
     <DropdownMenuItem
+      disabled={!!model.locked}
+      {...(model.locked ? { title: model.locked } : {})}
       onSelect={(e) => {
         // Stay open: the list takes the menu's place.
         e.preventDefault()
@@ -223,29 +227,18 @@ export function ModelList({ model, onPicked }: { model: ModelPick; onPicked?: ()
 export const MODEL_LIST = LIST
 
 /** Next to send, off the teammate's own: the model's name, opening the list. */
-export function ModelButton({
-  model,
-  later,
-  className,
-}: {
-  model: ModelPick
-  /** A turn is running: a new model waits for the next one. */
-  later?: boolean
-  className?: string
-}) {
+export function ModelButton({ model, className }: { model: ModelPick; className?: string }) {
   if (!modelChanged(model)) return null
   const picked = pickedRun(model)
   const label = modelLabel(picked.harness, picked.model)
   return (
     <DropdownMenu>
-      <Hint
-        label={`${label} on ${harnessLabel(picked.harness)} in this thread${later ? ', from the next turn' : ''}`}
-      >
-        <DropdownMenuTrigger asChild>
+      <Hint label={model.locked ?? `${label} on ${harnessLabel(picked.harness)} in this thread`}>
+        <DropdownMenuTrigger asChild disabled={!!model.locked}>
           <button
             type="button"
             className={cn(
-              'flex h-8 max-w-36 min-w-0 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent',
+              'flex h-8 max-w-36 min-w-0 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent disabled:hover:bg-transparent',
               className,
             )}
           >

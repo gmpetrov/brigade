@@ -12,6 +12,7 @@ import {
   type TeammateHarness,
   type ThreadSpec,
   threadRun,
+  THREAD_RUN_PROTOCOL,
   type HarnessRun,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
@@ -210,11 +211,36 @@ export async function harnessAllowed(thread: LoadedThread, harness: TeammateHarn
   if (harness === 'antigravity') await antigravityAllowed(thread)
 }
 
+/** The thread's runner makes its agent anew on a change of the thread's model; unknown (offline): yes. */
+async function takesThreadRun(thread: LoadedThread) {
+  const protocol = await hubs
+    .get(thread.workspaceId)
+    .runnerProtocol(thread.computer.id)
+    .catch(() => undefined)
+  return protocol === undefined || protocol >= THREAD_RUN_PROTOCOL
+}
+
+/** A turn runs, is queued, or waits on a person in it: its model stays as it is until that ends. */
+const threadBusy = (status: string) =>
+  status === 'running' || status === 'starting' || status === 'waiting'
+
 /**
- * A harness and model picked for a thread (ThreadRun): open to its person, and with an account of
- * its login they may use on the thread's computer, so that its next turn can run.
+ * A harness and model picked for a thread (ThreadRun): open to its person, with an account of its
+ * login they may use on the thread's computer, so that its next turn can run. Only between turns:
+ * a queued message, an answer to a waiting call or a turn resumed after a restart would otherwise
+ * run on another model, or in another harness's session, than the one it started in.
  */
-export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: HarnessRun) {
+export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: HarnessRun | null) {
+  if (threadBusy(thread.status))
+    throw new HTTPException(409, {
+      message: `${thread.teammate.name}'s model changes between turns: try again once this one ends.`,
+    })
+  if (!run) return
+  if (!(await takesThreadRun(thread)))
+    throw new HTTPException(409, {
+      message:
+        "This computer's Brigade is too old to change the model in a thread. It updates by itself after a quiet while; try again then.",
+    })
   await harnessAllowed(thread, run.harness)
   const login = loginOf(run.harness, run.model)
   const [account] = await usableAccounts(db, {
@@ -282,7 +308,11 @@ export async function specFor(
   // The teammate whose turn it is; by default the one asked last. The one that started the thread
   // runs on the harness and model picked for it in its composer, if any (threadRun).
   const asked = options.teammate ?? currentTeammate(thread)
-  const picked = asked.id === thread.teammateId ? threadRun(asked, thread) : asked
+  // Not on a runner that would keep a warm session on the teammate's own model (THREAD_RUN_PROTOCOL).
+  const picked =
+    asked.id === thread.teammateId && thread.harness && (await takesThreadRun(thread))
+      ? threadRun(asked, thread)
+      : asked
   const teammate = { ...asked, harness: picked.harness, model: picked.model }
   // What the spec names as the thread's own pick: none when it is the teammate's own.
   const model =
