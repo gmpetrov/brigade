@@ -35,7 +35,7 @@ import { accountDir, accountToken } from '../accounts.js'
 import { refreshCodexLogin } from '../codex-usage.js'
 import { type Endpoint, readEndpoint, reachableNow } from '../endpoint.js'
 import { NOT_PUBLIC } from '../endpoint-net.js'
-import { relayFor } from '../endpoint-relay.js'
+import { relayFor, relayPrefix } from '../endpoint-relay.js'
 import { readKey } from '../openrouter.js'
 import type { PiPackage } from '../pi-package.js'
 
@@ -78,7 +78,9 @@ export async function endpointOf(account: AccountRef): Promise<PiEndpoint | unde
   if (!(await reachableNow(endpoint.baseUrl))) throw new PiLoginError(NOT_PUBLIC)
   const relay = await relayFor(account.id, read)
   return {
-    baseUrl: relay.baseUrl,
+    // Under the endpoint's own host and path, which Pi reads to know what the endpoint takes
+    // (pi-ai's detectCompat: Together's max_tokens, no `store`…) as if it called it itself.
+    baseUrl: `${relay.baseUrl}${relayPrefix(endpoint.baseUrl)}`,
     key: relay.token,
     models: endpoint.models,
     name: new URL(endpoint.baseUrl).host,

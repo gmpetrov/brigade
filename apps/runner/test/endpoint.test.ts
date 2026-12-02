@@ -58,6 +58,8 @@ let baseUrl: string
 const sent: Sent[] = []
 /** The key the stand-in takes: none to take any request. */
 let wanted: string | undefined = KEY
+/** Whether the endpoint saw its answer cut short. */
+let cut = false
 
 const read = async (request: IncomingMessage) => {
   const chunks: Buffer[] = []
@@ -79,6 +81,31 @@ before(async () => {
     if (request.url?.startsWith('/v1/redir/')) {
       response.writeHead(302, { location: '/v1/models' })
       return response.end()
+    }
+    // An endpoint whose error quotes the key back, in two pieces.
+    if (request.url === '/v1/echo-key') {
+      response.writeHead(401, { 'content-type': 'application/json' })
+      const said = JSON.stringify({ error: { message: `Invalid key: ${auth?.slice(7)}` } })
+      const cut = said.indexOf(KEY) + 5
+      response.write(said.slice(0, cut))
+      return setTimeout(() => response.end(said.slice(cut)), 20)
+    }
+    // An error that goes on and on, and a stream whose event never ends.
+    if (request.url === '/v1/huge-error' || request.url === '/v1/endless-event') {
+      const sse = request.url === '/v1/endless-event'
+      response.writeHead(sse ? 200 : 500, {
+        'content-type': sse ? 'text/event-stream' : 'application/json',
+      })
+      const chunk = (sse ? 'data: ' : '') + 'x'.repeat(256 * 1024)
+      let sentBytes = 0
+      const more = () => {
+        if (response.destroyed || sentBytes > 80 * 1024 * 1024) return response.end()
+        sentBytes += chunk.length
+        if (response.write(sse ? chunk.replace('data: ', '') : chunk)) setImmediate(more)
+        else response.once('drain', more)
+      }
+      response.on('close', () => (cut = true))
+      return more()
     }
     if (wanted && auth !== `Bearer ${wanted}`) {
       response.writeHead(401, { 'content-type': 'application/json' })
@@ -230,9 +257,11 @@ test('Pi reads the relay’s token under the account’s own provider, never the
   assert.equal(credential.type, 'api_key')
   assert.notEqual(credential.key, KEY)
   assert.ok(credential.key.length >= 40)
-  // Pi's provider is at the runner's relay, on its loopback, not at the endpoint.
+  // Pi's provider is at the runner's relay, on its loopback, not at the endpoint, under the
+  // endpoint's own host and path, which Pi reads to know what the endpoint takes.
   const endpoint = (await endpointOf(account('ep-1')))!
-  assert.match(endpoint.baseUrl, /^http:\/\/127\.0\.0\.1:\d+$/)
+  assert.match(endpoint.baseUrl, /^http:\/\/127\.0\.0\.1:\d+\//)
+  assert.ok(endpoint.baseUrl.endsWith(`/${new URL(baseUrl).host}/v1`), endpoint.baseUrl)
   assert.equal(endpoint.key, credential.key)
   assert.equal(endpoint.name, new URL(baseUrl).host)
   assert.equal(await store.read('openrouter'), undefined)
@@ -414,4 +443,32 @@ test('the relay takes only its own token, never passes it on, and follows no red
   await assert.rejects(call('/models', relay.key))
   const next = (await endpointOf(account('ep-1')))!
   assert.notEqual(next.key, relay.key)
+})
+
+test('the relay never passes the key back, and cuts an answer past what the runner holds', async () => {
+  const relay = (await endpointOf(account('ep-1')))!
+  const call = (path: string) =>
+    fetch(`${relay.baseUrl}${path}`, { headers: { authorization: `Bearer ${relay.key}` } })
+  // An error quoting the key, split across two writes: masked whole.
+  const echoed = await call('/echo-key')
+  assert.equal(echoed.status, 401)
+  const said = await echoed.text()
+  assert.ok(!said.includes(KEY), said)
+  assert.match(said, /Invalid key: \[key\]/)
+  // A path outside the endpoint's own: refused.
+  const outside = await fetch(
+    `${relay.baseUrl.replace(/\/[^/]+\/v1$/, '')}/evil.example/v1/models`,
+    {
+      headers: { authorization: `Bearer ${relay.key}` },
+    },
+  )
+  assert.equal(outside.status, 404)
+  // An error past 1 MiB, and a streamed event past 8 MiB: cut, and the endpoint stops being read.
+  for (const path of ['/huge-error', '/endless-event']) {
+    cut = false
+    const answer = await call(path)
+    await assert.rejects(answer.arrayBuffer(), path)
+    await new Promise((r) => setTimeout(r, 50))
+    assert.equal(cut, true, path)
+  }
 })

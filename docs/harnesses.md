@@ -213,13 +213,21 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
     OpenAI client follows redirects and resolves names itself, so its provider for the account
     (`endpoint-<account id>`: OpenAI's chat completions, the endpoint's models with Pi's defaults for
     context and output) is at a relay the runner starts for the account on its own loopback
-    (`127.0.0.1`, a port of the system's choosing), and Pi's credential is the relay's token, random
-    for each relay, not the key. The relay takes only that token, GET and POST, and paths under the
-    endpoint's address; it reads the key from the account's file at each request, makes the request
-    through `endpointRequest` (asking for it uncompressed), refuses a redirect, and streams the
-    answer back with only the headers Pi needs. Removing the account closes its relay
-    (`closeRelay`). A teammate's commands on a cloud computer run in their thread's own network, which
-    does not reach the runner's loopback; where they share it, they lack the token.
+    (`127.0.0.1`, a port of the system's choosing), under the endpoint's own host and path
+    (`relayPrefix`: `http://127.0.0.1:<port>/api.together.xyz/v1`). Pi tells what an endpoint takes
+    from its address (pi-ai's `detectCompat`: `max_tokens` rather than `max_completion_tokens`, no
+    `store`, its thinking format…), so it reads the same there as at the endpoint itself. Pi's
+    credential is the relay's token, random for each relay, not the key. The relay takes only that
+    token, GET and POST, and paths under that prefix; it reads the key from the account's file at
+    each request, makes the request through `endpointRequest` (asking for it uncompressed), refuses
+    a redirect, and streams the answer back with only the headers Pi needs. On its way back, the
+    answer never carries the key (an error quoting it back would reach the thread through Pi: it is
+    masked as `[key]`, across chunks, as sent and as JSON writes it), and it stops past what Pi
+    would hold in the runner's memory: 64 MiB in all, 1 MiB for an error, 8 MiB between a stream's
+    events. A teammate's commands on a cloud computer run in their thread's own network, which does
+    not reach the runner's loopback; where they share it, they lack the token. Removing the account
+    closes its relay (`closeRelay`). A turn on an endpoint queued for a cloud computer whose runner
+    predates `ENDPOINT_CLOUD_PROTOCOL` waits for its update.
   - **Who can read the key.** On a member's own computer, commands run as the member, as the
     runner does, so they could read the key (the dashboard says so where it asks for it); on a
     cloud computer only the runner reads it, and neither Pi nor a teammate ever holds it.

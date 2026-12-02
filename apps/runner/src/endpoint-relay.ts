@@ -14,6 +14,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { Transform, type TransformCallback } from 'node:stream'
 import { CLOUD } from './config.js'
 import { type Endpoint, NO_KEY } from './endpoint.js'
 import { REDIRECTED, endpointRequest, isRedirect } from './endpoint-net.js'
@@ -23,6 +24,92 @@ export type Relay = { baseUrl: string; token: string; close: () => void }
 
 /** The most a request from Pi may weigh (its whole conversation, images included). */
 const BODY_MAX = 64 * 1024 * 1024
+
+/** The most of an answer passed on: a whole streamed reply fits well within it. */
+const ANSWER_MAX = 64 * 1024 * 1024
+/** The most of an error's answer passed on: Pi keeps an error whole in memory. */
+const ERROR_MAX = 1024 * 1024
+/** The most of a streamed answer between two events' ends (a blank line): Pi keeps it whole. */
+const EVENT_MAX = 8 * 1024 * 1024
+
+/** Where Pi's provider points under the relay: the endpoint's own host and path (relayPrefix). */
+export const relayPrefix = (baseUrl: string) => {
+  const url = new URL(baseUrl)
+  return `/${url.host}${url.pathname.replace(/\/+$/, '')}`
+}
+
+/** A text without the key in it, as sent or as JSON writes it. */
+function mask(text: string, key: string | undefined) {
+  if (!key) return text
+  let masked = text.split(key).join('[key]')
+  const escaped = JSON.stringify(key).slice(1, -1)
+  if (escaped !== key) masked = masked.split(escaped).join('[key]')
+  return masked
+}
+
+/**
+ * The endpoint's answer on its way to Pi: never the key in it (an error that quotes it back would
+ * reach the thread through Pi), and never more than Pi should hold in the runner's memory: `max` in
+ * all, `eventMax` between a streamed answer's events. Past either, it fails, and the answer stops.
+ */
+class Guard extends Transform {
+  private readonly needles: Buffer[]
+  private readonly hold: number
+  private held: Buffer = Buffer.alloc(0)
+  private total = 0
+  private sinceEvent = 0
+  private tail: Buffer = Buffer.alloc(0)
+
+  constructor(private readonly limits: { key?: string; max: number; eventMax?: number }) {
+    super()
+    const key = limits.key
+    const forms = key ? [...new Set([key, JSON.stringify(key).slice(1, -1)])] : []
+    this.needles = forms.map((form) => Buffer.from(form))
+    this.hold = Math.max(0, ...this.needles.map((n) => n.length - 1))
+  }
+
+  override _transform(chunk: Buffer, _encoding: BufferEncoding, done: TransformCallback) {
+    this.total += chunk.length
+    if (this.total > this.limits.max) return done(new Error('The endpoint’s answer is too long.'))
+    if (this.limits.eventMax !== undefined) {
+      // Where the last event ended (\n\n, or \r\n\r\n), looking across the chunk's start too.
+      const seen = Buffer.concat([this.tail, chunk])
+      const end = Math.max(seen.lastIndexOf('\n\n'), seen.lastIndexOf('\r\n\r\n'))
+      this.sinceEvent =
+        end < 0 ? this.sinceEvent + chunk.length : seen.length - end - (seen[end] === 13 ? 4 : 2)
+      this.tail = seen.subarray(Math.max(0, seen.length - 3))
+      if (this.sinceEvent > this.limits.eventMax)
+        return done(new Error('The endpoint sent an event too long to read.'))
+    }
+    if (this.needles.length === 0) return done(null, chunk)
+    let text: Buffer = Buffer.concat([this.held, chunk])
+    for (const needle of this.needles) text = replaceAll(text, needle)
+    // The end might start a key that the next chunk finishes: held back until then.
+    const out = text.subarray(0, Math.max(0, text.length - this.hold))
+    this.held = Buffer.from(text.subarray(out.length))
+    done(null, out)
+  }
+
+  override _flush(done: TransformCallback) {
+    done(null, this.held)
+  }
+}
+
+const MASKED = Buffer.from('[key]')
+
+function replaceAll(text: Buffer, needle: Buffer): Buffer {
+  let at = text.indexOf(needle)
+  if (at < 0) return text
+  const parts: Buffer[] = []
+  let from = 0
+  while (at >= 0) {
+    parts.push(text.subarray(from, at), MASKED)
+    from = at + needle.length
+    at = text.indexOf(needle, from)
+  }
+  parts.push(text.subarray(from))
+  return Buffer.concat(parts)
+}
 
 /** The answer's headers Pi may need; the rest (cookies, the endpoint's own) stay with the relay. */
 const PASSED = /^(content-type|cache-control|retry-after|x-ratelimit-[a-z-]+|x-request-id)$/i
@@ -92,21 +179,25 @@ export async function startRelay(read: () => Promise<Endpoint>, cloud = CLOUD): 
       return fail(response, 401, 'Not this relay’s token.')
     const method = request.method
     if (method !== 'GET' && method !== 'POST') return fail(response, 405, 'GET or POST only.')
-    // A path under the endpoint's address, never another host's (`//host/…`).
-    const path = request.url ?? '/'
-    if (!path.startsWith('/') || path.startsWith('//')) return fail(response, 400, 'Bad path.')
-    const body = method === 'POST' ? await readBody(request) : undefined
-    if (method === 'POST' && !body) return fail(response, 413, 'This request is too large.')
-    const endpoint = await read()
-    // Pi stops waiting (the turn was stopped): the endpoint's answer is dropped too.
+    // Pi stops waiting (the turn was stopped): nothing more goes to the endpoint, and its answer
+    // is dropped.
     const stop = new AbortController()
     response.on('close', () => {
       if (!response.writableFinished) stop.abort()
     })
+    const body = method === 'POST' ? await readBody(request) : undefined
+    if (method === 'POST' && !body) return fail(response, 413, 'This request is too large.')
+    const endpoint = await read()
+    if (stop.signal.aborted) return
+    // A path under the endpoint's own (relayPrefix), never another host's.
+    const prefix = relayPrefix(endpoint.baseUrl)
+    const path = request.url ?? '/'
+    if (!path.startsWith(`${prefix}/`)) return fail(response, 404, 'Not under this endpoint.')
+    const key = endpoint.key && endpoint.key !== NO_KEY ? endpoint.key : undefined
     let upstream: IncomingMessage
     try {
       upstream = await endpointRequest(
-        `${endpoint.baseUrl.replace(/\/+$/, '')}${path}`,
+        `${endpoint.baseUrl.replace(/\/+$/, '')}${path.slice(prefix.length)}`,
         {
           method,
           headers: {
@@ -114,9 +205,7 @@ export async function startRelay(read: () => Promise<Endpoint>, cloud = CLOUD): 
             ...(request.headers['content-type']
               ? { 'content-type': request.headers['content-type'] }
               : {}),
-            ...(endpoint.key && endpoint.key !== NO_KEY
-              ? { authorization: `Bearer ${endpoint.key}` }
-              : {}),
+            ...(key ? { authorization: `Bearer ${key}` } : {}),
           },
           ...(body ? { body } : {}),
           signal: stop.signal,
@@ -126,24 +215,34 @@ export async function startRelay(read: () => Promise<Endpoint>, cloud = CLOUD): 
     } catch (error) {
       if (stop.signal.aborted) return
       const message = error instanceof Error ? error.message : String(error)
-      // Never the key, whatever the error says.
-      const said =
-        endpoint.key && endpoint.key !== NO_KEY
-          ? message.split(endpoint.key).join('[key]')
-          : message
-      return fail(response, 502, `Could not reach ${new URL(endpoint.baseUrl).host}: ${said}`)
+      return fail(
+        response,
+        502,
+        mask(`Could not reach ${new URL(endpoint.baseUrl).host}: ${message}`, key),
+      )
     }
     if (isRedirect(upstream.statusCode)) {
-      upstream.resume()
+      upstream.destroy()
       return fail(response, 502, REDIRECTED)
     }
+    const status = upstream.statusCode ?? 502
     const headers: Record<string, string> = {}
     for (const [name, value] of Object.entries(upstream.headers))
       if (value !== undefined && PASSED.test(name))
         headers[name] = Array.isArray(value) ? value.join(', ') : value
-    response.writeHead(upstream.statusCode ?? 502, headers)
+    response.writeHead(status, headers)
+    const guard = new Guard({
+      key,
+      max: status >= 200 && status < 300 ? ANSWER_MAX : ERROR_MAX,
+      eventMax: /event-stream/i.test(headers['content-type'] ?? '') ? EVENT_MAX : undefined,
+    })
+    // Past a limit: the endpoint's answer stops there, and Pi's request fails.
+    guard.on('error', () => {
+      upstream.destroy()
+      response.destroy()
+    })
     upstream.on('error', () => response.destroy())
-    upstream.pipe(response)
+    upstream.pipe(guard).pipe(response)
   }
 
   await new Promise<void>((resolve, reject) => {

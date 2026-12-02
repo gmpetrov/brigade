@@ -13,6 +13,7 @@ import {
   type RunnerToApi,
   THREAD_RUN_PROTOCOL,
   OPENROUTER_PROTOCOL,
+  ENDPOINT_CLOUD_PROTOCOL,
   ENDPOINT_PROTOCOL,
 } from '@brigade/contracts'
 import { inlineCatalogs, takesCatalogs } from '../catalogs.js'
@@ -651,6 +652,23 @@ export class WorkspaceHub {
             (a.provider === 'endpoint' && protocol < ENDPOINT_PROTOCOL),
         ),
       )
+    ) {
+      await unclaim(message.commandId)
+      return
+    }
+    // Likewise a turn on an endpoint for a cloud computer whose runner predates endpoints there
+    // (ENDPOINT_CLOUD_PROTOCOL): it would refuse it, so it waits for the update.
+    if (
+      message.type === 'thread.prompt' &&
+      protocol < ENDPOINT_CLOUD_PROTOCOL &&
+      [message.thread, ...message.then].some((spec) =>
+        [spec.account, ...spec.fallbacks].some((a) => a.provider === 'endpoint'),
+      ) &&
+      (
+        await prisma.computer
+          .findUnique({ where: { id: computerId }, select: { kind: true } })
+          .catch(() => null)
+      )?.kind === 'cloud'
     ) {
       await unclaim(message.commandId)
       return
