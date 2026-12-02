@@ -19,7 +19,7 @@ import { type Endpoint, NO_KEY } from './endpoint.js'
 import { REDIRECTED, endpointRequest, isRedirect } from './endpoint-net.js'
 
 /** What Pi is given for an endpoint: the relay's address and its token, in place of the key. */
-export type Relay = { baseUrl: string; token: string }
+export type Relay = { baseUrl: string; token: string; close: () => void }
 
 /** The most a request from Pi may weigh (its whole conversation, images included). */
 const BODY_MAX = 64 * 1024 * 1024
@@ -45,6 +45,13 @@ export function relayFor(
     relays.set(accountId, relay)
   }
   return relay
+}
+
+/** Stop an account's relay (its account was removed): its port closes, its token is no more. */
+export function closeRelay(accountId: string) {
+  const relay = relays.get(accountId)
+  relays.delete(accountId)
+  void relay?.then((r) => r.close()).catch(() => undefined)
 }
 
 /** An OpenAI-shaped error, which Pi shows as the turn's error. */
@@ -146,5 +153,12 @@ export async function startRelay(read: () => Promise<Endpoint>, cloud = CLOUD): 
   // The runner's other work decides when it exits, not this.
   server.unref()
   const { port } = server.address() as AddressInfo
-  return { baseUrl: `http://127.0.0.1:${port}`, token }
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    token,
+    close: () => {
+      server.close()
+      server.closeAllConnections()
+    },
+  }
 }

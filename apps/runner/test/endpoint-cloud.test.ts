@@ -66,6 +66,12 @@ test('an endpoint at the computer’s own address neither signs in nor runs, and
     `https://127.0.0.1:${port}/v1/models`,
     'https://169.254.169.254/latest/meta-data',
     'https://[::1]/v1/models',
+    // IPv4 written as IPv6, which Node's URL turns to hex (::ffff:7f00:1): still the computer.
+    `https://[::ffff:127.0.0.1]:${port}/v1/models`,
+    'https://[::ffff:169.254.169.254]/latest/meta-data',
+    'https://[::ffff:a00:1]/v1/models',
+    `https://[0:0:0:0:0:0:0:1]:${port}/v1/models`,
+    'https://[64:ff9b::a9fe:a9fe]/v1/models',
   ])
     await assert.rejects(
       endpointRequest(url, { method: 'GET', headers: {} }),

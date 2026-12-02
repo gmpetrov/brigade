@@ -354,6 +354,8 @@ export const accounts = new Hono<AppEnv>()
       })
     }
     await requireKeyRunner(scope, account.computerId, account.provider, 'sign in')
+    if (account.provider === 'endpoint' && account.computer.kind === 'cloud')
+      await requireCloudEndpointRunner(scope, account.computerId)
     await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
     await startLogin(scope, account, account.computer)
     return c.json({ ok: true })

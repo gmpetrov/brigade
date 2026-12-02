@@ -10,35 +10,87 @@ import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import { lookup } from 'node:dns/promises'
 import http from 'node:http'
 import https from 'node:https'
-import { isIP, type LookupFunction } from 'node:net'
+import { BlockList, isIP, type LookupFunction } from 'node:net'
 import { Readable } from 'node:stream'
 import { EndpointUrl } from '@brigade/contracts'
 import { CLOUD } from './config.js'
 
-/** Whether an IP address is the computer itself, a private network's, or link-local (metadata). */
+/** Networks the runner never calls from a cloud computer (IPv4). */
+const PRIVATE_V4 = new BlockList()
+for (const [network, prefix] of [
+  ['0.0.0.0', 8], // "this" network
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10], // carrier-grade NAT
+  ['127.0.0.0', 8], // the computer itself
+  ['169.254.0.0', 16], // link-local: the provider's metadata
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15], // benchmarking
+  ['224.0.0.0', 4], // multicast
+  ['240.0.0.0', 4], // reserved, broadcast
+] as const)
+  PRIVATE_V4.addSubnet(network, prefix, 'ipv4')
+
+/** Likewise for IPv6, besides IPv4 addresses written in it (checked as IPv4: v4Inside). */
+const PRIVATE_V6 = new BlockList()
+for (const [network, prefix] of [
+  ['::', 128], // unspecified
+  ['::1', 128], // the computer itself
+  ['64:ff9b::', 96], // NAT64: an IPv4 address behind it
+  ['64:ff9b:1::', 48], // local NAT64
+  ['2002::', 16], // 6to4: likewise
+  ['2001::', 32], // Teredo
+  ['fc00::', 7], // unique local
+  ['fe80::', 10], // link-local
+  ['ff00::', 8], // multicast
+] as const)
+  PRIVATE_V6.addSubnet(network, prefix, 'ipv6')
+
+/** An IPv6 address's 8 groups, whichever way it is written (`::`, a dotted IPv4 tail). */
+function groups(ip: string): number[] | undefined {
+  let text = ip
+  const dotted = text.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/)
+  if (dotted) {
+    const [a, b, c, d] = dotted[2]!.split('.').map(Number) as [number, number, number, number]
+    text = `${dotted[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`
+  }
+  const [head, tail, extra] = text.split('::')
+  if (extra !== undefined) return undefined
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const missing = 8 - left.length - right.length
+  if (tail === undefined ? missing !== 0 : missing < 1) return undefined
+  const all = [...left, ...Array<string>(tail === undefined ? 0 : missing).fill('0'), ...right]
+  const values = all.map((g) => parseInt(g, 16))
+  return values.length === 8 && values.every((v) => v >= 0 && v <= 0xffff) ? values : undefined
+}
+
+/**
+ * The IPv4 address an IPv6 one stands for: IPv4-mapped (`::ffff:7f00:1`, `::ffff:127.0.0.1`, which
+ * Node's URL writes in hex) or IPv4-compatible (`::7f00:1`, deprecated, still routed by some stacks).
+ */
+function v4Inside(ip: string): string | undefined {
+  const g = groups(ip)
+  if (!g || g.slice(0, 5).some((v) => v !== 0) || (g[5] !== 0xffff && g[5] !== 0)) return undefined
+  // `::` and `::1` are IPv6's own, not IPv4-compatible ones.
+  if (g[5] === 0 && g[6] === 0) return undefined
+  return [g[6]! >> 8, g[6]! & 0xff, g[7]! >> 8, g[7]! & 0xff].join('.')
+}
+
+/**
+ * Whether an IP address is one the runner never calls from a cloud computer: the computer itself, a
+ * private, carrier-grade NAT, link-local (metadata), multicast or reserved network's, in any of its
+ * IPv6 spellings. Not an IP at all: false (a name is checked by the addresses it resolves to).
+ */
 export function privateAddress(address: string): boolean {
   const ip = address.replace(/^\[|\]$/g, '').toLowerCase()
-  if (isIP(ip) === 6) {
-    // An IPv4 address written as IPv6 (::ffff:10.0.0.1) is that IPv4 address.
-    const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)?.[1]
-    if (mapped) return privateAddress(mapped)
-    return ip === '::' || ip === '::1' || /^(fc|fd|fe[89ab])/.test(ip)
-  }
-  const v4 = ip
-    .match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/)
-    ?.slice(1)
-    .map(Number)
-  if (!v4) return false
-  const [a, b] = v4 as [number, number]
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 100 && b >= 64 && b <= 127)
-  )
+  const version = isIP(ip)
+  if (version === 4) return PRIVATE_V4.check(ip, 'ipv4')
+  if (version !== 6) return false
+  const v4 = v4Inside(ip)
+  if (v4) return PRIVATE_V4.check(v4, 'ipv4')
+  return PRIVATE_V6.check(ip, 'ipv6')
 }
 
 /**
@@ -137,7 +189,9 @@ export function endpointRequest(
       target,
       {
         method: init.method,
-        headers: init.headers,
+        // Uncompressed: the relay streams the answer on as it comes, without its encoding header,
+        // and the models list is read as it is.
+        headers: { ...init.headers, 'accept-encoding': 'identity' },
         lookup: guardedLookup(cloud),
         // Its own connection, never one pooled with another address's.
         agent: false,

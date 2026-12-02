@@ -32,6 +32,7 @@ const { keyId } = await import('../src/openrouter.js')
 const { createPiHarness, endpointOf, loginCredentials, piModel } =
   await import('../src/harness/pi.js')
 const { REDIRECTED } = await import('../src/endpoint-net.js')
+const { closeRelay } = await import('../src/endpoint-relay.js')
 const { readLogin, writeLogin } = await import('../src/account-backups.js')
 const { EventMapper } = await import('../src/harness/events.js')
 const { createLocalSandboxSession, freePort } = await import('../src/harness/local-sandbox.js')
@@ -313,9 +314,19 @@ test('on a cloud computer, a public name that resolves inside is refused, by eve
     '100.64.0.1',
     '::1',
     'fe80::1',
+    // Every IPv6 spelling of an IPv4 address inside (Node's URL writes mapped ones in hex).
+    '::ffff:7f00:1',
+    '::ffff:a9fe:a9fe',
+    '::ffff:a00:1',
+    '::7f00:1',
+    '0:0:0:0:0:0:0:1',
+    '64:ff9b::a00:1',
+    '224.0.0.1',
+    '255.255.255.255',
+    'ff02::1',
   ])
     assert.equal(privateAddress(address), true, address)
-  for (const address of ['8.8.8.8', '172.32.0.1', '2606:4700::1111'])
+  for (const address of ['8.8.8.8', '172.32.0.1', '2606:4700::1111', '::ffff:808:808'])
     assert.equal(privateAddress(address), false, address)
 })
 
@@ -397,4 +408,10 @@ test('the relay takes only its own token, never passes it on, and follows no red
     sent.map((s) => s.url),
     ['/v1/redir/models'],
   )
+  // Its account removed, the relay stops: its port closes, and a new one comes with a new token.
+  closeRelay('ep-1')
+  await new Promise((r) => setTimeout(r, 50))
+  await assert.rejects(call('/models', relay.key))
+  const next = (await endpointOf(account('ep-1')))!
+  assert.notEqual(next.key, relay.key)
 })

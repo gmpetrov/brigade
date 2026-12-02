@@ -202,7 +202,9 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
     another address). On a cloud computer, whose runner reaches what its teammates may not (the
     computer itself, its private networks, the provider's metadata), it goes only to a public
     address: by the address's text (`reachable`: never localhost, `.internal`, nor a private,
-    loopback or link-local IP), and by the addresses the connection itself resolves the name to
+    loopback, link-local, carrier-grade NAT, multicast or reserved IP, in any IPv6 spelling of an
+    IPv4 one: mapped, which Node's URL writes in hex as `::ffff:7f00:1`, compatible, NAT64 or 6to4,
+    `privateAddress`), and by the addresses the connection itself resolves the name to
     (`guardedLookup`), so a name that answers a public address when checked and a private one when
     connected (DNS rebinding) is refused. `reachableNow`, before each Pi session, says so at once
     rather than at each request. On a cloud computer only https addresses pass, which keeps the
@@ -214,8 +216,9 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
     (`127.0.0.1`, a port of the system's choosing), and Pi's credential is the relay's token, random
     for each relay, not the key. The relay takes only that token, GET and POST, and paths under the
     endpoint's address; it reads the key from the account's file at each request, makes the request
-    through `endpointRequest`, refuses a redirect, and streams the answer back with only the headers
-    Pi needs. A teammate's commands on a cloud computer run in their thread's own network, which
+    through `endpointRequest` (asking for it uncompressed), refuses a redirect, and streams the
+    answer back with only the headers Pi needs. Removing the account closes its relay
+    (`closeRelay`). A teammate's commands on a cloud computer run in their thread's own network, which
     does not reach the runner's loopback; where they share it, they lack the token.
   - **Who can read the key.** On a member's own computer, commands run as the member, as the
     runner does, so they could read the key (the dashboard says so where it asks for it); on a
@@ -226,94 +229,6 @@ endpoint's id>` (`endpointModel`), so it names the endpoint it runs on, and `usa
     that account gone, the thread says it has no account. The dashboard lists the person's
     endpoints' models under Pi (`apps/web/lib/endpoint-models.ts`). On the cloud computer, only a
     public https address works: an Ollama on the member's own computer is not reachable from there.
-- **What it lacks next to Claude Code.** No side replies (a message steers the running turn); no
-  usage limits read (Google's quota errors are recognised as out of
-  usage); no per-response token log (the turn's totals are counted); Windows.
-
-## Pi
-
-Pi (`@ai-sdk/harness-pi`, `apps/runner/src/harness/pi.ts`) runs inside the runner, not as a CLI of
-its own. Its file tools and shell go through the thread's sandbox, as the teammate's Linux user.
-
-- **Installed on first use.** The runner's bundle doesn't carry Pi: its dependencies (pi-coding-agent,
-  the OpenAI, Google and AWS SDKs) would take the bundle past the 25 MiB a Worker asset may be, and
-  the API serves the bundle as one (#888's deploy failed on it). The bundle carries Pi's manifest and
-  lockfile (`apps/runner/pi`); the first turn on Pi installs exactly that tree with the runner's own
-  pnpm (`--frozen-lockfile`, which checks each package's integrity) beside the runner, in
-  `<install dir>/pi/<lockfile hash>`, where updates leave it (`apps/runner/src/pi-package.ts`). In
-  the repository the devDependency's copy is used. To move Pi to a new version, change both
-  `apps/runner/package.json`'s devDependency and `apps/runner/pi/package.json`, then
-  `pnpm install --lockfile-only --ignore-workspace` in `apps/runner/pi`; CI's Runner bundle job
-  checks the bundle's size and runs Pi's tests on an install made as runners make it.
-- **Who has it.** Only where the `pi_harness` feature is open (docs/feature-flags.md): the teammate
-  form offers it, the API accepts it, and a thread's spec is made for it. It is open to Brigade's
-  own workspace only, to benchmark Pi against Claude Code and Codex.
-- **Which accounts.** Pi runs on the same accounts as Claude Code and Codex, chosen and switched
-  the same way (its model's login: `loginOf`), and on OpenRouter accounts for OpenRouter's models
-  (below). It calls the providers' APIs as Claude Code and Codex
-  do, which the providers do not allow another client to: they may suspend a login Pi runs on. The
-  member accepted that risk for the benchmark (16 Nov 2026), after an earlier version kept Pi to
-  accounts named "Pi".
-- **Tokens.** Pi never refreshes or writes a login. Before each request it reads the access token
-  the login holds now (`loginCredentials`): a cloud computer's Claude token from `claude
-setup-token` (it never expires), else Claude Code's `.credentials.json` (an expired one fails the
-  turn until Claude Code refreshes it), and Codex's `auth.json`, which Codex itself refreshes when
-  it is about to expire (`refreshCodexLogin`: `codex app-server`, `account/read` with
-  `refreshToken`). Refresh tokens rotate, so one refresher per login keeps Claude Code and Codex
-  signed in, and Brigade's backup of the login (`account-backups.ts`) the live copy.
-- **Tools.** Brigade's own tools are the agent's tools, as for the other harnesses. The teammate's
-  browser is an MCP server Pi's own client starts (as the teammate's user, with no environment of
-  the runner's): its tools keep Claude Code's names (`mcp__browser__browser_click`), and its
-  screenshots reach the model as images. Skills are written in `.agents/skills` and listed to Pi.
-  Pi reads no AGENTS.md or CLAUDE.md: Brigade's instructions are its system prompt.
-- **OpenRouter accounts.** With `pi_harness`, a member adds an OpenRouter account under Accounts
-  (`Account.provider` `openrouter`, from `OPENROUTER_PROTOCOL` on): an API key they pay OpenRouter
-  for, which only Pi runs on. Its "sign-in" is the key pasted where another account's code is
-  (`account.login.prompt` with flow `paste`, the URL OpenRouter's keys page): the runner checks it
-  with OpenRouter (`GET /api/v1/key`), names the account by the key's label, and keeps it in the
-  account's folder as `openrouter-api-key`, 0600 in a 0700 folder, never shared with the teammates'
-  group and backed up like the other logins (`apps/runner/src/openrouter.ts`). A refused key fails
-  the sign-in and leaves the account's key as it was. Pi reads it in the runner for each request,
-  so it never reaches the teammate's sandbox, environment or files; a turn on a cloud computer gets
-  no linked account folder (`prepare`). Its models are `HARNESS_MODELS.pi`'s `openrouter/…` ids
-  (OpenRouter's own id after the prefix, each in Pi's own OpenRouter catalog, which Pi only runs a
-  model from), with the thinking levels that catalog gives them. Runs beside its turns (titles,
-  memory) stay on Pi, on the teammate's own model: a key or its OpenRouter account can be limited
-  to some models. Out of credits (`Insufficient credits`, `requires more credits`, `Key limit
-exceeded`) counts as out of usage; a key with a spending limit shows it as the `key_limit` usage
-  window, read from OpenRouter after each turn. Project briefs are never written with one. A
-  teammate row never holds `openrouter`: the database's `Harness` enum names both what runs a
-  teammate and an account's login, so the API reads a teammate's as a `TeammateHarness`
-  (`teammateHarness`) where it builds its spec.
-- **OpenAI-compatible endpoints.** Likewise with `pi_harness`, from `ENDPOINT_PROTOCOL` on, and
-  only on a member's own computer for now: Pi's requests to an endpoint go through an OpenAI
-  client that follows redirects, which the runner cannot hold to its address rules, and a cloud
-  computer's runner reaches what its teammates may not (the API refuses adding one there, and the
-  runner refuses signing in and running one there: `ON_CLOUD`). An
-  account (`Account.provider` `endpoint`) for any API that speaks OpenAI's chat completions
-  (Together, Groq, DeepInfra, a member's vLLM or Ollama). It is added by its address
-  (`AddAccount.baseUrl`, `EndpointUrl`: https, http only for localhost, never a login, query or
-  fragment), which the API keeps in `Account.endpoint` with the models it lists, and hands the
-  runner at its sign-in (`account.login.start`'s `baseUrl`). The person pastes its key ("No key
-  needed" sends `none`, for a local server): the runner lists the endpoint's models with it
-  (`GET <address>/models`, OpenAI's `{ data: [{ id }] }`, 300 at most), keeps address, key and
-  models as `endpoint.json`, 0600 in a 0700 folder, backed up like the other logins
-  (`apps/runner/src/endpoint.ts`), and sends the models back (`account.login.done`'s `models`). On
-  a cloud computer the runner never calls the computer itself nor a private, loopback or link-local
-  address: by the address's text (`reachable`), and by every address its name resolves to, before
-  the models list and before each Pi session on it (`reachableNow`); https there keeps a name that
-  resolves elsewhere since from a handshake with the computer's plain-http services (its metadata).
-  The models list is read up to 2 MiB, and the file keeps its first models only when all of them
-  would pass 60 KB (`fitted`), so that it, and its key, stays within a backup's 64 KiB a file. On a
-  member's own computer, commands run as the member, as the runner does, so they could read the
-  key (the dashboard says so where it asks for it); on a cloud computer only the runner reads it. Its models are not
-  `HARNESS_MODELS`': a teammate's is `endpoint/<account id>/<the endpoint's id>`
-  (`endpointModel`), so it names the endpoint it runs on, and `usableAccounts` takes that account
-  only (given the model), never another endpoint, which may not have it; with that account gone,
-  the thread says it has no account. Pi gets a provider of the account's own (`endpoint-<account
-id>`: its address, OpenAI's chat completions, its models with Pi's defaults for context and
-  output), and its key from the runner as for OpenRouter. The dashboard lists the person's
-  endpoints' models under Pi (`apps/web/lib/endpoint-models.ts`).
 - **What it lacks next to Claude Code.** No sub-agents (the Agent tool) nor background tasks; no
   question tool of its own (`ask_user` is Brigade's, as for Codex); no side replies while it works
   (a message is steered into the turn instead); no prompt suggestions; no hand-over on a runner
