@@ -101,10 +101,15 @@ import {
   noteAsker,
   requireMayPrompt,
   specFor,
+  saveThreadRun,
+  takesThreadRun,
   teammateIn,
+  threadRunAllowed,
+  tooOldForThreadRun,
   type LoadedThread,
 } from '../thread-spec.js'
 import { movePublic, requestMove } from '../move.js'
+import { featuresOfMember } from '../features.js'
 import {
   handBack,
   retryThread,
@@ -717,7 +722,7 @@ export const threads = new Hono<AppEnv>()
           orderBy: { joinedAt: 'asc' },
         },
         computer: { select: { id: true, name: true, kind: true, status: true } },
-        account: { select: { id: true, label: true, status: true } },
+        account: { select: { id: true, label: true, status: true, defaultModel: true } },
         startedBy: { select: { id: true, user: { select: { name: true } } } },
         trigger: { select: { id: true, label: true, event: true } },
         schedule: { select: { id: true, title: true } },
@@ -1333,9 +1338,20 @@ export const threads = new Hono<AppEnv>()
       ),
     ])
     if (!teammate) throw new HTTPException(404, { message: 'Teammate not found' })
+    // Pi and Antigravity only where they are open to the person starting it; its account is
+    // looked for as it starts (startThread).
+    if (input.run?.harness === 'pi' || input.run?.harness === 'antigravity') {
+      const feature = input.run.harness === 'pi' ? 'pi_harness' : 'antigravity_harness'
+      if (!(await featuresOfMember(scope.memberId, scope.workspaceId)).has(feature))
+        throw new HTTPException(409, { message: 'This harness is not open to this workspace' })
+    }
     if (!computer || (computer.kind === 'member_machine' && computer.memberId !== scope.memberId)) {
       throw new HTTPException(404, { message: 'Computer not found' })
     }
+    // Only on a runner that runs a thread's own model (THREAD_RUN_PROTOCOL): an older one would
+    // show it picked and run the teammate's own.
+    if (input.run && !(await takesThreadRun(scope.workspaceId, computer.id)))
+      throw tooOldForThreadRun()
     // The setup thread is made once: started again, the one made already is the answer.
     const setupId = input.setup ? setupThreadId(scope.workspaceId, teammate.id) : undefined
     if (input.setup && teammate.kind !== 'chief')
@@ -1396,6 +1412,7 @@ export const threads = new Hono<AppEnv>()
       attachmentIds: input.attachmentIds,
       projectId,
       effort: input.effort ?? null,
+      run: input.run ?? null,
       ...(listItemIds ? { listItemIds } : {}),
       // The member's box gets the message back: no failed thread of it is left.
       dropUnstarted: true,
@@ -2373,7 +2390,8 @@ export const threads = new Hono<AppEnv>()
 
   /**
    * Only the starter changes who may prompt on their subscription and whether it is
-   * private; who may write in it changes its effort, which the next turn runs with.
+   * private; who may write in it changes its effort and its teammate's model, which the next
+   * turn runs with.
    */
   .patch('/:id', async (c) => {
     const { scope, db } = c.var
@@ -2386,8 +2404,12 @@ export const threads = new Hono<AppEnv>()
       throw new HTTPException(403, {
         message: 'Only the member who started this thread can change it',
       })
-    if (input.effort !== undefined) mayPrompt(thread, scope)
-    await db.session.updateMany({ where: { id: thread.id }, data: input })
+    if (input.effort !== undefined || input.run !== undefined) mayPrompt(thread, scope)
+    if (input.run !== undefined) await threadRunAllowed(db, thread, input.run)
+    const { run, ...rest } = input
+    if (run !== undefined) await saveThreadRun(thread, run)
+    if (Object.keys(rest).length)
+      await db.session.updateMany({ where: { id: thread.id }, data: rest })
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },

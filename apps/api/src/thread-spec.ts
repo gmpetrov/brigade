@@ -11,6 +11,10 @@ import {
   MCP_PROTOCOL,
   type TeammateHarness,
   type ThreadSpec,
+  runModel,
+  threadRun,
+  THREAD_RUN_PROTOCOL,
+  type HarnessRun,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { mayWrite } from './account-sharing.js'
@@ -202,6 +206,122 @@ export async function usableGrants(
     })
 }
 
+/** Pi and Antigravity run only where they are open to the thread's person and its runner knows them. */
+export async function harnessAllowed(thread: LoadedThread, harness: TeammateHarness) {
+  if (harness === 'pi') await piAllowed(thread)
+  if (harness === 'antigravity') await antigravityAllowed(thread)
+}
+
+/**
+ * The harness and model the teammate's turn under way in the thread started on: its latest
+ * turn.started since the pick was saved (Session.runSeq: a turn started before had ended then, the
+ * pick being saved only between turns, whether it completed or failed), with no turn.completed
+ * after it; as the teammate's own when it is that, or a model its harness still lists. None before
+ * such a turn, or from a runner before PI_PROTOCOL, whose turn.started names neither.
+ */
+async function runningOn(
+  thread: { id: string; runSeq: number | null },
+  teammate: HarnessRun & { id: string },
+) {
+  const row = await prisma.sessionEvent.findFirst({
+    where: {
+      sessionId: thread.id,
+      type: 'turn.started',
+      seq: { gt: thread.runSeq ?? -1 },
+      data: { path: ['teammateId'], equals: teammate.id },
+    },
+    orderBy: { seq: 'desc' },
+    select: { seq: true, data: true },
+  })
+  // That turn ended (turn.completed after it): none is under way, and the next one takes the pick,
+  // though the thread already shows running for a message waiting for its turn.
+  if (
+    row &&
+    (await prisma.sessionEvent.count({
+      where: { sessionId: thread.id, type: 'turn.completed', seq: { gt: row.seq } },
+    }))
+  )
+    return undefined
+  const started = row?.data as { harness?: string; model?: string | null } | undefined
+  if (!started?.harness) return undefined
+  const ran = { harness: started.harness, model: started.model ?? null }
+  // The teammate's own: as it is saved (Claude Code's Default is null, not the model it ran).
+  if (ran.harness === teammate.harness && ran.model === runModel(teammate.harness, teammate.model))
+    return { harness: teammate.harness, model: teammate.model }
+  // A model its harness no longer lists: the teammate's own.
+  return threadRun(teammate, ran)
+}
+
+/**
+ * A computer's runner makes its agent anew on a change of the thread's model (THREAD_RUN_PROTOCOL);
+ * unknown (offline): yes, as most have updated by the time it connects.
+ */
+export async function takesThreadRun(workspaceId: string, computerId: string) {
+  const protocol = await hubs
+    .get(workspaceId)
+    .runnerProtocol(computerId)
+    .catch(() => undefined)
+  return protocol === undefined || protocol >= THREAD_RUN_PROTOCOL
+}
+
+/** The runner this far is too old for a thread's own model. */
+export const tooOldForThreadRun = () =>
+  new HTTPException(409, {
+    message:
+      "This computer's Brigade is too old to change the model in a thread. It updates by itself after a quiet while; try again then.",
+  })
+
+/** Why a thread's model can't change now: a turn runs, waits or is queued, or it moves. */
+const notBetweenTurns = (thread: { teammate: { name: string } }) =>
+  new HTTPException(409, {
+    message: `${thread.teammate.name}'s model changes between turns: try again once this one ends.`,
+  })
+
+/**
+ * Keep a thread's pick, only while nothing runs, waits, is queued for its computer or moves in it,
+ * checked in the same statement as the write: a prompt or a move that came in since the checks
+ * above is not given another model than the one it was made with.
+ */
+export async function saveThreadRun(thread: LoadedThread, run: HarnessRun | null) {
+  const saved = await prisma.$executeRaw`
+    UPDATE "Session"
+    SET harness = ${run?.harness ?? null}, model = ${run?.model ?? null}, "runSeq" = "lastSeq"
+    WHERE id = ${thread.id} AND "workspaceId" = ${thread.workspaceId}
+      AND status NOT IN ('running', 'starting', 'waiting', 'paused') AND move IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM "RunnerCommand" c
+        WHERE c."sessionId" = ${thread.id} AND c.status = 'pending' AND c.type = 'thread.prompt'
+      )`
+  if (!saved) throw notBetweenTurns(thread)
+}
+
+/**
+ * A turn runs, is queued, waits on a person, or is paused to go on later (an account out of
+ * usage) in it: its model stays as it is until that ends.
+ */
+const threadBusy = (status: string) =>
+  status === 'running' || status === 'starting' || status === 'waiting' || status === 'paused'
+
+/**
+ * A harness and model picked for a thread (ThreadRun): open to its person, with an account of its
+ * login they may use on the thread's computer, so that its next turn can run. Only between turns:
+ * a queued message, an answer to a waiting call or a turn resumed after a restart would otherwise
+ * run on another model, or in another harness's session, than the one it started in.
+ */
+export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: HarnessRun | null) {
+  if (threadBusy(thread.status) || thread.move) throw notBetweenTurns(thread)
+  if (!run) return
+  if (!(await takesThreadRun(thread.workspaceId, thread.computer.id))) throw tooOldForThreadRun()
+  await harnessAllowed(thread, run.harness)
+  const login = loginOf(run.harness, run.model)
+  const [account] = await usableAccounts(db, {
+    memberId: thread.startedByMemberId,
+    computerId: thread.computerId,
+    provider: login,
+  })
+  if (!account) throw noAccount(login)
+}
+
 /**
  * A teammate on Pi runs only where the pi_harness feature is open to the person the thread works
  * for, and on a runner that knows Pi (PI_PROTOCOL): an older one could not read its spec.
@@ -256,10 +376,30 @@ export async function specFor(
   thread: LoadedThread,
   options: { requireUsage?: boolean; teammate?: ThreadTeammate } = {},
 ): Promise<ThreadSpec> {
-  // The teammate whose turn it is; by default the one asked last.
-  const teammate = options.teammate ?? currentTeammate(thread)
-  if (teammate.harness === 'pi') await piAllowed(thread)
-  if (teammate.harness === 'antigravity') await antigravityAllowed(thread)
+  // The teammate whose turn it is; by default the one asked last. The one that started the thread
+  // runs on the harness and model picked for it in its composer, if any (threadRun).
+  const asked = options.teammate ?? currentTeammate(thread)
+  // Not on a runner that would keep a warm session on the teammate's own model (THREAD_RUN_PROTOCOL).
+  // While a turn is under way (an answer, a resume, a message queued behind it), the run it
+  // started on: a pick saved in a race with it never moves it to another model or session.
+  // Its first turn (a new thread starts `starting`, with no turn.started yet) takes the pick.
+  const pick =
+    asked.id === thread.teammateId &&
+    thread.harness &&
+    (await takesThreadRun(thread.workspaceId, thread.computer.id))
+      ? threadRun(asked, thread)
+      : asked
+  const picked =
+    asked.id !== thread.teammateId
+      ? asked
+      : threadBusy(thread.status)
+        ? ((await runningOn(thread, asked)) ?? pick)
+        : pick
+  const teammate = { ...asked, harness: picked.harness, model: picked.model }
+  // What the spec names as the thread's own pick: none when it is the teammate's own.
+  const model =
+    picked.harness !== asked.harness || picked.model !== asked.model ? picked.model : null
+  await harnessAllowed(thread, teammate.harness)
   // The login its turns run on: Pi's is its model's vendor's (loginOf).
   const login = loginOf(teammate.harness, teammate.model)
   // Each a trip to the database, none waiting on another: asked together.
@@ -411,6 +551,7 @@ export async function specFor(
     },
     permissionMode: permissionMode(thread.computer.kind),
     effort: Effort.nullable().catch(null).parse(thread.effort),
+    model,
     // A guess at the person's next message after each turn, on the starter's account: in a
     // thread a member started, while they keep it on. Older runners ignore it.
     suggestions:

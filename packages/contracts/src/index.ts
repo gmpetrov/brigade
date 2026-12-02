@@ -142,8 +142,15 @@ export * from './usage.js'
  * 57: agent swarms (SUBTHREADS_PROTOCOL, docs/sub-threads.md): ThreadSpec.tree (its level and root);
  *     start_child's `computer`, `files`, `repos` and `wake`; a sub-thread above the last level starts
  *     its own; the report status `needs_parent`; follow_thread on any thread it may write in.
+ * 58: a thread's own harness and model (THREAD_RUN_PROTOCOL): ThreadSpec.model, in the agent's key.
  */
-export const PROTOCOL_VERSION = 57
+export const PROTOCOL_VERSION = 58
+/**
+ * Runners from this version on make a session's agent anew when the thread's own model changes
+ * (ThreadSpec.model in agentKey). An older one would keep a warm session on the old model while
+ * naming the new one: the API refuses a thread's pick there and runs the teammate's own.
+ */
+export const THREAD_RUN_PROTOCOL = 58
 /**
  * Runners from this version on hand a sub-thread its computer, files and branches, and run one
  * started on another computer than its parent's. The API starts none elsewhere on an older one:

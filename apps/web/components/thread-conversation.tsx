@@ -34,6 +34,8 @@ import {
   suggestionFor,
   toolFolderOf,
   designFolderOf,
+  type HarnessId,
+  type HarnessRun,
 } from '@brigade/contracts'
 import Link from 'next/link'
 import {
@@ -59,6 +61,13 @@ import {
   type Upload,
 } from '@/components/attachments'
 import { EffortButton, type EffortPick } from '@/components/effort'
+import {
+  ModelButton,
+  noAccountLine,
+  type ModelPick,
+  pickedRun,
+  threadHarnesses,
+} from '@/components/thread-model'
 import { Composer } from '@/components/composer'
 import {
   DictationBar,
@@ -130,6 +139,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useStackedRow } from '@/hooks/use-stacked-row'
 import {
   designEditText,
   removeDesignEdit,
@@ -271,7 +281,7 @@ export function ThreadConversation({
   /** Floats over the top of the conversation, which scrolls under it. */
   top?: ReactNode
 }) {
-  const { me, projects } = useDashboard()
+  const { me, projects, reloadTeammates } = useDashboard()
   const fetched = useApi<Thread>(`/threads/${id}`)
   // Taking control or handing it back shows here at once, while the API takes it.
   const thread = { ...fetched, data: useControlled(fetched.data) }
@@ -364,6 +374,8 @@ export function ThreadConversation({
   const [stopping, setStopping] = useState<string>()
   // Text added from elsewhere (a document's Ask) lands here with the cursor after it.
   const [text, setText] = useReplyDraft(id, () => focusComposer())
+  // Once the message wraps, it takes the box's whole width, its controls on a line below.
+  const row = useStackedRow(text)
   // Dictation: its words go in the box; with send pressed while recording, they go at once.
   const dictationStatus = useDictationStatus()
   const sendDictated = useRef(false)
@@ -404,9 +416,18 @@ export function ThreadConversation({
   const [effortPicked, setEffortPicked] = useState<{ value: Effort | null }>()
   // The turn running when it was picked: that turn keeps the effort it started with.
   const [effortTurn, setEffortTurn] = useState<string>()
+  // The model just picked, until the thread comes back with it; a message sent meanwhile waits
+  // for it to be saved, so that it runs on it.
+  const [modelPicked, setModelPicked] = useState<{ value: HarnessRun | null }>()
+  // Resolves to whether it was saved.
+  const modelSaving = useRef<Promise<boolean>>(undefined)
+  // A message waits on it: another press of send doesn't send it twice.
+  const awaitingPick = useRef(false)
   useEffect(() => {
     setEffortPicked(undefined)
     setEffortTurn(undefined)
+    setModelPicked(undefined)
+    modelSaving.current = undefined
   }, [id])
   // Its machine went offline: Wait keeps the card offering the cloud computer away.
   const [waitForMachine, setWaitForMachine] = useState(false)
@@ -964,10 +985,75 @@ export function ThreadConversation({
     files.uploads.length === 0
       ? guess.text
       : undefined
+  // The model the thread runs its starting teammate on, picked in the + menu.
+  // What its starting teammate runs on in this thread, picked in the + menu: its own by default.
+  const own: HarnessRun = {
+    harness: t.teammate.harness as TeammateHarness,
+    model: t.teammate.model,
+  }
+  const threadPick: HarnessRun | null =
+    t.harness && t.model ? { harness: t.harness as TeammateHarness, model: t.model } : null
+  const model: ModelPick = {
+    value: modelPicked ? modelPicked.value : threadPick,
+    name: t.teammate.name,
+    own,
+    accountModel: t.account?.defaultModel ?? null,
+    harnesses: threadHarnesses(me.features, own.harness, threadPick?.harness),
+    // Its starter's accounts run it: only they see which logins they have here.
+    ...(t.startedByMemberId === me.memberId && accounts.data
+      ? {
+          unusable: (login: HarnessId) =>
+            accounts.data!.some(
+              (a) =>
+                a.computer.id === t.computer.id &&
+                a.provider === login &&
+                (a.status === 'ready' || a.status === 'unverified'),
+            )
+              ? undefined
+              : noAccountLine(login),
+        }
+      : {}),
+    // Owners and admins change a teammate: its model everywhere, and the thread back to Default.
+    ...(isAdmin(me)
+      ? {
+          onSave: (run: HarnessRun) => {
+            setError(undefined)
+            api(`/teammates/${t.teammate.id}`, { method: 'PATCH', body: run })
+              .then(() => api(`/threads/${id}`, { method: 'PATCH', body: { run: null } }))
+              .then(() => Promise.all([thread.reload(), reloadTeammates()]))
+              .catch((e: Error) => setError(e.message))
+          },
+        }
+      : {}),
+    // It changes between turns only (the API refuses it during one): a queued message or an
+    // answer to a waiting call keeps the model its turn started on.
+    ...(busy || current === 'waiting' || current === 'paused'
+      ? { locked: `${t.teammate.name}’s model changes once this turn ends` }
+      : // One pick saves at a time, so they're kept in the order they were made.
+        modelPicked
+        ? { locked: 'Saving the model…' }
+        : {}),
+    onPick: (run) => {
+      setModelPicked({ value: run })
+      setError(undefined)
+      const saving = api(`/threads/${id}`, { method: 'PATCH', body: { run } })
+        .then(() => {
+          void thread.reload()
+          return true
+        })
+        .catch((e: Error) => {
+          setError(e.message)
+          return false
+        })
+        .finally(() => setModelPicked(undefined))
+      modelSaving.current = saving
+    },
+  }
+  const running = pickedRun(model)
   const effort: EffortPick = {
     value: effortPicked ? effortPicked.value : t.effort,
-    // The starting teammate's model: where Default sits.
-    fallback: defaultEffort(t.teammate.harness as TeammateHarness, t.teammate.model),
+    // The starting teammate's model in this thread: where Default sits.
+    fallback: defaultEffort(running.harness, running.model),
     onPick: (value) => {
       setEffortPicked({ value })
       setEffortTurn(busy ? turnId : undefined)
@@ -1053,7 +1139,14 @@ export function ThreadConversation({
   // Where the thread can continue: its starter moves it, it runs on their accounts. The cloud
   // computer or a machine of theirs, with an account for each of its teammates.
   // Each login its teammates run on (for Pi, its model's vendor's: loginOf).
-  const logins = new Set(people.map((p) => loginOf(p.harness as TeammateHarness, p.model)))
+  // The starting teammate's, on what the thread runs it on (threadRun).
+  const logins = new Set(
+    people.map((p) =>
+      p.id === t.teammate.id
+        ? loginOf(running.harness, running.model)
+        : loginOf(p.harness as TeammateHarness, p.model),
+    ),
+  )
   const hasAccounts = (computerId: string) =>
     [...logins].every((login) =>
       (accounts.data ?? []).some(
@@ -1158,6 +1251,25 @@ export function ThreadConversation({
   async function send(e?: React.FormEvent) {
     e?.preventDefault()
     if (!ready || deciding) return
+    // A model just picked: the message goes once it is saved, to run on it, and stays in the box
+    // with why when it was refused.
+    // Another pick while it waits: the message waits for that one too, and goes on the last.
+    if (modelSaving.current) {
+      if (awaitingPick.current) return
+      awaitingPick.current = true
+      let saved = true
+      try {
+        for (let saving = modelSaving.current; saving;) {
+          saved = await saving
+          if (modelSaving.current === saving) break
+          saving = modelSaving.current
+        }
+      } finally {
+        awaitingPick.current = false
+      }
+      modelSaving.current = undefined
+      if (!saved) return
+    }
     const written = text.trim()
     const replying = replyTo
     const moving = moveTo
@@ -2003,13 +2115,20 @@ export function ThreadConversation({
                     onRemove={files.remove}
                   />
                   {dictation.active && <DictationBar dictation={dictation} />}
-                  <div className={cn('flex items-end gap-1', dictation.active && 'hidden')}>
-                    <div className="mb-1">
+                  <div
+                    className={cn(
+                      'flex items-end gap-1',
+                      row.stacked && 'flex-wrap',
+                      dictation.active && 'hidden',
+                    )}
+                  >
+                    <div className={cn('mb-1', row.stacked && 'mr-auto')}>
                       {/* The + on phones too: teaching needs a desktop, so not there. */}
                       <ComposerMenu
                         onFiles={files.add}
                         effort={effort}
                         effortLater={effortLater}
+                        model={model}
                         {...(phone
                           ? {}
                           : {
@@ -2031,7 +2150,10 @@ export function ThreadConversation({
                           : {})}
                       />
                     </div>
-                    <div className="min-w-0 flex-1">
+                    <div
+                      ref={row.ref}
+                      className={cn('min-w-0 flex-1', row.stacked && 'order-first basis-full')}
+                    >
                       <Composer
                         bare
                         threadId={id}
@@ -2048,6 +2170,7 @@ export function ThreadConversation({
                         suggestion={suggestion}
                       />
                     </div>
+                    <ModelButton model={model} className="mb-1" />
                     <EffortButton effort={effort} later={effortLater} className="mb-1" />
                     <DictationButton
                       status={dictationStatus}

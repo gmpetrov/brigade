@@ -193,6 +193,12 @@ export const ThreadSpec = z.object({
   /** The thread's effort for every teammate in it; null: the harness's default. */
   effort: Effort.nullable().default(null),
   /**
+   * The model the thread runs this teammate on instead of its own (threadRun), already in
+   * `teammate.harness` and `teammate.model`; null: its own. In the agent's key, so a change
+   * applies from the next turn.
+   */
+  model: z.string().nullable().default(null),
+  /**
    * After each turn, the harness guesses what the person may write next (message.suggested).
    * Set on Claude Code, in a thread a member started who keeps suggestions on: the guess
    * counts toward their account's usage.

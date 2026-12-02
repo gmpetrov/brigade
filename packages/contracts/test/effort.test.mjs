@@ -38,3 +38,29 @@ test("Default sits on the model's own level, Medium when it is not known", async
   assert.equal(defaultEffort('codex', 'gpt-6-astra'), 'medium')
   assert.equal(defaultEffort('codex', 'gpt-6.1-sol'), 'medium')
 })
+
+test("a thread runs its teammate on another harness's model, or goes back to its own", async () => {
+  const { threadRun } = await import('../dist/models.js')
+  const gemini = { harness: 'antigravity', model: 'gemini-3.8-flash' }
+  assert.deepEqual(UpdateThread.parse({ run: gemini }), { run: gemini })
+  assert.deepEqual(UpdateThread.parse({ run: null }), { run: null })
+  // A model of another harness than the one named, or none: refused.
+  assert.equal(
+    UpdateThread.safeParse({ run: { harness: 'codex', model: 'claude-opus-5-5' } }).success,
+    false,
+  )
+  assert.equal(UpdateThread.safeParse({ run: { harness: 'codex', model: null } }).success, false)
+  const base = { teammateId: 't', computerId: 'c', text: 'hi' }
+  const sol = { harness: 'codex', model: 'gpt-6.2-sol' }
+  assert.deepEqual(StartThread.parse({ ...base, run: sol }).run, sol)
+  const codex = { harness: 'codex', model: null }
+  // The thread's while its harness lists the model, else the teammate's own.
+  assert.deepEqual(threadRun(codex, gemini), gemini)
+  assert.deepEqual(threadRun(codex, { harness: 'claude_code', model: 'claude-haiku-5-5' }), {
+    harness: 'claude_code',
+    model: 'claude-haiku-5-5',
+  })
+  assert.deepEqual(threadRun(codex, { harness: null, model: null }), codex)
+  assert.deepEqual(threadRun(codex, { harness: 'claude_code', model: 'claude-retired-1' }), codex)
+  assert.deepEqual(threadRun(codex, { harness: 'nope', model: 'gpt-6.2-sol' }), codex)
+})

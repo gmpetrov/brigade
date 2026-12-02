@@ -82,6 +82,24 @@ export async function noteTokenUsage(session: ThreadForUsage, events: SequencedE
   const source = threadSource({ ...thread, reviews: thread._count.reviewsOf })
   let accountId = session.accountId
   let teammateId = session.teammateId
+  // The turn ran on the account's own model: Claude Code with none asked for (turn.started),
+  // which an earlier run of events may have brought (a turn's start and its usage come apart).
+  const ranOwn = (event: { harness?: string; model?: string | null }) =>
+    event.harness === 'claude_code' && event.model === null
+  const first = events.findIndex((e) => e.event.type === 'turn.started' || spends(e.event))
+  let ownModel =
+    first >= 0 && events[first]!.event.type !== 'turn.started'
+      ? await db.sessionEvent
+          .findFirst({
+            where: { sessionId: session.id, type: 'turn.started', seq: { lt: events[first]!.seq } },
+            orderBy: { seq: 'desc' },
+            select: { data: true },
+          })
+          .then((row) => !!row && ranOwn(row.data as { harness?: string; model?: string | null }))
+          .catch(() => false)
+      : false
+  // What each account's own model is, as its latest such turn named it.
+  const ownModels = new Map<string, string>()
   const spent: {
     seq: number
     at: string
@@ -93,9 +111,12 @@ export async function noteTokenUsage(session: ThreadForUsage, events: SequencedE
     if (event.type === 'turn.started') {
       accountId = event.accountId
       teammateId = event.teammateId
+      ownModel = ranOwn(event)
     }
     if (event.type === 'account.switched' && event.toAccountId) accountId = event.toAccountId
     if (event.type !== 'usage.updated' || !spends(event)) continue
+    const spentOn = event.accountId ?? accountId
+    if (ownModel && spentOn && event.model) ownModels.set(spentOn, event.model)
     spent.push({
       seq,
       at: event.at,
@@ -140,6 +161,14 @@ export async function noteTokenUsage(session: ThreadForUsage, events: SequencedE
       skipDuplicates: true,
     })
   })
+  // The account's own model, for the composer's Default (thread-model.tsx in the dashboard).
+  for (const [id, model] of ownModels)
+    await db.account
+      .updateMany({
+        where: { id, OR: [{ defaultModel: null }, { defaultModel: { not: model } }] },
+        data: { defaultModel: model },
+      })
+      .catch(() => undefined)
 }
 
 type Tx = Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'>
