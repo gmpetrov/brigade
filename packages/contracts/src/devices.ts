@@ -4,7 +4,7 @@
 import { z } from 'zod'
 
 /** Runners from this protocol version on support local device simulators over WebRTC. */
-export const DEVICE_PROTOCOL = 58
+export const DEVICE_PROTOCOL = 59
 
 export const DevicePlatform = z.enum(['ios', 'android'])
 export type DevicePlatform = z.infer<typeof DevicePlatform>

@@ -3,7 +3,15 @@ import { ArrowUp, Check, ChevronDown, CircleUser, FolderKanban, List, Plus, X } 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react'
-import { defaultEffort, harnessName, loginName, loginOf, type Effort } from '@brigade/contracts'
+import {
+  defaultEffort,
+  harnessName,
+  loginName,
+  loginOf,
+  type Effort,
+  type HarnessId,
+  type HarnessRun,
+} from '@brigade/contracts'
 import {
   ComposerMenu,
   ComputerIcon,
@@ -22,6 +30,15 @@ import {
   withDictated,
 } from '@/components/dictation'
 import { EffortButton, type EffortPick } from '@/components/effort'
+import { useStackedRow } from '@/hooks/use-stacked-row'
+import {
+  ModelButton,
+  modelChanged,
+  type ModelPick,
+  noAccountLine,
+  pickedRun,
+  threadHarnesses,
+} from '@/components/thread-model'
 import { TeammateAvatar, timeAgo, useDashboard } from '@/components/dashboard'
 import { AskedDocument } from '@/components/document-panel'
 import { StatusDot } from '@/components/status-badge'
@@ -328,6 +345,8 @@ export function useThreadDraft() {
   const [projectId, setProjectId] = useState<string>()
   // How hard its teammates think, from the + menu; null: the harness's default.
   const [effort, setEffort] = useState<Effort | null>(null)
+  // The harness and model its teammate runs on in it, from the + menu; null: the teammate's own.
+  const [run, setRun] = useState<HarnessRun | null>(null)
   const files = useUploads()
   return {
     text,
@@ -340,6 +359,8 @@ export function useThreadDraft() {
     setProjectId,
     effort,
     setEffort,
+    run,
+    setRun,
     files,
   }
 }
@@ -355,6 +376,8 @@ export type SentMessage = {
   text: string
   uploads: Upload[]
   effort: Effort | null
+  /** Unset in a message kept before there was a model to pick. */
+  run?: HarnessRun | null
   projectId?: string
   computerId?: string
   accountId?: string
@@ -439,7 +462,7 @@ export function NewThread({
 }) {
   const router = useRouter()
   const pathname = usePathname()
-  const { me, projects } = useDashboard()
+  const { me, projects, reloadTeammates } = useDashboard()
   const pickable = projects.filter((p) => !p.archivedAt)
   // A project page's own project first; else the one picked last, while it is still pickable.
   const [last, remember] = useLastProject()
@@ -455,8 +478,12 @@ export function NewThread({
     setProjectId: setPicked,
     effort: effortValue,
     setEffort: setEffortValue,
+    run: runValue,
+    setRun: setRunValue,
     files,
   } = draft ?? own
+  // In the one-line box, once the message wraps, it takes the whole width, its controls below.
+  const row = useStackedRow(text)
   // Another page's project: what was picked for the last one no longer holds. Not as the box
   // mounts: a draft that outlives it (the threads panel's) keeps its pick.
   const pageProject = useRef(initialProject)
@@ -476,9 +503,34 @@ export function NewThread({
   }
   const computers = useApi<ComputersResponse>('/computers')
   const accounts = useApi<Account[]>('/accounts')
+  // The harness and model it runs its teammate on, picked in the + menu: its own by default.
+  const teammateRun: HarnessRun = { harness: teammate.harness, model: teammate.model }
+  const modelBase = {
+    value: runValue,
+    name: teammate.name,
+    own: teammateRun,
+    harnesses: threadHarnesses(me.features, teammateRun.harness, runValue?.harness),
+    onPick: setRunValue,
+    // Owners and admins change a teammate: its model everywhere, and this box back to Default.
+    ...(isAdmin(me)
+      ? {
+          onSave: (run: HarnessRun) => {
+            setError(undefined)
+            api(`/teammates/${teammate.id}`, { method: 'PATCH', body: run })
+              .then(() => {
+                setRunValue(null)
+                return reloadTeammates()
+              })
+              .catch((e: Error) => setError(e.message))
+          },
+        }
+      : {}),
+  }
+  const running = pickedRun(modelBase)
+  const runToSend = modelChanged(modelBase) ? running : null
   const effort: EffortPick = {
     value: effortValue,
-    fallback: defaultEffort(teammate.harness, teammate.model),
+    fallback: defaultEffort(running.harness, running.model),
     onPick: setEffortValue,
   }
   const [error, setError] = useState<string>()
@@ -494,6 +546,7 @@ export function NewThread({
     setText(back.text)
     files.put(back.uploads)
     setEffortValue(back.effort)
+    setRunValue(back.run ?? null)
     setPicked(back.projectId)
     setComputerId(back.computerId)
     setAccountId(back.accountId)
@@ -505,7 +558,8 @@ export function NewThread({
   const phone = useIsMobile()
 
   // The login the teammate runs on: its harness's own, or for Pi its model's vendor's (loginOf).
-  const login = loginOf(teammate.harness, teammate.model)
+  // On the harness picked for this thread, if any.
+  const login = loginOf(running.harness, running.model)
   const online = usableComputers(computers.data)
   const runs = (a: Account) =>
     a.provider === login &&
@@ -513,16 +567,34 @@ export function NewThread({
     !(a.exhaustedUntil && new Date(a.exhaustedUntil) > new Date())
   const computer = pickComputer(online, accounts.data ?? [], runs, computerId)
   const usable = (accounts.data ?? []).filter((a) => a.computer.id === computer?.id && runs(a))
+  // A model of another provider only with one of its accounts ready on that computer.
   const account = pickAccount(usable, accountId)
+  const model: ModelPick = {
+    ...modelBase,
+    accountModel: account?.defaultModel ?? null,
+    ...(accounts.data && computer
+      ? {
+          unusable: (provider: HarnessId) =>
+            accounts.data!.some(
+              (a) =>
+                a.computer.id === computer.id &&
+                a.provider === provider &&
+                (a.status === 'ready' || a.status === 'unverified'),
+            )
+              ? undefined
+              : noAccountLine(provider),
+        }
+      : {}),
+  }
   // No account for its login, and one of the other's ready there: an admin is shown where to run
   // it on that one, its profile, which changes it for the whole workspace (a Chief that was never
   // in a thread moves by itself: src/chief-harness.ts in the API).
   const other =
-    teammate.harness === 'claude_code' || teammate.harness === 'codex'
+    running.harness === 'claude_code' || running.harness === 'codex'
       ? (accounts.data ?? []).find(
           (a) =>
             a.computer.id === computer?.id &&
-            a.provider === (teammate.harness === 'codex' ? 'claude_code' : 'codex') &&
+            a.provider === (running.harness === 'codex' ? 'claude_code' : 'codex') &&
             (a.status === 'ready' || a.status === 'unverified') &&
             !(a.exhaustedUntil && new Date(a.exhaustedUntil) > new Date()),
         )?.provider
@@ -570,6 +642,7 @@ export function NewThread({
         attachmentIds,
         ...(projectId !== 'none' && { projectId }),
         ...(effortValue && { effort: effortValue }),
+        ...(runToSend && { run: runToSend }),
       },
     })
 
@@ -601,6 +674,7 @@ export function NewThread({
           text,
           uploads: taken.uploads,
           effort: effortValue,
+          run: runToSend,
           projectId,
           computerId: computer!.id,
           accountId: account!.id,
@@ -616,6 +690,7 @@ export function NewThread({
       )
       if (only === undefined) setText('')
       setEffortValue(null)
+      setRunValue(null)
       const started = sending.then(
         async () => {
           // Its conversation takes over once what it opens on is in: no blank in between.
@@ -648,8 +723,9 @@ export function NewThread({
       const thread = await create(text, only === undefined ? files.ids : [])
       if (only === undefined) files.clear()
       // The effort went with that thread; the next one starts on Default, even from a
-      // draft that outlives the box (the threads panel).
+      // draft that outlives the box (the threads panel). The model too.
       setEffortValue(null)
+      setRunValue(null)
       if (onStarted) {
         if (only === undefined) setText('')
         setBusy(false)
@@ -877,6 +953,7 @@ export function NewThread({
     <ComposerMenu
       onFiles={files.add}
       settings={settings}
+      model={model}
       effort={effort}
       {...(phone || layout === 'dialog' ? {} : { teach })}
     />
@@ -962,6 +1039,7 @@ export function NewThread({
               esc to close · ↵ to send
             </span>
             <div className="flex items-center gap-1">
+              <ModelButton model={model} />
               <EffortButton effort={effort} />
               {mic}
               {send}
@@ -988,10 +1066,18 @@ export function NewThread({
           >
             {uploads}
             {/* Dictating, its bar takes the line (it is in `composer`), its own controls in it. */}
-            <div className="flex items-end gap-1">
-              <div className={cn('mb-1', dictation.active && 'hidden')}>{add}</div>
-              <div className="min-w-0 flex-1">{composer}</div>
+            <div className={cn('flex items-end gap-1', row.stacked && 'flex-wrap')}>
+              <div className={cn('mb-1', row.stacked && 'mr-auto', dictation.active && 'hidden')}>
+                {add}
+              </div>
+              <div
+                ref={row.ref}
+                className={cn('min-w-0 flex-1', row.stacked && 'order-first basis-full')}
+              >
+                {composer}
+              </div>
               <div className={cn('mb-1 flex items-center gap-1', dictation.active && 'hidden')}>
+                <ModelButton model={model} />
                 <EffortButton effort={effort} />
                 {mic}
                 {send}
@@ -1025,6 +1111,7 @@ export function NewThread({
             {projectPicker}
             {where}
             <div className="ml-auto flex items-center gap-1">
+              <ModelButton model={model} />
               <EffortButton effort={effort} />
               {mic}
               {send}

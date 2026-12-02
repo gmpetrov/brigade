@@ -8,6 +8,23 @@ feature, or Pi, behind the `pi_harness` feature. The login a turn runs on is
 Antigravity's own, and for Pi the login of its model's vendor (a Claude model on a Claude login, a
 GPT model on a ChatGPT one). Accounts, usage, limits and fallbacks are the login's.
 
+A thread can run its starting teammate on another harness and model than the teammate's own
+(`Session.harness` and `Session.model`, picked in the composer's + menu,
+`apps/web/components/thread-model.tsx`): any harness open to its person, with an account of that
+login on the thread's computer (`threadRunAllowed`). The spec runs it as `teammate.harness` and
+`teammate.model` (`threadRun` in `apps/api/src/thread-spec.ts`), back to the teammate's own once the
+harness no longer lists the model. On another harness, the next turn starts a new session told the
+conversation so far, as when a teammate moves to another harness. `model` in the spec is in the
+runner's `agentKey`, so a change applies from the next turn; other teammates keep their own. It
+changes only between turns (the API refuses it while one runs, is queued or waits on a person), so
+a queued message, an answer to a waiting call or a turn resumed after a restart keeps the session
+it started in; and while a turn is under way, its spec keeps the run that turn started on (its
+`turn.started` since the pick was saved, `Session.runSeq`, with no `turn.completed` after it), so a
+pick saved in a race with it never moves it. Only on a runner from
+`THREAD_RUN_PROTOCOL` on, whose agent key has it: an older one keeps the teammate's own, and a
+kept prompt with a pick waits for it to update. On Claude Code's Default, the composer names the model the
+account last ran when asked for none (`Account.defaultModel`, noted with the turn's usage).
+
 ## Antigravity
 
 Antigravity (`apps/runner/src/harness/antigravity.ts`) is Google's own agent CLI, `agy`, driven over
@@ -33,6 +50,21 @@ user on a cloud computer, and is handed over across a runner update.
   its install writes (`WRAPPER_INSTALL`), which gives Antigravity the teammate's own home
   (`AGY_BRIGADE_HOME`) and the account's folder for its state (`AGY_BRIGADE_GEMINI_DIR`, passed
   as `--gemini-dir`), then runs the pinned CLI (`AGY_BRIGADE_BIN`).
+- **The Keychain, on a Mac.** On macOS, Antigravity keeps its Google login in the login Keychain
+  (service `gemini`, account `antigravity`): one item for the whole Mac user, whatever
+  `--gemini-dir` says, read before the folder's `antigravity-oauth-token`. So for an account
+  signed in through Brigade, its sign-in and its turns run Antigravity in a home of its own with no
+  Keychain (`keychainlessHome`: `.agy-home` in the account's folder; macOS finds a user's Keychain
+  from `HOME`), where it saves and reads its folder's file as on Linux, and never touches the Mac's
+  own login. The wrapper runs that home's own `agy` (`AGY_BRIGADE_BIN`), which moves there and
+  starts the pinned CLI (`AGY_BRIGADE_REAL_BIN`): the wrapper's install script itself never
+  changes, as the adapter keys each saved session on it (a change leaves parked threads unable to
+  resume). Its shell commands get the person's home back: Antigravity runs them with `zsh -c` (or
+  bash), which first read that home's `.zshenv` (`ZDOTDIR` is unset) or `BASH_ENV`, and these
+  restore `HOME`, `ZDOTDIR` and `BASH_ENV`, then read the person's own. These files are written
+  only when they change, and whole (renamed into place). Brigade's MCP
+  servers get the person's `HOME` in their env. A machine account (the Mac's own login) runs as
+  before, on the Keychain.
 - **Accounts.** A Google account signs in through Brigade like a Claude or ChatGPT one: the runner
   runs `agy acp --login`, the dashboard opens Google's page and the person pastes the code back. Its
   login is one file, `antigravity-oauth-token`, in the account's folder, readable by the runner

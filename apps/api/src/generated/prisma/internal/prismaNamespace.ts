@@ -10057,6 +10057,9 @@ export const SessionScalarFieldEnum = {
   movedFrom: 'movedFrom',
   movedSeq: 'movedSeq',
   effort: 'effort',
+  harness: 'harness',
+  model: 'model',
+  runSeq: 'runSeq',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   taskId: 'taskId',
@@ -10369,6 +10372,7 @@ export const AccountScalarFieldEnum = {
   isDefault: 'isDefault',
   lastUsage: 'lastUsage',
   lastUsageAt: 'lastUsageAt',
+  defaultModel: 'defaultModel',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

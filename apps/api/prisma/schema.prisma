@@ -784,6 +784,13 @@ model Session {
   movedSeq             Int?
   /// How hard its teammates think (ThreadSpec.effort): low, medium, high, xhigh or max. Null: the harness's default.
   effort               String?
+  /// The harness and model its starting teammate runs on in it, instead of its own (threadRun).
+  /// Null: the teammate's own.
+  harness              String?
+  model                String?
+  /// The thread's lastSeq when its pick was saved (saveThreadRun): a turn started before it had
+  /// ended then, as a pick is saved only between turns. Null: never picked.
+  runSeq               Int?
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
   events               SessionEvent[]
@@ -1456,6 +1463,9 @@ model Account {
   isDefault      Boolean             @default(false)
   lastUsage      Json?
   lastUsageAt    DateTime?
+  /// The model Claude Code ran on this account when Brigade asked for none (its own default), as
+  /// its latest such turn named it (src/usage.ts). Null until one ran.
+  defaultModel   String?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   sessions       Session[]

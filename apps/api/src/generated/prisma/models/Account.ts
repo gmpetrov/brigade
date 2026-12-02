@@ -40,6 +40,7 @@ export type AccountMinAggregateOutputType = {
   exhaustedUntil: Date | null
   isDefault: boolean | null
   lastUsageAt: Date | null
+  defaultModel: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -60,6 +61,7 @@ export type AccountMaxAggregateOutputType = {
   exhaustedUntil: Date | null
   isDefault: boolean | null
   lastUsageAt: Date | null
+  defaultModel: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -81,6 +83,7 @@ export type AccountCountAggregateOutputType = {
   isDefault: number
   lastUsage: number
   lastUsageAt: number
+  defaultModel: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -103,6 +106,7 @@ export type AccountMinAggregateInputType = {
   exhaustedUntil?: true
   isDefault?: true
   lastUsageAt?: true
+  defaultModel?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -123,6 +127,7 @@ export type AccountMaxAggregateInputType = {
   exhaustedUntil?: true
   isDefault?: true
   lastUsageAt?: true
+  defaultModel?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -144,6 +149,7 @@ export type AccountCountAggregateInputType = {
   isDefault?: true
   lastUsage?: true
   lastUsageAt?: true
+  defaultModel?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -238,6 +244,7 @@ export type AccountGroupByOutputType = {
   isDefault: boolean
   lastUsage: runtime.JsonValue | null
   lastUsageAt: Date | null
+  defaultModel: string | null
   createdAt: Date
   updatedAt: Date
   _count: AccountCountAggregateOutputType | null
@@ -280,6 +287,7 @@ export type AccountWhereInput = {
   isDefault?: Prisma.BoolFilter<"Account"> | boolean
   lastUsage?: Prisma.JsonNullableFilter<"Account">
   lastUsageAt?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
+  defaultModel?: Prisma.StringNullableFilter<"Account"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Account"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Account"> | Date | string
   workspace?: Prisma.XOR<Prisma.WorkspaceScalarRelationFilter, Prisma.WorkspaceWhereInput>
@@ -306,6 +314,7 @@ export type AccountOrderByWithRelationInput = {
   isDefault?: Prisma.SortOrder
   lastUsage?: Prisma.SortOrderInput | Prisma.SortOrder
   lastUsageAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  defaultModel?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   workspace?: Prisma.WorkspaceOrderByWithRelationInput
@@ -335,6 +344,7 @@ export type AccountWhereUniqueInput = Prisma.AtLeast<{
   isDefault?: Prisma.BoolFilter<"Account"> | boolean
   lastUsage?: Prisma.JsonNullableFilter<"Account">
   lastUsageAt?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
+  defaultModel?: Prisma.StringNullableFilter<"Account"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Account"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Account"> | Date | string
   workspace?: Prisma.XOR<Prisma.WorkspaceScalarRelationFilter, Prisma.WorkspaceWhereInput>
@@ -361,6 +371,7 @@ export type AccountOrderByWithAggregationInput = {
   isDefault?: Prisma.SortOrder
   lastUsage?: Prisma.SortOrderInput | Prisma.SortOrder
   lastUsageAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  defaultModel?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.AccountCountOrderByAggregateInput
@@ -388,6 +399,7 @@ export type AccountScalarWhereWithAggregatesInput = {
   isDefault?: Prisma.BoolWithAggregatesFilter<"Account"> | boolean
   lastUsage?: Prisma.JsonNullableWithAggregatesFilter<"Account">
   lastUsageAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Account"> | Date | string | null
+  defaultModel?: Prisma.StringNullableWithAggregatesFilter<"Account"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Account"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Account"> | Date | string
 }
@@ -406,6 +418,7 @@ export type AccountCreateInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAccountsInput
@@ -432,6 +445,7 @@ export type AccountUncheckedCreateInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutAccountInput
@@ -452,6 +466,7 @@ export type AccountUpdateInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAccountsNestedInput
@@ -478,6 +493,7 @@ export type AccountUncheckedUpdateInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutAccountNestedInput
@@ -501,6 +517,7 @@ export type AccountCreateManyInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -519,6 +536,7 @@ export type AccountUpdateManyMutationInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -540,6 +558,7 @@ export type AccountUncheckedUpdateManyInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -576,6 +595,7 @@ export type AccountCountOrderByAggregateInput = {
   isDefault?: Prisma.SortOrder
   lastUsage?: Prisma.SortOrder
   lastUsageAt?: Prisma.SortOrder
+  defaultModel?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -596,6 +616,7 @@ export type AccountMaxOrderByAggregateInput = {
   exhaustedUntil?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
   lastUsageAt?: Prisma.SortOrder
+  defaultModel?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -616,6 +637,7 @@ export type AccountMinOrderByAggregateInput = {
   exhaustedUntil?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
   lastUsageAt?: Prisma.SortOrder
+  defaultModel?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -803,6 +825,7 @@ export type AccountCreateWithoutMemberInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAccountsInput
@@ -827,6 +850,7 @@ export type AccountUncheckedCreateWithoutMemberInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutAccountInput
@@ -879,6 +903,7 @@ export type AccountScalarWhereInput = {
   isDefault?: Prisma.BoolFilter<"Account"> | boolean
   lastUsage?: Prisma.JsonNullableFilter<"Account">
   lastUsageAt?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
+  defaultModel?: Prisma.StringNullableFilter<"Account"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Account"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Account"> | Date | string
 }
@@ -897,6 +922,7 @@ export type AccountCreateWithoutWorkspaceInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   member: Prisma.MemberCreateNestedOneWithoutAccountsInput
@@ -921,6 +947,7 @@ export type AccountUncheckedCreateWithoutWorkspaceInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutAccountInput
@@ -967,6 +994,7 @@ export type AccountCreateWithoutComputerInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAccountsInput
@@ -991,6 +1019,7 @@ export type AccountUncheckedCreateWithoutComputerInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutAccountInput
@@ -1037,6 +1066,7 @@ export type AccountCreateWithoutSessionsInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAccountsInput
@@ -1062,6 +1092,7 @@ export type AccountUncheckedCreateWithoutSessionsInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   loginBackup?: Prisma.AccountLoginBackupUncheckedCreateNestedOneWithoutAccountInput
@@ -1097,6 +1128,7 @@ export type AccountUpdateWithoutSessionsInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAccountsNestedInput
@@ -1122,6 +1154,7 @@ export type AccountUncheckedUpdateWithoutSessionsInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   loginBackup?: Prisma.AccountLoginBackupUncheckedUpdateOneWithoutAccountNestedInput
@@ -1141,6 +1174,7 @@ export type AccountCreateWithoutLoginBackupInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAccountsInput
@@ -1166,6 +1200,7 @@ export type AccountUncheckedCreateWithoutLoginBackupInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutAccountInput
@@ -1201,6 +1236,7 @@ export type AccountUpdateWithoutLoginBackupInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAccountsNestedInput
@@ -1226,6 +1262,7 @@ export type AccountUncheckedUpdateWithoutLoginBackupInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutAccountNestedInput
@@ -1247,6 +1284,7 @@ export type AccountCreateManyMemberInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1265,6 +1303,7 @@ export type AccountUpdateWithoutMemberInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAccountsNestedInput
@@ -1289,6 +1328,7 @@ export type AccountUncheckedUpdateWithoutMemberInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutAccountNestedInput
@@ -1311,6 +1351,7 @@ export type AccountUncheckedUpdateManyWithoutMemberInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1331,6 +1372,7 @@ export type AccountCreateManyWorkspaceInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1349,6 +1391,7 @@ export type AccountUpdateWithoutWorkspaceInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   member?: Prisma.MemberUpdateOneRequiredWithoutAccountsNestedInput
@@ -1373,6 +1416,7 @@ export type AccountUncheckedUpdateWithoutWorkspaceInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutAccountNestedInput
@@ -1395,6 +1439,7 @@ export type AccountUncheckedUpdateManyWithoutWorkspaceInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1415,6 +1460,7 @@ export type AccountCreateManyComputerInput = {
   isDefault?: boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Date | string | null
+  defaultModel?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1433,6 +1479,7 @@ export type AccountUpdateWithoutComputerInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAccountsNestedInput
@@ -1457,6 +1504,7 @@ export type AccountUncheckedUpdateWithoutComputerInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutAccountNestedInput
@@ -1479,6 +1527,7 @@ export type AccountUncheckedUpdateManyWithoutComputerInput = {
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lastUsage?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   lastUsageAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  defaultModel?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1531,6 +1580,7 @@ export type AccountSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   isDefault?: boolean
   lastUsage?: boolean
   lastUsageAt?: boolean
+  defaultModel?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
@@ -1558,6 +1608,7 @@ export type AccountSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   isDefault?: boolean
   lastUsage?: boolean
   lastUsageAt?: boolean
+  defaultModel?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
@@ -1582,6 +1633,7 @@ export type AccountSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   isDefault?: boolean
   lastUsage?: boolean
   lastUsageAt?: boolean
+  defaultModel?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
@@ -1606,11 +1658,12 @@ export type AccountSelectScalar = {
   isDefault?: boolean
   lastUsage?: boolean
   lastUsageAt?: boolean
+  defaultModel?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "memberId" | "computerId" | "provider" | "source" | "label" | "email" | "plan" | "vendorOrg" | "status" | "exhaustedUntil" | "isDefault" | "lastUsage" | "lastUsageAt" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
+export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "memberId" | "computerId" | "provider" | "source" | "label" | "email" | "plan" | "vendorOrg" | "status" | "exhaustedUntil" | "isDefault" | "lastUsage" | "lastUsageAt" | "defaultModel" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
 export type AccountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   member?: boolean | Prisma.MemberDefaultArgs<ExtArgs>
@@ -1666,6 +1719,11 @@ export type $AccountPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     isDefault: boolean
     lastUsage: runtime.JsonValue | null
     lastUsageAt: Date | null
+    /**
+     * The model Claude Code ran on this account when Brigade asked for none (its own default), as
+     * its latest such turn named it (src/usage.ts). Null until one ran.
+     */
+    defaultModel: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["account"]>
@@ -2112,6 +2170,7 @@ export interface AccountFieldRefs {
   readonly isDefault: Prisma.FieldRef<"Account", 'Boolean'>
   readonly lastUsage: Prisma.FieldRef<"Account", 'Json'>
   readonly lastUsageAt: Prisma.FieldRef<"Account", 'DateTime'>
+  readonly defaultModel: Prisma.FieldRef<"Account", 'String'>
   readonly createdAt: Prisma.FieldRef<"Account", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Account", 'DateTime'>
 }

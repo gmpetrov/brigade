@@ -752,6 +752,9 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   private: boolean
   /** How hard its teammates think, from the next turn on; null: the harness's default. */
   effort: Effort | null
+  /** The harness and model its starting teammate runs on in it, from the next turn on; null: its own. */
+  harness: string | null
+  model: string | null
   controlledByMemberId: string | null
   mayPrompt: boolean
   lastSeq: number
@@ -776,7 +779,13 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
     online: boolean
     restarting: boolean
   }
-  account: { id: string; label: string; status: string } | null
+  account: {
+    id: string
+    label: string
+    status: string
+    /** The model Claude Code ran on it when asked for none; unset from an older API. */
+    defaultModel?: string | null
+  } | null
   origin: 'member' | 'trigger' | 'schedule' | 'child'
   trigger: { id: string; label: string; event: string } | null
   schedule: { id: string; title: string } | null
@@ -893,6 +902,8 @@ export type Account = {
   lastUsage: { window: string; utilization: number; resetsAt: string | null }[] | null
   /** When lastUsage was read (ISO). */
   lastUsageAt?: string | null
+  /** The model Claude Code ran on it when asked for none (its own default); unset until one ran. */
+  defaultModel?: string | null
   /**
    * Its subscription, by the id of one of its logins: a subscription signed in on several
    * computers is one row per computer, and shows once. Unset from an older API.

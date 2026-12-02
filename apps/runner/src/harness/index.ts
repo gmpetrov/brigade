@@ -476,7 +476,11 @@ function createAgent(
           skills: pi.skills,
         })
       : onAntigravity
-        ? createAntigravityHarness({ mcpServers })
+        ? createAntigravityHarness({
+            mcpServers,
+            // On a Mac it may run in a home of its own (keychainlessHome): its MCP servers in the person's.
+            ...(process.platform === 'darwin' ? { home: homedir() } : {}),
+          })
         : codex
           ? createCodex({
               ...settings,
@@ -711,7 +715,7 @@ const harnessKey = (spec: ThreadSpec): string[] => {
 }
 
 /**
- * Which connector tools, effort and suggestions a spec gives: an agent made with others is out
+ * Which connector tools, effort, model and suggestions a spec gives: an agent made with others is out
  * of date (suggestions are its harness's environment, BRIGADE_PROMPT_SUGGESTIONS). An account
  * the teammate cannot use (ConnectorGrant.unavailable) too, and why: its instructions say so, and
  * are written only as a session starts. Left out of a usable account's key, as before it.
@@ -732,6 +736,8 @@ export const agentKey = (spec: ThreadSpec) =>
     ...(spec.devices ? ['devices'] : []),
     // Its harness: a teammate moved to another one gets a new agent. Left out for Claude Code.
     ...harnessKey(spec),
+    // The thread's own model (picked in its composer), from the next turn on. Left out when none.
+    ...(spec.model ? [{ model: spec.model }] : []),
   ])
 
 type TurnStream = Awaited<ReturnType<Live['agent']['stream']>>['fullStream']
@@ -1971,7 +1977,7 @@ export class HarnessThread {
     )
     try {
       // Its connector tools changed (an App granted from a ticket the turn waits on, or on the
-      // teammate's page between turns), or the thread's effort did: the harness stops and
+      // teammate's page between turns), or the thread's effort or model did: the harness stops and
       // resumes with an agent made anew. A new message while a turn is still unfinished
       // leaves that turn as it is.
       if (

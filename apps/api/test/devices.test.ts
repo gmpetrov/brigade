@@ -99,7 +99,7 @@ test('WorkspaceHub tracks device input streams, relays disconnects and settles d
     organizationId: 'org-1',
     workspaceId: 'ws-1',
     connectedAt: Date.now(),
-    protocolVersion: 58,
+    protocolVersion: 59,
     socket: {
       send: (text) => runnerSent.push(JSON.parse(text)),
       close: () => {},

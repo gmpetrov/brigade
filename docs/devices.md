@@ -109,7 +109,7 @@ Codex):
 
 ## Protocol & endpoints
 
-- `PROTOCOL_VERSION = 58` (`DEVICE_PROTOCOL = 58`).
+- `PROTOCOL_VERSION = 59` (`DEVICE_PROTOCOL = 59`).
 - Thread HTTP routes (`apps/api/src/routes/threads.ts`, all gated by `requireFeature(..., 'devices')`
   and local computer ownership):
   - `GET /threads/:id/device/list`
