@@ -15,8 +15,9 @@
 //   again.
 // - OpenRouter: the account's API key (openrouter.ts), which never expires nor refreshes, read by
 //   the runner alone: it never reaches the teammate's sandbox.
-// - An OpenAI-compatible endpoint: likewise its key (endpoint.ts), under a provider of its own
-//   (`endpoint-<account id>`), registered with the endpoint's address and the models it listed.
+// - An OpenAI-compatible endpoint: under a provider of its own (`endpoint-<account id>`), with the
+//   models it listed, at the runner's relay to it (endpoint-relay.ts), which holds its key: Pi gets
+//   the relay's token instead, and never calls the endpoint itself.
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -32,8 +33,9 @@ import {
 } from '@brigade/contracts'
 import { accountDir, accountToken } from '../accounts.js'
 import { refreshCodexLogin } from '../codex-usage.js'
-import { type Endpoint, NO_KEY, ON_CLOUD, readEndpoint, reachableNow } from '../endpoint.js'
-import { CLOUD } from '../config.js'
+import { type Endpoint, readEndpoint, reachableNow } from '../endpoint.js'
+import { NOT_PUBLIC } from '../endpoint-net.js'
+import { relayFor } from '../endpoint-relay.js'
 import { readKey } from '../openrouter.js'
 import type { PiPackage } from '../pi-package.js'
 
@@ -53,21 +55,34 @@ export const PI_PROVIDER: Partial<Record<HarnessId, string>> = {
 export const piProviderOf = (account: AccountRef) =>
   account.provider === 'endpoint' ? `endpoint-${account.id}` : PI_PROVIDER[account.provider]
 
-/** An endpoint account's address, key and models, as its sign-in kept them; undefined for any other. */
-export async function endpointOf(account: AccountRef): Promise<Endpoint | undefined> {
+/**
+ * What Pi runs an endpoint account on: the runner's relay to it (endpoint-relay.ts) in place of its
+ * address, the relay's token in place of its key, and the models its sign-in listed. Undefined for
+ * any other account. Pi never calls the endpoint itself, nor holds its key.
+ */
+export type PiEndpoint = Endpoint & { name: string }
+
+export async function endpointOf(account: AccountRef): Promise<PiEndpoint | undefined> {
   if (account.provider !== 'endpoint') return undefined
-  if (CLOUD) throw new PiLoginError(ON_CLOUD)
   const dir = accountDir(account)
-  const endpoint = dir ? await readEndpoint(dir) : undefined
-  if (!endpoint)
-    throw new PiLoginError(
-      'Pi found no endpoint to run on: sign in to this endpoint again under Accounts.',
-    )
-  if (!(await reachableNow(endpoint.baseUrl)))
-    throw new PiLoginError(
-      'This endpoint’s address is not one Brigade calls from a cloud computer: add it with its public https address.',
-    )
-  return endpoint
+  const read = async () => {
+    const endpoint = dir ? await readEndpoint(dir) : undefined
+    if (!endpoint)
+      throw new PiLoginError(
+        'Pi found no endpoint to run on: sign in to this endpoint again under Accounts.',
+      )
+    return endpoint
+  }
+  const endpoint = await read()
+  // Said at once, rather than by each request the relay refuses.
+  if (!(await reachableNow(endpoint.baseUrl))) throw new PiLoginError(NOT_PUBLIC)
+  const relay = await relayFor(account.id, read)
+  return {
+    baseUrl: relay.baseUrl,
+    key: relay.token,
+    models: endpoint.models,
+    name: new URL(endpoint.baseUrl).host,
+  }
 }
 
 /** How long a token must still hold for a request to go out on it, as Pi itself asks (5 min). */
@@ -137,9 +152,8 @@ async function readLogin(
   if (providerId !== piProviderOf(account)) return undefined
   const now = options.now?.() ?? Date.now()
   if (account.provider === 'endpoint') {
-    const { key } = (await endpointOf(account))!
-    // One that takes no key still gets one: Pi sends a request only with a credential.
-    return { type: 'api_key', key: key && key !== NO_KEY ? key : NO_KEY }
+    // The relay's token, not the endpoint's key: the relay sends the key (endpoint-relay.ts).
+    return { type: 'api_key', key: (await endpointOf(account))!.key }
   }
   if (account.provider === 'openrouter') {
     // Only ever signed in through Brigade: its key is in the account's folder.
@@ -254,8 +268,8 @@ export const piModel = (account: AccountRef, model: string) => {
  * Pi's provider for an endpoint: its address, OpenAI's chat completions, and the models it listed,
  * of which it says nothing more: Pi's defaults for their context and output, no reasoning, no cost.
  */
-export const endpointProvider = (endpoint: Endpoint) => ({
-  name: new URL(endpoint.baseUrl).host,
+export const endpointProvider = (endpoint: PiEndpoint) => ({
+  name: endpoint.name,
   baseUrl: endpoint.baseUrl.replace(/\/+$/, ''),
   api: 'openai-completions' as const,
   models: endpoint.models.map((id) => ({
@@ -313,8 +327,8 @@ export function createPiHarness(input: {
   effort: Effort | undefined
   mcpServers: Record<string, unknown>
   skills: ReturnType<typeof piSkills>
-  /** An endpoint account's (endpointOf): Pi gets a provider for it. */
-  endpoint?: Endpoint
+  /** An endpoint account's (endpointOf): Pi gets a provider for it, at the runner's relay. */
+  endpoint?: PiEndpoint
   /** Tests: another store, and providers' addresses (a local server for the vendor's API). */
   credentials?: PiCredentialStore
   providers?: Parameters<PiPackage['createPi']>[0] extends infer S

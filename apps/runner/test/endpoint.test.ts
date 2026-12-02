@@ -31,6 +31,7 @@ const {
 const { keyId } = await import('../src/openrouter.js')
 const { createPiHarness, endpointOf, loginCredentials, piModel } =
   await import('../src/harness/pi.js')
+const { REDIRECTED } = await import('../src/endpoint-net.js')
 const { readLogin, writeLogin } = await import('../src/account-backups.js')
 const { EventMapper } = await import('../src/harness/events.js')
 const { createLocalSandboxSession, freePort } = await import('../src/harness/local-sandbox.js')
@@ -73,6 +74,11 @@ before(async () => {
       auth,
       body: text ? JSON.parse(text) : undefined,
     })
+    // An endpoint that sends its callers on elsewhere: never followed.
+    if (request.url?.startsWith('/v1/redir/')) {
+      response.writeHead(302, { location: '/v1/models' })
+      return response.end()
+    }
     if (wanted && auth !== `Bearer ${wanted}`) {
       response.writeHead(401, { 'content-type': 'application/json' })
       return response.end(JSON.stringify({ error: { message: 'Invalid API key' } }))
@@ -217,9 +223,17 @@ test('the endpoint is backed up with the other logins, and comes back to a folde
   await assertMode(join(restored, ENDPOINT_FILE), 0o600)
 })
 
-test('Pi reads the key under the account’s own provider, and names its models there', async () => {
+test('Pi reads the relay’s token under the account’s own provider, never the key, and names its models there', async () => {
   const store = loginCredentials(account('ep-1'))
-  assert.deepEqual(await store.read('endpoint-ep-1'), { type: 'api_key', key: KEY })
+  const credential = (await store.read('endpoint-ep-1')) as { type: string; key: string }
+  assert.equal(credential.type, 'api_key')
+  assert.notEqual(credential.key, KEY)
+  assert.ok(credential.key.length >= 40)
+  // Pi's provider is at the runner's relay, on its loopback, not at the endpoint.
+  const endpoint = (await endpointOf(account('ep-1')))!
+  assert.match(endpoint.baseUrl, /^http:\/\/127\.0\.0\.1:\d+$/)
+  assert.equal(endpoint.key, credential.key)
+  assert.equal(endpoint.name, new URL(baseUrl).host)
   assert.equal(await store.read('openrouter'), undefined)
   assert.equal(await store.read('endpoint-other'), undefined)
   assert.equal(
@@ -272,6 +286,7 @@ test('a turn on an endpoint’s model goes to the endpoint, with its key, under 
   }
   const call = sent.find((s) => s.url === '/v1/chat/completions')
   assert.ok(call, `no chat completion: ${sent.map((s) => s.url).join(', ')}`)
+  // The relay sent the key, which Pi never had; the relay's token stayed with the runner.
   assert.equal(call.auth, `Bearer ${KEY}`)
   assert.equal(call.body.model, 'meta-llama/Llama-4-Maverick')
   const done = events.find((e) => e.type === 'message.done') as { text: string } | undefined
@@ -344,4 +359,42 @@ test('an endpoint with a long catalog keeps its first models, and its file stays
   const restored = join(home, 'restored', 'ep-big')
   await writeLogin(restored, 'ep-big', login!)
   assert.equal((await readEndpoint(restored))?.key, KEY)
+})
+
+test('the relay takes only its own token, never passes it on, and follows no redirect', async () => {
+  const relay = (await endpointOf(account('ep-1')))!
+  sent.length = 0
+  const call = (path: string, token: string) =>
+    fetch(`${relay.baseUrl}${path}`, { headers: { authorization: `Bearer ${token}` } })
+  // Another process on the computer, without the token: refused, the endpoint never called.
+  for (const token of [KEY, 'guess', `${relay.key}x`]) {
+    const refused = await call('/models', token)
+    assert.equal(refused.status, 401)
+  }
+  assert.equal(sent.length, 0)
+  const listed = await call('/models', relay.key)
+  assert.equal(listed.status, 200)
+  assert.equal(((await listed.json()) as { data: unknown[] }).data.length, 3)
+  assert.deepEqual(
+    sent.map((s) => [s.url, s.auth]),
+    [['/v1/models', `Bearer ${KEY}`]],
+  )
+  // An endpoint that answers with a redirect: refused, and where it points is never called.
+  sent.length = 0
+  const moved = await call('/redir/models', relay.key)
+  assert.equal(moved.status, 502)
+  assert.equal(((await moved.json()) as { error: { message: string } }).error.message, REDIRECTED)
+  assert.deepEqual(
+    sent.map((s) => s.url),
+    ['/v1/redir/models'],
+  )
+  // Nor at its sign-in, listing its models.
+  sent.length = 0
+  await assert.rejects(listModels(`${baseUrl}/redir`, KEY), (error: Error) =>
+    error.message.includes(REDIRECTED),
+  )
+  assert.deepEqual(
+    sent.map((s) => s.url),
+    ['/v1/redir/models'],
+  )
 })
