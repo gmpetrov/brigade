@@ -90,11 +90,34 @@ before(async () => {
       response.write(said.slice(0, cut))
       return setTimeout(() => response.end(said.slice(cut)), 20)
     }
-    // An error that goes on and on, and a stream whose event never ends.
-    if (request.url === '/v1/huge-error' || request.url === '/v1/endless-event') {
-      const sse = request.url === '/v1/endless-event'
+    // The same, the key written with JSON escapes (as Python's ASCII JSON writes some), and in a
+    // header Pi is given.
+    if (request.url === '/v1/echo-key-escaped') {
+      const given = auth?.slice(7) ?? ''
+      const escaped = [...given]
+        .map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+        .join('')
+      response.writeHead(401, {
+        'content-type': 'application/json',
+        'x-request-id': `req-${given}`,
+      })
+      return response.end(`{"error": {"message": "Invalid key: ${escaped}"}}`)
+    }
+    // An error that goes on and on, a stream whose event never ends, and a streamed answer that
+    // says no type at all.
+    if (
+      request.url === '/v1/huge-error' ||
+      request.url === '/v1/endless-event' ||
+      request.url === '/v1/chat/endless-untyped'
+    ) {
+      const sse = request.url !== '/v1/huge-error'
       response.writeHead(sse ? 200 : 500, {
-        'content-type': sse ? 'text/event-stream' : 'application/json',
+        'content-type':
+          request.url === '/v1/chat/endless-untyped'
+            ? 'application/octet-stream'
+            : sse
+              ? 'text/event-stream'
+              : 'application/json',
       })
       const chunk = (sse ? 'data: ' : '') + 'x'.repeat(256 * 1024)
       let sentBytes = 0
@@ -455,6 +478,11 @@ test('the relay never passes the key back, and cuts an answer past what the runn
   const said = await echoed.text()
   assert.ok(!said.includes(KEY), said)
   assert.match(said, /Invalid key: \[key\]/)
+  // Written with escapes, in a header: neither reaches Pi.
+  const escaped = await call('/echo-key-escaped')
+  assert.equal(escaped.headers.get('x-request-id'), null)
+  const decoded = JSON.parse(await escaped.text()) as { error: { message: string } }
+  assert.equal(decoded.error.message, 'Invalid key: [key]')
   // A path outside the endpoint's own: refused.
   const outside = await fetch(
     `${relay.baseUrl.replace(/\/[^/]+\/v1$/, '')}/evil.example/v1/models`,
@@ -464,10 +492,19 @@ test('the relay never passes the key back, and cuts an answer past what the runn
   )
   assert.equal(outside.status, 404)
   // An error past 1 MiB, and a streamed event past 8 MiB: cut, and the endpoint stops being read.
-  for (const path of ['/huge-error', '/endless-event']) {
+  for (const path of ['/huge-error', '/endless-event', '/chat/endless-untyped']) {
     cut = false
-    const answer = await call(path)
-    await assert.rejects(answer.arrayBuffer(), path)
+    // Pi's request fails, whether before the answer's start or during it.
+    await assert.rejects(async () => {
+      const answer = path.startsWith('/chat/')
+        ? await fetch(`${relay.baseUrl}${path}`, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${relay.key}`, 'content-type': 'application/json' },
+            body: JSON.stringify({ model: 'm', stream: true, messages: [] }),
+          })
+        : await call(path)
+      await answer.arrayBuffer()
+    }, path)
     await new Promise((r) => setTimeout(r, 50))
     assert.equal(cut, true, path)
   }

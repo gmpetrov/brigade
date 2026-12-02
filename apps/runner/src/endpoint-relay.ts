@@ -25,9 +25,11 @@ export type Relay = { baseUrl: string; token: string; close: () => void }
 /** The most a request from Pi may weigh (its whole conversation, images included). */
 const BODY_MAX = 64 * 1024 * 1024
 
-/** The most of an answer passed on: a whole streamed reply fits well within it. */
+/** The most of a streamed answer passed on: a whole streamed reply fits well within it. */
 const ANSWER_MAX = 64 * 1024 * 1024
-/** The most of an error's answer passed on: Pi keeps an error whole in memory. */
+/** The most of an answer read whole (an error, a reply not streamed): Pi keeps it in memory. */
+const WHOLE_MAX = 8 * 1024 * 1024
+/** Likewise for an error, which Pi turns into the turn's error. */
 const ERROR_MAX = 1024 * 1024
 /** The most of a streamed answer between two events' ends (a blank line): Pi keeps it whole. */
 const EVENT_MAX = 8 * 1024 * 1024
@@ -38,77 +40,110 @@ export const relayPrefix = (baseUrl: string) => {
   return `/${url.host}${url.pathname.replace(/\/+$/, '')}`
 }
 
-/** A text without the key in it, as sent or as JSON writes it. */
+/** A text without the key in it. */
 function mask(text: string, key: string | undefined) {
-  if (!key) return text
-  let masked = text.split(key).join('[key]')
-  const escaped = JSON.stringify(key).slice(1, -1)
-  if (escaped !== key) masked = masked.split(escaped).join('[key]')
-  return masked
+  return key ? text.split(key).join('[key]') : text
+}
+
+/** A JSON value without the key in any of its strings, keys included. */
+function maskValue(value: unknown, key: string): unknown {
+  if (typeof value === 'string') return mask(value, key)
+  if (Array.isArray(value)) return value.map((item) => maskValue(item, key))
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value).map(([name, item]) => [mask(name, key), maskValue(item, key)]),
+    )
+  return value
 }
 
 /**
- * The endpoint's answer on its way to Pi: never the key in it (an error that quotes it back would
- * reach the thread through Pi), and never more than Pi should hold in the runner's memory: `max` in
- * all, `eventMax` between a streamed answer's events. Past either, it fails, and the answer stops.
+ * A text without the key, as Pi would read it: JSON is read as JSON (so a key written with escapes,
+ * `\u0041`, is found once decoded, as Pi's client would decode it), anything else as it is.
+ */
+export function maskText(text: string, key: string | undefined): string {
+  if (!key) return text
+  try {
+    return JSON.stringify(maskValue(JSON.parse(text), key))
+  } catch {
+    return mask(text, key)
+  }
+}
+
+/** A server-sent event without the key: its data read as Pi reads it (data lines joined). */
+function maskEvent(event: string, key: string): string {
+  const lines = event.split(/\r?\n/)
+  const data = lines.filter((line) => line.startsWith('data:'))
+  if (data.length === 0) return mask(event, key)
+  const payload = data.map((line) => line.slice(5).replace(/^ /, '')).join('\n')
+  const rest = lines.filter((line) => !line.startsWith('data:')).map((line) => mask(line, key))
+  let masked: string
+  try {
+    masked = JSON.stringify(maskValue(JSON.parse(payload), key))
+  } catch {
+    masked = mask(payload, key)
+  }
+  // One data line per line of the payload, as it was sent.
+  return [...rest, ...masked.split('\n').map((line) => `data: ${line}`)].join('\n')
+}
+
+/**
+ * The endpoint's answer on its way to Pi, never with the key in it (an error quoting it back would
+ * reach the thread through Pi) nor more than Pi should hold in the runner's memory. Pi's client
+ * reads a streamed answer event by event, and anything else whole: so is it read here, each event
+ * or the whole answer masked as Pi would decode it, and past a limit the answer fails and stops.
+ * - `events`: a streamed answer, as Pi's request asked (whatever its type says): each event up to
+ *   EVENT_MAX, ANSWER_MAX in all.
+ * - `whole`: anything else, up to `max`.
  */
 class Guard extends Transform {
-  private readonly needles: Buffer[]
-  private readonly hold: number
-  private held: Buffer = Buffer.alloc(0)
+  private pending = ''
+  private size = 0
   private total = 0
-  private sinceEvent = 0
-  private tail: Buffer = Buffer.alloc(0)
+  private readonly decoder = new TextDecoder()
 
-  constructor(private readonly limits: { key?: string; max: number; eventMax?: number }) {
+  constructor(private readonly options: { key?: string; mode: 'events' | 'whole'; max: number }) {
     super()
-    const key = limits.key
-    const forms = key ? [...new Set([key, JSON.stringify(key).slice(1, -1)])] : []
-    this.needles = forms.map((form) => Buffer.from(form))
-    this.hold = Math.max(0, ...this.needles.map((n) => n.length - 1))
   }
 
   override _transform(chunk: Buffer, _encoding: BufferEncoding, done: TransformCallback) {
     this.total += chunk.length
-    if (this.total > this.limits.max) return done(new Error('The endpoint’s answer is too long.'))
-    if (this.limits.eventMax !== undefined) {
-      // Where the last event ended (\n\n, or \r\n\r\n), looking across the chunk's start too.
-      const seen = Buffer.concat([this.tail, chunk])
-      const end = Math.max(seen.lastIndexOf('\n\n'), seen.lastIndexOf('\r\n\r\n'))
-      this.sinceEvent =
-        end < 0 ? this.sinceEvent + chunk.length : seen.length - end - (seen[end] === 13 ? 4 : 2)
-      this.tail = seen.subarray(Math.max(0, seen.length - 3))
-      if (this.sinceEvent > this.limits.eventMax)
-        return done(new Error('The endpoint sent an event too long to read.'))
+    if (this.total > this.options.max) return done(new Error('The endpoint’s answer is too long.'))
+    const text = this.decoder.decode(chunk, { stream: true })
+    if (this.options.mode === 'whole') {
+      this.pending += text
+      return done()
     }
-    if (this.needles.length === 0) return done(null, chunk)
-    let text: Buffer = Buffer.concat([this.held, chunk])
-    for (const needle of this.needles) text = replaceAll(text, needle)
-    // The end might start a key that the next chunk finishes: held back until then.
-    const out = text.subarray(0, Math.max(0, text.length - this.hold))
-    this.held = Buffer.from(text.subarray(out.length))
-    done(null, out)
+    this.pending += text
+    // Each event that ended (a blank line), masked and passed on; the rest waits for its end.
+    const out: string[] = []
+    for (;;) {
+      const end = this.pending.search(/\r?\n\r?\n/)
+      if (end < 0) break
+      const sep = this.pending.slice(end).match(/^\r?\n\r?\n/)![0]
+      const event = this.pending.slice(0, end)
+      this.pending = this.pending.slice(end + sep.length)
+      out.push((this.options.key ? maskEvent(event, this.options.key) : event) + '\n\n')
+    }
+    if (Buffer.byteLength(this.pending) > EVENT_MAX)
+      return done(new Error('The endpoint sent an event too long to read.'))
+    done(null, out.length ? out.join('') : undefined)
   }
 
   override _flush(done: TransformCallback) {
-    done(null, this.held)
+    const rest = this.pending + this.decoder.decode()
+    if (this.options.mode === 'whole') return done(null, maskText(rest, this.options.key))
+    done(null, rest && this.options.key ? maskEvent(rest, this.options.key) : rest)
   }
 }
 
-const MASKED = Buffer.from('[key]')
-
-function replaceAll(text: Buffer, needle: Buffer): Buffer {
-  let at = text.indexOf(needle)
-  if (at < 0) return text
-  const parts: Buffer[] = []
-  let from = 0
-  while (at >= 0) {
-    parts.push(text.subarray(from, at), MASKED)
-    from = at + needle.length
-    at = text.indexOf(needle, from)
+/** Whether Pi's request asked for a streamed answer (OpenAI's `stream: true`). */
+function streamed(body: Buffer | undefined) {
+  if (!body) return false
+  try {
+    return (JSON.parse(body.toString('utf8')) as { stream?: unknown }).stream === true
+  } catch {
+    return false
   }
-  parts.push(text.subarray(from))
-  return Buffer.concat(parts)
 }
 
 /** The answer's headers Pi may need; the rest (cookies, the endpoint's own) stay with the relay. */
@@ -226,15 +261,20 @@ export async function startRelay(read: () => Promise<Endpoint>, cloud = CLOUD): 
       return fail(response, 502, REDIRECTED)
     }
     const status = upstream.statusCode ?? 502
+    const ok = status >= 200 && status < 300
+    // A header is passed on only without the key in it (an id that quotes it, say).
     const headers: Record<string, string> = {}
-    for (const [name, value] of Object.entries(upstream.headers))
-      if (value !== undefined && PASSED.test(name))
-        headers[name] = Array.isArray(value) ? value.join(', ') : value
+    for (const [name, value] of Object.entries(upstream.headers)) {
+      if (value === undefined || !PASSED.test(name)) continue
+      const text = Array.isArray(value) ? value.join(', ') : value
+      if (!key || !text.includes(key)) headers[name] = text
+    }
+    const events = ok && (streamed(body) || /event-stream/i.test(headers['content-type'] ?? ''))
     response.writeHead(status, headers)
     const guard = new Guard({
-      key,
-      max: status >= 200 && status < 300 ? ANSWER_MAX : ERROR_MAX,
-      eventMax: /event-stream/i.test(headers['content-type'] ?? '') ? EVENT_MAX : undefined,
+      ...(key ? { key } : {}),
+      mode: events ? 'events' : 'whole',
+      max: events ? ANSWER_MAX : ok ? WHOLE_MAX : ERROR_MAX,
     })
     // Past a limit: the endpoint's answer stops there, and Pi's request fails.
     guard.on('error', () => {
