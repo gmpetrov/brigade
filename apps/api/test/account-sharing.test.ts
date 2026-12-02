@@ -395,19 +395,28 @@ test(
         'ready',
       )
 
-      // A removal its computer could not take: the account stays, no longer being removed, and a
-      // sign-in still lands.
+      // A removal its computer could not take, after an earlier one that may have reached it (and
+      // erased the key) but never finished: the claim stays, so a sign-in ending late lands
+      // nothing and none starts, until a removal goes through.
       const third = await make()
+      await prisma.account.update({ where: { id: third }, data: { removingAt: new Date() } })
       onRemove = async () => false
       assert.equal(
         (await call('ada', `/api/accounts/${third}?unused=1`, { method: 'DELETE' })).status,
         409,
       )
-      assert.equal(await signedIn(third), true)
+      assert.equal(await signedIn(third), false)
       assert.equal(
-        (await prisma.account.findUniqueOrThrow({ where: { id: third } })).status,
-        'ready',
+        (await call('ada', `/api/accounts/${third}/sign-in`, { method: 'POST' })).status,
+        409,
       )
+      const kept = await prisma.account.findUniqueOrThrow({ where: { id: third } })
+      assert.equal(kept.status, 'needs_sign_in')
+      assert.ok(kept.removingAt)
+      // Its computer back: the removal finishes.
+      onRemove = async () => true
+      assert.equal((await call('ada', `/api/accounts/${third}`, { method: 'DELETE' })).status, 204)
+      assert.equal(await prisma.account.count({ where: { id: third } }), 0)
     } finally {
       hubs.get = get
     }

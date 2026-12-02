@@ -205,8 +205,8 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   refusing one that is ready or has models (409), before its computer is told: a sign-in's outcome
   (`finishLogin`) waits for that lock and writes only to a row not being removed, so one that
   landed first keeps the account and one that ends after writes nothing, however long the removal
-  takes; no sign-in starts on a claimed account. A removal its computer could not take releases the
-  claim. The runner's removal stops the account's sign-in and waits for a key rename under way
+  takes; no sign-in starts on a claimed account. The claim is never lifted: a removal its computer
+  could not take leaves the account blocked until Remove goes through. The runner's removal stops the account's sign-in and waits for a key rename under way
   before deleting the folder. The models list is read up to 2 MiB, and the file keeps its first
   models only when all of them would pass 60 KB (`fitted`), so that it, and its key, stays within a
   backup's 64 KiB a file.

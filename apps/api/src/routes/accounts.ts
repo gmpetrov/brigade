@@ -459,9 +459,8 @@ export const accounts = new Hono<AppEnv>()
             : {},
         ))
       ) {
-        // Never sent: its key stays, and so does the account, which may sign in again.
-        if (unused)
-          await db.account.updateMany({ where: { id: account.id }, data: { removingAt: null } })
+        // Not sent this time, but an earlier try may have been (and its runner erased the key): the
+        // claim stays, never lifted, so no sign-in lands on it, and only its removal goes on.
         throw new HTTPException(409, {
           message: keys
             ? 'That computer is offline, or its Brigade is too old to remove this key. Start it, or try again once it has updated, to remove the key stored there.'
