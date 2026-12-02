@@ -1120,9 +1120,9 @@ async function start() {
   // anything looks for quiet threads (their containers, their namespaces); what needs the API
   // waits for the connection (startAgain).
   void previews.adopt()
-  void devices
-    .reapOrphans()
-    .catch((error) => console.warn(`device orphan cleanup failed: ${String(error)}`))
+  // Device helpers left by the runner before this one go, and the devices threads had open
+  // (before an update, a crash) are theirs again.
+  void devices.start()
   connection.start()
 
   // Free disk now and then: checkouts of quiet threads that hold nothing GitHub lacks.

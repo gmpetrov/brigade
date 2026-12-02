@@ -1,7 +1,7 @@
 // DeviceManager: coordinates Phase 1 local device simulators (iOS Simulators and Android
 // Emulators on the member's computer), WebRTC signaling, WorkspaceHub input bridging, per-session
 // agent-device launchers, macOS caffeinate sleep locks, and runner-restart cleanup.
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
   DeviceInfo,
@@ -60,6 +60,22 @@ export function buildAgentQuickStart(device: DeviceInfo, command: string): strin
   ].join('\n')
 }
 
+type PersistedOpen = { sessionId: string; device: DeviceInfo; teammateId?: string }
+
+function isPersistedOpen(value: unknown): value is PersistedOpen {
+  if (!value || typeof value !== 'object') return false
+  const entry = value as Record<string, unknown>
+  const device = entry.device as Record<string, unknown> | undefined
+  return (
+    typeof entry.sessionId === 'string' &&
+    (entry.teammateId === undefined || typeof entry.teammateId === 'string') &&
+    !!device &&
+    typeof device.deviceId === 'string' &&
+    (device.platform === 'ios' || device.platform === 'android') &&
+    typeof device.name === 'string'
+  )
+}
+
 export type DeviceManagerOptions = {
   readonly stateRoot: string
   readonly cloud: boolean
@@ -84,6 +100,12 @@ export class DeviceManager {
   >()
   /** Last discovered device catalog so open() can pick a device without re-listing. */
   private lastDevices: DeviceSummary[] = []
+  /** Teammate that opened each device, kept with it so a restored device reports to the same one. */
+  private readonly openedBy = new Map<string, string>()
+  /** Settles once the devices open before a restart are back (restore()); calls that ask whether a device is open wait for it. */
+  private ready: Promise<void> = Promise.resolve()
+  /** Writes of the open devices file, one after another. */
+  private saving: Promise<void> = Promise.resolve()
 
   constructor(private readonly options: DeviceManagerOptions) {
     const handlePeerExpired = (peerSessionId: string, reason: string) => {
@@ -113,6 +135,95 @@ export class DeviceManager {
     ])
   }
 
+  private get openFile(): string {
+    return join(this.options.stateRoot, 'open.json')
+  }
+
+  /**
+   * Keeps the devices open in each thread on disk, so a runner restart (an update, a crash) does not
+   * forget them while their simulators keep running and the dashboard still shows them.
+   */
+  private persist(): Promise<void> {
+    if (this.options.cloud) return Promise.resolve()
+    const threads: PersistedOpen[] = []
+    for (const [sessionId, devices] of this.openByThread) {
+      for (const device of devices.values()) {
+        const teammateId = this.openedBy.get(`${sessionId}:${device.deviceId}`)
+        threads.push({ sessionId, device, ...(teammateId ? { teammateId } : {}) })
+      }
+    }
+    const write = async () => {
+      await mkdir(this.options.stateRoot, { recursive: true })
+      const temp = `${this.openFile}.${process.pid}.tmp`
+      await writeFile(temp, JSON.stringify({ version: 1, open: threads }), { mode: 0o600 })
+      await rename(temp, this.openFile)
+    }
+    this.saving = this.saving.then(write, write).catch((error) => {
+      console.warn(`could not save open devices: ${String(error)}`)
+    })
+    return this.saving
+  }
+
+  /**
+   * On startup: reaps orphaned helpers, then takes back the devices threads had open before this
+   * runner (an update, a crash). A device still booted is open again (its stream reconnects); one
+   * shut down meanwhile is reported stopped, so the dashboard stops showing it. Its agent launcher is
+   * not rebound: the teammate calls device_open again, which attaches to the booted device. Calls
+   * that ask whether a device is open wait until this is done, so none is refused meanwhile.
+   */
+  start(): Promise<void> {
+    if (this.options.cloud) return Promise.resolve()
+    this.ready = (async () => {
+      await this.reapOrphans().catch((error) =>
+        console.warn(`device orphan cleanup failed: ${String(error)}`),
+      )
+      await this.restoreOpen().catch((error) =>
+        console.warn(`could not restore open devices: ${String(error)}`),
+      )
+    })()
+    return this.ready
+  }
+
+  private async restoreOpen(): Promise<void> {
+    let saved: PersistedOpen[]
+    try {
+      const parsed = JSON.parse(await readFile(this.openFile, 'utf8')) as { open?: unknown }
+      saved = Array.isArray(parsed.open) ? parsed.open.filter(isPersistedOpen) : []
+    } catch {
+      return
+    }
+    if (saved.length === 0) return
+    let booted = new Set<string>()
+    try {
+      const { devices } = await this.host.listDevices()
+      this.lastDevices = devices
+      booted = new Set(devices.filter((d) => d.booted).map((d) => d.id))
+    } catch (error) {
+      console.warn(`could not list devices to restore them: ${String(error)}`)
+      return
+    }
+    for (const { sessionId, device, teammateId } of saved) {
+      if (!booted.has(device.deviceId)) {
+        this.options.emitChanged(
+          sessionId,
+          { ...device, status: 'stopped', reason: 'Shut down while Brigade restarted' },
+          teammateId,
+        )
+        continue
+      }
+      let map = this.openByThread.get(sessionId)
+      if (!map) {
+        map = new Map()
+        this.openByThread.set(sessionId, map)
+      }
+      const running: DeviceInfo = { ...device, status: 'running' }
+      map.set(device.deviceId, running)
+      if (teammateId) this.openedBy.set(`${sessionId}:${device.deviceId}`, teammateId)
+      await this.caffeinate.acquire(`${sessionId}:${device.deviceId}`)
+    }
+    await this.persist()
+  }
+
   has(sessionId: string): boolean {
     return (this.openByThread.get(sessionId)?.size ?? 0) > 0
   }
@@ -137,6 +248,7 @@ export class DeviceManager {
         detail: CLOUD_PHASE1_NOTICE,
       }
     }
+    await this.ready
     const { platforms, devices, detail } = await this.host.listDevices()
     this.lastDevices = devices
     return {
@@ -182,6 +294,7 @@ export class DeviceManager {
     if (this.options.cloud) {
       throw new Error(CLOUD_PHASE1_NOTICE)
     }
+    await this.ready
     if (
       this.lastDevices.length === 0 ||
       (input.deviceId && !this.lastDevices.some((d) => d.id === input.deviceId))
@@ -219,8 +332,13 @@ export class DeviceManager {
         map = new Map()
         this.openByThread.set(input.sessionId, map)
       }
+      const alreadyOpen = map.has(resolvedId)
       map.set(resolvedId, running)
-      await this.caffeinate.acquire(`${input.sessionId}:${resolvedId}`)
+      if (input.teammateId) this.openedBy.set(`${input.sessionId}:${resolvedId}`, input.teammateId)
+      // Opening a device the thread has open already (after a restart, to get a launcher back)
+      // keeps its one sleep lock.
+      if (!alreadyOpen) await this.caffeinate.acquire(`${input.sessionId}:${resolvedId}`)
+      await this.persist()
       this.options.emitChanged(input.sessionId, running, input.teammateId)
 
       if (!input.forAgent) return { device: running }
@@ -265,6 +383,7 @@ export class DeviceManager {
     shutdown?: boolean
     teammateId?: string
   }): Promise<void> {
+    await this.ready
     const map = this.openByThread.get(input.sessionId)
     if (!map || map.size === 0) return
     const targets = input.deviceId
@@ -275,6 +394,7 @@ export class DeviceManager {
     let firstShutdownError: Error | undefined
     for (const dev of targets) {
       map.delete(dev.deviceId)
+      this.openedBy.delete(`${input.sessionId}:${dev.deviceId}`)
       this.inputBridge.closeForDevice(input.sessionId, dev.deviceId, 'Device closed')
       const peerKey = `${input.sessionId}:${dev.deviceId}`
       const peers = this.peersByDevice.get(peerKey)
@@ -322,6 +442,7 @@ export class DeviceManager {
       this.openByThread.delete(input.sessionId)
       this.inputBridge.closeForSession(input.sessionId)
     }
+    await this.persist()
     if (firstShutdownError) throw firstShutdownError
   }
 
@@ -330,6 +451,7 @@ export class DeviceManager {
     deviceId?: string
   }): Promise<{ device: DeviceInfo; png: Buffer; width: number; height: number }> {
     if (this.options.cloud) throw new Error(CLOUD_PHASE1_NOTICE)
+    await this.ready
     const open = this.openForThread(input.sessionId)
     const target = input.deviceId ? open.find((d) => d.deviceId === input.deviceId) : open.at(-1)
     if (!target) {
@@ -353,6 +475,7 @@ export class DeviceManager {
     turn?: DeviceTurnConfig
   }): Promise<string> {
     if (this.options.cloud) throw new Error(CLOUD_PHASE1_NOTICE)
+    await this.ready
     if (!this.isOpen(input.sessionId, input.deviceId)) {
       throw new Error(`Device ${input.deviceId} is not open in this thread. Open the device first.`)
     }
@@ -407,6 +530,7 @@ export class DeviceManager {
       this.options.onInputClosed(input.streamId, CLOUD_PHASE1_NOTICE)
       return
     }
+    await this.ready
     if (!this.isOpen(input.sessionId, input.deviceId)) {
       this.options.onInputClosed(input.streamId, 'Device is not open in this thread')
       return
@@ -438,8 +562,12 @@ export class DeviceManager {
     this.inputBridge.close(streamId)
   }
 
-  /** Stops helpers cleanly on runner shutdown or auto-update (simulators themselves keep running). */
+  /**
+   * Stops helpers cleanly on runner shutdown or auto-update (simulators themselves keep running).
+   * The open devices file stays: the next runner restores them (restore()).
+   */
   async stopAll(): Promise<void> {
+    await this.saving
     this.inputBridge.closeAll()
     for (const [sessionId, devices] of [...this.openByThread]) {
       for (const dev of devices.values()) {
@@ -449,6 +577,7 @@ export class DeviceManager {
       }
     }
     this.openByThread.clear()
+    this.openedBy.clear()
     this.peersByDevice.clear()
     await this.caffeinate.stop()
     await this.host.stopAll()

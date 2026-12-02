@@ -68,6 +68,17 @@ export function hasRemoteIceCandidate(sdp: string): boolean {
   return /^a=candidate:.*\btyp (?:srflx|relay)\b/im.test(sdp)
 }
 
+export function hasRelayIceCandidate(sdp: string): boolean {
+  return /^a=candidate:.*\btyp relay\b/im.test(sdp)
+}
+
+export function hasTurnIceServers(servers: DeviceIceServer[]): boolean {
+  return servers.some((s) => {
+    const urls = Array.isArray(s.urls) ? s.urls : [s.urls]
+    return urls.some((u) => /^turns?:/i.test(u))
+  })
+}
+
 export function hasNonLocalIceServers(servers: DeviceIceServer[]): boolean {
   return servers.some((s) => {
     const urls = Array.isArray(s.urls) ? s.urls : [s.urls]
@@ -87,6 +98,8 @@ export type DeviceWebRtcOptions = {
   sendHeartbeat?: (peerSessionId: string) => boolean
   onStatus: (status: DeviceStreamStatus, detail?: string) => void
   onVideoSize?: (width: number, height: number) => void
+  /** Each time the computer answered an offer: its device hub runs, started with this offer's TURN. */
+  onAnswered?: () => void
 }
 
 const FIRST_ICE_WAIT_MS = 2_000
@@ -105,29 +118,48 @@ export function isPeerConnectionConnected(
   return false
 }
 
+/**
+ * Waits for the offer's candidates before sending it (the hub takes no trickled ones). Gathering
+ * often reports complete only seconds after the candidates that matter: with TURN, a relay
+ * candidate is enough, and with STUN only, a server-reflexive one. Sent as soon as it has one,
+ * else when gathering completes, else after FIRST_ICE_WAIT_MS (EXTENDED_ICE_WAIT_MS while one
+ * is expected and none came).
+ */
 async function waitForIceGathering(
   pc: RTCPeerConnection,
   expectRemoteCandidate: boolean,
   signal: AbortSignal,
+  expectRelay = false,
 ): Promise<void> {
   if (pc.iceGatheringState === 'complete') return
+  const enough = () => {
+    if (!expectRemoteCandidate) return false
+    const sdp = pc.localDescription?.sdp ?? ''
+    return expectRelay ? hasRelayIceCandidate(sdp) : hasRemoteIceCandidate(sdp)
+  }
+  if (enough()) return
   const wait = (ms: number) =>
     new Promise<void>((resolve) => {
-      if (pc.iceGatheringState === 'complete' || signal.aborted) return resolve()
+      if (pc.iceGatheringState === 'complete' || signal.aborted || enough()) return resolve()
       let settled = false
       const done = () => {
         if (settled) return
         settled = true
         clearTimeout(timer)
         pc.removeEventListener('icegatheringstatechange', onState)
+        pc.removeEventListener('icecandidate', onCandidate)
         signal.removeEventListener('abort', done)
         resolve()
       }
       const onState = () => {
         if (pc.iceGatheringState === 'complete') done()
       }
+      const onCandidate = () => {
+        if (enough()) done()
+      }
       const timer = setTimeout(done, ms)
       pc.addEventListener('icegatheringstatechange', onState)
+      pc.addEventListener('icecandidate', onCandidate)
       signal.addEventListener('abort', done, { once: true })
     })
 
@@ -406,7 +438,12 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
 
       const offer = await peer.createOffer()
       await peer.setLocalDescription(offer)
-      await waitForIceGathering(peer, hasNonLocalIceServers(iceServers), ac.signal)
+      await waitForIceGathering(
+        peer,
+        hasNonLocalIceServers(iceServers),
+        ac.signal,
+        hasTurnIceServers(iceServers),
+      )
       if (closed || ac.signal.aborted) return
 
       const localSdp = peer.localDescription?.sdp
@@ -428,6 +465,7 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
       if (answer.iceServers) iceServersCache = answer.iceServers
 
       await peer.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
+      options.onAnswered?.()
 
       frameTimer = setTimeout(() => {
         if (!gotFrame && !closed && !ac.signal.aborted) {

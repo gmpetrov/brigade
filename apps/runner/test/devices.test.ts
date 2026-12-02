@@ -1137,3 +1137,136 @@ test('PeerRegistry and LocalDeviceHost keep passive heartbeating viewers alive >
     await rm(raceRoot, { recursive: true, force: true })
   }
 })
+
+test('DeviceManager keeps open devices across a runner restart and drops those shut down meanwhile', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-restore-'))
+  let booted = new Set(['UDID-1', 'UDID-2'])
+  const device = (id: string) => ({
+    id,
+    name: `iPhone ${id}`,
+    platform: 'ios' as const,
+    version: 'iOS 18.2',
+    booted: booted.has(id),
+    physical: false,
+  })
+  const stubHost = {
+    listDevices: async () => ({
+      platforms: [{ platform: 'ios' as const, available: true }],
+      devices: [device('UDID-1'), device('UDID-2')],
+    }),
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    webrtcOffer: async () => 'v=0\r\nanswer',
+    webrtcClose: async () => {},
+    releaseAgentSession: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+  const caffeinate = () =>
+    new CaffeinateLock(join(root, 'caffeinate.json'), 'linux') as CaffeinateLock
+  const make = (events: Array<{ sessionId: string; info: DeviceInfo; teammateId?: string }>) =>
+    new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: caffeinate(),
+      emitChanged: (sessionId, info, teammateId) => events.push({ sessionId, info, teammateId }),
+      onScreen: () => {},
+      onInputClosed: () => {},
+    })
+
+  try {
+    const first = make([])
+    await first.start()
+    await first.open({ sessionId: 's1', deviceId: 'UDID-1', teammateId: 't1' })
+    await first.open({ sessionId: 's2', deviceId: 'UDID-2', teammateId: 't2' })
+    await first.open({ sessionId: 's3', deviceId: 'UDID-1' })
+    await first.close({ sessionId: 's3' })
+    // An update stops the runner: helpers go, the simulators keep running.
+    await first.stopAll()
+    assert.equal(first.isOpen('s1', 'UDID-1'), false)
+
+    // UDID-2 is shut down while no runner runs.
+    booted = new Set(['UDID-1'])
+    const events: Array<{ sessionId: string; info: DeviceInfo; teammateId?: string }> = []
+    const second = make(events)
+    const starting = second.start()
+    // A stream asking before the restore is done waits for it rather than being refused.
+    const answer = second.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: '33333333-3333-4333-8333-333333333333',
+      sdp: 'v=0\r\noffer',
+    })
+    await starting
+    assert.equal(await answer, 'v=0\r\nanswer')
+    assert.equal(second.isOpen('s1', 'UDID-1'), true)
+    assert.equal(second.isOpen('s2', 'UDID-2'), false)
+    assert.equal(second.isOpen('s3', 'UDID-1'), false)
+    assert.deepEqual(
+      events.map((e) => [e.sessionId, e.info.deviceId, e.info.status, e.teammateId]),
+      [['s2', 'UDID-2', 'stopped', 't2']],
+    )
+    assert.equal((await second.list('s1')).open[0]?.deviceId, 'UDID-1')
+
+    // Opening it again (for a launcher) keeps it open once; closing it is remembered too.
+    await second.open({ sessionId: 's1', deviceId: 'UDID-1', teammateId: 't1' })
+    assert.equal(second.openForThread('s1').length, 1)
+    await second.close({ sessionId: 's1' })
+    await second.stopAll()
+    const third = make([])
+    await third.start()
+    assert.equal(third.has('s1'), false)
+
+    // A damaged file restores nothing and does not throw.
+    await writeFile(join(root, 'open.json'), '{not json')
+    const fourth = make([])
+    await fourth.start()
+    assert.equal(fourth.has('s1'), false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('LocalDeviceHost starts a hub for a call without TURN with the last viewer TURN still valid', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-turn-'))
+  const host = new LocalDeviceHost(root)
+  const spawned: Array<unknown> = []
+  const fakeHub = () => ({
+    child: { exitCode: null },
+    origin: 'http://127.0.0.1:1',
+    token: 'tok',
+    hasTurn: true,
+  })
+  const internals = host as unknown as {
+    spawnHub: (turn?: unknown) => Promise<unknown>
+    hub?: unknown
+  }
+  internals.spawnHub = async (turn) => {
+    spawned.push(turn)
+    return fakeHub()
+  }
+  const turn = {
+    turnUrls: ['turn:turn.cloudflare.com:3478'],
+    turnUsername: 'u',
+    turnCredential: 'c',
+    expiresAt: Date.now() + 3_600_000,
+  }
+  try {
+    // A viewer's offer brings TURN; the hub dies (a restart); the input channel starts it again.
+    await host.ensureHub(turn)
+    internals.hub = undefined
+    await host.ensureHub()
+    assert.deepEqual(spawned, [turn, turn])
+    // Expired ones are not used.
+    internals.hub = undefined
+    ;(host as unknown as { lastTurn: unknown }).lastTurn = {
+      ...turn,
+      expiresAt: Date.now() + 1_000,
+    }
+    await host.ensureHub()
+    assert.equal(spawned.at(-1), undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
