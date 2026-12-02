@@ -539,7 +539,14 @@ export function DeviceView({
             aria-label={`${activeDevice.name} live screen`}
             className={cn(
               'max-h-full max-w-full touch-none select-none rounded-xl border bg-black object-contain shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              streamStatus !== 'live' && 'opacity-40',
+              'transition-opacity duration-200 motion-reduce:transition-none',
+              // Until the first frame, the video has no size of its own (300×150): the phone
+              // below holds the place, and the video fades in over it once live.
+              streamStatus === 'live'
+                ? 'opacity-100'
+                : isRunning && streamStatus === 'reconnecting'
+                  ? 'opacity-40'
+                  : 'pointer-events-none absolute inset-3 opacity-0',
             )}
             onPointerDown={(e) => {
               if (!isRunning || !mayControl) return
@@ -607,34 +614,40 @@ export function DeviceView({
             }}
           />
 
-          {(!isRunning || streamStatus !== 'live') && (
+          {(!isRunning || streamStatus === 'connecting' || streamStatus === 'closed') && (
+            <DevicePlaceholder
+              name={activeDevice.name}
+              platform={activeDevice.platform}
+              status={
+                !isRunning
+                  ? `Starting ${activeDevice.name}…`
+                  : (streamDetail ?? `Connecting to ${activeDevice.name}…`)
+              }
+            />
+          )}
+          {isRunning && streamStatus === 'reconnecting' && (
+            <p
+              role="status"
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background/80 px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-sm"
+            >
+              {streamDetail ?? 'Reconnecting…'}
+            </p>
+          )}
+          {isRunning && streamStatus === 'error' && (
             <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-background/60 p-4 text-center backdrop-blur-[2px]">
-              {streamStatus === 'error' ? (
-                <>
-                  <CircleAlert aria-hidden className="size-6 text-destructive-text" />
-                  <p className="max-w-xs text-xs text-foreground">
-                    {streamDetail ?? 'Could not connect to the simulator video stream.'}
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => rtcRef.current?.reconnect()}
-                  >
-                    <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
-                    Reconnect
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <LoaderCircle aria-hidden className="size-6 animate-spin text-muted-foreground" />
-                  <p className="max-w-xs text-xs text-muted-foreground">
-                    {!isRunning
-                      ? `Starting ${activeDevice.name}…`
-                      : (streamDetail ?? `Connecting to ${activeDevice.name}…`)}
-                  </p>
-                </>
-              )}
+              <CircleAlert aria-hidden className="size-6 text-destructive-text" />
+              <p className="max-w-xs text-xs text-foreground">
+                {streamDetail ?? 'Could not connect to the simulator video stream.'}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => rtcRef.current?.reconnect()}
+              >
+                <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
+                Reconnect
+              </Button>
             </div>
           )}
         </div>
@@ -790,5 +803,55 @@ function DeviceSection({
         </div>
       )}
     </section>
+  )
+}
+
+/**
+ * A phone at the device's own proportions while the simulator starts or its video connects:
+ * a thin frame with side buttons and a home bar, a band of light passing over the dark screen,
+ * and the status. The live video takes its place at the same size once its first frame comes.
+ */
+function DevicePlaceholder({
+  name,
+  platform,
+  status,
+}: {
+  name: string
+  platform: 'ios' | 'android'
+  status: string
+}) {
+  const tablet = /ipad|tablet/i.test(name)
+  return (
+    <div
+      className={cn(
+        'relative h-full max-h-[720px] max-w-full',
+        tablet ? 'aspect-[3/4]' : 'aspect-[9/19.5]',
+      )}
+    >
+      {/* Side buttons */}
+      {platform === 'ios' && !tablet && (
+        <>
+          <span className="absolute top-[18%] -left-[3px] h-[5%] w-[3px] rounded-l-sm bg-border" />
+          <span className="absolute top-[25%] -left-[3px] h-[8%] w-[3px] rounded-l-sm bg-border" />
+          <span className="absolute top-[34.5%] -left-[3px] h-[8%] w-[3px] rounded-l-sm bg-border" />
+          <span className="absolute top-[27%] -right-[3px] h-[12%] w-[3px] rounded-r-sm bg-border" />
+        </>
+      )}
+      <div
+        className={cn(
+          'relative size-full overflow-hidden border-[3px] border-border bg-black',
+          tablet ? 'rounded-[1.75rem]' : 'rounded-[2.75rem]',
+        )}
+      >
+        <div className="device-sheen absolute inset-0" />
+        <p
+          role="status"
+          className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-xs text-white/55"
+        >
+          {status}
+        </p>
+        <span className="absolute bottom-2 left-1/2 h-1 w-1/3 -translate-x-1/2 rounded-full bg-white/25" />
+      </div>
+    </div>
   )
 }
