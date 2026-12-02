@@ -83,6 +83,11 @@ export type DeviceManagerOptions = {
   readonly onScreen: (streamId: string, screen: DeviceScreenState) => void
   readonly onInputClosed: (streamId: string, reason?: string) => void
   readonly onPeerExpired?: (peerSessionId: string, reason?: string) => void
+  /**
+   * Whether the API deleted a thread (its deletion notice may have been missed while no runner
+   * ran): a restored device of a deleted thread is closed. Asked in the background, after restore.
+   */
+  readonly threadGone?: (sessionId: string) => Promise<boolean>
   readonly host?: LocalDeviceHost
   readonly caffeinate?: CaffeinateLock
 }
@@ -193,17 +198,26 @@ export class DeviceManager {
       return
     }
     if (saved.length === 0) return
-    let booted = new Set<string>()
+    let listed: DeviceSummary[]
     try {
-      const { devices } = await this.host.listDevices()
-      this.lastDevices = devices
-      booted = new Set(devices.filter((d) => d.booted).map((d) => d.id))
+      listed = (await this.host.listDevices()).devices
+      this.lastDevices = listed
     } catch (error) {
       console.warn(`could not list devices to restore them: ${String(error)}`)
       return
     }
+    // The same device still booted: its id and its name, since an Android serial (emulator-5554)
+    // goes to the next emulator started once the first one stops.
+    const stillThere = (device: DeviceInfo) =>
+      listed.some(
+        (d) =>
+          d.booted &&
+          d.id === device.deviceId &&
+          d.platform === device.platform &&
+          d.name === device.name,
+      )
     for (const { sessionId, device, teammateId } of saved) {
-      if (!booted.has(device.deviceId)) {
+      if (!stillThere(device)) {
         this.options.emitChanged(
           sessionId,
           { ...device, status: 'stopped', reason: 'Shut down while Brigade restarted' },
@@ -222,6 +236,22 @@ export class DeviceManager {
       await this.caffeinate.acquire(`${sessionId}:${device.deviceId}`)
     }
     await this.persist()
+    this.dropDeletedThreads([...this.openByThread.keys()])
+  }
+
+  /** Closes the restored devices of threads the API deleted while no runner heard of it. */
+  private dropDeletedThreads(sessionIds: string[]): void {
+    const gone = this.options.threadGone
+    if (!gone) return
+    for (const sessionId of sessionIds) {
+      void gone(sessionId)
+        .then((deleted) => (deleted ? this.close({ sessionId }) : undefined))
+        .catch((error) =>
+          console.warn(
+            `could not check thread ${sessionId} of a restored device: ${String(error)}`,
+          ),
+        )
+    }
   }
 
   has(sessionId: string): boolean {

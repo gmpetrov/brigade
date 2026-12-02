@@ -71,6 +71,10 @@ const SPECIAL_KEYS = new Set([
 
 const TOUCH_FILLER = '_'.repeat(64)
 
+/** An input channel closed while the video plays is opened again, this many times, waiting longer each time. */
+const INPUT_RETRIES = 3
+const INPUT_RETRY_MS = 2_000
+
 export function DeviceView({
   threadId,
   device,
@@ -227,25 +231,47 @@ export function DeviceView({
     setStreamDetail(undefined)
     setInputError(undefined)
     let disposed = false
-    // Opened once the first offer is answered: the offer starts the computer's device hub with its
-    // TURN credentials. Opened first, the input channel started a hub without them, which the
-    // offer then restarted (seconds lost, and that channel closed with "Server stopping").
+    // Opened once an offer is answered: the offer starts the computer's device hub with its TURN
+    // credentials. Opened first, the input channel started a hub without them, which the offer
+    // then restarted (seconds lost, and that channel closed with "Server stopping"). Opened again
+    // on each answer, since a runner restart that the video comes back from drops the computer's
+    // side of it, and again shortly after it closes on its own while the video plays.
     let input: DeviceInputChannel | undefined
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let retries = 0
     const openInput = () => {
-      if (disposed || input) return
-      input = createDeviceInputChannel({
+      clearTimeout(retry)
+      if (disposed) return
+      // Forgotten first, so its close is not taken for one to recover from.
+      const previous = input
+      input = undefined
+      previous?.close()
+      const channel = createDeviceInputChannel({
         threadId,
         deviceId: activeId,
         platform: activePlatform,
-        onScreen: (next) => setScreen(next),
+        onScreen: (next) => {
+          if (channel !== input) return
+          retries = 0
+          setInputError(undefined)
+          setScreen(next)
+        },
         onClosed: (reason) => {
-          if (reason && !disposed) setInputError(reason)
+          if (disposed || channel !== input) return
+          if (reason) setInputError(reason)
+          input = undefined
+          inputRef.current = undefined
+          if (retries < INPUT_RETRIES) {
+            retries += 1
+            retry = setTimeout(openInput, INPUT_RETRY_MS * retries)
+          }
         },
         onPeerExpired: (peerSessionId, reason) => {
           rtcRef.current?.handlePeerExpired(peerSessionId, reason)
         },
       })
-      inputRef.current = input
+      input = channel
+      inputRef.current = channel
     }
 
     const rtc = createDeviceWebRtcClient({
@@ -255,7 +281,10 @@ export function DeviceView({
       video: videoRef.current,
       ...(iceServers ? { initialIceServers: iceServers } : {}),
       sendHeartbeat: (peerSessionId) => input?.sendHeartbeat(peerSessionId) ?? false,
-      onAnswered: openInput,
+      onAnswered: () => {
+        retries = 0
+        openInput()
+      },
       onStatus: (status, detail) => {
         setStreamStatus(status)
         setStreamDetail(detail)
@@ -266,6 +295,7 @@ export function DeviceView({
 
     return () => {
       disposed = true
+      clearTimeout(retry)
       rtc.close()
       rtcRef.current = undefined
       input?.close()

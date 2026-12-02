@@ -404,6 +404,12 @@ async function start() {
         peerSessionId,
         ...(reason ? { reason } : {}),
       }),
+    // 410 when the thread is deleted, whatever teammate is named (routes/runner-folders.ts).
+    threadGone: async (sessionId) => {
+      const response = await folderRequest({ sessionId, teammateId: '-' }, '')
+      await response.body?.cancel()
+      return response.status === 410
+    },
   })
   // Apps teammates run for people to try. On a cloud computer the API has their ports hosted.
   const previews = new Previews({

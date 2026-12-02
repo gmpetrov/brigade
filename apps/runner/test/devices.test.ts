@@ -1270,3 +1270,80 @@ test('LocalDeviceHost starts a hub for a call without TURN with the last viewer 
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('DeviceManager restores neither another emulator on a reused serial nor a deleted thread', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-restore2-'))
+  let listed = [
+    {
+      id: 'emulator-5554',
+      name: 'Pixel_9_Pro',
+      platform: 'android' as const,
+      version: 'Android',
+      booted: true,
+      physical: false,
+    },
+    {
+      id: 'UDID-1',
+      name: 'iPhone 17',
+      platform: 'ios' as const,
+      version: 'iOS 27.0',
+      booted: true,
+      physical: false,
+    },
+  ]
+  const stubHost = {
+    listDevices: async () => ({ platforms: [], devices: listed }),
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    releaseAgentSession: async () => {},
+    webrtcClose: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+  const deleted = new Set<string>()
+  const make = (events: Array<{ sessionId: string; info: DeviceInfo }>) =>
+    new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: new CaffeinateLock(join(root, 'caffeinate.json'), 'linux'),
+      emitChanged: (sessionId, info) => events.push({ sessionId, info }),
+      onScreen: () => {},
+      onInputClosed: () => {},
+      threadGone: async (sessionId) => deleted.has(sessionId),
+    })
+  try {
+    const first = make([])
+    await first.start()
+    await first.open({ sessionId: 'android', deviceId: 'emulator-5554' })
+    await first.open({ sessionId: 'kept', deviceId: 'UDID-1' })
+    await first.open({ sessionId: 'deleted', deviceId: 'UDID-1' })
+    await first.stopAll()
+
+    // Another emulator took emulator-5554; the thread "deleted" went while no runner ran.
+    listed = [{ ...listed[0]!, name: 'Pixel_8' }, listed[1]!]
+    deleted.add('deleted')
+    const events: Array<{ sessionId: string; info: DeviceInfo }> = []
+    const second = make(events)
+    await second.start()
+    assert.equal(second.isOpen('android', 'emulator-5554'), false)
+    assert.ok(
+      events.some(
+        (e) =>
+          e.sessionId === 'android' && e.info.status === 'stopped' && e.info.name === 'Pixel_9_Pro',
+      ),
+    )
+    assert.equal(second.isOpen('kept', 'UDID-1'), true)
+    // The deletion check runs in the background, after the restore.
+    for (let i = 0; i < 50 && second.isOpen('deleted', 'UDID-1'); i++) {
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    assert.equal(second.isOpen('deleted', 'UDID-1'), false)
+    await second.stopAll()
+    const third = make([])
+    await third.start()
+    assert.equal(third.has('deleted'), false)
+    assert.equal(third.isOpen('kept', 'UDID-1'), true)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
