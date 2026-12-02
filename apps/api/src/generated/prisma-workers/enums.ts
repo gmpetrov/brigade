@@ -43,7 +43,8 @@ export const Harness = {
   codex: 'codex',
   pi: 'pi',
   antigravity: 'antigravity',
-  openrouter: 'openrouter'
+  openrouter: 'openrouter',
+  endpoint: 'endpoint'
 } as const
 
 export type Harness = (typeof Harness)[keyof typeof Harness]

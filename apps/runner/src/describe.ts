@@ -93,12 +93,12 @@ export async function describeProject(request: Request): Promise<Result> {
   const id = `project-${request.requestId.replace(/[^\w-]/g, '').slice(0, 40)}`
   const workDir = join(paths.state, 'project-runs', id)
   try {
-    // Never on a Google account nor an OpenRouter key (the API picks neither): each is behind a
-    // feature of its own.
+    // Never on a Google account nor an API key only Pi runs on (the API picks none): each is
+    // behind a feature of its own.
     const provider = request.account.provider
-    if (provider === 'antigravity' || provider === 'openrouter')
+    if (provider !== 'claude_code' && provider !== 'codex')
       throw new Error(
-        `A project brief is not written with ${provider === 'antigravity' ? 'a Google account' : 'an OpenRouter key'}`,
+        `A project brief is not written with ${provider === 'antigravity' ? 'a Google account' : 'an API key'}`,
       )
     const answer = await runOnce({
       spec: {

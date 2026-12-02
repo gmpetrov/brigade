@@ -133,7 +133,7 @@ import { SIDE_REPLY_ENV } from './side-reply-env.js'
 import { claimHandOver, type HandedOver } from '../hand-over.js'
 import { asTeammate, bridgeBrowser, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
-import { createPiHarness, piModel, piSkills } from './pi.js'
+import { createPiHarness, endpointOf, piModel, piSkills } from './pi.js'
 import { keyLimits } from '../openrouter.js'
 import {
   antigravityEnv,
@@ -400,7 +400,10 @@ const cliOf = (
   teammate: Pick<ThreadSpec['teammate'], 'harness' | 'model'>,
 ): Pick<ThreadSpec['teammate'], 'harness' | 'model'> => {
   const login = loginOf(teammate.harness, teammate.model)
-  return { harness: login === 'openrouter' ? 'pi' : login, model: teammate.model }
+  return {
+    harness: login === 'openrouter' || login === 'endpoint' ? 'pi' : login,
+    model: teammate.model,
+  }
 }
 
 /**
@@ -431,6 +434,8 @@ type PiSetup = {
   skills: ReturnType<typeof piSkills>
   /** Pi's package, installed by the runner on first use (pi-package.ts). */
   pi: PiPackage
+  /** An endpoint account's address, key and models (endpointOf). */
+  endpoint?: Awaited<ReturnType<typeof endpointOf>>
 }
 
 function createAgent(
@@ -477,6 +482,7 @@ function createAgent(
           effort,
           mcpServers,
           skills: pi.skills,
+          ...(pi.endpoint ? { endpoint: pi.endpoint } : {}),
         })
       : onAntigravity
         ? createAntigravityHarness({
@@ -2844,7 +2850,12 @@ export class HarnessThread {
       this.arrivals,
       (call) => this.openAsk(call),
       onPi
-        ? { instructions: text, skills: piSkills(this.workDir, skills), pi: await loadPi() }
+        ? {
+            instructions: text,
+            skills: piSkills(this.workDir, skills),
+            pi: await loadPi(),
+            endpoint: await endpointOf(this.spec.account),
+          }
         : undefined,
       // Its latest spec's: an agent kept across turns sees a flag changed since it was made.
       () => this.spec.closedApps,
@@ -3242,7 +3253,7 @@ async function prepare(
   await execFileAsync('sudo', ['-n', '-u', runAs, 'mkdir', '-p', workDir], { cwd: '/' })
   // An OpenRouter key: Pi reads it in the runner (pi.ts), so nothing of the account goes to the
   // teammate, neither a linked folder nor its key.
-  if (account.provider === 'openrouter') {
+  if (account.provider === 'openrouter' || account.provider === 'endpoint') {
     if (account.source !== 'brigade')
       throw new Error('Only accounts signed in through Brigade can run on a cloud computer')
     return harnessEnv({
@@ -3404,7 +3415,7 @@ async function runHolding(input: Parameters<typeof runOnce>[0], signal: AbortSig
     // Its prompt is read once: a one-hour cache write costs twice the input, a five-minute one 1.25 times.
     CLAUDE_CODE_PROMPT_CACHE_TTL: '5m',
   }
-  // A Pi teammate's runs go to its login's own CLI (cliOf), as before Pi; on an OpenRouter key, Pi.
+  // A Pi teammate's runs go to its login's own CLI (cliOf), as before Pi; on an API key, Pi.
   const teammate = cliOf(spec.teammate)
   const codex = teammate.harness === 'codex'
   const settings = { auth: {} }
@@ -3417,6 +3428,9 @@ async function runHolding(input: Parameters<typeof runOnce>[0], signal: AbortSig
             effort: undefined,
             mcpServers: {},
             skills: [],
+            ...(spec.account.provider === 'endpoint'
+              ? { endpoint: await endpointOf(spec.account) }
+              : {}),
           })
         : teammate.harness === 'antigravity'
           ? createAntigravityHarness({ mcpServers: {} })

@@ -1862,7 +1862,15 @@ export async function handleChildCall(
   const parent = await loadThread(db, session.id)
   const login = loginOf(assignee.harness, assignee.model)
   // Where it runs: its parent's computer, or one chosen, refused at once with why.
-  const target = await childComputer(db, scope, session, parent.computer, op.computer, login)
+  const target = await childComputer(
+    db,
+    scope,
+    session,
+    parent.computer,
+    op.computer,
+    login,
+    assignee.model,
+  )
   if ('error' in target) return target
   // The files it is handed: its parent's runner sent them first, from this thread.
   const files = op.files?.length ? [...new Set(op.files)] : []
@@ -2055,6 +2063,8 @@ async function childComputer(
   parentComputer: ComputerRow,
   choice: SubthreadComputer | undefined,
   login: Parameters<typeof loginName>[0],
+  /** The model it runs: an endpoint's names its account (usableAccounts). */
+  model: string | null,
 ): Promise<{ computer: ComputerRow } | { error: string }> {
   if (!choice || choice === 'same') return { computer: parentComputer }
   let computer: ComputerRow | null
@@ -2116,6 +2126,7 @@ async function childComputer(
     memberId: session.startedByMemberId,
     computerId: computer.id,
     provider: login,
+    model,
   })
   if (!accounts.length)
     return {

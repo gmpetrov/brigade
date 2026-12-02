@@ -344,6 +344,7 @@ async function pickReviewer(
         memberId: input.memberId,
         computerId: input.computerId,
         provider: loginOf(t.harness, t.model),
+        model: t.model,
       })
     ).length > 0
   if (input.asked) {

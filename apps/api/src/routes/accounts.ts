@@ -1,7 +1,9 @@
 import {
   ANTIGRAVITY_PROTOCOL,
   OPENROUTER_PROTOCOL,
+  ENDPOINT_PROTOCOL,
   AddAccount,
+  parseEndpointModel,
   SubmitLoginCode,
   UpdateAccount,
   loginName,
@@ -25,7 +27,25 @@ import {
 } from '../scope.js'
 
 /** An account row: its provider is a login's CLI, never another harness (Harness has those too). */
-type AccountRow = { id: string; provider: string; source: 'machine' | 'brigade' }
+type AccountRow = {
+  id: string
+  provider: string
+  source: 'machine' | 'brigade'
+  endpoint?: unknown
+}
+
+/** An endpoint account's address and models (Account.endpoint), as the API wrote them. */
+export const endpointOfRow = (row: { endpoint?: unknown }) => {
+  const value = row.endpoint as { baseUrl?: unknown; models?: unknown } | null | undefined
+  return typeof value?.baseUrl === 'string'
+    ? {
+        baseUrl: value.baseUrl,
+        models: Array.isArray(value.models)
+          ? value.models.filter((m): m is string => typeof m === 'string')
+          : [],
+      }
+    : undefined
+}
 export const accountRef = (a: AccountRow): AccountRef => ({
   id: a.id,
   provider: loginOfRow(a.provider),
@@ -34,7 +54,10 @@ export const accountRef = (a: AccountRow): AccountRef => ({
 
 /** An account row's login: claude_code for any other value, as before Antigravity. */
 const loginOfRow = (provider: string): HarnessId =>
-  provider === 'codex' || provider === 'antigravity' || provider === 'openrouter'
+  provider === 'codex' ||
+  provider === 'antigravity' ||
+  provider === 'openrouter' ||
+  provider === 'endpoint'
     ? provider
     : 'claude_code'
 
@@ -54,15 +77,24 @@ export async function usableAccounts(
     computerId: string
     provider: HarnessId
     preferredId?: string | null
+    /**
+     * The model it runs: an endpoint's runs on its own account only (`endpoint/<account>/…`), never
+     * another endpoint, which may not have it.
+     */
+    model?: string | null
   },
 ) {
   const now = new Date()
+  const endpoint = input.provider === 'endpoint' ? parseEndpointModel(input.model) : undefined
+  // An endpoint's model names its account: none for one that names none.
+  if (input.provider === 'endpoint' && !endpoint) return []
   const rows = await db.account.findMany({
     where: {
       ...usableBy(input.memberId),
       computerId: input.computerId,
       provider: input.provider,
       status: { in: ['ready', 'unverified'] },
+      ...(endpoint ? { id: endpoint.accountId } : {}),
     },
     orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
   })
@@ -113,6 +145,7 @@ async function startLogin(
       memberId: scope.memberId,
       computerId: account.computerId,
       account: accountRef(account),
+      ...(endpointOfRow(account) ? { baseUrl: endpointOfRow(account)!.baseUrl } : {}),
     },
     computer,
     options,
@@ -185,17 +218,25 @@ export const accounts = new Hono<AppEnv>()
             "This computer's Brigade is too old to sign in to Antigravity. It updates by itself after a quiet while; try again then.",
         })
     }
-    // OpenRouter keys, which only Pi runs on: behind its feature, on a runner that keeps them.
-    if (input.provider === 'openrouter') {
+    // OpenRouter keys and OpenAI-compatible endpoints, which only Pi runs on: behind its feature,
+    // on a runner that keeps them. An endpoint by its address, which no other account has.
+    if ((input.provider === 'endpoint') !== !!input.baseUrl)
+      throw new HTTPException(400, {
+        message:
+          input.provider === 'endpoint'
+            ? 'An OpenAI-compatible endpoint needs its address'
+            : 'Only an OpenAI-compatible endpoint has an address',
+      })
+    if (input.provider === 'openrouter' || input.provider === 'endpoint') {
       requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'pi_harness')
       const protocol = await hubs
         .get(scope.workspaceId)
         .runnerProtocol(computer.id)
         .catch(() => undefined)
-      if (protocol !== undefined && protocol < OPENROUTER_PROTOCOL)
+      const needs = input.provider === 'endpoint' ? ENDPOINT_PROTOCOL : OPENROUTER_PROTOCOL
+      if (protocol !== undefined && protocol < needs)
         throw new HTTPException(409, {
-          message:
-            "This computer's Brigade is too old to add an OpenRouter account. It updates by itself after a quiet while; try again then.",
+          message: `This computer's Brigade is too old to add ${input.provider === 'endpoint' ? 'an OpenAI-compatible endpoint' : 'an OpenRouter account'}. It updates by itself after a quiet while; try again then.`,
         })
     }
     // Onboarding's retry, under a lock on the member, computer and provider: a sign-in of theirs
@@ -211,7 +252,7 @@ export const accounts = new Hono<AppEnv>()
     const { account, created, settled } = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`account-add:${scope.memberId}:${computer.id}:${input.provider}`}, 0))`
       const unfinished =
-        !input.retry || input.label
+        !input.retry || input.label || input.baseUrl
           ? null
           : await tx.account.findFirst({
               where: {
@@ -243,9 +284,15 @@ export const accounts = new Hono<AppEnv>()
             ...where,
             computerId: computer.id,
             source: 'brigade',
-            label: input.label || `${providerName(input.provider)} account ${count + 1}`,
+            label:
+              input.label ||
+              (input.baseUrl
+                ? new URL(input.baseUrl).host
+                : `${providerName(input.provider)} account ${count + 1}`),
             status: 'signing_in',
             isDefault: hasDefault === 0,
+            // Its models come with its sign-in (src/hub/runner-messages.ts finishLogin).
+            ...(input.baseUrl ? { endpoint: { baseUrl: input.baseUrl, models: [] } } : {}),
           },
         }),
         created: true,

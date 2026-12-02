@@ -222,9 +222,9 @@ export async function syncMachineLogins(
   logins: NonNullable<Extract<RunnerToApi, { type: 'hello' }>['machineLogins']>,
 ) {
   for (const login of logins) {
-    // A machine's own logins are its CLIs' (Claude Code, Codex, Antigravity): an OpenRouter key is
+    // A machine's own logins are its CLIs' (Claude Code, Codex, Antigravity): an API key is
     // only ever added through Brigade.
-    if (login.provider === 'openrouter') continue
+    if (login.provider === 'openrouter' || login.provider === 'endpoint') continue
     const existing = await prisma.account.findFirst({
       where: { computerId: computer.id, memberId, provider: login.provider, source: 'machine' },
     })

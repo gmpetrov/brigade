@@ -163,6 +163,24 @@ const OPENROUTER_MODELS = [
   },
 ] as const satisfies readonly HarnessModel[]
 
+/**
+ * What starts the id of a model Pi runs on an OpenAI-compatible endpoint: `endpoint/<account
+ * id>/<the endpoint's own id>`. Its models are the account's (Account.endpoint), listed at its
+ * sign-in, not HARNESS_MODELS: the account id says which endpoint it runs on.
+ */
+export const ENDPOINT_PREFIX = 'endpoint/'
+const ENDPOINT_MODEL = /^endpoint\/([A-Za-z0-9_-]{1,64})\/(.{1,200})$/s
+
+/** A model of an OpenAI-compatible endpoint's account, as a teammate's model. */
+export const endpointModel = (accountId: string, model: string) =>
+  `${ENDPOINT_PREFIX}${accountId}/${model}`
+
+/** The account and the endpoint's own id of an endpoint's model; undefined for any other model. */
+export const parseEndpointModel = (model: string | null | undefined) => {
+  const match = model ? ENDPOINT_MODEL.exec(model) : null
+  return match ? { accountId: match[1]!, model: match[2]! } : undefined
+}
+
 export const HARNESS_MODELS = {
   claude_code: CLAUDE_MODELS,
   codex: CODEX_MODELS,
@@ -240,7 +258,7 @@ export type StoredHarness = TeammateHarness | HarnessId
  * any other value (an account's login) reads as Claude Code, the database's default.
  */
 export const teammateHarness = (harness: StoredHarness): TeammateHarness =>
-  harness === 'openrouter' ? 'claude_code' : harness
+  harness === 'openrouter' || harness === 'endpoint' ? 'claude_code' : harness
 
 /**
  * The login a teammate's turns run on: Claude Code's and Codex's own, and for Pi the login of its
@@ -250,6 +268,7 @@ export const loginOf = (harness: StoredHarness, model: string | null): HarnessId
   if (harness !== 'pi') return harness
   const id = runModel(harness, model)
   if (id?.startsWith(OPENROUTER_PREFIX)) return 'openrouter'
+  if (parseEndpointModel(id)) return 'endpoint'
   return CODEX_MODELS.some((m) => m.id === id) ? 'codex' : 'claude_code'
 }
 
@@ -264,7 +283,9 @@ export const loginName = (login: HarnessId) =>
       ? 'Antigravity'
       : login === 'openrouter'
         ? 'OpenRouter'
-        : 'Claude'
+        : login === 'endpoint'
+          ? 'OpenAI-compatible endpoint'
+          : 'Claude'
 
 /** The harness as its vendor names it. */
 export const harnessName = (harness: TeammateHarness) =>
@@ -278,7 +299,10 @@ export const harnessName = (harness: TeammateHarness) =>
 
 /** A teammate's model: null is Default (runModel). */
 export const isHarnessModel = (harness: TeammateHarness, model: string | null) =>
-  model === null || HARNESS_MODELS[harness].some((m) => m.id === model)
+  model === null ||
+  HARNESS_MODELS[harness].some((m) => m.id === model) ||
+  // An endpoint's models are its account's: only Pi runs them.
+  (harness === 'pi' && !!parseEndpointModel(model))
 
 /** Every harness a teammate can run on, as TeammateHarness lists them. */
 const HARNESS_IDS = Object.keys(HARNESS_MODELS) as readonly TeammateHarness[]
@@ -299,14 +323,18 @@ export const threadRun = (
   const harness = (HARNESS_IDS as readonly string[]).includes(thread.harness ?? '')
     ? (thread.harness as TeammateHarness)
     : null
-  return harness && thread.model && HARNESS_MODELS[harness].some((m) => m.id === thread.model)
+  return harness && thread.model && isHarnessModel(harness, thread.model)
     ? { harness, model: thread.model }
     : { harness: teammateHarness(teammate.harness), model: teammate.model }
 }
 
 /** The vendor's name for a model id, or the id itself for one no longer listed. */
 export const modelLabel = (harness: TeammateHarness, model: string | null) =>
-  model === null ? 'Default' : (HARNESS_MODELS[harness].find((m) => m.id === model)?.label ?? model)
+  model === null
+    ? 'Default'
+    : (HARNESS_MODELS[harness].find((m) => m.id === model)?.label ??
+      parseEndpointModel(model)?.model ??
+      model)
 
 /** A thread's effort choices, lowest first, as Claude Code and Codex name them. */
 export const EFFORTS = [

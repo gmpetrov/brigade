@@ -7,7 +7,7 @@ import { LibraryAccess, LibraryPath } from './library.js'
 import { StartOnLines } from './lists.js'
 import { isHarnessModel } from './models.js'
 import { Logo } from './projects.js'
-import { CLIPBOARD_MAX, Effort, HarnessId, TeammateHarness } from './runner.js'
+import { CLIPBOARD_MAX, Effort, EndpointUrl, HarnessId, TeammateHarness } from './runner.js'
 import { TriggerInstructions } from './triggers.js'
 
 export const HealthResponse = z.object({
@@ -403,6 +403,8 @@ export const AddAccount = z.object({
    * is signed in again, rather than another added (Settings' Add adds one).
    */
   retry: z.boolean().optional(),
+  /** An OpenAI-compatible endpoint's address: required for one, refused for any other. */
+  baseUrl: EndpointUrl.optional(),
 })
 export const TakeOver = z.object({ interrupt: z.boolean().default(false) })
 export const HandBack = z.object({
