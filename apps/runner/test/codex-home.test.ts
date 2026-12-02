@@ -143,14 +143,18 @@ test('a thread of Brigade’s home stays there when its login can no longer be l
   assert.equal(await machineCodexEnv(THREAD, options), own)
 })
 
-test('a config that puts the state database elsewhere keeps new threads in the machine’s home', async () => {
-  // sqlite_home wins over CODEX_SQLITE_HOME: that database would list Brigade's threads.
-  const { options } = homes('sqlite_home = "/Users/someone/codex-state"\n')
-  assert.equal(await machineCodexEnv(undefined, options), undefined)
+test('a config that puts the state database elsewhere still runs in Brigade’s home', async () => {
+  // Its database stays there all the same: the bridge starts Codex with it (codexHomeEnv).
+  const { own, options } = homes('"sqlite_home" = "/Users/someone/.codex"\n')
+  assert.equal(await machineCodexEnv(undefined, options), own)
 })
 
 test('a turn in Brigade’s home keeps its state database there', () => {
   const own = '/Users/someone/.brigade/codex-home'
-  assert.deepEqual(codexHomeEnv(own), { CODEX_HOME: own, CODEX_SQLITE_HOME: own })
+  assert.deepEqual(codexHomeEnv(own), {
+    CODEX_HOME: own,
+    CODEX_SQLITE_HOME: own,
+    BRIGADE_CODEX_SQLITE_HOME: own,
+  })
   assert.deepEqual(codexHomeEnv(undefined), {})
 })

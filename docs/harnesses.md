@@ -41,12 +41,13 @@ account last ran when asked for none (`Account.defaultModel`, noted with the tur
     conversation goes on. A thread already in Brigade's home stays there whatever changed since;
   - a login kept in the keyring (`cli_auth_credentials_store` other than `file`), which Codex
     keys by its home's path;
-  - a config that sets `sqlite_home`, which wins over `CODEX_SQLITE_HOME`: Codex's state
-    database there would list Brigade's threads to the person's apps. Otherwise a turn in Brigade's
-    home gets `CODEX_SQLITE_HOME` set to it, whatever the runner's own environment says;
   - Windows, where a link needs rights the person may not have.
 
-  A side reply forks the turn's thread in the turn's home (`Live.codexHome`). Usage is read from
+  Codex's state database (which the person's apps list threads from) stays in Brigade's home too:
+  a turn there gets `CODEX_SQLITE_HOME`, and Brigade's patch of the Codex bridge starts app-server
+  with `--config sqlite_home=…` (`BRIGADE_CODEX_SQLITE_HOME`), which wins over a `sqlite_home` in
+  the person's config.toml, even one added after the thread started. A side reply forks the turn's
+  thread in the turn's home (`Live.codexHome`). Usage is read from
   both homes (`usage-logs.ts`).
 
 ## Antigravity

@@ -9,9 +9,8 @@
 // both homes stay signed in to the one login. A login in the system's keyring is keyed by its
 // home's path, which another home cannot read: those turns stay in ~/.codex, as do threads
 // already started there (their conversation is in its sessions), and Windows, where a link needs
-// rights a person may not have. Its state database goes with it (CODEX_SQLITE_HOME): one the
-// person's config puts elsewhere (sqlite_home, which wins over that variable) would list Brigade's
-// threads there, so such a config keeps new threads in ~/.codex too.
+// rights a person may not have. Its state database stays in it too (codexHomeEnv), even when the
+// person's config puts theirs elsewhere (sqlite_home): there it would list Brigade's threads.
 import { lstat, mkdir, readdir, readFile, readlink, rm, symlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -38,18 +37,12 @@ const exists = (path: string) =>
     () => false,
   )
 
-/** A state database the config puts somewhere of its own, shared by every home that reads it. */
-const SQLITE_HOME = /^\s*sqlite_home\s*=/m
-
-/**
- * Whether a new thread can run in Brigade's home: the machine's login is a file another home can
- * link to, and its config keeps the state database in the home.
- */
+/** Whether a new thread can run in Brigade's home: the machine's login is a file it can link to. */
 async function isolatable(machine: string) {
   const auth = await lstat(join(machine, 'auth.json')).catch(() => undefined)
   if (!auth || !(auth.isFile() || auth.isSymbolicLink())) return false
   const config = await readFile(join(machine, 'config.toml'), 'utf8').catch(() => '')
-  return !NOT_FILE_STORE.test(config) && !SQLITE_HOME.test(config)
+  return !NOT_FILE_STORE.test(config)
 }
 
 /**
@@ -93,11 +86,13 @@ export async function hasThread(home: string, threadId: string) {
 }
 
 /**
- * The environment of a turn in that home: its state database there too, whatever the runner's
- * own environment says (CODEX_SQLITE_HOME would otherwise list its threads elsewhere).
+ * The environment of a turn in that home, with Codex's state database there too, whatever the
+ * runner's environment (CODEX_SQLITE_HOME) or the person's config.toml (sqlite_home, which wins
+ * over that variable) says: Brigade's Codex bridge starts app-server with it as a --config
+ * (BRIGADE_CODEX_SQLITE_HOME, patches/@ai-sdk__harness-codex), which wins over both.
  */
 export const codexHomeEnv = (home: string | undefined): Record<string, string> =>
-  home ? { CODEX_HOME: home, CODEX_SQLITE_HOME: home } : {}
+  home ? { CODEX_HOME: home, CODEX_SQLITE_HOME: home, BRIGADE_CODEX_SQLITE_HOME: home } : {}
 
 /**
  * The CODEX_HOME a turn on the machine's own Codex login runs with: Brigade's own, or undefined

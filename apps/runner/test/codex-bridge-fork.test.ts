@@ -62,3 +62,24 @@ test("a thread's own turn starts or resumes its thread as before, and is not mad
   const turn = requests.find((r) => r.method === 'turn/start')!
   assert.equal(turn.params.sandboxPolicy.type, 'externalSandbox')
 })
+
+// The state database of a Codex home of Brigade's own (codex-home.ts): a sqlite_home in the
+// person's config.toml wins over CODEX_SQLITE_HOME, so the bridge starts Codex with it.
+test('Brigade’s Codex home keeps its state database there, over the person’s config', async () => {
+  const own = '/Users/someone/.brigade/codex-home'
+  const started = (requests: { method: string; params: any }[]) =>
+    requests.find((r) => r.method === 'process/start')?.params as string[]
+  const { requests } = await codexBridgeTurn({ env: { BRIGADE_CODEX_SQLITE_HOME: own } })
+  const args = started(requests)
+  assert.ok(args.includes(`sqlite_home=${JSON.stringify(own)}`))
+  assert.ok(args.indexOf(`sqlite_home=${JSON.stringify(own)}`) < args.indexOf('app-server'))
+  // A side reply's fork too.
+  const fork = await codexBridgeTurn({ env: { ...FORK, BRIGADE_CODEX_SQLITE_HOME: own } })
+  assert.ok(started(fork.requests).includes(`sqlite_home=${JSON.stringify(own)}`))
+  // Elsewhere (the machine's own home), nothing changes.
+  const machine = await codexBridgeTurn({ env: {} })
+  assert.equal(
+    started(machine.requests).some((arg) => arg.startsWith('sqlite_home=')),
+    false,
+  )
+})

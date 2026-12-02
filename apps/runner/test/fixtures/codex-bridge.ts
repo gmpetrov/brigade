@@ -30,6 +30,8 @@ const finishTurn = (threadId) => {
   send({ method: 'turn/completed', params: { threadId, turn: { ...turn, status: 'completed' } } })
 }
 let afterCall = () => {}
+// How the bridge started it: its --config overrides, before any request.
+appendFileSync(process.env.FAKE_CODEX_RECORD, JSON.stringify({ method: 'process/start', params: process.argv.slice(2) }) + '\\n')
 createInterface({ input: process.stdin }).on('line', (line) => {
   const message = JSON.parse(line)
   if (message.id === undefined) return
