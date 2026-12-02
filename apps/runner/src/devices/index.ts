@@ -60,6 +60,11 @@ export function buildAgentQuickStart(device: DeviceInfo, command: string): strin
   ].join('\n')
 }
 
+/** A restored device no viewer or teammate takes up within this long closes. */
+const RESTORE_CLAIM_MS = 15 * 60_000
+/** The first wait before asking again whether a restored device's thread was deleted. */
+const GONE_RETRY_MS = 30_000
+
 type PersistedOpen = { sessionId: string; device: DeviceInfo; teammateId?: string }
 
 function isPersistedOpen(value: unknown): value is PersistedOpen {
@@ -88,6 +93,8 @@ export type DeviceManagerOptions = {
    * ran): a restored device of a deleted thread is closed. Asked in the background, after restore.
    */
   readonly threadGone?: (sessionId: string) => Promise<boolean>
+  /** How long a restored device waits to be claimed (a viewer's offer, a device_open) before it closes. */
+  readonly restoreClaimMs?: number
   readonly host?: LocalDeviceHost
   readonly caffeinate?: CaffeinateLock
 }
@@ -111,6 +118,13 @@ export class DeviceManager {
   private ready: Promise<void> = Promise.resolve()
   /** Writes of the open devices file, one after another. */
   private saving: Promise<void> = Promise.resolve()
+  /**
+   * Restored devices (`${sessionId}:${deviceId}`) no viewer or teammate has taken up yet. Those still
+   * here after restoreClaimMs close: a thread moved to another computer, or deleted while the API
+   * could not be asked, keeps no device (nor the Mac awake) for good.
+   */
+  private readonly unclaimed = new Set<string>()
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>()
 
   constructor(private readonly options: DeviceManagerOptions) {
     const handlePeerExpired = (peerSessionId: string, reason: string) => {
@@ -208,7 +222,10 @@ export class DeviceManager {
     }
     // The same device still booted: its id and its name, since an Android serial (emulator-5554)
     // goes to the next emulator started once the first one stops.
+    // An emulator whose AVD name the hub could not read is named by its serial: nothing tells it
+    // from the next one on that serial, so it is not restored.
     const stillThere = (device: DeviceInfo) =>
+      !(device.platform === 'android' && device.name === device.deviceId) &&
       listed.some(
         (d) =>
           d.booted &&
@@ -233,24 +250,61 @@ export class DeviceManager {
       const running: DeviceInfo = { ...device, status: 'running' }
       map.set(device.deviceId, running)
       if (teammateId) this.openedBy.set(`${sessionId}:${device.deviceId}`, teammateId)
+      this.unclaimed.add(`${sessionId}:${device.deviceId}`)
       await this.caffeinate.acquire(`${sessionId}:${device.deviceId}`)
     }
     await this.persist()
+    if (this.unclaimed.size === 0) return
+    this.later(() => this.closeUnclaimed(), this.options.restoreClaimMs ?? RESTORE_CLAIM_MS)
     this.dropDeletedThreads([...this.openByThread.keys()])
   }
 
-  /** Closes the restored devices of threads the API deleted while no runner heard of it. */
-  private dropDeletedThreads(sessionIds: string[]): void {
+  private later(run: () => void, ms: number): void {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer)
+      run()
+    }, ms)
+    timer.unref?.()
+    this.timers.add(timer)
+  }
+
+  /** A viewer's offer or a device_open took the restored device up: it stays. */
+  private claim(sessionId: string, deviceId: string): void {
+    this.unclaimed.delete(`${sessionId}:${deviceId}`)
+  }
+
+  private closeUnclaimed(): void {
+    for (const key of [...this.unclaimed]) {
+      this.unclaimed.delete(key)
+      const at = key.indexOf(':')
+      const sessionId = key.slice(0, at)
+      const deviceId = key.slice(at + 1)
+      void this.close({ sessionId, deviceId }).catch((error) =>
+        console.warn(`could not close unclaimed device ${deviceId}: ${String(error)}`),
+      )
+    }
+  }
+
+  /**
+   * Closes the restored devices of threads the API deleted while no runner heard of it. Asked again
+   * while the API cannot answer (no network yet), until the device is claimed or closed.
+   */
+  private dropDeletedThreads(sessionIds: string[], attempt = 0): void {
     const gone = this.options.threadGone
     if (!gone) return
     for (const sessionId of sessionIds) {
       void gone(sessionId)
         .then((deleted) => (deleted ? this.close({ sessionId }) : undefined))
-        .catch((error) =>
-          console.warn(
-            `could not check thread ${sessionId} of a restored device: ${String(error)}`,
-          ),
-        )
+        .catch((error) => {
+          console.warn(`could not check thread ${sessionId} of a restored device: ${String(error)}`)
+          const waiting = [...this.unclaimed].some((key) => key.startsWith(`${sessionId}:`))
+          if (waiting && attempt < 6) {
+            this.later(
+              () => this.dropDeletedThreads([sessionId], attempt + 1),
+              Math.min(GONE_RETRY_MS * 2 ** attempt, RESTORE_CLAIM_MS),
+            )
+          }
+        })
     }
   }
 
@@ -362,6 +416,7 @@ export class DeviceManager {
         map = new Map()
         this.openByThread.set(input.sessionId, map)
       }
+      this.claim(input.sessionId, resolvedId)
       const alreadyOpen = map.has(resolvedId)
       map.set(resolvedId, running)
       if (input.teammateId) this.openedBy.set(`${input.sessionId}:${resolvedId}`, input.teammateId)
@@ -425,6 +480,7 @@ export class DeviceManager {
     for (const dev of targets) {
       map.delete(dev.deviceId)
       this.openedBy.delete(`${input.sessionId}:${dev.deviceId}`)
+      this.unclaimed.delete(`${input.sessionId}:${dev.deviceId}`)
       this.inputBridge.closeForDevice(input.sessionId, dev.deviceId, 'Device closed')
       const peerKey = `${input.sessionId}:${dev.deviceId}`
       const peers = this.peersByDevice.get(peerKey)
@@ -527,6 +583,7 @@ export class DeviceManager {
       this.peersByDevice.set(peerKey, peers)
     }
     peers.add({ peerSessionId: input.peerSessionId, platform: input.platform })
+    this.claim(input.sessionId, input.deviceId)
     return answer
   }
 
@@ -606,6 +663,9 @@ export class DeviceManager {
         await removeAgentDeviceLauncher(this.options.stateRoot, session)
       }
     }
+    for (const timer of this.timers) clearTimeout(timer)
+    this.timers.clear()
+    this.unclaimed.clear()
     this.openByThread.clear()
     this.openedBy.clear()
     this.peersByDevice.clear()

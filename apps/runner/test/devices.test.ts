@@ -1347,3 +1347,88 @@ test('DeviceManager restores neither another emulator on a reused serial nor a d
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('DeviceManager closes restored devices nobody claims, retries the deletion check, and skips serial-named emulators', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-claim-'))
+  const listed = [
+    {
+      id: 'emulator-5554',
+      name: 'emulator-5554',
+      platform: 'android' as const,
+      version: 'Android',
+      booted: true,
+      physical: false,
+    },
+    {
+      id: 'UDID-1',
+      name: 'iPhone 17',
+      platform: 'ios' as const,
+      version: 'iOS 27.0',
+      booted: true,
+      physical: false,
+    },
+  ]
+  const stubHost = {
+    listDevices: async () => ({ platforms: [], devices: listed }),
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    webrtcOffer: async () => 'v=0\r\nanswer',
+    releaseAgentSession: async () => {},
+    webrtcClose: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+  let probes = 0
+  const make = (claimMs: number) =>
+    new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: new CaffeinateLock(join(root, 'caffeinate.json'), 'linux'),
+      emitChanged: () => {},
+      onScreen: () => {},
+      onInputClosed: () => {},
+      restoreClaimMs: claimMs,
+      threadGone: async () => {
+        probes += 1
+        throw new Error('offline')
+      },
+    })
+  const until = async (check: () => boolean) => {
+    for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
+  }
+  try {
+    const first = make(60_000)
+    await first.start()
+    await first.open({ sessionId: 'android', deviceId: 'emulator-5554' })
+    await first.open({ sessionId: 'watched', deviceId: 'UDID-1' })
+    await first.open({ sessionId: 'moved', deviceId: 'UDID-1' })
+    await first.stopAll()
+
+    const second = make(150)
+    await second.start()
+    // Its identity cannot be confirmed: not restored.
+    assert.equal(second.isOpen('android', 'emulator-5554'), false)
+    assert.equal(second.isOpen('moved', 'UDID-1'), true)
+    // A viewer comes back to "watched"; "moved" is never claimed and closes.
+    await second.webrtcOffer({
+      sessionId: 'watched',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: '66666666-6666-4666-8666-666666666666',
+      sdp: 'v=0\r\noffer',
+    })
+    await until(() => !second.isOpen('moved', 'UDID-1'))
+    assert.equal(second.isOpen('moved', 'UDID-1'), false)
+    assert.equal(second.isOpen('watched', 'UDID-1'), true)
+    // The deletion check failed (offline) and was asked once per restored thread at least.
+    assert.ok(probes >= 2)
+    await second.stopAll()
+    const third = make(60_000)
+    await third.start()
+    assert.equal(third.has('moved'), false)
+    assert.equal(third.isOpen('watched', 'UDID-1'), true)
+    await third.stopAll()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

@@ -97,7 +97,11 @@ bound device. Launchers are removed when the device closes and pruned on runner 
   reconnects), one shut down meanwhile is reported `stopped`. Calls that ask whether a device is
   open wait for this, so a stream reconnecting right after an update is not refused. The agent's
   launcher is not rebound: the teammate calls `device_open` again, which attaches to the booted
-  device.
+  device. A device is restored only when the same id, platform and name are booted (an emulator
+  named by its serial is not: the next one on that serial could not be told apart). A restored
+  device of a thread the API deleted meanwhile (410 from `/runner/folders/<thread>/-`, asked again
+  while offline) closes; one no viewer's offer nor `device_open` takes up within 15 minutes
+  closes too, so a thread moved or deleted unseen keeps no device or sleep lock for good.
 - The Device view stays connected while its thread is hidden (`components/kept-previews.tsx`
   keeps the panel mounted, as for web previews), so coming back to the thread finds it live.
 

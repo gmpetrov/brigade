@@ -261,6 +261,9 @@ export function DeviceView({
           if (reason) setInputError(reason)
           input = undefined
           inputRef.current = undefined
+          // Closed by the computer, its socket may still be open: closed here too, so no socket
+          // nor keepalive is left behind by a retry.
+          channel.close()
           if (retries < INPUT_RETRIES) {
             retries += 1
             retry = setTimeout(openInput, INPUT_RETRY_MS * retries)
