@@ -14,6 +14,7 @@ export * from './commands.js'
 export * from './credentials.js'
 export * from './decisions.js'
 export * from './design.js'
+export * from './devices.js'
 export * from './dictation.js'
 export * from './email.js'
 export * from './errors.js'
@@ -142,8 +143,10 @@ export * from './usage.js'
  * 57: agent swarms (SUBTHREADS_PROTOCOL, docs/sub-threads.md): ThreadSpec.tree (its level and root);
  *     start_child's `computer`, `files`, `repos` and `wake`; a sub-thread above the last level starts
  *     its own; the report status `needs_parent`; follow_thread on any thread it may write in.
+ * 58: device simulators (DEVICE_PROTOCOL, docs/devices.md): ThreadSpec.devices; device.changed
+ *     events; device.* runner/hub messages for WebRTC signaling, input bridging and device_* tools.
  */
-export const PROTOCOL_VERSION = 57
+export const PROTOCOL_VERSION = 58
 /**
  * Runners from this version on hand a sub-thread its computer, files and branches, and run one
  * started on another computer than its parent's. The API starts none elsewhere on an older one:

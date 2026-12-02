@@ -35,6 +35,12 @@ import {
   AnswerQuestion,
   AnswerTicket,
   DesktopClipboard,
+  DEVICE_PROTOCOL,
+  DeviceCloseRequest,
+  DeviceOpenRequest,
+  DeviceScreenshotRequest,
+  DeviceWebRtcCloseRequest,
+  DeviceWebRtcOfferRequest,
   HandBack,
   InterruptThread,
   inParallel,
@@ -86,9 +92,11 @@ import {
 } from '../app-previews.js'
 import { computerStarting, desktopClipboard, hostedPort } from '../cloud.js'
 import { applyPick, checkPick } from '../designs.js'
+import { generateDeviceTurnCredentials } from '../devices-turn.js'
 import { COMPUTER_ASLEEP, watchDesktop } from '../desktop-proxy.js'
 import { answerQuestion, answerTicket, mayAnswer, resolveTicket } from '../decide.js'
 import { prisma, type ScopedDb } from '../db.js'
+import { featuresOfMember, requireFeature } from '../features.js'
 import { requireGuestRoom } from '../guests.js'
 import { hubs, scheduleUpdated, threadUpdated } from '../hub.js'
 import { codeFiles, findSource, readThreadFile, writeThreadFile } from '../runner-requests.js'
@@ -1997,6 +2005,308 @@ export const threads = new Hono<AppEnv>()
     const result = await previewLogs(thread.computer, thread.id)
     if (!result.ok) throw new HTTPException(409, { message: result.error ?? 'No output' })
     return c.json({ text: result.text ?? '' })
+  })
+
+  /** List iOS/Android simulators available on the thread's computer (docs/devices.md). */
+  .get('/:id/device/list', async (c) => {
+    const { scope, db } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'devices')
+    const thread = await loadThread(db, c.req.param('id'))
+    if (thread.computer.kind !== 'member_machine') {
+      const notice =
+        'No local device simulators are available on a cloud computer in Phase 1. Cloud simulators (Expo Simulators) arrive in Phase 2; run a thread on your Mac to use its iOS Simulator.'
+      return c.json({
+        platforms: [
+          { platform: 'ios', available: false, reason: notice },
+          { platform: 'android', available: false, reason: notice },
+        ],
+        devices: [],
+        open: [],
+        detail: notice,
+      })
+    }
+    if (thread.computer.memberId !== scope.memberId) {
+      throw new HTTPException(403, {
+        message: 'Only the owner of this computer can access its device simulators',
+      })
+    }
+    const hub = hubs.get(thread.workspaceId)
+    if (!(await hub.isOnline(thread.computer.id))) {
+      throw new HTTPException(409, { message: 'The computer is offline' })
+    }
+    const protocol = await hub.runnerProtocol(thread.computer.id)
+    if (protocol !== undefined && protocol < DEVICE_PROTOCOL) {
+      throw new HTTPException(409, {
+        message: "This computer's Brigade runner is too old for device simulators; update it first",
+      })
+    }
+    const answer = await hub.askRunner(
+      thread.computer.id,
+      { type: 'device.list', requestId: randomUUID(), sessionId: thread.id },
+      20_000,
+    )
+    if (!('type' in answer) || answer.type !== 'device.list.result') {
+      throw new HTTPException(503, {
+        message: 'error' in answer ? answer.error : 'The computer did not answer',
+      })
+    }
+    if (!answer.ok) {
+      throw new HTTPException(409, { message: answer.error ?? 'Could not list devices' })
+    }
+    return c.json({
+      platforms: answer.platforms ?? [],
+      devices: answer.devices ?? [],
+      open: answer.open ?? [],
+      ...(answer.detail ? { detail: answer.detail } : {}),
+    })
+  })
+
+  /** Open (and optionally boot) a device simulator on the member's local computer. */
+  .post('/:id/device/open', async (c) => {
+    const { scope, db } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'devices')
+    const thread = await loadThread(db, c.req.param('id'))
+    mayPrompt(thread, scope)
+    if (thread.computer.kind !== 'member_machine') {
+      throw new HTTPException(409, {
+        message: 'Device simulators are only available on your local computer in Phase 1',
+      })
+    }
+    if (thread.computer.memberId !== scope.memberId) {
+      throw new HTTPException(403, {
+        message: 'Only the owner of this computer can open its device simulators',
+      })
+    }
+    const body = await parseBody(c.req.raw, DeviceOpenRequest)
+    const hub = hubs.get(thread.workspaceId)
+    if (!(await hub.isOnline(thread.computer.id))) {
+      throw new HTTPException(409, { message: 'The computer is offline' })
+    }
+    const protocol = await hub.runnerProtocol(thread.computer.id)
+    if (protocol !== undefined && protocol < DEVICE_PROTOCOL) {
+      throw new HTTPException(409, {
+        message: "This computer's Brigade runner is too old for device simulators; update it first",
+      })
+    }
+    const ice = await generateDeviceTurnCredentials()
+    const answer = await hub.askRunner(
+      thread.computer.id,
+      {
+        type: 'device.open',
+        requestId: randomUUID(),
+        sessionId: thread.id,
+        deviceId: body.deviceId,
+        platform: body.platform,
+        ...(body.boot !== undefined ? { boot: body.boot } : {}),
+        ...(ice.turn ? { turn: ice.turn } : {}),
+      },
+      180_000,
+    )
+    if (!('type' in answer) || answer.type !== 'device.open.result') {
+      throw new HTTPException(503, {
+        message: 'error' in answer ? answer.error : 'The computer did not answer',
+      })
+    }
+    if (!answer.ok || !answer.device) {
+      throw new HTTPException(409, { message: answer.error ?? 'Could not open device' })
+    }
+    await audit({
+      ...scope,
+      actor: { type: 'member', id: scope.memberId },
+      action: 'device.opened',
+      target: { type: 'thread', id: thread.id },
+      data: { deviceId: answer.device.deviceId, platform: answer.device.platform },
+    })
+    return c.json({ device: answer.device, iceServers: ice.iceServers })
+  })
+
+  /** Close an open device simulator in this thread (optionally shutting down the simulator). */
+  .post('/:id/device/close', async (c) => {
+    const { scope, db } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'devices')
+    const thread = await loadThread(db, c.req.param('id'))
+    mayPrompt(thread, scope)
+    if (thread.computer.kind !== 'member_machine') {
+      throw new HTTPException(409, {
+        message: 'Device simulators are only available on your local computer in Phase 1',
+      })
+    }
+    if (thread.computer.memberId !== scope.memberId) {
+      throw new HTTPException(403, {
+        message: 'Only the owner of this computer can close its device simulators',
+      })
+    }
+    const body = await parseBody(c.req.raw, DeviceCloseRequest)
+    const hub = hubs.get(thread.workspaceId)
+    if (!(await hub.isOnline(thread.computer.id))) {
+      throw new HTTPException(409, { message: 'The computer is offline' })
+    }
+    const answer = await hub.askRunner(
+      thread.computer.id,
+      {
+        type: 'device.close',
+        requestId: randomUUID(),
+        sessionId: thread.id,
+        ...(body.deviceId ? { deviceId: body.deviceId } : {}),
+        ...(body.shutdown !== undefined ? { shutdown: body.shutdown } : {}),
+      },
+      30_000,
+    )
+    if (!('type' in answer) || answer.type !== 'device.close.result') {
+      throw new HTTPException(503, {
+        message: 'error' in answer ? answer.error : 'The computer did not answer',
+      })
+    }
+    if (!answer.ok) {
+      throw new HTTPException(409, { message: answer.error ?? 'Could not close device' })
+    }
+    await audit({
+      ...scope,
+      actor: { type: 'member', id: scope.memberId },
+      action: 'device.closed',
+      target: { type: 'thread', id: thread.id },
+      data: { deviceId: body.deviceId ?? null, shutdown: Boolean(body.shutdown) },
+    })
+    return c.json({ ok: true })
+  })
+
+  /** Short-lived ICE/TURN servers for establishing a browser WebRTC connection to the simulator. */
+  .get('/:id/device/ice', async (c) => {
+    const { scope, db } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'devices')
+    const thread = await loadThread(db, c.req.param('id'))
+    if (thread.computer.kind !== 'member_machine') {
+      throw new HTTPException(409, {
+        message: 'Device simulators are only available on your local computer in Phase 1',
+      })
+    }
+    if (thread.computer.memberId !== scope.memberId) {
+      throw new HTTPException(403, {
+        message: 'Only the owner of this computer can stream its device simulators',
+      })
+    }
+    const ice = await generateDeviceTurnCredentials()
+    return c.json({ iceServers: ice.iceServers })
+  })
+
+  /** Exchange a WebRTC SDP offer with the runner's simulator streamer (no video passes through API). */
+  .post('/:id/device/webrtc/offer', async (c) => {
+    const { scope, db } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'devices')
+    const thread = await loadThread(db, c.req.param('id'))
+    mayPrompt(thread, scope)
+    if (thread.computer.kind !== 'member_machine') {
+      throw new HTTPException(409, {
+        message: 'Device simulators are only available on your local computer in Phase 1',
+      })
+    }
+    if (thread.computer.memberId !== scope.memberId) {
+      throw new HTTPException(403, {
+        message: 'Only the owner of this computer can stream its device simulators',
+      })
+    }
+    const body = await parseBody(c.req.raw, DeviceWebRtcOfferRequest)
+    const hub = hubs.get(thread.workspaceId)
+    if (!(await hub.isOnline(thread.computer.id))) {
+      throw new HTTPException(409, { message: 'The computer is offline' })
+    }
+    const protocol = await hub.runnerProtocol(thread.computer.id)
+    if (protocol !== undefined && protocol < DEVICE_PROTOCOL) {
+      throw new HTTPException(409, {
+        message: "This computer's Brigade runner is too old for device simulators; update it first",
+      })
+    }
+    const ice = await generateDeviceTurnCredentials()
+    const answer = await hub.askRunner(
+      thread.computer.id,
+      {
+        type: 'device.webrtc.offer',
+        requestId: randomUUID(),
+        sessionId: thread.id,
+        deviceId: body.deviceId,
+        platform: body.platform,
+        peerSessionId: body.peerSessionId,
+        sdp: body.sdp,
+        ...(ice.turn ? { turn: ice.turn } : {}),
+      },
+      45_000,
+    )
+    if (!('type' in answer) || answer.type !== 'device.webrtc.answer') {
+      throw new HTTPException(503, {
+        message: 'error' in answer ? answer.error : 'The computer did not answer',
+      })
+    }
+    if (!answer.ok || !answer.sdp) {
+      throw new HTTPException(409, { message: answer.error ?? 'WebRTC negotiation failed' })
+    }
+    return c.json({ sdp: answer.sdp, iceServers: ice.iceServers })
+  })
+
+  /** Tear down a WebRTC peer session on the runner. */
+  .post('/:id/device/webrtc/close', async (c) => {
+    const { scope, db } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'devices')
+    const thread = await loadThread(db, c.req.param('id'))
+    mayPrompt(thread, scope)
+    if (thread.computer.kind !== 'member_machine' || thread.computer.memberId !== scope.memberId) {
+      return c.json({ ok: true })
+    }
+    const body = await parseBody(c.req.raw, DeviceWebRtcCloseRequest)
+    await hubs.get(thread.workspaceId).sendToRunner(thread.computer.id, {
+      type: 'device.webrtc.close',
+      sessionId: thread.id,
+      deviceId: body.deviceId,
+      platform: body.platform,
+      peerSessionId: body.peerSessionId,
+    })
+    return c.json({ ok: true })
+  })
+
+  /** Download a PNG screenshot of an open device simulator in this thread. */
+  .post('/:id/device/screenshot', async (c) => {
+    const { scope, db } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'devices')
+    const thread = await loadThread(db, c.req.param('id'))
+    if (thread.computer.kind !== 'member_machine') {
+      throw new HTTPException(409, {
+        message: 'Device simulators are only available on your local computer in Phase 1',
+      })
+    }
+    if (thread.computer.memberId !== scope.memberId) {
+      throw new HTTPException(403, {
+        message: 'Only the owner of this computer can capture its device simulators',
+      })
+    }
+    const body = await parseBody(c.req.raw, DeviceScreenshotRequest)
+    const hub = hubs.get(thread.workspaceId)
+    if (!(await hub.isOnline(thread.computer.id))) {
+      throw new HTTPException(409, { message: 'The computer is offline' })
+    }
+    const answer = await hub.askRunner(
+      thread.computer.id,
+      {
+        type: 'device.screenshot',
+        requestId: randomUUID(),
+        sessionId: thread.id,
+        ...(body.deviceId ? { deviceId: body.deviceId } : {}),
+      },
+      30_000,
+    )
+    if (!('type' in answer) || answer.type !== 'device.screenshot.result') {
+      throw new HTTPException(503, {
+        message: 'error' in answer ? answer.error : 'The computer did not answer',
+      })
+    }
+    if (!answer.ok || !answer.data) {
+      throw new HTTPException(409, { message: answer.error ?? 'Could not capture screenshot' })
+    }
+    const bytes = Uint8Array.from(Buffer.from(answer.data, 'base64'))
+    return new Response(bytes, {
+      headers: {
+        'content-type': 'image/png',
+        'cache-control': 'no-store',
+      },
+    })
   })
 
   /**

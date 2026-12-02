@@ -155,6 +155,7 @@ export async function historyContext(sessionId: string, firstSeq: number) {
             'image.generated',
             'message.done',
             'preview.changed',
+            'device.changed',
             'repositories.changed',
             'usage.updated',
             'turn.started',
@@ -222,6 +223,7 @@ export async function historyContext(sessionId: string, firstSeq: number) {
       return false
     }),
     last('preview.changed'),
+    last('device.changed'),
     last('usage.updated', (r) => !!(field(r, 'limits') as unknown[] | undefined)?.length),
     // With its end, if it ended: a turn on this page started after it, not with it.
     last('turn.started'),

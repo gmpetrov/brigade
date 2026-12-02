@@ -52,6 +52,9 @@ import {
   WAKEUPS_PER_THREAD,
   type ConnectorGrant,
   type DesignPersonEdit,
+  type DeviceInfo,
+  type DeviceListResponse,
+  type DevicePlatform,
   type ScheduleOperation,
   GoalContractInput,
 } from '@brigade/contracts'
@@ -3695,6 +3698,127 @@ export function previewTools(
         properties: { lines: { type: 'number', description: 'How many lines (default 100)' } },
       }),
       execute: (input) => previews.logs(input.lines ?? 100),
+    }),
+  }
+}
+
+/** Mobile device simulators on the member's computer (see devices/index.ts, docs/devices.md). */
+export type DeviceTools = {
+  list: () => Promise<DeviceListResponse>
+  open: (input: {
+    deviceId?: string
+    platform?: DevicePlatform
+    boot?: boolean
+  }) => Promise<{ device: DeviceInfo; command?: string; quickStart?: string }>
+  screenshot: (input: {
+    deviceId?: string
+  }) => Promise<{ device: DeviceInfo; path: string; width: number; height: number }>
+  close: (input: { deviceId?: string; shutdown?: boolean }) => Promise<void>
+}
+
+/**
+ * Tools for listing, opening, screenshotting and closing iOS Simulators and Android Emulators on
+ * the member's computer (behind the `devices` feature flag). Deferred under the `devices`
+ * namespace on Codex so schemas load on demand.
+ */
+export function deviceTools(
+  devices: DeviceTools,
+  options: { defer?: boolean } = {},
+): Record<string, Tool> {
+  const namespace = {
+    name: 'devices',
+    description: 'Mobile device simulators (iOS Simulator and Android Emulator)',
+  }
+  const schema = <T>(value: JSONSchema7) =>
+    jsonSchema<T>({
+      ...value,
+      ...(options.defer ? { [NAMESPACE]: namespace } : {}),
+    } as JSONSchema7)
+
+  return {
+    device_list: tool({
+      description:
+        'List iOS Simulators and Android Emulators/devices available on this computer, whether each platform is ' +
+        'ready, and which devices are currently open in this thread. On a cloud computer in Phase 1, reports that ' +
+        'no local simulators are available and explains how to use a local Mac thread instead.',
+      inputSchema: schema<Record<string, never>>({ type: 'object', properties: {} }),
+      execute: () => devices.list(),
+    }),
+    device_open: tool({
+      description:
+        'Open (and boot if needed) an iOS Simulator or Android Emulator in this thread so the member can watch ' +
+        'and interact with it live in the Device view, and receive a pre-bound `agent-device` launcher path to ' +
+        'drive apps on it (snapshot, press, fill, install, open). Pass `deviceId` or `platform`, or omit both ' +
+        'when only one platform is available.',
+      inputSchema: schema<{
+        deviceId?: string
+        platform?: DevicePlatform
+        boot?: boolean
+      }>({
+        type: 'object',
+        properties: {
+          deviceId: {
+            type: 'string',
+            description: 'Device UDID (iOS) or AVD/serial id (Android) from device_list',
+          },
+          platform: {
+            type: 'string',
+            enum: ['ios', 'android'],
+            description: 'Platform to pick when deviceId is omitted',
+          },
+          boot: {
+            type: 'boolean',
+            description: 'Boot the simulator/emulator if it is currently shut down (default true)',
+          },
+        },
+      }),
+      execute: (input) => devices.open(input),
+    }),
+    device_screenshot: tool({
+      description:
+        'Capture a PNG screenshot of an open device simulator in this thread. Saves the PNG under your working ' +
+        'directory (images/device-...) and returns its path and dimensions: open the file to inspect the screen.',
+      inputSchema: schema<{ deviceId?: string }>({
+        type: 'object',
+        properties: {
+          deviceId: {
+            type: 'string',
+            description: 'Open device id to capture (default: the most recently opened device)',
+          },
+        },
+      }),
+      execute: async (input) => {
+        const shot = await devices.screenshot(input)
+        return {
+          device: shot.device,
+          path: shot.path,
+          width: shot.width,
+          height: shot.height,
+          next: 'Open the file to look at it.',
+        }
+      },
+    }),
+    device_close: tool({
+      description:
+        'Close an open device in this thread, releasing its `agent-device` launcher and macOS sleep lock. ' +
+        'By default keeps the simulator booted for quick reuse; pass `shutdown: true` to power it off too.',
+      inputSchema: schema<{ deviceId?: string; shutdown?: boolean }>({
+        type: 'object',
+        properties: {
+          deviceId: {
+            type: 'string',
+            description: 'Open device id to close (omit to close all devices open in this thread)',
+          },
+          shutdown: {
+            type: 'boolean',
+            description: 'Also shut down the simulator/emulator process (default false)',
+          },
+        },
+      }),
+      execute: async (input) => {
+        await devices.close(input)
+        return { closed: true, deviceId: input.deviceId ?? null, shutdown: Boolean(input.shutdown) }
+      },
     }),
   }
 }

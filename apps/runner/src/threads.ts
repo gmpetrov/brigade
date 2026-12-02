@@ -60,6 +60,7 @@ import type { Attachments, Folder } from './attachments.js'
 import type { Folders } from './folders.js'
 import type { HandedOver } from './hand-over.js'
 import type { MachineRuns } from './machine-runs.js'
+import type { DeviceManager } from './devices/index.js'
 import type { Previews } from './previews.js'
 import { memoryRun } from './memory.js'
 import { memoryNews, threadMemory } from './memory-layers.js'
@@ -497,9 +498,14 @@ export class Threads {
       /** A teammate's reply mentioned others in the thread: ask the API to have them answer next. */
       handoff: (sessionId: string, fromTeammateId: string, teammateIds: string[]) => void
       /** The library and memory threads reach. */
-      context: Omit<ThreadContext, 'callLibrary' | 'callSchedule' | 'preview' | 'machine'>
+      context: Omit<
+        ThreadContext,
+        'callLibrary' | 'callSchedule' | 'preview' | 'devices' | 'machine'
+      >
       /** Apps teammates run for people to try, one per thread. */
       previews: Previews
+      /** Mobile device simulators on the member's computer (devices/index.ts). */
+      devices?: DeviceManager
       /** Commands teammates run on their thread's machine (machine-runs.ts), on a cloud computer. */
       machineRuns?: MachineRuns
       /** Put an image a reply shows in its thread's bucket folder (reply-images.ts). */
@@ -2504,6 +2510,15 @@ export class Threads {
             workDir: folder.workDir,
             ...(user ? { runAs: user } : {}),
           }),
+          ...(this.options.devices
+            ? {
+                devices: this.options.devices.forSeat({
+                  sessionId: spec.sessionId,
+                  teammateId,
+                  workDir: folder.workDir,
+                }),
+              }
+            : {}),
           ...(this.options.machineRuns
             ? {
                 machine: this.options.machineRuns.forSeat({

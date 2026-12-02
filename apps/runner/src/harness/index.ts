@@ -157,6 +157,7 @@ import {
   CATALOG_TOOL,
   connectorTools,
   credentialTools,
+  deviceTools,
   doneTools,
   goalTools,
   themeTools,
@@ -182,6 +183,7 @@ import {
   startedThreadTools,
   type ComputerUse,
   type ConnectorCaller,
+  type DeviceTools,
   type ImageMaker,
   type LibraryCaller,
   type MachineRunTools,
@@ -194,6 +196,7 @@ import { localDesktopExec, windowsComputer } from './windows-computer.js'
 
 export type {
   ConnectorCaller,
+  DeviceTools,
   LibraryCaller,
   MachineRunTools,
   PreviewTools,
@@ -210,6 +213,8 @@ export type ThreadContext = {
   callSchedule: ScheduleCaller
   /** The thread's live preview: an app the teammate runs for people to try. */
   preview: PreviewTools
+  /** Mobile device simulators on the member's computer (devices feature, docs/devices.md). */
+  devices?: DeviceTools
   /**
    * Commands the teammate runs on the thread's machine of its own (machine-runs.ts): on a cloud
    * computer; offered only in a thread that has one (spec.machine).
@@ -434,6 +439,7 @@ function createAgent(
   checkoutRepo: (input: CheckoutInput) => Promise<unknown>,
   callSchedule: ScheduleCaller,
   preview: PreviewTools,
+  devices: DeviceTools | undefined,
   makeImage: ImageMaker | undefined,
   computer: ComputerUse | undefined,
   desktop: Desktop | undefined,
@@ -571,6 +577,7 @@ function createAgent(
           scheduled: spec.origin === 'schedule',
         }),
         ...previewTools(preview, credentials),
+        ...(spec.devices && devices ? deviceTools(devices, { defer: codex }) : {}),
         // Heavy commands on the thread's machine of its own, where its starter chose one.
         // A message or an update ends their waits; the command goes on there (arrivals.ts).
         ...(spec.machine && machine
@@ -721,6 +728,8 @@ export const agentKey = (spec: ThreadSpec) =>
     spec.suggestions,
     // The machine's tools come and go with the starter's choice; left out when off, as before it.
     ...(spec.machine ? ['machine'] : []),
+    // Device simulator tools come and go with the devices feature flag; left out when off.
+    ...(spec.devices ? ['devices'] : []),
     // Its harness: a teammate moved to another one gets a new agent. Left out for Claude Code.
     ...harnessKey(spec),
   ])
@@ -2794,6 +2803,7 @@ export class HarnessThread {
           },
         ),
       this.context.preview,
+      this.context.devices,
       this.spec.imageAccount ? (input, signal) => this.makeImage(input, signal) : undefined,
       computer,
       computer

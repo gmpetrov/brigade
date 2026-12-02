@@ -98,6 +98,13 @@ export const FEATURES = {
       'fonts, a stylesheet, images), which applies live in their windows only. Tried by the team first.',
     default: false,
   },
+  devices: {
+    description:
+      'Device simulators (docs/devices.md): stream and interact with live iOS Simulators and ' +
+      'Android Emulators on a member’s computer over WebRTC, and let teammates drive them with ' +
+      'device_* tools and agent-device. Tried by the team first.',
+    default: false,
+  },
 } as const satisfies Record<string, { description: string; default: boolean }>
 
 export type Feature = keyof typeof FEATURES

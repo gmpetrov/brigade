@@ -266,6 +266,7 @@ export class WorkspaceHubObject extends DurableObject<Env> {
     } else {
       const browser: BrowserConn = {
         ...state,
+        deviceStreams: state.deviceStreams ?? [],
         socket: socketOf(ws),
         sessions: new Set(state.sessions),
       }
@@ -369,6 +370,7 @@ export class WorkspaceHubObject extends DurableObject<Env> {
         sessions: new Set(),
         visibleUntil: 0,
         terminals: [],
+        deviceStreams: [],
       }
       server.serializeAttachment(stateOf(conn))
       this.conns.set(conn.id, conn)

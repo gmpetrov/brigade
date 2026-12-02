@@ -87,6 +87,8 @@ export type BrowserState = {
   visibleUntil: number
   /** Takeover terminals relayed to it, by id. */
   terminals: { terminalId: string; computerId: string; sessionId: string }[]
+  /** Device simulator input streams relayed to it, by id (docs/devices.md). */
+  deviceStreams?: { streamId: string; computerId: string; sessionId: string }[]
 }
 
 export type BrowserConn = Omit<BrowserState, 'sessions'> & {

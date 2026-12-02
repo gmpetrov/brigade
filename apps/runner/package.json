@@ -42,6 +42,7 @@
   },
   "files": [
     "dist",
-    "pi"
+    "pi",
+    "devices"
   ]
 }

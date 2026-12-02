@@ -74,6 +74,11 @@ const ANSWERS = new Set<RunnerToApi['type']>([
   'preview.start.result',
   'project.describe.result',
   'computer.backup.result',
+  'device.list.result',
+  'device.open.result',
+  'device.close.result',
+  'device.screenshot.result',
+  'device.webrtc.answer',
 ])
 
 export type RunnerAnswer = Extract<RunnerToApi, { requestId: string }>
@@ -862,6 +867,35 @@ export class WorkspaceHub {
   }
 
   // -------------------------------------------------------------------------
+  // Device input streams (docs/devices.md)
+  // -------------------------------------------------------------------------
+
+  /** The dashboard a device simulator input stream is relayed to. */
+  deviceStreamOf(streamId: string) {
+    for (const b of this.browsers) {
+      const stream = (b.deviceStreams ?? []).find((s) => s.streamId === streamId)
+      if (stream) return { conn: b, stream }
+    }
+    return undefined
+  }
+
+  addDeviceStream(
+    conn: BrowserConn,
+    stream: { streamId: string; computerId: string; sessionId: string },
+  ) {
+    conn.deviceStreams = [
+      ...(conn.deviceStreams ?? []).filter((s) => s.streamId !== stream.streamId),
+      stream,
+    ]
+    this.host.persist(conn)
+  }
+
+  removeDeviceStream(conn: BrowserConn, streamId: string) {
+    conn.deviceStreams = (conn.deviceStreams ?? []).filter((s) => s.streamId !== streamId)
+    this.host.persist(conn)
+  }
+
+  // -------------------------------------------------------------------------
   // Connections opening and closing
   // -------------------------------------------------------------------------
 
@@ -890,6 +924,18 @@ export class WorkspaceHub {
     // Restarting into an update: the next runner takes over in a moment (restarting).
     if (this.isRestarting(conn.computerId)) return false
     this.failAsking(conn.computerId, 'The computer went offline')
+    for (const b of this.browsers) {
+      const affected = (b.deviceStreams ?? []).filter((s) => s.computerId === conn.computerId)
+      if (affected.length === 0) continue
+      b.deviceStreams = (b.deviceStreams ?? []).filter((s) => s.computerId !== conn.computerId)
+      this.host.persist(b)
+      for (const s of affected)
+        this.send(b, {
+          type: 'device.input.closed',
+          streamId: s.streamId,
+          reason: 'The computer went offline',
+        })
+    }
     return true
   }
 
@@ -928,6 +974,9 @@ export class WorkspaceHub {
     for (const t of conn.terminals)
       this.sendToRunner(t.computerId, { type: 'terminal.close', terminalId: t.terminalId })
     conn.terminals = []
+    for (const s of conn.deviceStreams ?? [])
+      this.sendToRunner(s.computerId, { type: 'device.input.close', streamId: s.streamId })
+    conn.deviceStreams = []
   }
 
   // -------------------------------------------------------------------------

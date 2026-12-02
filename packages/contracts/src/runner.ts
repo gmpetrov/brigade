@@ -3,6 +3,15 @@ import { z } from 'zod'
 import { ThreadAttachmentRef } from './attachments.js'
 import { CredentialUse, TeammateCredentialSave } from './credentials.js'
 import { TeammateDesignSystem, ThreadDesignSystem } from './design.js'
+import {
+  DeviceInfo,
+  DeviceInputEvent,
+  DevicePlatform,
+  DevicePlatformAvailability,
+  DeviceScreenState,
+  DeviceSummary,
+  DeviceTurnConfig,
+} from './devices.js'
 import { QuestionAnswer, ReplyTo, SequencedEvent, TicketAnswer, TokenCounts } from './events.js'
 import {
   FILE_VIEW_MAX,
@@ -297,6 +306,11 @@ export const ThreadSpec = z.object({
    * teammates may restyle the starter's dashboard (theme_read, theme_set…). Older APIs leave it out.
    */
   themes: z.boolean().default(false),
+  /**
+   * Its starter has Device simulators (the devices feature, docs/devices.md): teammates get
+   * device_list, device_open, device_screenshot and device_close. Older APIs leave it out.
+   */
+  devices: z.boolean().default(false),
   /**
    * The App kinds closed to its starter (a feature they lack, src/features.ts in the API): list_apps
    * leaves them out, and the runner refuses an access ticket that asks for one, which nobody could
@@ -950,6 +964,64 @@ export const RunnerToApi = z.discriminatedUnion('type', [
     callId: z.string(),
     responses: z.array(LoggedResponse).max(LOGGED_RESPONSES_MAX),
   }),
+  /** Answers device.list on a member's computer (docs/devices.md). */
+  z.object({
+    type: z.literal('device.list.result'),
+    requestId: z.string(),
+    ok: z.boolean(),
+    platforms: z.array(DevicePlatformAvailability).optional(),
+    devices: z.array(DeviceSummary).optional(),
+    open: z.array(DeviceInfo).optional(),
+    detail: z.string().optional(),
+    error: z.string().optional(),
+  }),
+  /** Answers device.open on a member's computer. */
+  z.object({
+    type: z.literal('device.open.result'),
+    requestId: z.string(),
+    ok: z.boolean(),
+    device: DeviceInfo.optional(),
+    error: z.string().optional(),
+  }),
+  /** Answers device.close on a member's computer. */
+  z.object({
+    type: z.literal('device.close.result'),
+    requestId: z.string(),
+    ok: z.boolean(),
+    error: z.string().optional(),
+  }),
+  /** Answers device.webrtc.offer with the simulator's SDP answer. */
+  z.object({
+    type: z.literal('device.webrtc.answer'),
+    requestId: z.string(),
+    ok: z.boolean(),
+    sdp: z.string().optional(),
+    error: z.string().optional(),
+  }),
+  /** Answers device.screenshot with base64 PNG (capped well below Cloudflare's WS limit). */
+  z.object({
+    type: z.literal('device.screenshot.result'),
+    requestId: z.string(),
+    ok: z.boolean(),
+    data: z
+      .string()
+      .max(8 * 1024 * 1024)
+      .optional(),
+    width: z.number().int().nonnegative().optional(),
+    height: z.number().int().nonnegative().optional(),
+    error: z.string().optional(),
+  }),
+  /** Screen state and input readiness from a thread's device simulator input bridge. */
+  z.object({
+    type: z.literal('device.screen'),
+    streamId: z.string(),
+    screen: DeviceScreenState,
+  }),
+  z.object({
+    type: z.literal('device.input.closed'),
+    streamId: z.string(),
+    reason: z.string().optional(),
+  }),
 ])
 export type RunnerToApi = z.infer<typeof RunnerToApi>
 
@@ -1374,6 +1446,64 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     data: z.string().max(65_536),
   }),
   z.object({ type: z.literal('terminal.close'), terminalId: z.string() }),
+  /** Device simulator requests from the dashboard on a member's computer (docs/devices.md). */
+  z.object({
+    type: z.literal('device.list'),
+    requestId: z.string(),
+    sessionId: z.string(),
+  }),
+  z.object({
+    type: z.literal('device.open'),
+    requestId: z.string(),
+    sessionId: z.string(),
+    deviceId: z.string().min(1).max(256),
+    platform: DevicePlatform,
+    boot: z.boolean().optional(),
+    turn: DeviceTurnConfig.optional(),
+  }),
+  z.object({
+    type: z.literal('device.close'),
+    requestId: z.string(),
+    sessionId: z.string(),
+    deviceId: z.string().min(1).max(256).optional(),
+    shutdown: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal('device.screenshot'),
+    requestId: z.string(),
+    sessionId: z.string(),
+    deviceId: z.string().min(1).max(256).optional(),
+  }),
+  z.object({
+    type: z.literal('device.webrtc.offer'),
+    requestId: z.string(),
+    sessionId: z.string(),
+    deviceId: z.string().min(1).max(256),
+    platform: DevicePlatform,
+    peerSessionId: z.string().min(1).max(128),
+    sdp: z.string().min(1).max(256_000),
+    turn: DeviceTurnConfig.optional(),
+  }),
+  z.object({
+    type: z.literal('device.webrtc.close'),
+    sessionId: z.string(),
+    deviceId: z.string().min(1).max(256),
+    platform: DevicePlatform,
+    peerSessionId: z.string().min(1).max(128),
+  }),
+  z.object({
+    type: z.literal('device.input.open'),
+    streamId: z.string(),
+    sessionId: z.string(),
+    deviceId: z.string().min(1).max(256),
+    platform: DevicePlatform,
+  }),
+  z.object({
+    type: z.literal('device.input.send'),
+    streamId: z.string(),
+    event: DeviceInputEvent,
+  }),
+  z.object({ type: z.literal('device.input.close'), streamId: z.string() }),
   /** The connector call (or credential request) waits for a person's approval (ticket). */
   z.object({
     type: z.literal('connector.pending'),

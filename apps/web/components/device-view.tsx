@@ -1,0 +1,790 @@
+'use client'
+// 2D mobile device simulator view inside the thread's Preview side panel (docs/devices.md).
+// Streams video over WebRTC directly from the member's local computer (or via Cloudflare TURN)
+// and forwards normalized touch, keyboard and hardware-button input over WorkspaceHub.
+import type {
+  DeviceIceServer,
+  DeviceInfo,
+  DeviceListResponse,
+  DevicePlatform,
+  DeviceScreenState,
+  DeviceSummary,
+  SequencedEvent,
+} from '@brigade/contracts'
+import {
+  ArrowLeft,
+  Camera,
+  CircleAlert,
+  Home,
+  Keyboard,
+  LoaderCircle,
+  Power,
+  RefreshCw,
+  RotateCw,
+  Smartphone,
+  X,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTouchScreen } from '@/components/desktop-touch'
+import { Button } from '@/components/ui/button'
+import { Hint } from '@/components/ui/tooltip'
+import { api } from '@/lib/api'
+import {
+  createDeviceInputChannel,
+  createDeviceWebRtcClient,
+  downloadDeviceScreenshot,
+  normalizeTouchPoint,
+  type DeviceInputChannel,
+  type DeviceStreamStatus,
+} from '@/lib/device-stream'
+import { cn } from '@/lib/utils'
+
+export type ThreadDevice = DeviceInfo & { teammateId?: string }
+
+/** Latest device state reported by the thread's `device.changed` events. */
+export function useThreadDevice(events: SequencedEvent[]): ThreadDevice | undefined {
+  return useMemo(() => {
+    const event = events.findLast((e) => e.event.type === 'device.changed')?.event
+    if (event?.type !== 'device.changed') return undefined
+    const { at: _at, type: _type, ...device } = event
+    return device
+  }, [events])
+}
+
+export const deviceLive = (device: ThreadDevice | undefined) =>
+  device?.status === 'starting' || device?.status === 'running'
+
+const SPECIAL_KEYS = new Set([
+  'Backspace',
+  'Enter',
+  'Escape',
+  'Tab',
+  'Delete',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+])
+
+const TOUCH_FILLER = '_'.repeat(64)
+
+export function DeviceView({
+  threadId,
+  device,
+  computerName,
+  computerCloud,
+  computerOnline = true,
+  mayControl,
+  hidden = false,
+}: {
+  threadId: string
+  device?: ThreadDevice
+  computerName: string
+  computerCloud: boolean
+  computerOnline?: boolean
+  mayControl: boolean
+  hidden?: boolean
+}) {
+  const [catalog, setCatalog] = useState<DeviceListResponse>()
+  const [loadingList, setLoadingList] = useState(false)
+  const [listError, setListError] = useState<string>()
+  const [openingId, setOpeningId] = useState<string>()
+  const [closing, setClosing] = useState(false)
+  const [takingShot, setTakingShot] = useState(false)
+  const [actionError, setActionError] = useState<string>()
+  const [localDevice, setLocalDevice] = useState<DeviceInfo>()
+  const [iceServers, setIceServers] = useState<DeviceIceServer[]>()
+  const [streamStatus, setStreamStatus] = useState<DeviceStreamStatus>('connecting')
+  const [streamDetail, setStreamDetail] = useState<string>()
+  const [screen, setScreen] = useState<DeviceScreenState>()
+  const [videoSize, setVideoSize] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  })
+  const [keyboardOpen, setKeyboardOpen] = useState(false)
+
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const keyboardRef = useRef<HTMLTextAreaElement>(null)
+  const keyboardHeldRef = useRef(TOUCH_FILLER)
+  const composingRef = useRef(false)
+  const inputRef = useRef<DeviceInputChannel | undefined>(undefined)
+  const rtcRef = useRef<ReturnType<typeof createDeviceWebRtcClient> | undefined>(undefined)
+  const activePointerRef = useRef<number | null>(null)
+  const isTouchScreen = useTouchScreen()
+
+  // Prefer live event state; fall back to local open result until the event arrives.
+  const activeDevice: DeviceInfo | undefined = useMemo(() => {
+    if (device && (device.status === 'starting' || device.status === 'running')) return device
+    if (device && (device.status === 'stopped' || device.status === 'failed')) {
+      if (localDevice && localDevice.deviceId === device.deviceId) return undefined
+    }
+    return localDevice
+  }, [device, localDevice])
+
+  // Clear local optimistic device when thread event reports it stopped or failed.
+  useEffect(() => {
+    if (
+      device &&
+      (device.status === 'stopped' || device.status === 'failed') &&
+      localDevice &&
+      localDevice.deviceId === device.deviceId
+    ) {
+      setLocalDevice(undefined)
+    }
+  }, [device, localDevice])
+
+  const loadList = useCallback(async () => {
+    if (computerCloud || !computerOnline) return
+    setLoadingList(true)
+    setListError(undefined)
+    try {
+      const res = await api<DeviceListResponse>(`/threads/${threadId}/device/list`)
+      setCatalog(res)
+      if (!activeDevice && res.open.length > 0) {
+        setLocalDevice(res.open.at(-1))
+      }
+    } catch (error) {
+      setListError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setLoadingList(false)
+    }
+  }, [threadId, computerCloud, computerOnline, activeDevice])
+
+  useEffect(() => {
+    if (!hidden && !activeDevice) {
+      void loadList()
+    }
+  }, [hidden, activeDevice, loadList])
+
+  const openDevice = async (item: DeviceSummary) => {
+    setOpeningId(item.id)
+    setActionError(undefined)
+    try {
+      const res = await api<{ device: DeviceInfo; iceServers: DeviceIceServer[] }>(
+        `/threads/${threadId}/device/open`,
+        {
+          method: 'POST',
+          body: { deviceId: item.id, platform: item.platform, boot: !item.booted },
+        },
+      )
+      setIceServers(res.iceServers)
+      setLocalDevice(res.device)
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setOpeningId(undefined)
+    }
+  }
+
+  const closeDevice = async (shutdown: boolean) => {
+    if (!activeDevice) return
+    setClosing(true)
+    setActionError(undefined)
+    try {
+      await api(`/threads/${threadId}/device/close`, {
+        method: 'POST',
+        body: { deviceId: activeDevice.deviceId, shutdown },
+      })
+      setLocalDevice(undefined)
+      setScreen(undefined)
+      void loadList()
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setClosing(false)
+    }
+  }
+
+  const takeScreenshot = async () => {
+    if (!activeDevice) return
+    setTakingShot(true)
+    setActionError(undefined)
+    try {
+      await downloadDeviceScreenshot(threadId, activeDevice.deviceId, activeDevice.name)
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setTakingShot(false)
+    }
+  }
+
+  // Establish WebRTC video + WorkspaceHub input channel whenever a device is running and visible.
+  const activeId = activeDevice?.status === 'running' ? activeDevice.deviceId : undefined
+  const activePlatform: DevicePlatform | undefined =
+    activeDevice?.status === 'running' ? activeDevice.platform : undefined
+
+  useEffect(() => {
+    if (hidden || !activeId || !activePlatform || !videoRef.current) return
+    setStreamStatus('connecting')
+    setStreamDetail(undefined)
+    const rtc = createDeviceWebRtcClient({
+      threadId,
+      deviceId: activeId,
+      platform: activePlatform,
+      video: videoRef.current,
+      ...(iceServers ? { initialIceServers: iceServers } : {}),
+      onStatus: (status, detail) => {
+        setStreamStatus(status)
+        setStreamDetail(detail)
+      },
+      onVideoSize: (width, height) => setVideoSize({ width, height }),
+    })
+    rtcRef.current = rtc
+
+    const input = createDeviceInputChannel({
+      threadId,
+      deviceId: activeId,
+      platform: activePlatform,
+      onScreen: (next) => setScreen(next),
+      onClosed: (reason) => {
+        if (reason) setActionError(reason)
+      },
+    })
+    inputRef.current = input
+
+    return () => {
+      rtc.close()
+      rtcRef.current = undefined
+      input.close()
+      inputRef.current = undefined
+    }
+    // iceServers is intentionally read when connection starts, not used to tear down an active stream.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threadId, activeId, activePlatform, hidden])
+
+  const sendPointer = (phase: 'begin' | 'move' | 'end', clientX: number, clientY: number) => {
+    const video = videoRef.current
+    if (!video || !inputRef.current || !mayControl) return
+    const rect = video.getBoundingClientRect()
+    const { x, y } = normalizeTouchPoint(
+      clientX,
+      clientY,
+      rect,
+      video.videoWidth || videoSize.width,
+      video.videoHeight || videoSize.height,
+    )
+    inputRef.current.send({ type: 'touch', phase, x, y })
+  }
+
+  const handleRotate = () => {
+    if (!inputRef.current || !mayControl) return
+    inputRef.current.send({ type: 'rotate' })
+  }
+
+  const resetTouchField = (field: HTMLTextAreaElement) => {
+    field.value = TOUCH_FILLER
+    keyboardHeldRef.current = TOUCH_FILLER
+    field.setSelectionRange(TOUCH_FILLER.length, TOUCH_FILLER.length)
+  }
+
+  const flushTouchField = (field: HTMLTextAreaElement) => {
+    if (!inputRef.current || !mayControl) return
+    const before = [...keyboardHeldRef.current]
+    const now = [...field.value]
+    let same = 0
+    while (same < before.length && same < now.length && before[same] === now[same]) same++
+    for (let i = same; i < before.length; i++) {
+      inputRef.current.send({ type: 'key', phase: 'down', code: 'Backspace', key: 'Backspace' })
+      inputRef.current.send({ type: 'key', phase: 'up', code: 'Backspace', key: 'Backspace' })
+    }
+    const added = now.slice(same).join('')
+    if (added) {
+      inputRef.current.send({ type: 'text', text: added })
+    }
+    keyboardHeldRef.current = field.value
+    if (now.length < 16 || now.length > 512) resetTouchField(field)
+  }
+
+  const toggleTouchKeyboard = () => {
+    const field = keyboardRef.current
+    if (!field) return
+    if (keyboardOpen) {
+      field.blur()
+      setKeyboardOpen(false)
+    } else {
+      resetTouchField(field)
+      field.focus()
+      setKeyboardOpen(true)
+    }
+  }
+
+  // Cloud computer in Phase 1.
+  if (computerCloud) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+        <Smartphone aria-hidden className="size-8 text-muted-foreground" />
+        <div className="max-w-sm space-y-1.5">
+          <p className="text-sm font-medium text-foreground">
+            Simulators run on your local computer
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            In Phase 1, iOS Simulators and Android Emulators run on your own Mac or PC and stream
+            live to any browser over WebRTC. Cloud simulators arrive in Phase 2. Start a thread on
+            your Mac to open its iOS Simulator.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // Offline local computer.
+  if (!computerOnline && !activeDevice) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+        <Smartphone aria-hidden className="size-8 text-muted-foreground" />
+        <div className="max-w-sm space-y-1.5">
+          <p className="text-sm font-medium text-foreground">{computerName} is offline</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Start Brigade on {computerName} to list and stream its simulators.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // Active device view (starting or running).
+  if (activeDevice) {
+    const isRunning = activeDevice.status === 'running'
+    const isAndroid = activeDevice.platform === 'android'
+    const statusDot =
+      !isRunning || streamStatus === 'connecting' || streamStatus === 'reconnecting'
+        ? 'bg-warning animate-pulse'
+        : streamStatus === 'live'
+          ? 'bg-success'
+          : 'bg-destructive'
+    const statusText = !isRunning
+      ? 'Starting…'
+      : streamStatus === 'live'
+        ? 'Live'
+        : streamStatus === 'reconnecting'
+          ? 'Reconnecting…'
+          : streamStatus === 'error'
+            ? 'Disconnected'
+            : 'Connecting…'
+
+    return (
+      <div className="flex min-h-0 flex-1 flex-col bg-muted/20">
+        {/* Compact device toolbar */}
+        <div className="flex flex-wrap items-center gap-1 border-b bg-background px-3 py-1.5">
+          <Hint
+            label={
+              screen?.width && screen?.height
+                ? `${statusText} · ${screen.width}×${screen.height}`
+                : statusText
+            }
+          >
+            <span
+              role="img"
+              aria-label={`Device: ${statusText}`}
+              className={cn('size-2 shrink-0 rounded-full', statusDot)}
+            />
+          </Hint>
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+            {activeDevice.name}
+          </span>
+          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
+            {activeDevice.platform === 'ios' ? 'iOS' : 'Android'}
+            {activeDevice.version ? ` ${activeDevice.version}` : ''}
+          </span>
+          <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            disabled={!isRunning || !mayControl}
+            aria-label="Home button"
+            tooltip="Home"
+            onClick={() => inputRef.current?.send({ type: 'button', button: 'home' })}
+          >
+            <Home aria-hidden className="size-3.5" />
+          </Button>
+          {isAndroid && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!isRunning || !mayControl}
+              aria-label="Back button"
+              tooltip="Back"
+              onClick={() => inputRef.current?.send({ type: 'button', button: 'back' })}
+            >
+              <ArrowLeft aria-hidden className="size-3.5" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            disabled={!isRunning || !mayControl}
+            aria-label="Rotate device"
+            tooltip="Rotate"
+            onClick={handleRotate}
+          >
+            <RotateCw aria-hidden className="size-3.5" />
+          </Button>
+          {isTouchScreen && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!isRunning || !mayControl}
+              aria-pressed={keyboardOpen}
+              className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={toggleTouchKeyboard}
+              aria-label={keyboardOpen ? 'Hide keyboard' : 'Keyboard'}
+              tooltip={keyboardOpen ? 'Hide keyboard' : 'Keyboard'}
+            >
+              <Keyboard aria-hidden className="size-3.5" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            disabled={!isRunning || takingShot}
+            aria-label="Download screenshot"
+            tooltip="Download screenshot"
+            onClick={() => void takeScreenshot()}
+          >
+            {takingShot ? (
+              <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+            ) : (
+              <Camera aria-hidden className="size-3.5" />
+            )}
+          </Button>
+          {mayControl && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={closing}
+                aria-label="Close device view"
+                tooltip="Close view (keep simulator running)"
+                onClick={() => void closeDevice(false)}
+              >
+                <X aria-hidden className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={closing}
+                aria-label="Shut down simulator"
+                tooltip="Shut down simulator"
+                onClick={() => void closeDevice(true)}
+              >
+                <Power aria-hidden className="size-3.5" />
+              </Button>
+            </>
+          )}
+        </div>
+
+        {actionError && (
+          <div className="flex items-center gap-2 border-b bg-destructive/10 px-3 py-1.5 text-xs text-destructive-text">
+            <CircleAlert aria-hidden className="size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{actionError}</span>
+            <button
+              type="button"
+              className="shrink-0 underline"
+              onClick={() => setActionError(undefined)}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* 2D device viewport */}
+        <div
+          ref={stageRef}
+          className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3"
+        >
+          {/* Off-screen input for mobile/tablet touch keyboards */}
+          <textarea
+            ref={keyboardRef}
+            aria-label="Type on the device"
+            defaultValue={TOUCH_FILLER}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            data-keyboard
+            className="pointer-events-none absolute top-0 left-0 size-px resize-none overflow-hidden border-0 p-0 text-base opacity-0"
+            onBlur={() => setKeyboardOpen(false)}
+            onCompositionStart={() => (composingRef.current = true)}
+            onCompositionEnd={(e) => {
+              composingRef.current = false
+              flushTouchField(e.currentTarget)
+            }}
+            onInput={(e) => {
+              if (!composingRef.current) flushTouchField(e.currentTarget)
+            }}
+          />
+
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            tabIndex={0}
+            data-keyboard
+            aria-label={`${activeDevice.name} live screen`}
+            className={cn(
+              'max-h-full max-w-full touch-none select-none rounded-xl border bg-black object-contain shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              streamStatus !== 'live' && 'opacity-40',
+            )}
+            onPointerDown={(e) => {
+              if (!isRunning || !mayControl) return
+              e.preventDefault()
+              e.currentTarget.focus({ preventScroll: true })
+              e.currentTarget.setPointerCapture(e.pointerId)
+              activePointerRef.current = e.pointerId
+              sendPointer('begin', e.clientX, e.clientY)
+            }}
+            onPointerMove={(e) => {
+              if (activePointerRef.current !== e.pointerId) return
+              e.preventDefault()
+              sendPointer('move', e.clientX, e.clientY)
+            }}
+            onPointerUp={(e) => {
+              if (activePointerRef.current !== e.pointerId) return
+              e.preventDefault()
+              activePointerRef.current = null
+              try {
+                e.currentTarget.releasePointerCapture(e.pointerId)
+              } catch {
+                // Pointer already released.
+              }
+              sendPointer('end', e.clientX, e.clientY)
+            }}
+            onPointerCancel={(e) => {
+              if (activePointerRef.current !== e.pointerId) return
+              activePointerRef.current = null
+              sendPointer('end', e.clientX, e.clientY)
+            }}
+            onKeyDown={(e) => {
+              if (!isRunning || !mayControl || !inputRef.current) return
+              if (e.metaKey || e.ctrlKey || e.altKey) return
+              if (SPECIAL_KEYS.has(e.key)) {
+                e.preventDefault()
+                inputRef.current.send({
+                  type: 'key',
+                  phase: 'down',
+                  code: e.code || e.key,
+                  key: e.key,
+                })
+              } else if (e.key.length === 1) {
+                e.preventDefault()
+                inputRef.current.send({ type: 'text', text: e.key })
+              }
+            }}
+            onKeyUp={(e) => {
+              if (!isRunning || !mayControl || !inputRef.current) return
+              if (SPECIAL_KEYS.has(e.key)) {
+                e.preventDefault()
+                inputRef.current.send({
+                  type: 'key',
+                  phase: 'up',
+                  code: e.code || e.key,
+                  key: e.key,
+                })
+              }
+            }}
+            onPaste={(e) => {
+              if (!isRunning || !mayControl || !inputRef.current) return
+              const pasted = e.clipboardData.getData('text')
+              if (!pasted) return
+              e.preventDefault()
+              inputRef.current.send({ type: 'text', text: pasted })
+            }}
+          />
+
+          {(!isRunning || streamStatus !== 'live') && (
+            <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-background/60 p-4 text-center backdrop-blur-[2px]">
+              {streamStatus === 'error' ? (
+                <>
+                  <CircleAlert aria-hidden className="size-6 text-destructive-text" />
+                  <p className="max-w-xs text-xs text-foreground">
+                    {streamDetail ?? 'Could not connect to the simulator video stream.'}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => rtcRef.current?.reconnect()}
+                  >
+                    <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
+                    Reconnect
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <LoaderCircle aria-hidden className="size-6 animate-spin text-muted-foreground" />
+                  <p className="max-w-xs text-xs text-muted-foreground">
+                    {!isRunning
+                      ? `Starting ${activeDevice.name}…`
+                      : (streamDetail ?? `Connecting to ${activeDevice.name}…`)}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // Device picker view.
+  const iosDevices = (catalog?.devices ?? []).filter((d) => d.platform === 'ios')
+  const androidDevices = (catalog?.devices ?? []).filter((d) => d.platform === 'android')
+  const iosAvailability = catalog?.platforms.find((p) => p.platform === 'ios')
+  const androidAvailability = catalog?.platforms.find((p) => p.platform === 'android')
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-medium text-foreground">
+            Devices on {computerName}
+          </h3>
+          <p className="truncate text-xs text-muted-foreground">
+            Stream an iOS Simulator or Android Emulator live over WebRTC
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          disabled={loadingList}
+          aria-label="Refresh devices"
+          tooltip="Refresh devices"
+          onClick={() => void loadList()}
+        >
+          <RefreshCw aria-hidden className={cn('size-4', loadingList && 'animate-spin')} />
+        </Button>
+      </div>
+
+      {device?.status === 'failed' && device.reason && (
+        <div className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive-text">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span>{device.reason}</span>
+        </div>
+      )}
+
+      {(listError || actionError) && (
+        <div className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive-text">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span>{listError ?? actionError}</span>
+        </div>
+      )}
+
+      {loadingList && !catalog ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
+          <LoaderCircle aria-hidden className="size-5 animate-spin" />
+          <span>Checking simulators on {computerName}…</span>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <DeviceSection
+            title="iOS Simulators"
+            devices={iosDevices}
+            availability={iosAvailability}
+            openingId={openingId}
+            mayControl={mayControl}
+            onOpen={openDevice}
+          />
+          <DeviceSection
+            title="Android Emulators"
+            devices={androidDevices}
+            availability={androidAvailability}
+            openingId={openingId}
+            mayControl={mayControl}
+            onOpen={openDevice}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DeviceSection({
+  title,
+  devices,
+  availability,
+  openingId,
+  mayControl,
+  onOpen,
+}: {
+  title: string
+  devices: DeviceSummary[]
+  availability?: { available: boolean; reason?: string }
+  openingId?: string
+  mayControl: boolean
+  onOpen: (device: DeviceSummary) => void
+}) {
+  return (
+    <section className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <h4 className="text-xs font-medium text-muted-foreground">{title}</h4>
+        {devices.length > 0 && (
+          <span className="text-[0.6875rem] text-muted-foreground">{devices.length}</span>
+        )}
+      </div>
+      {devices.length === 0 ? (
+        <p className="rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+          {availability?.reason ?? `No ${title.toLowerCase()} found on this computer.`}
+        </p>
+      ) : (
+        <div className="space-y-1">
+          {devices.map((item) => {
+            const busy = openingId === item.id
+            return (
+              <div
+                key={item.id}
+                className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'size-2 shrink-0 rounded-full',
+                    item.booted ? 'bg-success' : 'bg-muted-foreground/40',
+                  )}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium text-foreground">{item.name}</p>
+                  <p className="truncate text-[0.6875rem] text-muted-foreground">
+                    {item.version}
+                    {item.booted ? ' · Booted' : ' · Shut down'}
+                    {item.physical ? ' · USB' : ''}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={item.booted ? 'default' : 'outline'}
+                  disabled={!mayControl || openingId !== undefined}
+                  onClick={() => onOpen(item)}
+                >
+                  {busy ? (
+                    <>
+                      <LoaderCircle aria-hidden className="mr-1.5 size-3.5 animate-spin" />
+                      Opening…
+                    </>
+                  ) : item.booted ? (
+                    'Open'
+                  ) : (
+                    'Boot & open'
+                  )}
+                </Button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}

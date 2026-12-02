@@ -290,6 +290,14 @@ async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
     return
   }
 
+  if (message.type === 'device.screen' || message.type === 'device.input.closed') {
+    const relay = hub.deviceStreamOf(message.streamId)
+    if (!relay || relay.stream.computerId !== runner.computerId) return
+    if (message.type === 'device.input.closed') hub.removeDeviceStream(relay.conn, message.streamId)
+    hub.send(relay.conn, message)
+    return
+  }
+
   if (message.type === 'command.failed')
     console.warn(`runner ${runner.id}: command ${message.commandId} failed: ${message.error}`)
 }

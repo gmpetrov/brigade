@@ -338,6 +338,8 @@ export async function specFor(
   const features = await featuresOfMember(thread.startedByMemberId, thread.workspaceId)
   // Apps (docs/apps.md; `tools` on the wire): for teammates of a thread whose starter has the feature.
   const tools = !passing && features.has('apps')
+  // Mobile device simulators (docs/devices.md): behind the `devices` feature flag.
+  const devices = !passing && features.has('devices')
   const closedApps = await closedAppKinds(db, thread, features)
   // The harnesses its teammates may run on, named in the instructions (Questions about Brigade).
   const harnesses: TeammateHarness[] = [
@@ -447,6 +449,7 @@ export async function specFor(
     // Older runners ignore it, and offer no command on the machine.
     machine,
     tools,
+    devices,
     // Older runners ignore them, and offer no mission tools.
     missions,
     themes,
