@@ -256,12 +256,7 @@ export class WorkspaceHubObject extends DurableObject<Env> {
     let conn: RunnerConn | BrowserConn
     if (state.kind === 'runner') {
       const runner = wokenRunner(state, socketOf(ws))
-      if (runner.protocolVersion === undefined) hub.arriving.add(runner)
-      else {
-        const other = hub.runners.get(runner.computerId)
-        if (!other || other.connectedAt < runner.connectedAt)
-          hub.runners.set(runner.computerId, runner)
-      }
+      hub.adoptRunner(runner)
       conn = runner
     } else {
       const browser: BrowserConn = {

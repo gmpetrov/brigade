@@ -78,6 +78,12 @@ const RESEND_MS = 30_000
 const RESEND_FOR_MS = 24 * 60 * 60_000
 /** Events unacknowledged this long make their thread's page say so (events.waiting). */
 const WAITING_MS = 3 * 60_000
+/**
+ * The API forgets a runner it has not heard from in this long (the hub's SILENT_MS) and closes
+ * its socket. A computer that slept that long (a Mac's lid closed) wakes on a connection the
+ * API no longer answers on: it connects again rather than send anything there.
+ */
+const API_FORGETS_MS = 90_000
 /** Longest the API takes to keep a usage.responses before it is sent again later. */
 const USAGE_CALL_MS = 60_000
 /**
@@ -138,6 +144,8 @@ export class Connection {
   private sentAt = new Map<string, number>()
   /** The threads this connection last told the API wait, with since when (events.waiting). */
   private reported = new Map<string, string>()
+  /** When the heartbeat last ran (Date.now()): one much later means the computer slept. */
+  private lastBeat: number | undefined
 
   constructor(
     private readonly config: RunnerConfig,
@@ -178,7 +186,9 @@ export class Connection {
     ws.on('pong', () => (answered = true))
     ws.on('open', async () => {
       this.backoff = 1000
+      this.lastBeat = Date.now()
       heartbeat = setInterval(() => {
+        if (this.slept(Date.now())) return ws.terminate()
         if (!answered) return ws.terminate()
         answered = false
         ws.ping()
@@ -349,6 +359,27 @@ export class Connection {
   /** Send one new event now if connected; otherwise it waits in the outbox for replay. */
   sendEvent(event: SequencedEvent) {
     if (this.ready) this.sendEvents([event])
+  }
+
+  /**
+   * The heartbeat runs: whether the computer slept so long since the last one that the API forgot
+   * this connection. Time asleep is no wait of the API's: the events it holds wait from as much
+   * later, or a Mac that slept ten minutes would report its threads' events as unacknowledged
+   * that long, and alert, as soon as it wakes.
+   */
+  private slept(now: number) {
+    const since = now - (this.lastBeat ?? now)
+    this.lastBeat = now
+    const asleep = since - HEARTBEAT_MS
+    if (asleep > HEARTBEAT_MS) {
+      this.outbox.postpone(asleep)
+      for (const [sessionId, at] of this.sentAt) this.sentAt.set(sessionId, at + asleep)
+    }
+    if (since < API_FORGETS_MS) return false
+    console.warn(
+      `no heartbeat for ${Math.round(since / 1000)} s (the computer slept?): connecting again`,
+    )
+    return true
   }
 
   /**

@@ -29,6 +29,8 @@ function connected(outbox: InstanceType<typeof Outbox>) {
     connection: connection as unknown as {
       sendEvent(e: SequencedEvent): void
       checkWaiting(now: number): void
+      slept(now: number): boolean
+      lastBeat: number | undefined
     },
     sent,
   }
@@ -98,6 +100,30 @@ test('unacknowledged events are sent again, and a thread that waits for minutes 
   outbox.ack('a', 1)
   connection.checkWaiting(t + 240_000)
   assert.deepEqual(sent.at(-1), { type: 'events.waiting', threads: [] })
+})
+
+// Dec 1, 2026, 21:17 to 21:28 UTC: a member's Mac slept ten minutes with a thread's event sent
+// and not yet acknowledged. Its API had forgotten the silent runner and closed its socket; awake,
+// the runner reported the event as unacknowledged for ten minutes on that socket, and it alerted.
+test('a computer that slept counts no wait for it, and connects again rather than report', () => {
+  const outbox = new Outbox(join(home, 'outbox-sleep'))
+  const { connection, sent } = connected(outbox)
+  const t = Date.now()
+  connection.lastBeat = t
+  connection.sendEvent(outbox.push('a', event))
+  // Beats on time, or a little late: nothing to say.
+  assert.equal(connection.slept(t + 30_000), false)
+  assert.equal(connection.slept(t + 75_000), false)
+  // Ten minutes asleep after that: the API forgot this connection.
+  const awake = t + 75_000 + 30_000 + 10 * 60_000
+  assert.equal(connection.slept(awake), true, 'it connects again')
+  // Its event waits from as much later: under two minutes awake, not reported.
+  assert.deepEqual(outbox.waiting(3 * 60_000, awake), [])
+  connection.checkWaiting(awake)
+  assert.ok(!sent.some((m) => m.type === 'events.waiting'))
+  // Still unacknowledged minutes after it woke: that is the API's, and reported.
+  connection.checkWaiting(awake + 4 * 60_000)
+  assert.equal(sent.at(-1)!.type, 'events.waiting')
 })
 
 test('a thread waiting for over a day is no longer sent again but on reconnect', () => {

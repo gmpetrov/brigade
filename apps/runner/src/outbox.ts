@@ -157,6 +157,15 @@ export class Outbox {
   }
 
   /**
+   * The computer slept `ms`: its unacknowledged events wait from as much later, since nothing
+   * could be sent nor acknowledged meanwhile.
+   */
+  postpone(ms: number) {
+    for (const stream of this.streams.values())
+      for (const [seq, at] of stream.bufferedAt) stream.bufferedAt.set(seq, at + ms)
+  }
+
+  /**
    * The threads whose oldest unacknowledged event was buffered more than `ms` ago:
    * since when, and their unacknowledged events in order.
    */

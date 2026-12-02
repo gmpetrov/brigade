@@ -419,7 +419,7 @@ export function eventsWaitingProblems(
           .slice(0, 10)
           .map((w) => `${w.sessionId} since ${w.since.slice(0, 16)}Z`)
           .join('\n'),
-        'The API logs say why ("thread …: event … refused", "tickets and accounts of events … failed").',
+        'The API logs say why ("thread …: event … refused", "tickets and accounts of events … failed", or "runner of … silent for … s: forgotten" before it: its computer slept).',
       ].join('\n\n'),
     }
   })
