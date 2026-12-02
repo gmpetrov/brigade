@@ -25,7 +25,16 @@
 //   Keychain (keychainlessHome), where it keeps and reads its folder's file as on Linux.
 import { execFile, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -187,11 +196,48 @@ if [ -n "\${AGY_BRIGADE_ZDOTDIR:-}" ]; then export ZDOTDIR="$AGY_BRIGADE_ZDOTDIR
 `
 
 /**
+ * What the wrapper runs as Antigravity on a Mac (AGY_BRIGADE_BIN), in the account's home with no
+ * Keychain: the person's BASH_ENV and ZDOTDIR kept for its commands, then the pinned CLI
+ * (AGY_BRIGADE_REAL_BIN). Not in the wrapper itself: the adapter keys each saved session on the
+ * wrapper's install script, so changing it would leave every parked thread unable to resume.
+ */
+const KEYCHAINLESS_AGY = `#!/bin/sh
+# Brigade (harness/antigravity.ts): Antigravity in a home with no Keychain, on a Mac.
+[ -n "\${AGY_BRIGADE_REAL_BIN:-}" ] && [ -n "\${AGY_BRIGADE_AGENT_HOME:-}" ] || { echo "Antigravity is not installed" >&2; exit 127; }
+export AGY_BRIGADE_BASH_ENV="\${BASH_ENV:-}" AGY_BRIGADE_ZDOTDIR="\${ZDOTDIR:-}"
+export HOME="$AGY_BRIGADE_AGENT_HOME" BASH_ENV="$AGY_BRIGADE_AGENT_HOME/.bash_env"
+unset ZDOTDIR
+exec "$AGY_BRIGADE_REAL_BIN" "$@"
+`
+
+/**
+ * A file as given, written only when it differs, and then whole: a new file renamed over the old
+ * one, so that a shell of another run starting meanwhile reads the old one or the new, never half.
+ */
+function writeWhole(file: string, content: string, mode: number) {
+  try {
+    if (readFileSync(file, 'utf8') === content && (statSync(file).mode & 0o777) === mode) return
+  } catch {
+    // None yet: written below.
+  }
+  const temp = `${file}.${randomUUID()}`
+  try {
+    writeFileSync(temp, content, { mode })
+    chmodSync(temp, mode)
+    renameSync(temp, file)
+  } catch (error) {
+    rmSync(temp, { force: true })
+    throw error
+  }
+}
+
+/**
  * On a Mac, the home Antigravity runs in for an account signed in through Brigade: one with no
  * Keychain (macOS finds a user's Keychain from HOME), so that Antigravity keeps and reads its login
  * in the file of its folder (--gemini-dir), never the Mac's one Keychain item. Elsewhere, none:
  * Linux has no Keychain on a cloud computer. Its .zshenv and .bash_env give the commands
- * Antigravity runs the person's own home back (WRAPPER_INSTALL sets BASH_ENV and ZDOTDIR to it).
+ * Antigravity runs the person's own home back, and its `agy` (KEYCHAINLESS_AGY) starts
+ * Antigravity there.
  */
 export function keychainlessHome(
   dir: string,
@@ -200,14 +246,17 @@ export function keychainlessHome(
   if (platform !== 'darwin') return undefined
   const home = join(dir, AGY_HOME_DIR)
   mkdirSync(home, { recursive: true, mode: 0o700 })
-  writeFileSync(
+  writeWhole(
     join(home, '.zshenv'),
     `${GIVE_HOME_BACK}[ -f "\${ZDOTDIR:-$HOME}/.zshenv" ] && . "\${ZDOTDIR:-$HOME}/.zshenv"\ntrue\n`,
+    0o644,
   )
-  writeFileSync(
+  writeWhole(
     join(home, '.bash_env'),
     `${GIVE_HOME_BACK}[ -n "\${BASH_ENV:-}" ] && [ -f "$BASH_ENV" ] && . "$BASH_ENV"\ntrue\n`,
+    0o644,
   )
+  writeWhole(join(home, 'agy'), KEYCHAINLESS_AGY, 0o755)
   return home
 }
 
@@ -255,7 +304,10 @@ export async function keepLogin(
     .catch(() => undefined)
     .then(async () => {
       try {
-        const login = await readFile(agyTokenIn(signedIn), 'utf8').catch(() => undefined)
+        const login = await readFile(agyTokenIn(signedIn), 'utf8').catch((error: unknown) => {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+          throw error
+        })
         if (!login || !refreshTokenOf(login)) throw new Error('Antigravity saved no Google login')
         const temp = join(dir, `.${AGY_TOKEN_FILE}.${randomUUID()}`)
         await writeFile(temp, login, { mode: 0o600 })
@@ -376,7 +428,13 @@ export async function antigravityEnv(options: {
   return {
     ...env,
     AGY_BRIGADE_GEMINI_DIR: geminiDir,
-    ...(agentHome ? { AGY_BRIGADE_AGENT_HOME: agentHome } : {}),
+    ...(agentHome
+      ? {
+          AGY_BRIGADE_BIN: join(agentHome, 'agy'),
+          AGY_BRIGADE_REAL_BIN: bin,
+          AGY_BRIGADE_AGENT_HOME: agentHome,
+        }
+      : {}),
   }
 }
 
@@ -539,10 +597,8 @@ export const machineAgyLogin = (home = homedir()) => existsSync(agyTokenIn(join(
 
 /**
  * What the adapter's install writes as the agent it starts: the wrapper that gives Antigravity
- * back the teammate's home and the account's folder (see the top of this file), or on a Mac its
- * home with no Keychain, whose dotfiles give its commands the teammate's home back
- * (keychainlessHome). Run by the adapter's install script, in its own home (`$HOME/.local/bin`
- * is where it looks).
+ * back the teammate's home and the account's folder (see the top of this file). Run by the
+ * adapter's install script, in its own home (`$HOME/.local/bin` is where it looks).
  */
 export const WRAPPER_INSTALL = `mkdir -p "$HOME/.local/bin"
 cat >"$HOME/.local/bin/agy" <<'AGY'
@@ -550,11 +606,6 @@ cat >"$HOME/.local/bin/agy" <<'AGY'
 # Brigade: Antigravity in the teammate's own home, on the account's folder (harness/antigravity.ts).
 [ -n "\${AGY_BRIGADE_HOME:-}" ] && export HOME="$AGY_BRIGADE_HOME"
 [ -n "\${AGY_BRIGADE_BIN:-}" ] || { echo "Antigravity is not installed" >&2; exit 127; }
-if [ -n "\${AGY_BRIGADE_AGENT_HOME:-}" ]; then
-  export AGY_BRIGADE_BASH_ENV="\${BASH_ENV:-}" AGY_BRIGADE_ZDOTDIR="\${ZDOTDIR:-}"
-  export HOME="$AGY_BRIGADE_AGENT_HOME" BASH_ENV="$AGY_BRIGADE_AGENT_HOME/.bash_env"
-  unset ZDOTDIR
-fi
 if [ -n "\${AGY_BRIGADE_GEMINI_DIR:-}" ]; then
   exec "$AGY_BRIGADE_BIN" "$@" --gemini-dir "$AGY_BRIGADE_GEMINI_DIR"
 fi

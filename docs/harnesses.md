@@ -39,9 +39,13 @@ user on a cloud computer, and is handed over across a runner update.
   signed in through Brigade, its sign-in and its turns run Antigravity in a home of its own with no
   Keychain (`keychainlessHome`: `.agy-home` in the account's folder; macOS finds a user's Keychain
   from `HOME`), where it saves and reads its folder's file as on Linux, and never touches the Mac's
-  own login. Its shell commands get the person's home back: Antigravity runs them with `zsh -c`
-  (or bash), which first read that home's `.zshenv` (the wrapper unsets `ZDOTDIR`) or `BASH_ENV`,
-  and these restore `HOME`, `ZDOTDIR` and `BASH_ENV`, then read the person's own. Brigade's MCP
+  own login. The wrapper runs that home's own `agy` (`AGY_BRIGADE_BIN`), which moves there and
+  starts the pinned CLI (`AGY_BRIGADE_REAL_BIN`): the wrapper's install script itself never
+  changes, as the adapter keys each saved session on it (a change leaves parked threads unable to
+  resume). Its shell commands get the person's home back: Antigravity runs them with `zsh -c` (or
+  bash), which first read that home's `.zshenv` (`ZDOTDIR` is unset) or `BASH_ENV`, and these
+  restore `HOME`, `ZDOTDIR` and `BASH_ENV`, then read the person's own. These files are written
+  only when they change, and whole (renamed into place). Brigade's MCP
   servers get the person's `HOME` in their env. A machine account (the Mac's own login) runs as
   before, on the Keychain.
 - **Accounts.** A Google account signs in through Brigade like a Claude or ChatGPT one: the runner
