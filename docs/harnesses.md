@@ -197,10 +197,15 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   is billed; it matters where `/models` answers anyone, as OpenUncensored's does), keeps address,
   key and models as `endpoint.json`, 0600 in a 0700 folder, backed up like the other logins
   (`apps/runner/src/endpoint.ts`), and sends the models back (`account.login.done`'s `models`). Its
-  address changes with its sign-in (Change address: `POST /accounts/:id/sign-in` with `baseUrl`,
-  `SignInAccount`, only for whoever added it): the API keeps the new address with no models, names
-  the account after it when its label named the old one, and the key is pasted again, so a key never
-  goes to an address it was not given for. The models list is read up to 2 MiB, and the file keeps
+  address changes with its sign-in while it was never a working one (Change address: `POST
+/accounts/:id/sign-in` with `baseUrl`, `SignInAccount`, only for whoever added it, refused once it
+  is ready or has listed models, so a live endpoint under teammates' models and running threads is
+  repointed by removing and adding it, not moved under them): any attempt still on the old address
+  is cancelled, and the new address is not written until the sign-in lists its models with the key
+  pasted again, so a key never goes to an address it was not given for and an offline computer
+  leaves the endpoint as it was. A key or code is submitted against the attempt it was prompted for
+  (`account.login`'s `loginId`, `SubmitLoginCode`'s), so a tab still showing an older address never
+  sends its key to a newer one. The models list is read up to 2 MiB, and the file keeps
   its first models only when all of them would pass 60 KB (`fitted`), so that it, and its key, stays
   within a backup's 64 KiB a file.
   - **How the runner calls it** (`apps/runner/src/endpoint-net.ts`). Every call to an endpoint goes
