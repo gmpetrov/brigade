@@ -54,7 +54,7 @@ export type ModelPick = {
 const CAVEATS: Partial<Record<TeammateHarness, string>> = {
   codex: 'Runs commands and edits files without asking.',
   antigravity: 'Runs commands and edits files without asking.',
-  pi: 'The providers may suspend accounts used through Pi.',
+  pi: 'Claude and ChatGPT may suspend accounts used through Pi (OpenRouter keys are fine).',
 }
 
 /**

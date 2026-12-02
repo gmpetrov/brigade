@@ -46,7 +46,7 @@ function choiceOf(value: string): ModelChoice {
 const CAVEATS: Partial<Record<Harness, string>> = {
   codex: 'Runs commands and edits files without asking.',
   antigravity: 'Runs commands and edits files without asking.',
-  pi: 'The providers may suspend accounts used through Pi.',
+  pi: 'Claude and ChatGPT may suspend accounts used through Pi (OpenRouter keys are fine).',
 }
 
 /** The Default option's line: Codex's, Pi's and Antigravity's model is Brigade's, Claude Code's the account's. */

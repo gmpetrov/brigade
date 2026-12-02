@@ -59,14 +59,15 @@ export default function Accounts() {
     act(api('/accounts', { body: { computerId, provider } }))
 
   const online = usableComputers(computers.data)
-  // Google accounts for Antigravity only with the antigravity_harness feature, or once one is here.
+  // Google accounts for Antigravity only with the antigravity_harness feature, OpenRouter keys
+  // (which only Pi runs on) with pi_harness, or once one is here.
+  const shown = (provider: Account['provider'], feature: 'antigravity_harness' | 'pi_harness') =>
+    me.features?.includes(feature) || (accounts.data ?? []).some((a) => a.provider === provider)
   const providers: Account['provider'][] = [
     'claude_code',
     'codex',
-    ...(me.features?.includes('antigravity_harness') ||
-    (accounts.data ?? []).some((a) => a.provider === 'antigravity')
-      ? (['antigravity'] as const)
-      : []),
+    ...(shown('antigravity', 'antigravity_harness') ? (['antigravity'] as const) : []),
+    ...(shown('openrouter', 'pi_harness') ? (['openrouter'] as const) : []),
   ]
   const byProvider = (provider: Account['provider']) =>
     (accounts.data ?? []).filter((a) => a.provider === provider)
@@ -163,13 +164,15 @@ export default function Accounts() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-60">
                     <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                      Sign in with{' '}
-                      {provider === 'codex'
-                        ? 'ChatGPT'
-                        : provider === 'antigravity'
-                          ? 'Google'
-                          : 'Claude'}{' '}
-                      on
+                      {provider === 'openrouter'
+                        ? 'Add an OpenRouter key on'
+                        : `Sign in with ${
+                            provider === 'codex'
+                              ? 'ChatGPT'
+                              : provider === 'antigravity'
+                                ? 'Google'
+                                : 'Claude'
+                          } on`}
                     </DropdownMenuLabel>
                     {online.map((c) => (
                       <DropdownMenuItem key={c.id} onSelect={() => void add(provider, c.id)}>

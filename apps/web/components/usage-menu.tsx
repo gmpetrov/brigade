@@ -21,7 +21,7 @@ import {
 } from '@/lib/usage-subscriptions'
 import { cn } from '@/lib/utils'
 
-const PROVIDERS = ['claude_code', 'codex', 'antigravity'] as const
+const PROVIDERS = ['claude_code', 'codex', 'antigravity', 'openrouter'] as const
 
 const isOut = (s: Subscription) => !!s.exhaustedUntil && new Date(s.exhaustedUntil) > new Date()
 

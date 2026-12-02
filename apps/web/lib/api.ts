@@ -896,7 +896,7 @@ export type AccountLogin = {
 
 export type Account = {
   id: string
-  provider: 'claude_code' | 'codex' | 'antigravity'
+  provider: 'claude_code' | 'codex' | 'antigravity' | 'openrouter'
   source: 'machine' | 'brigade'
   label: string
   email: string | null
@@ -1559,7 +1559,9 @@ export const harnessLabel = (harness: string) =>
       ? 'Pi'
       : harness === 'antigravity'
         ? 'Antigravity'
-        : 'Claude'
+        : harness === 'openrouter'
+          ? 'OpenRouter'
+          : 'Claude'
 
 /**
  * What a teammate runs on, as people name it: its model ("Opus 5.5"), else the
