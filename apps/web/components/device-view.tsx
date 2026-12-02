@@ -37,6 +37,7 @@ import {
   type DeviceInputChannel,
   type DeviceStreamStatus,
 } from '@/lib/device-stream'
+import { deviceOsLabel } from '@/lib/device-label'
 import { cn } from '@/lib/utils'
 
 export type ThreadDevice = DeviceInfo & { teammateId?: string }
@@ -390,8 +391,7 @@ export function DeviceView({
             {activeDevice.name}
           </span>
           <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
-            {activeDevice.platform === 'ios' ? 'iOS' : 'Android'}
-            {activeDevice.version ? ` ${activeDevice.version}` : ''}
+            {deviceOsLabel(activeDevice.platform, activeDevice.version)}
           </span>
           <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
           <Button

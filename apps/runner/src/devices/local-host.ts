@@ -986,7 +986,15 @@ export class LocalDeviceHost {
       { method: 'POST', body: JSON.stringify({ udid }) },
       BOOT_TIMEOUT_MS,
     )
-    if (!res.ok) throw new Error(`Could not attach iOS stream helper (HTTP ${res.status})`)
+    // serve-sim answers 500 when its helper for this simulator is already running (every open,
+    // input channel and WebRTC offer asks again). Expo's own client ignores this answer too: a
+    // helper that truly failed shows up as a stream error. So log it and go on.
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      console.warn(
+        `[devices] serve-sim helper start for ${udid}: HTTP ${res.status} ${text.slice(0, 200)}`,
+      )
+    }
   }
 
   async shutdownDevice(device: { id: string; platform: DevicePlatform }): Promise<void> {
