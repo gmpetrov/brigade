@@ -163,6 +163,7 @@ function sendCloseBeacon(
 
 export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
   reconnect: () => void
+  handlePeerExpired: (peerSessionId: string, reason?: string) => void
   close: () => void
 } {
   let closed = false
@@ -217,6 +218,20 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
         }),
       )
     }
+    ws.onmessage = (event) => {
+      if (closed) return
+      let json: unknown
+      try {
+        json = JSON.parse(String(event.data))
+      } catch {
+        return
+      }
+      const parsed = ApiToBrowser.safeParse(json)
+      if (!parsed.success) return
+      if (parsed.data.type === 'device.peer.expired') {
+        handlePeerExpired(parsed.data.peerSessionId, parsed.data.reason)
+      }
+    }
     ws.onclose = () => {
       if (fallbackSocket === ws) {
         stopFallbackKeepAlive?.()
@@ -256,6 +271,7 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
 
   const cleanupPeer = () => {
     stopHeartbeat()
+    pendingHeartbeatPeer = undefined
     clearTimeout(frameTimer)
     frameTimer = undefined
     abortController?.abort()
@@ -294,6 +310,15 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
     reconnectTimer = setTimeout(() => {
       if (!closed) void start()
     }, 1000 * attempt)
+  }
+
+  const handlePeerExpired = (peerSessionId: string, reason?: string) => {
+    if (closed || activePeerSessionId !== peerSessionId) return
+    // Already expired or closed on the runner; skip redundant close beacon and tear down immediately.
+    activePeerSessionId = undefined
+    cleanupPeer()
+    iceServersCache = undefined
+    scheduleReconnect(reason ?? 'Video session expired')
   }
 
   const start = async () => {
@@ -438,6 +463,7 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
       clearTimeout(reconnectTimer)
       void start()
     },
+    handlePeerExpired,
     close: () => {
       closed = true
       if (typeof window !== 'undefined') {
@@ -463,6 +489,7 @@ export function createDeviceInputChannel(options: {
   platform: DevicePlatform
   onScreen: (screen: DeviceScreenState) => void
   onClosed: (reason?: string) => void
+  onPeerExpired?: (peerSessionId: string, reason?: string) => void
 }): DeviceInputChannel {
   let closed = false
   let socket: WebSocket | undefined
@@ -501,6 +528,8 @@ export function createDeviceInputChannel(options: {
       options.onScreen(msg.screen)
     } else if (msg.type === 'device.input.closed' && msg.streamId === streamId) {
       options.onClosed(msg.reason)
+    } else if (msg.type === 'device.peer.expired') {
+      options.onPeerExpired?.(msg.peerSessionId, msg.reason)
     }
   }
 

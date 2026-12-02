@@ -298,6 +298,14 @@ async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
     return
   }
 
+  if (message.type === 'device.peer.expired') {
+    const relay = hub.devicePeerOf(message.peerSessionId)
+    if (!relay || relay.peer.computerId !== runner.computerId) return
+    hub.removeDevicePeer(relay.conn, message.peerSessionId)
+    hub.send(relay.conn, message)
+    return
+  }
+
   if (message.type === 'command.failed')
     console.warn(`runner ${runner.id}: command ${message.commandId} failed: ${message.error}`)
 }

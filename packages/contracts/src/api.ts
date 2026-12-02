@@ -633,6 +633,12 @@ export const ApiToBrowser = z.discriminatedUnion('type', [
     streamId: z.string(),
     reason: z.string().optional(),
   }),
+  /** A WebRTC viewer's peer session expired or was closed on the runner; the browser should reconnect. */
+  z.object({
+    type: z.literal('device.peer.expired'),
+    peerSessionId: z.uuid(),
+    reason: z.string().optional(),
+  }),
   /** Sign-in progress, sent only to the member who owns the account. */
   z.object({
     type: z.literal('account.login'),

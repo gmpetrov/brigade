@@ -66,6 +66,7 @@ export type DeviceManagerOptions = {
   readonly emitChanged: (sessionId: string, info: DeviceInfo, teammateId?: string) => void
   readonly onScreen: (streamId: string, screen: DeviceScreenState) => void
   readonly onInputClosed: (streamId: string, reason?: string) => void
+  readonly onPeerExpired?: (peerSessionId: string, reason?: string) => void
   readonly host?: LocalDeviceHost
   readonly caffeinate?: CaffeinateLock
 }
@@ -85,7 +86,18 @@ export class DeviceManager {
   private lastDevices: DeviceSummary[] = []
 
   constructor(private readonly options: DeviceManagerOptions) {
-    this.host = options.host ?? new LocalDeviceHost(options.stateRoot)
+    const handlePeerExpired = (peerSessionId: string, reason: string) => {
+      for (const [key, peers] of this.peersByDevice) {
+        for (const peer of peers) {
+          if (peer.peerSessionId === peerSessionId) peers.delete(peer)
+        }
+        if (peers.size === 0) this.peersByDevice.delete(key)
+      }
+      options.onPeerExpired?.(peerSessionId, reason)
+    }
+    this.host =
+      options.host ??
+      new LocalDeviceHost(options.stateRoot, undefined, undefined, handlePeerExpired)
     this.caffeinate =
       options.caffeinate ?? new CaffeinateLock(join(options.stateRoot, 'caffeinate.json'))
     this.inputBridge = new DeviceInputBridge(options.onScreen, options.onInputClosed)

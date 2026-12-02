@@ -50,6 +50,11 @@ export type TrackedPeer = {
   lastHeartbeatAt: number
 }
 
+export type PeerHeartbeatResult =
+  | { readonly status: 'ok' }
+  | { readonly status: 'expired'; readonly peer: TrackedPeer }
+  | { readonly status: 'unknown' }
+
 /**
  * Tracks live WebRTC viewers and recently-closed/pruned peer tombstones so:
  *  - an out-of-order `webrtcClose` arriving before or during `webrtcOffer` prevents a phantom peer,
@@ -106,18 +111,22 @@ export class PeerRegistry {
     return true
   }
 
-  /** Refreshes a live viewer's liveness timestamp. Returns false for unknown, closed, or expired peers. */
-  heartbeat(peerSessionId: string, now = Date.now()): boolean {
-    if (this.isClosed(peerSessionId, now)) return false
+  /**
+   * Refreshes a live viewer's liveness timestamp. When a peer missed heartbeats past
+   * `PEER_HEARTBEAT_TIMEOUT_MS`, removes and tombstones it and returns `{ status: 'expired', peer }`
+   * so the caller can tear down the peer on the hub and notify the browser to reconnect.
+   */
+  heartbeat(peerSessionId: string, now = Date.now()): PeerHeartbeatResult {
+    if (this.isClosed(peerSessionId, now)) return { status: 'unknown' }
     const peer = this.active.get(peerSessionId)
-    if (!peer) return false
+    if (!peer) return { status: 'unknown' }
     if (now - peer.lastHeartbeatAt >= PEER_HEARTBEAT_TIMEOUT_MS) {
       this.active.delete(peerSessionId)
       this.recordTombstone(peerSessionId, now)
-      return false
+      return { status: 'expired', peer }
     }
     peer.lastHeartbeatAt = now
-    return true
+    return { status: 'ok' }
   }
 
   /** Removes, tombstones, and returns peers that missed heartbeats past `PEER_HEARTBEAT_TIMEOUT_MS`. */
@@ -134,8 +143,11 @@ export class PeerRegistry {
   }
 
   liveCount(now = Date.now()): number {
-    this.prune(now)
-    return this.active.size
+    let count = 0
+    for (const peer of this.active.values()) {
+      if (now - peer.lastHeartbeatAt < PEER_HEARTBEAT_TIMEOUT_MS) count += 1
+    }
+    return count
   }
 
   clear(): void {
@@ -406,6 +418,7 @@ export class LocalDeviceHost {
     private readonly stateRoot: string,
     private readonly os: NodeJS.Platform = process.platform,
     private readonly env: NodeJS.ProcessEnv = process.env,
+    private readonly onPeerExpired?: (peerSessionId: string, reason: string) => void,
   ) {}
 
   private get hubStatePath(): string {
@@ -611,6 +624,7 @@ export class LocalDeviceHost {
       const expired = this.peers.prune()
       for (const peer of expired) {
         void this.closePeerOnHub(this.hub, peer).catch(() => undefined)
+        this.onPeerExpired?.(peer.peerSessionId, 'Viewer heartbeat timed out')
       }
       const restart = shouldRestartHub({
         runningHasTurn: this.hub.hasTurn,
@@ -663,7 +677,10 @@ export class LocalDeviceHost {
     if (child.stderr) createInterface({ input: child.stderr }).on('line', onLine)
 
     child.once('exit', (code) => {
-      if (this.hub?.child === child) this.hub = undefined
+      if (this.hub?.child === child) {
+        this.hub = undefined
+        this.peers.clear()
+      }
       if (!tokenFound) rejectToken(new Error(`expo-device-hub exited before ready (code ${code})`))
     })
     child.once('error', (error) => {
@@ -1035,8 +1052,19 @@ export class LocalDeviceHost {
     ).catch(() => undefined)
   }
 
-  heartbeatPeer(peerSessionId: string): boolean {
-    return this.peers.heartbeat(peerSessionId)
+  heartbeatPeer(peerSessionId: string, now = Date.now()): boolean {
+    const result = this.peers.heartbeat(peerSessionId, now)
+    if (result.status === 'ok') return true
+    if (result.status === 'expired' && this.hub) {
+      void this.closePeerOnHub(this.hub, result.peer).catch(() => undefined)
+    }
+    this.onPeerExpired?.(
+      peerSessionId,
+      result.status === 'expired'
+        ? 'Viewer heartbeat timed out'
+        : 'Viewer session expired or closed',
+    )
+    return false
   }
 
   async webrtcOffer(input: {

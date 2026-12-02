@@ -133,6 +133,7 @@ export function browserSocket(scope: WorkspaceScope) {
       visibleUntil: 0,
       terminals: [],
       deviceStreams: [],
+      devicePeers: [],
     }
     inHub(hub, () => hub.browserOpened(conn!))
     return conn

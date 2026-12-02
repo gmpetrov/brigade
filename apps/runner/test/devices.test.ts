@@ -914,7 +914,7 @@ test('PeerRegistry and LocalDeviceHost keep passive heartbeating viewers alive >
   for (let i = 0; i < 24; i++) {
     // 24 * 30s = 12 minutes (> 10 min) of pure watching, zero input
     now += 30_000
-    assert.equal(registry.heartbeat(passivePeer, now), true)
+    assert.deepEqual(registry.heartbeat(passivePeer, now), { status: 'ok' })
     assert.equal(registry.liveCount(now), 1)
   }
   assert.equal(
@@ -950,7 +950,9 @@ test('PeerRegistry and LocalDeviceHost keep passive heartbeating viewers alive >
   assert.equal(registry.liveCount(now + PEER_HEARTBEAT_TIMEOUT_MS), 0)
   // Pruned peer is tombstoned: late heartbeats and late re-registrations are refused.
   assert.equal(registry.isClosed(silentPeer, now + PEER_HEARTBEAT_TIMEOUT_MS + 100), true)
-  assert.equal(registry.heartbeat(silentPeer, now + PEER_HEARTBEAT_TIMEOUT_MS + 100), false)
+  assert.deepEqual(registry.heartbeat(silentPeer, now + PEER_HEARTBEAT_TIMEOUT_MS + 100), {
+    status: 'unknown',
+  })
   assert.equal(
     registry.register(
       { peerSessionId: silentPeer, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
@@ -962,7 +964,13 @@ test('PeerRegistry and LocalDeviceHost keep passive heartbeating viewers alive >
   // 4. End-to-end LocalDeviceHost: passive viewer survives ensureHub() & second viewer,
   //    while out-of-order webrtcClose before & mid-flight leaves 0 phantom viewers.
   const raceRoot = await mkdtemp(join(tmpdir(), 'brigade-peer-race-'))
-  const host = new LocalDeviceHost(raceRoot)
+  const expiredNotices: Array<{ peerSessionId: string; reason: string }> = []
+  const host = new LocalDeviceHost(
+    raceRoot,
+    process.platform,
+    process.env,
+    (peerSessionId, reason) => expiredNotices.push({ peerSessionId, reason }),
+  )
   const hubCloses: string[] = []
   let releaseOffer!: () => void
   const offerHeld = new Promise<void>((resolve) => {
@@ -1088,6 +1096,42 @@ test('PeerRegistry and LocalDeviceHost keep passive heartbeating viewers alive >
     await assert.rejects(() => inFlight, /closed while connecting/i)
     assert.equal(host.peers.liveCount(), 0)
     assert.ok(hubCloses.filter((id) => id === midFlight).length >= 2)
+
+    // 4d. After a >90s WorkspaceHub cut, the first heartbeat back tears down the peer on the hub
+    //     (/webrtc/close), notifies the browser via onPeerExpired, tombstones it, and leaves
+    //     liveCount() === 0 so no forgotten viewer can keep playing across a hub restart.
+    const cutViewer = '88888888-8888-4888-8888-888888888888'
+    await host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: cutViewer,
+      sdp: 'v=0\r\n',
+    })
+    const closesBeforeCut = hubCloses.filter((id) => id === cutViewer).length
+    const noticesBeforeCut = expiredNotices.length
+    const afterCut = Date.now() + PEER_HEARTBEAT_TIMEOUT_MS + 1_000
+    assert.equal(host.heartbeatPeer(cutViewer, afterCut), false)
+    // Wait briefly for the loopback POST /webrtc/close to land on fakeHub.
+    for (
+      let i = 0;
+      i < 20 && hubCloses.filter((id) => id === cutViewer).length === closesBeforeCut;
+      i++
+    ) {
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    assert.equal(hubCloses.filter((id) => id === cutViewer).length, closesBeforeCut + 1)
+    assert.equal(host.peers.liveCount(afterCut), 0)
+    assert.equal(host.peers.isClosed(cutViewer, afterCut), true)
+    assert.deepEqual(expiredNotices.slice(noticesBeforeCut), [
+      { peerSessionId: cutViewer, reason: 'Viewer heartbeat timed out' },
+    ])
+
+    // A subsequent heartbeat for the already-tombstoned peer still emits expiry so a browser
+    // that missed the first notice reconnects cleanly with a new peerSessionId.
+    assert.equal(host.heartbeatPeer(cutViewer, afterCut + 500), false)
+    assert.equal(expiredNotices.length, noticesBeforeCut + 2)
+    assert.equal(expiredNotices.at(-1)?.peerSessionId, cutViewer)
   } finally {
     await new Promise<void>((resolve) => fakeHub.close(() => resolve()))
     await rm(raceRoot, { recursive: true, force: true })

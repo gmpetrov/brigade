@@ -895,6 +895,44 @@ export class WorkspaceHub {
     this.host.persist(conn)
   }
 
+  private static readonly MAX_DEVICE_PEERS_PER_SOCKET = 16
+
+  /** The dashboard whose socket last heartbeated a device simulator WebRTC peer. */
+  devicePeerOf(peerSessionId: string) {
+    for (const b of this.browsers) {
+      const peer = (b.devicePeers ?? []).find((p) => p.peerSessionId === peerSessionId)
+      if (peer) return { conn: b, peer }
+    }
+    return undefined
+  }
+
+  noteDevicePeer(conn: BrowserConn, peer: { peerSessionId: string; computerId: string }) {
+    const existing = conn.devicePeers ?? []
+    if (
+      existing.some(
+        (p) => p.peerSessionId === peer.peerSessionId && p.computerId === peer.computerId,
+      )
+    ) {
+      return
+    }
+    for (const b of this.browsers) {
+      if (b === conn || !(b.devicePeers ?? []).some((p) => p.peerSessionId === peer.peerSessionId))
+        continue
+      b.devicePeers = (b.devicePeers ?? []).filter((p) => p.peerSessionId !== peer.peerSessionId)
+      this.host.persist(b)
+    }
+    const next = [...existing.filter((p) => p.peerSessionId !== peer.peerSessionId), peer]
+    conn.devicePeers = next.slice(-WorkspaceHub.MAX_DEVICE_PEERS_PER_SOCKET)
+    this.host.persist(conn)
+  }
+
+  removeDevicePeer(conn: BrowserConn, peerSessionId: string) {
+    const existing = conn.devicePeers ?? []
+    if (!existing.some((p) => p.peerSessionId === peerSessionId)) return
+    conn.devicePeers = existing.filter((p) => p.peerSessionId !== peerSessionId)
+    this.host.persist(conn)
+  }
+
   // -------------------------------------------------------------------------
   // Connections opening and closing
   // -------------------------------------------------------------------------
@@ -977,6 +1015,7 @@ export class WorkspaceHub {
     for (const s of conn.deviceStreams ?? [])
       this.sendToRunner(s.computerId, { type: 'device.input.close', streamId: s.streamId })
     conn.deviceStreams = []
+    conn.devicePeers = []
   }
 
   // -------------------------------------------------------------------------

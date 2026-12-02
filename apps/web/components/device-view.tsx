@@ -228,6 +228,9 @@ export function DeviceView({
       onClosed: (reason) => {
         if (reason) setActionError(reason)
       },
+      onPeerExpired: (peerSessionId, reason) => {
+        rtcRef.current?.handlePeerExpired(peerSessionId, reason)
+      },
     })
     inputRef.current = input
 

@@ -398,6 +398,12 @@ async function start() {
         streamId,
         ...(reason ? { reason } : {}),
       }),
+    onPeerExpired: (peerSessionId, reason) =>
+      connection.sendIfConnected({
+        type: 'device.peer.expired',
+        peerSessionId,
+        ...(reason ? { reason } : {}),
+      }),
   })
   // Apps teammates run for people to try. On a cloud computer the API has their ports hosted.
   const previews = new Previews({

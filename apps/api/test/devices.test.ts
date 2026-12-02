@@ -7,6 +7,7 @@ process.env.VAULT_KEY ??= Buffer.alloc(32).toString('base64')
 
 const { DEFAULT_STUN_URL, generateDeviceTurnCredentials } = await import('../src/devices-turn.js')
 const { onBrowserMessage } = await import('../src/hub/browser-messages.js')
+const { onRunnerMessage } = await import('../src/hub/runner-messages.js')
 const { WorkspaceHub } = await import('../src/hub/workspace-hub.js')
 import type { BrowserConn, HubHost, RunnerConn } from '../src/hub/host.js'
 
@@ -131,7 +132,7 @@ test('WorkspaceHub tracks device input streams, relays disconnects and settles d
   }
   hub.browserOpened(browser)
 
-  // Register a device stream and verify lookup + device.peer.heartbeat relay.
+  // Register a device stream and verify lookup + device.peer.heartbeat relay + device.peer.expired routing.
   hub.addDeviceStream(browser, {
     streamId: 'stream-1',
     computerId: 'comp-1',
@@ -143,6 +144,7 @@ test('WorkspaceHub tracks device input streams, relays disconnects and settles d
     hub,
     browser,
     JSON.stringify({ type: 'device.peer.heartbeat', sessionId: 'sess-1', peerSessionId: hbPeer }),
+    { hasDevicesFeature: async () => true, dropLapsed: async () => false },
   )
   assert.ok(
     runnerSent.some(
@@ -153,6 +155,79 @@ test('WorkspaceHub tracks device input streams, relays disconnects and settles d
         (m as { peerSessionId?: string }).peerSessionId === hbPeer,
     ),
   )
+  assert.equal(hub.devicePeerOf(hbPeer)?.conn, browser)
+
+  // Runner reporting device.peer.expired routes it back to the owning browser socket and clears tracking.
+  await onRunnerMessage(
+    hub,
+    runner,
+    JSON.stringify({
+      type: 'device.peer.expired',
+      peerSessionId: hbPeer,
+      reason: 'Viewer heartbeat timed out',
+    }),
+  )
+  assert.equal(hub.devicePeerOf(hbPeer), undefined)
+  assert.ok(
+    browserSent.some(
+      (m) =>
+        typeof m === 'object' &&
+        m !== null &&
+        (m as { type?: string; peerSessionId?: string }).type === 'device.peer.expired' &&
+        (m as { peerSessionId?: string }).peerSessionId === hbPeer,
+    ),
+  )
+
+  // Turning off the `devices` feature flag stops heartbeats even with an open device stream,
+  // closes open streams on both sides, and emits device.peer.expired to the browser.
+  const disabledPeer = '33333333-3333-4333-8333-333333333333'
+  const runnerCountBeforeDisable = runnerSent.length
+  await onBrowserMessage(
+    hub,
+    browser,
+    JSON.stringify({
+      type: 'device.peer.heartbeat',
+      sessionId: 'sess-1',
+      peerSessionId: disabledPeer,
+    }),
+    { hasDevicesFeature: async () => false, dropLapsed: async () => false },
+  )
+  const runnerAfterDisable = runnerSent.slice(runnerCountBeforeDisable)
+  assert.equal(
+    runnerAfterDisable.some(
+      (m) =>
+        typeof m === 'object' &&
+        m !== null &&
+        (m as { type?: string }).type === 'device.peer.heartbeat',
+    ),
+    false,
+  )
+  assert.ok(
+    runnerAfterDisable.some(
+      (m) =>
+        typeof m === 'object' &&
+        m !== null &&
+        (m as { type?: string; streamId?: string }).type === 'device.input.close' &&
+        (m as { streamId?: string }).streamId === 'stream-1',
+    ),
+  )
+  assert.equal(hub.deviceStreamOf('stream-1'), undefined)
+  assert.ok(
+    browserSent.some(
+      (m) =>
+        typeof m === 'object' &&
+        m !== null &&
+        (m as { type?: string; peerSessionId?: string }).type === 'device.peer.expired' &&
+        (m as { peerSessionId?: string }).peerSessionId === disabledPeer,
+    ),
+  )
+
+  // Re-attach stream-1 so the browserClosed test below still exercises closing an open stream.
+  hub.addDeviceStream(browser, {
+    streamId: 'stream-1',
+    computerId: 'comp-1',
+    sessionId: 'sess-1',
+  })
 
   // askRunner settles device.webrtc.answer through ANSWERS.
   const pending = hub.askRunner(
