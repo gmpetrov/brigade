@@ -1250,10 +1250,20 @@ export function ThreadConversation({
     if (!ready || deciding) return
     // A model just picked: the message goes once it is saved, to run on it, and stays in the box
     // with why when it was refused.
+    // Another pick while it waits: the message waits for that one too, and goes on the last.
     if (modelSaving.current) {
       if (awaitingPick.current) return
       awaitingPick.current = true
-      const saved = await modelSaving.current.finally(() => (awaitingPick.current = false))
+      let saved = true
+      try {
+        for (let saving = modelSaving.current; saving;) {
+          saved = await saving
+          if (modelSaving.current === saving) break
+          saving = modelSaving.current
+        }
+      } finally {
+        awaitingPick.current = false
+      }
       modelSaving.current = undefined
       if (!saved) return
     }

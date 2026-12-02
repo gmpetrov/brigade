@@ -11,6 +11,7 @@ import {
   MCP_PROTOCOL,
   type TeammateHarness,
   type ThreadSpec,
+  runModel,
   threadRun,
   THREAD_RUN_PROTOCOL,
   type HarnessRun,
@@ -212,6 +213,31 @@ export async function harnessAllowed(thread: LoadedThread, harness: TeammateHarn
 }
 
 /**
+ * The harness and model the teammate's latest turn in the thread started on (turn.started), as the
+ * teammate's own when it is that, or a model its harness still lists; none from a runner before
+ * PI_PROTOCOL, whose turn.started names neither.
+ */
+async function runningOn(threadId: string, teammate: HarnessRun & { id: string }) {
+  const row = await prisma.sessionEvent.findFirst({
+    where: {
+      sessionId: threadId,
+      type: 'turn.started',
+      data: { path: ['teammateId'], equals: teammate.id },
+    },
+    orderBy: { seq: 'desc' },
+    select: { data: true },
+  })
+  const started = row?.data as { harness?: string; model?: string | null } | undefined
+  if (!started?.harness) return undefined
+  const ran = { harness: started.harness, model: started.model ?? null }
+  // The teammate's own: as it is saved (Claude Code's Default is null, not the model it ran).
+  if (ran.harness === teammate.harness && ran.model === runModel(teammate.harness, teammate.model))
+    return { harness: teammate.harness, model: teammate.model }
+  const run = threadRun(teammate, ran)
+  return run.harness === teammate.harness && run.model === teammate.model ? undefined : run
+}
+
+/**
  * A computer's runner makes its agent anew on a change of the thread's model (THREAD_RUN_PROTOCOL);
  * unknown (offline): yes, as most have updated by the time it connects.
  */
@@ -338,12 +364,16 @@ export async function specFor(
   // runs on the harness and model picked for it in its composer, if any (threadRun).
   const asked = options.teammate ?? currentTeammate(thread)
   // Not on a runner that would keep a warm session on the teammate's own model (THREAD_RUN_PROTOCOL).
+  // While a turn is under way (an answer, a resume, a message queued behind it), the run it
+  // started on: a pick saved in a race with it never moves it to another model or session.
   const picked =
-    asked.id === thread.teammateId &&
-    thread.harness &&
-    (await takesThreadRun(thread.workspaceId, thread.computer.id))
-      ? threadRun(asked, thread)
-      : asked
+    asked.id !== thread.teammateId
+      ? asked
+      : threadBusy(thread.status)
+        ? ((await runningOn(thread.id, asked)) ?? asked)
+        : thread.harness && (await takesThreadRun(thread.workspaceId, thread.computer.id))
+          ? threadRun(asked, thread)
+          : asked
   const teammate = { ...asked, harness: picked.harness, model: picked.model }
   // What the spec names as the thread's own pick: none when it is the teammate's own.
   const model =

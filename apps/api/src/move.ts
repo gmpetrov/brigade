@@ -149,12 +149,21 @@ export async function requestMove(
     ...(prompt ? { prompt } : {}),
     since: new Date().toISOString(),
   }
-  // One move at a time, even when two requests race.
+  // One move at a time, even when two requests race; and only while the thread's own model is
+  // the one checkTarget found accounts for (a change since then would leave it none there).
   const { count } = await db.session.updateMany({
-    where: { id: thread.id, move: { equals: Prisma.AnyNull } },
+    where: {
+      id: thread.id,
+      move: { equals: Prisma.AnyNull },
+      harness: thread.harness,
+      model: thread.model,
+    },
     data: { move: move as unknown as Prisma.InputJsonValue },
   })
-  if (count === 0) throw new HTTPException(409, { message: 'This thread is already moving' })
+  if (count === 0)
+    throw new HTTPException(409, {
+      message: 'This thread is already moving, or its model just changed: try again',
+    })
   await audit({
     ...scope,
     actor: { type: 'member', id: scope.memberId },

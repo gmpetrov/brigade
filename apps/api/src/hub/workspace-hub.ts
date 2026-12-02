@@ -11,6 +11,7 @@ import {
   type ApiToBrowser,
   type ApiToRunner,
   type RunnerToApi,
+  THREAD_RUN_PROTOCOL,
 } from '@brigade/contracts'
 import { inlineCatalogs, takesCatalogs } from '../catalogs.js'
 import { wake } from '../cloud.js'
@@ -595,6 +596,17 @@ export class WorkspaceHub {
     // Built before its thread last arrived here: brought up to date.
     const message = await asOfNow(computerId, claimed)
     if (!message) return
+    // A turn on the thread's own model, for a runner too old to make its agent anew for it
+    // (THREAD_RUN_PROTOCOL): it stays pending for the updated one, as an older one would keep a
+    // warm session on the teammate's own model.
+    if (
+      message.type === 'thread.prompt' &&
+      protocol < THREAD_RUN_PROTOCOL &&
+      [message.thread, ...message.then].some((spec) => spec.model)
+    ) {
+      await unclaim(message.commandId)
+      return
+    }
     // Kept with its specs' large parts by hash: whole for a runner that cannot fetch them. One that
     // cannot be made whole (a part gone) stays pending, not sent: a ticket says so after a day.
     let whole: ApiToRunner = message

@@ -18,8 +18,10 @@ conversation so far, as when a teammate moves to another harness. `model` in the
 runner's `agentKey`, so a change applies from the next turn; other teammates keep their own. It
 changes only between turns (the API refuses it while one runs, is queued or waits on a person), so
 a queued message, an answer to a waiting call or a turn resumed after a restart keeps the session
-it started in; and only on a runner from `THREAD_RUN_PROTOCOL` on, whose agent key has it (an
-older one keeps the teammate's own). On Claude Code's Default, the composer names the model the
+it started in; and while a turn is under way, its spec keeps the run that turn started on (its
+`turn.started`), so a pick saved in a race with it never moves it. Only on a runner from
+`THREAD_RUN_PROTOCOL` on, whose agent key has it: an older one keeps the teammate's own, and a
+kept prompt with a pick waits for it to update. On Claude Code's Default, the composer names the model the
 account last ran when asked for none (`Account.defaultModel`, noted with the turn's usage).
 
 ## Antigravity
