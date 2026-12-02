@@ -196,9 +196,13 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   body is read, 401 or 403, while a right one only fails for its missing model, so nothing runs nor
   is billed; it matters where `/models` answers anyone, as OpenUncensored's does), keeps address,
   key and models as `endpoint.json`, 0600 in a 0700 folder, backed up like the other logins
-  (`apps/runner/src/endpoint.ts`), and sends the models back (`account.login.done`'s `models`). The
-  models list is read up to 2 MiB, and the file keeps its first models only when all of them would
-  pass 60 KB (`fitted`), so that it, and its key, stays within a backup's 64 KiB a file.
+  (`apps/runner/src/endpoint.ts`), and sends the models back (`account.login.done`'s `models`). Its
+  address changes with its sign-in (Change address: `POST /accounts/:id/sign-in` with `baseUrl`,
+  `SignInAccount`, only for whoever added it): the API keeps the new address with no models, names
+  the account after it when its label named the old one, and the key is pasted again, so a key never
+  goes to an address it was not given for. The models list is read up to 2 MiB, and the file keeps
+  its first models only when all of them would pass 60 KB (`fitted`), so that it, and its key, stays
+  within a backup's 64 KiB a file.
   - **How the runner calls it** (`apps/runner/src/endpoint-net.ts`). Every call to an endpoint goes
     through `endpointRequest`, which follows no redirect (an endpoint cannot send the runner on to
     another address). On a cloud computer, whose runner reaches what its teammates may not (the

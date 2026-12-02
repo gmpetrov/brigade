@@ -5,6 +5,7 @@ import {
   ENDPOINT_PROTOCOL,
   AddAccount,
   parseEndpointModel,
+  SignInAccount,
   SubmitLoginCode,
   UpdateAccount,
   loginName,
@@ -353,11 +354,47 @@ export const accounts = new Hono<AppEnv>()
         message: `Sign in to ${providerName(account.provider)} on ${account.computer.name} itself`,
       })
     }
+    // A body is optional: `{ baseUrl }` changes an endpoint's address.
+    const parsed = SignInAccount.safeParse(await c.req.raw.json().catch(() => ({})))
+    if (!parsed.success)
+      throw new HTTPException(400, {
+        message: parsed.error.issues.map((i) => i.message).join('; '),
+      })
+    const { baseUrl } = parsed.data
+    if (baseUrl && account.provider !== 'endpoint')
+      throw new HTTPException(400, { message: 'Only an OpenAI-compatible endpoint has an address' })
     await requireKeyRunner(scope, account.computerId, account.provider, 'sign in')
     if (account.provider === 'endpoint' && account.computer.kind === 'cloud')
       await requireCloudEndpointRunner(scope, account.computerId)
-    await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
-    await startLogin(scope, account, account.computer)
+    // A new address: its models are listed again at this sign-in, and its key pasted again, so a
+    // key is never sent to an address it was not given for. A label that named the old address
+    // names the new one.
+    const before = endpointOfRow(account)
+    const moved = baseUrl && baseUrl !== before?.baseUrl
+    const label =
+      moved && before && account.label === new URL(before.baseUrl).host
+        ? new URL(baseUrl).host
+        : account.label
+    await db.account.updateMany({
+      where: { id: account.id },
+      data: {
+        status: 'signing_in',
+        ...(moved ? { endpoint: { baseUrl, models: [] }, label } : {}),
+      },
+    })
+    if (moved)
+      await audit({
+        ...scope,
+        actor: { type: 'member', id: scope.memberId },
+        action: 'account.updated',
+        target: { type: 'account', id: account.id },
+        data: { baseUrl },
+      })
+    await startLogin(
+      scope,
+      moved ? { ...account, endpoint: { baseUrl, models: [] } } : account,
+      account.computer,
+    )
     return c.json({ ok: true })
   })
 

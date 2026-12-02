@@ -423,6 +423,11 @@ export const SubmitLoginCode = z.object({
   /** The account's email, as the member gives it, for a sign-in that cannot tell (a Claude token). */
   email: z.string().trim().max(254).pipe(z.email()).optional(),
 })
+/**
+ * Sign an account in again. An OpenAI-compatible endpoint's may give a new address: its key is
+ * then pasted again, for that address.
+ */
+export const SignInAccount = z.object({ baseUrl: EndpointUrl.optional() })
 export const UpdateAccount = z.object({
   label: z.string().trim().min(1).max(80).optional(),
   isDefault: z.literal(true).optional(),

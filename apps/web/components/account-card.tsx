@@ -104,6 +104,8 @@ export function AccountRow({
   admin?: boolean
 }) {
   const exhausted = a.exhaustedUntil && new Date(a.exhaustedUntil) > new Date()
+  // An endpoint's new address, while the person types it (Change address).
+  const [address, setAddress] = useState<string | null>(null)
   const signingIn =
     a.status === 'signing_in' && login && login.state !== 'done' && login.state !== 'failed'
   const canSignInAgain =
@@ -224,10 +226,16 @@ export function AccountRow({
                     : 'Sign in again'}
                 </DropdownMenuItem>
               )}
+              {a.mine && a.provider === 'endpoint' && a.source === 'brigade' && (
+                <DropdownMenuItem onSelect={() => setAddress(a.endpoint?.baseUrl ?? '')}>
+                  Change address
+                </DropdownMenuItem>
+              )}
               {a.mine &&
-                ((!a.isDefault && a.status === 'ready') || exhausted || canSignInAgain) && (
-                  <DropdownMenuSeparator />
-                )}
+                ((!a.isDefault && a.status === 'ready') ||
+                  exhausted ||
+                  canSignInAgain ||
+                  a.provider === 'endpoint') && <DropdownMenuSeparator />}
               {removable && (
                 <DropdownMenuItem
                   variant="destructive"
@@ -249,6 +257,42 @@ export function AccountRow({
         )}
       </div>
 
+      {address !== null && (
+        <Card className="mx-4 mb-4 gap-3 p-4">
+          <form
+            className="flex flex-col gap-3 text-sm"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const baseUrl = address.trim()
+              setAddress(null)
+              void onAct(api(`/accounts/${a.id}/sign-in`, { method: 'POST', body: { baseUrl } }))
+            }}
+          >
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`address-${a.id}`}>Address</Label>
+              <Input
+                id={`address-${a.id}`}
+                type="url"
+                required
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="https://api.together.xyz/v1"
+                autoComplete="off"
+              />
+              <p className="text-xs text-muted-foreground">
+                Where its /models and /chat/completions are, usually ending in /v1. Its key is
+                pasted again next, for this address.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setAddress(null)}>
+                Cancel
+              </Button>
+              <Button disabled={!address.trim()}>Continue</Button>
+            </div>
+          </form>
+        </Card>
+      )}
       {signingIn && (
         <AccountLoginSteps account={a} login={login} onAct={onAct} className="mx-4 mb-4" />
       )}

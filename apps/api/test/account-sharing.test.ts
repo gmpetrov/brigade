@@ -264,3 +264,59 @@ test(
     }
   },
 )
+
+test(
+  'an endpoint’s address changes at its sign-in, only for whoever added it',
+  { skip },
+  async () => {
+    const db = scoped({ organizationId: org, workspaceId })
+    const id = (
+      await db.account.create({
+        data: {
+          memberId: member('ada'),
+          computerId: adaMac,
+          provider: 'endpoint',
+          source: 'brigade',
+          label: 'api.openuncensored.com',
+          status: 'needs_sign_in',
+          isDefault: true,
+          endpoint: { baseUrl: 'https://api.openuncensored.com', models: ['m'] },
+        },
+      } as never)
+    ).id
+    const signIn = (p: Person, body: unknown) =>
+      call(p, `/api/accounts/${id}/sign-in`, { method: 'POST', body })
+    // Not another member's, nor an address an endpoint may not have.
+    assert.equal((await signIn('bob', { baseUrl: 'https://evil.example/v1' })).status, 404)
+    assert.equal((await signIn('ada', { baseUrl: 'http://api.openuncensored.com/v1' })).status, 400)
+    assert.equal(
+      (await signIn('ada', { baseUrl: 'https://u:p@api.openuncensored.com/v1' })).status,
+      400,
+    )
+    // Its own: the new address, its models listed again, its label after it (the computer is
+    // offline here, so the sign-in itself does not start).
+    await signIn('ada', { baseUrl: 'https://api.openuncensored.com/v1' })
+    const row = await prisma.account.findUniqueOrThrow({ where: { id } })
+    assert.deepEqual(row.endpoint, { baseUrl: 'https://api.openuncensored.com/v1', models: [] })
+    assert.equal(row.label, 'api.openuncensored.com')
+    // Another provider has no address.
+    const claude = (
+      await db.account.create({
+        data: {
+          memberId: member('ada'),
+          computerId: adaMac,
+          provider: 'claude_code',
+          source: 'brigade',
+          label: 'Claude',
+          status: 'needs_sign_in',
+          isDefault: false,
+        },
+      } as never)
+    ).id
+    const other = await call('ada', `/api/accounts/${claude}/sign-in`, {
+      method: 'POST',
+      body: { baseUrl: 'https://api.together.xyz/v1' },
+    })
+    assert.equal(other.status, 400)
+  },
+)
