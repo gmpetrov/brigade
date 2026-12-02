@@ -480,7 +480,7 @@ export class DeviceInputBridge {
     }
   }
 
-  close(streamId: string): void {
+  close(streamId: string, notifyReason?: string): void {
     const entry = this.bridges.get(streamId)
     if (!entry) return
     entry.closed = true
@@ -490,11 +490,22 @@ export class DeviceInputBridge {
     } catch {
       // Already closed.
     }
+    if (notifyReason !== undefined) {
+      this.onClosed(streamId, notifyReason)
+    }
   }
 
-  closeForSession(sessionId: string): void {
-    for (const [id, entry] of this.bridges) {
-      if (entry.sessionId === sessionId) this.close(id)
+  closeForDevice(sessionId: string, deviceId: string, reason = 'Device closed'): void {
+    for (const [id, entry] of [...this.bridges]) {
+      if (entry.sessionId === sessionId && entry.deviceId === deviceId) {
+        this.close(id, reason)
+      }
+    }
+  }
+
+  closeForSession(sessionId: string, reason = 'Device closed'): void {
+    for (const [id, entry] of [...this.bridges]) {
+      if (entry.sessionId === sessionId) this.close(id, reason)
     }
   }
 

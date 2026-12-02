@@ -43,18 +43,42 @@ type RunningHub = {
   readonly origin: string
   readonly token: string
   readonly port: number
-  readonly turnKey: string
+  readonly hasTurn: boolean
   readonly turnExpiresAt?: number
 }
 
-function turnSignature(turn: DeviceTurnConfig | undefined): string {
-  if (!turn) return DEFAULT_STUN_URL
-  return JSON.stringify({
-    stun: turn.stunUrls,
-    turn: turn.turnUrls ?? [],
-    user: turn.turnUsername ?? '',
-    cred: turn.turnCredential ?? '',
-  })
+export function hasTurnCredentials(turn: DeviceTurnConfig | undefined): boolean {
+  return Boolean(turn?.turnUrls?.length && turn.turnUsername && turn.turnCredential)
+}
+
+/**
+ * Decides whether the running expo-device-hub must restart for TURN credentials.
+ *
+ * Each browser receives its own short-lived TURN credentials independently; two viewers do NOT
+ * need to share the same username/credential pair, so a second viewer's fresh credentials must
+ * never restart the shared hub and cut the first viewer's stream. Restart only when:
+ *   1. No active WebRTC peers are streaming on the hub, AND
+ *   2. Either the hub is upgrading from STUN-only to TURN, OR its existing TURN credentials are
+ *      approaching expiry.
+ */
+export function shouldRestartHub(input: {
+  readonly runningHasTurn: boolean
+  readonly runningExpiresAt?: number
+  readonly incomingTurn?: DeviceTurnConfig
+  readonly activePeerCount: number
+  readonly now?: number
+}): boolean {
+  if (input.activePeerCount > 0) return false
+  const now = input.now ?? Date.now()
+  const incomingHasTurn = hasTurnCredentials(input.incomingTurn)
+  if (!input.runningHasTurn) return incomingHasTurn
+  if (
+    input.runningExpiresAt !== undefined &&
+    now + TURN_REFRESH_BUFFER_MS >= input.runningExpiresAt
+  ) {
+    return true
+  }
+  return false
 }
 
 async function reserveLoopbackPort(): Promise<number> {
@@ -198,8 +222,18 @@ export function parseSimctlDevices(stdout: string): DeviceSummary[] {
   return results
 }
 
-/** Extracts PIDs of orphaned agent-device XCTest runners (`xcodebuild` running `AgentDeviceRunnerUITests`). */
-export function findOrphanRunnerTestPids(psOutput: string, selfPid = process.pid): number[] {
+/**
+ * Extracts PIDs of orphaned agent-device XCTest runners (`xcodebuild` running
+ * `AgentDeviceRunnerUITests`) that belong strictly to one of the iOS simulator UDIDs Brigade
+ * previously opened. Never matches anything when `ownedDeviceIds` is empty so standalone
+ * `agent-device` runs outside Brigade are never killed.
+ */
+export function findOrphanRunnerTestPids(
+  psOutput: string,
+  ownedDeviceIds: ReadonlySet<string>,
+  selfPid = process.pid,
+): number[] {
+  if (ownedDeviceIds.size === 0) return []
   const pids: number[] = []
   for (const rawLine of psOutput.split(/\r?\n/)) {
     const line = rawLine.trim()
@@ -211,6 +245,14 @@ export function findOrphanRunnerTestPids(psOutput: string, selfPid = process.pid
     if (!Number.isSafeInteger(pid) || pid <= 1 || pid === selfPid) continue
     if (!/\bxcodebuild\b/.test(cmd) || !cmd.includes('AgentDeviceRunnerUITests')) continue
     if (/^\s*(?:grep|rg|awk|sed)\b/.test(cmd)) continue
+    let ownsDevice = false
+    for (const udid of ownedDeviceIds) {
+      if (udid && cmd.includes(udid)) {
+        ownsDevice = true
+        break
+      }
+    }
+    if (!ownsDevice) continue
     pids.push(pid)
   }
   return pids
@@ -289,6 +331,8 @@ export class LocalDeviceHost {
   private hubStarting: Promise<RunningHub> | undefined
   private daemon: AgentDaemonEndpoint | undefined
   private daemonStarting: Promise<AgentDaemonEndpoint> | undefined
+  private readonly activePeers = new Set<string>()
+  private readonly ownedIosDevices = new Set<string>()
 
   constructor(
     private readonly stateRoot: string,
@@ -298,6 +342,10 @@ export class LocalDeviceHost {
 
   private get hubStatePath(): string {
     return join(this.stateRoot, 'hub.json')
+  }
+
+  private get ownedIosDevicesPath(): string {
+    return join(this.stateRoot, 'owned-ios-devices.json')
   }
 
   private get hubDataDir(): string {
@@ -317,11 +365,47 @@ export class LocalDeviceHost {
     return buildHostEnv(this.env, sdk.root, this.os)
   }
 
-  /** Reaps orphaned hub, daemon, and XCTest runner processes left behind by a previous runner crash/update. */
+  /** Records an iOS simulator UDID opened for an agent-device session so crash recovery only reaps Brigade's own XCTest runners. */
+  async recordOwnedIosDevice(deviceId: string): Promise<void> {
+    this.ownedIosDevices.add(deviceId)
+    await writeJsonAtomically(this.ownedIosDevicesPath, {
+      deviceIds: [...this.ownedIosDevices],
+    }).catch(() => undefined)
+  }
+
+  /** Forgets an iOS simulator UDID once its Brigade agent-device session has been closed cleanly. */
+  async forgetOwnedIosDevice(deviceId: string): Promise<void> {
+    this.ownedIosDevices.delete(deviceId)
+    if (this.ownedIosDevices.size === 0) {
+      await rm(this.ownedIosDevicesPath, { force: true }).catch(() => undefined)
+    } else {
+      await writeJsonAtomically(this.ownedIosDevicesPath, {
+        deviceIds: [...this.ownedIosDevices],
+      }).catch(() => undefined)
+    }
+  }
+
+  private async readOwnedIosDevices(): Promise<Set<string>> {
+    const raw = await readFile(this.ownedIosDevicesPath, 'utf8').catch(() => undefined)
+    if (!raw) return new Set()
+    try {
+      const parsed = JSON.parse(raw) as { deviceIds?: unknown }
+      if (!Array.isArray(parsed.deviceIds)) return new Set()
+      return new Set(
+        parsed.deviceIds.filter((id): id is string => typeof id === 'string' && id.length > 0),
+      )
+    } catch {
+      return new Set()
+    }
+  }
+
+  /** Reaps orphaned hub, daemon, and Brigade-owned XCTest runner processes left behind by a previous runner crash/update. */
   async reapOrphans(): Promise<void> {
+    const ownedIos = await this.readOwnedIosDevices()
     await this.reapStaleHub()
     await this.stopStaleDaemon()
-    await this.reapOrphanXcTestRunners()
+    await this.reapOrphanXcTestRunners(ownedIos)
+    await rm(this.ownedIosDevicesPath, { force: true }).catch(() => undefined)
   }
 
   private async reapStaleHub(): Promise<void> {
@@ -454,12 +538,12 @@ export class LocalDeviceHost {
     }
   }
 
-  /** Reaps orphaned `xcodebuild` AgentDeviceRunnerUITests processes left behind after a crash on macOS. */
-  private async reapOrphanXcTestRunners(): Promise<void> {
-    if (this.os !== 'darwin') return
+  /** Reaps orphaned `xcodebuild` AgentDeviceRunnerUITests processes belonging to Brigade's recorded iOS devices. */
+  private async reapOrphanXcTestRunners(ownedDeviceIds: ReadonlySet<string>): Promise<void> {
+    if (this.os !== 'darwin' || ownedDeviceIds.size === 0) return
     try {
       const { stdout } = await run('ps', ['-eo', 'pid=,command='], { timeout: 5_000 })
-      for (const pid of findOrphanRunnerTestPids(stdout)) {
+      for (const pid of findOrphanRunnerTestPids(stdout, ownedDeviceIds)) {
         try {
           process.kill(pid, 'SIGTERM')
         } catch {
@@ -508,17 +592,19 @@ export class LocalDeviceHost {
   }
 
   /**
-   * Ensures expo-device-hub is running in WebRTC mode. If fresh TURN credentials differ from the
-   * running hub's credentials (or the existing ones are about to expire), restarts the hub cleanly.
+   * Ensures expo-device-hub is running in WebRTC mode. Never restarts while another viewer is
+   * actively streaming (a second viewer's fresh per-request TURN credentials do not require
+   * restarting the hub).
    */
   async ensureHub(turn?: DeviceTurnConfig): Promise<RunningHub> {
-    const desiredKey = turnSignature(turn)
     if (this.hub && this.hub.child.exitCode === null) {
-      const turnExpired =
-        this.hub.turnExpiresAt !== undefined &&
-        Date.now() + TURN_REFRESH_BUFFER_MS >= this.hub.turnExpiresAt
-      const turnChanged = turn !== undefined && this.hub.turnKey !== desiredKey
-      if (!turnExpired && !turnChanged) return this.hub
+      const restart = shouldRestartHub({
+        runningHasTurn: this.hub.hasTurn,
+        runningExpiresAt: this.hub.turnExpiresAt,
+        incomingTurn: turn,
+        activePeerCount: this.activePeers.size,
+      })
+      if (!restart) return this.hub
       await this.stopHub()
     }
     if (this.hubStarting) return this.hubStarting
@@ -594,7 +680,7 @@ export class LocalDeviceHost {
         origin,
         token,
         port,
-        turnKey: turnSignature(turn),
+        hasTurn: hasTurnCredentials(turn),
         ...(turn?.expiresAt ? { turnExpiresAt: turn.expiresAt } : {}),
       }
       this.hub = running
@@ -956,6 +1042,7 @@ export class LocalDeviceHost {
     if (body.type !== 'answer' || typeof body.sdp !== 'string') {
       throw new Error('Device hub returned an invalid WebRTC answer')
     }
+    this.activePeers.add(input.peerSessionId)
     return body.sdp
   }
 
@@ -964,6 +1051,7 @@ export class LocalDeviceHost {
     platform: DevicePlatform
     peerSessionId: string
   }): Promise<void> {
+    this.activePeers.delete(input.peerSessionId)
     if (!this.hub) return
     const path =
       input.platform === 'ios'
@@ -980,6 +1068,7 @@ export class LocalDeviceHost {
   async stopHub(): Promise<void> {
     const current = this.hub
     this.hub = undefined
+    this.activePeers.clear()
     if (current) {
       try {
         current.child.kill('SIGTERM')
@@ -994,5 +1083,7 @@ export class LocalDeviceHost {
     await this.stopHub()
     await this.stopStaleDaemon()
     this.daemon = undefined
+    this.ownedIosDevices.clear()
+    await rm(this.ownedIosDevicesPath, { force: true }).catch(() => undefined)
   }
 }

@@ -57,9 +57,10 @@ the install across restarts.
 - When set, the API mints short-lived (4-hour TTL) ICE credentials per session via
   `POST https://rtc.live.cloudflare.com/v1/turn/keys/{keyId}/credentials/generate-ice-servers`
   and passes the short-lived `--turn-url` / `--turn-username` / `--turn-credential` values to
-  `LocalDeviceHost`. Because `expo-device-hub` takes TURN flags at process start,
-  `LocalDeviceHost` restarts the hub helper automatically if credentials change or approach
-  expiry (simulators themselves remain booted).
+  `LocalDeviceHost`. Because `expo-device-hub` takes TURN flags at process start and each peer
+  authenticates to TURN independently, `LocalDeviceHost` keeps the hub running across multiple
+  viewers and restarts it only when idle and either upgrading from STUN-only or approaching
+  credential expiry (simulators themselves remain booted).
 
 ### Per-session `agent-device` launcher (`apps/runner/src/devices/agent-shim.ts`)
 
@@ -76,11 +77,14 @@ bound device. Launchers are removed when the device closes and pruned on runner 
   macOS while at least one device session is active in any thread, so the Mac stays awake while
   the member watches its iOS Simulator from another computer or a phone. The lock is released
   as soon as the last device closes.
-- PIDs for `expo-device-hub`, `agent-device` daemon, and `caffeinate` are persisted under
-  `<state>/devices/`. On runner startup (`DeviceManager.reapOrphans()`), after verifying the
-  process command matches the recorded helper, any orphans left by a crash or runner update are
-  terminated cleanly. On graceful shutdown or runner auto-update (`updater.handOver`),
-  `DeviceManager.stopAll()` stops helpers and `caffeinate` while leaving simulators booted.
+- PIDs for `expo-device-hub`, `agent-device` daemon, and `caffeinate` — plus the iOS simulator
+  UDIDs opened by Brigade's `agent-device` sessions (`owned-ios-devices.json`) — are persisted
+  under `<state>/devices/`. On runner startup (`DeviceManager.reapOrphans()`), after verifying the
+  process command matches the recorded helper (and only for Brigade-owned simulator UDIDs when
+  reaping orphaned `AgentDeviceRunnerUITests` `xcodebuild` processes), any orphans left by a crash
+  or runner update are terminated cleanly. On graceful shutdown or runner auto-update
+  (`updater.handOver`), `DeviceManager.stopAll()` stops helpers and `caffeinate` while leaving
+  simulators booted.
 
 ## Agent tools (`apps/runner/src/harness/tools.ts`)
 

@@ -42,6 +42,7 @@ import {
   buildHubArgs,
   findOrphanRunnerTestPids,
   parseSimctlDevices,
+  shouldRestartHub,
   sortDevices,
 } from '../src/devices/local-host.js'
 import { DEVICE_MANIFEST_DIR, deviceInstallDir } from '../src/devices/toolchain.js'
@@ -447,15 +448,19 @@ test('iOS text input converts characters to HID key presses with Shift and strea
   ])
 })
 
-test('LocalDeviceHost.reapOrphans closes open sessions, terminates stale daemon, and identifies orphan xcodebuild runners', async () => {
-  // Verify ps parsing matches only AgentDeviceRunnerUITests xcodebuild processes.
+test('LocalDeviceHost.reapOrphans closes open sessions, terminates stale daemon, and only matches Brigade-owned xcodebuild runners', async () => {
+  // Verify ps parsing only matches AgentDeviceRunnerUITests xcodebuild processes for recorded UDIDs.
   const psSample = [
-    '  123 /usr/bin/xcodebuild test-without-building -only-testing:AgentDeviceRunnerUITests/RunnerTests',
+    '  123 /usr/bin/xcodebuild test-without-building -destination platform=iOS Simulator,id=UDID-BRIGADE -only-testing:AgentDeviceRunnerUITests/RunnerTests',
+    '  234 /usr/bin/xcodebuild test-without-building -destination platform=iOS Simulator,id=UDID-STANDALONE -only-testing:AgentDeviceRunnerUITests/RunnerTests',
     '  456 /usr/bin/xcodebuild build -scheme MyUserApp',
-    '  789 grep xcodebuild AgentDeviceRunnerUITests',
-    `  ${process.pid} xcodebuild AgentDeviceRunnerUITests`,
+    '  789 grep xcodebuild AgentDeviceRunnerUITests UDID-BRIGADE',
+    `  ${process.pid} xcodebuild AgentDeviceRunnerUITests UDID-BRIGADE`,
   ].join('\n')
-  assert.deepEqual(findOrphanRunnerTestPids(psSample), [123])
+  // With no Brigade-owned devices recorded, never touch any xcodebuild process.
+  assert.deepEqual(findOrphanRunnerTestPids(psSample, new Set()), [])
+  // With UDID-BRIGADE recorded, kill only 123 and spare standalone agent-device on 234.
+  assert.deepEqual(findOrphanRunnerTestPids(psSample, new Set(['UDID-BRIGADE'])), [123])
 
   const root = await mkdtemp(join(tmpdir(), 'brigade-reap-'))
   const daemonDir = join(root, 'agent-device')
@@ -643,4 +648,233 @@ test('WebRTC offer and close contracts require a valid UUID peerSessionId', () =
     }).success,
     false,
   )
+})
+
+test('shouldRestartHub never cuts an active viewer and never restarts just for a second viewer fresh TURN creds', () => {
+  const now = 1_000_000
+  const turnA = {
+    stunUrls: ['stun:stun.cloudflare.com:3478'],
+    turnUrls: ['turn:turn.cloudflare.com:3478?transport=udp'],
+    turnUsername: 'viewer-1',
+    turnCredential: 'secret-1',
+    expiresAt: now + 3_600_000,
+  }
+  const turnB = {
+    ...turnA,
+    turnUsername: 'viewer-2',
+    turnCredential: 'secret-2',
+  }
+
+  // Hub already running with valid TURN: second viewer's fresh credentials never restart it.
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: turnA.expiresAt,
+      incomingTurn: turnB,
+      activePeerCount: 1,
+      now,
+    }),
+    false,
+  )
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: turnA.expiresAt,
+      incomingTurn: turnB,
+      activePeerCount: 0,
+      now,
+    }),
+    false,
+  )
+
+  // STUN-only hub upgrades to TURN when idle, but never while a viewer is live.
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: false,
+      incomingTurn: turnA,
+      activePeerCount: 0,
+      now,
+    }),
+    true,
+  )
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: false,
+      incomingTurn: turnA,
+      activePeerCount: 1,
+      now,
+    }),
+    false,
+  )
+
+  // Expired TURN restarts when idle, but never cuts a live viewer.
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: now + 10_000,
+      incomingTurn: turnB,
+      activePeerCount: 0,
+      now,
+    }),
+    true,
+  )
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: now + 10_000,
+      incomingTurn: turnB,
+      activePeerCount: 1,
+      now,
+    }),
+    false,
+  )
+})
+
+test('DeviceManager closes input/WebRTC on close, refuses late offers without acquiring caffeinate, and reports shutdown errors', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-mgr-'))
+  const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })
+  await new Promise<void>((resolve) => wss.once('listening', resolve))
+  const wsAddr = wss.address()
+  assert.ok(wsAddr && typeof wsAddr === 'object')
+
+  const fakeCafSpawns: Array<{ killed: boolean }> = []
+  const caffeinate = new CaffeinateLock(join(root, 'caffeinate.json'), 'darwin', () => {
+    const ee = new EventEmitter() as EventEmitter & { pid: number; kill: () => boolean }
+    const rec = { killed: false }
+    fakeCafSpawns.push(rec)
+    ee.pid = 999992
+    ee.kill = () => {
+      rec.killed = true
+      ee.emit('exit', 0, null)
+      return true
+    }
+    return ee
+  })
+
+  let attachCalls = 0
+  let webrtcOfferCalls = 0
+  const closedPeers: string[] = []
+  let failShutdown = false
+
+  const stubHost = {
+    listDevices: async () => ({
+      platforms: [{ platform: 'ios' as const, available: true }],
+      devices: [
+        {
+          id: 'UDID-1',
+          name: 'iPhone 16',
+          platform: 'ios' as const,
+          version: 'iOS 18.2',
+          booted: true,
+          physical: false,
+        },
+      ],
+    }),
+    attachDevice: async () => {
+      attachCalls += 1
+      return { origin: `http://127.0.0.1:${wsAddr.port}`, token: 'tok' }
+    },
+    webrtcOffer: async () => {
+      webrtcOfferCalls += 1
+      return 'v=0\r\nanswer'
+    },
+    webrtcClose: async ({ peerSessionId }: { peerSessionId: string }) => {
+      closedPeers.push(peerSessionId)
+    },
+    releaseAgentSession: async () => {},
+    forgetOwnedIosDevice: async () => {},
+    shutdownDevice: async () => {
+      if (failShutdown) throw new Error('simctl shutdown timed out')
+    },
+  } as unknown as LocalDeviceHost
+
+  const events: DeviceInfo[] = []
+  const closedStreams: Array<{ streamId: string; reason?: string }> = []
+  const manager = new DeviceManager({
+    stateRoot: root,
+    cloud: false,
+    host: stubHost,
+    caffeinate,
+    emitChanged: (_sessionId, info) => events.push(info),
+    onScreen: () => {},
+    onInputClosed: (streamId, reason) => closedStreams.push({ streamId, reason }),
+  })
+
+  try {
+    // Open booted device, connect WebRTC peer & input bridge.
+    await manager.open({ sessionId: 's1', deviceId: 'UDID-1', platform: 'ios', forAgent: false })
+    assert.equal(caffeinate.active, true)
+    const peerId = '11111111-1111-4111-8111-111111111111'
+    const answer = await manager.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: peerId,
+      sdp: 'v=0\r\noffer',
+    })
+    assert.equal(answer, 'v=0\r\nanswer')
+    await manager.openInputBridge({
+      streamId: 'stream-1',
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+    })
+    assert.equal(manager.inputBridge.count, 1)
+
+    // Close without shutting down simulator: input bridge + WebRTC peer + caffeinate all close.
+    await manager.close({ sessionId: 's1', deviceId: 'UDID-1', shutdown: false })
+    assert.equal(manager.isOpen('s1', 'UDID-1'), false)
+    assert.equal(manager.inputBridge.count, 0)
+    assert.deepEqual(closedPeers, [peerId])
+    assert.ok(closedStreams.some((s) => s.streamId === 'stream-1' && s.reason === 'Device closed'))
+    assert.equal(caffeinate.active, false)
+    assert.equal(caffeinate.count, 0)
+
+    // Reconnecting input bridge on closed session is refused without touching host.
+    const attachesBefore = attachCalls
+    await manager.openInputBridge({
+      streamId: 'stream-2',
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+    })
+    assert.equal(attachCalls, attachesBefore)
+    assert.ok(
+      closedStreams.some((s) => s.streamId === 'stream-2' && /not open/i.test(s.reason ?? '')),
+    )
+
+    // Late WebRTC offer on closed session is refused and NEVER re-acquires caffeinate.
+    const offersBefore = webrtcOfferCalls
+    await assert.rejects(
+      () =>
+        manager.webrtcOffer({
+          sessionId: 's1',
+          deviceId: 'UDID-1',
+          platform: 'ios',
+          peerSessionId: '22222222-2222-4222-8222-222222222222',
+          sdp: 'v=0\r\nlate',
+        }),
+      /not open/i,
+    )
+    assert.equal(webrtcOfferCalls, offersBefore)
+    assert.equal(caffeinate.active, false)
+    assert.equal(caffeinate.count, 0)
+
+    // Failed shutdown reports the error while still cleaning up session state & caffeinate.
+    await manager.open({ sessionId: 's2', deviceId: 'UDID-1', platform: 'ios', forAgent: false })
+    assert.equal(caffeinate.active, true)
+    failShutdown = true
+    await assert.rejects(
+      () => manager.close({ sessionId: 's2', deviceId: 'UDID-1', shutdown: true }),
+      /simctl shutdown timed out/,
+    )
+    assert.equal(manager.isOpen('s2', 'UDID-1'), false)
+    assert.equal(caffeinate.active, false)
+    const lastEvent = events.at(-1)
+    assert.equal(lastEvent?.status, 'stopped')
+    assert.match(lastEvent?.reason ?? '', /shutdown failed: simctl shutdown timed out/)
+  } finally {
+    await new Promise<void>((resolve) => wss.close(() => resolve()))
+    await rm(root, { recursive: true, force: true })
+  }
 })

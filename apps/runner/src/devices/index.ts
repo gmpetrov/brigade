@@ -76,6 +76,11 @@ export class DeviceManager {
   readonly inputBridge: DeviceInputBridge
   /** Open devices per thread sessionId -> Map<deviceId, DeviceInfo>. */
   private readonly openByThread = new Map<string, Map<string, DeviceInfo>>()
+  /** Active WebRTC peer session IDs keyed by `${sessionId}:${deviceId}` so close tears them down. */
+  private readonly peersByDevice = new Map<
+    string,
+    Set<{ peerSessionId: string; platform: DevicePlatform }>
+  >()
   /** Last discovered device catalog so open() can pick a device without re-listing. */
   private lastDevices: DeviceSummary[] = []
 
@@ -98,6 +103,10 @@ export class DeviceManager {
 
   has(sessionId: string): boolean {
     return (this.openByThread.get(sessionId)?.size ?? 0) > 0
+  }
+
+  isOpen(sessionId: string, deviceId: string): boolean {
+    return this.openByThread.get(sessionId)?.has(deviceId) ?? false
   }
 
   openForThread(sessionId: string): DeviceInfo[] {
@@ -212,6 +221,9 @@ export class DeviceManager {
       }
       const toolchain = await this.host.ensureToolchain()
       const endpoint = await this.host.ensureAgentDaemon()
+      if (target.platform === 'ios') {
+        await this.host.recordOwnedIosDevice(resolvedId)
+      }
       const session = agentDeviceSessionName(input.sessionId, resolvedId)
       const configPath = await writeAgentDeviceConfig(this.options.stateRoot, session, endpoint)
       const command = await bindAgentDeviceLauncher({
@@ -251,23 +263,54 @@ export class DeviceManager {
         ? [map.get(input.deviceId)!]
         : []
       : [...map.values()]
+    let firstShutdownError: Error | undefined
     for (const dev of targets) {
       map.delete(dev.deviceId)
+      this.inputBridge.closeForDevice(input.sessionId, dev.deviceId, 'Device closed')
+      const peerKey = `${input.sessionId}:${dev.deviceId}`
+      const peers = this.peersByDevice.get(peerKey)
+      if (peers) {
+        this.peersByDevice.delete(peerKey)
+        for (const peer of peers) {
+          await this.host
+            .webrtcClose({
+              deviceId: dev.deviceId,
+              platform: peer.platform,
+              peerSessionId: peer.peerSessionId,
+            })
+            .catch(() => undefined)
+        }
+      }
       const session = agentDeviceSessionName(input.sessionId, dev.deviceId)
       await this.host.releaseAgentSession(session)
       await removeAgentDeviceLauncher(this.options.stateRoot, session)
       await this.caffeinate.release(`${input.sessionId}:${dev.deviceId}`)
+      if (dev.platform === 'ios') {
+        const stillOpenElsewhere = [...this.openByThread.values()].some((m) => m.has(dev.deviceId))
+        if (!stillOpenElsewhere) {
+          await this.host.forgetOwnedIosDevice(dev.deviceId)
+        }
+      }
+      let shutdownError: string | undefined
       if (input.shutdown) {
-        await this.host
-          .shutdownDevice({ id: dev.deviceId, platform: dev.platform })
-          .catch(() => undefined)
+        try {
+          await this.host.shutdownDevice({ id: dev.deviceId, platform: dev.platform })
+        } catch (error) {
+          const err = error instanceof Error ? error : new Error(String(error))
+          shutdownError = err.message
+          firstShutdownError ??= err
+        }
       }
       this.options.emitChanged(
         input.sessionId,
         {
           ...dev,
           status: 'stopped',
-          reason: input.shutdown ? 'Device shut down' : 'Closed',
+          reason: shutdownError
+            ? `Closed (shutdown failed: ${shutdownError})`
+            : input.shutdown
+              ? 'Device shut down'
+              : 'Closed',
         },
         input.teammateId,
       )
@@ -276,6 +319,7 @@ export class DeviceManager {
       this.openByThread.delete(input.sessionId)
       this.inputBridge.closeForSession(input.sessionId)
     }
+    if (firstShutdownError) throw firstShutdownError
   }
 
   async screenshot(input: {
@@ -306,8 +350,28 @@ export class DeviceManager {
     turn?: DeviceTurnConfig
   }): Promise<string> {
     if (this.options.cloud) throw new Error(CLOUD_PHASE1_NOTICE)
-    await this.caffeinate.acquire(`${input.sessionId}:${input.deviceId}`)
-    return this.host.webrtcOffer(input)
+    if (!this.isOpen(input.sessionId, input.deviceId)) {
+      throw new Error(`Device ${input.deviceId} is not open in this thread. Open the device first.`)
+    }
+    const answer = await this.host.webrtcOffer(input)
+    if (!this.isOpen(input.sessionId, input.deviceId)) {
+      await this.host
+        .webrtcClose({
+          deviceId: input.deviceId,
+          platform: input.platform,
+          peerSessionId: input.peerSessionId,
+        })
+        .catch(() => undefined)
+      throw new Error(`Device ${input.deviceId} was closed while connecting.`)
+    }
+    const peerKey = `${input.sessionId}:${input.deviceId}`
+    let peers = this.peersByDevice.get(peerKey)
+    if (!peers) {
+      peers = new Set()
+      this.peersByDevice.set(peerKey, peers)
+    }
+    peers.add({ peerSessionId: input.peerSessionId, platform: input.platform })
+    return answer
   }
 
   async webrtcClose(input: {
@@ -316,6 +380,12 @@ export class DeviceManager {
     peerSessionId: string
   }): Promise<void> {
     if (this.options.cloud) return
+    for (const [key, peers] of this.peersByDevice) {
+      for (const peer of peers) {
+        if (peer.peerSessionId === input.peerSessionId) peers.delete(peer)
+      }
+      if (peers.size === 0) this.peersByDevice.delete(key)
+    }
     await this.host.webrtcClose(input)
   }
 
@@ -329,8 +399,16 @@ export class DeviceManager {
       this.options.onInputClosed(input.streamId, CLOUD_PHASE1_NOTICE)
       return
     }
+    if (!this.isOpen(input.sessionId, input.deviceId)) {
+      this.options.onInputClosed(input.streamId, 'Device is not open in this thread')
+      return
+    }
     try {
       const hub = await this.host.attachDevice({ id: input.deviceId, platform: input.platform })
+      if (!this.isOpen(input.sessionId, input.deviceId)) {
+        this.options.onInputClosed(input.streamId, 'Device is not open in this thread')
+        return
+      }
       this.inputBridge.open({
         ...input,
         hubOrigin: hub.origin,
@@ -363,6 +441,7 @@ export class DeviceManager {
       }
     }
     this.openByThread.clear()
+    this.peersByDevice.clear()
     await this.caffeinate.stop()
     await this.host.stopAll()
   }
