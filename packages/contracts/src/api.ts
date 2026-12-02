@@ -541,6 +541,12 @@ export const BrowserToApi = z.discriminatedUnion('type', [
     event: DeviceInputEvent,
   }),
   z.object({ type: z.literal('device.input.close'), streamId: z.string() }),
+  /** Presence heartbeat sent every ~30 s while a browser WebRTC viewer is connected (docs/devices.md). */
+  z.object({
+    type: z.literal('device.peer.heartbeat'),
+    sessionId: z.string(),
+    peerSessionId: z.uuid(),
+  }),
   /** The dashboard is in view or not: notifications wait while a member is looking. */
   z.object({ type: z.literal('presence'), visible: z.boolean() }),
   /**

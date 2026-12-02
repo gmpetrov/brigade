@@ -35,8 +35,8 @@ const HUB_TOKEN_PATTERN = /\btoken=([\w.~-]+)/
 const DEFAULT_STUN_URL = 'stun:stun.cloudflare.com:3478'
 const TURN_REFRESH_BUFFER_MS = 60_000
 export const CLOSED_PEER_TTL_MS = 5 * 60_000
-export const DETACHED_PEER_GRACE_MS = 10_000
-export const PEER_IDLE_TTL_MS = 10 * 60_000
+/** A viewer that stops sending `device.peer.heartbeat` for this long is pruned and tombstoned. */
+export const PEER_HEARTBEAT_TIMEOUT_MS = 90_000
 const MAX_CLOSED_PEERS = 512
 
 type HubRecord = { pid: number; port: number; entryPath: string }
@@ -47,14 +47,16 @@ export type TrackedPeer = {
   readonly sessionId?: string
   readonly deviceId: string
   readonly platform: DevicePlatform
-  lastActivityAt: number
-  detachedAt?: number
+  lastHeartbeatAt: number
 }
 
 /**
- * Tracks live WebRTC viewers and recently-closed peer tombstones so:
+ * Tracks live WebRTC viewers and recently-closed/pruned peer tombstones so:
  *  - an out-of-order `webrtcClose` arriving before or during `webrtcOffer` prevents a phantom peer,
- *  - peers whose input channel disconnected or that went inactive are pruned automatically, and
+ *  - passive viewers that keep sending `device.peer.heartbeat` stay alive indefinitely without
+ *    needing to tap or type (and without depending on the input channel),
+ *  - viewers silent for `PEER_HEARTBEAT_TIMEOUT_MS` (90 s) are pruned and tombstoned so TURN
+ *    credentials can always renew and late messages for pruned peers are refused, and
  *  - `shouldRestartHub` only counts genuinely live viewers.
  */
 export class PeerRegistry {
@@ -72,6 +74,11 @@ export class PeerRegistry {
     }
   }
 
+  private recordTombstone(peerSessionId: string, now: number): void {
+    this.pruneClosed(now)
+    this.closed.set(peerSessionId, now)
+  }
+
   isClosed(peerSessionId: string, now = Date.now()): boolean {
     this.pruneClosed(now)
     return this.closed.has(peerSessionId)
@@ -79,8 +86,7 @@ export class PeerRegistry {
 
   markClosed(peerSessionId: string, now = Date.now()): void {
     this.active.delete(peerSessionId)
-    this.pruneClosed(now)
-    this.closed.set(peerSessionId, now)
+    this.recordTombstone(peerSessionId, now)
   }
 
   register(
@@ -95,41 +101,32 @@ export class PeerRegistry {
     if (this.isClosed(peer.peerSessionId, now)) return false
     this.active.set(peer.peerSessionId, {
       ...peer,
-      lastActivityAt: now,
+      lastHeartbeatAt: now,
     })
     return true
   }
 
-  touchDevice(sessionId: string, deviceId: string, now = Date.now()): void {
-    for (const peer of this.active.values()) {
-      if (peer.sessionId === sessionId && peer.deviceId === deviceId) {
-        peer.lastActivityAt = now
-        peer.detachedAt = undefined
-      }
+  /** Refreshes a live viewer's liveness timestamp. Returns false for unknown, closed, or expired peers. */
+  heartbeat(peerSessionId: string, now = Date.now()): boolean {
+    if (this.isClosed(peerSessionId, now)) return false
+    const peer = this.active.get(peerSessionId)
+    if (!peer) return false
+    if (now - peer.lastHeartbeatAt >= PEER_HEARTBEAT_TIMEOUT_MS) {
+      this.active.delete(peerSessionId)
+      this.recordTombstone(peerSessionId, now)
+      return false
     }
+    peer.lastHeartbeatAt = now
+    return true
   }
 
-  markDeviceDetached(sessionId: string, deviceId: string, now = Date.now()): void {
-    for (const peer of this.active.values()) {
-      if (
-        peer.sessionId === sessionId &&
-        peer.deviceId === deviceId &&
-        peer.detachedAt === undefined
-      ) {
-        peer.detachedAt = now
-      }
-    }
-  }
-
-  /** Removes and returns peers that are detached past grace or idle past TTL. */
+  /** Removes, tombstones, and returns peers that missed heartbeats past `PEER_HEARTBEAT_TIMEOUT_MS`. */
   prune(now = Date.now()): TrackedPeer[] {
     const expired: TrackedPeer[] = []
     for (const [id, peer] of this.active) {
-      const detachedTooLong =
-        peer.detachedAt !== undefined && now - peer.detachedAt >= DETACHED_PEER_GRACE_MS
-      const idleTooLong = now - peer.lastActivityAt >= PEER_IDLE_TTL_MS
-      if (detachedTooLong || idleTooLong) {
+      if (now - peer.lastHeartbeatAt >= PEER_HEARTBEAT_TIMEOUT_MS) {
         this.active.delete(id)
+        this.recordTombstone(id, now)
         expired.push(peer)
       }
     }
@@ -1038,12 +1035,8 @@ export class LocalDeviceHost {
     ).catch(() => undefined)
   }
 
-  touchPeerActivity(sessionId: string, deviceId: string): void {
-    this.peers.touchDevice(sessionId, deviceId)
-  }
-
-  markPeersDetached(sessionId: string, deviceId: string): void {
-    this.peers.markDeviceDetached(sessionId, deviceId)
+  heartbeatPeer(peerSessionId: string): boolean {
+    return this.peers.heartbeat(peerSessionId)
   }
 
   async webrtcOffer(input: {

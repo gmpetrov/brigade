@@ -951,6 +951,8 @@ async function start() {
         return devices.sendInput(message.streamId, message.event)
       case 'device.input.close':
         return devices.closeInputBridge(message.streamId)
+      case 'device.peer.heartbeat':
+        return devices.heartbeatPeer(message.peerSessionId)
       case 'project.describe':
         return describeProject(message).then((result) => connection.send(result))
       case 'repos.changed':

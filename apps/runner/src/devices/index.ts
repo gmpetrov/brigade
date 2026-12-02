@@ -81,8 +81,6 @@ export class DeviceManager {
     string,
     Set<{ peerSessionId: string; platform: DevicePlatform }>
   >()
-  /** Maps active input streamId -> { sessionId, deviceId } so unexpected closes mark peers detached. */
-  private readonly streamDevices = new Map<string, { sessionId: string; deviceId: string }>()
   /** Last discovered device catalog so open() can pick a device without re-listing. */
   private lastDevices: DeviceSummary[] = []
 
@@ -90,14 +88,7 @@ export class DeviceManager {
     this.host = options.host ?? new LocalDeviceHost(options.stateRoot)
     this.caffeinate =
       options.caffeinate ?? new CaffeinateLock(join(options.stateRoot, 'caffeinate.json'))
-    this.inputBridge = new DeviceInputBridge(options.onScreen, (streamId, reason) => {
-      const meta = this.streamDevices.get(streamId)
-      this.streamDevices.delete(streamId)
-      if (meta && !this.inputBridge.hasForDevice(meta.sessionId, meta.deviceId)) {
-        this.host.markPeersDetached?.(meta.sessionId, meta.deviceId)
-      }
-      options.onInputClosed(streamId, reason)
-    })
+    this.inputBridge = new DeviceInputBridge(options.onScreen, options.onInputClosed)
   }
 
   /** Reaps orphaned helpers (hub, agent-device daemon, caffeinate, stale launchers) on startup. */
@@ -389,6 +380,11 @@ export class DeviceManager {
     await this.host.webrtcClose(input)
   }
 
+  heartbeatPeer(peerSessionId: string): void {
+    if (this.options.cloud) return
+    this.host.heartbeatPeer?.(peerSessionId)
+  }
+
   async openInputBridge(input: {
     streamId: string
     sessionId: string
@@ -409,18 +405,12 @@ export class DeviceManager {
         this.options.onInputClosed(input.streamId, 'Device is not open in this thread')
         return
       }
-      this.streamDevices.set(input.streamId, {
-        sessionId: input.sessionId,
-        deviceId: input.deviceId,
-      })
       this.inputBridge.open({
         ...input,
         hubOrigin: hub.origin,
         hubToken: hub.token,
       })
-      this.host.touchPeerActivity?.(input.sessionId, input.deviceId)
     } catch (error) {
-      this.streamDevices.delete(input.streamId)
       this.options.onInputClosed(
         input.streamId,
         error instanceof Error ? error.message : String(error),
@@ -429,18 +419,11 @@ export class DeviceManager {
   }
 
   sendInput(streamId: string, event: DeviceInputEvent): void {
-    const meta = this.inputBridge.meta(streamId)
-    if (meta) this.host.touchPeerActivity?.(meta.sessionId, meta.deviceId)
     this.inputBridge.send(streamId, event)
   }
 
   closeInputBridge(streamId: string): void {
-    const meta = this.inputBridge.meta(streamId) ?? this.streamDevices.get(streamId)
-    this.streamDevices.delete(streamId)
     this.inputBridge.close(streamId)
-    if (meta && !this.inputBridge.hasForDevice(meta.sessionId, meta.deviceId)) {
-      this.host.markPeersDetached?.(meta.sessionId, meta.deviceId)
-    }
   }
 
   /** Stops helpers cleanly on runner shutdown or auto-update (simulators themselves keep running). */
@@ -455,7 +438,6 @@ export class DeviceManager {
     }
     this.openByThread.clear()
     this.peersByDevice.clear()
-    this.streamDevices.clear()
     await this.caffeinate.stop()
     await this.host.stopAll()
   }

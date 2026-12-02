@@ -4,6 +4,7 @@ import {
   hasNonLocalIceServers,
   hasRemoteIceCandidate,
   isH264MimeType,
+  isPeerConnectionConnected,
   normalizeTouchPoint,
   renderedVideoRect,
 } from '../lib/device-stream'
@@ -62,4 +63,27 @@ test('WebRTC codec and ICE candidate helpers classify H.264 and srflx/relay cand
   assert.equal(hasNonLocalIceServers([]), false)
   assert.equal(hasNonLocalIceServers([{ urls: ['stun:stun.cloudflare.com:3478'] }]), true)
   assert.equal(hasNonLocalIceServers([{ urls: 'turns:turn.cloudflare.com:5349' }]), true)
+
+  assert.equal(
+    isPeerConnectionConnected({ connectionState: 'connected', iceConnectionState: 'connected' }),
+    true,
+  )
+  assert.equal(
+    isPeerConnectionConnected({ connectionState: 'connecting', iceConnectionState: 'connected' }),
+    false,
+  )
+  assert.equal(
+    isPeerConnectionConnected({
+      connectionState: 'disconnected',
+      iceConnectionState: 'disconnected',
+    }),
+    false,
+  )
+  assert.equal(
+    isPeerConnectionConnected({
+      connectionState: undefined as unknown as RTCPeerConnectionState,
+      iceConnectionState: 'completed',
+    }),
+    true,
+  )
 })

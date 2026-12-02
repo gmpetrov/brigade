@@ -220,20 +220,6 @@ export function DeviceView({
     if (hidden || !activeId || !activePlatform || !videoRef.current) return
     setStreamStatus('connecting')
     setStreamDetail(undefined)
-    const rtc = createDeviceWebRtcClient({
-      threadId,
-      deviceId: activeId,
-      platform: activePlatform,
-      video: videoRef.current,
-      ...(iceServers ? { initialIceServers: iceServers } : {}),
-      onStatus: (status, detail) => {
-        setStreamStatus(status)
-        setStreamDetail(detail)
-      },
-      onVideoSize: (width, height) => setVideoSize({ width, height }),
-    })
-    rtcRef.current = rtc
-
     const input = createDeviceInputChannel({
       threadId,
       deviceId: activeId,
@@ -244,6 +230,21 @@ export function DeviceView({
       },
     })
     inputRef.current = input
+
+    const rtc = createDeviceWebRtcClient({
+      threadId,
+      deviceId: activeId,
+      platform: activePlatform,
+      video: videoRef.current,
+      ...(iceServers ? { initialIceServers: iceServers } : {}),
+      sendHeartbeat: (peerSessionId) => input.sendHeartbeat(peerSessionId),
+      onStatus: (status, detail) => {
+        setStreamStatus(status)
+        setStreamDetail(detail)
+      },
+      onVideoSize: (width, height) => setVideoSize({ width, height }),
+    })
+    rtcRef.current = rtc
 
     return () => {
       rtc.close()

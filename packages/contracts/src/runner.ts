@@ -1504,6 +1504,7 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     event: DeviceInputEvent,
   }),
   z.object({ type: z.literal('device.input.close'), streamId: z.string() }),
+  z.object({ type: z.literal('device.peer.heartbeat'), peerSessionId: z.uuid() }),
   /** The connector call (or credential request) waits for a person's approval (ticket). */
   z.object({
     type: z.literal('connector.pending'),

@@ -38,9 +38,8 @@ import {
   remapIosTouch,
 } from '../src/devices/input-bridge.js'
 import {
-  DETACHED_PEER_GRACE_MS,
   LocalDeviceHost,
-  PEER_IDLE_TTL_MS,
+  PEER_HEARTBEAT_TIMEOUT_MS,
   PeerRegistry,
   buildHubArgs,
   parseSimctlDevices,
@@ -885,11 +884,11 @@ test('DeviceManager closes input/WebRTC on close, refuses late offers without ac
   }
 })
 
-test('PeerRegistry and LocalDeviceHost prevent phantom viewers on out-of-order close and prune detached/idle peers', async () => {
+test('PeerRegistry and LocalDeviceHost keep passive heartbeating viewers alive >10m, prune silent peers after 90s, and prevent phantom viewers', async () => {
   const registry = new PeerRegistry()
   const t0 = 1_000_000
 
-  // Close arrives before offer: register() refuses and liveCount stays 0.
+  // 1. Close arrives before offer: register() refuses and liveCount stays 0.
   const peerA = '11111111-1111-4111-8111-111111111111'
   registry.markClosed(peerA, t0)
   assert.equal(
@@ -901,35 +900,67 @@ test('PeerRegistry and LocalDeviceHost prevent phantom viewers on out-of-order c
   )
   assert.equal(registry.liveCount(t0 + 100), 0)
 
-  // Live peer whose input bridge detaches is pruned after DETACHED_PEER_GRACE_MS.
-  const peerB = '22222222-2222-4222-8222-222222222222'
+  // 2. Passive viewer sending heartbeats every 30 s with ZERO taps/typing survives > 10 minutes
+  //    and blocks hub restarts even when TURN is expiring or a second viewer arrives.
+  const passivePeer = '22222222-2222-4222-8222-222222222222'
   assert.equal(
     registry.register(
-      { peerSessionId: peerB, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+      { peerSessionId: passivePeer, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
       t0,
     ),
     true,
   )
-  assert.equal(registry.liveCount(t0), 1)
-  registry.markDeviceDetached('s1', 'UDID-1', t0 + 1_000)
-  assert.equal(registry.liveCount(t0 + 1_000 + DETACHED_PEER_GRACE_MS - 1), 1)
-  const detachedExpired = registry.prune(t0 + 1_000 + DETACHED_PEER_GRACE_MS)
-  assert.deepEqual(
-    detachedExpired.map((p) => p.peerSessionId),
-    [peerB],
+  let now = t0
+  for (let i = 0; i < 24; i++) {
+    // 24 * 30s = 12 minutes (> 10 min) of pure watching, zero input
+    now += 30_000
+    assert.equal(registry.heartbeat(passivePeer, now), true)
+    assert.equal(registry.liveCount(now), 1)
+  }
+  assert.equal(
+    shouldRestartHub({
+      runningHasTurn: true,
+      runningExpiresAt: now - 1_000,
+      incomingTurn: {
+        stunUrls: ['stun:stun.cloudflare.com:3478'],
+        turnUrls: ['turn:turn.cloudflare.com:3478'],
+        turnUsername: 'viewer-2',
+        turnCredential: 'secret-2',
+        expiresAt: now + 3_600_000,
+      },
+      activePeerCount: registry.liveCount(now),
+      now,
+    }),
+    false,
   )
-  assert.equal(registry.liveCount(t0 + 1_000 + DETACHED_PEER_GRACE_MS), 0)
 
-  // An unclosed peer with no activity is pruned after PEER_IDLE_TTL_MS so TURN renewal is never blocked.
-  const peerC = '33333333-3333-4333-8333-333333333333'
-  registry.register(
-    { peerSessionId: peerC, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
-    t0,
+  // 3. Silent viewer with no heartbeat for >= 90 s is pruned and tombstoned (refused thereafter).
+  const silentPeer = '33333333-3333-4333-8333-333333333333'
+  assert.equal(
+    registry.register(
+      { peerSessionId: silentPeer, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+      now,
+    ),
+    true,
   )
-  assert.equal(registry.liveCount(t0 + PEER_IDLE_TTL_MS - 1), 1)
-  assert.equal(registry.liveCount(t0 + PEER_IDLE_TTL_MS), 0)
+  assert.equal(registry.liveCount(now + PEER_HEARTBEAT_TIMEOUT_MS - 1), 2)
+  // Advance past 90 s while keeping passivePeer heartbeating? Let's let both stop to verify expiry:
+  const expired = registry.prune(now + PEER_HEARTBEAT_TIMEOUT_MS)
+  assert.equal(expired.length, 2)
+  assert.equal(registry.liveCount(now + PEER_HEARTBEAT_TIMEOUT_MS), 0)
+  // Pruned peer is tombstoned: late heartbeats and late re-registrations are refused.
+  assert.equal(registry.isClosed(silentPeer, now + PEER_HEARTBEAT_TIMEOUT_MS + 100), true)
+  assert.equal(registry.heartbeat(silentPeer, now + PEER_HEARTBEAT_TIMEOUT_MS + 100), false)
+  assert.equal(
+    registry.register(
+      { peerSessionId: silentPeer, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+      now + PEER_HEARTBEAT_TIMEOUT_MS + 100,
+    ),
+    false,
+  )
 
-  // End-to-end LocalDeviceHost race: webrtcClose arrives before webrtcOffer, and also mid-flight.
+  // 4. End-to-end LocalDeviceHost: passive viewer survives ensureHub() & second viewer,
+  //    while out-of-order webrtcClose before & mid-flight leaves 0 phantom viewers.
   const raceRoot = await mkdtemp(join(tmpdir(), 'brigade-peer-race-'))
   const host = new LocalDeviceHost(raceRoot)
   const hubCloses: string[] = []
@@ -937,15 +968,22 @@ test('PeerRegistry and LocalDeviceHost prevent phantom viewers on out-of-order c
   const offerHeld = new Promise<void>((resolve) => {
     releaseOffer = resolve
   })
+  let holdNextOffer = false
   const fakeHub = createServer((req, res) => {
     let body = ''
     req.on('data', (c) => (body += c))
     req.on('end', () => {
       if (req.url?.includes('/webrtc/offer')) {
-        void offerHeld.then(() => {
+        const reply = () => {
           res.writeHead(200, { 'content-type': 'application/json' })
           res.end(JSON.stringify({ type: 'answer', sdp: 'v=0\r\nanswer' }))
-        })
+        }
+        if (holdNextOffer) {
+          holdNextOffer = false
+          void offerHeld.then(reply)
+        } else {
+          reply()
+        }
         return
       }
       if (req.url?.includes('/webrtc/close')) {
@@ -962,17 +1000,63 @@ test('PeerRegistry and LocalDeviceHost prevent phantom viewers on out-of-order c
   await new Promise<void>((resolve) => fakeHub.listen(0, '127.0.0.1', resolve))
   const hubAddr = fakeHub.address()
   assert.ok(hubAddr && typeof hubAddr === 'object')
-  // Inject a running hub handle so we test LocalDeviceHost.webrtcOffer/webrtcClose directly.
-  ;(host as unknown as Record<string, unknown>).hub = {
-    child: { exitCode: null, kill: () => true },
+  let hubKilled = false
+  const initialHub = {
+    child: {
+      exitCode: null,
+      kill: () => {
+        hubKilled = true
+        return true
+      },
+    },
     origin: `http://127.0.0.1:${hubAddr.port}`,
     token: 'tok',
     port: hubAddr.port,
-    hasTurn: true,
-    turnExpiresAt: Date.now() + 3_600_000,
+    hasTurn: false,
   }
+  ;(host as unknown as Record<string, unknown>).hub = initialHub
   try {
-    // 1. Close before offer -> offer rejected immediately, liveCount stays 0.
+    // 4a. Passive viewer connects and sends heartbeat; ensureHub() with TURN & second viewer keeps hub alive.
+    const viewer1 = '66666666-6666-4666-8666-666666666666'
+    const viewer2 = '77777777-7777-4777-8777-777777777777'
+    await host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: viewer1,
+      sdp: 'v=0\r\n',
+    })
+    assert.equal(host.heartbeatPeer(viewer1), true)
+    const sameHub = await host.ensureHub({
+      stunUrls: ['stun:stun.cloudflare.com:3478'],
+      turnUrls: ['turn:turn.cloudflare.com:3478'],
+      turnUsername: 'u2',
+      turnCredential: 'c2',
+      expiresAt: Date.now() + 3_600_000,
+    })
+    assert.equal(sameHub, initialHub)
+    assert.equal(hubKilled, false)
+    await host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: viewer2,
+      sdp: 'v=0\r\n',
+      turn: {
+        stunUrls: ['stun:stun.cloudflare.com:3478'],
+        turnUrls: ['turn:turn.cloudflare.com:3478'],
+        turnUsername: 'u2',
+        turnCredential: 'c2',
+        expiresAt: Date.now() + 3_600_000,
+      },
+    })
+    assert.equal(hubKilled, false)
+    assert.equal(host.peers.liveCount(), 2)
+    await host.webrtcClose({ deviceId: 'UDID-1', platform: 'ios', peerSessionId: viewer1 })
+    await host.webrtcClose({ deviceId: 'UDID-1', platform: 'ios', peerSessionId: viewer2 })
+    assert.equal(host.peers.liveCount(), 0)
+
+    // 4b. Close before offer -> offer rejected immediately, liveCount stays 0.
     const preClosed = '44444444-4444-4444-8444-444444444444'
     await host.webrtcClose({ deviceId: 'UDID-1', platform: 'ios', peerSessionId: preClosed })
     await assert.rejects(
@@ -988,8 +1072,9 @@ test('PeerRegistry and LocalDeviceHost prevent phantom viewers on out-of-order c
     )
     assert.equal(host.peers.liveCount(), 0)
 
-    // 2. Close arrives while offer is in flight -> hub peer is torn down, offer rejects, liveCount stays 0.
+    // 4c. Close arrives while offer is in flight -> hub peer is torn down, offer rejects, liveCount stays 0.
     const midFlight = '55555555-5555-4555-8555-555555555555'
+    holdNextOffer = true
     const inFlight = host.webrtcOffer({
       sessionId: 's1',
       deviceId: 'UDID-1',

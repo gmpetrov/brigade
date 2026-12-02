@@ -121,9 +121,12 @@ Codex):
   - `POST /threads/:id/device/screenshot` (returns `image/png`)
 - WebSocket messages (`packages/contracts/src/{api,runner}.ts`):
   - Browser ↔ API: `device.input.open`, `device.input.send`, `device.input.close`,
-    `device.screen`, `device.input.closed`.
+    `device.peer.heartbeat` (sent every ~30 s while a WebRTC viewer is connected; viewers silent
+    for 90 s are pruned and tombstoned so TURN credentials can renew without interrupting passive
+    viewers), `device.screen`, `device.input.closed`.
   - API ↔ Runner: `device.list`, `device.open`, `device.close`, `device.screenshot`,
-    `device.webrtc.offer`, `device.webrtc.close`, `device.input.open/send/close`, and their
-    matching `*.result` / `device.webrtc.answer` / `device.screen` / `device.input.closed`.
+    `device.webrtc.offer`, `device.webrtc.close`, `device.input.open/send/close`,
+    `device.peer.heartbeat`, and their matching `*.result` / `device.webrtc.answer` /
+    `device.screen` / `device.input.closed`.
 - Thread event: `device.changed` (`packages/contracts/src/events.ts`, included in
   `apps/api/src/thread-history.ts` context).

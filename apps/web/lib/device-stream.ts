@@ -83,6 +83,8 @@ export type DeviceWebRtcOptions = {
   platform: DevicePlatform
   video: HTMLVideoElement
   initialIceServers?: DeviceIceServer[]
+  /** Sends a presence heartbeat on an existing WorkspaceHub socket; returns true if sent. */
+  sendHeartbeat?: (peerSessionId: string) => boolean
   onStatus: (status: DeviceStreamStatus, detail?: string) => void
   onVideoSize?: (width: number, height: number) => void
 }
@@ -91,6 +93,17 @@ const FIRST_ICE_WAIT_MS = 2_000
 const EXTENDED_ICE_WAIT_MS = 4_000
 const FIRST_FRAME_TIMEOUT_MS = 15_000
 const MAX_RECONNECTS = 3
+export const PEER_HEARTBEAT_INTERVAL_MS = 30_000
+
+export function isPeerConnectionConnected(
+  peer: Pick<RTCPeerConnection, 'connectionState' | 'iceConnectionState'>,
+): boolean {
+  if (peer.connectionState === 'connected') return true
+  if (peer.connectionState === undefined) {
+    return peer.iceConnectionState === 'connected' || peer.iceConnectionState === 'completed'
+  }
+  return false
+}
 
 async function waitForIceGathering(
   pc: RTCPeerConnection,
@@ -159,9 +172,90 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
   let abortController: AbortController | undefined
   let frameTimer: ReturnType<typeof setTimeout> | undefined
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+  let heartbeatTimer: ReturnType<typeof setInterval> | undefined
+  let fallbackSocket: WebSocket | undefined
+  let stopFallbackKeepAlive: (() => void) | undefined
+  let pendingHeartbeatPeer: string | undefined
   let iceServersCache = options.initialIceServers
 
+  const closeFallbackSocket = () => {
+    stopFallbackKeepAlive?.()
+    stopFallbackKeepAlive = undefined
+    fallbackSocket?.close()
+    fallbackSocket = undefined
+    pendingHeartbeatPeer = undefined
+  }
+
+  const sendPresenceHeartbeat = (peerSessionId: string) => {
+    if (closed) return
+    if (options.sendHeartbeat?.(peerSessionId)) return
+    const payload = JSON.stringify({
+      type: 'device.peer.heartbeat',
+      sessionId: options.threadId,
+      peerSessionId,
+    })
+    if (fallbackSocket?.readyState === WebSocket.OPEN) {
+      fallbackSocket.send(payload)
+      return
+    }
+    pendingHeartbeatPeer = peerSessionId
+    if (fallbackSocket?.readyState === WebSocket.CONNECTING) return
+    closeFallbackSocket()
+    pendingHeartbeatPeer = peerSessionId
+    const ws = liveSocket()
+    fallbackSocket = ws
+    stopFallbackKeepAlive = keepAlive(ws)
+    ws.onopen = () => {
+      if (closed || !pendingHeartbeatPeer) return
+      const id = pendingHeartbeatPeer
+      pendingHeartbeatPeer = undefined
+      ws.send(
+        JSON.stringify({
+          type: 'device.peer.heartbeat',
+          sessionId: options.threadId,
+          peerSessionId: id,
+        }),
+      )
+    }
+    ws.onclose = () => {
+      if (fallbackSocket === ws) {
+        stopFallbackKeepAlive?.()
+        stopFallbackKeepAlive = undefined
+        fallbackSocket = undefined
+      }
+    }
+  }
+
+  const stopHeartbeat = () => {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer)
+      heartbeatTimer = undefined
+    }
+  }
+
+  const syncHeartbeat = (peer: RTCPeerConnection, peerSessionId: string) => {
+    if (closed) {
+      stopHeartbeat()
+      return
+    }
+    if (isPeerConnectionConnected(peer)) {
+      if (!heartbeatTimer) {
+        sendPresenceHeartbeat(peerSessionId)
+        heartbeatTimer = setInterval(() => {
+          if (closed || pc !== peer || !isPeerConnectionConnected(peer)) {
+            stopHeartbeat()
+            return
+          }
+          sendPresenceHeartbeat(peerSessionId)
+        }, PEER_HEARTBEAT_INTERVAL_MS)
+      }
+    } else {
+      stopHeartbeat()
+    }
+  }
+
   const cleanupPeer = () => {
+    stopHeartbeat()
     clearTimeout(frameTimer)
     frameTimer = undefined
     abortController?.abort()
@@ -271,6 +365,7 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
 
       peer.oniceconnectionstatechange = () => {
         if (closed || ac.signal.aborted) return
+        syncHeartbeat(peer, peerSessionId)
         if (peer.iceConnectionState === 'failed' || peer.iceConnectionState === 'disconnected') {
           scheduleReconnect('Video stream interrupted')
         }
@@ -278,6 +373,7 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
 
       peer.onconnectionstatechange = () => {
         if (closed || ac.signal.aborted) return
+        syncHeartbeat(peer, peerSessionId)
         if (peer.connectionState === 'failed') {
           scheduleReconnect('Peer connection failed')
         }
@@ -349,6 +445,7 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
       }
       clearTimeout(reconnectTimer)
       cleanupPeer()
+      closeFallbackSocket()
       options.onStatus('closed')
     },
   }
@@ -356,6 +453,7 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
 
 export type DeviceInputChannel = {
   send: (event: DeviceInputEvent) => void
+  sendHeartbeat: (peerSessionId: string) => boolean
   close: () => void
 }
 
@@ -414,6 +512,17 @@ export function createDeviceInputChannel(options: {
     send: (event) => {
       if (closed || socket?.readyState !== WebSocket.OPEN) return
       socket.send(JSON.stringify({ type: 'device.input.send', streamId, event }))
+    },
+    sendHeartbeat: (peerSessionId) => {
+      if (closed || socket?.readyState !== WebSocket.OPEN) return false
+      socket.send(
+        JSON.stringify({
+          type: 'device.peer.heartbeat',
+          sessionId: options.threadId,
+          peerSessionId,
+        }),
+      )
+      return true
     },
     close: () => {
       if (closed) return

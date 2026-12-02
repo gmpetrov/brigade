@@ -46,6 +46,18 @@ export async function onBrowserMessage(hub: WorkspaceHub, conn: BrowserConn, raw
     hub.sendToRunner(stream.computerId, message)
     return
   }
+  if (message.type === 'device.peer.heartbeat') {
+    const stream = (conn.deviceStreams ?? []).find((s) => s.sessionId === message.sessionId)
+    if (stream) {
+      hub.sendToRunner(stream.computerId, {
+        type: 'device.peer.heartbeat',
+        peerSessionId: message.peerSessionId,
+      })
+      return
+    }
+    if ((await hub.dropLapsed([conn])).size) return
+    return relayDeviceHeartbeat(hub, conn, message)
+  }
   // What opens a thread, a terminal or a device input stream checks membership first.
   if ((await hub.dropLapsed([conn])).size) return
   if (message.type === 'terminal.open') return openTerminal(hub, conn, message)
@@ -191,4 +203,26 @@ async function openDeviceInput(
     platform: message.platform,
   })
   if (!sent) return fail('The computer is offline')
+}
+
+/** Relays a WebRTC viewer presence heartbeat when no input stream is currently attached on this socket. */
+async function relayDeviceHeartbeat(
+  hub: WorkspaceHub,
+  conn: BrowserConn,
+  message: Extract<BrowserToApi, { type: 'device.peer.heartbeat' }>,
+) {
+  const { scope } = conn
+  const features = await featuresOfMember(scope.memberId, scope.workspaceId)
+  if (!features.has('devices')) return
+  const db = scoped(scope)
+  const thread = await db.session.findFirst({
+    where: { id: message.sessionId },
+    include: { computer: true },
+  })
+  if (!thread || thread.computer.kind !== 'member_machine') return
+  if (thread.computer.memberId !== scope.memberId) return
+  hub.sendToRunner(thread.computerId, {
+    type: 'device.peer.heartbeat',
+    peerSessionId: message.peerSessionId,
+  })
 }

@@ -6,6 +6,7 @@ process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret'
 process.env.VAULT_KEY ??= Buffer.alloc(32).toString('base64')
 
 const { DEFAULT_STUN_URL, generateDeviceTurnCredentials } = await import('../src/devices-turn.js')
+const { onBrowserMessage } = await import('../src/hub/browser-messages.js')
 const { WorkspaceHub } = await import('../src/hub/workspace-hub.js')
 import type { BrowserConn, HubHost, RunnerConn } from '../src/hub/host.js'
 
@@ -130,13 +131,28 @@ test('WorkspaceHub tracks device input streams, relays disconnects and settles d
   }
   hub.browserOpened(browser)
 
-  // Register a device stream and verify lookup.
+  // Register a device stream and verify lookup + device.peer.heartbeat relay.
   hub.addDeviceStream(browser, {
     streamId: 'stream-1',
     computerId: 'comp-1',
     sessionId: 'sess-1',
   })
   assert.equal(hub.deviceStreamOf('stream-1')?.conn, browser)
+  const hbPeer = '22222222-2222-4222-8222-222222222222'
+  await onBrowserMessage(
+    hub,
+    browser,
+    JSON.stringify({ type: 'device.peer.heartbeat', sessionId: 'sess-1', peerSessionId: hbPeer }),
+  )
+  assert.ok(
+    runnerSent.some(
+      (m) =>
+        typeof m === 'object' &&
+        m !== null &&
+        (m as { type?: string; peerSessionId?: string }).type === 'device.peer.heartbeat' &&
+        (m as { peerSessionId?: string }).peerSessionId === hbPeer,
+    ),
+  )
 
   // askRunner settles device.webrtc.answer through ANSWERS.
   const pending = hub.askRunner(
