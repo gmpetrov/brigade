@@ -211,7 +211,7 @@ export function ModelLine({ model, onOpen }: { model: ModelPick; onOpen: () => v
       <HarnessLogo harness={picked.harness} />
       Model
       <span className="ml-auto max-w-32 truncate pl-3 text-xs text-muted-foreground">
-        {modelChanged(model) ? modelLabel(picked.harness, picked.model) : 'Default'}
+        {runLabel(picked, model.accountModel)}
       </span>
       <ChevronRight aria-hidden className="text-muted-foreground" />
     </DropdownMenuItem>
