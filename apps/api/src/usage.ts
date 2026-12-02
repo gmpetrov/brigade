@@ -537,7 +537,9 @@ export async function usageReport(
           ? 'Antigravity'
           : id === 'openrouter'
             ? 'OpenRouter'
-            : 'Claude',
+            : id === 'endpoint'
+              ? 'OpenAI-compatible endpoints'
+              : 'Claude',
     ),
     bySource: group(bySource, (id) => id ?? ''),
     byTeammate: group(byTeammate, (id) => (id && names.teammates.get(id)) || 'Brigade'),

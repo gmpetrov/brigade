@@ -719,7 +719,7 @@ async function start() {
         return terminals.close(message.terminalId)
       case 'account.login.start':
         return accounts
-          .start(message.loginId, message.account)
+          .start(message.loginId, message.account, message.baseUrl)
           .catch((error) => loginFailed(message.loginId, error))
       case 'account.login.code':
         try {

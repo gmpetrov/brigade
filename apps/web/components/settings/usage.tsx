@@ -185,7 +185,10 @@ function Report({ data }: { data: UsageResponse }) {
           <span className="flex items-center gap-2">
             <HarnessLogo
               harness={
-                r.id === 'codex' || r.id === 'antigravity' || r.id === 'openrouter'
+                r.id === 'codex' ||
+                r.id === 'antigravity' ||
+                r.id === 'openrouter' ||
+                r.id === 'endpoint'
                   ? r.id
                   : 'claude_code'
               }

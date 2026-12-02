@@ -3,7 +3,17 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { after, before, describe, test } from 'node:test'
 import { parseEnv } from 'node:util'
-import { isHarnessModel, loginName, loginOf, teammateHarness, threadRun } from '@brigade/contracts'
+import {
+  AddAccount,
+  endpointModel,
+  isHarnessModel,
+  loginName,
+  loginOf,
+  modelLabel,
+  parseEndpointModel,
+  teammateHarness,
+  threadRun,
+} from '@brigade/contracts'
 
 // OpenRouter accounts (docs/harnesses.md), behind the pi_harness feature: an API key only Pi runs
 // on, for OpenRouter's models (Account.provider openrouter). A Pi teammate on an OpenRouter model
@@ -35,6 +45,39 @@ test('a Pi teammate on an OpenRouter model runs on an OpenRouter key, on the oth
   assert.ok(!isHarnessModel('claude_code', KIMI))
 })
 
+test("an endpoint's model names its account, and only Pi runs it", () => {
+  const model = endpointModel('acc_1', 'meta-llama/Llama-4-Maverick')
+  assert.equal(model, 'endpoint/acc_1/meta-llama/Llama-4-Maverick')
+  assert.deepEqual(parseEndpointModel(model), {
+    accountId: 'acc_1',
+    model: 'meta-llama/Llama-4-Maverick',
+  })
+  assert.equal(parseEndpointModel('openrouter/z-ai/glm-5.3'), undefined)
+  assert.equal(loginOf('pi', model), 'endpoint')
+  assert.ok(isHarnessModel('pi', model))
+  assert.ok(!isHarnessModel('codex', model))
+  assert.equal(modelLabel('pi', model), 'meta-llama/Llama-4-Maverick')
+  // A thread's pick of one stands, as HARNESS_MODELS' do.
+  assert.deepEqual(threadRun({ harness: 'pi', model: null }, { harness: 'pi', model }), {
+    harness: 'pi',
+    model,
+  })
+})
+
+test("an endpoint's address: https, or http for localhost; never a login, query or fragment", () => {
+  const add = (baseUrl: string) =>
+    AddAccount.safeParse({ computerId: 'c', provider: 'endpoint', baseUrl }).success
+  assert.ok(add('https://api.together.xyz/v1'))
+  assert.ok(add('http://localhost:11434/v1'))
+  assert.ok(!add('http://api.together.xyz/v1'))
+  assert.ok(!add('https://user:pass@api.together.xyz/v1'))
+  assert.ok(!add('https://api.together.xyz/v1?key=x'))
+  // Not even empty: `/models` goes after the path.
+  assert.ok(!add('https://api.together.xyz/v1?'))
+  assert.ok(!add('https://api.together.xyz/v1#'))
+  assert.ok(!add('ftp://api.together.xyz/v1'))
+})
+
 test('a stored harness no teammate can have reads as Claude Code', () => {
   assert.equal(teammateHarness('openrouter'), 'claude_code')
   assert.equal(teammateHarness('pi'), 'pi')
@@ -58,7 +101,7 @@ describe(
     let workspaceId = ''
     let db: ReturnType<typeof scoped>
     let cloud = ''
-    const accounts = {} as Record<'claude' | 'key' | 'second', string>
+    const accounts = {} as Record<'claude' | 'key' | 'second' | 'together' | 'groq', string>
     let flagBefore: Awaited<ReturnType<typeof prisma.featureFlag.findUnique>> = null
 
     const open = (on: boolean) =>
@@ -101,6 +144,8 @@ describe(
       accounts.claude = await account('claude_code', 'Claude', true)
       accounts.key = await account('openrouter', 'OpenRouter', true)
       accounts.second = await account('openrouter', 'Second key', false)
+      accounts.together = await account('endpoint', 'Together', true)
+      accounts.groq = await account('endpoint', 'Groq', false)
     })
 
     after(async () => {
@@ -175,6 +220,26 @@ describe(
       } finally {
         await db.account.updateMany({ where: { id: accounts.claude }, data: { status: 'ready' } })
       }
+    })
+
+    test("an endpoint's model runs on its own endpoint only, never another one", async () => {
+      const { specFor, loadThread } = await import('../src/thread-spec.js')
+      await open(true)
+      // The default endpoint is Together, and the thread last ran there: Groq's model runs on Groq.
+      const id = await thread('pi', endpointModel(accounts.groq, 'llama-4'), accounts.together)
+      const spec = await specFor(db, await loadThread(db, id))
+      assert.deepEqual(spec.account, { id: accounts.groq, provider: 'endpoint', source: 'brigade' })
+      assert.deepEqual(spec.fallbacks, [])
+    })
+
+    test("an endpoint's model whose account is gone does not run", async () => {
+      const { specFor, loadThread } = await import('../src/thread-spec.js')
+      await open(true)
+      const id = await thread('pi', endpointModel('gone_account', 'llama-4'), null)
+      await assert.rejects(
+        specFor(db, await loadThread(db, id)),
+        /No OpenAI-compatible endpoint account/,
+      )
     })
 
     test('without the feature, it does not run', async () => {

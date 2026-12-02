@@ -76,6 +76,7 @@ export type AccountCountAggregateOutputType = {
   source: number
   label: number
   email: number
+  endpoint: number
   plan: number
   vendorOrg: number
   status: number
@@ -142,6 +143,7 @@ export type AccountCountAggregateInputType = {
   source?: true
   label?: true
   email?: true
+  endpoint?: true
   plan?: true
   vendorOrg?: true
   status?: true
@@ -237,6 +239,7 @@ export type AccountGroupByOutputType = {
   source: $Enums.AccountSource
   label: string
   email: string | null
+  endpoint: runtime.JsonValue | null
   plan: string | null
   vendorOrg: string | null
   status: $Enums.AccountStatus
@@ -280,6 +283,7 @@ export type AccountWhereInput = {
   source?: Prisma.EnumAccountSourceFilter<"Account"> | $Enums.AccountSource
   label?: Prisma.StringFilter<"Account"> | string
   email?: Prisma.StringNullableFilter<"Account"> | string | null
+  endpoint?: Prisma.JsonNullableFilter<"Account">
   plan?: Prisma.StringNullableFilter<"Account"> | string | null
   vendorOrg?: Prisma.StringNullableFilter<"Account"> | string | null
   status?: Prisma.EnumAccountStatusFilter<"Account"> | $Enums.AccountStatus
@@ -307,6 +311,7 @@ export type AccountOrderByWithRelationInput = {
   source?: Prisma.SortOrder
   label?: Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
+  endpoint?: Prisma.SortOrderInput | Prisma.SortOrder
   plan?: Prisma.SortOrderInput | Prisma.SortOrder
   vendorOrg?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -337,6 +342,7 @@ export type AccountWhereUniqueInput = Prisma.AtLeast<{
   source?: Prisma.EnumAccountSourceFilter<"Account"> | $Enums.AccountSource
   label?: Prisma.StringFilter<"Account"> | string
   email?: Prisma.StringNullableFilter<"Account"> | string | null
+  endpoint?: Prisma.JsonNullableFilter<"Account">
   plan?: Prisma.StringNullableFilter<"Account"> | string | null
   vendorOrg?: Prisma.StringNullableFilter<"Account"> | string | null
   status?: Prisma.EnumAccountStatusFilter<"Account"> | $Enums.AccountStatus
@@ -364,6 +370,7 @@ export type AccountOrderByWithAggregationInput = {
   source?: Prisma.SortOrder
   label?: Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
+  endpoint?: Prisma.SortOrderInput | Prisma.SortOrder
   plan?: Prisma.SortOrderInput | Prisma.SortOrder
   vendorOrg?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -392,6 +399,7 @@ export type AccountScalarWhereWithAggregatesInput = {
   source?: Prisma.EnumAccountSourceWithAggregatesFilter<"Account"> | $Enums.AccountSource
   label?: Prisma.StringWithAggregatesFilter<"Account"> | string
   email?: Prisma.StringNullableWithAggregatesFilter<"Account"> | string | null
+  endpoint?: Prisma.JsonNullableWithAggregatesFilter<"Account">
   plan?: Prisma.StringNullableWithAggregatesFilter<"Account"> | string | null
   vendorOrg?: Prisma.StringNullableWithAggregatesFilter<"Account"> | string | null
   status?: Prisma.EnumAccountStatusWithAggregatesFilter<"Account"> | $Enums.AccountStatus
@@ -411,6 +419,7 @@ export type AccountCreateInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -438,6 +447,7 @@ export type AccountUncheckedCreateInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -459,6 +469,7 @@ export type AccountUpdateInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -486,6 +497,7 @@ export type AccountUncheckedUpdateInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -510,6 +522,7 @@ export type AccountCreateManyInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -529,6 +542,7 @@ export type AccountUpdateManyMutationInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -551,6 +565,7 @@ export type AccountUncheckedUpdateManyInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -588,6 +603,7 @@ export type AccountCountOrderByAggregateInput = {
   source?: Prisma.SortOrder
   label?: Prisma.SortOrder
   email?: Prisma.SortOrder
+  endpoint?: Prisma.SortOrder
   plan?: Prisma.SortOrder
   vendorOrg?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -818,6 +834,7 @@ export type AccountCreateWithoutMemberInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -843,6 +860,7 @@ export type AccountUncheckedCreateWithoutMemberInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -896,6 +914,7 @@ export type AccountScalarWhereInput = {
   source?: Prisma.EnumAccountSourceFilter<"Account"> | $Enums.AccountSource
   label?: Prisma.StringFilter<"Account"> | string
   email?: Prisma.StringNullableFilter<"Account"> | string | null
+  endpoint?: Prisma.JsonNullableFilter<"Account">
   plan?: Prisma.StringNullableFilter<"Account"> | string | null
   vendorOrg?: Prisma.StringNullableFilter<"Account"> | string | null
   status?: Prisma.EnumAccountStatusFilter<"Account"> | $Enums.AccountStatus
@@ -915,6 +934,7 @@ export type AccountCreateWithoutWorkspaceInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -940,6 +960,7 @@ export type AccountUncheckedCreateWithoutWorkspaceInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -987,6 +1008,7 @@ export type AccountCreateWithoutComputerInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -1012,6 +1034,7 @@ export type AccountUncheckedCreateWithoutComputerInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -1059,6 +1082,7 @@ export type AccountCreateWithoutSessionsInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -1085,6 +1109,7 @@ export type AccountUncheckedCreateWithoutSessionsInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -1121,6 +1146,7 @@ export type AccountUpdateWithoutSessionsInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1147,6 +1173,7 @@ export type AccountUncheckedUpdateWithoutSessionsInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1167,6 +1194,7 @@ export type AccountCreateWithoutLoginBackupInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -1193,6 +1221,7 @@ export type AccountUncheckedCreateWithoutLoginBackupInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -1229,6 +1258,7 @@ export type AccountUpdateWithoutLoginBackupInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1255,6 +1285,7 @@ export type AccountUncheckedUpdateWithoutLoginBackupInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1277,6 +1308,7 @@ export type AccountCreateManyMemberInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -1296,6 +1328,7 @@ export type AccountUpdateWithoutMemberInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1321,6 +1354,7 @@ export type AccountUncheckedUpdateWithoutMemberInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1344,6 +1378,7 @@ export type AccountUncheckedUpdateManyWithoutMemberInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1365,6 +1400,7 @@ export type AccountCreateManyWorkspaceInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -1384,6 +1420,7 @@ export type AccountUpdateWithoutWorkspaceInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1409,6 +1446,7 @@ export type AccountUncheckedUpdateWithoutWorkspaceInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1432,6 +1470,7 @@ export type AccountUncheckedUpdateManyWithoutWorkspaceInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1453,6 +1492,7 @@ export type AccountCreateManyComputerInput = {
   source?: $Enums.AccountSource
   label: string
   email?: string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: string | null
   vendorOrg?: string | null
   status?: $Enums.AccountStatus
@@ -1472,6 +1512,7 @@ export type AccountUpdateWithoutComputerInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1497,6 +1538,7 @@ export type AccountUncheckedUpdateWithoutComputerInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1520,6 +1562,7 @@ export type AccountUncheckedUpdateManyWithoutComputerInput = {
   source?: Prisma.EnumAccountSourceFieldUpdateOperationsInput | $Enums.AccountSource
   label?: Prisma.StringFieldUpdateOperationsInput | string
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  endpoint?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   plan?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   vendorOrg?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
@@ -1573,6 +1616,7 @@ export type AccountSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   source?: boolean
   label?: boolean
   email?: boolean
+  endpoint?: boolean
   plan?: boolean
   vendorOrg?: boolean
   status?: boolean
@@ -1601,6 +1645,7 @@ export type AccountSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   source?: boolean
   label?: boolean
   email?: boolean
+  endpoint?: boolean
   plan?: boolean
   vendorOrg?: boolean
   status?: boolean
@@ -1626,6 +1671,7 @@ export type AccountSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   source?: boolean
   label?: boolean
   email?: boolean
+  endpoint?: boolean
   plan?: boolean
   vendorOrg?: boolean
   status?: boolean
@@ -1651,6 +1697,7 @@ export type AccountSelectScalar = {
   source?: boolean
   label?: boolean
   email?: boolean
+  endpoint?: boolean
   plan?: boolean
   vendorOrg?: boolean
   status?: boolean
@@ -1663,7 +1710,7 @@ export type AccountSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "memberId" | "computerId" | "provider" | "source" | "label" | "email" | "plan" | "vendorOrg" | "status" | "exhaustedUntil" | "isDefault" | "lastUsage" | "lastUsageAt" | "defaultModel" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
+export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "memberId" | "computerId" | "provider" | "source" | "label" | "email" | "endpoint" | "plan" | "vendorOrg" | "status" | "exhaustedUntil" | "isDefault" | "lastUsage" | "lastUsageAt" | "defaultModel" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
 export type AccountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   member?: boolean | Prisma.MemberDefaultArgs<ExtArgs>
@@ -1705,6 +1752,11 @@ export type $AccountPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
      * Reported by the harness after sign-in. Never the credential.
      */
     email: string | null
+    /**
+     * An OpenAI-compatible endpoint's (provider endpoint): { baseUrl, models }, its address and the
+     * models its `/models` listed at its last sign-in. Never its key, which only its computer keeps.
+     */
+    endpoint: runtime.JsonValue | null
     plan: string | null
     /**
      * Which subscription under that email (src/subscriptions.ts): Claude's organization id, the
@@ -2163,6 +2215,7 @@ export interface AccountFieldRefs {
   readonly source: Prisma.FieldRef<"Account", 'AccountSource'>
   readonly label: Prisma.FieldRef<"Account", 'String'>
   readonly email: Prisma.FieldRef<"Account", 'String'>
+  readonly endpoint: Prisma.FieldRef<"Account", 'Json'>
   readonly plan: Prisma.FieldRef<"Account", 'String'>
   readonly vendorOrg: Prisma.FieldRef<"Account", 'String'>
   readonly status: Prisma.FieldRef<"Account", 'AccountStatus'>

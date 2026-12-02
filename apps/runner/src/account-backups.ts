@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import { ACCOUNT_LOGIN_FILES, type AccountLogin } from '@brigade/contracts'
 import { ACCOUNTS_DIR, CLOUD } from './config.js'
 import { AGY_TOKEN_FILE } from './harness/antigravity.js'
+import { ENDPOINT_FILE } from './endpoint.js'
 import { OPENROUTER_KEY_FILE } from './openrouter.js'
 import { shareAccount, shareLogin } from './teammates.js'
 
@@ -32,9 +33,14 @@ const TOKEN_FILE = '.oauth-token'
  * Antigravity's Google login and an OpenRouter account's key, the runner's alone too
  * (harness/antigravity.ts, openrouter.ts): written last.
  */
-const PRIVATE_FILES: readonly string[] = [TOKEN_FILE, AGY_TOKEN_FILE, OPENROUTER_KEY_FILE]
+const PRIVATE_FILES: readonly string[] = [
+  TOKEN_FILE,
+  AGY_TOKEN_FILE,
+  OPENROUTER_KEY_FILE,
+  ENDPOINT_FILE,
+]
 /** Logins whose folder is the runner's alone, never shared with the account's teammates. */
-const UNSHARED_FILES: readonly string[] = [AGY_TOKEN_FILE, OPENROUTER_KEY_FILE]
+const UNSHARED_FILES: readonly string[] = [AGY_TOKEN_FILE, OPENROUTER_KEY_FILE, ENDPOINT_FILE]
 /** What a harness rewrites in an account's folder, which its teammates must still read and write. */
 const SHARED_FILES = ['auth.json', 'auth.json.lock', '.credentials.json']
 
