@@ -90,6 +90,7 @@ told stays open until it is, and a turn for the worse that was not sent is tried
 | `api-down`                    | The watchdog: the Api object does not answer, or its checks fail                                                                                                                                                                                                                                                                                                                                                       | critical                               |
 
 A failure-count problem ends once none came for a while (15 minutes to 3 hours, by kind).
+Computers of a workspace without a plan are meant to be off and are not checked.
 
 `events-waiting` came three times from Nov 25 to Dec 1, 2026, each on a member's Mac that slept:
 no event was refused, all were stored. A hub forgets a runner silent for 90 s (`SILENT_MS`,
@@ -97,9 +98,9 @@ no event was refused, all were stored. A hub forgets a runner silent for 90 s (`
 minutes later, talked on that socket before it heard the close, so the acks of what it sent were
 dropped on the closed socket, and its first report counted its sleep as the API's wait. Now a hub
 takes nothing from a connection it forgot (`forgotten`, kept with the socket across a
-hibernation) and closes it again, and a runner whose heartbeat comes 90 s late connects again,
-its unacknowledged events counted from as much later (`Connection.slept`).
-Computers of a workspace without a plan are meant to be off and are not checked.
+hibernation) and closes it again; a runner whose heartbeat comes 90 s late connects again
+(`Connection.slept`), and counts how long an event waits on a clock that stops while the computer
+sleeps (`awakeClock`, `Outbox.waiting`): macOS's and Linux's monotonic clocks.
 
 A cloud computer `running` without its runner is mended before operators need to act
 (`src/cloud.ts`'s idle check, each minute, `recoverAway`; the rules are `recoveryStep` in

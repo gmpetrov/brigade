@@ -363,18 +363,11 @@ export class Connection {
 
   /**
    * The heartbeat runs: whether the computer slept so long since the last one that the API forgot
-   * this connection. Time asleep is no wait of the API's: the events it holds wait from as much
-   * later, or a Mac that slept ten minutes would report its threads' events as unacknowledged
-   * that long, and alert, as soon as it wakes.
+   * this connection. (What it waited for meanwhile counts on the awake clock: Outbox.waiting.)
    */
   private slept(now: number) {
     const since = now - (this.lastBeat ?? now)
     this.lastBeat = now
-    const asleep = since - HEARTBEAT_MS
-    if (asleep > HEARTBEAT_MS) {
-      this.outbox.postpone(asleep)
-      for (const [sessionId, at] of this.sentAt) this.sentAt.set(sessionId, at + asleep)
-    }
     if (since < API_FORGETS_MS) return false
     console.warn(
       `no heartbeat for ${Math.round(since / 1000)} s (the computer slept?): connecting again`,
