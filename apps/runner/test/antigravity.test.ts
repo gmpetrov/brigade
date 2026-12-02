@@ -62,6 +62,7 @@ read code
 [ "$code" = "4/good-code" ] || { echo "login failed: invalid_grant"; exit 1; }
 mkdir -p "$dir/antigravity-cli"
 printf '%s' '${login('refresh-1')}' > "$dir/antigravity-cli/antigravity-oauth-token"
+printf '%s' "$HOME" > "$dir/../signed-in-home"
 echo "Logged in as ada@example.com."
 `
 
@@ -96,6 +97,45 @@ test('a Google account signs in with Antigravity’s own sign-in, its login kept
   assert.equal(statSync(file).mode & 0o777, 0o600)
   // Only the login stays: the rest of Antigravity's folder from the sign-in goes.
   assert.deepEqual(attempts(dir), [])
+  // On a Mac, away from the Keychain, where it would otherwise save the login (keychainlessHome).
+  const home = readFileSync(join(dir, 'signed-in-home'), 'utf8')
+  if (process.platform === 'darwin') assert.equal(home, join(dir, agy.AGY_HOME_DIR))
+  else assert.notEqual(home, join(dir, agy.AGY_HOME_DIR))
+})
+
+test('a login file that cannot be read says why, rather than that there is none', async () => {
+  const dir = mkdtempSync(join(root, 'acct-unreadable-'))
+  // A folder where the login should be: read fails with EISDIR, not ENOENT.
+  mkdirSync(agy.agyTokenIn(join(dir, agy.signInDir('unreadable'))), { recursive: true })
+  await assert.rejects(agy.keepLogin(dir, 'unreadable'), (error: NodeJS.ErrnoException) => {
+    assert.equal(error.code, 'EISDIR')
+    return true
+  })
+})
+
+test('a sign-in that saved no login file says so, without a file error', async () => {
+  const bin = agy.agyPath()
+  mkdirSync(join(bin, '..'), { recursive: true })
+  // As Antigravity did on a Mac: its login went to the Keychain, none to its folder.
+  writeFileSync(
+    bin,
+    '#!/bin/sh\necho "  https://accounts.google.com/o/oauth2/auth?client_id=x"\nread code\nexit 0\n',
+  )
+  chmodSync(bin, 0o755)
+  const result = await new Promise<{ ok: boolean; error?: string }>((resolve) => {
+    const accounts = new Accounts({
+      prompt: () => accounts.submit('login-nofile', '4/good-code'),
+      done: (_id, r) => resolve(r),
+    })
+    void accounts.start('login-nofile', {
+      id: 'acct-nofile',
+      provider: 'antigravity',
+      source: 'brigade',
+    })
+  })
+  assert.equal(result.ok, false)
+  assert.match(result.error ?? '', /Antigravity saved no Google login/)
+  assert.doesNotMatch(result.error ?? '', /ENOENT/)
 })
 
 test('a wrong code fails the sign-in and leaves no login', async () => {
@@ -123,7 +163,7 @@ test('a turn gets the account’s login where it runs, and a refreshed copy is l
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, agy.AGY_TOKEN_FILE), login('refresh-2'), { mode: 0o600 })
   const home = mkdtempSync(join(root, 'home-'))
-  const env = await agy.antigravityEnv({ account, accountDir: dir, home })
+  const env = await agy.antigravityEnv({ account, accountDir: dir, home, platform: 'linux' })
   assert.equal(env.AGY_BRIGADE_BIN, agy.agyPath())
   assert.equal(env.AGY_BRIGADE_HOME, home)
   assert.equal(env.AGY_CLI_DISABLE_AUTO_UPDATE, '1')
@@ -145,6 +185,39 @@ test('a turn gets the account’s login where it runs, and a refreshed copy is l
     home,
   })
   assert.equal(machine.AGY_BRIGADE_GEMINI_DIR, undefined)
+})
+
+test('on a Mac, a turn runs Antigravity in a home with no Keychain; elsewhere in the teammate’s', async () => {
+  fakeCli()
+  const account = { id: 'acct-mac', provider: 'antigravity' as const, source: 'brigade' as const }
+  const dir = accountDir(account)!
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, agy.AGY_TOKEN_FILE), login('refresh-mac'), { mode: 0o600 })
+  const home = mkdtempSync(join(root, 'home-'))
+  const mac = await agy.antigravityEnv({ account, accountDir: dir, home, platform: 'darwin' })
+  assert.equal(mac.AGY_BRIGADE_AGENT_HOME, join(dir, agy.AGY_HOME_DIR))
+  assert.equal(mac.AGY_BRIGADE_HOME, home)
+  // The wrapper runs the account's own `agy`, which starts the pinned CLI in that home.
+  assert.equal(mac.AGY_BRIGADE_BIN, join(dir, agy.AGY_HOME_DIR, 'agy'))
+  assert.equal(mac.AGY_BRIGADE_REAL_BIN, agy.agyPath())
+  assert.ok(existsSync(join(dir, agy.AGY_HOME_DIR, '.zshenv')))
+  assert.ok(existsSync(join(dir, agy.AGY_HOME_DIR, '.bash_env')))
+  // No Keychain there: nothing of the person's home in it.
+  assert.equal(existsSync(join(dir, agy.AGY_HOME_DIR, 'Library')), false)
+  const linux = await agy.antigravityEnv({ account, accountDir: dir, home, platform: 'linux' })
+  assert.equal(linux.AGY_BRIGADE_AGENT_HOME, undefined)
+  assert.equal(linux.AGY_BRIGADE_BIN, agy.agyPath())
+  assert.equal(linux.AGY_BRIGADE_REAL_BIN, undefined)
+  // The machine's own login stays where it is, in the Keychain on a Mac.
+  const machine = await agy.antigravityEnv({
+    account: { ...account, source: 'machine' },
+    accountDir: null,
+    home,
+    platform: 'darwin',
+  })
+  assert.equal(machine.AGY_BRIGADE_AGENT_HOME, undefined)
+  assert.equal(agy.keychainlessHome(dir, 'linux'), undefined)
+  assert.equal(agy.keychainlessHome(dir, 'win32'), undefined)
 })
 
 test('an account without its login says to sign in again', async () => {
@@ -176,6 +249,109 @@ test('the wrapper gives Antigravity the teammate’s home and the account’s fo
   )
   assert.equal(run({}), `HOME=${home}\nARGS=acp --disable-telemetry\n`)
 })
+
+test('Antigravity in its own home on a Mac: the commands it runs get the person’s home back', () => {
+  const home = mkdtempSync(join(root, 'wrapper-mac-'))
+  execFileSync('bash', ['-c', agy.WRAPPER_INSTALL], { env: { ...process.env, HOME: home } })
+  const wrapper = join(home, '.local', 'bin', 'agy')
+  const person = mkdtempSync(join(root, 'person-'))
+  // The person's own startup files still run, in their home.
+  writeFileSync(join(person, '.zshenv'), 'export FROM_ZSHENV="$HOME"\n')
+  const ownBashEnv = join(person, 'bash-env')
+  writeFileSync(ownBashEnv, 'export FROM_BASH_ENV="$HOME"\n')
+  const agentHome = agy.keychainlessHome(mkdtempSync(join(root, 'acct-')), 'darwin')!
+  // A stand-in for Antigravity: its own home, then a command as it runs them (zsh -c, or bash).
+  const fake = join(home, 'fake-agy')
+  const shells = ['bash', ...(hasZsh() ? ['zsh'] : [])]
+  writeFileSync(
+    fake,
+    `#!/bin/sh\necho "AGY=$HOME"\n${shells
+      .map(
+        (sh) =>
+          `${sh} -c 'echo "${sh}=$HOME|$FROM_ZSHENV|$FROM_BASH_ENV|\${BASH_ENV:-none}|\${ZDOTDIR:-none}"'`,
+      )
+      .join('\n')}\n`,
+  )
+  chmodSync(fake, 0o755)
+  // The wrapper as it is (sessions are keyed on it), running the account's own `agy`.
+  const out = execFileSync(wrapper, ['acp'], {
+    env: {
+      PATH: process.env.PATH!,
+      HOME: home,
+      AGY_BRIGADE_BIN: join(agentHome, 'agy'),
+      AGY_BRIGADE_REAL_BIN: fake,
+      AGY_BRIGADE_HOME: person,
+      AGY_BRIGADE_AGENT_HOME: agentHome,
+      BASH_ENV: ownBashEnv,
+    },
+  })
+    .toString()
+    .trim()
+    .split('\n')
+  assert.equal(out[0], `AGY=${agentHome}`)
+  assert.equal(out[1], `bash=${person}||${person}|${ownBashEnv}|none`)
+  if (hasZsh()) assert.equal(out[2], `zsh=${person}|${person}||${ownBashEnv}|none`)
+})
+
+test('the wrapper’s install script stays as it was: the adapter keys saved sessions on it', () => {
+  // Changing it leaves every parked Antigravity thread unable to resume ("ACP lifecycle state is
+  // incompatible with the configured agent"): change what it runs instead (AGY_BRIGADE_BIN).
+  assert.equal(
+    createHash('sha256').update(agy.WRAPPER_INSTALL).digest('hex'),
+    '149a12347828551c48601c3820eb0d9ec6ddba61efb00032be49a0530d49010a',
+  )
+})
+
+test('the files of Antigravity’s home on a Mac are replaced whole, and only when they change', () => {
+  const dir = mkdtempSync(join(root, 'acct-whole-'))
+  const home = agy.keychainlessHome(dir, 'darwin')!
+  const zshenv = join(home, '.zshenv')
+  const first = statSync(zshenv).ino
+  assert.equal(statSync(join(home, 'agy')).mode & 0o777, 0o755)
+  // The same: left as it is, so a shell of another run never reads it while it is written.
+  agy.keychainlessHome(dir, 'darwin')
+  assert.equal(statSync(zshenv).ino, first)
+  // Changed: a new file renamed over it, never truncated in place.
+  writeFileSync(zshenv, 'old\n')
+  const changed = statSync(zshenv).ino
+  agy.keychainlessHome(dir, 'darwin')
+  assert.notEqual(statSync(zshenv).ino, changed)
+  assert.match(readFileSync(zshenv, 'utf8'), /AGY_BRIGADE_HOME/)
+  assert.deepEqual(
+    readdirSync(home).sort(),
+    ['.bash_env', '.zshenv', 'agy'],
+    'no temporary file left',
+  )
+})
+
+test('Brigade’s MCP servers run in the person’s home when Antigravity has its own', () => {
+  const env = [{ name: 'A', value: '1' }]
+  const server = { command: 'node', args: ['x.js'], env }
+  assert.deepEqual(agy.acpMcpServer(server, '/Users/ada'), {
+    command: 'node',
+    args: ['x.js'],
+    env: [
+      { name: 'A', value: '1' },
+      { name: 'HOME', value: '/Users/ada' },
+    ],
+  })
+  assert.equal(env.length, 1)
+  assert.deepEqual(agy.acpMcpServer({ command: 'n', env: { HOME: '/h' } }, '/Users/ada'), {
+    command: 'n',
+    args: [],
+    env: [{ name: 'HOME', value: '/h' }],
+  })
+  assert.deepEqual(agy.acpMcpServer({ command: 'n' }), { command: 'n', args: [], env: [] })
+})
+
+function hasZsh() {
+  try {
+    execFileSync('zsh', ['-c', 'true'])
+    return true
+  } catch {
+    return false
+  }
+}
 
 test('the pinned CLI is downloaded once, checked against its SHA-512', async () => {
   const dir = mkdtempSync(join(root, 'install-'))

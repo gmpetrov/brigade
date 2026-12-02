@@ -470,7 +470,11 @@ function createAgent(
           skills: pi.skills,
         })
       : onAntigravity
-        ? createAntigravityHarness({ mcpServers })
+        ? createAntigravityHarness({
+            mcpServers,
+            // On a Mac it may run in a home of its own (keychainlessHome): its MCP servers in the person's.
+            ...(process.platform === 'darwin' ? { home: homedir() } : {}),
+          })
         : codex
           ? createCodex({
               ...settings,
