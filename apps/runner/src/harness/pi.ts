@@ -32,7 +32,8 @@ import {
 } from '@brigade/contracts'
 import { accountDir, accountToken } from '../accounts.js'
 import { refreshCodexLogin } from '../codex-usage.js'
-import { type Endpoint, NO_KEY, readEndpoint, reachableNow } from '../endpoint.js'
+import { type Endpoint, NO_KEY, ON_CLOUD, readEndpoint, reachableNow } from '../endpoint.js'
+import { CLOUD } from '../config.js'
 import { readKey } from '../openrouter.js'
 import type { PiPackage } from '../pi-package.js'
 
@@ -55,6 +56,7 @@ export const piProviderOf = (account: AccountRef) =>
 /** An endpoint account's address, key and models, as its sign-in kept them; undefined for any other. */
 export async function endpointOf(account: AccountRef): Promise<Endpoint | undefined> {
   if (account.provider !== 'endpoint') return undefined
+  if (CLOUD) throw new PiLoginError(ON_CLOUD)
   const dir = accountDir(account)
   const endpoint = dir ? await readEndpoint(dir) : undefined
   if (!endpoint)

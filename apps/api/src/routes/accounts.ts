@@ -254,6 +254,14 @@ export const accounts = new Hono<AppEnv>()
       requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'pi_harness')
       await requireKeyRunner(scope, computer.id, input.provider, 'add')
     }
+    // An endpoint only on a member's own computer for now: Pi's requests to it follow redirects
+    // the runner cannot hold to its address rules, and a cloud computer's runner reaches what its
+    // teammates may not (docs/harnesses.md).
+    if (input.provider === 'endpoint' && computer.kind === 'cloud')
+      throw new HTTPException(409, {
+        message:
+          'OpenAI-compatible endpoints run on your own computer for now, not on the cloud computer.',
+      })
     // Onboarding's retry, under a lock on the member, computer and provider: a sign-in of theirs
     // that never got through (failed, or left signing in) is signed in again rather than joined
     // by another row, whatever their dashboard had loaded, and two clicks at once make one row and

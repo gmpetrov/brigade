@@ -29,6 +29,14 @@ export const ENDPOINT_FILE_MAX = 60_000
 
 export type Endpoint = { baseUrl: string; key: string; models: string[] }
 
+/**
+ * Why an endpoint does not run on a cloud computer, for now: Pi's requests to it go through an
+ * OpenAI client that follows redirects, which the runner cannot hold to its address rules
+ * (reachableNow covers the address it is given, not where it is sent on).
+ */
+export const ON_CLOUD =
+  'OpenAI-compatible endpoints run on your own computer for now, not on the cloud computer.'
+
 /** Never let a key reach a message. */
 const redact = (text: string, key: string) =>
   key && key !== NO_KEY ? text.split(key).join('[key]') : text
@@ -258,6 +266,7 @@ export class EndpointLogin {
     this.checking = true
     void (async () => {
       try {
+        if (CLOUD) throw new Error(ON_CLOUD)
         if (/\s/.test(key)) throw new Error('An API key has no spaces in it.')
         // As its file keeps them: the models a backup can hold (fitted).
         const { models } = fitted({

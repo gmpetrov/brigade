@@ -183,7 +183,11 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   teammate row never holds `openrouter`: the database's `Harness` enum names both what runs a
   teammate and an account's login, so the API reads a teammate's as a `TeammateHarness`
   (`teammateHarness`) where it builds its spec.
-- **OpenAI-compatible endpoints.** Likewise with `pi_harness`, from `ENDPOINT_PROTOCOL` on: an
+- **OpenAI-compatible endpoints.** Likewise with `pi_harness`, from `ENDPOINT_PROTOCOL` on, and
+  only on a member's own computer for now: Pi's requests to an endpoint go through an OpenAI
+  client that follows redirects, which the runner cannot hold to its address rules, and a cloud
+  computer's runner reaches what its teammates may not (the API refuses adding one there, and the
+  runner refuses signing in and running one there: `ON_CLOUD`). An
   account (`Account.provider` `endpoint`) for any API that speaks OpenAI's chat completions
   (Together, Groq, DeepInfra, a member's vLLM or Ollama). It is added by its address
   (`AddAccount.baseUrl`, `EndpointUrl`: https, http only for localhost, never a login, query or

@@ -174,9 +174,23 @@ export default function Accounts() {
                     : `Add ${harnessLabel(provider)} account`}
                 </>
               )
+              // An endpoint only on a member's own computer, for now (docs/harnesses.md).
+              const where =
+                provider === 'endpoint' ? online.filter((c) => c.kind !== 'cloud') : online
+              if (where.length === 0)
+                return (
+                  <Button
+                    key={provider}
+                    variant="outline"
+                    disabled
+                    title="OpenAI-compatible endpoints run on your own computer for now: link one under Computers."
+                  >
+                    {label}
+                  </Button>
+                )
               // With one computer there is nothing to pick: sign in there at once.
-              const [only] = online
-              if (only && online.length === 1)
+              const [only] = where
+              if (only && where.length === 1)
                 return (
                   <Button key={provider} variant="outline" onClick={() => begin(provider, only.id)}>
                     {label}
@@ -201,7 +215,7 @@ export default function Accounts() {
                                   : 'Claude'
                             } on`}
                     </DropdownMenuLabel>
-                    {online.map((c) => (
+                    {where.map((c) => (
                       <DropdownMenuItem key={c.id} onSelect={() => begin(provider, c.id)}>
                         {c.kind === 'cloud' ? <Cloud aria-hidden /> : <Laptop aria-hidden />}
                         <span className="truncate">{machineName(c)}</span>
@@ -232,7 +246,8 @@ export default function Accounts() {
             >
               <p className="text-muted-foreground">
                 Any API that speaks OpenAI&apos;s chat completions: Together, Groq, DeepInfra, your
-                own vLLM… Pi runs its models. Brigade lists them with your key next.
+                own vLLM… Pi runs its models, on this computer of yours (not the cloud computer, for
+                now). Brigade lists them with your key next.
               </p>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="endpoint-url">Address</Label>
