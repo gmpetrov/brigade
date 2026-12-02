@@ -112,8 +112,9 @@ export const EndpointUrl = z
   .max(500)
   .refine(
     (url) => {
-      const { protocol, hostname, username, password, search, hash } = new URL(url)
-      if (username || password || search || hash) return false
+      const { protocol, hostname, username, password } = new URL(url)
+      // No query nor fragment, not even an empty one: `/models` goes after the path.
+      if (username || password || url.includes('?') || url.includes('#')) return false
       return protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(hostname)
     },
     { message: 'An https address (http only for localhost), without a login, query or #' },

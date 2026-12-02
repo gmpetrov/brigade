@@ -72,6 +72,9 @@ test("an endpoint's address: https, or http for localhost; never a login, query 
   assert.ok(!add('http://api.together.xyz/v1'))
   assert.ok(!add('https://user:pass@api.together.xyz/v1'))
   assert.ok(!add('https://api.together.xyz/v1?key=x'))
+  // Not even empty: `/models` goes after the path.
+  assert.ok(!add('https://api.together.xyz/v1?'))
+  assert.ok(!add('https://api.together.xyz/v1#'))
   assert.ok(!add('ftp://api.together.xyz/v1'))
 })
 

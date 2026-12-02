@@ -17,7 +17,17 @@ const home = await mkdtemp(join(tmpdir(), 'brigade-endpoint-'))
 process.env.BRIGADE_HOME = home
 process.env.BRIGADE_ACCOUNTS_DIR = join(home, 'accounts')
 const { Accounts } = await import('../src/accounts.js')
-const { ENDPOINT_FILE, listModels, readEndpoint, reachable } = await import('../src/endpoint.js')
+const {
+  ENDPOINT_FILE,
+  ENDPOINT_FILE_MAX,
+  fitted,
+  listModels,
+  privateAddress,
+  readEndpoint,
+  reachable,
+  reachableNow,
+  saveEndpoint,
+} = await import('../src/endpoint.js')
 const { keyId } = await import('../src/openrouter.js')
 const { createPiHarness, endpointOf, loginCredentials, piModel } =
   await import('../src/harness/pi.js')
@@ -266,4 +276,72 @@ test('a turn on an endpoint’s model goes to the endpoint, with its key, under 
   assert.equal(call.body.model, 'meta-llama/Llama-4-Maverick')
   const done = events.find((e) => e.type === 'message.done') as { text: string } | undefined
   assert.equal(done?.text, 'Hi from Llama.')
+})
+
+test('on a cloud computer, a public name that resolves inside is refused, by every address it has', async () => {
+  const resolver = (addresses: string[]) => async () => addresses
+  const url = 'https://llm.example.com/v1'
+  assert.equal(await reachableNow(url, true, resolver(['203.0.113.7'])), true)
+  assert.equal(await reachableNow(url, true, resolver(['203.0.113.7', '10.1.2.3'])), false)
+  assert.equal(await reachableNow(url, true, resolver(['169.254.169.254'])), false)
+  assert.equal(await reachableNow(url, true, resolver(['::ffff:127.0.0.1'])), false)
+  assert.equal(await reachableNow(url, true, resolver(['fd00::1'])), false)
+  // A name that resolves to nothing is not called.
+  assert.equal(await reachableNow(url, true, resolver([])), false)
+  // A member's own machine: whatever it resolves to is theirs.
+  assert.equal(await reachableNow(url, false, resolver(['10.1.2.3'])), true)
+  for (const address of [
+    '127.0.0.1',
+    '10.0.0.1',
+    '172.16.5.4',
+    '192.168.1.1',
+    '100.64.0.1',
+    '::1',
+    'fe80::1',
+  ])
+    assert.equal(privateAddress(address), true, address)
+  for (const address of ['8.8.8.8', '172.32.0.1', '2606:4700::1111'])
+    assert.equal(privateAddress(address), false, address)
+})
+
+test('an endpoint answering a list longer than the runner reads is refused, unread past the limit', async () => {
+  const big = (withLength: boolean) =>
+    (async () => {
+      let sent = 0
+      const chunk = new TextEncoder().encode(' '.repeat(64 * 1024))
+      const stream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          sent += chunk.byteLength
+          if (sent > 64 * 1024 * 1024) controller.close()
+          else controller.enqueue(chunk)
+        },
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: withLength ? { 'content-length': String(64 * 1024 * 1024) } : {},
+      })
+    }) as typeof fetch
+  await assert.rejects(listModels(baseUrl, KEY, big(true)), /too long/)
+  await assert.rejects(listModels(baseUrl, KEY, big(false)), /too long/)
+})
+
+test('an endpoint with a long catalog keeps its first models, and its file stays one a backup takes', async () => {
+  const models = Array.from(
+    { length: 300 },
+    (_, i) => `vendor/${'é'.repeat(150)}-${String(i).padStart(3, '0')}`,
+  )
+  const endpoint = fitted({ baseUrl, key: KEY, models })
+  assert.ok(endpoint.models.length < 300 && endpoint.models.length > 0)
+  assert.deepEqual(endpoint.models, models.slice(0, endpoint.models.length))
+  assert.ok(Buffer.byteLength(JSON.stringify(endpoint)) <= ENDPOINT_FILE_MAX)
+  await mkdir(dirOf('ep-big'), { recursive: true })
+  assert.equal(await saveEndpoint(dirOf('ep-big'), { baseUrl, key: KEY, models }), true)
+  const login = await readLogin(dirOf('ep-big'))
+  assert.deepEqual(
+    login?.files.map((f) => f.name),
+    [ENDPOINT_FILE],
+  )
+  const restored = join(home, 'restored', 'ep-big')
+  await writeLogin(restored, 'ep-big', login!)
+  assert.equal((await readEndpoint(restored))?.key, KEY)
 })

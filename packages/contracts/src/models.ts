@@ -273,6 +273,23 @@ export const loginOf = (harness: StoredHarness, model: string | null): HarnessId
 }
 
 /**
+ * Whether an account runs a teammate's model: its provider is the model's login (loginOf), and for
+ * an endpoint's model it is the model's own account, never another endpoint (which may not have
+ * it). What the API's usableAccounts keeps, for the dashboard to pick computers and accounts alike.
+ */
+export const accountRuns = (
+  account: { id: string; provider: string },
+  harness: StoredHarness,
+  model: string | null,
+) => {
+  const login = loginOf(harness, model)
+  return (
+    account.provider === login &&
+    (login !== 'endpoint' || parseEndpointModel(model)?.accountId === account.id)
+  )
+}
+
+/**
  * A login's vendor, as people know it: Claude, Codex (ChatGPT), Antigravity (Google) or
  * OpenRouter.
  */

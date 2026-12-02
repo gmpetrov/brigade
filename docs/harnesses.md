@@ -193,8 +193,14 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   (`GET <address>/models`, OpenAI's `{ data: [{ id }] }`, 300 at most), keeps address, key and
   models as `endpoint.json`, 0600 in a 0700 folder, backed up like the other logins
   (`apps/runner/src/endpoint.ts`), and sends the models back (`account.login.done`'s `models`). On
-  a cloud computer the runner never calls the computer itself nor a private network's address
-  (`reachable`), which it reaches where its teammates may not. Its models are not
+  a cloud computer the runner never calls the computer itself nor a private, loopback or link-local
+  address: by the address's text (`reachable`), and by every address its name resolves to, before
+  the models list and before each Pi session on it (`reachableNow`); https there keeps a name that
+  resolves elsewhere since from a handshake with the computer's plain-http services (its metadata).
+  The models list is read up to 2 MiB, and the file keeps its first models only when all of them
+  would pass 60 KB (`fitted`), so that it, and its key, stays within a backup's 64 KiB a file. On a
+  member's own computer, commands run as the member, as the runner does, so they could read the
+  key (the dashboard says so where it asks for it); on a cloud computer only the runner reads it. Its models are not
   `HARNESS_MODELS`': a teammate's is `endpoint/<account id>/<the endpoint's id>`
   (`endpointModel`), so it names the endpoint it runs on, and `usableAccounts` takes that account
   only (given the model), never another endpoint, which may not have it; with that account gone,

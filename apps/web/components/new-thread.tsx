@@ -7,9 +7,9 @@ import {
   defaultEffort,
   harnessName,
   loginName,
+  accountRuns,
   loginOf,
   type Effort,
-  type HarnessId,
   type HarnessRun,
 } from '@brigade/contracts'
 import {
@@ -562,7 +562,7 @@ export function NewThread({
   const login = loginOf(running.harness, running.model)
   const online = usableComputers(computers.data)
   const runs = (a: Account) =>
-    a.provider === login &&
+    accountRuns(a, running.harness, running.model) &&
     (a.status === 'ready' || a.status === 'unverified') &&
     !(a.exhaustedUntil && new Date(a.exhaustedUntil) > new Date())
   const computer = pickComputer(online, accounts.data ?? [], runs, computerId)
@@ -574,15 +574,15 @@ export function NewThread({
     accountModel: account?.defaultModel ?? null,
     ...(accounts.data && computer
       ? {
-          unusable: (provider: HarnessId) =>
+          unusable: (run: HarnessRun) =>
             accounts.data!.some(
               (a) =>
                 a.computer.id === computer.id &&
-                a.provider === provider &&
+                accountRuns(a, run.harness, run.model) &&
                 (a.status === 'ready' || a.status === 'unverified'),
             )
               ? undefined
-              : noAccountLine(provider),
+              : noAccountLine(loginOf(run.harness, run.model)),
         }
       : {}),
   }

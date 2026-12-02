@@ -41,7 +41,7 @@ export type ModelPick = {
    * Why a login can't be picked (no account of it on the thread's computer), or undefined when it
    * can. Unset: every login is offered, and the API says if one has no account.
    */
-  unusable?: (login: ReturnType<typeof loginOf>) => string | undefined
+  unusable?: (run: HarnessRun) => string | undefined
   /** The model its account ran when asked for none (Account.defaultModel): Default's name on Claude Code. */
   accountModel?: string | null
   /** Why it can't change now (a turn runs or waits in the thread); unset: it can. */
@@ -144,7 +144,7 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
             .filter((m) => !(harness === model.own.harness && m.id === model.own.model))
             .map((m) => {
               const run = { harness, model: m.id }
-              const why = model.unusable?.(loginOf(harness, m.id))
+              const why = model.unusable?.(run)
               return (
                 <DropdownMenuItem
                   key={m.id}

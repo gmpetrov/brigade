@@ -32,7 +32,7 @@ import {
 } from '@brigade/contracts'
 import { accountDir, accountToken } from '../accounts.js'
 import { refreshCodexLogin } from '../codex-usage.js'
-import { type Endpoint, NO_KEY, readEndpoint, reachable } from '../endpoint.js'
+import { type Endpoint, NO_KEY, readEndpoint, reachableNow } from '../endpoint.js'
 import { readKey } from '../openrouter.js'
 import type { PiPackage } from '../pi-package.js'
 
@@ -61,7 +61,7 @@ export async function endpointOf(account: AccountRef): Promise<Endpoint | undefi
     throw new PiLoginError(
       'Pi found no endpoint to run on: sign in to this endpoint again under Accounts.',
     )
-  if (!reachable(endpoint.baseUrl))
+  if (!(await reachableNow(endpoint.baseUrl)))
     throw new PiLoginError(
       'This endpoint’s address is not one Brigade calls from a cloud computer: add it with its public https address.',
     )
