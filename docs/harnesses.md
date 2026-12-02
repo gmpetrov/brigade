@@ -192,13 +192,15 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   models it lists, and hands the runner at its sign-in (`account.login.start`'s `baseUrl`). The
   person pastes its key ("No key needed" sends `none`, for a local server): the runner lists the
   endpoint's models with it (`GET <address>/models`, OpenAI's `{ data: [{ id }] }`, 300 at most),
-  checks the key itself with an empty chat completion (`checkKey`: a wrong key is refused before the
-  body is read, 401 or 403, while a right one only fails for its missing model, so nothing runs nor
-  is billed; it matters where `/models` answers anyone, as OpenUncensored's does), keeps address,
-  key and models as `endpoint.json`, 0600 in a 0700 folder, backed up like the other logins
-  (`apps/runner/src/endpoint.ts`), and sends the models back (`account.login.done`'s `models`). The
-  models list is read up to 2 MiB, and the file keeps its first models only when all of them would
-  pass 60 KB (`fitted`), so that it, and its key, stays within a backup's 64 KiB a file.
+  checks the key itself, at best, with an empty chat completion (`checkKey`: where `/models` answers
+  anyone, as OpenUncensored's does, an endpoint that checks the key first refuses a wrong one, 401
+  or 403, and a right one only for its missing model, 400, so nothing runs nor is billed; one that
+  reads the body first answers 400 or 422 to any key, and a wrong key then passes the sign-in and
+  fails at the first turn), keeps address, key and models as `endpoint.json`, 0600 in a 0700 folder,
+  backed up like the other logins (`apps/runner/src/endpoint.ts`), and sends the models back
+  (`account.login.done`'s `models`). The models list is read up to 2 MiB, and the file keeps its
+  first models only when all of them would pass 60 KB (`fitted`), so that it, and its key, stays
+  within a backup's 64 KiB a file.
   - **How the runner calls it** (`apps/runner/src/endpoint-net.ts`). Every call to an endpoint goes
     through `endpointRequest`, which follows no redirect (an endpoint cannot send the runner on to
     another address). On a cloud computer, whose runner reaches what its teammates may not (the

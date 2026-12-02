@@ -60,6 +60,8 @@ const sent: Sent[] = []
 let wanted: string | undefined = KEY
 /** Whether the endpoint lists its models to anyone, key or not. */
 let publicModels = false
+/** Whether the endpoint reads a request's body before its key. */
+let bodyFirst = false
 /** Whether the endpoint saw its answer cut short. */
 let cut = false
 
@@ -147,6 +149,12 @@ before(async () => {
       response.writeHead(200, { 'content-type': 'application/json' })
       return response.end(JSON.stringify({ data: [{ id: 'open-model' }] }))
     }
+    // An endpoint that reads the request before the key: a completion with no model is refused for
+    // its body (422), whoever sends it.
+    if (bodyFirst && request.url === '/v1/chat/completions' && !JSON.parse(text || '{}').model) {
+      response.writeHead(422, { 'content-type': 'application/json' })
+      return response.end(JSON.stringify({ error: { message: 'model: Field required' } }))
+    }
     if (wanted && auth !== `Bearer ${wanted}`) {
       response.writeHead(401, { 'content-type': 'application/json' })
       return response.end(JSON.stringify({ error: { message: 'Invalid API key' } }))
@@ -165,6 +173,16 @@ before(async () => {
       )
     }
     const body = JSON.parse(text)
+    // A completion with no model, past the key, is refused for its body (400), as OpenUncensored
+    // answers the sign-in's key check.
+    if (!body.model) {
+      response.writeHead(400, { 'content-type': 'application/json' })
+      return response.end(
+        JSON.stringify({
+          error: { message: 'model: Field required', type: 'invalid_request_error' },
+        }),
+      )
+    }
     const chunk = (choice: object, extra: object = {}) =>
       `data: ${JSON.stringify({ id: 'c-1', object: 'chat.completion.chunk', created: 0, model: body.model, choices: [choice], ...extra })}\n\n`
     response.writeHead(200, { 'content-type': 'text/event-stream' })
@@ -266,6 +284,21 @@ test('a wrong key fails the sign-in even where the list of models needs none, an
     assert.equal((await again.done).ok, true)
   } finally {
     publicModels = false
+  }
+})
+
+test('the key check is at best: an endpoint that reads the body first lets a wrong key through, as before', async () => {
+  publicModels = true
+  bodyFirst = true
+  try {
+    const { accounts, done } = signIn()
+    await accounts.start('l', account('ep-body'), baseUrl)
+    accounts.submit('l', 'not-the-key')
+    // Its 422 says nothing of the key: the sign-in goes on, and the first turn will say it.
+    assert.equal((await done).ok, true)
+  } finally {
+    publicModels = false
+    bodyFirst = false
   }
 })
 
