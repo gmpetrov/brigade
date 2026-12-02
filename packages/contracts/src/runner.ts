@@ -1480,7 +1480,7 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     sessionId: z.string(),
     deviceId: z.string().min(1).max(256),
     platform: DevicePlatform,
-    peerSessionId: z.string().min(1).max(128),
+    peerSessionId: z.uuid(),
     sdp: z.string().min(1).max(256_000),
     turn: DeviceTurnConfig.optional(),
   }),
@@ -1489,7 +1489,7 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     sessionId: z.string(),
     deviceId: z.string().min(1).max(256),
     platform: DevicePlatform,
-    peerSessionId: z.string().min(1).max(128),
+    peerSessionId: z.uuid(),
   }),
   z.object({
     type: z.literal('device.input.open'),

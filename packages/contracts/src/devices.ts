@@ -146,7 +146,7 @@ export type DeviceScreenshotRequest = z.infer<typeof DeviceScreenshotRequest>
 export const DeviceWebRtcOfferRequest = z.object({
   deviceId: z.string().min(1).max(256),
   platform: DevicePlatform,
-  peerSessionId: z.string().min(1).max(128),
+  peerSessionId: z.uuid(),
   sdp: z.string().min(1).max(256_000),
 })
 export type DeviceWebRtcOfferRequest = z.infer<typeof DeviceWebRtcOfferRequest>
@@ -161,6 +161,6 @@ export type DeviceWebRtcOfferResponse = z.infer<typeof DeviceWebRtcOfferResponse
 export const DeviceWebRtcCloseRequest = z.object({
   deviceId: z.string().min(1).max(256),
   platform: DevicePlatform,
-  peerSessionId: z.string().min(1).max(128),
+  peerSessionId: z.uuid(),
 })
 export type DeviceWebRtcCloseRequest = z.infer<typeof DeviceWebRtcCloseRequest>

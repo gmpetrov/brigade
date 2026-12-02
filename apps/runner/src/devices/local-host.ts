@@ -18,7 +18,12 @@ import type {
   DeviceTurnConfig,
 } from '@brigade/contracts'
 import type { AgentDaemonEndpoint } from './agent-shim.js'
-import { ensureDeviceToolchain, type DeviceToolchain } from './toolchain.js'
+import {
+  deviceInstallDir,
+  ensureDeviceToolchain,
+  installedToolchainIn,
+  type DeviceToolchain,
+} from './toolchain.js'
 
 const run = promisify(execFile)
 
@@ -150,6 +155,49 @@ async function writeJsonAtomically(file: string, value: unknown): Promise<void> 
   await rename(tmp, file)
 }
 
+/** Parses `xcrun simctl list devices available --json` into available iOS simulators (booted & shut down). */
+export function parseSimctlDevices(stdout: string): DeviceSummary[] {
+  let parsed: {
+    devices?: Record<
+      string,
+      Array<{ udid?: unknown; name?: unknown; state?: unknown; isAvailable?: unknown }>
+    >
+  }
+  try {
+    parsed = JSON.parse(stdout) as typeof parsed
+  } catch {
+    return []
+  }
+  const results: DeviceSummary[] = []
+  for (const [runtime, entries] of Object.entries(parsed.devices ?? {})) {
+    const match = /SimRuntime\.iOS-(\d+)-(\d+)(?:-(\d+))?$/i.exec(runtime)
+    if (!match || !Array.isArray(entries)) continue
+    const version = match[3]
+      ? `iOS ${match[1]}.${match[2]}.${match[3]}`
+      : `iOS ${match[1]}.${match[2]}`
+    for (const entry of entries) {
+      if (
+        typeof entry.udid !== 'string' ||
+        !entry.udid ||
+        typeof entry.name !== 'string' ||
+        !entry.name ||
+        entry.isAvailable === false
+      ) {
+        continue
+      }
+      results.push({
+        id: entry.udid,
+        name: entry.name,
+        platform: 'ios',
+        version,
+        booted: entry.state === 'Booted',
+        physical: false,
+      })
+    }
+  }
+  return results
+}
+
 export function buildHubArgs(options: {
   entryPath: string
   port: number
@@ -258,13 +306,21 @@ export class LocalDeviceHost {
   private async stopStaleDaemon(): Promise<void> {
     const raw = await readFile(this.daemonFilePath, 'utf8').catch(() => undefined)
     if (!raw) return
+    let pid: number | undefined
     try {
       const record = JSON.parse(raw) as Partial<DaemonRecord>
-      if (typeof record.pid === 'number' && record.pid > 1 && !isProcessAlive(record.pid)) {
+      if (typeof record.pid === 'number' && record.pid > 1) pid = record.pid
+      if (pid !== undefined && !isProcessAlive(pid)) {
         await rm(this.daemonFilePath, { force: true }).catch(() => undefined)
         return
       }
-      const toolchain = this.toolchain
+      // On startup after a crash, `this.toolchain` is not cached yet; resolve an already-installed
+      // toolchain without triggering a download so `daemon stop` runs cleanly.
+      const toolchain =
+        this.toolchain ??
+        (await deviceInstallDir()
+          .then(({ dir, lockHash }) => installedToolchainIn(dir, lockHash))
+          .catch(() => undefined))
       if (toolchain) {
         await run(
           process.execPath,
@@ -272,8 +328,33 @@ export class LocalDeviceHost {
           { env: { ...this.hostEnv(), AGENT_DEVICE_NO_UPDATE_NOTIFIER: '1' }, timeout: 10_000 },
         ).catch(() => undefined)
       }
+      // If the daemon PID is still alive (or the toolchain wasn't available), verify its command
+      // line and terminate it directly so crash recovery never leaks an idle-timeout-0 daemon.
+      if (pid !== undefined && isProcessAlive(pid)) {
+        const cmd = await psCommand(pid)
+        if (cmd.includes('agent-device') || cmd.includes(this.daemonStateDir)) {
+          try {
+            process.kill(pid, 'SIGTERM')
+          } catch {
+            // Already exited.
+          }
+          for (let i = 0; i < 10 && isProcessAlive(pid); i++) {
+            await sleep(100)
+          }
+          if (isProcessAlive(pid)) {
+            try {
+              process.kill(pid, 'SIGKILL')
+            } catch {
+              // Already exited.
+            }
+          }
+        }
+      }
     } catch {
       // Best-effort cleanup.
+    }
+    if (pid === undefined || !isProcessAlive(pid)) {
+      await rm(this.daemonFilePath, { force: true }).catch(() => undefined)
     }
   }
 
@@ -572,6 +653,19 @@ export class LocalDeviceHost {
       errors?: Array<{ message: string }>
     }
     const devices: DeviceSummary[] = [...(body.simulators ?? []), ...(body.emulators ?? [])]
+    // Merge all available iOS simulators (including never-booted ones that serve-sim omits).
+    if (this.os === 'darwin' && platforms.some((p) => p.platform === 'ios' && p.available)) {
+      const simctl = await run('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
+        env: this.hostEnv(),
+        timeout: 15_000,
+        maxBuffer: 8 * 1024 * 1024,
+      }).catch(() => ({ stdout: '' }))
+      for (const sim of parseSimctlDevices(simctl.stdout)) {
+        if (!devices.some((d) => d.platform === 'ios' && d.id === sim.id)) {
+          devices.push(sim)
+        }
+      }
+    }
     // Append stopped Android AVDs if the SDK emulator binary is present and the hub skipped them.
     const sdk = detectAndroidSdk(this.env, this.os)
     if (sdk.root && sdk.emulator) {
@@ -595,6 +689,12 @@ export class LocalDeviceHost {
         }
       }
     }
+    // Keep booted devices at the top, then sort by newest version and name for predictable picking.
+    devices.sort((a, b) => {
+      if (a.booted !== b.booted) return a.booted ? -1 : 1
+      const ver = b.version.localeCompare(a.version, undefined, { numeric: true })
+      return ver !== 0 ? ver : a.name.localeCompare(b.name, undefined, { numeric: true })
+    })
     const detail = body.errors?.map((e) => e.message).join('\n') || undefined
     return { platforms, devices, ...(detail ? { detail } : {}) }
   }
@@ -617,6 +717,22 @@ export class LocalDeviceHost {
       error?: string
     }
     if (!res.ok || !body.ok) {
+      // Fallback for never-booted iOS simulators that serve-sim hadn't indexed yet.
+      if (device.platform === 'ios' && this.os === 'darwin') {
+        await run('xcrun', ['simctl', 'boot', device.id], {
+          env: this.hostEnv(),
+          timeout: 60_000,
+        }).catch((err: { stderr?: string; message?: string }) => {
+          const text = `${err.stderr ?? ''} ${err.message ?? ''}`
+          if (!/current state:\s*Booted/i.test(text)) throw err
+        })
+        await run('xcrun', ['simctl', 'bootstatus', device.id, '-b'], {
+          env: this.hostEnv(),
+          timeout: BOOT_TIMEOUT_MS,
+        })
+        await this.attachIosStream(hub, device.id)
+        return device.id
+      }
       throw new Error(body.error ?? `Failed to boot ${device.name} (HTTP ${res.status})`)
     }
     const resolvedId = body.serial ?? body.id ?? device.id

@@ -74,11 +74,93 @@ const ANDROID_KEYCODE_BY_KEY: Readonly<Record<string, number>> = {
   PageDown: 93,
 }
 
+const HID_USAGE_SHIFT_LEFT = 0xe1
+const IOS_MAX_TEXT_CHARS = 2_000
+
+const HID_ASCII_MAP: Readonly<Record<string, { usage: number; shift?: boolean }>> = {
+  ' ': { usage: 0x2c },
+  '\t': { usage: 0x2b },
+  '\n': { usage: 0x28 },
+  '-': { usage: 0x2d },
+  _: { usage: 0x2d, shift: true },
+  '=': { usage: 0x2e },
+  '+': { usage: 0x2e, shift: true },
+  '[': { usage: 0x2f },
+  '{': { usage: 0x2f, shift: true },
+  ']': { usage: 0x30 },
+  '}': { usage: 0x30, shift: true },
+  '\\': { usage: 0x31 },
+  '|': { usage: 0x31, shift: true },
+  ';': { usage: 0x33 },
+  ':': { usage: 0x33, shift: true },
+  "'": { usage: 0x34 },
+  '"': { usage: 0x34, shift: true },
+  '`': { usage: 0x35 },
+  '~': { usage: 0x35, shift: true },
+  ',': { usage: 0x36 },
+  '<': { usage: 0x36, shift: true },
+  '.': { usage: 0x37 },
+  '>': { usage: 0x37, shift: true },
+  '/': { usage: 0x38 },
+  '?': { usage: 0x38, shift: true },
+  '!': { usage: 0x1e, shift: true },
+  '@': { usage: 0x1f, shift: true },
+  '#': { usage: 0x20, shift: true },
+  $: { usage: 0x21, shift: true },
+  '%': { usage: 0x22, shift: true },
+  '^': { usage: 0x23, shift: true },
+  '&': { usage: 0x24, shift: true },
+  '*': { usage: 0x25, shift: true },
+  '(': { usage: 0x26, shift: true },
+  ')': { usage: 0x27, shift: true },
+}
+
 export function hidUsageForCode(code: string): number | null {
   if (/^Key[A-Z]$/.test(code)) return 0x04 + (code.charCodeAt(3) - 65)
   if (/^Digit[1-9]$/.test(code)) return 0x1e + (code.charCodeAt(5) - 49)
   if (code === 'Digit0') return 0x27
   return HID_USAGE_BY_CODE[code] ?? null
+}
+
+/**
+ * Translates text (typed characters, pasted strings, or mobile touch-keyboard input) into a
+ * sequence of USB HID key down/up events for serve-sim, using Left Shift for capitals and shifted
+ * US-QWERTY symbols.
+ */
+export function iosHidSequenceForText(text: string): Array<{ type: 'down' | 'up'; usage: number }> {
+  const events: Array<{ type: 'down' | 'up'; usage: number }> = []
+  const normalized = text.replace(/\r\n?/g, '\n').slice(0, IOS_MAX_TEXT_CHARS)
+  for (const ch of normalized) {
+    const code = ch.charCodeAt(0)
+    let usage: number | undefined
+    let shift = false
+    if (code >= 97 && code <= 122) {
+      // a-z
+      usage = 0x04 + (code - 97)
+    } else if (code >= 65 && code <= 90) {
+      // A-Z
+      usage = 0x04 + (code - 65)
+      shift = true
+    } else if (code >= 49 && code <= 57) {
+      // 1-9
+      usage = 0x1e + (code - 49)
+    } else if (code === 48) {
+      // 0
+      usage = 0x27
+    } else {
+      const mapped = HID_ASCII_MAP[ch]
+      if (mapped) {
+        usage = mapped.usage
+        shift = mapped.shift === true
+      }
+    }
+    if (usage === undefined) continue
+    if (shift) events.push({ type: 'down', usage: HID_USAGE_SHIFT_LEFT })
+    events.push({ type: 'down', usage })
+    events.push({ type: 'up', usage })
+    if (shift) events.push({ type: 'up', usage: HID_USAGE_SHIFT_LEFT })
+  }
+  return events
 }
 
 /** serve-sim streams raw portrait framebuffers; remap normalized display coordinates when rotated. */
@@ -284,9 +366,12 @@ export class DeviceInputBridge {
         if (usage !== null) entry.ws.send(taggedJson(IOS_MSG_KEY, { type: event.phase, usage }))
         return
       }
-      case 'text':
-        // iOS HID takes keycodes rather than arbitrary text payloads.
+      case 'text': {
+        for (const step of iosHidSequenceForText(event.text)) {
+          entry.ws.send(taggedJson(IOS_MSG_KEY, step))
+        }
         return
+      }
       case 'button': {
         const name =
           event.button === 'home'

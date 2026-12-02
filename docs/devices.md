@@ -38,15 +38,15 @@ and `apps/runner/devices/pnpm-lock.yaml` pinning `expo-device-hub@0.26.1` and
 `agent-device@0.21.41` with SHA-512 integrity hashes for every transitive dependency. On first
 device use, `apps/runner/src/devices/toolchain.ts` installs into a content-addressed directory
 beside the runner using `pnpm install --frozen-lockfile --prod --ignore-workspace --ignore-scripts`,
-verifies the `.install-complete` sentinel and Apache-2.0 `NOTICE` file, and reuses the install
-across restarts.
+verifies the `.install-complete` sentinel and `serve-sim`'s Apache-2.0 `NOTICE` file, and reuses
+the install across restarts.
 
 ### Licensing
 
 - `expo-device-hub` and `agent-device`: MIT.
-- `serve-sim` and `serve-emu` (vendored inside `expo-device-hub`): **Apache-2.0**. Their
-  `NOTICE` and `LICENSE` files are preserved untouched in the on-demand install directory and
-  verified at install time.
+- `serve-sim` and `serve-emu` (vendored inside `expo-device-hub`): **Apache-2.0**. `serve-sim`'s
+  `NOTICE` file (`vendor/serve-sim/NOTICE`) is verified at install time and preserved alongside
+  the vendored `LICENSE` files; `serve-emu` does not ship an upstream `NOTICE` file.
 
 ### TURN credentials (`apps/api/src/devices-turn.ts`)
 

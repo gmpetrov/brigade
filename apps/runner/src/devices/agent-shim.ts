@@ -140,6 +140,24 @@ const entry = ${JSON.stringify(entryPath)};
 const bound = ${JSON.stringify(boundArgs)};
 const refused = new Map([["cdp", ["--platform", "--udid", "--serial", "--config", "--session"]], ["connection", ["--platform", "--udid", "--serial"]]]);
 const managed = new Set(["connect", "disconnect", "auth", "daemon"]);
+const locked = new Set([
+  "--platform",
+  "--udid",
+  "--serial",
+  "--device",
+  "--target",
+  "--session",
+  "--config",
+  "--state-dir",
+  "--daemon-base-url",
+  "--daemon-auth-token",
+  "--daemon-server-mode",
+  "--daemon-transport",
+  "--bearer-token",
+  "--remote-config",
+  "--os",
+  "--os-version",
+]);
 const args = process.argv.slice(2);
 const end = args.indexOf("--");
 const options = end < 0 ? [...args] : args.slice(0, end);
@@ -164,11 +182,21 @@ if (!informational && name === "device") {
   console.error("\`device\` management commands are handled by Brigade's device_* tools, not through this launcher.");
   process.exit(1);
 }
+if (!informational) {
+  for (const arg of options) {
+    const eq = arg.indexOf("=");
+    const flag = eq > 0 ? arg.slice(0, eq) : arg;
+    if (locked.has(flag)) {
+      console.error("Brigade binds this command to one device and session; do not pass \`" + flag + "\`.");
+      process.exit(1);
+    }
+  }
+}
 const skip = refused.get(name) ?? [];
 if (!informational) {
   for (let i = 0; i + 1 < bound.length; i += 2) {
     const flag = bound[i];
-    if (!skip.includes(flag) && !options.some((a) => a === flag || a.startsWith(flag + "="))) {
+    if (!skip.includes(flag)) {
       options.push(flag, bound[i + 1]);
     }
   }

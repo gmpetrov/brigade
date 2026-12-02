@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { execFile, spawn } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
-import type { DeviceInfo, ThreadSpec } from '@brigade/contracts'
+import {
+  DeviceWebRtcCloseRequest,
+  DeviceWebRtcOfferRequest,
+  type DeviceInfo,
+  type ThreadSpec,
+} from '@brigade/contracts'
+import { WebSocketServer } from 'ws'
 import {
   agentDeviceSessionName,
   agentDeviceTargetArgs,
@@ -22,8 +28,14 @@ import {
   buildAgentQuickStart,
   pngDimensions,
 } from '../src/devices/index.js'
-import { chunkAndroidText, hidUsageForCode, remapIosTouch } from '../src/devices/input-bridge.js'
-import { buildHubArgs } from '../src/devices/local-host.js'
+import {
+  DeviceInputBridge,
+  chunkAndroidText,
+  hidUsageForCode,
+  iosHidSequenceForText,
+  remapIosTouch,
+} from '../src/devices/input-bridge.js'
+import { LocalDeviceHost, buildHubArgs, parseSimctlDevices } from '../src/devices/local-host.js'
 import { DEVICE_MANIFEST_DIR, deviceInstallDir } from '../src/devices/toolchain.js'
 import { agentKey } from '../src/harness/index.js'
 
@@ -124,7 +136,6 @@ test('agent-device launcher binds session/device flags, strips env, blocks daemo
 
     // Fake agent-device CLI that echoes its argv and env as JSON.
     const fakeEntry = join(root, 'fake-agent-device.mjs')
-    const { writeFile } = await import('node:fs/promises')
     await writeFile(
       fakeEntry,
       'process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), env: Object.keys(process.env).filter(k => k.startsWith("AGENT_DEVICE_")) }))\n',
@@ -141,7 +152,7 @@ test('agent-device launcher binds session/device flags, strips env, blocks daemo
     })
 
     // Normal command forwards pre-bound flags and strips ambient AGENT_DEVICE_* env vars.
-    const ok = await execFileAsync(launcher, ['snapshot', '-i'], {
+    const ok = await execFileAsync(launcher, ['snapshot', '-i', '-d', '4', '-s', 'Settings'], {
       env: { ...process.env, AGENT_DEVICE_TOKEN: 'leaked', AGENT_DEVICE_SESSION: 'evil' },
     })
     const parsed = JSON.parse(ok.stdout) as { argv: string[]; env: string[] }
@@ -149,6 +160,10 @@ test('agent-device launcher binds session/device flags, strips env, blocks daemo
     assert.deepEqual(parsed.argv, [
       'snapshot',
       '-i',
+      '-d',
+      '4',
+      '-s',
+      'Settings',
       '--platform',
       'ios',
       '--udid',
@@ -161,6 +176,21 @@ test('agent-device launcher binds session/device flags, strips env, blocks daemo
 
     // Managed subcommand is blocked with non-zero exit code.
     await assert.rejects(() => execFileAsync(launcher, ['daemon', 'stop']), /Brigade manages/i)
+
+    // Locked session/device/daemon flags cannot be overridden by the agent.
+    for (const badArgs of [
+      ['snapshot', '--session', 'other-session'],
+      ['snapshot', '--session=other-session'],
+      ['snapshot', '--udid', 'OTHER-UDID'],
+      ['snapshot', '--udid=OTHER-UDID'],
+      ['snapshot', '--serial', 'emulator-5554'],
+      ['snapshot', '--platform', 'android'],
+      ['snapshot', '--device', 'iPhone 15'],
+      ['snapshot', '--config', '/tmp/evil.json'],
+      ['snapshot', '--state-dir', '/tmp/other'],
+    ]) {
+      await assert.rejects(() => execFileAsync(launcher, badArgs), /Brigade binds/i)
+    }
 
     // Pruning keeps active sessions and removes stale ones.
     const stale = agentDeviceSessionName('thread_old', 'OLD-1')
@@ -328,4 +358,185 @@ test('agentKey changes when devices flag flips on, and stays backward-compatible
   const withDevices = { connectors: [], effort: null, devices: true } as unknown as ThreadSpec
   assert.equal(agentKey(base), JSON.stringify([null, [], undefined]))
   assert.notEqual(agentKey(base), agentKey(withDevices))
+})
+
+test('iOS text input converts characters to HID key presses with Shift and streams through DeviceInputBridge', async () => {
+  // 'Hi!\r\n' -> Shift+H, i, Shift+!, Enter (normalized single newline)
+  assert.deepEqual(iosHidSequenceForText('Hi!\r\n'), [
+    { type: 'down', usage: 0xe1 },
+    { type: 'down', usage: 0x0b },
+    { type: 'up', usage: 0x0b },
+    { type: 'up', usage: 0xe1 },
+    { type: 'down', usage: 0x0c },
+    { type: 'up', usage: 0x0c },
+    { type: 'down', usage: 0xe1 },
+    { type: 'down', usage: 0x1e },
+    { type: 'up', usage: 0x1e },
+    { type: 'up', usage: 0xe1 },
+    { type: 'down', usage: 0x28 },
+    { type: 'up', usage: 0x28 },
+  ])
+
+  const received: Array<{ tag: number; body: Record<string, unknown> }> = []
+  const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })
+  await new Promise<void>((resolve) => wss.once('listening', resolve))
+  const address = wss.address()
+  assert.ok(address && typeof address === 'object')
+
+  let resolveScreen!: () => void
+  const screenReady = new Promise<void>((resolve) => {
+    resolveScreen = resolve
+  })
+  const bridge = new DeviceInputBridge(
+    () => resolveScreen(),
+    () => {},
+  )
+
+  try {
+    wss.on('connection', (ws) => {
+      // Admit input and send portrait screen config just like serve-sim.
+      ws.send(Buffer.from([0x83]))
+      const cfg = Buffer.from(
+        JSON.stringify({ width: 390, height: 844, orientation: 'portrait' }),
+        'utf8',
+      )
+      ws.send(Buffer.concat([Buffer.from([0x82]), cfg]))
+      ws.on('message', (raw) => {
+        const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw as ArrayBuffer)
+        received.push({
+          tag: buf[0]!,
+          body: JSON.parse(buf.subarray(1).toString('utf8')) as Record<string, unknown>,
+        })
+      })
+    })
+    bridge.open({
+      streamId: 'st-ios',
+      sessionId: 'sess-1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      hubOrigin: `http://127.0.0.1:${address.port}`,
+      hubToken: 'tok',
+    })
+    await screenReady
+    bridge.send('st-ios', { type: 'text', text: 'Ab' })
+    await new Promise((r) => setTimeout(r, 80))
+  } finally {
+    bridge.close('st-ios')
+    await new Promise<void>((resolve) => wss.close(() => resolve()))
+  }
+
+  assert.deepEqual(received, [
+    { tag: 0x06, body: { type: 'down', usage: 0xe1 } },
+    { tag: 0x06, body: { type: 'down', usage: 0x04 } },
+    { tag: 0x06, body: { type: 'up', usage: 0x04 } },
+    { tag: 0x06, body: { type: 'up', usage: 0xe1 } },
+    { tag: 0x06, body: { type: 'down', usage: 0x05 } },
+    { tag: 0x06, body: { type: 'up', usage: 0x05 } },
+  ])
+})
+
+test('LocalDeviceHost.reapOrphans terminates an orphaned agent-device daemon after a crash', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-reap-'))
+  const daemonDir = join(root, 'agent-device')
+  await mkdir(daemonDir, { recursive: true })
+  const child = spawn(
+    process.execPath,
+    ['-e', 'setInterval(() => {}, 60000)', '--', 'agent-device', '--state-dir', daemonDir],
+    { stdio: 'ignore' },
+  )
+  assert.ok(child.pid && child.pid > 1)
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+  try {
+    await writeFile(
+      join(daemonDir, 'daemon.json'),
+      JSON.stringify({ httpPort: 59999, token: 'tok', pid: child.pid }),
+      'utf8',
+    )
+    // Fresh LocalDeviceHost has no cached toolchain, matching runner startup after a crash.
+    const host = new LocalDeviceHost(root)
+    await host.reapOrphans()
+    await exited
+    await assert.rejects(() => stat(join(daemonDir, 'daemon.json')))
+  } finally {
+    try {
+      child.kill('SIGKILL')
+    } catch {
+      // Already dead.
+    }
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('parseSimctlDevices includes never-booted iOS simulators and excludes unavailable/non-iOS ones', () => {
+  const sample = JSON.stringify({
+    devices: {
+      'com.apple.CoreSimulator.SimRuntime.iOS-18-2': [
+        { udid: 'U1', name: 'iPhone 16 Pro', state: 'Shutdown', isAvailable: true },
+        { udid: 'U2', name: 'iPhone 16', state: 'Booted', isAvailable: true },
+        { udid: 'U3', name: 'Broken Sim', state: 'Shutdown', isAvailable: false },
+      ],
+      'com.apple.CoreSimulator.SimRuntime.iOS-17-5-1': [
+        { udid: 'U4', name: 'iPhone SE', state: 'Shutdown', isAvailable: true },
+      ],
+      'com.apple.CoreSimulator.SimRuntime.watchOS-11-2': [
+        { udid: 'W1', name: 'Apple Watch', state: 'Shutdown', isAvailable: true },
+      ],
+    },
+  })
+  assert.deepEqual(parseSimctlDevices(sample), [
+    {
+      id: 'U1',
+      name: 'iPhone 16 Pro',
+      platform: 'ios',
+      version: 'iOS 18.2',
+      booted: false,
+      physical: false,
+    },
+    {
+      id: 'U2',
+      name: 'iPhone 16',
+      platform: 'ios',
+      version: 'iOS 18.2',
+      booted: true,
+      physical: false,
+    },
+    {
+      id: 'U4',
+      name: 'iPhone SE',
+      platform: 'ios',
+      version: 'iOS 17.5.1',
+      booted: false,
+      physical: false,
+    },
+  ])
+})
+
+test('WebRTC offer and close contracts require a valid UUID peerSessionId', () => {
+  const validUuid = '11111111-1111-4111-8111-111111111111'
+  assert.equal(
+    DeviceWebRtcOfferRequest.safeParse({
+      deviceId: 'U1',
+      platform: 'ios',
+      peerSessionId: validUuid,
+      sdp: 'v=0\r\n',
+    }).success,
+    true,
+  )
+  assert.equal(
+    DeviceWebRtcOfferRequest.safeParse({
+      deviceId: 'U1',
+      platform: 'ios',
+      peerSessionId: 'not-a-uuid',
+      sdp: 'v=0\r\n',
+    }).success,
+    false,
+  )
+  assert.equal(
+    DeviceWebRtcCloseRequest.safeParse({
+      deviceId: 'U1',
+      platform: 'ios',
+      peerSessionId: 'not-a-uuid',
+    }).success,
+    false,
+  )
 })

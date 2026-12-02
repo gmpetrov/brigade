@@ -147,7 +147,7 @@ test('WorkspaceHub tracks device input streams, relays disconnects and settles d
       sessionId: 'sess-1',
       deviceId: 'UDID-1',
       platform: 'ios',
-      peerSessionId: 'peer-1',
+      peerSessionId: '11111111-1111-4111-8111-111111111111',
       sdp: 'v=0\r\n',
     },
     5_000,
