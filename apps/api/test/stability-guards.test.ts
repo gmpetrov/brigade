@@ -684,6 +684,46 @@ describe('against the database', { skip: !database && 'no database answers' }, (
       await hub.dropRunner(ids.laptop)
       await look()
       assert.equal(threadsWaiting().filter((w) => w.computerId === ids.laptop).length, 0)
+
+      // A Mac that slept past it wakes on that socket before it hears the close, and says its
+      // event waited all along (Dec 1, 2026): neither the report nor the event is taken there,
+      // where no ack could reach it.
+      const event = {
+        sessionId: session.id,
+        seq: 1,
+        event: { at: since, type: 'raw', source: 'turn.waiting', value: { running: 8 } },
+      }
+      sent.length = 0
+      await say({ type: 'events.waiting', threads: [{ sessionId: session.id, since }] })
+      await say({ type: 'events', events: [event] })
+      await look()
+      assert.equal(threadsWaiting().filter((w) => w.computerId === ids.laptop).length, 0)
+      assert.deepEqual(sent, [], 'nothing answered on the forgotten socket')
+      assert.equal(await db.sessionEvent.count({ where: { sessionId: session.id } }), 0)
+
+      // On its next connection, the event replayed is stored and acknowledged.
+      const again = runnerSocket({ id: ids.runner, computerId: ids.laptop, ...scope })
+      const sentAgain: { type: string; seq?: number }[] = []
+      const ws2 = { send: (raw: string) => sentAgain.push(JSON.parse(raw)), close: () => {} }
+      const sayAgain = (message: object) => again.onMessage(JSON.stringify(message), ws2 as never)
+      try {
+        sayAgain({
+          type: 'hello',
+          protocolVersion: OUTBOX_PROTOCOL,
+          version: '0.0.0',
+          platform: 'linux-x64',
+        })
+        for (let i = 0; i < 200 && !sentAgain.some((m) => m.type === 'welcome'); i++)
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        await sayAgain({ type: 'events', events: [event] })
+        assert.deepEqual(
+          sentAgain.filter((m) => m.type === 'ack'),
+          [{ type: 'ack', sessionId: session.id, seq: 1 }],
+        )
+        assert.equal(await db.sessionEvent.count({ where: { sessionId: session.id } }), 1)
+      } finally {
+        again.onClose()
+      }
     } finally {
       handle.onClose()
     }

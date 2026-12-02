@@ -76,6 +76,13 @@ const runnerOf = (conn: RunnerConn) => ({
 
 /** A runner's message: heard now, taken once those before it are. */
 export function onRunnerMessage(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
+  // A connection its hub forgot (a Mac that slept past SILENT_MS) talks on, awake, before it
+  // hears the close: its acks would be lost, and its stale events.waiting would alert for
+  // threads whose events were all stored. Closed again: it connects anew and says it all there.
+  if (conn.forgotten) {
+    conn.socket.close(1001, 'forgotten while silent')
+    return conn.queue
+  }
   conn.heardAt = Date.now()
   if (conn.heardAt - (conn.heardKept ?? 0) >= HEARD_KEEP_MS) {
     conn.heardKept = conn.heardAt

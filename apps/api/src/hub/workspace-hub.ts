@@ -358,10 +358,28 @@ export class WorkspaceHub {
     for (const [computerId, conn] of this.runners) if (conn.heldBack) this.dropRunner(computerId)
   }
 
+  /**
+   * A runner's connection made again from its socket after the hub hibernated (hub-object.ts):
+   * the computer's again, unless a newer one is, or the hub had forgotten it. That one's socket
+   * is closing: its messages are turned away (onRunnerMessage), and it connects anew.
+   */
+  adoptRunner(conn: RunnerConn) {
+    if (conn.forgotten) return
+    if (conn.protocolVersion === undefined) {
+      this.arriving.add(conn)
+      return
+    }
+    const other = this.runners.get(conn.computerId)
+    if (!other || other.connectedAt < conn.connectedAt) this.runners.set(conn.computerId, conn)
+  }
+
   dropRunner(computerId: string) {
     const conn = this.runners.get(computerId)
     if (!conn) return
     this.runners.delete(computerId)
+    // Kept with its socket: a hub that hibernates and wakes does not take it back.
+    conn.forgotten = true
+    this.host.persist(conn)
     conn.socket.close(1001, 'computer stopped')
     // Its close comes after it is forgotten, so onRunnerClose does not do this: kept, its
     // threads would alert as waiting for as long as the computer stays off.

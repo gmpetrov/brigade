@@ -36,6 +36,13 @@ export type RunnerState = RunnerInfo & {
    */
   heardKept?: number
   /**
+   * Forgotten by its hub (WorkspaceHub.dropRunner: silent, or its computer stopped), its socket
+   * closed. A laptop that slept meanwhile still talks on it once awake, before it hears the
+   * close: nothing it says there is taken, since nothing can answer it (an ack sent on a closed
+   * socket is dropped), and it says it all again on its next connection.
+   */
+  forgotten?: boolean
+  /**
    * Welcomed while its workspace was being deleted (src/deletion-fence.ts): told to carry on
    * nothing, its queued messages kept. Sent away once the deletion fails, so it says hello again.
    */
