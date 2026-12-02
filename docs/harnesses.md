@@ -25,6 +25,26 @@ pick saved in a race with it never moves it. Only on a runner from
 kept prompt with a pick waits for it to update. On Claude Code's Default, the composer names the model the
 account last ran when asked for none (`Account.defaultModel`, noted with the turn's usage).
 
+## Codex
+
+- **Its home on a member's machine** (`apps/runner/src/codex-home.ts`). Codex saves each thread
+  (`sessions/`, its state database) in its home, and the person's own ChatGPT and Codex desktop
+  apps list every thread in `~/.codex` as one of theirs. Turns on an account signed in through
+  Brigade already run in that account's folder (`CODEX_HOME`). Turns on the machine's own login
+  (the account's `source` is `machine`) run in Brigade's own home, `~/.brigade/codex-home`. It
+  links to the machine's `auth.json`, `config.toml`, `AGENTS.md`, `AGENTS.override.md` and
+  `skills`, so they run signed in and configured as before. Codex keeps a linked `auth.json`
+  linked: it writes a refreshed login to the link's target and takes that target's commit lock,
+  so both homes stay on one login (codex-rs `storage_file.rs`, `storage_commit.rs`; checked with
+  0.169.1). Turns stay in `~/.codex` in these cases:
+  - a thread whose Codex thread is already there, so its conversation goes on;
+  - a login kept in the keyring (`cli_auth_credentials_store` other than `file`), which Codex
+    keys by its home's path;
+  - Windows, where a link needs rights the person may not have.
+
+  A side reply forks the turn's thread in the turn's home (`Live.codexHome`). Usage is read from
+  both homes (`usage-logs.ts`).
+
 ## Antigravity
 
 Antigravity (`apps/runner/src/harness/antigravity.ts`) is Google's own agent CLI, `agy`, driven over
