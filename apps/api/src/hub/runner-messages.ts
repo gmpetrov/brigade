@@ -485,7 +485,6 @@ async function noteLogin(
     const last = {
       type: 'account.login' as const,
       accountId: login.accountId,
-      loginId: login.loginId,
       state: 'open_url' as const,
       url: message.url,
       flow: message.flow,

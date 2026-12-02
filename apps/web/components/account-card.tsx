@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { EndpointUrl } from '@brigade/contracts'
 import { Cloud, EllipsisVertical, Laptop } from 'lucide-react'
 import { HarnessLogo } from '@/components/harness-logo'
 import { Button } from '@/components/ui/button'
@@ -104,9 +105,10 @@ export function AccountRow({
   admin?: boolean
 }) {
   const exhausted = a.exhaustedUntil && new Date(a.exhaustedUntil) > new Date()
-  // An endpoint's new address, while the person types it (Change address). Only while the endpoint
-  // was never a working one (never ready, no models): a live endpoint is pointed elsewhere by
-  // removing and adding it, so running threads are never redirected under them.
+  // Change address: an endpoint that never worked (never ready, no models listed), typed at a
+  // wrong address. It is removed and added again at the new one, a fresh account with a fresh
+  // sign-in: nothing is moved under a running sign-in, and nothing pinned it yet. A working
+  // endpoint is pointed elsewhere by removing and adding it by hand.
   const [address, setAddress] = useState<string | null>(null)
   const editAddress =
     a.mine &&
@@ -114,6 +116,20 @@ export function AccountRow({
     a.source === 'brigade' &&
     a.status !== 'ready' &&
     !a.endpoint?.models.length
+  const validAddress = address !== null && EndpointUrl.safeParse(address.trim()).success
+  async function moveAddress(baseUrl: string) {
+    await api(`/accounts/${a.id}`, { method: 'DELETE' })
+    // The label stays, unless it was the old address's host (the default): the new one names it.
+    const oldHost = a.endpoint?.baseUrl ? new URL(a.endpoint.baseUrl).host : undefined
+    await api('/accounts', {
+      body: {
+        computerId: a.computer.id,
+        provider: 'endpoint',
+        baseUrl,
+        ...(a.label && a.label !== oldHost ? { label: a.label } : {}),
+      },
+    })
+  }
   const signingIn =
     a.status === 'signing_in' && login && login.state !== 'done' && login.state !== 'failed'
   const canSignInAgain =
@@ -271,9 +287,10 @@ export function AccountRow({
             className="flex flex-col gap-3 text-sm"
             onSubmit={(e) => {
               e.preventDefault()
+              if (!validAddress) return
               const baseUrl = address.trim()
               setAddress(null)
-              void onAct(api(`/accounts/${a.id}/sign-in`, { method: 'POST', body: { baseUrl } }))
+              void onAct(moveAddress(baseUrl))
             }}
           >
             <div className="flex flex-col gap-1.5">
@@ -288,15 +305,15 @@ export function AccountRow({
                 autoComplete="off"
               />
               <p className="text-xs text-muted-foreground">
-                Where its /models and /chat/completions are, usually ending in /v1. Its key is
-                pasted again next, for this address.
+                Where its /models and /chat/completions are, usually ending in /v1. This endpoint is
+                added again at this address, and you paste its key again.
               </p>
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setAddress(null)}>
                 Cancel
               </Button>
-              <Button disabled={!address.trim()}>Continue</Button>
+              <Button disabled={!validAddress}>Continue</Button>
             </div>
           </form>
         </Card>
@@ -370,11 +387,7 @@ export function AccountLoginSteps({
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault()
-            void onAct(
-              api(`/accounts/${a.id}/code`, {
-                body: { code, ...(login.loginId ? { loginId: login.loginId } : {}) },
-              }),
-            )
+            void onAct(api(`/accounts/${a.id}/code`, { body: { code } }))
           }}
         >
           <p className="flex items-center gap-2">
@@ -416,16 +429,12 @@ export function AccountLoginSteps({
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault()
-            void onAct(
-              api(`/accounts/${a.id}/code`, {
-                body: { code, ...(login.loginId ? { loginId: login.loginId } : {}) },
-              }),
-            )
+            void onAct(api(`/accounts/${a.id}/code`, { body: { code } }))
           }}
         >
           <p>
             Paste the API key for{' '}
-            <span className="font-medium break-all">{login.url ?? a.endpoint?.baseUrl}</span>.
+            <span className="font-medium break-all">{a.endpoint?.baseUrl ?? login.url}</span>.
             Brigade lists its models with it.
           </p>
           <p className="text-muted-foreground">
@@ -450,13 +459,7 @@ export function AccountLoginSteps({
             <Button
               type="button"
               variant="ghost"
-              onClick={() =>
-                void onAct(
-                  api(`/accounts/${a.id}/code`, {
-                    body: { code: 'none', ...(login.loginId ? { loginId: login.loginId } : {}) },
-                  }),
-                )
-              }
+              onClick={() => void onAct(api(`/accounts/${a.id}/code`, { body: { code: 'none' } }))}
             >
               No key needed
             </Button>
@@ -471,11 +474,7 @@ export function AccountLoginSteps({
             const given = asksEmail ? email.trim() : ''
             void onAct(
               api(`/accounts/${a.id}/code`, {
-                body: {
-                  code,
-                  ...(given ? { email: given } : {}),
-                  ...(login.loginId ? { loginId: login.loginId } : {}),
-                },
+                body: { code, ...(given ? { email: given } : {}) },
               }),
             )
           }}

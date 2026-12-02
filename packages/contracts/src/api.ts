@@ -422,14 +422,7 @@ export const SubmitLoginCode = z.object({
   code: z.string().trim().min(1).max(4000),
   /** The account's email, as the member gives it, for a sign-in that cannot tell (a Claude token). */
   email: z.string().trim().max(254).pipe(z.email()).optional(),
-  /** The attempt it answers (account.login's loginId): a stale tab's code never reaches a newer one. */
-  loginId: z.string().max(100).optional(),
 })
-/**
- * Sign an account in again. An OpenAI-compatible endpoint's may give a new address: its key is
- * then pasted again, for that address.
- */
-export const SignInAccount = z.object({ baseUrl: EndpointUrl.optional() })
 export const UpdateAccount = z.object({
   label: z.string().trim().min(1).max(80).optional(),
   isDefault: z.literal(true).optional(),
@@ -670,8 +663,6 @@ export const ApiToBrowser = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('account.login'),
     accountId: z.string(),
-    /** This attempt's id: a key or code is submitted against it, so a stale tab's never lands. */
-    loginId: z.string().optional(),
     state: z.enum(['starting', 'open_url', 'verifying', 'done', 'failed']),
     url: z.string().optional(),
     userCode: z.string().optional(),
