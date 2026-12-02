@@ -211,8 +211,8 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
     computer's plain-http services out too.
   - **Pi calls the runner's relay, not the endpoint** (`apps/runner/src/endpoint-relay.ts`). Pi's
     OpenAI client follows redirects and resolves names itself, so its provider for the account
-    (`endpoint-<account id>`: OpenAI's chat completions, the endpoint's models with Pi's defaults for
-    context and output) is at a relay the runner starts for the account on its own loopback
+    (`endpoint-<account id>`: OpenAI's chat completions, the endpoint's models with Pi's defaults
+    for context and output) is at a relay the runner starts for the account on its own loopback
     (`127.0.0.1`, a port of the system's choosing), under the endpoint's own host and path
     (`relayPrefix`: `http://127.0.0.1:<port>/api.together.xyz/v1`). Pi tells what an endpoint takes
     from its address (pi-ai's `detectCompat`: `max_tokens` rather than `max_completion_tokens`, no
@@ -220,13 +220,14 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
     credential is the relay's token, random for each relay, not the key. The relay takes only that
     token, GET and POST, and paths under that prefix; it reads the key from the account's file at
     each request, makes the request through `endpointRequest` (asking for it uncompressed), refuses
-    a redirect, and streams the answer back with only the headers Pi needs. On its way back, the answer is read as Pi's client reads it: a streamed one
-    (as Pi's request asked, `stream: true`, or as its type says) event by event, anything else
-    whole. Each event, or the whole answer, has the key masked as `[key]` where Pi would find it
-    once decoded (JSON's strings, `\u` escapes included), and a header that holds it is not passed
-    on: an error quoting the key back would otherwise reach the thread through Pi. Past what Pi
-    would hold in the runner's memory, the answer stops: 8 MiB an event and 64 MiB in all when
-    streamed, 8 MiB read whole, 1 MiB for an error. A teammate's commands on a cloud computer run in their thread's own network, which does
+    a redirect, and streams the answer back with only the headers Pi needs. On its way back, the
+    answer is read as Pi's client reads it: a streamed one (as Pi's request asked, `stream: true`,
+    or as its type says) event by event, anything else whole. Each event, or the whole answer, has
+    the key masked as `[key]` where Pi would find it once decoded (JSON's strings, `\u` escapes
+    included), and a header that holds it is not passed on: an error quoting the key back would
+    otherwise reach the thread through Pi. Past what Pi would hold in the runner's memory, the
+    answer stops: 8 MiB an event and 64 MiB in all when streamed, 8 MiB read whole, 1 MiB for an
+    error. A teammate's commands on a cloud computer run in their thread's own network, which does
     not reach the runner's loopback; where they share it, they lack the token. Removing the account
     closes its relay (`closeRelay`). A turn on an endpoint queued for a cloud computer whose runner
     predates `ENDPOINT_CLOUD_PROTOCOL` waits for its update.
