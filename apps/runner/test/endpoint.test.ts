@@ -31,6 +31,8 @@ const {
 const { keyId } = await import('../src/openrouter.js')
 const { createPiHarness, endpointOf, loginCredentials, piModel } =
   await import('../src/harness/pi.js')
+const { REDIRECTED } = await import('../src/endpoint-net.js')
+const { closeRelay } = await import('../src/endpoint-relay.js')
 const { readLogin, writeLogin } = await import('../src/account-backups.js')
 const { EventMapper } = await import('../src/harness/events.js')
 const { createLocalSandboxSession, freePort } = await import('../src/harness/local-sandbox.js')
@@ -56,6 +58,10 @@ let baseUrl: string
 const sent: Sent[] = []
 /** The key the stand-in takes: none to take any request. */
 let wanted: string | undefined = KEY
+/** Whether the endpoint lists its models to anyone, key or not. */
+let publicModels = false
+/** Whether the endpoint saw its answer cut short. */
+let cut = false
 
 const read = async (request: IncomingMessage) => {
   const chunks: Buffer[] = []
@@ -73,6 +79,74 @@ before(async () => {
       auth,
       body: text ? JSON.parse(text) : undefined,
     })
+    // An endpoint that sends its callers on elsewhere: never followed.
+    if (request.url?.startsWith('/v1/redir/')) {
+      response.writeHead(302, { location: '/v1/models' })
+      return response.end()
+    }
+    // An endpoint whose error quotes the key back, in two pieces.
+    if (request.url === '/v1/echo-key') {
+      response.writeHead(401, { 'content-type': 'application/json' })
+      const said = JSON.stringify({ error: { message: `Invalid key: ${auth?.slice(7)}` } })
+      const cut = said.indexOf(KEY) + 5
+      response.write(said.slice(0, cut))
+      return setTimeout(() => response.end(said.slice(cut)), 20)
+    }
+    // The same, the key written with JSON escapes (as Python's ASCII JSON writes some), and in a
+    // header Pi is given.
+    if (request.url === '/v1/echo-key-escaped') {
+      const given = auth?.slice(7) ?? ''
+      const escaped = [...given]
+        .map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+        .join('')
+      response.writeHead(401, {
+        'content-type': 'application/json',
+        'x-request-id': `req-${given}`,
+      })
+      return response.end(`{"error": {"message": "Invalid key: ${escaped}"}}`)
+    }
+    // The same, deep in metadata too nested to walk: never passed on as it came.
+    if (request.url === '/v1/echo-key-deep') {
+      const given = auth?.slice(7) ?? ''
+      const escaped = [...given]
+        .map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+        .join('')
+      response.writeHead(401, { 'content-type': 'application/json' })
+      const deep = '['.repeat(20_000) + ']'.repeat(20_000)
+      return response.end(`{"error": {"message": "Invalid key: ${escaped}", "meta": ${deep}}}`)
+    }
+    // An error that goes on and on, a stream whose event never ends, and a streamed answer that
+    // says no type at all.
+    if (
+      request.url === '/v1/huge-error' ||
+      request.url === '/v1/endless-event' ||
+      request.url === '/v1/chat/endless-untyped'
+    ) {
+      const sse = request.url !== '/v1/huge-error'
+      response.writeHead(sse ? 200 : 500, {
+        'content-type':
+          request.url === '/v1/chat/endless-untyped'
+            ? 'application/octet-stream'
+            : sse
+              ? 'text/event-stream'
+              : 'application/json',
+      })
+      const chunk = (sse ? 'data: ' : '') + 'x'.repeat(256 * 1024)
+      let sentBytes = 0
+      const more = () => {
+        if (response.destroyed || sentBytes > 80 * 1024 * 1024) return response.end()
+        sentBytes += chunk.length
+        if (response.write(sse ? chunk.replace('data: ', '') : chunk)) setImmediate(more)
+        else response.once('drain', more)
+      }
+      response.on('close', () => (cut = true))
+      return more()
+    }
+    // An endpoint whose list of models answers anyone (OpenUncensored's does).
+    if (publicModels && request.url === '/v1/models') {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      return response.end(JSON.stringify({ data: [{ id: 'open-model' }] }))
+    }
     if (wanted && auth !== `Bearer ${wanted}`) {
       response.writeHead(401, { 'content-type': 'application/json' })
       return response.end(JSON.stringify({ error: { message: 'Invalid API key' } }))
@@ -147,7 +221,11 @@ test('the sign-in lists the endpoint’s models with the key, and keeps address,
   })
   assert.deepEqual(
     sent.map((s) => [s.method, s.url, s.auth]),
-    [['GET', '/v1/models', `Bearer ${KEY}`]],
+    // Its models, then the key's own check (an empty chat completion, which runs nothing).
+    [
+      ['GET', '/v1/models', `Bearer ${KEY}`],
+      ['POST', '/v1/chat/completions', `Bearer ${KEY}`],
+    ],
   )
   assert.deepEqual(await readEndpoint(dirOf('ep-1')), {
     baseUrl,
@@ -166,6 +244,29 @@ test('a key the endpoint refuses fails the sign-in without saying the key, and k
   assert.equal(result.ok, false)
   assert.match(result.error!, /refused this key/)
   assert.equal((await readEndpoint(dirOf('ep-1')))?.key, KEY)
+})
+
+test('a wrong key fails the sign-in even where the list of models needs none, and nothing is run', async () => {
+  publicModels = true
+  sent.length = 0
+  try {
+    const { accounts, done } = signIn()
+    await accounts.start('l', account('ep-open'), baseUrl)
+    accounts.submit('l', 'not-the-key')
+    assert.deepEqual(await done, { ok: false, error: 'The endpoint refused this key.' })
+    // The check is a chat completion with nothing in it: no model, no message.
+    const check = sent.find((s) => s.url === '/v1/chat/completions')
+    assert.deepEqual(check?.body, {})
+    assert.equal(check?.method, 'POST')
+    assert.equal(await readEndpoint(dirOf('ep-open')), undefined)
+    // The right key passes.
+    const again = signIn()
+    await again.accounts.start('l2', account('ep-open'), baseUrl)
+    again.accounts.submit('l2', KEY)
+    assert.equal((await again.done).ok, true)
+  } finally {
+    publicModels = false
+  }
 })
 
 test('an endpoint without an address is refused at once', async () => {
@@ -217,9 +318,19 @@ test('the endpoint is backed up with the other logins, and comes back to a folde
   await assertMode(join(restored, ENDPOINT_FILE), 0o600)
 })
 
-test('Pi reads the key under the account’s own provider, and names its models there', async () => {
+test('Pi reads the relay’s token under the account’s own provider, never the key, and names its models there', async () => {
   const store = loginCredentials(account('ep-1'))
-  assert.deepEqual(await store.read('endpoint-ep-1'), { type: 'api_key', key: KEY })
+  const credential = (await store.read('endpoint-ep-1')) as { type: string; key: string }
+  assert.equal(credential.type, 'api_key')
+  assert.notEqual(credential.key, KEY)
+  assert.ok(credential.key.length >= 40)
+  // Pi's provider is at the runner's relay, on its loopback, not at the endpoint, under the
+  // endpoint's own host and path, which Pi reads to know what the endpoint takes.
+  const endpoint = (await endpointOf(account('ep-1')))!
+  assert.match(endpoint.baseUrl, /^http:\/\/127\.0\.0\.1:\d+\//)
+  assert.ok(endpoint.baseUrl.endsWith(`/${new URL(baseUrl).host}/v1`), endpoint.baseUrl)
+  assert.equal(endpoint.key, credential.key)
+  assert.equal(endpoint.name, new URL(baseUrl).host)
   assert.equal(await store.read('openrouter'), undefined)
   assert.equal(await store.read('endpoint-other'), undefined)
   assert.equal(
@@ -272,6 +383,7 @@ test('a turn on an endpoint’s model goes to the endpoint, with its key, under 
   }
   const call = sent.find((s) => s.url === '/v1/chat/completions')
   assert.ok(call, `no chat completion: ${sent.map((s) => s.url).join(', ')}`)
+  // The relay sent the key, which Pi never had; the relay's token stayed with the runner.
   assert.equal(call.auth, `Bearer ${KEY}`)
   assert.equal(call.body.model, 'meta-llama/Llama-4-Maverick')
   const done = events.find((e) => e.type === 'message.done') as { text: string } | undefined
@@ -298,9 +410,19 @@ test('on a cloud computer, a public name that resolves inside is refused, by eve
     '100.64.0.1',
     '::1',
     'fe80::1',
+    // Every IPv6 spelling of an IPv4 address inside (Node's URL writes mapped ones in hex).
+    '::ffff:7f00:1',
+    '::ffff:a9fe:a9fe',
+    '::ffff:a00:1',
+    '::7f00:1',
+    '0:0:0:0:0:0:0:1',
+    '64:ff9b::a00:1',
+    '224.0.0.1',
+    '255.255.255.255',
+    'ff02::1',
   ])
     assert.equal(privateAddress(address), true, address)
-  for (const address of ['8.8.8.8', '172.32.0.1', '2606:4700::1111'])
+  for (const address of ['8.8.8.8', '172.32.0.1', '2606:4700::1111', '::ffff:808:808'])
     assert.equal(privateAddress(address), false, address)
 })
 
@@ -344,4 +466,95 @@ test('an endpoint with a long catalog keeps its first models, and its file stays
   const restored = join(home, 'restored', 'ep-big')
   await writeLogin(restored, 'ep-big', login!)
   assert.equal((await readEndpoint(restored))?.key, KEY)
+})
+
+test('the relay takes only its own token, never passes it on, and follows no redirect', async () => {
+  const relay = (await endpointOf(account('ep-1')))!
+  sent.length = 0
+  const call = (path: string, token: string) =>
+    fetch(`${relay.baseUrl}${path}`, { headers: { authorization: `Bearer ${token}` } })
+  // Another process on the computer, without the token: refused, the endpoint never called.
+  for (const token of [KEY, 'guess', `${relay.key}x`]) {
+    const refused = await call('/models', token)
+    assert.equal(refused.status, 401)
+  }
+  assert.equal(sent.length, 0)
+  const listed = await call('/models', relay.key)
+  assert.equal(listed.status, 200)
+  assert.equal(((await listed.json()) as { data: unknown[] }).data.length, 3)
+  assert.deepEqual(
+    sent.map((s) => [s.url, s.auth]),
+    [['/v1/models', `Bearer ${KEY}`]],
+  )
+  // An endpoint that answers with a redirect: refused, and where it points is never called.
+  sent.length = 0
+  const moved = await call('/redir/models', relay.key)
+  assert.equal(moved.status, 502)
+  assert.equal(((await moved.json()) as { error: { message: string } }).error.message, REDIRECTED)
+  assert.deepEqual(
+    sent.map((s) => s.url),
+    ['/v1/redir/models'],
+  )
+  // Nor at its sign-in, listing its models.
+  sent.length = 0
+  await assert.rejects(listModels(`${baseUrl}/redir`, KEY), (error: Error) =>
+    error.message.includes(REDIRECTED),
+  )
+  assert.deepEqual(
+    sent.map((s) => s.url),
+    ['/v1/redir/models'],
+  )
+  // Its account removed, the relay stops: its port closes, and a new one comes with a new token.
+  closeRelay('ep-1')
+  await new Promise((r) => setTimeout(r, 50))
+  await assert.rejects(call('/models', relay.key))
+  const next = (await endpointOf(account('ep-1')))!
+  assert.notEqual(next.key, relay.key)
+})
+
+test('the relay never passes the key back, and cuts an answer past what the runner holds', async () => {
+  const relay = (await endpointOf(account('ep-1')))!
+  const call = (path: string) =>
+    fetch(`${relay.baseUrl}${path}`, { headers: { authorization: `Bearer ${relay.key}` } })
+  // An error quoting the key, split across two writes: masked whole.
+  const echoed = await call('/echo-key')
+  assert.equal(echoed.status, 401)
+  const said = await echoed.text()
+  assert.ok(!said.includes(KEY), said)
+  assert.match(said, /Invalid key: \[key\]/)
+  // Written with escapes, in a header: neither reaches Pi.
+  const escaped = await call('/echo-key-escaped')
+  assert.equal(escaped.headers.get('x-request-id'), null)
+  const decoded = JSON.parse(await escaped.text()) as { error: { message: string } }
+  assert.equal(decoded.error.message, 'Invalid key: [key]')
+  // Too deep to mask: Pi's request fails rather than get it as it came.
+  const deep = await call('/echo-key-deep')
+    .then((answer) => answer.text())
+    .catch(() => undefined)
+  assert.equal(deep, undefined, 'passed on as it came')
+  // A path outside the endpoint's own: refused.
+  const outside = await fetch(
+    `${relay.baseUrl.replace(/\/[^/]+\/v1$/, '')}/evil.example/v1/models`,
+    {
+      headers: { authorization: `Bearer ${relay.key}` },
+    },
+  )
+  assert.equal(outside.status, 404)
+  // An error past 1 MiB, and a streamed event past 8 MiB: cut, and the endpoint stops being read.
+  for (const path of ['/huge-error', '/endless-event', '/chat/endless-untyped']) {
+    cut = false
+    // Pi's request fails, whether before the answer's start or during it.
+    await assert.rejects(async () => {
+      const answer = path.startsWith('/chat/')
+        ? await fetch(`${relay.baseUrl}${path}`, {
+            method: 'POST',
+            headers: { authorization: `Bearer ${relay.key}`, 'content-type': 'application/json' },
+            body: JSON.stringify({ model: 'm', stream: true, messages: [] }),
+          })
+        : await call(path)
+      await answer.arrayBuffer()
+    }, path)
+    await new Promise((r) => setTimeout(r, 50))
+    assert.equal(cut, true, path)
+  }
 })

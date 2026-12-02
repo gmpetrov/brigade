@@ -151,8 +151,10 @@ export * from './usage.js'
  * 61: OpenAI-compatible endpoints (ENDPOINT_PROTOCOL): an account's provider may be `endpoint`,
  *     its address given at its sign-in (account.login.start's `baseUrl`), its key pasted, and its
  *     models listed back (account.login.done's `models`), which Pi runs as `endpoint/<account>/…`.
+ * 62: OpenAI-compatible endpoints on cloud computers too (ENDPOINT_CLOUD_PROTOCOL): the runner calls
+ *     them only through its relay, which follows no redirect and reaches only public addresses.
  */
-export const PROTOCOL_VERSION = 61
+export const PROTOCOL_VERSION = 62
 /**
  * Runners from this version on sign in OpenRouter accounts (an API key) and run Pi's OpenRouter
  * models on them. The API signs in none and starts no turn on one on an older runner, whose
@@ -164,6 +166,11 @@ export const OPENROUTER_PROTOCOL = 60
  * and run Pi on their models. The API adds none and starts no turn on one on an older runner.
  */
 export const ENDPOINT_PROTOCOL = 61
+/**
+ * Runners from this version on sign in and run OpenAI-compatible endpoints on a cloud computer too
+ * (an older one refuses them there). The API adds none on a cloud computer with an older runner.
+ */
+export const ENDPOINT_CLOUD_PROTOCOL = 62
 /**
  * Runners from this version on make a session's agent anew when the thread's own model changes
  * (ThreadSpec.model in agentKey). An older one would keep a warm session on the old model while

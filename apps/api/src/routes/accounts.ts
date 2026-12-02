@@ -1,6 +1,7 @@
 import {
   ANTIGRAVITY_PROTOCOL,
   OPENROUTER_PROTOCOL,
+  ENDPOINT_CLOUD_PROTOCOL,
   ENDPOINT_PROTOCOL,
   AddAccount,
   parseEndpointModel,
@@ -155,6 +156,19 @@ async function requireKeyRunner(
     })
 }
 
+/** An endpoint on a cloud computer, only with a runner that runs one there (ENDPOINT_CLOUD_PROTOCOL). */
+async function requireCloudEndpointRunner(scope: WorkspaceScope, computerId: string) {
+  const protocol = await hubs
+    .get(scope.workspaceId)
+    .runnerProtocol(computerId)
+    .catch(() => undefined)
+  if (protocol !== undefined && protocol < ENDPOINT_CLOUD_PROTOCOL)
+    throw new HTTPException(409, {
+      message:
+        "The cloud computer's Brigade is too old to run an OpenAI-compatible endpoint. It updates by itself after a quiet while; try again then.",
+    })
+}
+
 /** Run the vendor's sign-in on the account's computer, in its workspace's hub (src/logins.ts). */
 async function startLogin(
   scope: WorkspaceScope,
@@ -254,14 +268,10 @@ export const accounts = new Hono<AppEnv>()
       requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'pi_harness')
       await requireKeyRunner(scope, computer.id, input.provider, 'add')
     }
-    // An endpoint only on a member's own computer for now: Pi's requests to it follow redirects
-    // the runner cannot hold to its address rules, and a cloud computer's runner reaches what its
-    // teammates may not (docs/harnesses.md).
+    // On a cloud computer, only a runner that calls it through its relay (ENDPOINT_CLOUD_PROTOCOL,
+    // docs/harnesses.md): an older one refuses it there.
     if (input.provider === 'endpoint' && computer.kind === 'cloud')
-      throw new HTTPException(409, {
-        message:
-          'OpenAI-compatible endpoints run on your own computer for now, not on the cloud computer.',
-      })
+      await requireCloudEndpointRunner(scope, computer.id)
     // Onboarding's retry, under a lock on the member, computer and provider: a sign-in of theirs
     // that never got through (failed, or left signing in) is signed in again rather than joined
     // by another row, whatever their dashboard had loaded, and two clicks at once make one row and
@@ -344,6 +354,8 @@ export const accounts = new Hono<AppEnv>()
       })
     }
     await requireKeyRunner(scope, account.computerId, account.provider, 'sign in')
+    if (account.provider === 'endpoint' && account.computer.kind === 'cloud')
+      await requireCloudEndpointRunner(scope, account.computerId)
     await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
     await startLogin(scope, account, account.computer)
     return c.json({ ok: true })

@@ -37,6 +37,7 @@ import { watchAbuse } from './abuse.js'
 import { needsTimes, stampLogs } from './log-times.js'
 import { useWindowsTools } from './windows.js'
 import { Accounts, machineLogins } from './accounts.js'
+import { closeRelay } from './endpoint-relay.js'
 import { reportIdentity } from './account-identity.js'
 import { missingCli, vendorCli } from './vendor-cli.js'
 import { sendOnceConnected } from './send-once-connected.js'
@@ -734,6 +735,7 @@ async function start() {
         // Nothing new starts on it, its sessions stop, then its login goes (and Antigravity's
         // copies of it, listed until each is gone).
         const account = message.account
+        if (account.provider === 'endpoint') closeRelay(account.id)
         return (account.provider === 'antigravity' ? fenceRemoved(account.id) : Promise.resolve())
           .then(() => threads.parkAccount(account.id))
           .then(() => accounts.remove(account))

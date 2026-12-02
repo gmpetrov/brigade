@@ -492,8 +492,12 @@ export class Accounts {
     },
     /** The vendor CLI for a sign-in, installed if need be (vendor-cli.ts); tests give their own. */
     private readonly cliFor: typeof vendorCli = vendorCli,
-    /** OpenRouter's API, for the key check (openrouter.ts); tests give their own. */
-    private readonly fetcher: typeof fetch = fetch,
+    /**
+     * OpenRouter's API, for the key check (openrouter.ts), and an endpoint's models; tests give
+     * their own. Without one, an endpoint is called through the runner's guarded way out
+     * (endpoint-net.ts), never plain fetch.
+     */
+    private readonly fetcher?: typeof fetch,
   ) {}
 
   /** `baseUrl`: an OpenAI-compatible endpoint's address, for its sign-in (endpoint.ts). */
@@ -523,7 +527,7 @@ export class Accounts {
         loginId,
         account.provider === 'endpoint'
           ? new EndpointLogin(account, dir, baseUrl!, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher)
-          : new KeyLogin(account, dir, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher),
+          : new KeyLogin(account, dir, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher ?? fetch),
       )
       return
     }
