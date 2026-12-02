@@ -200,6 +200,16 @@ export const PI_DEFAULT_MODEL = 'claude-opus-5-5'
 export const CODEX_DEFAULT_MODEL = 'gpt-6.2-sol'
 
 /**
+ * What a Codex teammate on Default runs on a ChatGPT plan that has no GPT-6.2 in Codex: Free and
+ * Go, which Codex refuses it on ("The 'gpt-6.2-sol' model is not supported when using Codex with
+ * a ChatGPT account"). The model OpenAI's model guide names for those plans.
+ */
+export const CODEX_SMALL_PLAN_MODEL = 'gpt-6-luna'
+
+/** The ChatGPT plans (Codex's `planType`) whose Codex runs no GPT-6.2 model. */
+export const CODEX_SMALL_PLANS: readonly string[] = ['free', 'go']
+
+/**
  * What an Antigravity teammate on Default runs: the model `agy` itself starts on, named so a
  * thread's effort has a model to go on.
  */

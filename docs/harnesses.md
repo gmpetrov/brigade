@@ -28,6 +28,15 @@ account last ran when asked for none (`Account.defaultModel`, noted with the tur
 
 ## Codex
 
+- **Its model on Default** (`apps/runner/src/codex-plan.ts`). GPT-6.2 Sol (`CODEX_DEFAULT_MODEL`),
+  which ChatGPT's Free and Go plans do not have in Codex: there every turn failed at once with
+  "The 'gpt-6.2-sol' model is not supported when using Codex with a ChatGPT account". Such an
+  account runs GPT-6 Luna (`CODEX_SMALL_PLAN_MODEL`, the model OpenAI names for those plans),
+  known from its plan once Codex named it (`account/read`, read after turns:
+  `account-identity.ts`), or from that refusal itself: the turn then runs again on GPT-6 Luna,
+  once, and the refusal is not shown. A model the person picked is never swapped; refused, its
+  turn fails saying so. Kept for the runner's life. The composer still names GPT-6.2 Sol as the
+  Default of a Codex teammate.
 - **Its home on a member's machine** (`apps/runner/src/codex-home.ts`). Codex saves each thread
   (`sessions/`, its state database) in its home, and the person's own ChatGPT and Codex desktop
   apps list every thread in `~/.codex` as one of theirs. Turns on an account signed in through

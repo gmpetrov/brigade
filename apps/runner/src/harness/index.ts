@@ -13,7 +13,6 @@ import { createClaudeCode } from '@ai-sdk/harness-claude-code'
 import { createCodex } from '@ai-sdk/harness-codex'
 import {
   ATTACHMENT_MAX,
-  CODEX_DEFAULT_MODEL,
   LIBRARY_FILE_MAX,
   THEME_LIMITS,
   type AccountRef,
@@ -40,6 +39,7 @@ import type { ShotResult } from '../design-shot.js'
 import { accountDir, accountEnv, accountToken } from '../accounts.js'
 import { codexHomeEnv, machineCodexEnv } from '../codex-home.js'
 import { readCodexLimits } from '../codex-usage.js'
+import { codexDefaultFor, modelRefused, onSmallPlanModel, refusedDefault } from '../codex-plan.js'
 import {
   browserMcpServer,
   browserPort,
@@ -385,7 +385,11 @@ function withModel(
 ) {
   if (teammate.harness === 'antigravity')
     return { model: antigravityModelId(teammate.model, effort ?? null) }
-  const model = runModel(teammate.harness, teammate.model)
+  // Codex on Default: the model the account's ChatGPT plan has (codex-plan.ts).
+  const model =
+    teammate.harness === 'codex' && teammate.model === null
+      ? codexDefaultFor(account?.id)
+      : runModel(teammate.harness, teammate.model)
   if (!model) return {}
   // Pi resolves it under the login's own provider (pi.ts), never another one with that model.
   return { model: teammate.harness === 'pi' && account ? piModel(account, model) : model }
@@ -1025,6 +1029,22 @@ export class HarnessThread {
           approved,
         )
         approved = undefined
+        if (outcome.kind === 'refused') {
+          // Codex refused the default model on this account's plan (ChatGPT Free and Go): the
+          // turn runs again on the one those plans have, once. A model the person picked, or a
+          // refusal of that one too, fails the turn as it said.
+          const account = this.current.id
+          if (
+            spec.teammate.harness === 'codex' &&
+            spec.teammate.model === null &&
+            !onSmallPlanModel(account)
+          ) {
+            refusedDefault(account)
+            continue
+          }
+          this.emit({ type: 'error', message: outcome.error })
+          return (result = { status: 'failed', error: outcome.error })
+        }
         if (outcome.kind === 'lost') {
           // A new session resumes nothing: lost again, it is something else, and the turn fails.
           if (anew) {
@@ -1627,7 +1647,7 @@ export class HarnessThread {
       tools: {},
       // Codex reads through its shell, which the bridge keeps read-only.
       ...(codex ? {} : { activeTools: ['read', 'glob', 'grep'] as never }),
-      ...withModel(spec.teammate),
+      ...withModel(spec.teammate, live.account),
       ...(spec.teammate.instructions ? { instructions: spec.teammate.instructions } : {}),
       permissionMode: codex ? 'allow-all' : 'allow-reads',
       sandboxConfig: { workDir: '.' },
@@ -1829,6 +1849,8 @@ export class HarnessThread {
         /** Why the new session starts, when not that the harness lost the conversation. */
         why?: string
       }
+    /** Codex refused the model on the account's ChatGPT plan (codex-plan.ts); not shown yet. */
+    | { kind: 'refused'; error: string }
   > {
     let attached: Live | undefined
     // A turn before this one waits on nothing now; a turn handed over goes on waiting (attach).
@@ -2270,6 +2292,7 @@ export class HarnessThread {
         await this.drop()
         // Its conversation gone from this computer: the thread goes on in a new session (run).
         if (mapper.lost) return lost(mapper.error, lostWhy(mapper.error))
+        if (mapper.refusedModel) return { kind: 'refused', error: mapper.error }
         return { kind: 'done', result: { status: 'failed', error: mapper.error } }
       }
       if (signal.aborted) await this.endCommands(live)
@@ -2294,6 +2317,10 @@ export class HarnessThread {
       if (EventMapper.sessionLost(message)) {
         await this.drop()
         return lost(message, lostWhy(message))
+      }
+      if (modelRefused(message)) {
+        await this.drop()
+        return { kind: 'refused', error: message }
       }
       this.emit({ type: 'error', message })
       await this.drop()
@@ -3502,7 +3529,7 @@ export async function generateImage(input: {
   const env = await prepare(dir, account, input.sessionId, runAs)
   const agent = new HarnessAgent({
     harness: createCodex({ auth: {}, codexConfig: CODEX_SETTINGS }),
-    model: CODEX_DEFAULT_MODEL,
+    model: codexDefaultFor(account.id),
     tools: {},
     permissionMode: 'allow-all',
     sandboxConfig: { workDir: '.' },

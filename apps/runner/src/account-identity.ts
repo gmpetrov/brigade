@@ -4,6 +4,7 @@
 // is over, never holding it up.
 import type { AccountRef, RunnerToApi } from '@brigade/contracts'
 import { identity, type Identity } from './accounts.js'
+import { rememberCodexPlan } from './codex-plan.js'
 import { readCodexIdentity } from './codex-usage.js'
 
 /**
@@ -37,6 +38,8 @@ export async function reportIdentity(
   told.set(key, { at: now, said: last?.said ?? '' })
   try {
     const found = await read(account)
+    // Its ChatGPT plan says which model a Codex teammate on Default runs on it (codex-plan.ts).
+    if (account.provider === 'codex') rememberCodexPlan(account.id, found.plan)
     if (!found.email && !found.plan && !found.org) return
     const said = JSON.stringify(found)
     // A machine login read again saying the same is told only every few hours.
