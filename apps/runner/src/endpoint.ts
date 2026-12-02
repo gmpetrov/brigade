@@ -90,6 +90,40 @@ export async function listModels(
 }
 
 /**
+ * Check the key itself, at no cost: an endpoint's `/models` may answer without one (OpenUncensored's
+ * does), so its list says nothing of the key. An empty chat completion is refused before it is read
+ * when its key is wrong (401 or 403), and for its missing model otherwise (400): nothing runs, nothing
+ * is billed. Throws only when the endpoint refuses the key; an endpoint that answers otherwise, or
+ * not at all, is taken at its list.
+ */
+export async function checkKey(
+  baseUrl: string,
+  key: string,
+  fetcher: typeof fetch = guardedFetch,
+): Promise<void> {
+  if (!key || key === NO_KEY) return
+  let response: Response
+  try {
+    response = await fetcher(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        authorization: `Bearer ${key}`,
+      },
+      body: '{}',
+      redirect: 'error',
+      signal: AbortSignal.timeout(LIST_MS),
+    })
+  } catch {
+    return
+  }
+  await response.body?.cancel().catch(() => undefined)
+  if (response.status === 401 || response.status === 403)
+    throw new Error('The endpoint refused this key.')
+}
+
+/**
  * A response's JSON, read up to `max` bytes: one that says it is longer, or goes past it, is
  * refused before more is read. Undefined for what is not JSON.
  */
@@ -204,6 +238,7 @@ export class EndpointLogin {
           key,
           models: await listModels(this.baseUrl, key, this.fetcher),
         })
+        await checkKey(this.baseUrl, key, this.fetcher)
         // Kept only while this is still the account's sign-in (not cancelled, not replaced).
         const kept = await saveEndpoint(
           this.dir,

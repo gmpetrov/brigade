@@ -213,14 +213,17 @@ export const REDIRECTED =
   'The endpoint redirected to another address, which Brigade does not follow: give it the address it answers at.'
 
 /**
- * `fetch` for an endpoint (its models, at the sign-in), through endpointRequest: GET only, never a
- * redirect followed (one rejects with REDIRECTED).
+ * `fetch` for an endpoint (its models and its key's check, at the sign-in), through
+ * endpointRequest: GET, or POST with a text body; never a redirect followed (one rejects with
+ * REDIRECTED).
  */
 export const guardedFetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = input instanceof Request ? input.url : String(input)
+  const post = init?.method?.toUpperCase() === 'POST'
   const response = await endpointRequest(url, {
-    method: 'GET',
+    method: post ? 'POST' : 'GET',
     headers: Object.fromEntries(new Headers(init?.headers).entries()),
+    ...(post && typeof init?.body === 'string' ? { body: Buffer.from(init.body) } : {}),
     ...(init?.signal ? { signal: init.signal } : {}),
   })
   if (isRedirect(response.statusCode)) {

@@ -58,6 +58,8 @@ let baseUrl: string
 const sent: Sent[] = []
 /** The key the stand-in takes: none to take any request. */
 let wanted: string | undefined = KEY
+/** Whether the endpoint lists its models to anyone, key or not. */
+let publicModels = false
 /** Whether the endpoint saw its answer cut short. */
 let cut = false
 
@@ -140,6 +142,11 @@ before(async () => {
       response.on('close', () => (cut = true))
       return more()
     }
+    // An endpoint whose list of models answers anyone (OpenUncensored's does).
+    if (publicModels && request.url === '/v1/models') {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      return response.end(JSON.stringify({ data: [{ id: 'open-model' }] }))
+    }
     if (wanted && auth !== `Bearer ${wanted}`) {
       response.writeHead(401, { 'content-type': 'application/json' })
       return response.end(JSON.stringify({ error: { message: 'Invalid API key' } }))
@@ -214,7 +221,11 @@ test('the sign-in lists the endpoint’s models with the key, and keeps address,
   })
   assert.deepEqual(
     sent.map((s) => [s.method, s.url, s.auth]),
-    [['GET', '/v1/models', `Bearer ${KEY}`]],
+    // Its models, then the key's own check (an empty chat completion, which runs nothing).
+    [
+      ['GET', '/v1/models', `Bearer ${KEY}`],
+      ['POST', '/v1/chat/completions', `Bearer ${KEY}`],
+    ],
   )
   assert.deepEqual(await readEndpoint(dirOf('ep-1')), {
     baseUrl,
@@ -233,6 +244,29 @@ test('a key the endpoint refuses fails the sign-in without saying the key, and k
   assert.equal(result.ok, false)
   assert.match(result.error!, /refused this key/)
   assert.equal((await readEndpoint(dirOf('ep-1')))?.key, KEY)
+})
+
+test('a wrong key fails the sign-in even where the list of models needs none, and nothing is run', async () => {
+  publicModels = true
+  sent.length = 0
+  try {
+    const { accounts, done } = signIn()
+    await accounts.start('l', account('ep-open'), baseUrl)
+    accounts.submit('l', 'not-the-key')
+    assert.deepEqual(await done, { ok: false, error: 'The endpoint refused this key.' })
+    // The check is a chat completion with nothing in it: no model, no message.
+    const check = sent.find((s) => s.url === '/v1/chat/completions')
+    assert.deepEqual(check?.body, {})
+    assert.equal(check?.method, 'POST')
+    assert.equal(await readEndpoint(dirOf('ep-open')), undefined)
+    // The right key passes.
+    const again = signIn()
+    await again.accounts.start('l2', account('ep-open'), baseUrl)
+    again.accounts.submit('l2', KEY)
+    assert.equal((await again.done).ok, true)
+  } finally {
+    publicModels = false
+  }
 })
 
 test('an endpoint without an address is refused at once', async () => {
