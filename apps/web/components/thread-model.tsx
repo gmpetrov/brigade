@@ -41,6 +41,8 @@ export type ModelPick = {
    * can. Unset: every login is offered, and the API says if one has no account.
    */
   unusable?: (login: ReturnType<typeof loginOf>) => string | undefined
+  /** The model its account ran when asked for none (Account.defaultModel): Default's name on Claude Code. */
+  accountModel?: string | null
   onPick: (run: HarnessRun | null) => void
   /** Make the thread's pick the teammate's own model everywhere: for owners and admins only. */
   onSave?: (run: HarnessRun) => void
@@ -80,10 +82,25 @@ const same = (a: HarnessRun, b: HarnessRun) => a.harness === b.harness && a.mode
 /** Off the teammate's own: shown next to send. */
 export const modelChanged = (m: ModelPick) => !same(pickedRun(m), m.own)
 
-/** A run's model as people know it: the account's default for Claude Code on Default. */
-function runLabel(run: HarnessRun) {
+/**
+ * A model id as people know it: the list's name, also for an id with a date after it
+ * (claude-opus-5-5-20261001), else the id itself.
+ */
+function knownLabel(harness: TeammateHarness, id: string) {
+  const known = (HARNESS_MODELS[harness] as readonly { id: string; label: string }[]).find(
+    (m) => id === m.id || id.startsWith(`${m.id}-`),
+  )
+  return known?.label ?? id
+}
+
+/**
+ * A run's model as people know it. On Claude Code's Default, the account's own: the model its
+ * latest turn on it ran (`accountModel`), else "Account default" until one ran.
+ */
+function runLabel(run: HarnessRun, accountModel?: string | null) {
   const model = runModel(run.harness, run.model)
-  return model === null ? 'the account’s default' : modelLabel(run.harness, model)
+  if (model !== null) return modelLabel(run.harness, model)
+  return accountModel ? knownLabel(run.harness, accountModel) : 'Account default'
 }
 
 /** The list: Default (the teammate's own), then each harness's models under its name. */
@@ -99,9 +116,7 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
       <DropdownMenuItem onSelect={() => pick(null)}>
         Default
         <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">
-          {model.own.model === null && runModel(model.own.harness, null) === null
-            ? 'Account default'
-            : runLabel(model.own)}
+          {runLabel(model.own, model.accountModel)}
         </span>
         <Check aria-label="Picked" className={cn(!same(picked, model.own) && 'invisible')} />
       </DropdownMenuItem>

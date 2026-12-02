@@ -1460,6 +1460,9 @@ model Account {
   isDefault      Boolean             @default(false)
   lastUsage      Json?
   lastUsageAt    DateTime?
+  /// The model Claude Code ran on this account when Brigade asked for none (its own default), as
+  /// its latest such turn named it (src/usage.ts). Null until one ran.
+  defaultModel   String?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   sessions       Session[]

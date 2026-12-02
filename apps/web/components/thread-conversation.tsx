@@ -993,6 +993,7 @@ export function ThreadConversation({
     value: modelPicked ? modelPicked.value : threadPick,
     name: t.teammate.name,
     own,
+    accountModel: t.account?.defaultModel ?? null,
     harnesses: threadHarnesses(me.features, own.harness, threadPick?.harness),
     // Its starter's accounts run it: only they see which logins they have here.
     ...(t.startedByMemberId === me.memberId && accounts.data

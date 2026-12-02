@@ -82,6 +82,10 @@ export async function noteTokenUsage(session: ThreadForUsage, events: SequencedE
   const source = threadSource({ ...thread, reviews: thread._count.reviewsOf })
   let accountId = session.accountId
   let teammateId = session.teammateId
+  // The turn ran on the account's own model: Claude Code with none asked for (turn.started).
+  let ownModel = false
+  // What each account's own model is, as its latest such turn named it.
+  const ownModels = new Map<string, string>()
   const spent: {
     seq: number
     at: string
@@ -93,9 +97,12 @@ export async function noteTokenUsage(session: ThreadForUsage, events: SequencedE
     if (event.type === 'turn.started') {
       accountId = event.accountId
       teammateId = event.teammateId
+      ownModel = event.harness === 'claude_code' && event.model === null
     }
     if (event.type === 'account.switched' && event.toAccountId) accountId = event.toAccountId
     if (event.type !== 'usage.updated' || !spends(event)) continue
+    const spentOn = event.accountId ?? accountId
+    if (ownModel && spentOn && event.model) ownModels.set(spentOn, event.model)
     spent.push({
       seq,
       at: event.at,
@@ -140,6 +147,14 @@ export async function noteTokenUsage(session: ThreadForUsage, events: SequencedE
       skipDuplicates: true,
     })
   })
+  // The account's own model, for the composer's Default (thread-model.tsx in the dashboard).
+  for (const [id, model] of ownModels)
+    await db.account
+      .updateMany({
+        where: { id, OR: [{ defaultModel: null }, { defaultModel: { not: model } }] },
+        data: { defaultModel: model },
+      })
+      .catch(() => undefined)
 }
 
 type Tx = Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'>

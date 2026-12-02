@@ -568,8 +568,10 @@ export function NewThread({
   const computer = pickComputer(online, accounts.data ?? [], runs, computerId)
   const usable = (accounts.data ?? []).filter((a) => a.computer.id === computer?.id && runs(a))
   // A model of another provider only with one of its accounts ready on that computer.
+  const account = pickAccount(usable, accountId)
   const model: ModelPick = {
     ...modelBase,
+    accountModel: account?.defaultModel ?? null,
     ...(accounts.data && computer
       ? {
           unusable: (provider: HarnessId) =>
@@ -584,7 +586,6 @@ export function NewThread({
         }
       : {}),
   }
-  const account = pickAccount(usable, accountId)
   // No account for its login, and one of the other's ready there: an admin is shown where to run
   // it on that one, its profile, which changes it for the whole workspace (a Chief that was never
   // in a thread moves by itself: src/chief-harness.ts in the API).

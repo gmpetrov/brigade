@@ -719,7 +719,7 @@ export const threads = new Hono<AppEnv>()
           orderBy: { joinedAt: 'asc' },
         },
         computer: { select: { id: true, name: true, kind: true, status: true } },
-        account: { select: { id: true, label: true, status: true } },
+        account: { select: { id: true, label: true, status: true, defaultModel: true } },
         startedBy: { select: { id: true, user: { select: { name: true } } } },
         trigger: { select: { id: true, label: true, event: true } },
         schedule: { select: { id: true, title: true } },
