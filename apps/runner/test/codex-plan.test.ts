@@ -25,7 +25,7 @@ import {
 } from '../src/codex-plan.js'
 import { forgetIdentityReads, reportIdentity } from '../src/account-identity.js'
 import { EventMapper } from '../src/harness/events.js'
-import { HarnessThread } from '../src/harness/index.js'
+import { agentKey, HarnessThread } from '../src/harness/index.js'
 import { createLocalSandboxSession } from '../src/harness/local-sandbox.js'
 
 afterEach(() => {
@@ -91,7 +91,12 @@ test('the refusal is recognised, held back from the thread, and nothing else is'
  * Codex as a thread sees it: a session made on a model the account refuses fails its turn as Codex
  * does, one made on another answers. `models` is the model each session was made with.
  */
-function scriptedCodex(models: string[], refuses: (model: string) => boolean) {
+function scriptedCodex(
+  models: string[],
+  refuses: (model: string) => boolean,
+  /** Runs as a refused turn starts: another thread's refusal, say. */
+  onRefusal: () => void = () => {},
+) {
   return {
     harnessId: 'scripted',
     specificationVersion: 'harness-v1',
@@ -105,6 +110,7 @@ function scriptedCodex(models: string[], refuses: (model: string) => boolean) {
         doPromptTurn: async ({ emit }: { emit: Emit }) => {
           emit({ type: 'stream-start', modelId: model })
           if (refuses(model)) {
+            onRefusal()
             emit({ type: 'error', error: REFUSED.replace('gpt-6.2-sol', model) })
             return { submitToolResult: async () => {}, done: Promise.resolve() }
           }
@@ -125,7 +131,11 @@ function scriptedCodex(models: string[], refuses: (model: string) => boolean) {
   }
 }
 
-async function setup(model: string | null, refuses: (model: string) => boolean) {
+async function setup(
+  model: string | null,
+  refuses: (model: string) => boolean,
+  onRefusal?: () => void,
+) {
   const dir = await mkdtemp(join(tmpdir(), 'brigade-codex-plan-'))
   const events: AgentEvent[] = []
   const spec = {
@@ -148,7 +158,7 @@ async function setup(model: string | null, refuses: (model: string) => boolean) 
   /** The model each new agent was made with, as createAgent's withModel would. */
   const models: string[] = []
   const agent = new HarnessAgent({
-    harness: scriptedCodex(models, refuses) as never,
+    harness: scriptedCodex(models, refuses, onRefusal) as never,
     tools: {},
     permissionMode: 'allow-all',
     sandboxConfig: { workDir: '.' },
@@ -157,7 +167,8 @@ async function setup(model: string | null, refuses: (model: string) => boolean) 
   Object.assign(thread, {
     attach: async function (this: { live?: unknown }) {
       if (this.live) return this.live
-      models.push(model ?? codexDefaultFor(spec.account.id))
+      const made = model ?? codexDefaultFor(spec.account.id)
+      models.push(made)
       const sandbox = createLocalSandboxSession({
         id: `codex-plan-${sandboxes.length}`,
         workingDirectory: dir,
@@ -172,8 +183,10 @@ async function setup(model: string | null, refuses: (model: string) => boolean) 
         sandbox,
         account: spec.account,
         credentials: { cleanup: async () => {} },
-        made: JSON.stringify([null, [], undefined, 'codex']),
+        // As the real one: the key the spec gives as the agent is made.
+        made: agentKey(spec),
         harness: 'codex',
+        model: made,
         tools: { digests: {}, changed: [] },
       }
       return this.live
@@ -231,4 +244,41 @@ test('refused on the small plans’ model too, the turn fails once, saying so', 
   } finally {
     await done()
   }
+})
+
+test('refused on the default while another thread marked the account, the turn still runs again', async () => {
+  // Two threads on one Go account start on GPT-6.2 Sol; the other's refusal marks the account
+  // first. This session ran the default all the same, so it is run again too.
+  const { run, events, models, done } = await setup(
+    null,
+    (m) => m === CODEX_DEFAULT_MODEL,
+    () => refusedDefault('go-account'),
+  )
+  try {
+    assert.deepEqual(await run('www.example.com'), { status: 'idle' })
+    assert.deepEqual(models, [CODEX_DEFAULT_MODEL, CODEX_SMALL_PLAN_MODEL])
+    assert.deepEqual(errors(events), [])
+  } finally {
+    await done()
+  }
+})
+
+test("an agent made on the default is made anew once its account is known to need the small plans' model", () => {
+  const spec = (harness: string, model: string | null) =>
+    ({
+      teammate: { harness, model },
+      account: { id: 'acct', provider: 'codex', source: 'machine' },
+      connectors: [],
+      suggestions: false,
+    }) as unknown as ThreadSpec
+  const before = [
+    agentKey(spec('codex', null)),
+    agentKey(spec('codex', CODEX_DEFAULT_MODEL)),
+    agentKey(spec('claude_code', null)),
+  ]
+  rememberCodexPlan('acct', 'go')
+  assert.notEqual(agentKey(spec('codex', null)), before[0])
+  // A model the person picked, and other harnesses, keep their agent.
+  assert.equal(agentKey(spec('codex', CODEX_DEFAULT_MODEL)), before[1])
+  assert.equal(agentKey(spec('claude_code', null)), before[2])
 })

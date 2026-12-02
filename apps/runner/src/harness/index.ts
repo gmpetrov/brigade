@@ -13,6 +13,7 @@ import { createClaudeCode } from '@ai-sdk/harness-claude-code'
 import { createCodex } from '@ai-sdk/harness-codex'
 import {
   ATTACHMENT_MAX,
+  CODEX_DEFAULT_MODEL,
   LIBRARY_FILE_MAX,
   THEME_LIMITS,
   type AccountRef,
@@ -683,6 +684,8 @@ type Live = {
   harness?: string
   /** The connector tools, effort and suggestions the agent was made with (agentKey). */
   made: string
+  /** The model it was made to run (withModel), when Brigade set one. */
+  model?: string
   /**
    * Its tools' definitions (toolDigests), and those changed since the conversation was given
    * them, which the next message tells it (withToolChanges): emptied once told.
@@ -753,6 +756,13 @@ export const agentKey = (spec: ThreadSpec) =>
     ...harnessKey(spec),
     // The thread's own model (picked in its composer), from the next turn on. Left out when none.
     ...(spec.model ? [{ model: spec.model }] : []),
+    // Codex on Default, once the account is known to run the small plans' model (codex-plan.ts):
+    // an agent made on the default before is made anew. Left out otherwise, as before it.
+    ...(spec.teammate?.harness === 'codex' &&
+    spec.teammate.model === null &&
+    onSmallPlanModel(spec.account?.id ?? '')
+      ? [{ codexModel: codexDefaultFor(spec.account?.id) }]
+      : []),
   ])
 
 type TurnStream = Awaited<ReturnType<Live['agent']['stream']>>['fullStream']
@@ -1021,6 +1031,8 @@ export class HarnessThread {
     let anew = false
     // What the person approved in the lost conversation, for the new session's turn.
     let approved: Call | undefined
+    // Run again on the small plans' model once already (refused).
+    let retriedOnSmallPlan = false
     try {
       for (;;) {
         const outcome = await this.turn(
@@ -1031,15 +1043,17 @@ export class HarnessThread {
         approved = undefined
         if (outcome.kind === 'refused') {
           // Codex refused the default model on this account's plan (ChatGPT Free and Go): the
-          // turn runs again on the one those plans have, once. A model the person picked, or a
-          // refusal of that one too, fails the turn as it said.
-          const account = this.current.id
+          // turn runs again on the one those plans have, once. Decided by the model this turn's
+          // session ran, not the account's mark, which another thread may have set meanwhile. A
+          // model the person picked, or a refusal of the small plans' one, fails the turn as it said.
           if (
+            !retriedOnSmallPlan &&
             spec.teammate.harness === 'codex' &&
             spec.teammate.model === null &&
-            !onSmallPlanModel(account)
+            outcome.model === CODEX_DEFAULT_MODEL
           ) {
-            refusedDefault(account)
+            retriedOnSmallPlan = true
+            refusedDefault(this.current.id)
             continue
           }
           this.emit({ type: 'error', message: outcome.error })
@@ -1849,8 +1863,11 @@ export class HarnessThread {
         /** Why the new session starts, when not that the harness lost the conversation. */
         why?: string
       }
-    /** Codex refused the model on the account's ChatGPT plan (codex-plan.ts); not shown yet. */
-    | { kind: 'refused'; error: string }
+    /**
+     * Codex refused the model on the account's ChatGPT plan (codex-plan.ts); not shown yet.
+     * `model`: the one the refused session ran.
+     */
+    | { kind: 'refused'; error: string; model: string | undefined }
   > {
     let attached: Live | undefined
     // A turn before this one waits on nothing now; a turn handed over goes on waiting (attach).
@@ -2292,7 +2309,7 @@ export class HarnessThread {
         await this.drop()
         // Its conversation gone from this computer: the thread goes on in a new session (run).
         if (mapper.lost) return lost(mapper.error, lostWhy(mapper.error))
-        if (mapper.refusedModel) return { kind: 'refused', error: mapper.error }
+        if (mapper.refusedModel) return { kind: 'refused', error: mapper.error, model: live.model }
         return { kind: 'done', result: { status: 'failed', error: mapper.error } }
       }
       if (signal.aborted) await this.endCommands(live)
@@ -2320,7 +2337,7 @@ export class HarnessThread {
       }
       if (modelRefused(message)) {
         await this.drop()
-        return { kind: 'refused', error: message }
+        return { kind: 'refused', error: message, model: attached?.model }
       }
       this.emit({ type: 'error', message })
       await this.drop()
@@ -2949,6 +2966,7 @@ export class HarnessThread {
           : {}),
         harness: this.spec.teammate.harness,
         made: agentKey(this.spec),
+        model: withModel(this.spec.teammate, this.spec.account, this.spec.effort).model,
       },
       specs,
       resume,

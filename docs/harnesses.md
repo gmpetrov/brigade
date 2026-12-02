@@ -35,8 +35,12 @@ account last ran when asked for none (`Account.defaultModel`, noted with the tur
   known from its plan once Codex named it (`account/read`, read after turns:
   `account-identity.ts`), or from that refusal itself: the turn then runs again on GPT-6 Luna,
   once, and the refusal is not shown. A model the person picked is never swapped; refused, its
-  turn fails saying so. Kept for the runner's life. The composer still names GPT-6.2 Sol as the
-  Default of a Codex teammate.
+  turn fails saying so. The retry goes by the model the refused session ran (another thread on
+  the account may have marked it meanwhile), and an agent made on the default before the account
+  was marked is made anew (`agentKey`). Kept for the runner's life. The composer still names
+  GPT-6.2 Sol as a Codex teammate's Default, and `turn.started` reports it: the API reads that
+  event's model to tell a teammate's own run from a thread's pick (`thread-spec.ts`), so the
+  model such a turn ran is in its usage only.
 - **Its home on a member's machine** (`apps/runner/src/codex-home.ts`). Codex saves each thread
   (`sessions/`, its state database) in its home, and the person's own ChatGPT and Codex desktop
   apps list every thread in `~/.codex` as one of theirs. Turns on an account signed in through
