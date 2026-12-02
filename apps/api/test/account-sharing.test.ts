@@ -299,7 +299,7 @@ test('Change address removes only an endpoint that never worked', { skip }, asyn
 })
 
 test(
-  'a sign-in that ends while Change address removes its endpoint: one waits for the other',
+  'a sign-in that ends while Change address removes its endpoint lands nothing, however slow the removal',
   { skip },
   async () => {
     const { hubs } = await import('../src/hub.js')
@@ -355,23 +355,29 @@ test(
                 : Reflect.get(target, name),
       })
     try {
-      // The removal first: the sign-in's outcome waits for it, then finds no account to write.
+      // The removal first, its computer slow to be told (longer than any transaction would
+      // last): a sign-in ending meanwhile lands nothing, nor may another start, and the removal
+      // ends with the account gone.
       const first = await make()
-      let completion: Promise<boolean> | undefined
-      let waited = false
+      let completion: boolean | undefined
+      let signInAgain: number | undefined
       onRemove = async (accountId) => {
-        let settled = false
-        completion = signedIn(accountId).finally(() => (settled = true))
+        completion = await signedIn(accountId)
+        signInAgain = (await call('ada', `/api/accounts/${accountId}/sign-in`, { method: 'POST' }))
+          .status
         await new Promise((r) => setTimeout(r, 300))
-        waited = !settled
+        assert.equal(
+          (await prisma.account.findUniqueOrThrow({ where: { id: accountId } })).status,
+          'needs_sign_in',
+        )
         return true
       }
       assert.equal(
         (await call('ada', `/api/accounts/${first}?unused=1`, { method: 'DELETE' })).status,
         204,
       )
-      assert.equal(waited, true, 'the sign-in’s outcome waited for the removal')
-      assert.equal(await completion, false)
+      assert.equal(completion, false)
+      assert.equal(signInAgain, 409)
       assert.equal(await prisma.account.count({ where: { id: first } }), 0)
       assert.deepEqual(removals, [first])
 
@@ -389,7 +395,8 @@ test(
         'ready',
       )
 
-      // A removal its computer could not take: the account stays, and a sign-in still lands.
+      // A removal its computer could not take: the account stays, no longer being removed, and a
+      // sign-in still lands.
       const third = await make()
       onRemove = async () => false
       assert.equal(

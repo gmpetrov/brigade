@@ -885,6 +885,7 @@ export const AccountScalarFieldEnum = {
   vendorOrg: 'vendorOrg',
   status: 'status',
   exhaustedUntil: 'exhaustedUntil',
+  removingAt: 'removingAt',
   isDefault: 'isDefault',
   lastUsage: 'lastUsage',
   lastUsageAt: 'lastUsageAt',

@@ -516,8 +516,8 @@ async function noteLogin(
 
 /**
  * A sign-in's outcome on its account: its row, its tickets, its audit line, Chief. Written only
- * to a row still there: one removed meanwhile (the account's removal holds its row's lock, which
- * this write waits for) takes none of it. Whether it landed.
+ * to a row still there and not being removed: one whose removal began (Change address claims it
+ * under its row's lock, which this write waits for) takes none of it. Whether it landed.
  */
 export async function finishLogin(
   hub: Pick<WorkspaceHub, 'workspaceId' | 'notifyList'>,
@@ -526,7 +526,7 @@ export async function finishLogin(
   message: Extract<RunnerToApi, { type: 'account.login.done' }>,
 ) {
   const { count } = await prisma.account.updateMany({
-    where: { id: login.accountId },
+    where: { id: login.accountId, removingAt: null },
     data: message.ok
       ? {
           status: 'ready',
