@@ -103,6 +103,16 @@ before(async () => {
       })
       return response.end(`{"error": {"message": "Invalid key: ${escaped}"}}`)
     }
+    // The same, deep in metadata too nested to walk: never passed on as it came.
+    if (request.url === '/v1/echo-key-deep') {
+      const given = auth?.slice(7) ?? ''
+      const escaped = [...given]
+        .map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+        .join('')
+      response.writeHead(401, { 'content-type': 'application/json' })
+      const deep = '['.repeat(20_000) + ']'.repeat(20_000)
+      return response.end(`{"error": {"message": "Invalid key: ${escaped}", "meta": ${deep}}}`)
+    }
     // An error that goes on and on, a stream whose event never ends, and a streamed answer that
     // says no type at all.
     if (
@@ -483,6 +493,11 @@ test('the relay never passes the key back, and cuts an answer past what the runn
   assert.equal(escaped.headers.get('x-request-id'), null)
   const decoded = JSON.parse(await escaped.text()) as { error: { message: string } }
   assert.equal(decoded.error.message, 'Invalid key: [key]')
+  // Too deep to mask: Pi's request fails rather than get it as it came.
+  const deep = await call('/echo-key-deep')
+    .then((answer) => answer.text())
+    .catch(() => undefined)
+  assert.equal(deep, undefined, 'passed on as it came')
   // A path outside the endpoint's own: refused.
   const outside = await fetch(
     `${relay.baseUrl.replace(/\/[^/]+\/v1$/, '')}/evil.example/v1/models`,

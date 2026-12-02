@@ -62,10 +62,18 @@ function maskValue(value: unknown, key: string): unknown {
  */
 export function maskText(text: string, key: string | undefined): string {
   if (!key) return text
+  const json = parsed(text)
+  // JSON is passed on only masked as JSON: one too deep to mask throws, and the answer stops (never
+  // the text as it came, whose escapes Pi would decode).
+  return json.ok ? JSON.stringify(maskValue(json.value, key)) : mask(text, key)
+}
+
+/** A text read as JSON, or not JSON at all. */
+function parsed(text: string): { ok: true; value: unknown } | { ok: false } {
   try {
-    return JSON.stringify(maskValue(JSON.parse(text), key))
+    return { ok: true, value: JSON.parse(text) }
   } catch {
-    return mask(text, key)
+    return { ok: false }
   }
 }
 
@@ -76,12 +84,9 @@ function maskEvent(event: string, key: string): string {
   if (data.length === 0) return mask(event, key)
   const payload = data.map((line) => line.slice(5).replace(/^ /, '')).join('\n')
   const rest = lines.filter((line) => !line.startsWith('data:')).map((line) => mask(line, key))
-  let masked: string
-  try {
-    masked = JSON.stringify(maskValue(JSON.parse(payload), key))
-  } catch {
-    masked = mask(payload, key)
-  }
+  // As for maskText: JSON masked as JSON, or the answer stops.
+  const json = parsed(payload)
+  const masked = json.ok ? JSON.stringify(maskValue(json.value, key)) : mask(payload, key)
   // One data line per line of the payload, as it was sent.
   return [...rest, ...masked.split('\n').map((line) => `data: ${line}`)].join('\n')
 }
@@ -97,7 +102,6 @@ function maskEvent(event: string, key: string): string {
  */
 class Guard extends Transform {
   private pending = ''
-  private size = 0
   private total = 0
   private readonly decoder = new TextDecoder()
 
@@ -122,19 +126,41 @@ class Guard extends Transform {
       const sep = this.pending.slice(end).match(/^\r?\n\r?\n/)![0]
       const event = this.pending.slice(0, end)
       this.pending = this.pending.slice(end + sep.length)
-      out.push((this.options.key ? maskEvent(event, this.options.key) : event) + '\n\n')
+      // Each event within the limit, as it came and as it goes on (masked).
+      if (Buffer.byteLength(event) > EVENT_MAX) return done(tooLong())
+      let passed: string
+      try {
+        passed = this.options.key ? maskEvent(event, this.options.key) : event
+      } catch {
+        return done(unmaskable())
+      }
+      if (Buffer.byteLength(passed) > EVENT_MAX) return done(tooLong())
+      out.push(passed + '\n\n')
     }
-    if (Buffer.byteLength(this.pending) > EVENT_MAX)
-      return done(new Error('The endpoint sent an event too long to read.'))
+    if (Buffer.byteLength(this.pending) > EVENT_MAX) return done(tooLong())
     done(null, out.length ? out.join('') : undefined)
   }
 
   override _flush(done: TransformCallback) {
     const rest = this.pending + this.decoder.decode()
-    if (this.options.mode === 'whole') return done(null, maskText(rest, this.options.key))
-    done(null, rest && this.options.key ? maskEvent(rest, this.options.key) : rest)
+    let passed: string
+    try {
+      passed =
+        this.options.mode === 'whole'
+          ? maskText(rest, this.options.key)
+          : rest && this.options.key
+            ? maskEvent(rest, this.options.key)
+            : rest
+    } catch {
+      return done(unmaskable())
+    }
+    if (Buffer.byteLength(passed) > this.options.max) return done(tooLong())
+    done(null, passed)
   }
 }
+
+const tooLong = () => new Error('The endpoint sent an answer too long to read.')
+const unmaskable = () => new Error('The endpoint’s answer could not be checked for its key.')
 
 /** Whether Pi's request asked for a streamed answer (OpenAI's `stream: true`). */
 function streamed(body: Buffer | undefined) {
