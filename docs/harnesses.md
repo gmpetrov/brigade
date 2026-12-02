@@ -46,7 +46,10 @@ account last ran when asked for none (`Account.defaultModel`, noted with the tur
   Codex's state database (which the person's apps list threads from) stays in Brigade's home too:
   a turn there gets `CODEX_SQLITE_HOME`, and Brigade's patch of the Codex bridge starts app-server
   with `--config sqlite_home=…` (`BRIGADE_CODEX_SQLITE_HOME`), which wins over a `sqlite_home` in
-  the person's config.toml, even one added after the thread started. A side reply forks the turn's
+  the person's config.toml, even one added after the thread started. An administrator's exact
+  `sqlite_home` requirement (`/etc/codex/requirements.toml`, or a managed profile on a Mac) wins
+  over it, as Codex means it to: there every home shares the database the organization chose,
+  Brigade's threads included, as before Brigade had a home of its own. A side reply forks the turn's
   thread in the turn's home (`Live.codexHome`). Usage is read from
   both homes (`usage-logs.ts`).
 
