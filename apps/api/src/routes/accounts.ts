@@ -359,7 +359,7 @@ export const accounts = new Hono<AppEnv>()
       ) {
         throw new HTTPException(409, {
           message: keys
-            ? "That computer is offline, or its Brigade is too old to remove this key. Start it, or try again once it has updated, to remove the key stored there."
+            ? 'That computer is offline, or its Brigade is too old to remove this key. Start it, or try again once it has updated, to remove the key stored there.'
             : 'That computer is offline. Start it to remove the login stored there.',
         })
       }
