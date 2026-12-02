@@ -1765,3 +1765,32 @@ html[data-desktop-frame='mac']
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
+
+/* The Device view's phone while the simulator starts or its video connects
+ * (components/device-view.tsx): a faint band of light sweeps down the dark screen. */
+@layer components {
+  .device-sheen {
+    background: linear-gradient(
+      170deg,
+      transparent 35%,
+      color-mix(in oklab, white 9%, transparent) 50%,
+      transparent 65%
+    );
+    background-size: 100% 250%;
+    animation: device-sheen 2.6s ease-in-out infinite;
+  }
+  @keyframes device-sheen {
+    from {
+      background-position: 0 100%;
+    }
+    to {
+      background-position: 0 -50%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .device-sheen {
+      animation: none;
+      background: none;
+    }
+  }
+}
