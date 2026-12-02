@@ -104,8 +104,16 @@ export function AccountRow({
   admin?: boolean
 }) {
   const exhausted = a.exhaustedUntil && new Date(a.exhaustedUntil) > new Date()
-  // An endpoint's new address, while the person types it (Change address).
+  // An endpoint's new address, while the person types it (Change address). Only while the endpoint
+  // was never a working one (never ready, no models): a live endpoint is pointed elsewhere by
+  // removing and adding it, so running threads are never redirected under them.
   const [address, setAddress] = useState<string | null>(null)
+  const editAddress =
+    a.mine &&
+    a.provider === 'endpoint' &&
+    a.source === 'brigade' &&
+    a.status !== 'ready' &&
+    !a.endpoint?.models.length
   const signingIn =
     a.status === 'signing_in' && login && login.state !== 'done' && login.state !== 'failed'
   const canSignInAgain =
@@ -226,7 +234,7 @@ export function AccountRow({
                     : 'Sign in again'}
                 </DropdownMenuItem>
               )}
-              {a.mine && a.provider === 'endpoint' && a.source === 'brigade' && (
+              {editAddress && (
                 <DropdownMenuItem onSelect={() => setAddress(a.endpoint?.baseUrl ?? '')}>
                   Change address
                 </DropdownMenuItem>
@@ -235,7 +243,7 @@ export function AccountRow({
                 ((!a.isDefault && a.status === 'ready') ||
                   exhausted ||
                   canSignInAgain ||
-                  a.provider === 'endpoint') && <DropdownMenuSeparator />}
+                  editAddress) && <DropdownMenuSeparator />}
               {removable && (
                 <DropdownMenuItem
                   variant="destructive"
@@ -362,7 +370,11 @@ export function AccountLoginSteps({
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault()
-            void onAct(api(`/accounts/${a.id}/code`, { body: { code } }))
+            void onAct(
+              api(`/accounts/${a.id}/code`, {
+                body: { code, ...(login.loginId ? { loginId: login.loginId } : {}) },
+              }),
+            )
           }}
         >
           <p className="flex items-center gap-2">
@@ -404,12 +416,16 @@ export function AccountLoginSteps({
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault()
-            void onAct(api(`/accounts/${a.id}/code`, { body: { code } }))
+            void onAct(
+              api(`/accounts/${a.id}/code`, {
+                body: { code, ...(login.loginId ? { loginId: login.loginId } : {}) },
+              }),
+            )
           }}
         >
           <p>
             Paste the API key for{' '}
-            <span className="font-medium break-all">{a.endpoint?.baseUrl ?? login.url}</span>.
+            <span className="font-medium break-all">{login.url ?? a.endpoint?.baseUrl}</span>.
             Brigade lists its models with it.
           </p>
           <p className="text-muted-foreground">
@@ -434,7 +450,13 @@ export function AccountLoginSteps({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => void onAct(api(`/accounts/${a.id}/code`, { body: { code: 'none' } }))}
+              onClick={() =>
+                void onAct(
+                  api(`/accounts/${a.id}/code`, {
+                    body: { code: 'none', ...(login.loginId ? { loginId: login.loginId } : {}) },
+                  }),
+                )
+              }
             >
               No key needed
             </Button>
@@ -449,7 +471,11 @@ export function AccountLoginSteps({
             const given = asksEmail ? email.trim() : ''
             void onAct(
               api(`/accounts/${a.id}/code`, {
-                body: { code, ...(given ? { email: given } : {}) },
+                body: {
+                  code,
+                  ...(given ? { email: given } : {}),
+                  ...(login.loginId ? { loginId: login.loginId } : {}),
+                },
               }),
             )
           }}

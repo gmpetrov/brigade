@@ -175,18 +175,20 @@ async function startLogin(
   scope: WorkspaceScope,
   account: AccountRow & { computerId: string },
   computer: { id: string; kind: string },
-  options?: { keepLive?: boolean },
+  /** `baseUrl`: a new endpoint address, overriding the account's, for this sign-in only. */
+  options?: { keepLive?: boolean; baseUrl?: string },
 ) {
+  const baseUrl = options?.baseUrl ?? endpointOfRow(account)?.baseUrl
   const started = await hubs.get(scope.workspaceId).startLogin(
     {
       accountId: account.id,
       memberId: scope.memberId,
       computerId: account.computerId,
       account: accountRef(account),
-      ...(endpointOfRow(account) ? { baseUrl: endpointOfRow(account)!.baseUrl } : {}),
+      ...(baseUrl ? { baseUrl } : {}),
     },
     computer,
-    options,
+    { keepLive: options?.keepLive },
   )
   if (started === 'offline') throw new HTTPException(409, { message: 'That computer is offline' })
 }
@@ -361,27 +363,28 @@ export const accounts = new Hono<AppEnv>()
         message: parsed.error.issues.map((i) => i.message).join('; '),
       })
     const { baseUrl } = parsed.data
+    const before = endpointOfRow(account)
+    const moved = baseUrl && baseUrl !== before?.baseUrl
     if (baseUrl && account.provider !== 'endpoint')
       throw new HTTPException(400, { message: 'Only an OpenAI-compatible endpoint has an address' })
+    // Changing the address: only while the endpoint has never been a working one (never ready,
+    // no models listed). A working endpoint points teammates' models and running threads at a
+    // provider; moving it under them would silently send their context elsewhere, so that is a
+    // remove-and-add, not an edit.
+    if (moved && (account.status === 'ready' || (before?.models.length ?? 0) > 0))
+      throw new HTTPException(409, {
+        message:
+          'This endpoint is in use. Remove it and add it again to point it at another address.',
+      })
     await requireKeyRunner(scope, account.computerId, account.provider, 'sign in')
     if (account.provider === 'endpoint' && account.computer.kind === 'cloud')
       await requireCloudEndpointRunner(scope, account.computerId)
-    // A new address: its models are listed again at this sign-in, and its key pasted again, so a
-    // key is never sent to an address it was not given for. A label that named the old address
-    // names the new one.
-    const before = endpointOfRow(account)
-    const moved = baseUrl && baseUrl !== before?.baseUrl
-    const label =
-      moved && before && account.label === new URL(before.baseUrl).host
-        ? new URL(baseUrl).host
-        : account.label
-    await db.account.updateMany({
-      where: { id: account.id },
-      data: {
-        status: 'signing_in',
-        ...(moved ? { endpoint: { baseUrl, models: [] }, label } : {}),
-      },
-    })
+    // The new address is not written yet: the sign-in lists its models with the key pasted next,
+    // and only its success writes the address (finishLogin), so a key never reaches an address it
+    // was not given for, and an offline computer leaves the endpoint as it was. Any attempt still
+    // running on the old address is cancelled first, so its late completion cannot write back.
+    if (moved) await hubs.get(scope.workspaceId).cancelLogin(account.id)
+    await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
     if (moved)
       await audit({
         ...scope,
@@ -390,11 +393,7 @@ export const accounts = new Hono<AppEnv>()
         target: { type: 'account', id: account.id },
         data: { baseUrl },
       })
-    await startLogin(
-      scope,
-      moved ? { ...account, endpoint: { baseUrl, models: [] } } : account,
-      account.computer,
-    )
+    await startLogin(scope, account, account.computer, moved ? { baseUrl } : undefined)
     return c.json({ ok: true })
   })
 
@@ -405,12 +404,16 @@ export const accounts = new Hono<AppEnv>()
   .post('/:id/code', async (c) => {
     const { scope, db } = c.var
     const account = await loadManaged(db, scope, c.req.param('id'), 'sign-in')
-    const { code, email } = await parseBody(c.req.raw, SubmitLoginCode)
+    const { code, email, loginId } = await parseBody(c.req.raw, SubmitLoginCode)
     const result = await hubs
       .get(scope.workspaceId)
-      .submitLoginCode(account.id, scope.memberId, code, email)
+      .submitLoginCode(account.id, scope.memberId, code, email, loginId)
     if (result === 'not-waiting')
       throw new HTTPException(409, { message: 'This account is not waiting for a code' })
+    if (result === 'stale')
+      throw new HTTPException(409, {
+        message: 'This sign-in was replaced by a newer one. Reload and paste the key again.',
+      })
     if (result === 'offline') throw new HTTPException(409, { message: 'That computer is offline' })
     return c.json({ ok: true })
   })

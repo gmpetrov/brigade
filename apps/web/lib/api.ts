@@ -887,6 +887,8 @@ export type Schedule = {
 }
 
 export type AccountLogin = {
+  /** The attempt's id: a key is submitted against it, so a stale tab's never lands. */
+  loginId?: string
   state: 'starting' | 'open_url' | 'verifying' | 'done' | 'failed'
   url?: string
   userCode?: string

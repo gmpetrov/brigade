@@ -280,7 +280,7 @@ test(
           label: 'api.openuncensored.com',
           status: 'needs_sign_in',
           isDefault: true,
-          endpoint: { baseUrl: 'https://api.openuncensored.com', models: ['m'] },
+          endpoint: { baseUrl: 'https://api.openuncensored.com', models: [] },
         },
       } as never)
     ).id
@@ -293,12 +293,44 @@ test(
       (await signIn('ada', { baseUrl: 'https://u:p@api.openuncensored.com/v1' })).status,
       400,
     )
-    // Its own: the new address, its models listed again, its label after it (the computer is
-    // offline here, so the sign-in itself does not start).
-    await signIn('ada', { baseUrl: 'https://api.openuncensored.com/v1' })
+    // Its own: the computer is offline here, so the attempt cannot start (409), and the address is
+    // NOT written yet — only a successful sign-in writes it (finishLogin), so a key never reaches
+    // an address it was not given for and an offline computer leaves the endpoint as it was.
+    assert.equal(
+      (await signIn('ada', { baseUrl: 'https://api.openuncensored.com/v1' })).status,
+      409,
+    )
     const row = await prisma.account.findUniqueOrThrow({ where: { id } })
-    assert.deepEqual(row.endpoint, { baseUrl: 'https://api.openuncensored.com/v1', models: [] })
-    assert.equal(row.label, 'api.openuncensored.com')
+    assert.deepEqual(row.endpoint, { baseUrl: 'https://api.openuncensored.com', models: [] })
+    // A working endpoint (ready, with models) is not edited in place: remove and add it again.
+    const live = (
+      await db.account.create({
+        data: {
+          memberId: member('ada'),
+          computerId: adaMac,
+          provider: 'endpoint',
+          source: 'brigade',
+          label: 'api.together.xyz',
+          status: 'ready',
+          isDefault: false,
+          endpoint: { baseUrl: 'https://api.together.xyz/v1', models: ['llama-4'] },
+        },
+      } as never)
+    ).id
+    assert.equal(
+      (
+        await call('ada', `/api/accounts/${live}/sign-in`, {
+          method: 'POST',
+          body: { baseUrl: 'https://api.groq.com/openai/v1' },
+        })
+      ).status,
+      409,
+    )
+    const liveRow = await prisma.account.findUniqueOrThrow({ where: { id: live } })
+    assert.deepEqual(liveRow.endpoint, {
+      baseUrl: 'https://api.together.xyz/v1',
+      models: ['llama-4'],
+    })
     // Another provider has no address.
     const claude = (
       await db.account.create({

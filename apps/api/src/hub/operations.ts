@@ -109,7 +109,8 @@ export const operations = {
     memberId: string,
     code: string,
     email?: string,
-  ) => (await logins()).submitLoginCode(accountId, memberId, code, email),
+    loginId?: string,
+  ) => (await logins()).submitLoginCode(accountId, memberId, code, email, loginId),
   cancelLogin: async (_hub: WorkspaceHub, accountId: string) =>
     (await logins()).cancelLogin(accountId),
 

@@ -42,10 +42,11 @@ const logins = () => currentHub().durable<PendingLogin>('logins')
 export function beginLogin(input: Omit<PendingLogin, 'loginId' | 'last'>): PendingLogin {
   for (const login of logins().values())
     if (login.accountId === input.accountId) logins().delete(login.loginId)
+  const id = randomUUID()
   const login: PendingLogin = {
     ...input,
-    loginId: randomUUID(),
-    last: { type: 'account.login', accountId: input.accountId, state: 'starting' },
+    loginId: id,
+    last: { type: 'account.login', accountId: input.accountId, loginId: id, state: 'starting' },
   }
   logins().set(login.loginId, login)
   return login
@@ -125,10 +126,14 @@ export function submitLoginCode(
   memberId: string,
   code: string,
   email?: string,
-): 'not-waiting' | 'offline' | 'ok' {
+  loginId?: string,
+): 'not-waiting' | 'stale' | 'offline' | 'ok' {
   const hub = currentHub()
   const login = loginForAccount(accountId)
   if (!login || login.memberId !== memberId) return 'not-waiting'
+  // A tab that showed an earlier attempt (its address replaced since) must not send its key to
+  // this one: a key is only ever submitted against the attempt it was prompted for.
+  if (loginId && loginId !== login.loginId) return 'stale'
   if (email) updateLogin(login.loginId, { email })
   if (
     !hub.sendToRunner(login.computerId, {
@@ -138,7 +143,12 @@ export function submitLoginCode(
     })
   )
     return 'offline'
-  const last = { type: 'account.login' as const, accountId, state: 'verifying' as const }
+  const last = {
+    type: 'account.login' as const,
+    accountId,
+    loginId: login.loginId,
+    state: 'verifying' as const,
+  }
   updateLogin(login.loginId, { last })
   hub.sendToMember(memberId, last)
   return 'ok'
