@@ -37,9 +37,13 @@ account last ran when asked for none (`Account.defaultModel`, noted with the tur
   linked: it writes a refreshed login to the link's target and takes that target's commit lock,
   so both homes stay on one login (codex-rs `storage_file.rs`, `storage_commit.rs`; checked with
   0.169.1). Turns stay in `~/.codex` in these cases:
-  - a thread whose Codex thread is already there, so its conversation goes on;
+  - a thread whose Codex thread is already there (`.jsonl` or `.jsonl.zst`), so its
+    conversation goes on. A thread already in Brigade's home stays there whatever changed since;
   - a login kept in the keyring (`cli_auth_credentials_store` other than `file`), which Codex
     keys by its home's path;
+  - a config that sets `sqlite_home`, which wins over `CODEX_SQLITE_HOME`: Codex's state
+    database there would list Brigade's threads to the person's apps. Otherwise a turn in Brigade's
+    home gets `CODEX_SQLITE_HOME` set to it, whatever the runner's own environment says;
   - Windows, where a link needs rights the person may not have.
 
   A side reply forks the turn's thread in the turn's home (`Live.codexHome`). Usage is read from

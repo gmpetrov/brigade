@@ -38,7 +38,7 @@ import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { ShotResult } from '../design-shot.js'
 import { accountDir, accountEnv, accountToken } from '../accounts.js'
-import { machineCodexEnv } from '../codex-home.js'
+import { codexHomeEnv, machineCodexEnv } from '../codex-home.js'
 import { readCodexLimits } from '../codex-usage.js'
 import {
   browserMcpServer,
@@ -3222,7 +3222,7 @@ async function prepare(
         : undefined
     return harnessEnv({
       ...accountEnv(account),
-      ...(codexHome ? { CODEX_HOME: codexHome } : {}),
+      ...codexHomeEnv(codexHome),
       ...(account.provider === 'antigravity'
         ? await antigravityEnv({ account, accountDir: accountDir(account), home: homedir() })
         : {}),

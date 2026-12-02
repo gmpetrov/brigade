@@ -1,12 +1,20 @@
 // Turns on the machine's own Codex login run in a Codex home of Brigade's own, so the person's
 // ChatGPT and Codex apps, which read ~/.codex, do not list Brigade's threads as theirs.
 import assert from 'node:assert/strict'
-import { lstatSync, mkdirSync, mkdtempSync, readlinkSync, renameSync, writeFileSync } from 'node:fs'
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { hasThread, machineCodexEnv } from '../src/codex-home.js'
+import { codexHomeEnv, hasThread, machineCodexEnv } from '../src/codex-home.js'
 import { codexThreadId } from '../src/harness/index.js'
 
 const THREAD = '019ab3c2-1d2e-7f00-8a9b-0123456789ab'
@@ -21,10 +29,10 @@ function homes(config?: string) {
   return { machine, own, options: { platform: 'darwin' as const, machine, own } }
 }
 
-function rollout(home: string, threadId: string) {
+function rollout(home: string, threadId: string, ext = '.jsonl') {
   const day = join(home, 'sessions', '2026', '11', '23')
   mkdirSync(day, { recursive: true })
-  writeFileSync(join(day, `rollout-2026-11-23T21-09-59-${threadId}.jsonl`), '{}\n')
+  writeFileSync(join(day, `rollout-2026-11-23T21-09-59-${threadId}${ext}`), '{}\n')
 }
 
 test('a new thread runs in Brigade’s home, linked to the machine’s login and config', async () => {
@@ -112,4 +120,37 @@ test('the Codex thread a saved conversation resumes', () => {
   assert.equal(codexThreadId(resume), THREAD)
   assert.equal(codexThreadId({ continueFrom: resume }), THREAD)
   assert.equal(codexThreadId(undefined), undefined)
+})
+
+test('a thread compressed by Codex (.jsonl.zst) is found where it is', async () => {
+  const { machine, options } = homes()
+  rollout(machine, THREAD, '.jsonl.zst')
+  assert.equal(await hasThread(machine, THREAD), true)
+  assert.equal(await machineCodexEnv(THREAD, options), undefined)
+})
+
+test('a thread of Brigade’s home stays there when its login can no longer be linked', async () => {
+  const { machine, own, options } = homes()
+  assert.equal(await machineCodexEnv(undefined, options), own)
+  rollout(own, THREAD)
+  // The person moves their login to the keyring: new threads stay in the machine's home...
+  writeFileSync(join(machine, 'config.toml'), 'cli_auth_credentials_store = "keyring"\n')
+  assert.equal(await machineCodexEnv(undefined, options), undefined)
+  // ...but this one's conversation is in Brigade's, and goes on there.
+  assert.equal(await machineCodexEnv(THREAD, options), own)
+  // Even with nothing left to link.
+  rmSync(join(machine, 'auth.json'))
+  assert.equal(await machineCodexEnv(THREAD, options), own)
+})
+
+test('a config that puts the state database elsewhere keeps new threads in the machine’s home', async () => {
+  // sqlite_home wins over CODEX_SQLITE_HOME: that database would list Brigade's threads.
+  const { options } = homes('sqlite_home = "/Users/someone/codex-state"\n')
+  assert.equal(await machineCodexEnv(undefined, options), undefined)
+})
+
+test('a turn in Brigade’s home keeps its state database there', () => {
+  const own = '/Users/someone/.brigade/codex-home'
+  assert.deepEqual(codexHomeEnv(own), { CODEX_HOME: own, CODEX_SQLITE_HOME: own })
+  assert.deepEqual(codexHomeEnv(undefined), {})
 })

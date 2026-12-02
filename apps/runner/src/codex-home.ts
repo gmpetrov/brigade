@@ -9,7 +9,9 @@
 // both homes stay signed in to the one login. A login in the system's keyring is keyed by its
 // home's path, which another home cannot read: those turns stay in ~/.codex, as do threads
 // already started there (their conversation is in its sessions), and Windows, where a link needs
-// rights a person may not have.
+// rights a person may not have. Its state database goes with it (CODEX_SQLITE_HOME): one the
+// person's config puts elsewhere (sqlite_home, which wins over that variable) would list Brigade's
+// threads there, so such a config keeps new threads in ~/.codex too.
 import { lstat, mkdir, readdir, readFile, readlink, rm, symlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -36,12 +38,18 @@ const exists = (path: string) =>
     () => false,
   )
 
-/** Whether the machine's login is a file another home can link to. */
-async function fileLogin(machine: string) {
+/** A state database the config puts somewhere of its own, shared by every home that reads it. */
+const SQLITE_HOME = /^\s*sqlite_home\s*=/m
+
+/**
+ * Whether a new thread can run in Brigade's home: the machine's login is a file another home can
+ * link to, and its config keeps the state database in the home.
+ */
+async function isolatable(machine: string) {
   const auth = await lstat(join(machine, 'auth.json')).catch(() => undefined)
   if (!auth || !(auth.isFile() || auth.isSymbolicLink())) return false
   const config = await readFile(join(machine, 'config.toml'), 'utf8').catch(() => '')
-  return !NOT_FILE_STORE.test(config)
+  return !NOT_FILE_STORE.test(config) && !SQLITE_HOME.test(config)
 }
 
 /**
@@ -65,21 +73,31 @@ async function link(machine: string, own: string) {
   }
 }
 
-/** Whether a Codex home has a saved thread by this id (sessions/YYYY/MM/DD/rollout-…-<id>.jsonl). */
+/**
+ * Whether a Codex home has a saved thread by this id: sessions/YYYY/MM/DD/rollout-…-<id>.jsonl,
+ * or .jsonl.zst once Codex compressed it.
+ */
 export async function hasThread(home: string, threadId: string) {
-  const suffix = `-${threadId}.jsonl`
+  const ends = [`-${threadId}.jsonl`, `-${threadId}.jsonl.zst`]
+  const found = (names: string[]) => names.some((name) => ends.some((end) => name.endsWith(end)))
   const list = (dir: string) => readdir(dir).catch(() => [] as string[])
   for (const root of ['sessions', 'archived_sessions']) {
     const base = join(home, root)
-    if ((await list(base)).some((name) => name.endsWith(suffix))) return true
+    if (found(await list(base))) return true
     for (const year of await list(base))
       for (const month of await list(join(base, year)))
         for (const day of await list(join(base, year, month)))
-          if ((await list(join(base, year, month, day))).some((name) => name.endsWith(suffix)))
-            return true
+          if (found(await list(join(base, year, month, day)))) return true
   }
   return false
 }
+
+/**
+ * The environment of a turn in that home: its state database there too, whatever the runner's
+ * own environment says (CODEX_SQLITE_HOME would otherwise list its threads elsewhere).
+ */
+export const codexHomeEnv = (home: string | undefined): Record<string, string> =>
+  home ? { CODEX_HOME: home, CODEX_SQLITE_HOME: home } : {}
 
 /**
  * The CODEX_HOME a turn on the machine's own Codex login runs with: Brigade's own, or undefined
@@ -95,10 +113,18 @@ export async function machineCodexEnv(
     own = BRIGADE_CODEX_HOME,
   } = options
   if (platform === 'win32') return undefined
-  // A thread started in the machine's home before goes on there, with its conversation.
-  if (threadId && !(await hasThread(own, threadId)) && (await hasThread(machine, threadId)))
-    return undefined
-  if (!(await fileLogin(machine))) return undefined
+  if (threadId) {
+    // A thread goes on in the home its conversation is in, whatever changed since: Brigade's...
+    if (await hasThread(own, threadId)) {
+      await link(machine, own).catch((error) =>
+        console.warn(`could not link Codex's login into ${own}: ${String(error)}`),
+      )
+      return own
+    }
+    // ...or the machine's, where threads started before Brigade had its own.
+    if (await hasThread(machine, threadId)) return undefined
+  }
+  if (!(await isolatable(machine))) return undefined
   try {
     await link(machine, own)
     return own
