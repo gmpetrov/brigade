@@ -213,9 +213,10 @@ export async function harnessAllowed(thread: LoadedThread, harness: TeammateHarn
 }
 
 /**
- * The harness and model the teammate's latest turn in the thread started on (turn.started), as the
- * teammate's own when it is that, or a model its harness still lists. None before its first turn,
- * or from a runner before PI_PROTOCOL, whose turn.started names neither.
+ * The harness and model the teammate's turn under way in the thread started on (its latest
+ * turn.started, with no turn.completed after it), as the teammate's own when it is that, or a model
+ * its harness still lists. None before its first turn, once that turn completed, or from a runner
+ * before PI_PROTOCOL, whose turn.started names neither.
  */
 async function runningOn(threadId: string, teammate: HarnessRun & { id: string }) {
   const row = await prisma.sessionEvent.findFirst({
@@ -225,8 +226,17 @@ async function runningOn(threadId: string, teammate: HarnessRun & { id: string }
       data: { path: ['teammateId'], equals: teammate.id },
     },
     orderBy: { seq: 'desc' },
-    select: { data: true },
+    select: { seq: true, data: true },
   })
+  // That turn ended (turn.completed after it): none is under way, and the next one takes the pick,
+  // though the thread already shows running for a message waiting for its turn.
+  if (
+    row &&
+    (await prisma.sessionEvent.count({
+      where: { sessionId: threadId, type: 'turn.completed', seq: { gt: row.seq } },
+    }))
+  )
+    return undefined
   const started = row?.data as { harness?: string; model?: string | null } | undefined
   if (!started?.harness) return undefined
   const ran = { harness: started.harness, model: started.model ?? null }

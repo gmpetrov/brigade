@@ -123,6 +123,41 @@ describe("a thread's own model", { skip: !database && 'no database answers' }, (
     assert.equal(spec.model, 'claude-sonnet-5-5')
   })
 
+  test('a message waiting for its turn after a completed one takes the pick, not the turn before', async () => {
+    const { specFor, loadThread } = await import('../src/thread-spec.js')
+    // Running: a message is shown and waits for a slot; the turn before ran on Codex and completed.
+    const id = await thread('running', haiku)
+    const at = new Date()
+    await db.sessionEvent.createMany({
+      data: [
+        {
+          sessionId: id,
+          seq: 1,
+          type: 'turn.started',
+          data: {
+            type: 'turn.started',
+            at: at.toISOString(),
+            teammateId,
+            accountId: claude,
+            harness: 'codex',
+            model: 'gpt-6.2-sol',
+          },
+          at,
+        },
+        {
+          sessionId: id,
+          seq: 2,
+          type: 'turn.completed',
+          data: { type: 'turn.completed', at: at.toISOString(), teammateId, finishReason: 'stop' },
+          at,
+        },
+      ],
+    } as never)
+    const spec = await specFor(db, await loadThread(db, id))
+    assert.equal(spec.teammate.harness, 'claude_code')
+    assert.equal(spec.teammate.model, 'claude-haiku-5-5')
+  })
+
   test('the pick is kept only between turns', async () => {
     const { saveThreadRun, loadThread } = await import('../src/thread-spec.js')
     const busy = await thread('running', null)
