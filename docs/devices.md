@@ -77,14 +77,13 @@ bound device. Launchers are removed when the device closes and pruned on runner 
   macOS while at least one device session is active in any thread, so the Mac stays awake while
   the member watches its iOS Simulator from another computer or a phone. The lock is released
   as soon as the last device closes.
-- PIDs for `expo-device-hub`, `agent-device` daemon, and `caffeinate` — plus the iOS simulator
-  UDIDs opened by Brigade's `agent-device` sessions (`owned-ios-devices.json`) — are persisted
-  under `<state>/devices/`. On runner startup (`DeviceManager.reapOrphans()`), after verifying the
-  process command matches the recorded helper (and only for Brigade-owned simulator UDIDs when
-  reaping orphaned `AgentDeviceRunnerUITests` `xcodebuild` processes), any orphans left by a crash
-  or runner update are terminated cleanly. On graceful shutdown or runner auto-update
-  (`updater.handOver`), `DeviceManager.stopAll()` stops helpers and `caffeinate` while leaving
-  simulators booted.
+- PIDs for `expo-device-hub`, `agent-device` daemon, and `caffeinate` are persisted under
+  `<state>/devices/`. On runner startup (`DeviceManager.reapOrphans()`), after verifying each
+  recorded PID's command matches Brigade's helper, any stale `brigade-*` sessions on the old
+  daemon are closed cleanly over its RPC before stopping the daemon and stale helpers (external
+  `xcodebuild` processes are never swept by command line). On graceful shutdown or runner
+  auto-update (`updater.handOver`), `DeviceManager.stopAll()` stops helpers and `caffeinate`
+  while leaving simulators booted.
 
 ## Agent tools (`apps/runner/src/harness/tools.ts`)
 

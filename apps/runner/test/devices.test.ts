@@ -38,9 +38,11 @@ import {
   remapIosTouch,
 } from '../src/devices/input-bridge.js'
 import {
+  DETACHED_PEER_GRACE_MS,
   LocalDeviceHost,
+  PEER_IDLE_TTL_MS,
+  PeerRegistry,
   buildHubArgs,
-  findOrphanRunnerTestPids,
   parseSimctlDevices,
   shouldRestartHub,
   sortDevices,
@@ -448,20 +450,7 @@ test('iOS text input converts characters to HID key presses with Shift and strea
   ])
 })
 
-test('LocalDeviceHost.reapOrphans closes open sessions, terminates stale daemon, and only matches Brigade-owned xcodebuild runners', async () => {
-  // Verify ps parsing only matches AgentDeviceRunnerUITests xcodebuild processes for recorded UDIDs.
-  const psSample = [
-    '  123 /usr/bin/xcodebuild test-without-building -destination platform=iOS Simulator,id=UDID-BRIGADE -only-testing:AgentDeviceRunnerUITests/RunnerTests',
-    '  234 /usr/bin/xcodebuild test-without-building -destination platform=iOS Simulator,id=UDID-STANDALONE -only-testing:AgentDeviceRunnerUITests/RunnerTests',
-    '  456 /usr/bin/xcodebuild build -scheme MyUserApp',
-    '  789 grep xcodebuild AgentDeviceRunnerUITests UDID-BRIGADE',
-    `  ${process.pid} xcodebuild AgentDeviceRunnerUITests UDID-BRIGADE`,
-  ].join('\n')
-  // With no Brigade-owned devices recorded, never touch any xcodebuild process.
-  assert.deepEqual(findOrphanRunnerTestPids(psSample, new Set()), [])
-  // With UDID-BRIGADE recorded, kill only 123 and spare standalone agent-device on 234.
-  assert.deepEqual(findOrphanRunnerTestPids(psSample, new Set(['UDID-BRIGADE'])), [123])
-
+test('LocalDeviceHost.reapOrphans closes Brigade daemon sessions over RPC, terminates stale daemon, and never kills external xcodebuild processes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'brigade-reap-'))
   const daemonDir = join(root, 'agent-device')
   await mkdir(daemonDir, { recursive: true })
@@ -500,7 +489,21 @@ test('LocalDeviceHost.reapOrphans closes open sessions, terminates stale daemon,
     ['-e', 'setInterval(() => {}, 60000)', '--', 'agent-device', '--state-dir', daemonDir],
     { stdio: 'ignore' },
   )
+  // Simulate an external standalone xcodebuild process on the same machine; reapOrphans must not touch it.
+  const externalXcode = spawn(
+    process.execPath,
+    [
+      '-e',
+      'setInterval(() => {}, 60000)',
+      '--',
+      'xcodebuild',
+      'AgentDeviceRunnerUITests',
+      'UDID-1',
+    ],
+    { stdio: 'ignore' },
+  )
   assert.ok(child.pid && child.pid > 1)
+  assert.ok(externalXcode.pid && externalXcode.pid > 1)
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
   try {
     await writeFile(
@@ -517,12 +520,16 @@ test('LocalDeviceHost.reapOrphans closes open sessions, terminates stale daemon,
       { command: 'session_list', session: undefined },
       { command: 'close', session: 'brigade-abc123' },
     ])
+    // External xcodebuild process is still running untouched.
+    assert.equal(externalXcode.exitCode, null)
   } finally {
     await new Promise<void>((resolve) => rpcServer.close(() => resolve()))
-    try {
-      child.kill('SIGKILL')
-    } catch {
-      // Already dead.
+    for (const proc of [child, externalXcode]) {
+      try {
+        proc.kill('SIGKILL')
+      } catch {
+        // Already dead.
+      }
     }
     await rm(root, { recursive: true, force: true })
   }
@@ -782,7 +789,6 @@ test('DeviceManager closes input/WebRTC on close, refuses late offers without ac
       closedPeers.push(peerSessionId)
     },
     releaseAgentSession: async () => {},
-    forgetOwnedIosDevice: async () => {},
     shutdownDevice: async () => {
       if (failShutdown) throw new Error('simctl shutdown timed out')
     },
@@ -876,5 +882,129 @@ test('DeviceManager closes input/WebRTC on close, refuses late offers without ac
   } finally {
     await new Promise<void>((resolve) => wss.close(() => resolve()))
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('PeerRegistry and LocalDeviceHost prevent phantom viewers on out-of-order close and prune detached/idle peers', async () => {
+  const registry = new PeerRegistry()
+  const t0 = 1_000_000
+
+  // Close arrives before offer: register() refuses and liveCount stays 0.
+  const peerA = '11111111-1111-4111-8111-111111111111'
+  registry.markClosed(peerA, t0)
+  assert.equal(
+    registry.register(
+      { peerSessionId: peerA, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+      t0 + 100,
+    ),
+    false,
+  )
+  assert.equal(registry.liveCount(t0 + 100), 0)
+
+  // Live peer whose input bridge detaches is pruned after DETACHED_PEER_GRACE_MS.
+  const peerB = '22222222-2222-4222-8222-222222222222'
+  assert.equal(
+    registry.register(
+      { peerSessionId: peerB, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+      t0,
+    ),
+    true,
+  )
+  assert.equal(registry.liveCount(t0), 1)
+  registry.markDeviceDetached('s1', 'UDID-1', t0 + 1_000)
+  assert.equal(registry.liveCount(t0 + 1_000 + DETACHED_PEER_GRACE_MS - 1), 1)
+  const detachedExpired = registry.prune(t0 + 1_000 + DETACHED_PEER_GRACE_MS)
+  assert.deepEqual(
+    detachedExpired.map((p) => p.peerSessionId),
+    [peerB],
+  )
+  assert.equal(registry.liveCount(t0 + 1_000 + DETACHED_PEER_GRACE_MS), 0)
+
+  // An unclosed peer with no activity is pruned after PEER_IDLE_TTL_MS so TURN renewal is never blocked.
+  const peerC = '33333333-3333-4333-8333-333333333333'
+  registry.register(
+    { peerSessionId: peerC, sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' },
+    t0,
+  )
+  assert.equal(registry.liveCount(t0 + PEER_IDLE_TTL_MS - 1), 1)
+  assert.equal(registry.liveCount(t0 + PEER_IDLE_TTL_MS), 0)
+
+  // End-to-end LocalDeviceHost race: webrtcClose arrives before webrtcOffer, and also mid-flight.
+  const raceRoot = await mkdtemp(join(tmpdir(), 'brigade-peer-race-'))
+  const host = new LocalDeviceHost(raceRoot)
+  const hubCloses: string[] = []
+  let releaseOffer!: () => void
+  const offerHeld = new Promise<void>((resolve) => {
+    releaseOffer = resolve
+  })
+  const fakeHub = createServer((req, res) => {
+    let body = ''
+    req.on('data', (c) => (body += c))
+    req.on('end', () => {
+      if (req.url?.includes('/webrtc/offer')) {
+        void offerHeld.then(() => {
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ type: 'answer', sdp: 'v=0\r\nanswer' }))
+        })
+        return
+      }
+      if (req.url?.includes('/webrtc/close')) {
+        const parsed = JSON.parse(body || '{}') as { sessionId?: string }
+        if (parsed.sessionId) hubCloses.push(parsed.sessionId)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true }))
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+    })
+  })
+  await new Promise<void>((resolve) => fakeHub.listen(0, '127.0.0.1', resolve))
+  const hubAddr = fakeHub.address()
+  assert.ok(hubAddr && typeof hubAddr === 'object')
+  // Inject a running hub handle so we test LocalDeviceHost.webrtcOffer/webrtcClose directly.
+  ;(host as unknown as Record<string, unknown>).hub = {
+    child: { exitCode: null, kill: () => true },
+    origin: `http://127.0.0.1:${hubAddr.port}`,
+    token: 'tok',
+    port: hubAddr.port,
+    hasTurn: true,
+    turnExpiresAt: Date.now() + 3_600_000,
+  }
+  try {
+    // 1. Close before offer -> offer rejected immediately, liveCount stays 0.
+    const preClosed = '44444444-4444-4444-8444-444444444444'
+    await host.webrtcClose({ deviceId: 'UDID-1', platform: 'ios', peerSessionId: preClosed })
+    await assert.rejects(
+      () =>
+        host.webrtcOffer({
+          sessionId: 's1',
+          deviceId: 'UDID-1',
+          platform: 'ios',
+          peerSessionId: preClosed,
+          sdp: 'v=0\r\n',
+        }),
+      /already closed/i,
+    )
+    assert.equal(host.peers.liveCount(), 0)
+
+    // 2. Close arrives while offer is in flight -> hub peer is torn down, offer rejects, liveCount stays 0.
+    const midFlight = '55555555-5555-4555-8555-555555555555'
+    const inFlight = host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: midFlight,
+      sdp: 'v=0\r\n',
+    })
+    await new Promise((r) => setTimeout(r, 30))
+    await host.webrtcClose({ deviceId: 'UDID-1', platform: 'ios', peerSessionId: midFlight })
+    releaseOffer()
+    await assert.rejects(() => inFlight, /closed while connecting/i)
+    assert.equal(host.peers.liveCount(), 0)
+    assert.ok(hubCloses.filter((id) => id === midFlight).length >= 2)
+  } finally {
+    await new Promise<void>((resolve) => fakeHub.close(() => resolve()))
+    await rm(raceRoot, { recursive: true, force: true })
   }
 })

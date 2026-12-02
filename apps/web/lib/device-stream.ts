@@ -322,6 +322,16 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
     }
   }
 
+  const onPageHide = () => {
+    if (activePeerSessionId) {
+      sendCloseBeacon(options.threadId, options.deviceId, options.platform, activePeerSessionId)
+      activePeerSessionId = undefined
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', onPageHide)
+  }
+
   void start()
 
   return {
@@ -334,6 +344,9 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
     },
     close: () => {
       closed = true
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', onPageHide)
+      }
       clearTimeout(reconnectTimer)
       cleanupPeer()
       options.onStatus('closed')

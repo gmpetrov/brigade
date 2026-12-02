@@ -251,6 +251,20 @@ export class DeviceInputBridge {
     return this.bridges.size
   }
 
+  meta(streamId: string): { sessionId: string; deviceId: string } | undefined {
+    const entry = this.bridges.get(streamId)
+    return entry ? { sessionId: entry.sessionId, deviceId: entry.deviceId } : undefined
+  }
+
+  hasForDevice(sessionId: string, deviceId: string): boolean {
+    for (const entry of this.bridges.values()) {
+      if (!entry.closed && entry.sessionId === sessionId && entry.deviceId === deviceId) {
+        return true
+      }
+    }
+    return false
+  }
+
   open(input: {
     streamId: string
     sessionId: string

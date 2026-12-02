@@ -34,9 +34,117 @@ const SCREENSHOT_TIMEOUT_MS = 20_000
 const HUB_TOKEN_PATTERN = /\btoken=([\w.~-]+)/
 const DEFAULT_STUN_URL = 'stun:stun.cloudflare.com:3478'
 const TURN_REFRESH_BUFFER_MS = 60_000
+export const CLOSED_PEER_TTL_MS = 5 * 60_000
+export const DETACHED_PEER_GRACE_MS = 10_000
+export const PEER_IDLE_TTL_MS = 10 * 60_000
+const MAX_CLOSED_PEERS = 512
 
 type HubRecord = { pid: number; port: number; entryPath: string }
 type DaemonRecord = { httpPort: number; token: string; pid?: number }
+
+export type TrackedPeer = {
+  readonly peerSessionId: string
+  readonly sessionId?: string
+  readonly deviceId: string
+  readonly platform: DevicePlatform
+  lastActivityAt: number
+  detachedAt?: number
+}
+
+/**
+ * Tracks live WebRTC viewers and recently-closed peer tombstones so:
+ *  - an out-of-order `webrtcClose` arriving before or during `webrtcOffer` prevents a phantom peer,
+ *  - peers whose input channel disconnected or that went inactive are pruned automatically, and
+ *  - `shouldRestartHub` only counts genuinely live viewers.
+ */
+export class PeerRegistry {
+  private readonly active = new Map<string, TrackedPeer>()
+  private readonly closed = new Map<string, number>()
+
+  private pruneClosed(now: number): void {
+    for (const [id, at] of this.closed) {
+      if (now - at >= CLOSED_PEER_TTL_MS) this.closed.delete(id)
+    }
+    while (this.closed.size > MAX_CLOSED_PEERS) {
+      const oldest = this.closed.keys().next().value
+      if (oldest === undefined) break
+      this.closed.delete(oldest)
+    }
+  }
+
+  isClosed(peerSessionId: string, now = Date.now()): boolean {
+    this.pruneClosed(now)
+    return this.closed.has(peerSessionId)
+  }
+
+  markClosed(peerSessionId: string, now = Date.now()): void {
+    this.active.delete(peerSessionId)
+    this.pruneClosed(now)
+    this.closed.set(peerSessionId, now)
+  }
+
+  register(
+    peer: {
+      readonly peerSessionId: string
+      readonly sessionId?: string
+      readonly deviceId: string
+      readonly platform: DevicePlatform
+    },
+    now = Date.now(),
+  ): boolean {
+    if (this.isClosed(peer.peerSessionId, now)) return false
+    this.active.set(peer.peerSessionId, {
+      ...peer,
+      lastActivityAt: now,
+    })
+    return true
+  }
+
+  touchDevice(sessionId: string, deviceId: string, now = Date.now()): void {
+    for (const peer of this.active.values()) {
+      if (peer.sessionId === sessionId && peer.deviceId === deviceId) {
+        peer.lastActivityAt = now
+        peer.detachedAt = undefined
+      }
+    }
+  }
+
+  markDeviceDetached(sessionId: string, deviceId: string, now = Date.now()): void {
+    for (const peer of this.active.values()) {
+      if (
+        peer.sessionId === sessionId &&
+        peer.deviceId === deviceId &&
+        peer.detachedAt === undefined
+      ) {
+        peer.detachedAt = now
+      }
+    }
+  }
+
+  /** Removes and returns peers that are detached past grace or idle past TTL. */
+  prune(now = Date.now()): TrackedPeer[] {
+    const expired: TrackedPeer[] = []
+    for (const [id, peer] of this.active) {
+      const detachedTooLong =
+        peer.detachedAt !== undefined && now - peer.detachedAt >= DETACHED_PEER_GRACE_MS
+      const idleTooLong = now - peer.lastActivityAt >= PEER_IDLE_TTL_MS
+      if (detachedTooLong || idleTooLong) {
+        this.active.delete(id)
+        expired.push(peer)
+      }
+    }
+    return expired
+  }
+
+  liveCount(now = Date.now()): number {
+    this.prune(now)
+    return this.active.size
+  }
+
+  clear(): void {
+    this.active.clear()
+  }
+}
 
 type RunningHub = {
   readonly child: ChildProcess
@@ -222,42 +330,6 @@ export function parseSimctlDevices(stdout: string): DeviceSummary[] {
   return results
 }
 
-/**
- * Extracts PIDs of orphaned agent-device XCTest runners (`xcodebuild` running
- * `AgentDeviceRunnerUITests`) that belong strictly to one of the iOS simulator UDIDs Brigade
- * previously opened. Never matches anything when `ownedDeviceIds` is empty so standalone
- * `agent-device` runs outside Brigade are never killed.
- */
-export function findOrphanRunnerTestPids(
-  psOutput: string,
-  ownedDeviceIds: ReadonlySet<string>,
-  selfPid = process.pid,
-): number[] {
-  if (ownedDeviceIds.size === 0) return []
-  const pids: number[] = []
-  for (const rawLine of psOutput.split(/\r?\n/)) {
-    const line = rawLine.trim()
-    if (!line) continue
-    const match = /^(\d+)\s+(.+)$/.exec(line)
-    if (!match) continue
-    const pid = Number(match[1])
-    const cmd = match[2]!
-    if (!Number.isSafeInteger(pid) || pid <= 1 || pid === selfPid) continue
-    if (!/\bxcodebuild\b/.test(cmd) || !cmd.includes('AgentDeviceRunnerUITests')) continue
-    if (/^\s*(?:grep|rg|awk|sed)\b/.test(cmd)) continue
-    let ownsDevice = false
-    for (const udid of ownedDeviceIds) {
-      if (udid && cmd.includes(udid)) {
-        ownsDevice = true
-        break
-      }
-    }
-    if (!ownsDevice) continue
-    pids.push(pid)
-  }
-  return pids
-}
-
 function iosFormFactorRank(device: DeviceSummary): number {
   if (device.platform !== 'ios') return 0
   if (/\biPhone\b/i.test(device.name)) return 0
@@ -331,8 +403,7 @@ export class LocalDeviceHost {
   private hubStarting: Promise<RunningHub> | undefined
   private daemon: AgentDaemonEndpoint | undefined
   private daemonStarting: Promise<AgentDaemonEndpoint> | undefined
-  private readonly activePeers = new Set<string>()
-  private readonly ownedIosDevices = new Set<string>()
+  readonly peers = new PeerRegistry()
 
   constructor(
     private readonly stateRoot: string,
@@ -342,10 +413,6 @@ export class LocalDeviceHost {
 
   private get hubStatePath(): string {
     return join(this.stateRoot, 'hub.json')
-  }
-
-  private get ownedIosDevicesPath(): string {
-    return join(this.stateRoot, 'owned-ios-devices.json')
   }
 
   private get hubDataDir(): string {
@@ -365,47 +432,10 @@ export class LocalDeviceHost {
     return buildHostEnv(this.env, sdk.root, this.os)
   }
 
-  /** Records an iOS simulator UDID opened for an agent-device session so crash recovery only reaps Brigade's own XCTest runners. */
-  async recordOwnedIosDevice(deviceId: string): Promise<void> {
-    this.ownedIosDevices.add(deviceId)
-    await writeJsonAtomically(this.ownedIosDevicesPath, {
-      deviceIds: [...this.ownedIosDevices],
-    }).catch(() => undefined)
-  }
-
-  /** Forgets an iOS simulator UDID once its Brigade agent-device session has been closed cleanly. */
-  async forgetOwnedIosDevice(deviceId: string): Promise<void> {
-    this.ownedIosDevices.delete(deviceId)
-    if (this.ownedIosDevices.size === 0) {
-      await rm(this.ownedIosDevicesPath, { force: true }).catch(() => undefined)
-    } else {
-      await writeJsonAtomically(this.ownedIosDevicesPath, {
-        deviceIds: [...this.ownedIosDevices],
-      }).catch(() => undefined)
-    }
-  }
-
-  private async readOwnedIosDevices(): Promise<Set<string>> {
-    const raw = await readFile(this.ownedIosDevicesPath, 'utf8').catch(() => undefined)
-    if (!raw) return new Set()
-    try {
-      const parsed = JSON.parse(raw) as { deviceIds?: unknown }
-      if (!Array.isArray(parsed.deviceIds)) return new Set()
-      return new Set(
-        parsed.deviceIds.filter((id): id is string => typeof id === 'string' && id.length > 0),
-      )
-    } catch {
-      return new Set()
-    }
-  }
-
-  /** Reaps orphaned hub, daemon, and Brigade-owned XCTest runner processes left behind by a previous runner crash/update. */
+  /** Reaps orphaned hub and daemon processes left behind by a previous runner crash/update. */
   async reapOrphans(): Promise<void> {
-    const ownedIos = await this.readOwnedIosDevices()
     await this.reapStaleHub()
     await this.stopStaleDaemon()
-    await this.reapOrphanXcTestRunners(ownedIos)
-    await rm(this.ownedIosDevicesPath, { force: true }).catch(() => undefined)
   }
 
   private async reapStaleHub(): Promise<void> {
@@ -538,23 +568,6 @@ export class LocalDeviceHost {
     }
   }
 
-  /** Reaps orphaned `xcodebuild` AgentDeviceRunnerUITests processes belonging to Brigade's recorded iOS devices. */
-  private async reapOrphanXcTestRunners(ownedDeviceIds: ReadonlySet<string>): Promise<void> {
-    if (this.os !== 'darwin' || ownedDeviceIds.size === 0) return
-    try {
-      const { stdout } = await run('ps', ['-eo', 'pid=,command='], { timeout: 5_000 })
-      for (const pid of findOrphanRunnerTestPids(stdout, ownedDeviceIds)) {
-        try {
-          process.kill(pid, 'SIGTERM')
-        } catch {
-          // Already exited.
-        }
-      }
-    } catch {
-      // Best-effort cleanup.
-    }
-  }
-
   async platformAvailability(): Promise<DevicePlatformAvailability[]> {
     const hostEnv = this.hostEnv()
     const ios: DevicePlatformAvailability =
@@ -592,17 +605,21 @@ export class LocalDeviceHost {
   }
 
   /**
-   * Ensures expo-device-hub is running in WebRTC mode. Never restarts while another viewer is
+   * Ensures expo-device-hub is running in WebRTC mode. Never restarts while another live viewer is
    * actively streaming (a second viewer's fresh per-request TURN credentials do not require
-   * restarting the hub).
+   * restarting the hub). Stale/detached peers are pruned before checking the live viewer count.
    */
   async ensureHub(turn?: DeviceTurnConfig): Promise<RunningHub> {
     if (this.hub && this.hub.child.exitCode === null) {
+      const expired = this.peers.prune()
+      for (const peer of expired) {
+        void this.closePeerOnHub(this.hub, peer).catch(() => undefined)
+      }
       const restart = shouldRestartHub({
         runningHasTurn: this.hub.hasTurn,
         runningExpiresAt: this.hub.turnExpiresAt,
         incomingTurn: turn,
-        activePeerCount: this.activePeers.size,
+        activePeerCount: this.peers.liveCount(),
       })
       if (!restart) return this.hub
       await this.stopHub()
@@ -1005,14 +1022,45 @@ export class LocalDeviceHost {
     throw new Error(`Screenshot failed (HTTP ${res.status})`)
   }
 
+  private async closePeerOnHub(
+    hub: RunningHub,
+    input: { deviceId: string; platform: DevicePlatform; peerSessionId: string },
+  ): Promise<void> {
+    const path =
+      input.platform === 'ios'
+        ? `/vendor/serve-sim/helper/${encodeURIComponent(input.deviceId)}/webrtc/close`
+        : `/vendor/serve-emu/webrtc/close?device=${encodeURIComponent(input.deviceId)}`
+    await this.hubFetch(
+      hub,
+      path,
+      { method: 'POST', body: JSON.stringify({ sessionId: input.peerSessionId }) },
+      5_000,
+    ).catch(() => undefined)
+  }
+
+  touchPeerActivity(sessionId: string, deviceId: string): void {
+    this.peers.touchDevice(sessionId, deviceId)
+  }
+
+  markPeersDetached(sessionId: string, deviceId: string): void {
+    this.peers.markDeviceDetached(sessionId, deviceId)
+  }
+
   async webrtcOffer(input: {
+    sessionId?: string
     deviceId: string
     platform: DevicePlatform
     peerSessionId: string
     sdp: string
     turn?: DeviceTurnConfig
   }): Promise<string> {
+    if (this.peers.isClosed(input.peerSessionId)) {
+      throw new Error('WebRTC peer session was already closed')
+    }
     const hub = await this.ensureHub(input.turn)
+    if (this.peers.isClosed(input.peerSessionId)) {
+      throw new Error('WebRTC peer session was closed while connecting')
+    }
     if (input.platform === 'ios') {
       await this.attachIosStream(hub, input.deviceId)
     }
@@ -1042,7 +1090,18 @@ export class LocalDeviceHost {
     if (body.type !== 'answer' || typeof body.sdp !== 'string') {
       throw new Error('Device hub returned an invalid WebRTC answer')
     }
-    this.activePeers.add(input.peerSessionId)
+    if (
+      !this.peers.register({
+        peerSessionId: input.peerSessionId,
+        ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+        deviceId: input.deviceId,
+        platform: input.platform,
+      })
+    ) {
+      // Close arrived while the offer was in flight: tear down immediately so no phantom peer stays.
+      await this.closePeerOnHub(hub, input)
+      throw new Error('WebRTC peer session was closed while connecting')
+    }
     return body.sdp
   }
 
@@ -1051,24 +1110,15 @@ export class LocalDeviceHost {
     platform: DevicePlatform
     peerSessionId: string
   }): Promise<void> {
-    this.activePeers.delete(input.peerSessionId)
+    this.peers.markClosed(input.peerSessionId)
     if (!this.hub) return
-    const path =
-      input.platform === 'ios'
-        ? `/vendor/serve-sim/helper/${encodeURIComponent(input.deviceId)}/webrtc/close`
-        : `/vendor/serve-emu/webrtc/close?device=${encodeURIComponent(input.deviceId)}`
-    await this.hubFetch(
-      this.hub,
-      path,
-      { method: 'POST', body: JSON.stringify({ sessionId: input.peerSessionId }) },
-      5_000,
-    ).catch(() => undefined)
+    await this.closePeerOnHub(this.hub, input)
   }
 
   async stopHub(): Promise<void> {
     const current = this.hub
     this.hub = undefined
-    this.activePeers.clear()
+    this.peers.clear()
     if (current) {
       try {
         current.child.kill('SIGTERM')
@@ -1083,7 +1133,5 @@ export class LocalDeviceHost {
     await this.stopHub()
     await this.stopStaleDaemon()
     this.daemon = undefined
-    this.ownedIosDevices.clear()
-    await rm(this.ownedIosDevicesPath, { force: true }).catch(() => undefined)
   }
 }
