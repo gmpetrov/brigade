@@ -879,6 +879,11 @@ export type Schedule = {
   recentRuns: { id: string; outcome: RunOutcome; createdAt: string }[]
   /** The thread its runs report to, as its children; null: each run is a thread of its own. */
   parentSession: { id: string; title: string } | null
+  /** The harness and model its runs start on; null: the teammate's own. */
+  harness: Teammate['harness'] | null
+  model: string | null
+  /** How hard its runs think; null: the harness's default. */
+  effort: Effort | null
 }
 
 export type AccountLogin = {

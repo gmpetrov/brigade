@@ -997,6 +997,11 @@ model Schedule {
   /// Set when made from a thread to report there: each run is a child of that thread (src/children.ts).
   parentSessionId        String?
   parentSession          Session?              @relation("ScheduleParent", fields: [parentSessionId], references: [id], onDelete: SetNull)
+  /// The harness and model each run starts its teammate on (Session.harness, model). Null: the teammate's own.
+  harness                String?
+  model                  String?
+  /// How hard its runs think (Session.effort). Null: the harness's default.
+  effort                 String?
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
   sessions               Session[]             @relation("ScheduleRuns")

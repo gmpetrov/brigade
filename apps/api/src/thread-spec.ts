@@ -383,10 +383,18 @@ export async function specFor(
   // While a turn is under way (an answer, a resume, a message queued behind it), the run it
   // started on: a pick saved in a race with it never moves it to another model or session.
   // Its first turn (a new thread starts `starting`, with no turn.started yet) takes the pick.
+  // Before its first turn, the pick stays whatever the runner: the hub holds a prompt on a thread's
+  // own model for an updated one (sendKept). A runner too old that connected between the start's
+  // check and this would otherwise run a schedule's run, or a thread started on a model, on the
+  // teammate's own, though the thread says otherwise.
   const pick =
     asked.id === thread.teammateId &&
     thread.harness &&
-    (await takesThreadRun(thread.workspaceId, thread.computer.id))
+    ((await takesThreadRun(thread.workspaceId, thread.computer.id)) ||
+      !(await prisma.sessionEvent.findFirst({
+        where: { sessionId: thread.id, type: 'turn.started' },
+        select: { seq: true },
+      })))
       ? threadRun(asked, thread)
       : asked
   const picked =

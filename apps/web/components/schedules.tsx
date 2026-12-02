@@ -1,9 +1,20 @@
 'use client'
-import { cronProblem, nextRuns, type RunOutcome } from '@brigade/contracts'
+import {
+  cronProblem,
+  EFFORTS,
+  type Effort,
+  HARNESS_MODELS,
+  type HarnessRun,
+  nextRuns,
+  type RunOutcome,
+  threadRun,
+} from '@brigade/contracts'
 import cronstrue from 'cronstrue'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { TeammateAvatar, useDashboard } from '@/components/dashboard'
+import { HarnessLogo } from '@/components/harness-logo'
 import { ProjectIcon, ProjectSelect } from '@/components/projects'
+import { threadHarnesses } from '@/components/thread-model'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,12 +29,15 @@ import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { api, teammateModelLabel, type Schedule } from '@/lib/api'
+import { api, harnessLabel, teammateModelLabel, type Schedule } from '@/lib/api'
 
 /** How a routine's run ended, as a dot. */
 export const OUTCOME: Record<RunOutcome, { label: string; dot: string }> = {
@@ -110,6 +124,23 @@ function fromCron(cron: string): When {
   return { ...base, preset: 'weekly', time, day: timed[3]! }
 }
 
+/** A Select's value for a schedule's model: "default" (the teammate's own) or harness:model. */
+const DEFAULT = 'default'
+const runKey = (run: HarnessRun | null) => (run ? `${run.harness}:${run.model}` : DEFAULT)
+function runOfKey(key: string): HarnessRun | null {
+  if (key === DEFAULT) return null
+  const [harness, ...model] = key.split(':')
+  return { harness: harness as HarnessRun['harness'], model: model.join(':') }
+}
+
+/** Its runs' model, while its harness still lists it; null: the teammate's own. */
+function savedRun(schedule: Schedule | undefined): HarnessRun | null {
+  if (!schedule?.harness || !schedule.model) return null
+  const own = { harness: schedule.harness, model: null }
+  const run = threadRun(own, schedule)
+  return run === own ? null : run
+}
+
 function Field({
   label,
   htmlFor,
@@ -149,13 +180,15 @@ export function ScheduleDialog({
   /** A new schedule's time, e.g. from a slot clicked in the calendar. */
   cron?: string
 }) {
-  const { teammates, projects } = useDashboard()
+  const { teammates, projects, me } = useDashboard()
   const [projectId, setProjectId] = useState('none')
   const [teammateId, setTeammateId] = useState<string>()
   const [title, setTitle] = useState('')
   const [instructions, setInstructions] = useState('')
   const [when, setWhen] = useState<When>(fromCron('0 9 * * 1-5'))
   const [timezone, setTimezone] = useState('UTC')
+  const [run, setRun] = useState<string>(DEFAULT)
+  const [effort, setEffort] = useState<string>(DEFAULT)
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const zones = useMemo(() => Intl.supportedValuesOf('timeZone'), [])
@@ -168,10 +201,17 @@ export function ScheduleDialog({
     setWhen(fromCron(schedule?.cron ?? initialCron ?? '0 9 * * 1-5'))
     setTimezone(schedule?.timezone ?? localTimezone())
     setProjectId(schedule ? (schedule.projectId ?? 'none') : (initialProject ?? 'none'))
+    setRun(runKey(savedRun(schedule)))
+    setEffort(schedule?.effort ?? DEFAULT)
     setError(undefined)
   }, [open, schedule, initialProject, initialCron])
 
+  // As the dialog opened: only a change to them is sent.
+  const initialRun = runKey(savedRun(schedule))
+  const initialEffort = schedule?.effort ?? DEFAULT
   const teammate = teammateId ?? teammates[0]?.id
+  const chosen = teammates.find((t) => t.id === teammate)
+  const harnesses = threadHarnesses(me.features, chosen?.harness, runOfKey(run)?.harness)
   const reports = schedule?.parentSession
   const cron = toCron(when)
   const problem = cron ? cronProblem(cron, timezone) : 'Enter a cron expression'
@@ -189,6 +229,11 @@ export function ScheduleDialog({
         instructions,
         cron,
         timezone,
+        // Only what was changed here: a model or effort a teammate set meanwhile stays.
+        ...(run !== initialRun ? { run: runOfKey(run) } : {}),
+        ...(effort !== initialEffort
+          ? { effort: effort === DEFAULT ? null : (effort as Effort) }
+          : {}),
         // Reporting to a thread, it stays in that thread's project.
         ...(reports ? {} : { projectId: projectId === 'none' ? null : projectId }),
       }
@@ -267,6 +312,54 @@ export function ScheduleDialog({
                   />
                 </Field>
               )}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Model" htmlFor="schedule-model">
+              <Select value={run} onValueChange={(v) => v && setRun(v)}>
+                <SelectTrigger id="schedule-model" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DEFAULT}>
+                    Default
+                    {chosen && (
+                      <span className="text-xs text-muted-foreground">
+                        {teammateModelLabel(chosen)}
+                      </span>
+                    )}
+                  </SelectItem>
+                  {harnesses.map((harness) => (
+                    <SelectGroup key={harness}>
+                      <SelectSeparator />
+                      <SelectLabel className="flex items-center gap-2">
+                        <HarnessLogo harness={harness} className="size-3.5" />
+                        {harnessLabel(harness)}
+                      </SelectLabel>
+                      {HARNESS_MODELS[harness].map((m) => (
+                        <SelectItem key={m.id} value={runKey({ harness, model: m.id })}>
+                          {m.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Effort" htmlFor="schedule-effort">
+              <Select value={effort} onValueChange={(v) => v && setEffort(v)}>
+                <SelectTrigger id="schedule-effort" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DEFAULT}>Default</SelectItem>
+                  {EFFORTS.map((e) => (
+                    <SelectItem key={e.id} value={e.id}>
+                      {e.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
           <Field
             label="Instructions"
             htmlFor="schedule-instructions"
