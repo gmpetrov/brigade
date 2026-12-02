@@ -896,8 +896,10 @@ export type AccountLogin = {
 
 export type Account = {
   id: string
-  provider: 'claude_code' | 'codex' | 'antigravity' | 'openrouter'
+  provider: 'claude_code' | 'codex' | 'antigravity' | 'openrouter' | 'endpoint'
   source: 'machine' | 'brigade'
+  /** An OpenAI-compatible endpoint's address and the models it listed at its sign-in. */
+  endpoint?: { baseUrl: string; models: string[] } | null
   label: string
   email: string | null
   plan: string | null
@@ -1561,7 +1563,9 @@ export const harnessLabel = (harness: string) =>
         ? 'Antigravity'
         : harness === 'openrouter'
           ? 'OpenRouter'
-          : 'Claude'
+          : harness === 'endpoint'
+            ? 'OpenAI-compatible'
+            : 'Claude'
 
 /**
  * What a teammate runs on, as people name it: its model ("Opus 5.5"), else the

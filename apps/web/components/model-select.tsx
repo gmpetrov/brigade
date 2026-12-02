@@ -5,8 +5,6 @@
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   CODEX_DEFAULT_MODEL,
-  HARNESS_MODELS,
-  isHarnessModel,
   modelLabel,
   PI_DEFAULT_MODEL,
   type TeammateHarness,
@@ -25,6 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { api, harnessLabel, teammateModelLabel, type Teammate } from '@/lib/api'
+import { pickableModels, useEndpointModels } from '@/lib/endpoint-models'
 import { cn } from '@/lib/utils'
 
 type Harness = TeammateHarness
@@ -90,7 +89,12 @@ export function ModelSelect({
       : []),
     ...(me.features?.includes('pi_harness') || saved?.harness === 'pi' ? (['pi'] as const) : []),
   ]
-  const legacy = saved?.model && !isHarnessModel(saved.harness, saved.model) ? saved : null
+  const endpoints = useEndpointModels()
+  // A model not in the list (saved before it, or an endpoint since removed) stays until changed.
+  const legacy =
+    saved?.model && !pickableModels(saved.harness, endpoints).some((m) => m.id === saved.model)
+      ? saved
+      : null
   const inline = variant === 'inline'
 
   return (
@@ -137,7 +141,7 @@ export function ModelSelect({
               <ModelOption value={`${h}:${DEFAULT_MODEL}`} label="Default">
                 {defaultLine(h)}
               </ModelOption>
-              {HARNESS_MODELS[h].map((m) => (
+              {pickableModels(h, endpoints).map((m) => (
                 <ModelOption key={m.id} value={`${h}:${m.id}`} label={m.label}>
                   {m.description}
                 </ModelOption>

@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { harnessLabel } from '@/lib/api'
+import { pickableModels, useEndpointModels } from '@/lib/endpoint-models'
 import { cn } from '@/lib/utils'
 
 /** The thread's pick (null: the teammate's own), whose it is, and a change to it. */
@@ -113,6 +114,7 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
     model.onPick(run)
   }
   const changed = !same(picked, model.own)
+  const endpoints = useEndpointModels()
   return (
     <>
       <DropdownMenuItem onSelect={() => pick(null)}>
@@ -137,7 +139,7 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
               </Hint>
             )}
           </DropdownMenuLabel>
-          {HARNESS_MODELS[harness]
+          {pickableModels(harness, endpoints)
             // The teammate's own is Default, above.
             .filter((m) => !(harness === model.own.harness && m.id === model.own.model))
             .map((m) => {

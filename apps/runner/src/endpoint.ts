@@ -1,0 +1,208 @@
+// OpenAI-compatible endpoints (docs/harnesses.md, behind the pi_harness feature): an API the person
+// chooses (Together, Groq, DeepInfra, their own vLLM or Ollama…), by its address and an API key,
+// which Pi runs that API's models on. Its "sign-in" is the key pasted for the address the account
+// was added with: the runner lists the endpoint's models with it (GET <address>/models), then keeps
+// the address, the key and the models in the account's folder, readable by the runner alone, and
+// backed up like the other logins (account-backups.ts). Pi runs inside the runner and reads it there
+// (harness/pi.ts): the key never reaches a teammate's environment, its commands or its files.
+import { randomUUID } from 'node:crypto'
+import { chmod, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { type AccountRef, EndpointModels, EndpointUrl } from '@brigade/contracts'
+import { CLOUD } from './config.js'
+
+/** The account's file in its folder (ACCOUNT_LOGIN_FILES): its address, key and models. */
+export const ENDPOINT_FILE = 'endpoint.json'
+/** What the dashboard sends for an endpoint that takes no key (a local Ollama). */
+export const NO_KEY = 'none'
+/** How long listing the endpoint's models waits for it. */
+const LIST_MS = 15_000
+
+export type Endpoint = { baseUrl: string; key: string; models: string[] }
+
+/** Never let a key reach a message. */
+const redact = (text: string, key: string) =>
+  key && key !== NO_KEY ? text.split(key).join('[key]') : text
+
+/**
+ * Whether the runner may call this address. On a cloud computer, never the computer itself nor a
+ * private network's address: the runner reaches what its teammates may not (its own services, the
+ * provider's metadata). On a member's own machine, their localhost too (a local Ollama).
+ */
+export function reachable(baseUrl: string, cloud = CLOUD): boolean {
+  if (!EndpointUrl.safeParse(baseUrl).success) return false
+  if (!cloud) return true
+  const host = new URL(baseUrl).hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal'))
+    return false
+  if (/^(::1?|fc|fd|fe80:)/.test(host) && host.includes(':')) return false
+  const v4 = host
+    .match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/)
+    ?.slice(1)
+    .map(Number)
+  if (!v4) return true
+  const [a, b] = v4 as [number, number]
+  return !(
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127)
+  )
+}
+
+/** `/models` under the endpoint's address. */
+const modelsUrl = (baseUrl: string) => `${baseUrl.replace(/\/+$/, '')}/models`
+
+/**
+ * The endpoint's models, as its `/models` lists them (OpenAI's shape: `{ data: [{ id }] }`), sorted.
+ * Throws, saying why, when it refuses the key, lists none, or cannot be reached. `fetcher` is for
+ * tests.
+ */
+export async function listModels(
+  baseUrl: string,
+  key: string,
+  fetcher: typeof fetch = fetch,
+): Promise<string[]> {
+  if (!reachable(baseUrl))
+    throw new Error(
+      'This endpoint’s address is not one Brigade calls from a cloud computer: use its public https address.',
+    )
+  let response: Response
+  try {
+    response = await fetcher(modelsUrl(baseUrl), {
+      headers: {
+        accept: 'application/json',
+        ...(key && key !== NO_KEY ? { authorization: `Bearer ${key}` } : {}),
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(LIST_MS),
+    })
+  } catch (error) {
+    throw new Error(
+      `Could not reach ${new URL(baseUrl).host}: ${redact(error instanceof Error ? error.message : String(error), key)}`,
+    )
+  }
+  if (response.status === 401 || response.status === 403)
+    throw new Error('The endpoint refused this key.')
+  if (!response.ok)
+    throw new Error(
+      `The endpoint did not list its models (HTTP ${response.status} for ${modelsUrl(baseUrl)}). Check that the address ends where its /models and /chat/completions are, such as …/v1.`,
+    )
+  const body = (await response.json().catch(() => undefined)) as { data?: unknown } | undefined
+  const ids = Array.isArray(body?.data)
+    ? body.data.flatMap((m: unknown) =>
+        m && typeof m === 'object' && typeof (m as { id?: unknown }).id === 'string'
+          ? [(m as { id: string }).id]
+          : [],
+      )
+    : []
+  const models = [...new Set(ids)]
+    .filter((id) => id.length > 0 && id.length <= 200)
+    .sort()
+    .slice(0, 300)
+  if (models.length === 0) throw new Error('The endpoint listed no models.')
+  return EndpointModels.parse(models)
+}
+
+/** The account's endpoint, or undefined without one. `dir` is the account's folder (accountDir). */
+export async function readEndpoint(dir: string): Promise<Endpoint | undefined> {
+  const text = await readFile(join(dir, ENDPOINT_FILE), 'utf8').catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  })
+  if (!text) return undefined
+  try {
+    const value = JSON.parse(text) as Partial<Endpoint>
+    if (
+      typeof value.baseUrl !== 'string' ||
+      typeof value.key !== 'string' ||
+      !EndpointModels.safeParse(value.models).success
+    )
+      return undefined
+    return { baseUrl: value.baseUrl, key: value.key, models: value.models! }
+  } catch {
+    return undefined
+  }
+}
+
+/** Keep it in the account's folder, the runner's alone: a new file renamed over the old. */
+export async function saveEndpoint(dir: string, endpoint: Endpoint) {
+  const temp = join(dir, `.${ENDPOINT_FILE}.${randomUUID()}`)
+  try {
+    await writeFile(temp, JSON.stringify(endpoint), { mode: 0o600 })
+    await chmod(temp, 0o600)
+    await rename(temp, join(dir, ENDPOINT_FILE))
+  } catch (error) {
+    await rm(temp, { force: true })
+    throw error
+  }
+  // The folder too: teammates never reach it (a Claude or Codex account's is shared with them).
+  await chmod(dir, 0o700)
+}
+
+type Prompt = { url: string; flow: 'paste' }
+type Done = { ok: boolean; error?: string; email?: string; models?: string[] }
+
+/**
+ * An endpoint's sign-in: it asks for the key at once (the dashboard's paste step), lists the
+ * endpoint's models with it and keeps the three. A key the endpoint refuses, or an endpoint that
+ * lists no model, fails the sign-in and leaves what the account had.
+ */
+export class EndpointLogin {
+  private finished = false
+  private checking = false
+  private readonly timer: NodeJS.Timeout
+
+  constructor(
+    readonly account: AccountRef,
+    private readonly dir: string,
+    private readonly baseUrl: string,
+    onPrompt: (prompt: Prompt) => void,
+    private readonly onDone: (done: Done) => void,
+    timeoutMs: number,
+    private readonly fetcher: typeof fetch = fetch,
+  ) {
+    this.timer = setTimeout(() => this.cancel('Sign-in timed out'), timeoutMs)
+    queueMicrotask(() => {
+      if (!this.finished) onPrompt({ url: baseUrl, flow: 'paste' })
+    })
+  }
+
+  /** The key the person pasted (NO_KEY for none). Checked, then kept; never logged. */
+  submit(code: string) {
+    const key = code.trim()
+    if (this.finished || this.checking) return
+    this.checking = true
+    void (async () => {
+      try {
+        if (/\s/.test(key)) throw new Error('An API key has no spaces in it.')
+        const models = await listModels(this.baseUrl, key, this.fetcher)
+        if (this.finished) return
+        await saveEndpoint(this.dir, { baseUrl: this.baseUrl, key, models })
+        this.finish({ ok: true, email: new URL(this.baseUrl).host, models })
+      } catch (error) {
+        this.finish({
+          ok: false,
+          error: redact(error instanceof Error ? error.message : String(error), key).slice(0, 300),
+        })
+      } finally {
+        this.checking = false
+      }
+    })()
+  }
+
+  /** Stop it: what the account had stays. */
+  cancel(reason = 'Cancelled', _keepDir = false) {
+    this.finish({ ok: false, error: reason })
+  }
+
+  private finish(done: Done) {
+    if (this.finished) return
+    this.finished = true
+    clearTimeout(this.timer)
+    this.onDone(done)
+  }
+}
