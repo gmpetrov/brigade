@@ -1029,7 +1029,10 @@ export function ThreadConversation({
     // answer to a waiting call keeps the model its turn started on.
     ...(busy || current === 'waiting' || current === 'paused'
       ? { locked: `${t.teammate.name}’s model changes once this turn ends` }
-      : {}),
+      : // One pick saves at a time, so they're kept in the order they were made.
+        modelPicked
+        ? { locked: 'Saving the model…' }
+        : {}),
     onPick: (run) => {
       setModelPicked({ value: run })
       setError(undefined)
