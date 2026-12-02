@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { AccountRef } from '@brigade/contracts'
+import { type AccountRef, signedOut } from '@brigade/contracts'
 
 // OpenRouter accounts (openrouter.ts): an API key pasted at the account's sign-in, checked with
 // OpenRouter, kept in the account's folder for the runner alone, and read by Pi for each request.
@@ -12,7 +12,7 @@ const home = await mkdtemp(join(tmpdir(), 'brigade-openrouter-'))
 process.env.BRIGADE_HOME = home
 process.env.BRIGADE_ACCOUNTS_DIR = join(home, 'accounts')
 const { Accounts } = await import('../src/accounts.js')
-const { checkKey, keyLimits, readKey, OPENROUTER_KEY_FILE, OPENROUTER_KEYS_URL } =
+const { checkKey, keyId, keyLimits, readKey, saveKey, OPENROUTER_KEY_FILE, OPENROUTER_KEYS_URL } =
   await import('../src/openrouter.js')
 const { loginCredentials, PiLoginError, piModel } = await import('../src/harness/pi.js')
 const { readLogin, writeLogin } = await import('../src/account-backups.js')
@@ -21,6 +21,11 @@ const { EventMapper } = await import('../src/harness/events.js')
 test.after(() => rm(home, { recursive: true, force: true }))
 
 const KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef'
+/** File modes are POSIX: Windows has none to check (Windows CI runs this file too). */
+const POSIX = process.platform !== 'win32'
+const assertMode = async (path: string, mode: number) => {
+  if (POSIX) assert.equal((await stat(path)).mode & 0o777, mode)
+}
 const account = (id: string): AccountRef => ({ id, provider: 'openrouter', source: 'brigade' })
 const dirOf = (id: string) => join(home, 'accounts', id)
 
@@ -43,10 +48,11 @@ function openRouter(data: Record<string, unknown> = { label: 'sk-or-v1-012...def
 }
 
 /** A sign-in through Accounts, as the runner runs one: its prompt, then what it ended with. */
+type Done = { ok: boolean; error?: string; email?: string; org?: string }
 function signIn(id: string, fetcher: typeof fetch) {
   const prompts: { url: string; flow: string }[] = []
-  let resolve!: (done: { ok: boolean; error?: string; email?: string }) => void
-  const done = new Promise<{ ok: boolean; error?: string; email?: string }>((r) => (resolve = r))
+  let resolve!: (done: Done) => void
+  const done = new Promise<Done>((r) => (resolve = r))
   const accounts = new Accounts(
     { prompt: (_loginId, prompt) => prompts.push(prompt), done: (_loginId, d) => resolve(d) },
     async () => {
@@ -66,11 +72,14 @@ test('the sign-in asks for a key at once, checks it with OpenRouter, and keeps i
   accounts.submit('login-1', `  ${KEY}\n`)
   const result = await done
   // Its masked label names it: never the key.
-  assert.deepEqual(result, { ok: true, email: 'Key ending def' })
+  // Its masked label names it, and a digest tells it from another key of the same name: never the key.
+  assert.deepEqual(result, { ok: true, email: 'Key ending def', org: keyId(KEY) })
+  assert.match(result.org!, /^key:[0-9a-f]{16}$/)
+  assert.notEqual(keyId(KEY), keyId(`${KEY}0`))
   assert.deepEqual(calls, [{ url: 'https://openrouter.ai/api/v1/key', auth: `Bearer ${KEY}` }])
   assert.equal(await readKey(dirOf('or-1')), KEY)
-  assert.equal((await stat(join(dirOf('or-1'), OPENROUTER_KEY_FILE))).mode & 0o777, 0o600)
-  assert.equal((await stat(dirOf('or-1'))).mode & 0o777, 0o700)
+  await assertMode(join(dirOf('or-1'), OPENROUTER_KEY_FILE), 0o600)
+  await assertMode(dirOf('or-1'), 0o700)
   assert.equal(accounts.busy, false)
 })
 
@@ -144,8 +153,8 @@ test('the key is backed up with the other logins, and comes back to a folder no 
   const restored = join(home, 'restored', 'or-7')
   await writeLogin(restored, 'or-7', login!)
   assert.equal(await readFile(join(restored, OPENROUTER_KEY_FILE), 'utf8'), `${KEY}\n`)
-  assert.equal((await stat(join(restored, OPENROUTER_KEY_FILE))).mode & 0o777, 0o600)
-  assert.equal((await stat(restored)).mode & 0o777, 0o700)
+  await assertMode(join(restored, OPENROUTER_KEY_FILE), 0o600)
+  await assertMode(restored, 0o700)
 })
 
 test("a key's spending limit is read as a usage limit; none without a limit", async () => {
@@ -185,4 +194,66 @@ test("OpenRouter's out-of-credit errors count as out of usage", () => {
     'Key limit exceeded (total limit). Manage it using https://openrouter.ai/settings/keys',
   ])
     assert.deepEqual(EventMapper.exhaustedBy(message), { resetsAt: null }, message)
+})
+
+test('a sign-in replaced while its key was being checked never overwrites the newer one’s key', async () => {
+  const NEWER = 'sk-or-v1-ffffffffffffffffffffffffffffffff'
+  // OpenRouter answers the first check only once the second sign-in has kept its key.
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  const fetcher = (async (_input: string | URL | Request, init?: RequestInit) => {
+    const auth = new Headers(init?.headers).get('authorization')
+    if (auth === `Bearer ${KEY}`) await held
+    return new Response(JSON.stringify({ data: { label: 'k' } }), { status: 200 })
+  }) as typeof fetch
+  const done: Record<string, Done> = {}
+  const settled: Record<string, () => void> = {}
+  const finished = Object.fromEntries(
+    ['first', 'second'].map((id) => [id, new Promise<void>((r) => (settled[id] = r))]),
+  )
+  const accounts = new Accounts(
+    {
+      prompt: () => undefined,
+      done: (loginId, d) => {
+        done[loginId] = d
+        settled[loginId]!()
+      },
+    },
+    async () => {
+      throw new Error('An OpenRouter sign-in runs no CLI')
+    },
+    fetcher,
+  )
+  await accounts.start('first', account('or-9'))
+  accounts.submit('first', KEY)
+  // Signing in again replaces the first, still checking its key.
+  await accounts.start('second', account('or-9'))
+  await finished.first
+  assert.equal(done.first!.ok, false)
+  accounts.submit('second', NEWER)
+  await finished.second
+  assert.equal(done.second!.ok, true)
+  release()
+  await new Promise((r) => setTimeout(r, 50))
+  assert.equal(await readKey(dirOf('or-9')), NEWER)
+})
+
+test('a commit asked once its sign-in is over keeps nothing', async () => {
+  await mkdir(dirOf('or-10'), { recursive: true })
+  assert.equal(await saveKey(dirOf('or-10'), KEY, () => false), false)
+  assert.equal(await readKey(dirOf('or-10')), undefined)
+  assert.equal(await saveKey(dirOf('or-10'), KEY), true)
+  assert.equal(await readKey(dirOf('or-10')), KEY)
+})
+
+test('a key OpenRouter no longer knows, or none left, reads as signed out; out of credits does not', () => {
+  assert.ok(signedOut('401: {"code":401,"message":"User not found."}'))
+  assert.ok(
+    signedOut(
+      'Pi found no OpenRouter key to run on: sign in to this OpenRouter account again under Accounts.',
+    ),
+  )
+  assert.ok(
+    !signedOut('402: Insufficient credits. Add more using https://openrouter.ai/settings/credits'),
+  )
 })

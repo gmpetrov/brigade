@@ -21,6 +21,10 @@ const SIGNED_OUT = [
   /please (sign|log) ?in again/i,
   // Antigravity's ACP server without a working Google login.
   /authentication required/i,
+  // OpenRouter, through Pi, on a key it no longer knows (deleted or disabled).
+  /\b401\b[^\n]{0,60}user not found/i,
+  // Pi with no key left in the account's folder (harness/pi.ts PiLoginError).
+  /found no (openrouter key|endpoint) to run on/i,
 ]
 
 /** Whether a harness's error says its login is gone. */

@@ -100,6 +100,28 @@ async function loadManaged(
   return account
 }
 
+/**
+ * An OpenRouter account is signed in, signed in again and removed only by a runner that keeps
+ * OpenRouter keys (OPENROUTER_PROTOCOL): an older one would drop the message, and a removal would
+ * forget the account while its key stays on the computer.
+ */
+async function requireKeyRunner(
+  scope: WorkspaceScope,
+  computerId: string,
+  provider: string,
+  action: 'add' | 'sign in' | 'remove',
+) {
+  if (provider !== 'openrouter') return
+  const protocol = await hubs
+    .get(scope.workspaceId)
+    .runnerProtocol(computerId)
+    .catch(() => undefined)
+  if (protocol !== undefined && protocol < OPENROUTER_PROTOCOL)
+    throw new HTTPException(409, {
+      message: `This computer's Brigade is too old to ${action === 'add' ? 'add' : action} an OpenRouter account. It updates by itself after a quiet while; try again then.`,
+    })
+}
+
 /** Run the vendor's sign-in on the account's computer, in its workspace's hub (src/logins.ts). */
 async function startLogin(
   scope: WorkspaceScope,
@@ -188,15 +210,7 @@ export const accounts = new Hono<AppEnv>()
     // OpenRouter keys, which only Pi runs on: behind its feature, on a runner that keeps them.
     if (input.provider === 'openrouter') {
       requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'pi_harness')
-      const protocol = await hubs
-        .get(scope.workspaceId)
-        .runnerProtocol(computer.id)
-        .catch(() => undefined)
-      if (protocol !== undefined && protocol < OPENROUTER_PROTOCOL)
-        throw new HTTPException(409, {
-          message:
-            "This computer's Brigade is too old to add an OpenRouter account. It updates by itself after a quiet while; try again then.",
-        })
+      await requireKeyRunner(scope, computer.id, input.provider, 'add')
     }
     // Onboarding's retry, under a lock on the member, computer and provider: a sign-in of theirs
     // that never got through (failed, or left signing in) is signed in again rather than joined
@@ -273,6 +287,7 @@ export const accounts = new Hono<AppEnv>()
         message: `Sign in to ${providerName(account.provider)} on ${account.computer.name} itself`,
       })
     }
+    await requireKeyRunner(scope, account.computerId, account.provider, 'sign in')
     await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
     await startLogin(scope, account, account.computer)
     return c.json({ ok: true })
@@ -329,6 +344,7 @@ export const accounts = new Hono<AppEnv>()
     const { scope, db } = c.var
     const account = await loadManaged(db, scope, c.req.param('id'), 'remove')
     const hub = hubs.get(scope.workspaceId)
+    await requireKeyRunner(scope, account.computerId, account.provider, 'remove')
     await hub.cancelLogin(account.id)
     if (account.source === 'brigade') {
       if (

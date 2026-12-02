@@ -4,7 +4,7 @@
 // folder, readable by the runner alone, and backed up like the other logins (account-backups.ts).
 // Pi runs inside the runner and reads it there for each request (harness/pi.ts): it never reaches
 // a teammate's environment, its commands or its files.
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { chmod, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AccountRef } from '@brigade/contracts'
@@ -84,23 +84,66 @@ export async function readKey(dir: string): Promise<string | undefined> {
   return key?.trim() || undefined
 }
 
-/** Keep the key in the account's folder, the runner's alone: a new file renamed over the old. */
-export async function saveKey(dir: string, key: string) {
-  const temp = join(dir, `.${OPENROUTER_KEY_FILE}.${randomUUID()}`)
-  try {
-    await writeFile(temp, `${key}\n`, { mode: 0o600 })
-    await chmod(temp, 0o600)
-    await rename(temp, join(dir, OPENROUTER_KEY_FILE))
-  } catch (error) {
-    await rm(temp, { force: true })
-    throw error
-  }
-  // The folder too: teammates never reach it (a Claude or Codex account's is shared with them).
-  await chmod(dir, 0o700)
+/** Each folder's commit under way: one at a time, in the order they were asked. */
+const committing = new Map<string, Promise<unknown>>()
+
+/**
+ * Put a login file in an account's folder, the runner's alone: a new file renamed over the old,
+ * one commit at a time per folder. `current` is asked right before the rename, after any commit
+ * asked before this one: a sign-in cancelled or replaced meanwhile commits nothing (false), and
+ * never overwrites what a newer one kept.
+ */
+export async function commitLoginFile(
+  dir: string,
+  name: string,
+  content: string,
+  current: () => boolean = () => true,
+): Promise<boolean> {
+  const before = committing.get(dir) ?? Promise.resolve()
+  const commit = before
+    .catch(() => undefined)
+    .then(async () => {
+      if (!current()) return false
+      const temp = join(dir, `.${name}.${randomUUID()}`)
+      try {
+        await writeFile(temp, content, { mode: 0o600 })
+        await chmod(temp, 0o600)
+        // Asked again with nothing awaited before the rename: a cancel lands before or after it.
+        if (!current()) {
+          await rm(temp, { force: true })
+          return false
+        }
+        await rename(temp, join(dir, name))
+      } catch (error) {
+        await rm(temp, { force: true })
+        throw error
+      }
+      // The folder too: teammates never reach it (a Claude or Codex account's is shared with them).
+      await chmod(dir, 0o700)
+      return true
+    })
+  committing.set(dir, commit)
+  void commit
+    .finally(() => {
+      if (committing.get(dir) === commit) committing.delete(dir)
+    })
+    .catch(() => undefined)
+  return commit
 }
 
+/** Keep the key in the account's folder (commitLoginFile): false when `current` said no. */
+export const saveKey = (dir: string, key: string, current?: () => boolean) =>
+  commitLoginFile(dir, OPENROUTER_KEY_FILE, `${key}\n`, current)
+
+/**
+ * Which key it is, for telling two accounts apart without the key (Account.vendorOrg): two keys
+ * under one name are two subscriptions, one key on two computers one.
+ */
+export const keyId = (key: string) =>
+  `key:${createHash('sha256').update(key).digest('hex').slice(0, 16)}`
+
 type Prompt = { url: string; flow: 'paste' }
-type Done = { ok: boolean; error?: string; email?: string }
+type Done = { ok: boolean; error?: string; email?: string; org?: string }
 
 /**
  * An OpenRouter account's sign-in: it asks for the key at once (the dashboard's paste step, with a
@@ -137,9 +180,9 @@ export class KeyLogin {
         if (!/^sk-or-[A-Za-z0-9_-]{10,}$/.test(key))
           throw new Error('That is not an OpenRouter API key: it starts with sk-or-.')
         const info = await checkKey(key, this.fetcher)
-        if (this.finished) return
-        await saveKey(this.dir, key)
-        this.finish({ ok: true, ...(info.label ? { email: info.label } : {}) })
+        // Kept only while this is still the account's sign-in (not cancelled, not replaced).
+        if (!(await saveKey(this.dir, key, () => !this.finished))) return
+        this.finish({ ok: true, org: keyId(key), ...(info.label ? { email: info.label } : {}) })
       } catch (error) {
         this.finish({
           ok: false,
