@@ -13,7 +13,7 @@ import {
   type TeammateHarness,
   threadRun,
 } from '@brigade/contracts'
-import { Check, ChevronRight } from 'lucide-react'
+import { Check, ChevronRight, TriangleAlert } from 'lucide-react'
 import { Fragment } from 'react'
 import { HarnessLogo } from '@/components/harness-logo'
 import {
@@ -96,30 +96,30 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
   const changed = !same(picked, model.own)
   return (
     <>
-      {/* What a pick here changes: this thread, never the teammate. */}
-      <p className="truncate px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
-        This thread only · {model.name} stays on {runLabel(model.own)}
-      </p>
-      <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={() => pick(null)}>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate">Default</span>
-          <span className="truncate text-xs text-muted-foreground first-letter:uppercase">
-            {runLabel(model.own)}
-          </span>
+        Default
+        <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">
+          {model.own.model === null && runModel(model.own.harness, null) === null
+            ? 'Account default'
+            : runLabel(model.own)}
         </span>
-        {same(picked, model.own) && <Check aria-label="Picked" className="ml-auto" />}
+        <Check aria-label="Picked" className={cn(!same(picked, model.own) && 'invisible')} />
       </DropdownMenuItem>
       {model.harnesses.map((harness) => (
         <Fragment key={harness}>
           <DropdownMenuSeparator />
-          <DropdownMenuLabel className="flex items-center gap-2 text-xs font-semibold">
+          <DropdownMenuLabel className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <HarnessLogo harness={harness} className="size-3.5" />
             {harnessLabel(harness)}
+            {CAVEATS[harness] && harness !== model.own.harness && (
+              <Hint label={CAVEATS[harness]!}>
+                <TriangleAlert
+                  aria-label={CAVEATS[harness]}
+                  className="ml-auto size-3.5 text-warning"
+                />
+              </Hint>
+            )}
           </DropdownMenuLabel>
-          {CAVEATS[harness] && harness !== model.own.harness && (
-            <p className="px-2 pb-1 text-xs text-warning">{CAVEATS[harness]}</p>
-          )}
           {HARNESS_MODELS[harness]
             // The teammate's own is Default, above.
             .filter((m) => !(harness === model.own.harness && m.id === model.own.model))
@@ -127,14 +127,22 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
               const run = { harness, model: m.id }
               const why = model.unusable?.(loginOf(harness, m.id))
               return (
-                <DropdownMenuItem key={m.id} disabled={!!why} onSelect={() => pick(run)}>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate">{m.label}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {why ?? m.description}
+                <DropdownMenuItem
+                  key={m.id}
+                  disabled={!!why}
+                  title={why ?? m.description}
+                  onSelect={() => pick(run)}
+                >
+                  <span className="truncate">{m.label}</span>
+                  {why && (
+                    <span className="ml-auto truncate pl-3 text-xs text-muted-foreground">
+                      No account
                     </span>
-                  </span>
-                  {same(picked, run) && <Check aria-label="Picked" className="ml-auto" />}
+                  )}
+                  <Check
+                    aria-label="Picked"
+                    className={cn(!why && 'ml-auto', !same(picked, run) && 'invisible')}
+                  />
                 </DropdownMenuItem>
               )
             })}
@@ -165,7 +173,7 @@ export const noAccountLine = (login: ReturnType<typeof loginOf>) =>
   `No ${loginName(login)} account on this computer`
 
 const LIST =
-  'max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto'
+  'max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto'
 
 /**
  * The + menu's Model line: it opens the list in the menu's place, as Effort opens its slider (a
