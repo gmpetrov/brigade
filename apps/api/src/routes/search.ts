@@ -548,7 +548,11 @@ export const search = new Hono<AppEnv>()
               ? 'Codex'
               : a.provider === 'antigravity'
                 ? 'Antigravity'
-                : 'Claude',
+                : a.provider === 'openrouter'
+                  ? 'OpenRouter'
+                  : a.provider === 'endpoint'
+                    ? 'OpenAI-compatible endpoint'
+                    : 'Claude',
             a.email,
           ]
             .filter(Boolean)

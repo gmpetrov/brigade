@@ -7,7 +7,7 @@ import { LibraryAccess, LibraryPath } from './library.js'
 import { StartOnLines } from './lists.js'
 import { isHarnessModel } from './models.js'
 import { Logo } from './projects.js'
-import { CLIPBOARD_MAX, Effort, HarnessId, TeammateHarness } from './runner.js'
+import { CLIPBOARD_MAX, Effort, EndpointUrl, HarnessId, TeammateHarness } from './runner.js'
 import { TriggerInstructions } from './triggers.js'
 
 export const HealthResponse = z.object({
@@ -103,7 +103,7 @@ export const workspaceLogoPath = (workspace: { id: string; logo: string }) =>
   `/workspaces/${workspace.id}/logo?v=${encodeURIComponent(workspace.logo)}`
 
 /** One of HARNESS_MODELS for the teammate's harness, or null for the account's default. */
-export const TeammateModel = z.string().trim().max(100).nullable()
+export const TeammateModel = z.string().trim().max(300).nullable()
 /** A teammate's role in a few words, shown as a badge beside its name. */
 const TeammateTitle = z.string().trim().max(40)
 export const CreateTeammate = z
@@ -359,7 +359,7 @@ export const NewThreadId = z.string().regex(/^c[a-z0-9]{24}$/, 'Not a thread id'
  * may run teammates on, with an account of its login on the thread's computer.
  */
 export const ThreadRun = z
-  .object({ harness: TeammateHarness, model: z.string().min(1).max(100) })
+  .object({ harness: TeammateHarness, model: z.string().min(1).max(300) })
   .refine((r) => isHarnessModel(r.harness, r.model), {
     path: ['model'],
     message: 'Not a model this harness runs',
@@ -403,6 +403,8 @@ export const AddAccount = z.object({
    * is signed in again, rather than another added (Settings' Add adds one).
    */
   retry: z.boolean().optional(),
+  /** An OpenAI-compatible endpoint's address: required for one, refused for any other. */
+  baseUrl: EndpointUrl.optional(),
 })
 export const TakeOver = z.object({ interrupt: z.boolean().default(false) })
 export const HandBack = z.object({

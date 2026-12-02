@@ -12,6 +12,8 @@ import {
   type ApiToRunner,
   type RunnerToApi,
   THREAD_RUN_PROTOCOL,
+  OPENROUTER_PROTOCOL,
+  ENDPOINT_PROTOCOL,
 } from '@brigade/contracts'
 import { inlineCatalogs, takesCatalogs } from '../catalogs.js'
 import { wake } from '../cloud.js'
@@ -311,13 +313,20 @@ export class WorkspaceHub {
   }
 
   /**
-   * Send a command to a computer's runner. False when it is offline. Background work (touch:
-   * false) does not keep a cloud computer from its idle stop.
+   * Send a command to a computer's runner. False when it is offline, or older than `minProtocol`
+   * (checked on the very connection it would go to). Background work (touch: false) does not keep
+   * a cloud computer from its idle stop.
    */
-  sendToRunner(computerId: string, message: ApiToRunner, options: { touch?: boolean } = {}) {
+  sendToRunner(
+    computerId: string,
+    message: ApiToRunner,
+    options: { touch?: boolean; minProtocol?: number } = {},
+  ) {
     const conn = this.runners.get(computerId)
     // A runner restarting into an update takes nothing more: the next one gets it (dispatch).
     if (!conn || this.isRestarting(computerId)) return false
+    if (options.minProtocol !== undefined && (conn.protocolVersion ?? 0) < options.minProtocol)
+      return false
     if (options.touch !== false) this.touch(computerId)
     this.send(conn, message)
     return true
@@ -626,6 +635,22 @@ export class WorkspaceHub {
       message.type === 'thread.prompt' &&
       protocol < THREAD_RUN_PROTOCOL &&
       [message.thread, ...message.then].some((spec) => spec.model)
+    ) {
+      await unclaim(message.commandId)
+      return
+    }
+    // A turn on an OpenRouter account or an endpoint, queued while the computer was away, for a
+    // runner too old to read it (OPENROUTER_PROTOCOL, ENDPOINT_PROTOCOL): it stays pending for the
+    // updated one.
+    if (
+      message.type === 'thread.prompt' &&
+      [message.thread, ...message.then].some((spec) =>
+        [spec.account, ...spec.fallbacks].some(
+          (a) =>
+            (a.provider === 'openrouter' && protocol < OPENROUTER_PROTOCOL) ||
+            (a.provider === 'endpoint' && protocol < ENDPOINT_PROTOCOL),
+        ),
+      )
     ) {
       await unclaim(message.commandId)
       return

@@ -2232,11 +2232,12 @@ export class Threads {
   private async name(spec: ThreadSpec, text: string, from: string) {
     try {
       if (!(await this.backgroundRoom())) return
+      const model = TITLE_MODEL[loginOf(spec.teammate.harness, spec.teammate.model)]
       const answer = await runOnce({
         spec,
         ...this.memoryWorkDir(spec, 'title-runs'),
         prompt: titlePrompt(text),
-        model: TITLE_MODEL[loginOf(spec.teammate.harness, spec.teammate.model)],
+        ...(model ? { model } : {}),
         purpose: 'title',
         usage: { kind: 'title', sessionId: spec.sessionId, teammateId: spec.teammate.id },
         signal: AbortSignal.timeout(TITLE_RUN_MS),

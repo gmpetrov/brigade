@@ -880,6 +880,7 @@ export const AccountScalarFieldEnum = {
   source: 'source',
   label: 'label',
   email: 'email',
+  endpoint: 'endpoint',
   plan: 'plan',
   vendorOrg: 'vendorOrg',
   status: 'status',

@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { harnessLabel } from '@/lib/api'
+import { pickableModels, useEndpointModels } from '@/lib/endpoint-models'
 import { cn } from '@/lib/utils'
 
 /** The thread's pick (null: the teammate's own), whose it is, and a change to it. */
@@ -40,7 +41,7 @@ export type ModelPick = {
    * Why a login can't be picked (no account of it on the thread's computer), or undefined when it
    * can. Unset: every login is offered, and the API says if one has no account.
    */
-  unusable?: (login: ReturnType<typeof loginOf>) => string | undefined
+  unusable?: (run: HarnessRun) => string | undefined
   /** The model its account ran when asked for none (Account.defaultModel): Default's name on Claude Code. */
   accountModel?: string | null
   /** Why it can't change now (a turn runs or waits in the thread); unset: it can. */
@@ -54,7 +55,7 @@ export type ModelPick = {
 const CAVEATS: Partial<Record<TeammateHarness, string>> = {
   codex: 'Runs commands and edits files without asking.',
   antigravity: 'Runs commands and edits files without asking.',
-  pi: 'The providers may suspend accounts used through Pi.',
+  pi: 'Claude and ChatGPT may suspend accounts used through Pi (OpenRouter keys are fine).',
 }
 
 /**
@@ -113,6 +114,7 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
     model.onPick(run)
   }
   const changed = !same(picked, model.own)
+  const endpoints = useEndpointModels()
   return (
     <>
       <DropdownMenuItem onSelect={() => pick(null)}>
@@ -137,12 +139,12 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
               </Hint>
             )}
           </DropdownMenuLabel>
-          {HARNESS_MODELS[harness]
+          {pickableModels(harness, endpoints)
             // The teammate's own is Default, above.
             .filter((m) => !(harness === model.own.harness && m.id === model.own.model))
             .map((m) => {
               const run = { harness, model: m.id }
-              const why = model.unusable?.(loginOf(harness, m.id))
+              const why = model.unusable?.(run)
               return (
                 <DropdownMenuItem
                   key={m.id}

@@ -541,6 +541,10 @@ async function finishLogin(
           email: message.email ?? login.email ?? null,
           plan: message.plan ?? null,
           vendorOrg: message.org ?? null,
+          // An endpoint's models, as its /models listed them with this key.
+          ...(message.models && login.baseUrl
+            ? { endpoint: { baseUrl: login.baseUrl, models: message.models } }
+            : {}),
         }
       : { status: 'needs_sign_in' },
   })

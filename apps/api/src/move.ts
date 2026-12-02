@@ -16,6 +16,7 @@ import {
   MOVE_PROTOCOL,
   type ReplyTo,
   type ThreadAttachmentRef,
+  loginName,
   loginOf,
   threadRun,
   THREAD_RUN_PROTOCOL,
@@ -90,23 +91,29 @@ async function checkTarget(db: ScopedDb, thread: LoadedThread, computerId: strin
   // A runner there that may be too old for the thread's own model (THREAD_RUN_PROTOCOL) runs the
   // teammate's own: an account for both, so the message waits for neither.
   const old = thread.harness ? await runnerTooOldOrUnknown(thread.workspaceId, computerId) : false
-  const needs = new Set(
-    (thread.teammates.length ? thread.teammates.map((t) => t.teammate) : [thread.teammate]).flatMap(
-      (t) => {
+  // By login, and for an endpoint's model, its account's (usableAccounts).
+  const needs = new Map(
+    (thread.teammates.length ? thread.teammates.map((t) => t.teammate) : [thread.teammate])
+      .flatMap((t) => {
         const run = t.id === thread.teammateId ? threadRun(t, thread) : t
-        return [loginOf(run.harness, run.model), ...(old ? [loginOf(t.harness, t.model)] : [])]
-      },
-    ),
+        return [run, ...(old ? [t] : [])]
+      })
+      .map((run) => {
+        const provider = loginOf(run.harness, run.model)
+        const model = provider === 'endpoint' ? run.model : null
+        return [`${provider}:${model ?? ''}`, { provider, model }] as const
+      }),
   )
-  for (const provider of needs) {
+  for (const { provider, model } of needs.values()) {
     const [account] = await usableAccounts(db, {
       memberId: thread.startedByMemberId,
       computerId,
       provider,
+      model,
     })
     if (!account)
       throw new HTTPException(409, {
-        message: `No ${provider === 'codex' ? 'Codex' : provider === 'antigravity' ? 'Antigravity' : 'Claude'} account you can use on ${label(computer)} is ready. Add or sign in to one under Accounts.`,
+        message: `No ${loginName(provider)} account you can use on ${label(computer)} is ready. Add or sign in to one under Accounts.`,
       })
   }
   // A runner too old to take a thread in is no reason to refuse: the thread waits for its update (deliver).

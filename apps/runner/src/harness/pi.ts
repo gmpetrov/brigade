@@ -13,6 +13,10 @@
 // - Codex: the access token in its auth.json. One about to expire is refreshed by Codex itself
 //   (refreshCodexLogin, a `codex app-server` asked `account/read` with refreshToken), then read
 //   again.
+// - OpenRouter: the account's API key (openrouter.ts), which never expires nor refreshes, read by
+//   the runner alone: it never reaches the teammate's sandbox.
+// - An OpenAI-compatible endpoint: likewise its key (endpoint.ts), under a provider of its own
+//   (`endpoint-<account id>`), registered with the endpoint's address and the models it listed.
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -22,21 +26,48 @@ import {
   type Effort,
   type HarnessId,
   type ThreadSkill,
+  OPENROUTER_PREFIX,
+  parseEndpointModel,
   SKILL_ENTRY,
 } from '@brigade/contracts'
 import { accountDir, accountToken } from '../accounts.js'
 import { refreshCodexLogin } from '../codex-usage.js'
+import { type Endpoint, NO_KEY, ON_CLOUD, readEndpoint, reachableNow } from '../endpoint.js'
+import { CLOUD } from '../config.js'
+import { readKey } from '../openrouter.js'
 import type { PiPackage } from '../pi-package.js'
 
 type Credential = NonNullable<Awaited<ReturnType<PiCredentialStore['read']>>>
 
 /**
- * Pi's provider for a login: Anthropic's API, or the ChatGPT backend Codex uses. None for a Google
- * account (Antigravity's): Pi never runs on one (loginOf).
+ * Pi's provider for a login: Anthropic's API, the ChatGPT backend Codex uses, or OpenRouter's API.
+ * None for a Google account (Antigravity's): Pi never runs on one (loginOf).
  */
 export const PI_PROVIDER: Partial<Record<HarnessId, string>> = {
   claude_code: 'anthropic',
   codex: 'openai-codex',
+  openrouter: 'openrouter',
+}
+
+/** Pi's provider for an account: an endpoint's is its own, named after the account. */
+export const piProviderOf = (account: AccountRef) =>
+  account.provider === 'endpoint' ? `endpoint-${account.id}` : PI_PROVIDER[account.provider]
+
+/** An endpoint account's address, key and models, as its sign-in kept them; undefined for any other. */
+export async function endpointOf(account: AccountRef): Promise<Endpoint | undefined> {
+  if (account.provider !== 'endpoint') return undefined
+  if (CLOUD) throw new PiLoginError(ON_CLOUD)
+  const dir = accountDir(account)
+  const endpoint = dir ? await readEndpoint(dir) : undefined
+  if (!endpoint)
+    throw new PiLoginError(
+      'Pi found no endpoint to run on: sign in to this endpoint again under Accounts.',
+    )
+  if (!(await reachableNow(endpoint.baseUrl)))
+    throw new PiLoginError(
+      'This endpoint’s address is not one Brigade calls from a cloud computer: add it with its public https address.',
+    )
+  return endpoint
 }
 
 /** How long a token must still hold for a request to go out on it, as Pi itself asks (5 min). */
@@ -103,8 +134,23 @@ async function readLogin(
   providerId: string,
   options: LoginReadOptions,
 ): Promise<Credential | undefined> {
-  if (providerId !== PI_PROVIDER[account.provider]) return undefined
+  if (providerId !== piProviderOf(account)) return undefined
   const now = options.now?.() ?? Date.now()
+  if (account.provider === 'endpoint') {
+    const { key } = (await endpointOf(account))!
+    // One that takes no key still gets one: Pi sends a request only with a credential.
+    return { type: 'api_key', key: key && key !== NO_KEY ? key : NO_KEY }
+  }
+  if (account.provider === 'openrouter') {
+    // Only ever signed in through Brigade: its key is in the account's folder.
+    const dir = accountDir(account)
+    const key = dir ? await readKey(dir) : undefined
+    if (!key)
+      throw new PiLoginError(
+        'Pi found no OpenRouter key to run on: sign in to this OpenRouter account again under Accounts.',
+      )
+    return { type: 'api_key', key }
+  }
   const dir = loginDir(account, options.env ?? process.env, options.home ?? homedir())
   if (account.provider === 'claude_code') {
     // A long-lived token (cloud computers): Pi sends it as Claude Code does, with its headers.
@@ -163,7 +209,7 @@ export function loginCredentials(
   return {
     read: (providerId) => readLogin(account, providerId, options),
     async list() {
-      const providerId = PI_PROVIDER[account.provider]
+      const providerId = piProviderOf(account)
       if (!providerId) return []
       const credential = await readLogin(account, providerId, options).catch(() => undefined)
       return credential ? [{ providerId, type: credential.type }] : []
@@ -191,12 +237,37 @@ export function loginCredentials(
   }
 }
 
-/** Pi's model reference: the provider of the teammate's login, so Pi never picks another one. */
+/**
+ * Pi's model reference: the provider of the teammate's login, so Pi never picks another one. An
+ * OpenRouter model's id is already `openrouter/` and OpenRouter's own (OPENROUTER_PREFIX).
+ */
 export const piModel = (account: AccountRef, model: string) => {
-  const provider = PI_PROVIDER[account.provider]
+  const provider = piProviderOf(account)
   if (!provider) throw new PiLoginError('Pi does not run on a Google account')
-  return `${provider}/${model}`
+  const id = model.startsWith(OPENROUTER_PREFIX)
+    ? model.slice(OPENROUTER_PREFIX.length)
+    : (parseEndpointModel(model)?.model ?? model)
+  return `${provider}/${id}`
 }
+
+/**
+ * Pi's provider for an endpoint: its address, OpenAI's chat completions, and the models it listed,
+ * of which it says nothing more: Pi's defaults for their context and output, no reasoning, no cost.
+ */
+export const endpointProvider = (endpoint: Endpoint) => ({
+  name: new URL(endpoint.baseUrl).host,
+  baseUrl: endpoint.baseUrl.replace(/\/+$/, ''),
+  api: 'openai-completions' as const,
+  models: endpoint.models.map((id) => ({
+    id,
+    name: id,
+    input: ['text' as const],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    reasoning: false,
+    contextWindow: 128_000,
+    maxTokens: 16_384,
+  })),
+})
 
 /** Brigade's skills as Pi lists them: written in the thread's `.agents/skills` (skills.ts). */
 export const piSkills = (workDir: string, skills: Pick<ThreadSkill, 'name' | 'description'>[]) =>
@@ -242,6 +313,8 @@ export function createPiHarness(input: {
   effort: Effort | undefined
   mcpServers: Record<string, unknown>
   skills: ReturnType<typeof piSkills>
+  /** An endpoint account's (endpointOf): Pi gets a provider for it. */
+  endpoint?: Endpoint
   /** Tests: another store, and providers' addresses (a local server for the vendor's API). */
   credentials?: PiCredentialStore
   providers?: Parameters<PiPackage['createPi']>[0] extends infer S
@@ -258,6 +331,15 @@ export function createPiHarness(input: {
     resources: { skills: input.skills },
     extensionFactories: [brigadeIdentity],
     ...(input.effort ? { thinkingLevel: input.effort } : {}),
-    ...(input.providers ? { providers: input.providers } : {}),
+    ...(input.providers || input.endpoint
+      ? {
+          providers: {
+            ...(input.endpoint
+              ? { [piProviderOf(input.account)!]: endpointProvider(input.endpoint) }
+              : {}),
+            ...input.providers,
+          } as never,
+        }
+      : {}),
   })
 }

@@ -23,6 +23,8 @@ import {
   machineAgyLogin,
   signInDir,
 } from './harness/antigravity.js'
+import { EndpointLogin } from './endpoint.js'
+import { KeyLogin } from './openrouter.js'
 import { shareAccount } from './teammates.js'
 import { harnessEnv } from './harness/env.js'
 import { vendorCli, type Vendor } from './vendor-cli.js'
@@ -52,7 +54,13 @@ function configEnv(account: AccountRef): Record<string, string> {
   const dir = accountDir(account)
   if (!dir) return {}
   // Antigravity's folder is given per turn, with its login copied there (harness/antigravity.ts).
-  if (account.provider === 'antigravity') return {}
+  // An OpenRouter or endpoint key is read by Pi in the runner itself (harness/pi.ts), never a CLI.
+  if (
+    account.provider === 'antigravity' ||
+    account.provider === 'openrouter' ||
+    account.provider === 'endpoint'
+  )
+    return {}
   return account.provider === 'codex' ? { CODEX_HOME: dir } : { CLAUDE_CONFIG_DIR: dir }
 }
 
@@ -62,7 +70,7 @@ function configEnv(account: AccountRef): Record<string, string> {
  */
 export function accountToken(account: AccountRef): Record<string, string> {
   const dir = accountDir(account)
-  if (!dir || account.provider === 'codex' || account.provider === 'antigravity') return {}
+  if (!dir || account.provider !== 'claude_code') return {}
   try {
     const token = readFileSync(join(dir, TOKEN_FILE), 'utf8').trim()
     return token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {}
@@ -125,7 +133,7 @@ const find = (lines: string[], pattern: RegExp) =>
 type Prompt = { url: string; userCode?: string; flow: 'paste' | 'device' }
 /** Who a login is signed in as (account.identity): never the credential. */
 export type Identity = { email?: string; plan?: string; org?: string }
-type Done = { ok: boolean; error?: string } & Identity
+type Done = { ok: boolean; error?: string; models?: string[] } & Identity
 
 /**
  * Antigravity's sign-in: on a Mac in a home with no Keychain, so that it saves its login in its
@@ -368,7 +376,7 @@ const claudeIdentity = (status: ClaudeStatus): Identity => ({
  * Nothing for a long-lived token (a workspace computer's), which cannot tell.
  */
 export async function identity(account: AccountRef): Promise<Identity> {
-  if (account.provider === 'codex' || account.provider === 'antigravity') return {}
+  if (account.provider !== 'claude_code') return {}
   const out = await run('claude', ['auth', 'status', '--json'], configEnv(account))
   if (out === undefined) return {}
   try {
@@ -470,7 +478,7 @@ async function run(
 }
 
 export class Accounts {
-  private logins = new Map<string, Login>()
+  private logins = new Map<string, Login | KeyLogin | EndpointLogin>()
   /**
    * Sign-ins waiting for their CLI to install (Windows' first one): cancelled meanwhile, or given
    * way to a newer one for the same account, they never start.
@@ -484,9 +492,12 @@ export class Accounts {
     },
     /** The vendor CLI for a sign-in, installed if need be (vendor-cli.ts); tests give their own. */
     private readonly cliFor: typeof vendorCli = vendorCli,
+    /** OpenRouter's API, for the key check (openrouter.ts); tests give their own. */
+    private readonly fetcher: typeof fetch = fetch,
   ) {}
 
-  async start(loginId: string, account: AccountRef) {
+  /** `baseUrl`: an OpenAI-compatible endpoint's address, for its sign-in (endpoint.ts). */
+  async start(loginId: string, account: AccountRef, baseUrl?: string) {
     const dir = accountDir(account)
     if (!dir) throw new Error("The machine's own login is managed on the machine")
     // A sign-in the API lost (it restarted) would otherwise time out later and delete this one's login.
@@ -497,6 +508,25 @@ export class Accounts {
         if (waiting.account.id === account.id) waiting.cancelled = true
     }
     replace()
+    // An OpenRouter account or an OpenAI-compatible endpoint: no CLI, the key is pasted and
+    // checked (openrouter.ts, endpoint.ts).
+    if (account.provider === 'openrouter' || account.provider === 'endpoint') {
+      if (account.provider === 'endpoint' && !baseUrl)
+        throw new Error('This endpoint has no address: add it again under Accounts.')
+      await mkdir(dir, { recursive: true, mode: 0o700 })
+      const prompt = (p: Prompt) => this.send.prompt(loginId, p)
+      const done = (d: Done) => {
+        this.logins.delete(loginId)
+        this.send.done(loginId, d)
+      }
+      this.logins.set(
+        loginId,
+        account.provider === 'endpoint'
+          ? new EndpointLogin(account, dir, baseUrl!, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher)
+          : new KeyLogin(account, dir, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher),
+      )
+      return
+    }
     const waiting = { account, cancelled: false }
     this.installing.set(loginId, waiting)
     let cli: [string, string[]] | undefined
@@ -564,6 +594,10 @@ export class Accounts {
       await fenceRemoved(account.id)
       return cleanRemoved({ accountsDir: ACCOUNTS_DIR, copies: CLOUD })
     }
+    // An OpenRouter or endpoint key has nothing to sign out of: it goes with its folder (the person
+    // may also delete it on OpenRouter, or the endpoint's own site).
+    if (account.provider === 'openrouter' || account.provider === 'endpoint')
+      return void (await rm(dir, { recursive: true, force: true }))
     await run(
       account.provider === 'codex' ? 'codex' : 'claude',
       account.provider === 'codex' ? ['logout'] : ['auth', 'logout'],

@@ -6,6 +6,8 @@ import { isAdmin, useDashboard } from '@/components/dashboard'
 import { HarnessLogo } from '@/components/harness-logo'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,28 +47,54 @@ export default function Accounts() {
     if (message.state === 'done' || message.state === 'failed') void accounts.reload()
   })
 
+  /** Whether it went through; else its error shows. */
   async function act(promise: Promise<unknown>) {
     setError(undefined)
     try {
       await promise
       await accounts.reload()
+      return true
     } catch (e) {
       setError((e as Error).message)
+      return false
     }
   }
 
-  const add = (provider: Account['provider'], computerId: string) =>
-    act(api('/accounts', { body: { computerId, provider } }))
+  const add = (
+    provider: Account['provider'],
+    computerId: string,
+    endpoint?: { baseUrl: string; label: string },
+  ) =>
+    act(
+      api('/accounts', {
+        body: {
+          computerId,
+          provider,
+          ...(endpoint
+            ? { baseUrl: endpoint.baseUrl, ...(endpoint.label ? { label: endpoint.label } : {}) }
+            : {}),
+        },
+      }),
+    )
+  // An OpenAI-compatible endpoint is added by its address first, on the computer picked: its key
+  // comes next, in its row (AccountLoginSteps).
+  const [adding, setAdding] = useState<{ computerId: string } | null>(null)
+  const [baseUrl, setBaseUrl] = useState('')
+  const [endpointLabel, setEndpointLabel] = useState('')
+  const begin = (provider: Account['provider'], computerId: string) =>
+    provider === 'endpoint' ? setAdding({ computerId }) : void add(provider, computerId)
 
   const online = usableComputers(computers.data)
-  // Google accounts for Antigravity only with the antigravity_harness feature, or once one is here.
+  // Google accounts for Antigravity only with the antigravity_harness feature, OpenRouter keys
+  // (which only Pi runs on) with pi_harness, or once one is here.
+  const shown = (provider: Account['provider'], feature: 'antigravity_harness' | 'pi_harness') =>
+    me.features?.includes(feature) || (accounts.data ?? []).some((a) => a.provider === provider)
   const providers: Account['provider'][] = [
     'claude_code',
     'codex',
-    ...(me.features?.includes('antigravity_harness') ||
-    (accounts.data ?? []).some((a) => a.provider === 'antigravity')
-      ? (['antigravity'] as const)
-      : []),
+    ...(shown('antigravity', 'antigravity_harness') ? (['antigravity'] as const) : []),
+    ...(shown('openrouter', 'pi_harness') ? (['openrouter'] as const) : []),
+    ...(shown('endpoint', 'pi_harness') ? (['endpoint'] as const) : []),
   ]
   const byProvider = (provider: Account['provider']) =>
     (accounts.data ?? []).filter((a) => a.provider === provider)
@@ -118,7 +146,7 @@ export default function Accounts() {
                   key={a.id}
                   account={a}
                   login={logins[a.id] ?? a.login}
-                  onAct={act}
+                  onAct={async (p) => void (await act(p))}
                   admin={isAdmin(me)}
                 />
               ))}
@@ -141,18 +169,30 @@ export default function Accounts() {
               const label = (
                 <>
                   <HarnessLogo harness={provider} />
-                  Add {harnessLabel(provider)} account
+                  {provider === 'endpoint'
+                    ? 'Add OpenAI-compatible endpoint'
+                    : `Add ${harnessLabel(provider)} account`}
                 </>
               )
-              // With one computer there is nothing to pick: sign in there at once.
-              const [only] = online
-              if (only && online.length === 1)
+              // An endpoint only on a member's own computer, for now (docs/harnesses.md).
+              const where =
+                provider === 'endpoint' ? online.filter((c) => c.kind !== 'cloud') : online
+              if (where.length === 0)
                 return (
                   <Button
                     key={provider}
                     variant="outline"
-                    onClick={() => void add(provider, only.id)}
+                    disabled
+                    title="OpenAI-compatible endpoints run on your own computer for now: link one under Computers."
                   >
+                    {label}
+                  </Button>
+                )
+              // With one computer there is nothing to pick: sign in there at once.
+              const [only] = where
+              if (only && where.length === 1)
+                return (
+                  <Button key={provider} variant="outline" onClick={() => begin(provider, only.id)}>
                     {label}
                   </Button>
                 )
@@ -163,16 +203,20 @@ export default function Accounts() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-60">
                     <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                      Sign in with{' '}
-                      {provider === 'codex'
-                        ? 'ChatGPT'
-                        : provider === 'antigravity'
-                          ? 'Google'
-                          : 'Claude'}{' '}
-                      on
+                      {provider === 'openrouter'
+                        ? 'Add an OpenRouter key on'
+                        : provider === 'endpoint'
+                          ? 'Add an endpoint on'
+                          : `Sign in with ${
+                              provider === 'codex'
+                                ? 'ChatGPT'
+                                : provider === 'antigravity'
+                                  ? 'Google'
+                                  : 'Claude'
+                            } on`}
                     </DropdownMenuLabel>
-                    {online.map((c) => (
-                      <DropdownMenuItem key={c.id} onSelect={() => void add(provider, c.id)}>
+                    {where.map((c) => (
+                      <DropdownMenuItem key={c.id} onSelect={() => begin(provider, c.id)}>
                         {c.kind === 'cloud' ? <Cloud aria-hidden /> : <Laptop aria-hidden />}
                         <span className="truncate">{machineName(c)}</span>
                       </DropdownMenuItem>
@@ -182,6 +226,66 @@ export default function Accounts() {
               )
             })}
           </div>
+        )}
+        {adding && (
+          <Card className="gap-3 p-4">
+            <form
+              className="flex flex-col gap-3 text-sm"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void add('endpoint', adding.computerId, {
+                  baseUrl: baseUrl.trim(),
+                  label: endpointLabel.trim(),
+                }).then((ok) => {
+                  if (!ok) return
+                  setAdding(null)
+                  setBaseUrl('')
+                  setEndpointLabel('')
+                })
+              }}
+            >
+              <p className="text-muted-foreground">
+                Any API that speaks OpenAI&apos;s chat completions: Together, Groq, DeepInfra, your
+                own vLLM… Pi runs its models, on this computer of yours (not the cloud computer, for
+                now). Brigade lists them with your key next.
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="endpoint-url">Address</Label>
+                <Input
+                  id="endpoint-url"
+                  type="url"
+                  required
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
+                  placeholder="https://api.together.xyz/v1"
+                  autoComplete="off"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Where its /models and /chat/completions are, usually ending in /v1. http only for
+                  localhost, on your own computer.
+                </p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="endpoint-label">
+                  Name <span className="font-normal text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="endpoint-label"
+                  value={endpointLabel}
+                  onChange={(e) => setEndpointLabel(e.target.value)}
+                  placeholder="Together"
+                  maxLength={80}
+                  autoComplete="off"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={() => setAdding(null)}>
+                  Cancel
+                </Button>
+                <Button disabled={!baseUrl.trim()}>Continue</Button>
+              </div>
+            </form>
+          </Card>
         )}
       </section>
     </div>

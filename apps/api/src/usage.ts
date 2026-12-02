@@ -531,7 +531,15 @@ export async function usageReport(
       .sort((a, b) => a.at.localeCompare(b.at)),
     previous,
     byProvider: group(byProvider, (id) =>
-      id === 'codex' ? 'Codex' : id === 'antigravity' ? 'Antigravity' : 'Claude',
+      id === 'codex'
+        ? 'Codex'
+        : id === 'antigravity'
+          ? 'Antigravity'
+          : id === 'openrouter'
+            ? 'OpenRouter'
+            : id === 'endpoint'
+              ? 'OpenAI-compatible endpoints'
+              : 'Claude',
     ),
     bySource: group(bySource, (id) => id ?? ''),
     byTeammate: group(byTeammate, (id) => (id && names.teammates.get(id)) || 'Brigade'),

@@ -9,6 +9,7 @@ import {
   SetGrant,
   TeachRecording,
   type TeachState,
+  teammateHarness,
 } from '@brigade/contracts'
 import { hubs } from '../hub.js'
 import { Hono } from 'hono'
@@ -266,7 +267,7 @@ export const teammates = new Hono<AppEnv>()
         select: { harness: true, model: true },
       })
       if (!current) throw new HTTPException(404, { message: 'Teammate not found' })
-      const harness = input.harness ?? current.harness
+      const harness = input.harness ?? teammateHarness(current.harness)
       if (harness === 'pi' && current.harness !== 'pi') await refuseWithoutPi(c.var.scope)
       if (harness === 'antigravity' && current.harness !== 'antigravity')
         await refuseWithoutAntigravity(c.var.scope)

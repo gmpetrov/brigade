@@ -5,10 +5,14 @@ import {
   loginOf,
   PI_PROTOCOL,
   ANTIGRAVITY_PROTOCOL,
+  OPENROUTER_PROTOCOL,
+  ENDPOINT_PROTOCOL,
+  teammateHarness,
   loginName,
   folderExceptions,
   libraryAccessFor,
   MCP_PROTOCOL,
+  type HarnessId,
   type TeammateHarness,
   type ThreadSpec,
   runModel,
@@ -123,7 +127,7 @@ export async function actingTeammate(
 
 export const noAccount = (harness: string) =>
   new HTTPException(409, {
-    message: `No ${loginName(harness === 'codex' || harness === 'antigravity' ? harness : 'claude_code')} account you can use on this computer is ready. Add or sign in to one under Accounts.`,
+    message: `No ${loginName(harness === 'codex' || harness === 'antigravity' || harness === 'openrouter' || harness === 'endpoint' ? harness : 'claude_code')} account you can use on this computer is ready. Add or sign in to one under Accounts.`,
   })
 
 /** The thread's latest arrival on its computer, as a spec says it (ThreadSpec.moved). */
@@ -206,9 +210,16 @@ export async function usableGrants(
     })
 }
 
-/** Pi and Antigravity run only where they are open to the thread's person and its runner knows them. */
-export async function harnessAllowed(thread: LoadedThread, harness: TeammateHarness) {
-  if (harness === 'pi') await piAllowed(thread)
+/**
+ * Pi and Antigravity run only where they are open to the thread's person and its runner knows them;
+ * Pi on an OpenRouter model, only where the runner knows OpenRouter accounts.
+ */
+export async function harnessAllowed(
+  thread: LoadedThread,
+  harness: TeammateHarness,
+  model: string | null,
+) {
+  if (harness === 'pi') await piAllowed(thread, loginOf(harness, model))
   if (harness === 'antigravity') await antigravityAllowed(thread)
 }
 
@@ -312,21 +323,23 @@ export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: 
   if (threadBusy(thread.status) || thread.move) throw notBetweenTurns(thread)
   if (!run) return
   if (!(await takesThreadRun(thread.workspaceId, thread.computer.id))) throw tooOldForThreadRun()
-  await harnessAllowed(thread, run.harness)
+  await harnessAllowed(thread, run.harness, run.model)
   const login = loginOf(run.harness, run.model)
   const [account] = await usableAccounts(db, {
     memberId: thread.startedByMemberId,
     computerId: thread.computerId,
     provider: login,
+    model: run.model,
   })
   if (!account) throw noAccount(login)
 }
 
 /**
  * A teammate on Pi runs only where the pi_harness feature is open to the person the thread works
- * for, and on a runner that knows Pi (PI_PROTOCOL): an older one could not read its spec.
+ * for, and on a runner that knows Pi (PI_PROTOCOL): an older one could not read its spec. On an
+ * OpenRouter model, on one that knows OpenRouter accounts (OPENROUTER_PROTOCOL).
  */
-async function piAllowed(thread: LoadedThread) {
+async function piAllowed(thread: LoadedThread, login: HarnessId) {
   if (!(await featuresOfMember(thread.startedByMemberId, thread.workspaceId)).has('pi_harness'))
     throw new HTTPException(409, {
       message: 'Teammates on Pi are not open to this workspace. Switch it to Claude Code or Codex.',
@@ -339,6 +352,16 @@ async function piAllowed(thread: LoadedThread) {
     throw new HTTPException(409, {
       message:
         "This computer's Brigade is too old to run a teammate on Pi. It updates by itself after a quiet while; try again then.",
+    })
+  if (login === 'openrouter' && protocol !== undefined && protocol < OPENROUTER_PROTOCOL)
+    throw new HTTPException(409, {
+      message:
+        "This computer's Brigade is too old to run OpenRouter models. It updates by itself after a quiet while; try again then.",
+    })
+  if (login === 'endpoint' && protocol !== undefined && protocol < ENDPOINT_PROTOCOL)
+    throw new HTTPException(409, {
+      message:
+        "This computer's Brigade is too old to run an OpenAI-compatible endpoint's models. It updates by itself after a quiet while; try again then.",
     })
 }
 
@@ -378,7 +401,9 @@ export async function specFor(
 ): Promise<ThreadSpec> {
   // The teammate whose turn it is; by default the one asked last. The one that started the thread
   // runs on the harness and model picked for it in its composer, if any (threadRun).
-  const asked = options.teammate ?? currentTeammate(thread)
+  const whose = options.teammate ?? currentTeammate(thread)
+  // As a teammate runs it: no teammate row holds an account's login (StoredHarness).
+  const asked = { ...whose, harness: teammateHarness(whose.harness) }
   // Not on a runner that would keep a warm session on the teammate's own model (THREAD_RUN_PROTOCOL).
   // While a turn is under way (an answer, a resume, a message queued behind it), the run it
   // started on: a pick saved in a race with it never moves it to another model or session.
@@ -407,7 +432,7 @@ export async function specFor(
   // What the spec names as the thread's own pick: none when it is the teammate's own.
   const model =
     picked.harness !== asked.harness || picked.model !== asked.model ? picked.model : null
-  await harnessAllowed(thread, teammate.harness)
+  await harnessAllowed(thread, teammate.harness, teammate.model)
   // The login its turns run on: Pi's is its model's vendor's (loginOf).
   const login = loginOf(teammate.harness, teammate.model)
   // Each a trip to the database, none waiting on another: asked together.
@@ -429,6 +454,7 @@ export async function specFor(
       computerId: thread.computerId,
       provider: login,
       preferredId: thread.accountId,
+      model: teammate.model,
     }),
     // The connections this teammate is granted, as tool specs. Never a credential.
     teammateGrants(db, teammate.id),

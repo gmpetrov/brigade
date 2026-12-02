@@ -35,6 +35,8 @@ const WINDOWS: Record<string, [short: string, long: string]> = {
   seven_day: ['7d', 'Weekly'],
   seven_day_opus: ['7d Opus', 'Weekly Opus'],
   seven_day_sonnet: ['7d Sonnet', 'Weekly Sonnet'],
+  // An OpenRouter key's own spending limit (the runner's keyLimits).
+  key_limit: ['Key', 'Key spending'],
 }
 const windowLabel = (w: string) => WINDOWS[w] ?? [w.replace(/_/g, ' '), w.replace(/_/g, ' ')]
 
@@ -110,7 +112,13 @@ export function AccountRow({
   const name = machineName(a.computer)
   // Who it is and its plan; a machine's own login without either says so.
   const details = [
-    [a.email, a.plan && a.plan.charAt(0).toUpperCase() + a.plan.slice(1)]
+    [
+      a.email,
+      a.plan && a.plan.charAt(0).toUpperCase() + a.plan.slice(1),
+      // An endpoint: how many models it listed.
+      a.endpoint?.models.length &&
+        `${a.endpoint.models.length} model${a.endpoint.models.length === 1 ? '' : 's'}`,
+    ]
       .filter(Boolean)
       .join(' · ') ||
       (a.source === 'machine'
@@ -211,7 +219,9 @@ export function AccountRow({
                 <DropdownMenuItem
                   onSelect={() => void onAct(api(`/accounts/${a.id}/sign-in`, { method: 'POST' }))}
                 >
-                  Sign in again
+                  {a.provider === 'openrouter' || a.provider === 'endpoint'
+                    ? 'Paste a new key'
+                    : 'Sign in again'}
                 </DropdownMenuItem>
               )}
               {a.mine &&
@@ -224,7 +234,7 @@ export function AccountRow({
                   onSelect={() => {
                     if (
                       confirm(
-                        `Remove ${harnessLabel(a.provider)} on ${name}? ${a.source === 'brigade' ? 'Its login is deleted from the computer.' : 'The login stays on your machine.'}`,
+                        `Remove ${harnessLabel(a.provider)} on ${name}? ${a.source === 'machine' ? 'The login stays on your machine.' : a.provider === 'openrouter' ? 'Its key is deleted from the computer (it stays valid on OpenRouter until you delete it there).' : a.provider === 'endpoint' ? 'Its key is deleted from the computer, and teammates on its models stop running.' : 'Its login is deleted from the computer.'}`,
                       )
                     ) {
                       void onAct(api(`/accounts/${a.id}`, { method: 'DELETE' }))
@@ -271,6 +281,10 @@ export function AccountLoginSteps({
   const asksEmail = a.provider === 'claude_code' && a.computer.kind === 'cloud'
   // A Google sign-in for Antigravity; else Claude's.
   const google = a.provider === 'antigravity'
+  // An OpenRouter account: no sign-in, its API key pasted instead.
+  const key = a.provider === 'openrouter'
+  // An OpenAI-compatible endpoint: its key for the address it was added with.
+  const endpoint = a.provider === 'endpoint'
   return (
     <div className={cn('flex flex-col gap-2 rounded-lg bg-muted p-4 text-sm', className)}>
       {login.state === 'starting' && (
@@ -299,7 +313,91 @@ export function AccountLoginSteps({
           <p className="text-muted-foreground">This page updates when you are done.</p>
         </>
       )}
-      {login.state === 'open_url' && login.flow === 'paste' && (
+      {login.state === 'open_url' && login.flow === 'paste' && key && (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void onAct(api(`/accounts/${a.id}/code`, { body: { code } }))
+          }}
+        >
+          <p className="flex items-center gap-2">
+            1.{' '}
+            <Button asChild size="sm">
+              <a href={login.url} target="_blank" rel="noreferrer">
+                Open OpenRouter keys
+              </a>
+            </Button>
+          </p>
+          <p>
+            2. Create a key and copy it. A credit limit on the key caps what your teammates can
+            spend.
+          </p>
+          <p className="text-muted-foreground">
+            {a.computer.kind === 'cloud'
+              ? 'The key is kept on the cloud computer, where only Brigade reads it: your teammates’ commands and files never see it.'
+              : 'The key is kept on this computer, in your user’s Brigade folder: Brigade never puts it in a teammate’s environment, but commands here run as you and could read it.'}
+          </p>
+          <div className="flex items-center gap-2">
+            <Label htmlFor={`code-${a.id}`} className="sr-only">
+              OpenRouter API key
+            </Label>
+            <Input
+              id={`code-${a.id}`}
+              type="password"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="3. Paste the key here"
+              autoComplete="off"
+              className="flex-1 bg-card"
+            />
+            <Button disabled={!code.trim()}>Add key</Button>
+          </div>
+        </form>
+      )}
+      {login.state === 'open_url' && login.flow === 'paste' && endpoint && (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void onAct(api(`/accounts/${a.id}/code`, { body: { code } }))
+          }}
+        >
+          <p>
+            Paste the API key for{' '}
+            <span className="font-medium break-all">{a.endpoint?.baseUrl ?? login.url}</span>.
+            Brigade lists its models with it.
+          </p>
+          <p className="text-muted-foreground">
+            {a.computer.kind === 'cloud'
+              ? 'The key is kept on the cloud computer, where only Brigade reads it: your teammates’ commands and files never see it.'
+              : 'The key is kept on this computer, in your user’s Brigade folder: Brigade never puts it in a teammate’s environment, but commands here run as you and could read it.'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor={`code-${a.id}`} className="sr-only">
+              API key
+            </Label>
+            <Input
+              id={`code-${a.id}`}
+              type="password"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="API key"
+              autoComplete="off"
+              className="min-w-48 flex-1 bg-card"
+            />
+            <Button disabled={!code.trim()}>Add key</Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => void onAct(api(`/accounts/${a.id}/code`, { body: { code: 'none' } }))}
+            >
+              No key needed
+            </Button>
+          </div>
+        </form>
+      )}
+      {login.state === 'open_url' && login.flow === 'paste' && !key && !endpoint && (
         <form
           className="flex flex-col gap-3"
           onSubmit={(e) => {
@@ -361,7 +459,15 @@ export function AccountLoginSteps({
           </div>
         </form>
       )}
-      {login.state === 'verifying' && <p className="text-muted-foreground">Finishing sign-in…</p>}
+      {login.state === 'verifying' && (
+        <p className="text-muted-foreground">
+          {key
+            ? 'Checking the key with OpenRouter…'
+            : endpoint
+              ? 'Listing the endpoint’s models…'
+              : 'Finishing sign-in…'}
+        </p>
+      )}
     </div>
   )
 }

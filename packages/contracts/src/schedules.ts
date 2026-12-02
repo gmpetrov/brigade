@@ -69,7 +69,7 @@ const CronExpression = z.string().trim().min(1).max(100)
 const Timezone = z.string().trim().min(1).max(100)
 // From models.ts rather than runner.ts's Effort and TeammateHarness: runner.ts imports this file.
 const RunEffort = z.enum(EFFORTS.map((e) => e.id) as [Effort, ...Effort[]])
-const ModelId = z.string().trim().min(1).max(100)
+const ModelId = z.string().trim().min(1).max(300)
 
 /**
  * The harness and model each run starts its teammate on (Session.harness and model, threadRun),

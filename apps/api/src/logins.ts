@@ -13,6 +13,8 @@ export type PendingLogin = {
   account: AccountRef
   /** The account's email as the member gave it, kept if the sign-in succeeds. */
   email?: string
+  /** An OpenAI-compatible endpoint's address, for its runner to check the key against. */
+  baseUrl?: string
   /** The last progress message, so a dashboard that opens later can catch up. */
   last: Extract<ApiToBrowser, { type: 'account.login' }>
   /**
@@ -99,6 +101,7 @@ export async function startLogin(
     type: 'account.login.start',
     loginId: login.loginId,
     account: input.account,
+    ...(input.baseUrl ? { baseUrl: input.baseUrl } : {}),
   })
   if (sent === 'offline') {
     endLogin(login.loginId)

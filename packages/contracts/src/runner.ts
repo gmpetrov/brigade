@@ -55,15 +55,17 @@ export const CLIPBOARD_MAX = 1_000_000
 
 /**
  * A login's provider: the vendor CLI it signs in with (Claude Code, Codex, or Antigravity's `agy`
- * for a Google account, behind the antigravity_harness feature).
+ * for a Google account, behind the antigravity_harness feature), or an API key only Pi runs on
+ * (behind the pi_harness feature): OpenRouter's (from OPENROUTER_PROTOCOL on), or an
+ * OpenAI-compatible endpoint's, with its address (`endpoint`, from ENDPOINT_PROTOCOL on).
  */
-export const HarnessId = z.enum(['claude_code', 'codex', 'antigravity'])
+export const HarnessId = z.enum(['claude_code', 'codex', 'antigravity', 'openrouter', 'endpoint'])
 
 /**
  * What runs a teammate's turns. Claude Code, Codex and Antigravity (Google's `agy acp`, behind the
  * antigravity_harness feature) are each their own login's CLI. Pi (behind the pi_harness feature)
- * runs inside the runner on one of the Claude or Codex logins, the one its model is from (loginOf
- * in models.ts). A new harness goes here, with its login in loginOf.
+ * runs inside the runner on one of the Claude, Codex or OpenRouter logins, the one its model is
+ * from (loginOf in models.ts). A new harness goes here, with its login in loginOf.
  */
 export const TeammateHarness = z.enum(['claude_code', 'codex', 'pi', 'antigravity'])
 export type TeammateHarness = z.infer<typeof TeammateHarness>
@@ -100,6 +102,25 @@ export type HarnessId = z.infer<typeof HarnessId>
  */
 export const Effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max'])
 export type Effort = z.infer<typeof Effort>
+
+/**
+ * An OpenAI-compatible endpoint's address: its API's base, the one `/chat/completions` and
+ * `/models` hang off (https://api.together.xyz/v1). http only for this computer itself.
+ */
+export const EndpointUrl = z
+  .url({ protocol: /^https?$/ })
+  .max(500)
+  .refine(
+    (url) => {
+      const { protocol, hostname, username, password } = new URL(url)
+      // No query nor fragment, not even an empty one: `/models` goes after the path.
+      if (username || password || url.includes('?') || url.includes('#')) return false
+      return protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+    },
+    { message: 'An https address (http only for localhost), without a login, query or #' },
+  )
+/** The model ids an endpoint lists, at most 300. */
+export const EndpointModels = z.array(z.string().min(1).max(200)).max(300)
 
 /** A harness login on the computer. The runner finds its config directory from these; never a credential. */
 export const AccountRef = z.object({
@@ -430,6 +451,10 @@ export const ACCOUNT_LOGIN_FILES = [
   'auth.json',
   // Antigravity's Google login (antigravity.ts), kept beside the account's folder by the runner.
   'antigravity-oauth-token',
+  // An OpenRouter account's API key (openrouter.ts), the runner's alone.
+  'openrouter-api-key',
+  // An OpenAI-compatible endpoint's address, API key and models (endpoint.ts), the runner's alone.
+  'endpoint.json',
 ] as const
 export const AccountLogin = z.object({
   files: z
@@ -608,6 +633,8 @@ export const RunnerToApi = z.discriminatedUnion('type', [
     ok: z.boolean(),
     error: z.string().optional(),
     ...LoginIdentity,
+    /** An OpenAI-compatible endpoint's models, as its `/models` listed them (ENDPOINT_PROTOCOL). */
+    models: EndpointModels.optional(),
   }),
   /** A file read for thread.file.read, or why not. */
   z.object({
@@ -1543,7 +1570,13 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     attachments: z.array(ThreadAttachmentRef).optional(),
   }),
   /** Run the vendor's own login command into this account's config directory. */
-  z.object({ type: z.literal('account.login.start'), loginId: z.string(), account: AccountRef }),
+  z.object({
+    type: z.literal('account.login.start'),
+    loginId: z.string(),
+    account: AccountRef,
+    /** An OpenAI-compatible endpoint's address, to check its key against (ENDPOINT_PROTOCOL). */
+    baseUrl: EndpointUrl.optional(),
+  }),
   /** The one-time code from the vendor's page. Relayed, never stored or logged. */
   z.object({
     type: z.literal('account.login.code'),

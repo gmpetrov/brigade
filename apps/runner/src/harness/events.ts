@@ -460,12 +460,13 @@ export class EventMapper {
   }
 
   /**
-   * Recognise an out-of-usage error from a harness: Claude Code's, Codex's, or Antigravity's
-   * (Google's RESOURCE_EXHAUSTED, its weekly and five-hour quotas).
+   * Recognise an out-of-usage error from a harness: Claude Code's, Codex's, Antigravity's
+   * (Google's RESOURCE_EXHAUSTED, its weekly and five-hour quotas), or OpenRouter's through Pi
+   * (credits spent, or the key's spending limit reached).
    */
   static exhaustedBy(message: string): { resetsAt: string | null } | undefined {
     if (
-      !/usage limit|limit reached|hit your (?:[\w-]+ )?limit|out of (usage|credits)|quota exceeded|rate_limit_error|too many requests|resource.?exhausted|exhausted your (?:[\w-]+ )?(?:quota|capacity)|(?:weekly|five-hour|5-hour) quota/i.test(
+      !/usage limit|limit reached|hit your (?:[\w-]+ )?limit|out of (usage|credits)|quota exceeded|rate_limit_error|too many requests|resource.?exhausted|exhausted your (?:[\w-]+ )?(?:quota|capacity)|(?:weekly|five-hour|5-hour) quota|insufficient credits|requires more credits|key limit exceeded/i.test(
         message,
       )
     )

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import {
   defaultEffort,
+  accountRuns,
   loginOf,
   type Effort,
   formatPreviewElement,
@@ -34,7 +35,6 @@ import {
   suggestionFor,
   toolFolderOf,
   designFolderOf,
-  type HarnessId,
   type HarnessRun,
 } from '@brigade/contracts'
 import Link from 'next/link'
@@ -1031,15 +1031,15 @@ export function ThreadConversation({
     // Its starter's accounts run it: only they see which logins they have here.
     ...(t.startedByMemberId === me.memberId && accounts.data
       ? {
-          unusable: (login: HarnessId) =>
+          unusable: (run: HarnessRun) =>
             accounts.data!.some(
               (a) =>
                 a.computer.id === t.computer.id &&
-                a.provider === login &&
+                accountRuns(a, run.harness, run.model) &&
                 (a.status === 'ready' || a.status === 'unverified'),
             )
               ? undefined
-              : noAccountLine(login),
+              : noAccountLine(loginOf(run.harness, run.model)),
         }
       : {}),
     // Owners and admins change a teammate: its model everywhere, and the thread back to Default.
@@ -1169,19 +1169,16 @@ export function ThreadConversation({
   // computer or a machine of theirs, with an account for each of its teammates.
   // Each login its teammates run on (for Pi, its model's vendor's: loginOf).
   // The starting teammate's, on what the thread runs it on (threadRun).
-  const logins = new Set(
-    people.map((p) =>
-      p.id === t.teammate.id
-        ? loginOf(running.harness, running.model)
-        : loginOf(p.harness as TeammateHarness, p.model),
-    ),
+  // An endpoint's model runs on its own account only (accountRuns).
+  const runsOn = people.map((p) =>
+    p.id === t.teammate.id ? running : { harness: p.harness as TeammateHarness, model: p.model },
   )
   const hasAccounts = (computerId: string) =>
-    [...logins].every((login) =>
+    runsOn.every((run) =>
       (accounts.data ?? []).some(
         (a) =>
           a.computer.id === computerId &&
-          a.provider === login &&
+          accountRuns(a, run.harness, run.model) &&
           (a.status === 'ready' || a.status === 'unverified'),
       ),
     )

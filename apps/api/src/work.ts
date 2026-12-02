@@ -7,7 +7,7 @@ import {
   type HarnessId,
   loginName,
   loginOf,
-  type TeammateHarness,
+  type StoredHarness,
   mentionedIds,
   type ReplyTo,
   RETRY_PROTOCOL,
@@ -479,7 +479,13 @@ const childOf = (
  * of their own machines that is online; the first where they have an account with usage left for
  * the teammate's login (loginOf).
  */
-export async function computerFor(db: ScopedDb, memberId: string, login: HarnessId) {
+export async function computerFor(
+  db: ScopedDb,
+  memberId: string,
+  login: HarnessId,
+  /** The model it runs: an endpoint's names its account (usableAccounts). */
+  model: string | null = null,
+) {
   const machines = await db.computer.findMany({
     where: { kind: 'member_machine', memberId },
     orderBy: { updatedAt: 'desc' },
@@ -501,6 +507,7 @@ export async function computerFor(db: ScopedDb, memberId: string, login: Harness
       memberId,
       computerId: computer.id,
       provider: login,
+      model,
     })
     if (accounts.some((a) => !a.exhaustedUntil || a.exhaustedUntil <= new Date())) return computer
     if (accounts.length) fallback ??= computer
@@ -523,7 +530,7 @@ export async function startThread(
   db: ScopedDb,
   scope: Scope,
   input: {
-    teammate: { id: string; name: string; harness: TeammateHarness; model: string | null }
+    teammate: { id: string; name: string; harness: StoredHarness; model: string | null }
     computer: { id: string }
     memberId: string
     accountId?: string | null
@@ -636,6 +643,7 @@ export async function startThread(
     computerId: input.computer.id,
     provider: loginOf(runs.harness, runs.model),
     preferredId: input.accountId ?? null,
+    model: runs.model,
   })
   if (!account) throw noAccount(loginOf(runs.harness, runs.model))
   const made =
