@@ -7,7 +7,7 @@ import type { RunnerToApi, SequencedEvent } from '@brigade/contracts'
 
 const home = await mkdtemp(join(tmpdir(), 'brigade-waiting-'))
 process.env.BRIGADE_HOME = home
-const { Outbox } = await import('../src/outbox.js')
+const { Outbox, sleepAwareClock } = await import('../src/outbox.js')
 const { Connection, eventBatches } = await import('../src/connection.js')
 
 test.after(() => rm(home, { recursive: true, force: true }))
@@ -170,6 +170,47 @@ test('a computer that slept counts no wait for it, and connects again rather tha
     sent.map((m) => m.type),
     ['events'],
     'nothing more on the old one',
+  )
+})
+
+// What the clock that stops is made of: Date.now() and mach_continuous_time both go on through a
+// Mac's sleep (review of #1037), so the runner sees the sleep as a gap in its own ticks.
+test('the awake clock takes a gap in its ticks as sleep, at the first look after the wake', () => {
+  let wall = 1_000_000
+  const awake = sleepAwareClock(() => wall)
+  const outbox = new Outbox(join(home, 'outbox-awake'), awake)
+  const tick = (seconds: number) => {
+    for (let i = 0; i < seconds; i++) {
+      wall += 1000
+      awake()
+    }
+  }
+  const start = awake()
+  outbox.push('a', event)
+  tick(60)
+  assert.equal(awake() - start, 60_000)
+  // Ten minutes asleep: nothing ticked. The first thing to run at the wake (here a replay's
+  // event, before any tick or heartbeat) already sees the sleep taken out.
+  wall += 10 * 60_000
+  outbox.push('woke', event)
+  assert.equal(awake() - start, 61_000)
+  tick(30)
+  // On a new connection, its first heartbeat before the replay's ack: 91 s awake, not reported.
+  const { connection, sent } = connected(outbox)
+  connection.checkWaiting(wall)
+  assert.ok(!sent.some((m) => m.type === 'events.waiting'))
+  // The event of the wake waited 30 s, as any other: sent again.
+  tick(1)
+  connection.checkWaiting(wall)
+  assert.ok(sent.some((m) => m.type === 'events' && m.events.some((e) => e.sessionId === 'woke')))
+  // Minutes after the wake, still unacknowledged: that is the API's, and reported.
+  tick(120)
+  connection.checkWaiting(wall)
+  const report = sent.at(-1)!
+  assert.equal(report.type, 'events.waiting')
+  assert.equal(
+    report.type === 'events.waiting' && report.threads.find((w) => w.sessionId === 'a')!.since,
+    new Date(wall - 212_000).toISOString(),
   )
 })
 

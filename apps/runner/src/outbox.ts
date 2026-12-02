@@ -25,13 +25,34 @@ type Stream = {
   since?: { seq: number; at: number }
 }
 
+/** How often the awake clock looks at the time: a longer gap between two looks was sleep. */
+const TICK_MS = 1_000
+/** A gap past this between two looks: the computer slept (or the process was stopped). */
+const ASLEEP_MS = 5_000
+
 /**
- * A clock that stops while the computer sleeps, in ms (libuv's: mach_absolute_time on macOS,
- * CLOCK_MONOTONIC on Linux). An event waits for the API only while the computer is awake: a Mac
- * that slept ten minutes with one unacknowledged must not report it as waiting ten minutes, and
- * alert, as it wakes (Dec 1, 2026).
+ * A clock that stops while the computer sleeps, in ms. No system clock does so everywhere: on
+ * macOS, Node's monotonic clock (mach_continuous_time) goes on through sleep, and so does
+ * Date.now(). So it ticks every second, and any look at it, a tick or not, first takes a gap
+ * longer than ASLEEP_MS since the last look as sleep: whatever runs first at a wake (an ack, an
+ * event, the heartbeat) sees the sleep already taken out. An event waits for the API only while
+ * the computer is awake: a Mac that slept ten minutes with one unacknowledged must not report it
+ * as waiting ten minutes, and alert, as it wakes (Dec 1, 2026).
  */
-export const awakeClock = () => performance.now()
+export function sleepAwareClock(wall: () => number = Date.now) {
+  let last = wall()
+  let asleep = 0
+  return () => {
+    const now = wall()
+    if (now - last > ASLEEP_MS) asleep += now - last - TICK_MS
+    last = now
+    return now - asleep
+  }
+}
+
+/** The runner's awake clock, ticking for as long as the process runs. */
+export const awakeClock = sleepAwareClock()
+setInterval(awakeClock, TICK_MS).unref()
 
 export class Outbox {
   private streams = new Map<string, Stream>()

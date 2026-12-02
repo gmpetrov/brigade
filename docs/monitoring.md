@@ -100,7 +100,9 @@ dropped on the closed socket, and its first report counted its sleep as the API'
 takes nothing from a connection it forgot (`forgotten`, kept with the socket across a
 hibernation) and closes it again; a runner whose heartbeat comes 90 s late connects again
 (`Connection.slept`), and counts how long an event waits on a clock that stops while the computer
-sleeps (`awakeClock`, `Outbox.waiting`): macOS's and Linux's monotonic clocks.
+sleeps (`sleepAwareClock`, `Outbox.waiting`): it ticks every second and takes any longer gap as
+sleep, since on macOS both `Date.now()` and Node's monotonic clock (`mach_continuous_time`) go on
+through it.
 
 A cloud computer `running` without its runner is mended before operators need to act
 (`src/cloud.ts`'s idle check, each minute, `recoverAway`; the rules are `recoveryStep` in
