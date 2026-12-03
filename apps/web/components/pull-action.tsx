@@ -56,12 +56,13 @@ export function PullMergeButton({
       <Button
         type="button"
         size="sm"
-        className="h-auto min-h-8 max-w-full shrink whitespace-normal rounded-2xl py-1.5 text-left leading-tight"
+        className="max-w-full min-w-0 rounded-full"
+        tooltip={busy ? undefined : label}
         disabled={busy}
         onClick={merge}
       >
         <GitMerge />
-        {busy ? 'Merging…' : label}
+        <span className="truncate">{busy ? 'Merging…' : label}</span>
       </Button>
       {error && <span className="text-xs text-destructive-text">{error}</span>}
     </span>
