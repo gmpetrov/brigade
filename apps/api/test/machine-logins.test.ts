@@ -178,3 +178,24 @@ test(
     assert.deepEqual([claude.email, claude.vendorOrg], ['bob@example.com', 'org-2'])
   },
 )
+
+test(
+  'a machine login left signing in from Brigade, then signed in on the machine itself, is ready',
+  { skip },
+  async () => {
+    const { hub } = fakeHub()
+    // Its sign-in from Brigade never ran (the computer went offline), or was lost with a restart;
+    // meanwhile the member ran `claude auth login` in a terminal on it.
+    await prisma.account.updateMany({
+      where: { computerId: computer.id, provider: 'claude_code', source: 'machine' },
+      data: { status: 'signing_in' },
+    })
+    await inHub(hub, () =>
+      syncMachineLogins(computer, memberId, [{ provider: 'claude_code', loggedIn: true }]),
+    )
+    const claude = await prisma.account.findFirstOrThrow({
+      where: { computerId: computer.id, provider: 'claude_code', source: 'machine' },
+    })
+    assert.equal(claude.status, 'ready')
+  },
+)

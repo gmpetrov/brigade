@@ -185,9 +185,14 @@ export function SignedOutError({
       {said}
     </>,
     !going && (
-      <Button type="button" size="xs" className="shrink-0" onClick={() => void start()}>
-        {failed || interrupted ? 'Try signing in again' : `Sign in to ${provider}`}
-      </Button>
+      <div className="flex shrink-0 items-center gap-2">
+        {/* The machine's own login may be signed in on the machine instead (a terminal, or an
+            older Brigade there that cannot sign it in from here): then the turn is tried again. */}
+        {machine && tryAgain}
+        <Button type="button" size="xs" className="shrink-0" onClick={() => void start()}>
+          {failed || interrupted ? 'Try signing in again' : `Sign in to ${provider}`}
+        </Button>
+      </div>
     ),
     <>
       {going && login && (

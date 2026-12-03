@@ -389,7 +389,16 @@ export const accounts = new Hono<AppEnv>()
     if (account.provider === 'endpoint' && account.computer.kind === 'cloud')
       await requireCloudEndpointRunner(scope, account.computerId)
     await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
-    await startLogin(scope, account, account.computer)
+    try {
+      await startLogin(scope, account, account.computer)
+    } catch (error) {
+      // Never started (its computer offline): the account is as it was, not left signing in.
+      await db.account.updateMany({
+        where: { id: account.id, status: 'signing_in' },
+        data: { status: account.status },
+      })
+      throw error
+    }
     return c.json({ ok: true })
   })
 
