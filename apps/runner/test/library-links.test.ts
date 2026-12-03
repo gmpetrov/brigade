@@ -77,7 +77,10 @@ test('a current file gone from the mirror is written again', async () => {
 test(
   'a copy it cannot replace (a folder it may not write in) is kept, with no link left over',
   {
-    skip: process.getuid?.() === 0 && 'root writes in any folder',
+    skip:
+      process.platform === 'win32'
+        ? 'Windows ignores read-only on folders'
+        : process.getuid?.() === 0 && 'root writes in any folder',
   },
   async () => {
     const { source, root, target } = await setup('locked')
