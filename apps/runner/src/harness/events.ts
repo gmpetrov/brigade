@@ -544,11 +544,32 @@ export class EventMapper {
      */
     private readonly closedApps: () => readonly string[] = () => [],
     /**
+     * Emitted message id for each text block under way (raw harness block id -> unique message id).
+     * Shared with the thread so a block handed over mid-stream finishes under the same id in the
+     * next runner, while harnesses that reset block counters per turn (ACP's `acp-text-N`) never
+     * collide across turns or streams.
+     */
+    private readonly textIds = new Map<string, string>(),
+    /** Builds the emitted message id for a newly started block (defaults to the harness's own id). */
+    private readonly makeMessageId: (raw: string) => string = (raw) => raw,
+    /**
      * Whether standalone `⚠ … quota reached` text blocks end the turn as out of usage:
      * enabled for Antigravity only, whose ACP stream reports quota stops as assistant text.
      */
     private readonly detectTextQuota = false,
   ) {}
+
+  /**
+   * Emitted message id for a text block under way. A block handed over from an older runner
+   * without `textIds` already streamed under its raw id, so it keeps that id until `text-end`.
+   */
+  private messageId(raw: string): string {
+    const existing = this.textIds.get(raw)
+    if (existing) return existing
+    const id = this.texts.has(raw) ? raw : this.makeMessageId(raw)
+    this.textIds.set(raw, id)
+    return id
+  }
 
   /**
    * Send the streamed text not sent yet, as one message.delta, masked (MaskedStream) as each of
@@ -584,6 +605,7 @@ export class EventMapper {
     const at = new Date().toISOString()
     switch (part.type) {
       case 'text-delta': {
+        const id = this.messageId(part.id)
         const before = this.texts.get(part.id) ?? ''
         const full = before + part.text
         this.texts.set(part.id, full)
@@ -600,7 +622,7 @@ export class EventMapper {
         const holdWarning = this.detectTextQuota && trimmed.startsWith('⚠') && trimmed.length <= 400
         // Then grouped (DELTA_EVERY_MS): what goes out of it meanwhile, as one delta.
         const pending = this.pending
-        if (pending && pending.id === part.id) {
+        if (pending && pending.id === id) {
           pending.text += text
           if (!holdWarning && !this.pendingTimer)
             this.pendingTimer = setTimeout(() => this.flush(), DELTA_EVERY_MS)
@@ -608,17 +630,19 @@ export class EventMapper {
         }
         // Another block's text (two replies in a row): the first one's goes first.
         this.flush()
-        this.pending = { id: part.id, text, at }
+        this.pending = { id, text, at }
         if (!holdWarning) this.pendingTimer = setTimeout(() => this.flush(), DELTA_EVERY_MS)
         return
       }
       case 'text-end': {
+        const id = this.messageId(part.id)
         this.streams.delete(part.id)
         const raw = this.texts.get(part.id) ?? ''
         this.texts.delete(part.id)
+        this.textIds.delete(part.id)
         const exhaustedReply = this.detectTextQuota ? EventMapper.exhaustedReply(raw) : undefined
         if (exhaustedReply) {
-          if (this.pending?.id === part.id) {
+          if (this.pending?.id === id) {
             clearTimeout(this.pendingTimer)
             this.pendingTimer = undefined
             this.pending = undefined
@@ -629,7 +653,7 @@ export class EventMapper {
           return
         }
         const { text, replies, choices, done } = replyCard(raw)
-        this.emit({ at, type: 'message.done', id: part.id, text })
+        this.emit({ at, type: 'message.done', id, text })
         // A card written at the end of the reply, recorded as the card tools recorded one: threads read it as before.
         const card = replies
           ? { toolName: SUGGEST_REPLIES_TOOL, input: replies, shown: replies.replies.length }
@@ -639,7 +663,7 @@ export class EventMapper {
               shown: choices.options.length,
             }
         if (card) {
-          const toolCallId = `${part.id}:${card.toolName}`
+          const toolCallId = `${id}:${card.toolName}`
           this.emit({
             at,
             type: 'tool.started',
@@ -662,7 +686,7 @@ export class EventMapper {
           this.emit({
             at,
             type: 'tool.started',
-            toolCallId: `${part.id}:${COMPLETE_THREAD_TOOL}`,
+            toolCallId: `${id}:${COMPLETE_THREAD_TOOL}`,
             toolName: COMPLETE_THREAD_TOOL,
             input: { summary: doneLine(done, text) },
           })
@@ -682,7 +706,7 @@ export class EventMapper {
           blockKind(signature) === NARRATION &&
           hasVisibleText(text)
         )
-          return this.emit({ at, type: 'message.done', id: part.id, text })
+          return this.emit({ at, type: 'message.done', id: this.makeMessageId(part.id), text })
         this.emit({ at, type: 'raw', source: 'reasoning', value: text })
         return
       }

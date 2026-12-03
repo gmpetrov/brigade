@@ -12,7 +12,6 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
   ANSWER_MESSAGE_TOOL,
-  loginOf,
   runModel,
   ASIDE_TOOLS,
   attachmentLines,
@@ -67,7 +66,7 @@ import { memoryRun } from './memory.js'
 import { memoryNews, threadMemory } from './memory-layers.js'
 import { tidyRun, type TidyFile } from './memory-tidy.js'
 import { MARKS_RULE, missedLines, ownReports, type Indexed, type LogEntry } from './said.js'
-import { parseTitle, TITLE_MODEL, titlePrompt } from './title.js'
+import { parseTitle, titleModel, titlePrompt } from './title.js'
 import { keepReplyImages, type StoreImage } from './reply-images.js'
 import { backgroundTasks, backgroundWait } from './harness/background.js'
 import { CLOUD, paths } from './config.js'
@@ -2235,7 +2234,7 @@ export class Threads {
   private async name(spec: ThreadSpec, text: string, from: string) {
     try {
       if (!(await this.backgroundRoom())) return
-      const model = TITLE_MODEL[loginOf(spec.teammate.harness, spec.teammate.model)]
+      const model = titleModel(spec.teammate.harness, spec.teammate.model)
       const answer = await runOnce({
         spec,
         ...this.memoryWorkDir(spec, 'title-runs'),

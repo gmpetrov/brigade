@@ -99,7 +99,8 @@ import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { MediaPreview, MessageAttachments, SentAttachments } from '@/components/attachments'
-import { notThrough, notThroughText, type Outgoing } from '@/components/queued-messages'
+import { notThroughText, type Outgoing } from '@/components/queued-messages'
+import { showNotThrough } from '@/lib/outgoing-messages'
 import { PdfPreview } from '@/components/file-preview'
 import { APP_NAMES, AppAccessAsk } from '@/components/app-access-ask'
 import { CredentialForm } from '@/components/credential-form'
@@ -182,6 +183,7 @@ import {
   type ChatEntry,
   type ClosingCall,
 } from '@/lib/chat-turn'
+import { TurnTracker } from '@/lib/turn-items'
 import { commandSummary } from '@/lib/command-summary'
 import { SideReply, type SideAction, type SideState } from '@/components/side-reply'
 import {
@@ -413,6 +415,10 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
   return useMemo(() => {
     const items: Item[] = []
     const byKey = new Map<string, Item>()
+    const tracker = new TurnTracker<
+      Extract<Item, { kind: 'assistant' }>,
+      Extract<Item, { kind: 'tool' }>
+    >((item) => items.push(item))
     // complete_thread calls waiting for their result: shown only if it refused (closingStep).
     const closing = new Map<string, ClosingCall>()
     let limits: Limits | undefined
@@ -466,6 +472,8 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
         idle = undefined
         commands = []
         handed = undefined
+        tracker.endTurn()
+        closing.clear()
       }
       shown = seq >= firstSeq && !inGap(gaps, seq)
       switch (e.type) {
@@ -513,13 +521,19 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           }
           // A merge's wake-up says again what its line just said: its turn shows, not the note.
           if (e.memberId === null && toldMerge(e.text)) {
-            if (!e.steered) turnStartedAt = undefined
-            else if (idle) idle = 'steered'
+            if (!e.steered) {
+              turnStartedAt = undefined
+              tracker.endTurn()
+              closing.clear()
+            } else if (idle) idle = 'steered'
             break
           }
           // Not steered into a turn: one still open never ended.
-          if (!e.steered) turnStartedAt = undefined
-          else if (idle) idle = 'steered'
+          if (!e.steered) {
+            turnStartedAt = undefined
+            tracker.endTurn()
+            closing.clear()
+          } else if (idle) idle = 'steered'
           // Brigade wrote it, even when sent in the name of the person who asked (resolving a
           // pull request's conflicts did, before it was sent as Brigade's).
           const fromBrigade = e.memberId === null || resolveConflictsNote(e.text) !== null
@@ -626,70 +640,80 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           break
         // Ids come from each teammate's own harness: keyed by teammate too.
         case 'message.delta': {
-          const key = `m${e.teammateId ?? ''}:${e.id}`
-          const item = byKey.get(key)
-          if (item?.kind === 'assistant') item.text += e.text
-          else
-            add({
+          tracker.messageDelta(
+            `m${e.teammateId ?? ''}:${e.id}`,
+            shown,
+            () => ({
               kind: 'assistant',
-              key,
+              key: `m${seq}`,
               seq,
               at: Date.parse(e.at),
               text: e.text,
               done: false,
               teammateId: e.teammateId,
-            })
+            }),
+            (item) => {
+              item.text += e.text
+            },
+          )
           break
         }
         case 'message.done': {
-          const key = `m${e.teammateId ?? ''}:${e.id}`
-          const item = byKey.get(key)
           const answers = e.answers ? { answers: e.answers } : {}
-          if (item?.kind === 'assistant')
-            Object.assign(item, { text: e.text, done: true, ...answers })
-          else
-            add({
+          tracker.messageDone(
+            `m${e.teammateId ?? ''}:${e.id}`,
+            shown,
+            () => ({
               kind: 'assistant',
-              key,
+              key: `m${seq}`,
               seq,
               at: Date.parse(e.at),
               text: e.text,
               done: true,
               teammateId: e.teammateId,
               ...answers,
-            })
+            }),
+            (item) => {
+              Object.assign(item, { text: e.text, done: true, ...answers })
+            },
+          )
           break
         }
         case 'message.images': {
-          const item = byKey.get(`m${e.teammateId ?? ''}:${e.id}`)
-          if (item?.kind === 'assistant') item.images = { ...item.images, ...e.images }
+          const item = tracker.messageImages(`m${e.teammateId ?? ''}:${e.id}`)
+          if (item) item.images = { ...item.images, ...e.images }
           break
         }
         case 'tool.started': {
-          const key = `t${e.teammateId ?? ''}:${e.toolCallId}`
+          const callKey = `t${e.teammateId ?? ''}:${e.toolCallId}`
           // Declaring the thread done shows as its Done line, not as a step: it waits for its
           // result, and shows only when refused (closingStep).
           if (bareToolName(e.toolName) === COMPLETE_THREAD_TOOL) {
-            closing.set(key, { seq, toolName: e.toolName, input: e.input })
+            closing.set(callKey, { seq, toolName: e.toolName, input: e.input })
             break
           }
-          // The same call started twice (repeated by the harness): one card.
-          if (byKey.has(key)) break
-          add({ kind: 'tool', key, seq, toolName: e.toolName, input: e.input, finished: false })
+          // The same call started twice within a turn (repeated by the harness): one card.
+          tracker.toolStarted(callKey, e.toolName, shown, () => ({
+            kind: 'tool',
+            key: `t${seq}`,
+            seq,
+            toolName: e.toolName,
+            input: e.input,
+            finished: false,
+          }))
           break
         }
         case 'tool.finished': {
-          const key = `t${e.teammateId ?? ''}:${e.toolCallId}`
-          const call = closing.get(key)
+          const callKey = `t${e.teammateId ?? ''}:${e.toolCallId}`
+          const call = closing.get(callKey)
           if (call) {
-            closing.delete(key)
+            closing.delete(callKey)
             const step = closingStep(call, e.output, e.isError)
-            if (step && !byKey.has(key)) add({ kind: 'tool', key, ...step })
+            if (step && shown) items.push({ kind: 'tool', key: `t${call.seq}`, ...step })
             break
           }
-          const item = byKey.get(key)
-          if (item?.kind === 'tool')
-            Object.assign(item, { output: e.output, isError: e.isError, finished: true })
+          const item = tracker.toolFinished(callKey)
+          if (item) Object.assign(item, { output: e.output, isError: e.isError, finished: true })
           break
         }
         case 'approval.requested':
@@ -766,6 +790,8 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           turnStartedAt = undefined
           background = new Map()
           idle = undefined
+          tracker.endTurn()
+          closing.clear()
           break
         case 'error':
           add({
@@ -1149,12 +1175,15 @@ function ReplyQuote({ reply, author }: { reply: ReplyTo; author?: string }) {
  */
 export function OutgoingMessage({
   message: m,
+  fresh = true,
   teammates,
   onRetry,
   onEdit,
   onDiscard,
 }: {
   message: Outgoing
+  /** False while showing a cached snapshot or reconnecting: holds the "Not delivered" alert. */
+  fresh?: boolean
   teammates: { id: string; name: string }[]
   onRetry: () => void
   onEdit: () => void
@@ -1167,7 +1196,7 @@ export function OutgoingMessage({
   const files = m.uploads.filter((u) => !pictures.has(u.key))
   const asked = startingCommand(written, skillNames)
   const text = asked ? asked.rest : written
-  const failed = notThrough(m)
+  const failed = showNotThrough(m, fresh)
   const replyTo = m.with.replyTo
   return (
     <div

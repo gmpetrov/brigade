@@ -61,6 +61,8 @@ test('suppresses Antigravity CLI warning text block and marks mapper exhausted o
     undefined,
     false,
     undefined,
+    undefined,
+    undefined,
     true,
   )
   agyMapper.map({ type: 'text-delta', id: 'msg-1', text: warning } as never)
@@ -95,6 +97,8 @@ test('normal replies mentioning quota reached or external rate limits are not tr
       undefined,
       undefined,
       false,
+      undefined,
+      undefined,
       undefined,
       true,
     )
