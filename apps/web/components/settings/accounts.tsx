@@ -85,6 +85,8 @@ export default function Accounts() {
     provider === 'endpoint' ? setAdding({ computerId }) : void add(provider, computerId)
 
   const online = usableComputers(computers.data)
+  const addingOnCloud =
+    adding !== null && online.find((c) => c.id === adding.computerId)?.kind === 'cloud'
   // Google accounts for Antigravity only with the antigravity_harness feature, OpenRouter keys
   // (which only Pi runs on) with pi_harness, or once one is here.
   const shown = (provider: Account['provider'], feature: 'antigravity_harness' | 'pi_harness') =>
@@ -174,20 +176,7 @@ export default function Accounts() {
                     : `Add ${harnessLabel(provider)} account`}
                 </>
               )
-              // An endpoint only on a member's own computer, for now (docs/harnesses.md).
-              const where =
-                provider === 'endpoint' ? online.filter((c) => c.kind !== 'cloud') : online
-              if (where.length === 0)
-                return (
-                  <Button
-                    key={provider}
-                    variant="outline"
-                    disabled
-                    title="OpenAI-compatible endpoints run on your own computer for now: link one under Computers."
-                  >
-                    {label}
-                  </Button>
-                )
+              const where = online
               // With one computer there is nothing to pick: sign in there at once.
               const [only] = where
               if (only && where.length === 1)
@@ -246,8 +235,9 @@ export default function Accounts() {
             >
               <p className="text-muted-foreground">
                 Any API that speaks OpenAI&apos;s chat completions: Together, Groq, DeepInfra, your
-                own vLLM… Pi runs its models, on this computer of yours (not the cloud computer, for
-                now). Brigade lists them with your key next.
+                own vLLM… Pi runs its models on{' '}
+                {addingOnCloud ? 'the cloud computer' : 'this computer of yours'}. Brigade lists
+                them with your key next.
               </p>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="endpoint-url">Address</Label>
@@ -261,8 +251,10 @@ export default function Accounts() {
                   autoComplete="off"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Where its /models and /chat/completions are, usually ending in /v1. http only for
-                  localhost, on your own computer.
+                  Where its /models and /chat/completions are, usually ending in /v1.{' '}
+                  {addingOnCloud
+                    ? 'From the cloud computer, only a public https address: one on your own computer or network is not reachable from there.'
+                    : 'http only for localhost, on your own computer.'}
                 </p>
               </div>
               <div className="flex flex-col gap-1.5">

@@ -6,6 +6,7 @@ import {
   PI_PROTOCOL,
   ANTIGRAVITY_PROTOCOL,
   OPENROUTER_PROTOCOL,
+  ENDPOINT_CLOUD_PROTOCOL,
   ENDPOINT_PROTOCOL,
   teammateHarness,
   loginName,
@@ -358,7 +359,11 @@ async function piAllowed(thread: LoadedThread, login: HarnessId) {
       message:
         "This computer's Brigade is too old to run OpenRouter models. It updates by itself after a quiet while; try again then.",
     })
-  if (login === 'endpoint' && protocol !== undefined && protocol < ENDPOINT_PROTOCOL)
+  if (
+    login === 'endpoint' &&
+    protocol !== undefined &&
+    protocol < (thread.computer.kind === 'cloud' ? ENDPOINT_CLOUD_PROTOCOL : ENDPOINT_PROTOCOL)
+  )
     throw new HTTPException(409, {
       message:
         "This computer's Brigade is too old to run an OpenAI-compatible endpoint's models. It updates by itself after a quiet while; try again then.",

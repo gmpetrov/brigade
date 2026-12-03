@@ -48,6 +48,19 @@ the install across restarts.
   `NOTICE` file (`vendor/serve-sim/NOTICE`) is verified at install time and preserved alongside
   the vendored `LICENSE` files; `serve-emu` does not ship an upstream `NOTICE` file.
 
+### Android prerequisites
+
+`LocalDeviceHost.platformAvailability()` offers Android only when the SDK has, besides Platform-Tools:
+
+- the **Command-line Tools** (`cmdline-tools/latest/bin/avdmanager`): expo-device-hub lists AVDs with it, and
+  without it every listing fails, so an emulator it boots never shows as online ("Failed while waiting for
+  … to come online");
+- an **Emulator** that takes `-camera-back imagefile:` (asked with `emulator -help-camera-back`, once per
+  emulator revision): the hub passes it, and an older one (35.2.10) exits at once with code 1.
+
+Otherwise Android is unavailable with the reason and the Android Studio setting that fixes it, its stopped
+AVDs are not listed, and `device_open` refuses to boot one with that reason.
+
 ### TURN credentials (`apps/api/src/devices-turn.ts`)
 
 - Cloudflare Realtime TURN secrets (`CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_API_TOKEN`)

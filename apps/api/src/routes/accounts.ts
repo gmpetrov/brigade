@@ -1,6 +1,7 @@
 import {
   ANTIGRAVITY_PROTOCOL,
   OPENROUTER_PROTOCOL,
+  ENDPOINT_CLOUD_PROTOCOL,
   ENDPOINT_PROTOCOL,
   AddAccount,
   parseEndpointModel,
@@ -32,6 +33,7 @@ type AccountRow = {
   provider: string
   source: 'machine' | 'brigade'
   endpoint?: unknown
+  removingAt?: Date | null
 }
 
 /** An endpoint account's address and models (Account.endpoint), as the API wrote them. */
@@ -155,6 +157,23 @@ async function requireKeyRunner(
     })
 }
 
+/** An endpoint on a cloud computer, only with a runner that runs one there (ENDPOINT_CLOUD_PROTOCOL). */
+async function requireCloudEndpointRunner(scope: WorkspaceScope, computerId: string) {
+  const protocol = await hubs
+    .get(scope.workspaceId)
+    .runnerProtocol(computerId)
+    .catch(() => undefined)
+  if (protocol !== undefined && protocol < ENDPOINT_CLOUD_PROTOCOL)
+    throw new HTTPException(409, {
+      message:
+        "The cloud computer's Brigade is too old to run an OpenAI-compatible endpoint. It updates by itself after a quiet while; try again then.",
+    })
+}
+
+/** Its removal began (Change address): it only goes on, and Remove finishes one cut short. */
+const beingRemoved = () =>
+  new HTTPException(409, { message: 'This account is being removed: remove it again.' })
+
 /** Run the vendor's sign-in on the account's computer, in its workspace's hub (src/logins.ts). */
 async function startLogin(
   scope: WorkspaceScope,
@@ -162,6 +181,7 @@ async function startLogin(
   computer: { id: string; kind: string },
   options?: { keepLive?: boolean },
 ) {
+  if (account.removingAt) throw beingRemoved()
   const started = await hubs.get(scope.workspaceId).startLogin(
     {
       accountId: account.id,
@@ -254,14 +274,10 @@ export const accounts = new Hono<AppEnv>()
       requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'pi_harness')
       await requireKeyRunner(scope, computer.id, input.provider, 'add')
     }
-    // An endpoint only on a member's own computer for now: Pi's requests to it follow redirects
-    // the runner cannot hold to its address rules, and a cloud computer's runner reaches what its
-    // teammates may not (docs/harnesses.md).
+    // On a cloud computer, only a runner that calls it through its relay (ENDPOINT_CLOUD_PROTOCOL,
+    // docs/harnesses.md): an older one refuses it there.
     if (input.provider === 'endpoint' && computer.kind === 'cloud')
-      throw new HTTPException(409, {
-        message:
-          'OpenAI-compatible endpoints run on your own computer for now, not on the cloud computer.',
-      })
+      await requireCloudEndpointRunner(scope, computer.id)
     // Onboarding's retry, under a lock on the member, computer and provider: a sign-in of theirs
     // that never got through (failed, or left signing in) is signed in again rather than joined
     // by another row, whatever their dashboard had loaded, and two clicks at once make one row and
@@ -343,7 +359,10 @@ export const accounts = new Hono<AppEnv>()
         message: `Sign in to ${providerName(account.provider)} on ${account.computer.name} itself`,
       })
     }
+    if (account.removingAt) throw beingRemoved()
     await requireKeyRunner(scope, account.computerId, account.provider, 'sign in')
+    if (account.provider === 'endpoint' && account.computer.kind === 'cloud')
+      await requireCloudEndpointRunner(scope, account.computerId)
     await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
     await startLogin(scope, account, account.computer)
     return c.json({ ok: true })
@@ -402,6 +421,28 @@ export const accounts = new Hono<AppEnv>()
     const hub = hubs.get(scope.workspaceId)
     await requireKeyRunner(scope, account.computerId, account.provider, 'remove')
     await hub.cancelLogin(account.id)
+    // `?unused=1` (the dashboard's Change address): removed only while it never worked, so one
+    // that signed in meanwhile (in another tab, say) is kept rather than removed from under the
+    // threads that picked it since. Claimed under its row's lock, which a sign-in's outcome waits
+    // for: one that landed first is seen here, and once claimed none lands (finishLogin writes
+    // only to a row not being removed), however long telling its computer takes.
+    const unused = c.req.query('unused') === '1'
+    if (unused) {
+      const claimed = await prisma.$transaction(async (tx) => {
+        const [now] = await tx.$queryRaw<{ status: string; endpoint: unknown }[]>`
+          SELECT status, endpoint FROM "Account"
+          WHERE id = ${account.id} AND "workspaceId" = ${scope.workspaceId}
+          FOR UPDATE`
+        if (!now) return false
+        if (now.status === 'ready' || (endpointOfRow(now)?.models.length ?? 0) > 0)
+          throw new HTTPException(409, {
+            message: 'This endpoint signed in meanwhile and is in use: it was kept.',
+          })
+        await tx.account.update({ where: { id: account.id }, data: { removingAt: new Date() } })
+        return true
+      })
+      if (!claimed) return c.body(null, 204)
+    }
     if (account.source === 'brigade') {
       // An OpenRouter key only to a runner that keeps them, checked on the connection it goes to:
       // one that connected since the check above would drop it, and its key would stay.
@@ -418,6 +459,8 @@ export const accounts = new Hono<AppEnv>()
             : {},
         ))
       ) {
+        // Not sent this time, but an earlier try may have been (and its runner erased the key): the
+        // claim stays, never lifted, so no sign-in lands on it, and only its removal goes on.
         throw new HTTPException(409, {
           message: keys
             ? 'That computer is offline, or its Brigade is too old to remove this key. Start it, or try again once it has updated, to remove the key stored there.'

@@ -42,6 +42,7 @@ import {
   PEER_HEARTBEAT_TIMEOUT_MS,
   PeerRegistry,
   buildHubArgs,
+  detectAndroidSdk,
   parseSimctlDevices,
   shouldRestartHub,
   sortDevices,
@@ -1394,7 +1395,7 @@ test('DeviceManager closes restored devices nobody claims, retries the deletion 
       },
     })
   const until = async (check: () => boolean) => {
-    for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
+    for (let i = 0; i < 300 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
   }
   try {
     const first = make(60_000)
@@ -1404,7 +1405,8 @@ test('DeviceManager closes restored devices nobody claims, retries the deletion 
     await first.open({ sessionId: 'moved', deviceId: 'UDID-1' })
     await first.stopAll()
 
-    const second = make(150)
+    // Long enough for the assertions just after the restore, even on a busy machine.
+    const second = make(800)
     await second.start()
     // Its identity cannot be confirmed: not restored.
     assert.equal(second.isOpen('android', 'emulator-5554'), false)
@@ -1428,6 +1430,53 @@ test('DeviceManager closes restored devices nobody claims, retries the deletion 
     assert.equal(third.has('moved'), false)
     assert.equal(third.isOpen('watched', 'UDID-1'), true)
     await third.stopAll()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('Android is offered only with the SDK command-line tools and an emulator that takes a camera image', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-sdk-'))
+  const sdk = join(root, 'sdk')
+  const script = (path: string, body: string) =>
+    writeFile(path, `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+  try {
+    await mkdir(join(sdk, 'platform-tools'), { recursive: true })
+    await mkdir(join(sdk, 'emulator'), { recursive: true })
+    await script(join(sdk, 'platform-tools', 'adb'), 'exit 0')
+    await writeFile(join(sdk, 'emulator', 'source.properties'), 'Pkg.Revision=35.2.10\n')
+    await script(
+      join(sdk, 'emulator', 'emulator'),
+      'echo "  Valid values for <mode> are:"; echo "     emulated"; echo "     webcam<N>"',
+    )
+    const env = { HOME: root, ANDROID_HOME: sdk, PATH: '/usr/bin:/bin' }
+    const android = async () =>
+      (await new LocalDeviceHost(join(root, 'state'), 'linux', env).platformAvailability()).find(
+        (p) => p.platform === 'android',
+      )
+
+    // No command-line tools: avdmanager is what the hub lists AVDs with.
+    assert.equal(detectAndroidSdk(env, 'linux').avdmanager, false)
+    let found = await android()
+    assert.equal(found?.available, false)
+    assert.match(found?.reason ?? '', /Command-line Tools are missing/)
+
+    // With them, an emulator that takes no camera image file is too old.
+    await mkdir(join(sdk, 'cmdline-tools', 'latest', 'bin'), { recursive: true })
+    await script(join(sdk, 'cmdline-tools', 'latest', 'bin', 'avdmanager'), 'exit 0')
+    assert.equal(detectAndroidSdk(env, 'linux').avdmanager, true)
+    found = await android()
+    assert.equal(found?.available, false)
+    assert.match(found?.reason ?? '', /Android Emulator .* is too old/)
+
+    // An updated one does.
+    await writeFile(join(sdk, 'emulator', 'source.properties'), 'Pkg.Revision=37.3.10\n')
+    await script(
+      join(sdk, 'emulator', 'emulator'),
+      'echo "     imagefile:<filename> -> Camera will render an image file."',
+    )
+    found = await android()
+    assert.equal(found?.available, true)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

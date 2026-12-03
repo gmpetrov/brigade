@@ -3,15 +3,19 @@
 // which Pi runs that API's models on. Its "sign-in" is the key pasted for the address the account
 // was added with: the runner lists the endpoint's models with it (GET <address>/models), then keeps
 // the address, the key and the models in the account's folder, readable by the runner alone, and
-// backed up like the other logins (account-backups.ts). Pi runs inside the runner and reads it there
-// (harness/pi.ts): the key never reaches a teammate's environment, its commands or its files.
-import { lookup } from 'node:dns/promises'
+// backed up like the other logins (account-backups.ts). Pi runs inside the runner and calls the
+// endpoint through the runner's relay (endpoint-relay.ts), which adds the key: the key never reaches
+// a teammate's environment, its commands or its files, nor Pi itself. Every call the runner makes to
+// an endpoint goes through endpoint-net.ts, which follows no redirect and, on a cloud computer,
+// connects only to public addresses.
 import { readFile } from 'node:fs/promises'
-import { isIP } from 'node:net'
 import { join } from 'node:path'
-import { type AccountRef, EndpointModels, EndpointUrl } from '@brigade/contracts'
+import { type AccountRef, EndpointModels } from '@brigade/contracts'
 import { CLOUD } from './config.js'
+import { NOT_PUBLIC, guardedFetch, reachableNow } from './endpoint-net.js'
 import { commitLoginFile, keyId } from './openrouter.js'
+
+export { privateAddress, reachable, reachableNow } from './endpoint-net.js'
 
 /** The account's file in its folder (ACCOUNT_LOGIN_FILES): its address, key and models. */
 export const ENDPOINT_FILE = 'endpoint.json'
@@ -29,79 +33,9 @@ export const ENDPOINT_FILE_MAX = 60_000
 
 export type Endpoint = { baseUrl: string; key: string; models: string[] }
 
-/**
- * Why an endpoint does not run on a cloud computer, for now: Pi's requests to it go through an
- * OpenAI client that follows redirects, which the runner cannot hold to its address rules
- * (reachableNow covers the address it is given, not where it is sent on).
- */
-export const ON_CLOUD =
-  'OpenAI-compatible endpoints run on your own computer for now, not on the cloud computer.'
-
 /** Never let a key reach a message. */
 const redact = (text: string, key: string) =>
   key && key !== NO_KEY ? text.split(key).join('[key]') : text
-
-/** Whether an IP address is the computer itself, a private network's, or link-local (metadata). */
-export function privateAddress(address: string): boolean {
-  const ip = address.replace(/^\[|\]$/g, '').toLowerCase()
-  if (isIP(ip) === 6) {
-    // An IPv4 address written as IPv6 (::ffff:10.0.0.1) is that IPv4 address.
-    const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)?.[1]
-    if (mapped) return privateAddress(mapped)
-    return ip === '::' || ip === '::1' || /^(fc|fd|fe[89ab])/.test(ip)
-  }
-  const v4 = ip
-    .match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/)
-    ?.slice(1)
-    .map(Number)
-  if (!v4) return false
-  const [a, b] = v4 as [number, number]
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 100 && b >= 64 && b <= 127)
-  )
-}
-
-/**
- * Whether the runner may call this address, by its text alone. On a cloud computer, never the
- * computer itself nor a private or link-local address: the runner reaches what its teammates may
- * not (its own services, the provider's metadata). On a member's own machine, their localhost too
- * (a local Ollama). `reachableNow` also resolves the name.
- */
-export function reachable(baseUrl: string, cloud = CLOUD): boolean {
-  if (!EndpointUrl.safeParse(baseUrl).success) return false
-  if (!cloud) return true
-  const host = new URL(baseUrl).hostname.replace(/^\[|\]$/g, '').toLowerCase()
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal'))
-    return false
-  return !isIP(host) || !privateAddress(host)
-}
-
-/**
- * Whether the runner may call this address now: by its text, and on a cloud computer by every
- * address its name resolves to, none of them private (a public name pointing inside). Asked before
- * each call the runner makes to it (the models list) and before each Pi session on it; https on a
- * cloud computer keeps a name that resolves elsewhere since from completing a handshake with the
- * computer's plain-http services (its metadata).
- */
-export async function reachableNow(
-  baseUrl: string,
-  cloud = CLOUD,
-  resolve: (host: string) => Promise<string[]> = async (host) =>
-    (await lookup(host, { all: true, verbatim: true })).map((a) => a.address),
-): Promise<boolean> {
-  if (!reachable(baseUrl, cloud)) return false
-  if (!cloud) return true
-  const host = new URL(baseUrl).hostname.replace(/^\[|\]$/g, '')
-  if (isIP(host)) return true
-  const addresses = await resolve(host).catch(() => [] as string[])
-  return addresses.length > 0 && !addresses.some(privateAddress)
-}
 
 /** `/models` under the endpoint's address. */
 const modelsUrl = (baseUrl: string) => `${baseUrl.replace(/\/+$/, '')}/models`
@@ -114,13 +48,10 @@ const modelsUrl = (baseUrl: string) => `${baseUrl.replace(/\/+$/, '')}/models`
 export async function listModels(
   baseUrl: string,
   key: string,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = guardedFetch,
   resolve?: (host: string) => Promise<string[]>,
 ): Promise<string[]> {
-  if (!(await reachableNow(baseUrl, CLOUD, resolve)))
-    throw new Error(
-      'This endpoint’s address is not one Brigade calls from a cloud computer: use its public https address.',
-    )
+  if (!(await reachableNow(baseUrl, CLOUD, resolve))) throw new Error(NOT_PUBLIC)
   let response: Response
   try {
     response = await fetcher(modelsUrl(baseUrl), {
@@ -156,6 +87,41 @@ export async function listModels(
     .slice(0, 300)
   if (models.length === 0) throw new Error('The endpoint listed no models.')
   return EndpointModels.parse(models)
+}
+
+/**
+ * Check the key itself, at no cost: an endpoint's `/models` may answer without one (OpenUncensored's
+ * does), so its list says nothing of the key. An empty chat completion is refused before it is read
+ * when its key is wrong (401 or 403), and for its missing model otherwise (400): nothing runs, nothing
+ * is billed. At best: an endpoint that reads the body before the key answers 400 or 422 to any key,
+ * and a wrong one then passes, to fail at the first turn. Throws only when the endpoint refuses the
+ * key; an endpoint that answers otherwise, or not at all, is taken at its list.
+ */
+export async function checkKey(
+  baseUrl: string,
+  key: string,
+  fetcher: typeof fetch = guardedFetch,
+): Promise<void> {
+  if (!key || key === NO_KEY) return
+  let response: Response
+  try {
+    response = await fetcher(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        authorization: `Bearer ${key}`,
+      },
+      body: '{}',
+      redirect: 'error',
+      signal: AbortSignal.timeout(LIST_MS),
+    })
+  } catch {
+    return
+  }
+  await response.body?.cancel().catch(() => undefined)
+  if (response.status === 401 || response.status === 403)
+    throw new Error('The endpoint refused this key.')
 }
 
 /**
@@ -251,7 +217,7 @@ export class EndpointLogin {
     onPrompt: (prompt: Prompt) => void,
     private readonly onDone: (done: Done) => void,
     timeoutMs: number,
-    private readonly fetcher: typeof fetch = fetch,
+    private readonly fetcher: typeof fetch | undefined = guardedFetch,
   ) {
     this.timer = setTimeout(() => this.cancel('Sign-in timed out'), timeoutMs)
     queueMicrotask(() => {
@@ -266,7 +232,6 @@ export class EndpointLogin {
     this.checking = true
     void (async () => {
       try {
-        if (CLOUD) throw new Error(ON_CLOUD)
         if (/\s/.test(key)) throw new Error('An API key has no spaces in it.')
         // As its file keeps them: the models a backup can hold (fitted).
         const { models } = fitted({
@@ -274,6 +239,7 @@ export class EndpointLogin {
           key,
           models: await listModels(this.baseUrl, key, this.fetcher),
         })
+        await checkKey(this.baseUrl, key, this.fetcher)
         // Kept only while this is still the account's sign-in (not cancelled, not replaced).
         const kept = await saveEndpoint(
           this.dir,

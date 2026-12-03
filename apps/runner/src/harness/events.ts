@@ -19,6 +19,7 @@ import {
   type TicketAnswer,
   type TokenCounts,
 } from '@brigade/contracts'
+import { modelRefused } from '../codex-plan.js'
 import { codexRestartRefused } from './codex-restart.js'
 import { ASK_USER_TOOL, OPEN_TICKET_TOOL } from './tools.js'
 
@@ -438,6 +439,11 @@ export class EventMapper {
   exhausted: { resetsAt: string | null } | undefined
   /** The harness no longer has the conversation it was to resume (sessionLost); `error` says so. */
   lost = false
+  /**
+   * Codex refused the model on the account's ChatGPT plan (codex-plan.ts); `error` says so, shown
+   * only if the turn is not run again on another model (HarnessThread.run).
+   */
+  refusedModel = false
   /** Calls of a pausing tool (open_ticket) with input nobody could answer. */
   rejected: { toolCallId: string; toolName: string; error: string }[] = []
   /** Calls already shown as started: one repeated after its result must not show twice. */
@@ -791,6 +797,7 @@ export class EventMapper {
         this.error ??= message
         // No failure of the teammate's: the thread goes on in a new session (HarnessThread.run).
         if (EventMapper.sessionLost(message)) return void (this.lost = true)
+        if (modelRefused(message)) return void (this.refusedModel = true)
         return this.emit({ at, type: 'error', message })
       }
       case 'raw': {

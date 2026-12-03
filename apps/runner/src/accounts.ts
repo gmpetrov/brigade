@@ -24,7 +24,7 @@ import {
   signInDir,
 } from './harness/antigravity.js'
 import { EndpointLogin } from './endpoint.js'
-import { KeyLogin } from './openrouter.js'
+import { commitsEnded, KeyLogin } from './openrouter.js'
 import { shareAccount } from './teammates.js'
 import { harnessEnv } from './harness/env.js'
 import { vendorCli, type Vendor } from './vendor-cli.js'
@@ -492,8 +492,12 @@ export class Accounts {
     },
     /** The vendor CLI for a sign-in, installed if need be (vendor-cli.ts); tests give their own. */
     private readonly cliFor: typeof vendorCli = vendorCli,
-    /** OpenRouter's API, for the key check (openrouter.ts); tests give their own. */
-    private readonly fetcher: typeof fetch = fetch,
+    /**
+     * OpenRouter's API, for the key check (openrouter.ts), and an endpoint's models; tests give
+     * their own. Without one, an endpoint is called through the runner's guarded way out
+     * (endpoint-net.ts), never plain fetch.
+     */
+    private readonly fetcher?: typeof fetch,
   ) {}
 
   /** `baseUrl`: an OpenAI-compatible endpoint's address, for its sign-in (endpoint.ts). */
@@ -523,7 +527,7 @@ export class Accounts {
         loginId,
         account.provider === 'endpoint'
           ? new EndpointLogin(account, dir, baseUrl!, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher)
-          : new KeyLogin(account, dir, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher),
+          : new KeyLogin(account, dir, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher ?? fetch),
       )
       return
     }
@@ -595,9 +599,15 @@ export class Accounts {
       return cleanRemoved({ accountsDir: ACCOUNTS_DIR, copies: CLOUD })
     }
     // An OpenRouter or endpoint key has nothing to sign out of: it goes with its folder (the person
-    // may also delete it on OpenRouter, or the endpoint's own site).
-    if (account.provider === 'openrouter' || account.provider === 'endpoint')
+    // may also delete it on OpenRouter, or the endpoint's own site). Its sign-in under way first
+    // stops, and a key whose rename was already under way lands before the folder goes: no key
+    // is written into it once removed.
+    if (account.provider === 'openrouter' || account.provider === 'endpoint') {
+      for (const login of this.logins.values())
+        if (login.account.id === account.id) login.cancel('Removed')
+      await commitsEnded(dir)
       return void (await rm(dir, { recursive: true, force: true }))
+    }
     await run(
       account.provider === 'codex' ? 'codex' : 'claude',
       account.provider === 'codex' ? ['logout'] : ['auth', 'logout'],
