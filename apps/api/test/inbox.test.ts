@@ -732,6 +732,43 @@ describe('the Inbox', { skip }, () => {
     assert.equal(await mutedSender(db, `other-${id}@gmail.com`), null)
   })
 
+  test('a Google Group at the mailbox’s address: its address is never muted; unmuting leaves out its list headers', async () => {
+    const db = scoped(scope)
+    const own = `desk-${id}@acme-${id}.test`
+    await prisma.mailAddress.update({ where: { id: support.id }, data: { publicAddress: own } })
+    try {
+      // What the group puts on every mail it relays, whoever wrote it.
+      const group = (original: string) => ({
+        'list-id': `<${own.replace('@', '.')}>`,
+        'list-unsubscribe': '<mailto:googlegroups-manage+1+unsubscribe@googlegroups.com>',
+        precedence: 'list',
+        'x-original-sender': original,
+      })
+      const row = (m: { id: string }) =>
+        prisma.mailMessage.findUniqueOrThrow({ where: { id: m.id } })
+      // From the address, in someone else's name: muting it would mute everyone it relays.
+      const relayed = await mail(support, {
+        fromAddress: own,
+        headers: group(`ann-${id}@shop-${id}.test`),
+      })
+      for (const kind of ['address', 'domain'] as const)
+        await assert.rejects(inbox.muteSender(db, as(1), `mail:${relayed.id}`, kind), /own address/)
+      assert.equal((await row(relayed)).noise, null)
+
+      // A person's mail through the group: muted, then unmuted, back To do, not list mail.
+      const ann = await mail(support, {
+        fromAddress: `ann-${id}@shop-${id}.test`,
+        headers: group(`ann-${id}@shop-${id}.test`),
+      })
+      await inbox.muteSender(db, as(1), `mail:${ann.id}`, 'address')
+      assert.equal((await row(ann)).noise, 'muted')
+      await inbox.unmuteSender(db, as(1), `mail:${ann.id}`)
+      assert.equal((await row(ann)).noise, null)
+    } finally {
+      await prisma.mailAddress.update({ where: { id: support.id }, data: { publicAddress: null } })
+    }
+  })
+
   test('unmute sorts again: another mute still holds, a newsletter stays in Other', async () => {
     const db = scoped(scope)
     const domain = `corp-${id}.test`

@@ -106,6 +106,8 @@ export const KEPT_HEADERS = [
   'list-id',
   'list-unsubscribe',
   'list-post',
+  'x-original-sender',
+  'x-original-from',
   'content-type',
   'from',
   'reply-to',
@@ -172,6 +174,20 @@ export function relayedByOwnList(
     id === own.replace('@', '.') ||
     addressesIn(headers['list-post']?.replace(/mailto:/gi, '')).includes(own)
   )
+}
+
+/**
+ * Who a list at the mailbox's own address relayed it for, when that is someone else than the
+ * address: the original sender a Google Group names (X-Original-Sender, else X-Original-From).
+ * Null for any other mail, and for the address's own mail the list relayed back (a reply sent
+ * from it with the list in Cc, mail Brigade sent from it). The list's word, never proof: it
+ * decides that a mail is not the address's own, never who may prompt a teammate.
+ */
+export function relayedFor(headers: Record<string, string>, address: string | null | undefined) {
+  if (!address || !relayedByOwnList(headers, address)) return null
+  const original =
+    addressesIn(headers['x-original-sender'])[0] ?? addressesIn(headers['x-original-from'])[0]
+  return original && original !== address.toLowerCase() ? original : null
 }
 
 /**
