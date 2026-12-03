@@ -73,10 +73,12 @@ import { ThreadFileView } from '@/components/thread-file-view'
 import { getDraft, draftKey } from '@/lib/code-drafts'
 window.getDraft = () => getDraft(draftKey('th','tm','draft.md'))
 window.disk = 'A'
-const target = {kind:'thread_file',threadId:'th',teammateId:'tm',path:'draft.md'}
+const initial = {kind:'thread_file',threadId:'th',teammateId:'tm',path:'draft.md'}
+// The same file named another way, as a message may name it.
+const alias = {...initial,path:'./draft.md'}
 function App() {
-  const [open, setOpen] = useState(true)
-  return <><button onClick={() => setOpen(v => !v)}>Switch tab</button>{open && <ThreadFileView target={target} label="draft.md" />}</>
+  const [shown, setShown] = useState(initial)
+  return <><button onClick={() => setShown(null)}>Close</button><button onClick={() => setShown(alias)}>Open as ./draft.md</button>{shown && <ThreadFileView key={shown.path} target={shown} label="draft.md" />}</>
 }
 createRoot(document.getElementById('root')).render(<App/>)
 `
@@ -110,8 +112,9 @@ test('thread file saves that race end with the computer holding what shows', { s
     await page.waitForFunction(() => window.editor?.document === 'A')
     await page.getByLabel('Markdown').fill('B')
     await page.waitForFunction(() => window.disk === 'B' && window.releaseFirst)
-    await page.getByRole('button', { name: 'Switch tab' }).click()
-    await page.getByRole('button', { name: 'Switch tab' }).click()
+    // Closed while B's save is on its way, and opened again under another name.
+    await page.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: 'Open as ./draft.md' }).click()
     await page.waitForTimeout(500)
     assert.equal(
       await page.getByLabel('Markdown').count(),

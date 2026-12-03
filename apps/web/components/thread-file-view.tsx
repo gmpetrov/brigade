@@ -50,11 +50,15 @@ const OFFLINE_PAUSE_MS = 15_000
 type Props = Omit<DocumentEditorProps, 'target'> & { target: ThreadFileTarget }
 
 /**
- * The saves of an editor of a file that closed, by file, until they are done: the file opens
- * again only then, so it reads what they wrote and the edits they kept, and their answers can
- * no longer change what the new editor keeps.
+ * The saves of an editor of a file that closed, by teammate's folder, until they are done: a
+ * file of that folder opens again only then, so it reads what they wrote and the edits they
+ * kept, and their answers can no longer change what the new editor keeps. By folder rather than
+ * by path: the same file can be named several ways (`draft.md`, `./draft.md`, its absolute path),
+ * and which file a name reads is only known once it is read.
  */
 const closing = new Map<string, Promise<void>>()
+const folderOf = (target: ThreadFileTarget) =>
+  JSON.stringify([target.threadId, target.teammateId ?? ''])
 
 export function ThreadFileView(props: Props) {
   const { target } = props
@@ -63,7 +67,7 @@ export function ThreadFileView(props: Props) {
   const access = useThreadAccess(target.threadId)
   useEffect(() => {
     let live = true
-    const saving = closing.get(JSON.stringify(target)) ?? Promise.resolve()
+    const saving = closing.get(folderOf(target)) ?? Promise.resolve()
     void saving
       .then(() => api<ThreadFile>(threadFileQuery(target)))
       .then(
@@ -224,8 +228,8 @@ function ThreadFileEditor({
   useEffect(
     () => () => {
       autosave.close()
-      const key = JSON.stringify(target)
-      const done = queue.current.then(() => {
+      const key = folderOf(target)
+      const done = Promise.all([closing.get(key), queue.current]).then(() => {
         if (closing.get(key) === done) closing.delete(key)
       })
       closing.set(key, done)
