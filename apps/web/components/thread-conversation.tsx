@@ -82,15 +82,14 @@ import { ComputerPanel, ExpandedComputer } from '@/components/computer-panel'
 import { TeachTask } from '@/components/teach-task'
 import { AskedDocument, DocumentsButton, useDocumentPanel } from '@/components/document-panel'
 import { FileLinksProvider } from '@/components/file-links'
-import { FilePanel } from '@/components/file-panel'
 import { deviceLive, useThreadDevice } from '@/components/device-view'
 import {
   dropKeptDesign,
-  dropKeptPreview,
   dropKeptTool,
+  dropKeptWorkspace,
   KeepDesign,
-  KeepPreview,
   KeepTool,
+  KeepWorkspace,
 } from '@/components/kept-previews'
 import {
   PHASE,
@@ -124,7 +123,6 @@ import {
 } from '@/components/thread-children'
 import { TicketRow } from '@/components/ticket-row'
 import { useThreadOutputs } from '@/components/thread-outputs'
-import { ChangesPanel } from '@/components/changes-panel'
 import { useThreadPanel } from '@/components/thread-panel'
 import { ThreadLoaded, ThreadSkeleton } from '@/components/thread-skeleton'
 import { ThreadTimeline, useThreadPrompts } from '@/components/thread-timeline'
@@ -176,6 +174,12 @@ import { useChangesCount } from '@/lib/code-changes'
 import { openCodeTab, setCodePanel } from '@/lib/code-tabs'
 import { useReplyDraft } from '@/lib/reply-drafts'
 import { readThreadSide, rememberThreadSide } from '@/lib/thread-side'
+import {
+  fileTabId,
+  openWorkspaceTab,
+  setWorkspaceOpen,
+  useThreadWorkspace,
+} from '@/lib/thread-tabs'
 import { MORE_MESSAGES, OPEN_MESSAGES, windowStart } from '@/lib/thread-window'
 import { useLive } from '@/lib/use-live'
 import {
@@ -569,59 +573,68 @@ export function ThreadConversation({
     computerRequest,
     takeComputerRequest,
   } = useThreadPanel()
-  // Beside the thread as it was left in this tab: back from another thread, the same one shows.
-  const [side] = useState(() => readThreadSide(id))
-  // A file a message names, open beside the thread in the desktop's place.
-  const [file, setFile] = useState<{ path: string; teammateId?: string } | undefined>(() =>
-    side?.kind === 'file'
-      ? { path: side.path, ...(side.teammateId && { teammateId: side.teammateId }) }
-      : undefined,
-  )
-  // The app the teammate runs, beside the thread in the desktop's place.
-  const [previewing, setPreviewing] = useState(side?.kind === 'preview')
-  // The files it changed, beside the thread in the desktop's place, without a preview.
-  const [changesOpen, setChangesOpen] = useState(side?.kind === 'changes')
-  // Closed, or something else beside it: its kept frame goes too.
+  // Beside the thread as it was left in this tab: workspace tabs live in lib/thread-tabs.ts,
+  // while full-canvas library tools and designs stay standalone in KeepTool / KeepDesign.
+  const workspace = useThreadWorkspace(id)
+  const toolsEnabled = me.features?.includes('apps') ?? false
+  const isStandaloneAsset = (path: string, teammateId?: string) => {
+    const clean = path.trim().replace(/\/+$/, '')
+    if (clean.startsWith('/')) return false
+    if (designFolderOf(clean) === clean) return true
+    if (toolsEnabled) {
+      const tool = toolFolderOf(clean)
+      if (tool && (clean === tool || (clean === `${tool}/index.html` && !teammateId))) return true
+    }
+    return false
+  }
+  const [standaloneFile, setStandaloneFile] = useState<
+    { path: string; teammateId?: string } | undefined
+  >(() => {
+    const side = readThreadSide(id)
+    if (side?.kind !== 'file') return undefined
+    const clean = side.path.trim().replace(/\/+$/, '')
+    if (clean.startsWith('/')) return undefined
+    if (designFolderOf(clean) === clean)
+      return { path: side.path, ...(side.teammateId && { teammateId: side.teammateId }) }
+    const tool = toolFolderOf(clean)
+    if (tool && (clean === tool || (clean === `${tool}/index.html` && !side.teammateId)))
+      return { path: side.path, ...(side.teammateId && { teammateId: side.teammateId }) }
+    return undefined
+  })
+  // Closed, or empty: its kept workspace frame goes too.
   useEffect(() => {
-    if (!previewing) dropKeptPreview(id)
-  }, [id, previewing])
+    if (!workspace.open || workspace.tabs.length === 0) dropKeptWorkspace(id)
+  }, [id, workspace.open, workspace.tabs.length])
   // A library tool beside it (its folder, as its mention names it, or its page): kept as the
   // preview is, so back from another thread its page is as it was left, not loaded again.
   const keptTool = useMemo(() => {
-    if (!file || !(me.features?.includes('apps') ?? false)) return undefined
-    const path = file.path.trim().replace(/\/+$/, '')
+    if (!standaloneFile || !toolsEnabled) return undefined
+    const path = standaloneFile.path.trim().replace(/\/+$/, '')
     if (path.startsWith('/')) return undefined
     const tool = toolFolderOf(path)
     // Its folder is always the library's (components/file-panel.tsx); its page, unless a
     // teammate's own copy is named.
     if (!tool) return undefined
-    return path === tool || (path === `${tool}/index.html` && !file.teammateId) ? tool : undefined
-  }, [file, me.features])
+    return path === tool || (path === `${tool}/index.html` && !standaloneFile.teammateId)
+      ? tool
+      : undefined
+  }, [standaloneFile, toolsEnabled])
   useEffect(() => {
     if (!keptTool) dropKeptTool(id)
   }, [id, keptTool])
   // A design beside it (its folder, as its mention names it): kept the same way, its canvas as
   // it was left (boards loaded, where it was zoomed, what was selected).
   const keptDesign = useMemo(() => {
-    if (!file) return undefined
-    const path = file.path.trim().replace(/\/+$/, '')
+    if (!standaloneFile) return undefined
+    const path = standaloneFile.path.trim().replace(/\/+$/, '')
     return !path.startsWith('/') && designFolderOf(path) === path ? path : undefined
-  }, [file])
+  }, [standaloneFile])
   useEffect(() => {
     if (!keptDesign) dropKeptDesign(id)
   }, [id, keptDesign])
   useEffect(() => {
-    rememberThreadSide(
-      id,
-      file
-        ? { kind: 'file', ...file }
-        : previewing
-          ? { kind: 'preview' }
-          : changesOpen
-            ? { kind: 'changes' }
-            : undefined,
-    )
-  }, [id, file, previewing, changesOpen])
+    rememberThreadSide(id, standaloneFile ? { kind: 'file', ...standaloneFile } : undefined)
+  }, [id, standaloneFile])
   // The computer expanded over the thread from its details, which it hides until it closes.
   const [computerOpen, setComputerOpen] = useState(false)
   // Teach a task: the computer over the window, recording the person doing it.
@@ -637,26 +650,48 @@ export function ThreadConversation({
   )
   // No Tab key to take a suggestion: a Use button beside the box instead.
   const touch = useTouchScreen()
-  // One panel beside the thread: a document opened anywhere replaces the file, preview or computer.
+  // One panel beside the thread: a document opened anywhere replaces the workspace or design.
   const documents = useDocumentPanel()
+  const workspaceShown =
+    workspace.open && workspace.tabs.length > 0 && !standaloneFile && !documents.current
   const openFile = (f: { path: string; teammateId?: string }) => {
     if (!expanded) onExpand()
     documents.close()
-    setPreviewing(false)
-    setChangesOpen(false)
-    setFile(f)
+    if (isStandaloneAsset(f.path, f.teammateId)) {
+      setWorkspaceOpen(id, false)
+      setStandaloneFile(f)
+      return
+    }
+    setStandaloneFile(undefined)
+    openWorkspaceTab(id, {
+      id: fileTabId(f.path, f.teammateId),
+      kind: 'file',
+      path: f.path,
+      ...(f.teammateId ? { teammateId: f.teammateId } : {}),
+    })
   }
-  const [previewModeRequest, setPreviewModeRequest] = useState<{
-    mode: 'web' | 'device'
-    key: number
-  }>()
   const openPreview = (mode?: 'web' | 'device') => {
     if (!expanded) onExpand()
     documents.close()
-    setFile(undefined)
-    setChangesOpen(false)
-    if (mode) setPreviewModeRequest((prev) => ({ mode, key: (prev?.key ?? 0) + 1 }))
-    setPreviewing(true)
+    setStandaloneFile(undefined)
+    if (mode === 'device') {
+      openWorkspaceTab(id, { id: 'device', kind: 'device' })
+      return
+    }
+    if (mode === 'web') {
+      openWorkspaceTab(id, { id: 'web', kind: 'web' })
+      return
+    }
+    if (workspace.tabs.length > 0) {
+      setWorkspaceOpen(id, true)
+      return
+    }
+    openWorkspaceTab(
+      id,
+      hasLiveDevice && !previewLive(preview)
+        ? { id: 'device', kind: 'device' }
+        : { id: 'web', kind: 'web' },
+    )
   }
   const lastLiveDeviceRef = useRef<string | undefined>(undefined)
   useEffect(() => {
@@ -676,27 +711,25 @@ export function ThreadConversation({
   }, [devicesEnabled, device?.deviceId, device?.status])
   useEffect(() => {
     if (documents.current) {
-      setFile(undefined)
-      setPreviewing(false)
-      setChangesOpen(false)
+      setStandaloneFile(undefined)
+      setWorkspaceOpen(id, false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the open document changes
   }, [documents.current])
-  // The bar's computer button brings the teammate's panel back in front of a file or preview:
+  // The bar's computer button brings the teammate's panel back in front of a file or workspace:
   // a click since this thread opened, not one made on another thread.
   const revealedAt = useRef(revealKey)
   useEffect(() => {
     if (revealKey === revealedAt.current) return
     revealedAt.current = revealKey
-    setFile(undefined)
-    setPreviewing(false)
-    setChangesOpen(false)
-  }, [revealKey])
+    setStandaloneFile(undefined)
+    setWorkspaceOpen(id, false)
+  }, [revealKey, id])
   // And it shows pressed only while the panel is the one in front.
   useEffect(() => {
-    setCovered(!!file || previewing || changesOpen)
+    setCovered(!!standaloneFile || workspaceShown)
     return () => setCovered(false)
-  }, [file, previewing, changesOpen, setCovered])
+  }, [standaloneFile, workspaceShown, setCovered])
   // A preview a person started, or asked the teammate for: its panel opens once it starts.
   const [awaitingPreview, setAwaitingPreview] = useState(false)
   const live = previewLive(preview)
@@ -715,7 +748,7 @@ export function ThreadConversation({
   useEffect(() => {
     if (!awaitingPreview || !live) return
     setAwaitingPreview(false)
-    openPreview()
+    openPreview('web')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [awaitingPreview, live])
   const previewTeammate =
@@ -733,7 +766,7 @@ export function ThreadConversation({
         }
       : {}),
     ask: (text) => deliver(text),
-    onStarting: () => (live ? openPreview() : setAwaitingPreview(true)),
+    onStarting: () => (live ? openPreview('web') : setAwaitingPreview(true)),
     onAsked: () => setAwaitingPreview(true),
   })
   useEffect(() => {
@@ -1570,35 +1603,35 @@ export function ThreadConversation({
   // As far in as the toggle (left-2), so the pill bar's px-12 leaves the same gap on each side.
   const openChanges = () => {
     if (!changesTeammate) return
-    // A preview running this copy: the code beside it, on Changes.
-    if (live && preview?.teammateId === changesTeammate) {
-      setCodePanel(t.id, { open: true, side: 'changes', tree: true })
-      return openPreview()
-    }
     if (!expanded) onExpand()
     documents.close()
-    setFile(undefined)
-    setPreviewing(false)
-    setChangesOpen(true)
+    setStandaloneFile(undefined)
+    setCodePanel(t.id, { side: 'changes', tree: true })
+    openWorkspaceTab(t.id, { id: 'diff', kind: 'diff' })
   }
   const previewLabel = previewStart.busy
     ? 'Starting the preview…'
-    : previewing
-      ? 'Hide preview'
-      : live
-        ? 'Open preview'
-        : 'Start preview'
+    : workspaceShown
+      ? 'Hide workspace'
+      : workspace.tabs.length > 0
+        ? 'Open workspace'
+        : live
+          ? 'Open preview'
+          : hasLiveDevice
+            ? 'Open device'
+            : 'Start preview'
   const previewButton = (
     <Button
       type="button"
       variant="outline"
       size="icon"
       className="pointer-events-auto relative rounded-full bg-card/90 shadow-sm backdrop-blur"
-      aria-pressed={previewing}
+      aria-pressed={workspaceShown}
       aria-label={previewLabel}
       disabled={previewStart.busy}
       onClick={() => {
-        if (previewing) return setPreviewing(false)
+        if (workspaceShown) return setWorkspaceOpen(id, false)
+        if (workspace.tabs.length > 0) return openPreview()
         if (live) return openPreview('web')
         if (hasLiveDevice) return openPreview('device')
         if (!preview && devicesEnabled && t.computer.kind === 'member_machine')
@@ -1608,11 +1641,11 @@ export function ThreadConversation({
         void previewStart.start()
       }}
       tooltip={
-        previewStart.busy || previewing
+        previewStart.busy || workspaceShown
           ? previewLabel
           : live
             ? `${previewLabel}: the app ${previewTeammate?.name ?? answering.name} runs, to try it`
-            : `${previewLabel}: runs the app this thread builds, to try it`
+            : `${previewLabel}: open the workspace panel beside this thread`
       }
     >
       {previewStart.busy ? (
@@ -1645,7 +1678,7 @@ export function ThreadConversation({
   // Under it, a minimized document's button (DocumentsButton): in its place without a preview.
   const corner = top && (
     <div className="pointer-events-none absolute top-0 right-0 z-20 flex flex-col items-end gap-2 px-2 pt-2.5">
-      {offersPreview && previewButton}
+      {(offersPreview || workspace.tabs.length > 0) && previewButton}
       <DocumentsButton className="pointer-events-auto" />
       {/* A design put away to its button (components/design-view.tsx) shows here. */}
       <div data-design-corner className="pointer-events-auto empty:hidden" />
@@ -1671,54 +1704,28 @@ export function ThreadConversation({
       {/* Beside the thread, so only expanded: docked, opening one expands it first. Outside
           what scrolls: its fade would hide them. */}
       {/* Rendered by the dashboard, so its frame stays as it was while another thread shows. */}
-      {file && keptTool && (
+      {standaloneFile && keptTool && (
         <KeepTool
           shown={expanded}
           threadId={t.id}
           folder={keptTool}
-          onClose={() => setFile(undefined)}
+          onClose={() => setStandaloneFile(undefined)}
         />
       )}
-      {file && keptDesign && (
+      {standaloneFile && keptDesign && (
         <KeepDesign
           shown={expanded}
           threadId={t.id}
           folder={keptDesign}
-          onClose={() => setFile(undefined)}
-        />
-      )}
-      {expanded && file && !keptTool && !keptDesign && (
-        <FilePanel
-          key={`${file.teammateId ?? ''}:${file.path}`}
-          threadId={t.id}
-          path={file.path}
-          teammateId={file.teammateId}
-          teammateName={(teammateId) =>
-            people.find((p) => p.id === teammateId)?.name ?? t.teammate.name
-          }
-          mayEdit={t.mayPrompt}
-          previewCopy={
-            live && preview?.teammateId
-              ? {
-                  teammateId: preview.teammateId,
-                  name: people.find((p) => p.id === preview.teammateId)?.name ?? answering.name,
-                  // In the code beside the preview, the file of the copy it runs.
-                  open: (path) => {
-                    openCodeTab(t.id, { teammateId: preview.teammateId!, path })
-                    openPreview()
-                  },
-                }
-              : undefined
-          }
-          onOpen={openFile}
-          onClose={() => setFile(undefined)}
+          onClose={() => setStandaloneFile(undefined)}
         />
       )}
 
-      {/* Rendered by the dashboard, so its frame stays as it was while another thread shows. */}
-      {previewing && (preview || devicesEnabled) && (
-        <KeepPreview
-          shown={expanded && !file && !documents.current}
+      {/* Unified tabbed workspace panel: Web, Device, Files, Diff, Files — kept mounted while
+          switching tabs or threads so iframes and WebRTC device streams stay live. */}
+      {workspace.open && workspace.tabs.length > 0 && (
+        <KeepWorkspace
+          shown={expanded && workspaceShown}
           threadId={t.id}
           {...(preview ? { preview } : {})}
           {...(devicesEnabled
@@ -1728,35 +1735,43 @@ export function ThreadConversation({
                   ...(device ? { device } : {}),
                   cloud: t.computer.kind === 'cloud',
                   online: !!machineOnline,
-                  ...(previewModeRequest ? { request: previewModeRequest } : {}),
                 },
               }
             : {})}
           teammateName={people.find((p) => p.id === preview?.teammateId)?.name ?? answering.name}
           computerName={t.computer.name}
           mayControl={t.mayPrompt}
-          onClose={() => setPreviewing(false)}
+          onClose={() => setWorkspaceOpen(t.id, false)}
           onStart={() => void previewStart.start()}
           starting={previewStart.busy}
           waking={previewStart.waking}
           onAsk={t.mayPrompt ? askInComposer : undefined}
           code={{
+            ...(changesTeammate ? { teammateId: changesTeammate } : {}),
             mayEdit: t.mayPrompt,
             teammateName: (teammateId) =>
               people.find((p) => p.id === teammateId)?.name ?? t.teammate.name,
+            ...(changedFiles.data
+              ? {
+                  changedCount: changedFiles.data.changes.length,
+                  changedMore: changedFiles.data.more,
+                }
+              : {}),
           }}
-          {...(t.mayPrompt ? { onPick: pickElement, picked: elements.length } : {})}
-        />
-      )}
-      {expanded && !file && !documents.current && !previewing && changesOpen && changesTeammate && (
-        <ChangesPanel
-          threadId={t.id}
-          teammateId={changesTeammate}
-          teammateName={(teammateId) =>
-            people.find((p) => p.id === teammateId)?.name ?? t.teammate.name
+          previewCopy={
+            live && preview?.teammateId
+              ? {
+                  teammateId: preview.teammateId,
+                  name: people.find((p) => p.id === preview.teammateId)?.name ?? answering.name,
+                  open: (path) => {
+                    openCodeTab(t.id, { teammateId: preview.teammateId!, path })
+                    openPreview('web')
+                  },
+                }
+              : undefined
           }
-          mayEdit={t.mayPrompt}
-          onClose={() => setChangesOpen(false)}
+          onOpenFile={openFile}
+          {...(t.mayPrompt ? { onPick: pickElement, picked: elements.length } : {})}
         />
       )}
       {expanded && computerOpen && t.computer.kind === 'cloud' && (
@@ -1780,10 +1795,9 @@ export function ThreadConversation({
       )}
       {expanded &&
         !computerOpen &&
-        !file &&
+        !standaloneFile &&
         !documents.current &&
-        !previewing &&
-        !changesOpen &&
+        !workspaceShown &&
         watching && (
           <ComputerPanel
             thread={t}

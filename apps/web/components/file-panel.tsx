@@ -66,6 +66,8 @@ type FilePanelProps = {
   previewCopy?: { teammateId: string; name: string; open: (path: string) => void }
   onOpen: OpenFile
   onClose: () => void
+  /** Rendered inside a tab of the unified workspace panel (no outer SidePanel or close ×). */
+  embedded?: boolean
 }
 
 /**
@@ -193,6 +195,7 @@ function ThreadFilePanel({
   previewCopy,
   onOpen,
   onClose: close,
+  embedded = false,
 }: FilePanelProps) {
   const [file, setFile] = useState<ThreadFile>()
   /** A file of a library design: the design shows instead, on that page's board when it is one. */
@@ -232,7 +235,14 @@ function ThreadFilePanel({
       (f) => {
         if (!live) return
         const toolFolder = f.source === 'library' && tools ? toolFolderOf(f.path) : undefined
-        if (toolFolder && f.contentType !== 'text/markdown') return setTool(toolFolder)
+        if (toolFolder && f.contentType !== 'text/markdown') {
+          if (embedded) {
+            onClose()
+            onOpen({ path: toolFolder })
+            return
+          }
+          return setTool(toolFolder)
+        }
         const folder = f.source === 'library' ? designFolderOf(f.path) : undefined
         // A library file opens in the file panel (components/document-panel.tsx), as from the
         // library: a document to edit, a text file, a preview. A design's own files show as the
@@ -249,6 +259,11 @@ function ThreadFilePanel({
           return
         }
         if (folder) {
+          if (embedded) {
+            onClose()
+            onOpen({ path: folder })
+            return
+          }
           const file = f.path.slice(folder.length + 1)
           setDesignBoard(file.endsWith('.html') ? file : undefined)
           return setDesign(folder)
@@ -300,9 +315,15 @@ function ThreadFilePanel({
       ? previewCopy
       : undefined
 
-  return (
-    <SidePanel aria-label={`File ${shown}`} onClose={onClose} raiseKey={shown}>
-      <div className="flex flex-nowrap items-center gap-2 border-b px-3 py-2.5">
+  const body = (
+    <>
+      <div
+        className={
+          embedded
+            ? 'flex flex-nowrap items-center gap-2 border-b px-3 py-1.5'
+            : 'flex flex-nowrap items-center gap-2 border-b px-3 py-2.5'
+        }
+      >
         <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-1 flex-col">
           <strong className="truncate text-sm font-semibold">{shown.slice(slash + 1)}</strong>
@@ -377,16 +398,20 @@ function ThreadFilePanel({
             </Link>
           </Button>
         )}
-        <PanelExpandButton />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label="Close file"
-        >
-          <X aria-hidden />
-        </Button>
+        {!embedded && (
+          <>
+            <PanelExpandButton />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onClose}
+              aria-label="Close file"
+            >
+              <X aria-hidden />
+            </Button>
+          </>
+        )}
       </div>
       {otherCopy && file && (
         <div
@@ -470,6 +495,13 @@ function ThreadFilePanel({
           </p>
         )}
       </div>
+    </>
+  )
+
+  if (embedded) return <div className="flex min-h-0 flex-1 flex-col">{body}</div>
+  return (
+    <SidePanel aria-label={`File ${shown}`} onClose={onClose} raiseKey={shown}>
+      {body}
     </SidePanel>
   )
 }

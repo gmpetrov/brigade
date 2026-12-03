@@ -194,6 +194,7 @@ function LivePreviewPanel({
   code: codeOptions,
   expectedCommit,
   hidden = false,
+  embedded = false,
   modeSwitch,
   showDevice = false,
   deviceContent,
@@ -232,6 +233,8 @@ function LivePreviewPanel({
    * frame as it was left, and no longer keeping the preview running.
    */
   hidden?: boolean
+  /** Rendered inside a tab of the unified workspace panel (no outer SidePanel or close ×). */
+  embedded?: boolean
   /** Optional Web | Device segmented switch rendered in the panel header. */
   modeSwitch?: ReactNode
   /** When true, displays `deviceContent` inside the panel body instead of the web preview. */
@@ -400,15 +403,14 @@ function LivePreviewPanel({
     !preview.commit.startsWith(expectedCommit)
   const failedPages = preview.check?.failed ?? []
 
-  return (
-    <SidePanel
-      aria-label="Preview"
-      name={PREVIEW_PANEL}
-      hidden={hidden}
-      onClose={onClose}
-      rememberFull={`brigade:preview-full:${threadId}`}
-    >
-      <div className="flex flex-nowrap items-center gap-1 border-b px-3 py-2.5">
+  const content = (
+    <>
+      <div
+        className={cn(
+          'flex flex-nowrap items-center gap-1 border-b px-3',
+          embedded ? 'py-1.5' : 'py-2.5',
+        )}
+      >
         {modeSwitch}
         {showDevice ? (
           <div className="min-w-0 flex-1" />
@@ -533,17 +535,21 @@ function LivePreviewPanel({
             </BarButton>
           </div>
         )}
-        <PanelExpandButton />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label="Close preview"
-          tooltip="Close"
-        >
-          <X aria-hidden />
-        </Button>
+        {!embedded && (
+          <>
+            <PanelExpandButton />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onClose}
+              aria-label="Close preview"
+              tooltip="Close"
+            >
+              <X aria-hidden />
+            </Button>
+          </>
+        )}
       </div>
 
       {showDevice ? (
@@ -802,6 +808,19 @@ function LivePreviewPanel({
           )}
         </div>
       )}
+    </>
+  )
+
+  if (embedded) return <div className="flex min-h-0 flex-1 flex-col">{content}</div>
+  return (
+    <SidePanel
+      aria-label="Preview"
+      name={PREVIEW_PANEL}
+      hidden={hidden}
+      onClose={onClose}
+      rememberFull={`brigade:preview-full:${threadId}`}
+    >
+      {content}
     </SidePanel>
   )
 }
@@ -1455,6 +1474,39 @@ export function PreviewPanel({ preview, devices, ...rest }: PreviewPanelProps) {
     lastRequestKey.current = devices.request.key
     setMode(devices.request.mode)
   }, [devicesEnabled, devices?.request])
+
+  if (rest.embedded) {
+    if (DEMO) return <DemoMachine what="preview" onClose={rest.onClose} />
+    if (preview) {
+      return <LivePreviewPanel {...rest} embedded preview={preview} />
+    }
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+        <Globe aria-hidden className="size-8 text-muted-foreground" />
+        <div className="max-w-sm space-y-1">
+          <p className="text-sm font-medium text-foreground">No web preview running</p>
+          <p className="text-xs text-muted-foreground">
+            Start a web preview for this thread, or add a Device or Code tab from +.
+          </p>
+        </div>
+        {rest.mayControl && rest.onStart && (
+          <Button type="button" size="sm" disabled={rest.starting} onClick={rest.onStart}>
+            {rest.starting ? (
+              <>
+                <LoaderCircle aria-hidden className="mr-1.5 size-3.5 animate-spin" />
+                Starting…
+              </>
+            ) : (
+              <>
+                <Play aria-hidden className="mr-1.5 size-3.5" />
+                Start web preview
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+    )
+  }
 
   if (DEMO && rest.hidden) return null
   if (DEMO) return <DemoMachine what="preview" onClose={rest.onClose} />

@@ -46,6 +46,7 @@ export function CodeWorkspace({
   onPick,
   inPreview = true,
   onClose,
+  hideClose = false,
   actions,
   className,
 }: {
@@ -65,6 +66,8 @@ export function CodeWorkspace({
   inPreview?: boolean
   /** Its ×: the code panel closes beside the preview, unless this does something else. */
   onClose?: () => void
+  /** Suppresses the close button when embedded inside a workspace tab. */
+  hideClose?: boolean
   /** Before its ×: the panel's own buttons, when it is one. */
   actions?: ReactNode
   className?: string
@@ -294,16 +297,18 @@ export function CodeWorkspace({
           </Button>
         )}
         {actions}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Close the code"
-          tooltip="Close the code"
-          onClick={onClose ?? (() => setCodePanel(threadId, { open: false }))}
-        >
-          <X aria-hidden />
-        </Button>
+        {!hideClose && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Close the code"
+            tooltip="Close the code"
+            onClick={onClose ?? (() => setCodePanel(threadId, { open: false }))}
+          >
+            <X aria-hidden />
+          </Button>
+        )}
       </div>
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">

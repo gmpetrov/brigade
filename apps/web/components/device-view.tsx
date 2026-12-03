@@ -1,5 +1,5 @@
 'use client'
-// 2D mobile device simulator view inside the thread's Preview side panel (docs/devices.md).
+// 2D mobile device simulator view inside the thread's workspace side panel (docs/devices.md).
 // Streams video over WebRTC directly from the member's local computer (or via Cloudflare TURN)
 // and forwards normalized touch, keyboard and hardware-button input over WorkspaceHub.
 import type {
@@ -13,6 +13,7 @@ import type {
 } from '@brigade/contracts'
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Camera,
   CircleAlert,
   Home,
@@ -22,13 +23,13 @@ import {
   RefreshCw,
   RotateCw,
   Smartphone,
-  X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTouchScreen } from '@/components/desktop-touch'
+import { DeviceFrame } from '@/components/device-frame'
 import { Button } from '@/components/ui/button'
-import { Hint } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
+import { deviceDisplayName, deviceOsLabel } from '@/lib/device-label'
 import {
   createDeviceInputChannel,
   createDeviceWebRtcClient,
@@ -37,10 +38,18 @@ import {
   type DeviceInputChannel,
   type DeviceStreamStatus,
 } from '@/lib/device-stream'
-import { deviceOsLabel } from '@/lib/device-label'
 import { cn } from '@/lib/utils'
 
 export type ThreadDevice = DeviceInfo & { teammateId?: string }
+
+export type DeviceTabInfo = {
+  deviceId: string
+  name: string
+  platform: DevicePlatform
+  version?: string | null
+  status: 'starting' | 'connecting' | 'live' | 'reconnecting' | 'error'
+  screen?: DeviceScreenState
+}
 
 /** Latest device state reported by the thread's `device.changed` events. */
 export function useThreadDevice(events: SequencedEvent[]): ThreadDevice | undefined {
@@ -70,12 +79,21 @@ const SPECIAL_KEYS = new Set([
 ])
 
 const TOUCH_FILLER = '_'.repeat(64)
+const FRAME_PREF_KEY = 'brigade:device-frame'
 
 /** An input channel closed while the video plays is opened again, this many times, waiting longer each time. */
 const INPUT_RETRIES = 3
 const INPUT_RETRY_MS = 2_000
 /** A device the computer forgot is opened again at most this often by its view. */
 const REOPEN_EVERY_MS = 30_000
+
+function readFramedPreference(): boolean {
+  try {
+    return localStorage.getItem(FRAME_PREF_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
 
 export function DeviceView({
   threadId,
@@ -85,6 +103,7 @@ export function DeviceView({
   computerOnline = true,
   mayControl,
   hidden = false,
+  onStateChange,
 }: {
   threadId: string
   device?: ThreadDevice
@@ -93,6 +112,8 @@ export function DeviceView({
   computerOnline?: boolean
   mayControl: boolean
   hidden?: boolean
+  /** Reports active device identity and connection status for the workspace tab bar. */
+  onStateChange?: (info: DeviceTabInfo | undefined) => void
 }) {
   const [catalog, setCatalog] = useState<DeviceListResponse>()
   const [loadingList, setLoadingList] = useState(false)
@@ -112,6 +133,11 @@ export function DeviceView({
     width: 0,
     height: 0,
   })
+  const [stageSize, setStageSize] = useState<{ width: number; height: number }>({
+    width: 360,
+    height: 640,
+  })
+  const [framed, setFramed] = useState(readFramedPreference)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
 
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -146,6 +172,62 @@ export function DeviceView({
       setLocalDevice(undefined)
     }
   }, [device, localDevice])
+
+  // Report active device details up to the workspace tab bar.
+  useEffect(() => {
+    if (!onStateChange) return
+    if (!activeDevice) {
+      onStateChange(undefined)
+      return
+    }
+    const status: DeviceTabInfo['status'] =
+      activeDevice.status !== 'running'
+        ? 'starting'
+        : streamStatus === 'live'
+          ? 'live'
+          : streamStatus === 'reconnecting'
+            ? 'reconnecting'
+            : streamStatus === 'error'
+              ? 'error'
+              : 'connecting'
+    onStateChange({
+      deviceId: activeDevice.deviceId,
+      name: deviceDisplayName(activeDevice.name),
+      platform: activeDevice.platform,
+      version: activeDevice.version,
+      status,
+      ...(screen ? { screen } : {}),
+    })
+  }, [activeDevice, streamStatus, screen, onStateChange])
+
+  // Measure the stage box so DeviceFrame fits the phone cleanly without letterboxing or rail overlap.
+  const hasActiveDevice = !!activeDevice
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el || !hasActiveDevice) return
+    const update = () => {
+      const rect = el.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0) {
+        setStageSize({ width: rect.width, height: rect.height })
+      }
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasActiveDevice, hidden])
+
+  const toggleFramed = () => {
+    setFramed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(FRAME_PREF_KEY, next ? '1' : '0')
+      } catch {
+        // Storage unavailable: keep in memory for this session.
+      }
+      return next
+    })
+  }
 
   const loadList = useCallback(async () => {
     if (computerCloud || !computerOnline) return
@@ -201,6 +283,7 @@ export function DeviceView({
       })
       setLocalDevice(undefined)
       setScreen(undefined)
+      setVideoSize({ width: 0, height: 0 })
       void loadList()
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error))
@@ -223,8 +306,8 @@ export function DeviceView({
   }
 
   // Establish WebRTC video + WorkspaceHub input channel whenever a device is running. Kept while its
-  // thread is hidden (components/kept-previews.tsx keeps the panel mounted), so coming back finds it
-  // live rather than connecting again.
+  // thread or tab is hidden (components/kept-previews.tsx keeps the panel mounted), so coming back
+  // finds it live rather than connecting again.
   const activeId = activeDevice?.status === 'running' ? activeDevice.deviceId : undefined
   const activePlatform: DevicePlatform | undefined =
     activeDevice?.status === 'running' ? activeDevice.platform : undefined
@@ -234,6 +317,7 @@ export function DeviceView({
     setStreamStatus('connecting')
     setStreamDetail(undefined)
     setInputError(undefined)
+    setVideoSize({ width: 0, height: 0 })
     let disposed = false
     // Opened once an offer is answered: the offer starts the computer's device hub with its TURN
     // credentials. Opened first, the input channel started a hub without them, which the offer
@@ -424,140 +508,28 @@ export function DeviceView({
     const isRunning = activeDevice.status === 'running'
     const hasFrame = videoSize.width > 0 && videoSize.height > 0
     const isAndroid = activeDevice.platform === 'android'
-    const statusDot =
-      !isRunning || streamStatus === 'connecting' || streamStatus === 'reconnecting'
-        ? 'bg-warning animate-pulse'
-        : streamStatus === 'live'
-          ? 'bg-success'
-          : 'bg-destructive'
-    const statusText = !isRunning
-      ? 'Starting…'
-      : streamStatus === 'live'
-        ? 'Live'
+    const displayName = deviceDisplayName(activeDevice.name)
+    const landscape = hasFrame && videoSize.width > videoSize.height * 1.05
+    const horizontalRail = landscape || stageSize.width < 320
+    const showPlaceholder =
+      !isRunning ||
+      streamStatus === 'connecting' ||
+      streamStatus === 'closed' ||
+      (!hasFrame && (streamStatus === 'reconnecting' || streamStatus === 'error'))
+    const placeholderText = !isRunning
+      ? `Starting ${displayName}…`
+      : streamStatus === 'error'
+        ? ''
         : streamStatus === 'reconnecting'
           ? 'Reconnecting…'
-          : streamStatus === 'error'
-            ? 'Disconnected'
-            : 'Connecting…'
+          : (streamDetail ?? `Connecting to ${displayName}…`)
+
+    // Reserve breathing room around the hardware bezel and keep clear of the floating rail.
+    const availableWidth = Math.max(120, stageSize.width - (horizontalRail ? 28 : 92))
+    const availableHeight = Math.max(140, stageSize.height - (horizontalRail ? 76 : 32))
 
     return (
-      <div className="flex min-h-0 flex-1 flex-col bg-muted/20">
-        {/* Compact device toolbar */}
-        <div className="flex flex-wrap items-center gap-1 border-b bg-background px-3 py-1.5">
-          <Hint
-            label={
-              screen?.width && screen?.height
-                ? `${statusText} · ${screen.width}×${screen.height}`
-                : statusText
-            }
-          >
-            <span
-              role="img"
-              aria-label={`Device: ${statusText}`}
-              className={cn('size-2 shrink-0 rounded-full', statusDot)}
-            />
-          </Hint>
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-            {activeDevice.name}
-          </span>
-          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
-            {deviceOsLabel(activeDevice.platform, activeDevice.version)}
-          </span>
-          <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            disabled={!isRunning || !mayControl}
-            aria-label="Home button"
-            tooltip="Home"
-            onClick={() => inputRef.current?.send({ type: 'button', button: 'home' })}
-          >
-            <Home aria-hidden className="size-3.5" />
-          </Button>
-          {isAndroid && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              disabled={!isRunning || !mayControl}
-              aria-label="Back button"
-              tooltip="Back"
-              onClick={() => inputRef.current?.send({ type: 'button', button: 'back' })}
-            >
-              <ArrowLeft aria-hidden className="size-3.5" />
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            disabled={!isRunning || !mayControl}
-            aria-label="Rotate device"
-            tooltip="Rotate"
-            onClick={handleRotate}
-          >
-            <RotateCw aria-hidden className="size-3.5" />
-          </Button>
-          {isTouchScreen && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              disabled={!isRunning || !mayControl}
-              aria-pressed={keyboardOpen}
-              className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={toggleTouchKeyboard}
-              aria-label={keyboardOpen ? 'Hide keyboard' : 'Keyboard'}
-              tooltip={keyboardOpen ? 'Hide keyboard' : 'Keyboard'}
-            >
-              <Keyboard aria-hidden className="size-3.5" />
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            disabled={!isRunning || takingShot}
-            aria-label="Download screenshot"
-            tooltip="Download screenshot"
-            onClick={() => void takeScreenshot()}
-          >
-            {takingShot ? (
-              <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
-            ) : (
-              <Camera aria-hidden className="size-3.5" />
-            )}
-          </Button>
-          {mayControl && (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                disabled={closing}
-                aria-label="Close device view"
-                tooltip="Close view (keep simulator running)"
-                onClick={() => void closeDevice(false)}
-              >
-                <X aria-hidden className="size-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                disabled={closing}
-                aria-label="Shut down simulator"
-                tooltip="Shut down simulator"
-                onClick={() => void closeDevice(true)}
-              >
-                <Power aria-hidden className="size-3.5" />
-              </Button>
-            </>
-          )}
-        </div>
-
+      <div className="relative flex min-h-0 flex-1 flex-col bg-muted/20">
         {(actionError ?? inputError) && (
           <div className="flex items-center gap-2 border-b bg-destructive/10 px-3 py-1.5 text-xs text-destructive-text">
             <CircleAlert aria-hidden className="size-3.5 shrink-0" />
@@ -575,10 +547,13 @@ export function DeviceView({
           </div>
         )}
 
-        {/* 2D device viewport */}
+        {/* 2D device viewport: full panel height, with floating action rail on the side */}
         <div
           ref={stageRef}
-          className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3"
+          className={cn(
+            'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden',
+            horizontalRail ? 'px-3 pt-3 pb-14' : 'py-4 pr-14 pl-4 sm:px-14',
+          )}
         >
           {/* Off-screen input for mobile/tablet touch keyboards */}
           <textarea
@@ -602,136 +577,273 @@ export function DeviceView({
             }}
           />
 
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            tabIndex={0}
-            data-keyboard
-            aria-label={`${activeDevice.name} live screen`}
-            className={cn(
-              'max-h-full max-w-full touch-none select-none rounded-xl border bg-black object-contain shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              'transition-opacity duration-200 motion-reduce:transition-none',
-              // Until the first frame, the video has no size of its own (300×150): the phone
-              // below holds the place, and the video fades in over it once live.
-              streamStatus === 'live'
-                ? 'opacity-100'
-                : isRunning && streamStatus === 'reconnecting' && hasFrame
-                  ? 'opacity-40'
-                  : 'pointer-events-none absolute inset-3 opacity-0',
-            )}
-            onPointerDown={(e) => {
-              if (!isRunning || !mayControl) return
-              e.preventDefault()
-              e.currentTarget.focus({ preventScroll: true })
-              e.currentTarget.setPointerCapture(e.pointerId)
-              activePointerRef.current = e.pointerId
-              sendPointer('begin', e.clientX, e.clientY)
-            }}
-            onPointerMove={(e) => {
-              if (activePointerRef.current !== e.pointerId) return
-              e.preventDefault()
-              sendPointer('move', e.clientX, e.clientY)
-            }}
-            onPointerUp={(e) => {
-              if (activePointerRef.current !== e.pointerId) return
-              e.preventDefault()
-              activePointerRef.current = null
-              try {
-                e.currentTarget.releasePointerCapture(e.pointerId)
-              } catch {
-                // Pointer already released.
-              }
-              sendPointer('end', e.clientX, e.clientY)
-            }}
-            onPointerCancel={(e) => {
-              if (activePointerRef.current !== e.pointerId) return
-              activePointerRef.current = null
-              sendPointer('end', e.clientX, e.clientY)
-            }}
-            onKeyDown={(e) => {
-              if (!isRunning || !mayControl || !inputRef.current) return
-              if (e.metaKey || e.ctrlKey || e.altKey) return
-              if (SPECIAL_KEYS.has(e.key)) {
+          <DeviceFrame
+            name={activeDevice.name}
+            platform={activeDevice.platform}
+            stageWidth={availableWidth}
+            stageHeight={availableHeight}
+            videoWidth={videoSize.width}
+            videoHeight={videoSize.height}
+            framed={framed}
+          >
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              tabIndex={0}
+              data-keyboard
+              aria-label={`${displayName} live screen`}
+              className={cn(
+                'size-full touch-none select-none object-contain outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                'transition-opacity duration-200 motion-reduce:transition-none',
+                streamStatus === 'live'
+                  ? 'opacity-100'
+                  : isRunning && streamStatus === 'reconnecting' && hasFrame
+                    ? 'opacity-40'
+                    : 'pointer-events-none opacity-0',
+              )}
+              onPointerDown={(e) => {
+                if (!isRunning || !mayControl) return
                 e.preventDefault()
-                inputRef.current.send({
-                  type: 'key',
-                  phase: 'down',
-                  code: e.code || e.key,
-                  key: e.key,
-                })
-              } else if (e.key.length === 1) {
+                e.currentTarget.focus({ preventScroll: true })
+                e.currentTarget.setPointerCapture(e.pointerId)
+                activePointerRef.current = e.pointerId
+                sendPointer('begin', e.clientX, e.clientY)
+              }}
+              onPointerMove={(e) => {
+                if (activePointerRef.current !== e.pointerId) return
                 e.preventDefault()
-                inputRef.current.send({ type: 'text', text: e.key })
-              }
-            }}
-            onKeyUp={(e) => {
-              if (!isRunning || !mayControl || !inputRef.current) return
-              if (SPECIAL_KEYS.has(e.key)) {
+                sendPointer('move', e.clientX, e.clientY)
+              }}
+              onPointerUp={(e) => {
+                if (activePointerRef.current !== e.pointerId) return
                 e.preventDefault()
-                inputRef.current.send({
-                  type: 'key',
-                  phase: 'up',
-                  code: e.code || e.key,
-                  key: e.key,
-                })
-              }
-            }}
-            onPaste={(e) => {
-              if (!isRunning || !mayControl || !inputRef.current) return
-              const pasted = e.clipboardData.getData('text')
-              if (!pasted) return
-              e.preventDefault()
-              inputRef.current.send({ type: 'text', text: pasted })
-            }}
-          />
-
-          {/* The phone holds the place until a frame shows, reconnecting or failed included:
-              the bare video before its first frame is a small black box. */}
-          {(!isRunning ||
-            streamStatus === 'connecting' ||
-            streamStatus === 'closed' ||
-            (!hasFrame && (streamStatus === 'reconnecting' || streamStatus === 'error'))) && (
-            <DevicePlaceholder
-              name={activeDevice.name}
-              platform={activeDevice.platform}
-              status={
-                !isRunning
-                  ? `Starting ${activeDevice.name}…`
-                  : streamStatus === 'error'
-                    ? ''
-                    : streamStatus === 'reconnecting'
-                      ? 'Reconnecting…'
-                      : (streamDetail ?? `Connecting to ${activeDevice.name}…`)
-              }
+                activePointerRef.current = null
+                try {
+                  e.currentTarget.releasePointerCapture(e.pointerId)
+                } catch {
+                  // Pointer already released.
+                }
+                sendPointer('end', e.clientX, e.clientY)
+              }}
+              onPointerCancel={(e) => {
+                if (activePointerRef.current !== e.pointerId) return
+                activePointerRef.current = null
+                sendPointer('end', e.clientX, e.clientY)
+              }}
+              onKeyDown={(e) => {
+                if (!isRunning || !mayControl || !inputRef.current) return
+                if (e.metaKey || e.ctrlKey || e.altKey) return
+                if (SPECIAL_KEYS.has(e.key)) {
+                  e.preventDefault()
+                  inputRef.current.send({
+                    type: 'key',
+                    phase: 'down',
+                    code: e.code || e.key,
+                    key: e.key,
+                  })
+                } else if (e.key.length === 1) {
+                  e.preventDefault()
+                  inputRef.current.send({ type: 'text', text: e.key })
+                }
+              }}
+              onKeyUp={(e) => {
+                if (!isRunning || !mayControl || !inputRef.current) return
+                if (SPECIAL_KEYS.has(e.key)) {
+                  e.preventDefault()
+                  inputRef.current.send({
+                    type: 'key',
+                    phase: 'up',
+                    code: e.code || e.key,
+                    key: e.key,
+                  })
+                }
+              }}
+              onPaste={(e) => {
+                if (!isRunning || !mayControl || !inputRef.current) return
+                const pasted = e.clipboardData.getData('text')
+                if (!pasted) return
+                e.preventDefault()
+                inputRef.current.send({ type: 'text', text: pasted })
+              }}
             />
-          )}
-          {isRunning && streamStatus === 'reconnecting' && hasFrame && (
-            <p
-              role="status"
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background/80 px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-sm"
-            >
-              {streamDetail ?? 'Reconnecting…'}
-            </p>
-          )}
-          {isRunning && streamStatus === 'error' && (
-            <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-background/60 p-4 text-center backdrop-blur-[2px]">
-              <CircleAlert aria-hidden className="size-6 text-destructive-text" />
-              <p className="max-w-xs text-xs text-foreground">
-                {streamDetail ?? 'Could not connect to the simulator video stream.'}
+
+            {/* Connecting / starting sheen inside the exact same bezel so the live video fades in seamlessly. */}
+            {showPlaceholder && (
+              <div className="pointer-events-none absolute inset-0">
+                <div className="device-sheen absolute inset-0" />
+                {placeholderText && (
+                  <p
+                    role="status"
+                    className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-xs text-white/60"
+                  >
+                    {placeholderText}
+                  </p>
+                )}
+                <span className="absolute bottom-2 left-1/2 h-1 w-1/3 -translate-x-1/2 rounded-full bg-white/25" />
+              </div>
+            )}
+
+            {isRunning && streamStatus === 'reconnecting' && hasFrame && (
+              <p
+                role="status"
+                className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background/80 px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-sm"
+              >
+                {streamDetail ?? 'Reconnecting…'}
               </p>
+            )}
+
+            {isRunning && streamStatus === 'error' && (
+              <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-background/70 p-4 text-center backdrop-blur-[2px]">
+                <CircleAlert aria-hidden className="size-6 text-destructive-text" />
+                <p className="max-w-[200px] text-xs text-foreground">
+                  {streamDetail ?? 'Could not connect to the simulator video stream.'}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => rtcRef.current?.reconnect()}
+                >
+                  <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
+                  Reconnect
+                </Button>
+              </div>
+            )}
+          </DeviceFrame>
+
+          {/* Floating action rail: vertical on the right in portrait, horizontal pill at the bottom when narrow or landscape. */}
+          <div
+            role="toolbar"
+            aria-label="Device controls"
+            className={cn(
+              'absolute z-10 flex items-center gap-0.5 rounded-xl border bg-card/90 p-1 shadow-sm backdrop-blur-md',
+              horizontalRail
+                ? 'bottom-2.5 left-1/2 -translate-x-1/2 flex-row'
+                : 'top-1/2 right-2.5 -translate-y-1/2 flex-col',
+            )}
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!isRunning || !mayControl}
+              aria-label="Home button"
+              tooltip="Home"
+              onClick={() => inputRef.current?.send({ type: 'button', button: 'home' })}
+            >
+              <Home aria-hidden className="size-3.5" />
+            </Button>
+            {isAndroid && (
               <Button
                 type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => rtcRef.current?.reconnect()}
+                variant="ghost"
+                size="icon-xs"
+                disabled={!isRunning || !mayControl}
+                aria-label="Back button"
+                tooltip="Back"
+                onClick={() => inputRef.current?.send({ type: 'button', button: 'back' })}
               >
-                <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
-                Reconnect
+                <ArrowLeft aria-hidden className="size-3.5" />
               </Button>
-            </div>
-          )}
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!isRunning || !mayControl}
+              aria-label="Rotate device"
+              tooltip="Rotate"
+              onClick={handleRotate}
+            >
+              <RotateCw aria-hidden className="size-3.5" />
+            </Button>
+            {isTouchScreen && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={!isRunning || !mayControl}
+                aria-pressed={keyboardOpen}
+                className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={toggleTouchKeyboard}
+                aria-label={keyboardOpen ? 'Hide keyboard' : 'Keyboard'}
+                tooltip={keyboardOpen ? 'Hide keyboard' : 'Keyboard'}
+              >
+                <Keyboard aria-hidden className="size-3.5" />
+              </Button>
+            )}
+
+            <span
+              aria-hidden
+              className={cn('bg-border', horizontalRail ? 'mx-0.5 h-4 w-px' : 'my-0.5 h-px w-4')}
+            />
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={!isRunning || takingShot}
+              aria-label="Download screenshot"
+              tooltip="Download screenshot"
+              onClick={() => void takeScreenshot()}
+            >
+              {takingShot ? (
+                <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+              ) : (
+                <Camera aria-hidden className="size-3.5" />
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-pressed={framed}
+              className="aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+              aria-label={framed ? 'Hide device frame' : 'Show device frame'}
+              tooltip={framed ? 'Hide device frame' : 'Show device frame'}
+              onClick={toggleFramed}
+            >
+              <Smartphone aria-hidden className="size-3.5" />
+            </Button>
+
+            {mayControl && (
+              <>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'bg-border',
+                    horizontalRail ? 'mx-0.5 h-4 w-px' : 'my-0.5 h-px w-4',
+                  )}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={closing}
+                  aria-label="Switch device"
+                  tooltip="Switch device (keep simulator running)"
+                  onClick={() => void closeDevice(false)}
+                >
+                  <ArrowLeftRight aria-hidden className="size-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={closing}
+                  className="hover:text-destructive-text"
+                  aria-label="Shut down simulator"
+                  tooltip="Shut down simulator"
+                  onClick={() => void closeDevice(true)}
+                >
+                  <Power aria-hidden className="size-3.5" />
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       </div>
     )
@@ -854,9 +966,11 @@ function DeviceSection({
                   )}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-foreground">{item.name}</p>
+                  <p className="truncate text-xs font-medium text-foreground">
+                    {deviceDisplayName(item.name)}
+                  </p>
                   <p className="truncate text-[0.6875rem] text-muted-foreground">
-                    {item.version}
+                    {deviceOsLabel(item.platform, item.version)}
                     {item.booted ? ' · Booted' : ' · Shut down'}
                     {item.physical ? ' · USB' : ''}
                   </p>
@@ -885,55 +999,5 @@ function DeviceSection({
         </div>
       )}
     </section>
-  )
-}
-
-/**
- * A phone at the device's own proportions while the simulator starts or its video connects:
- * a thin frame with side buttons and a home bar, a band of light passing over the dark screen,
- * and the status. The live video takes its place at the same size once its first frame comes.
- */
-function DevicePlaceholder({
-  name,
-  platform,
-  status,
-}: {
-  name: string
-  platform: 'ios' | 'android'
-  status: string
-}) {
-  const tablet = /ipad|tablet/i.test(name)
-  return (
-    <div
-      className={cn(
-        'relative h-full max-h-[720px] max-w-full',
-        tablet ? 'aspect-[3/4]' : 'aspect-[9/19.5]',
-      )}
-    >
-      {/* Side buttons */}
-      {platform === 'ios' && !tablet && (
-        <>
-          <span className="absolute top-[18%] -left-[3px] h-[5%] w-[3px] rounded-l-sm bg-border" />
-          <span className="absolute top-[25%] -left-[3px] h-[8%] w-[3px] rounded-l-sm bg-border" />
-          <span className="absolute top-[34.5%] -left-[3px] h-[8%] w-[3px] rounded-l-sm bg-border" />
-          <span className="absolute top-[27%] -right-[3px] h-[12%] w-[3px] rounded-r-sm bg-border" />
-        </>
-      )}
-      <div
-        className={cn(
-          'relative size-full overflow-hidden border-[3px] border-border bg-black',
-          tablet ? 'rounded-[1.75rem]' : 'rounded-[2.75rem]',
-        )}
-      >
-        <div className="device-sheen absolute inset-0" />
-        <p
-          role="status"
-          className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-xs text-white/55"
-        >
-          {status}
-        </p>
-        <span className="absolute bottom-2 left-1/2 h-1 w-1/3 -translate-x-1/2 rounded-full bg-white/25" />
-      </div>
-    </div>
   )
 }
