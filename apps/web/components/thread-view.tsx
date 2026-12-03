@@ -99,7 +99,8 @@ import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { MediaPreview, MessageAttachments, SentAttachments } from '@/components/attachments'
-import { notThrough, notThroughText, type Outgoing } from '@/components/queued-messages'
+import { notThroughText, type Outgoing } from '@/components/queued-messages'
+import { showNotThrough } from '@/lib/outgoing-messages'
 import { PdfPreview } from '@/components/file-preview'
 import { APP_NAMES, AppAccessAsk } from '@/components/app-access-ask'
 import { CredentialForm } from '@/components/credential-form'
@@ -1129,12 +1130,15 @@ function ReplyQuote({ reply, author }: { reply: ReplyTo; author?: string }) {
  */
 export function OutgoingMessage({
   message: m,
+  fresh = true,
   teammates,
   onRetry,
   onEdit,
   onDiscard,
 }: {
   message: Outgoing
+  /** False while showing a cached snapshot or reconnecting: holds the "Not delivered" alert. */
+  fresh?: boolean
   teammates: { id: string; name: string }[]
   onRetry: () => void
   onEdit: () => void
@@ -1147,7 +1151,7 @@ export function OutgoingMessage({
   const files = m.uploads.filter((u) => !pictures.has(u.key))
   const asked = startingCommand(written, skillNames)
   const text = asked ? asked.rest : written
-  const failed = notThrough(m)
+  const failed = showNotThrough(m, fresh)
   const replyTo = m.with.replyTo
   return (
     <div

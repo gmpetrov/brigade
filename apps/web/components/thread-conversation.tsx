@@ -336,6 +336,7 @@ export function ThreadConversation({
     jumpTo,
     fillGap,
     loaded: eventsLoaded,
+    fresh: eventsFresh,
     reconnect,
   } = useThreadEvents(id, (status, computer) => {
     setStatus(status)
@@ -770,11 +771,9 @@ export function ThreadConversation({
         ),
     )
   }, [outgoing, seen, events])
-  // One marked not delivered while this thread was closed (its timer ran on, with no view to see
-  // the thread get it) shows only once the thread's latest events are in: it most often got
-  // there, and the loaded events then take it away, rather than it flashing red meanwhile.
-  const shownOut = eventsLoaded ? pendingOut : pendingOut.filter((o) => o.state !== 'failed')
-  const inThreadOut = shownOut.filter(inThread)
+  // Messages shown in the thread (not moving to another computer); any `failed` alert waits
+  // until fresh events are in so a cached snapshot or reconnecting socket never flashes red.
+  const inThreadOut = pendingOut.filter(inThread)
   const lastOut = inThreadOut.at(-1)
   // Once the thread has them, they go, and their files' previews with them.
   useEffect(() => {
@@ -1890,6 +1889,7 @@ export function ThreadConversation({
                           <OutgoingMessage
                             key={m.messageId}
                             message={m}
+                            fresh={eventsFresh}
                             teammates={people}
                             onRetry={() => retryOutgoing(m)}
                             onEdit={() => editOutgoing(m)}
@@ -2051,7 +2051,8 @@ export function ThreadConversation({
             <>
               {!atEnd && <JumpToEnd onClick={() => follower.toEnd(true)} />}
               <MessagesOnTheirWay
-                outgoing={shownOut}
+                outgoing={pendingOut}
+                fresh={eventsFresh}
                 onRetry={retryOutgoing}
                 onEdit={editOutgoing}
                 onDiscard={(messageId) => {
