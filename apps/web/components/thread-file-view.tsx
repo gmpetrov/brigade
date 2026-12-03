@@ -49,6 +49,13 @@ const OFFLINE_PAUSE_MS = 15_000
 
 type Props = Omit<DocumentEditorProps, 'target'> & { target: ThreadFileTarget }
 
+/**
+ * The saves of an editor of a file that closed, by file, until they are done: the file opens
+ * again only then, so it reads what they wrote and the edits they kept, and their answers can
+ * no longer change what the new editor keeps.
+ */
+const closing = new Map<string, Promise<void>>()
+
 export function ThreadFileView(props: Props) {
   const { target } = props
   const [file, setFile] = useState<ThreadFile>()
@@ -56,16 +63,19 @@ export function ThreadFileView(props: Props) {
   const access = useThreadAccess(target.threadId)
   useEffect(() => {
     let live = true
-    api<ThreadFile>(threadFileQuery(target)).then(
-      (f) => {
-        if (!live) return
-        // Not where it was: the API looked elsewhere (another folder, the library).
-        if (!isTargetFile(target, f)) return setError(`${target.path} is no longer there.`)
-        if (f.text === undefined) return setError(`${target.path} is not a text file.`)
-        setFile(f)
-      },
-      (e: Error) => live && setError(e.message),
-    )
+    const saving = closing.get(JSON.stringify(target)) ?? Promise.resolve()
+    void saving
+      .then(() => api<ThreadFile>(threadFileQuery(target)))
+      .then(
+        (f) => {
+          if (!live) return
+          // Not where it was: the API looked elsewhere (another folder, the library).
+          if (!isTargetFile(target, f)) return setError(`${target.path} is no longer there.`)
+          if (f.text === undefined) return setError(`${target.path} is not a text file.`)
+          setFile(f)
+        },
+        (e: Error) => live && setError(e.message),
+      )
     return () => {
       live = false
     }
@@ -156,7 +166,7 @@ function ThreadFileEditor({
     setDraft(key, { text: joinFrontMatter(front, body, newline), base: base.current })
   }
 
-  const write = async (body: string, force: boolean) => {
+  const write = async (body: string, force: boolean, seq: number) => {
     saves.current++
     setSaving(true)
     setError(undefined)
@@ -178,8 +188,9 @@ function ThreadFileEditor({
       // Changed since it was sent (typed on, or undone back): that waits for its own save.
       keep(current.current)
     } catch (e) {
-      // Not on the computer: the next change, or Retry, sends it again.
-      queued.current = savedBody.current
+      // Not on the computer: the next change, or Retry, sends it again. A save queued after
+      // this one still goes, and stays what the computer will hold.
+      if (seq === sent.current) queued.current = savedBody.current
       if (e instanceof ApiError && e.status === 409 && /changed since/.test(e.message)) {
         autosave.cancel()
         setConflict(true)
@@ -190,15 +201,18 @@ function ThreadFileEditor({
       setSaving(false)
     }
   }
+  /** Counts saves queued: whether one is the latest. */
+  const sent = useRef(0)
   const save = (body: string, force = false) => {
+    const seq = ++sent.current
     queued.current = body
     queue.current = queue.current.then(() => {
       // A conflict found meanwhile: the person decides, not a save that waited.
       if (state.current.conflict && !force) {
-        queued.current = savedBody.current
+        if (seq === sent.current) queued.current = savedBody.current
         return
       }
-      return write(body, force)
+      return write(body, force, seq)
     })
     return queue.current
   }
@@ -206,7 +220,18 @@ function ThreadFileEditor({
   saveRef.current = save
   const [autosave] = useState(() => debouncedSave((text) => saveRef.current(text), SAVE_MS))
   // Closed (another tab in front, the panel gone): what waits is saved now, and kept if it fails.
-  useEffect(() => () => autosave.close(), [autosave])
+  // The file opens again once these saves are done.
+  useEffect(
+    () => () => {
+      autosave.close()
+      const key = JSON.stringify(target)
+      const done = queue.current.then(() => {
+        if (closing.get(key) === done) closing.delete(key)
+      })
+      closing.set(key, done)
+    },
+    [autosave, target],
+  )
 
   useEffect(() => {
     // Only the last read fills the editor: an earlier one, still converting, would replace
