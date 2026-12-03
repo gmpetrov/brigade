@@ -127,7 +127,9 @@ user on a cloud computer, and is handed over across a runner update.
   The thread's effort goes on the model's id (`antigravityModelId`: `gemini-3.8-flash-low`), at
   the nearest level the model has (`HarnessModel.efforts`). Which models an account has is
   Google's: Gemini 4 Neon was not offered to a Google AI Pro account on 19 Nov 2026, and a turn on
-  it fails with Google's "Unknown model ID" until it is.
+  it fails with Google's "Unknown model ID" until it is; conversely, newer accounts may no longer
+  offer Gemini 3.8 Flash, so title runs use the thread's own model at `low` effort (`titleModel`)
+  rather than a fixed model id.
 - **Tools.** Brigade's tools reach it through the adapter's MCP server; Antigravity names an MCP
   tool `mcp_<server>_<tool>` and adds a `toolSummary` to its input, which `resolveHostToolCall`
   strips. Because `agy acp` hardcodes `ForceAllToolsEager` on per-session `mcpServers` and silently
