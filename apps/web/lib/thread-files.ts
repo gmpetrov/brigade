@@ -9,23 +9,27 @@ export type ThreadFileTarget = {
   threadId: string
   /** Whose working folder it is in; unset for a file given to the thread. */
   teammateId?: string
-  /** Relative to that folder, or as the thread names a file given to it. */
+  /** As the thread names it (what was opened, without a `:line`), read again just so. */
   path: string
+  /** A file given to the thread: its original, to download. */
+  attachmentId?: string
 }
 
 /** What the document panel opens: a library or memory document, or a thread's file. */
 export type DocumentTarget = EditTarget | ThreadFileTarget
 
-export const isThreadFile = (target: DocumentTarget): target is ThreadFileTarget =>
-  target.kind === 'thread_file'
-
-/** Opens in the document panel rather than the file panel: a Markdown file read whole as text. */
+/**
+ * Opens in the document panel rather than the file panel: a Markdown file of a working folder
+ * or given to the thread, read whole as text (one cut at 1 MB stays in the file panel, which
+ * says so and offers the whole file).
+ */
 export const opensAsDocument = (file: ThreadFile) =>
   file.contentType === 'text/markdown' &&
   file.text !== undefined &&
+  !file.truncated &&
   (file.source === 'thread' || file.source === 'attachment')
 
-/** The file's target, as read from `path` in `threadId`. */
+/** The file's target, as read from `path` (as opened, a `:line` dropped) in `threadId`. */
 export const threadFileTarget = (
   threadId: string,
   file: ThreadFile,
@@ -34,7 +38,8 @@ export const threadFileTarget = (
   kind: 'thread_file',
   threadId,
   ...(file.source === 'thread' && file.teammateId ? { teammateId: file.teammateId } : {}),
-  path: file.source === 'thread' ? file.path : path,
+  path: path.replace(/:\d+(:\d+)?$/, ''),
+  ...(file.source === 'attachment' && file.attachmentId ? { attachmentId: file.attachmentId } : {}),
 })
 
 /** Reads it as the file panel does: GET /threads/:id/file. */
@@ -43,6 +48,15 @@ export const threadFileQuery = (target: ThreadFileTarget) =>
     path: target.path,
     ...(target.teammateId ? { teammateId: target.teammateId } : {}),
   })}`
+
+/**
+ * Whether a read answered the file the target names: the API falls back to other folders, a
+ * file given to the thread or the library when the path is not where it looked first.
+ */
+export const isTargetFile = (target: ThreadFileTarget, file: ThreadFile) =>
+  target.teammateId
+    ? file.source === 'thread' && file.teammateId === target.teammateId
+    : file.source === 'attachment'
 
 const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/
 

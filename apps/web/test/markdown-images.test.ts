@@ -1,5 +1,6 @@
-// Markdown images (`![](path)`) in a thread or its FilePanel: relative images in a teammate's
-// folder show inline and open full size on click, falling back to a chip if they cannot load.
+// Markdown images (`![](path)`) in a thread: relative images in a teammate's folder show inline
+// and open full size on click, falling back to a chip if they cannot load. A teammate's Markdown
+// file opened in the FilePanel goes to the document panel (components/thread-file-view.tsx).
 // Links (`[](path)`), remote images, and paths outside a thread stay as before.
 // Skipped where no Chrome is installed (CHROME_PATH, else /usr/bin/google-chrome).
 import assert from 'node:assert/strict'
@@ -66,7 +67,9 @@ const STUBS: Record<string, string> = {
   '@/components/ui/badge': `import { createElement } from 'react'
     export const Badge = ({ children }) => createElement('span', null, children)`,
   '@/components/document-panel': `export const libraryDocument = (d) => d
-    export const useDocumentPanel = () => ({ open: () => {} })`,
+    export const threadFileDocument = (threadId, file, path) =>
+      ({ target: { kind: 'thread_file', threadId, teammateId: file.teammateId, path } })
+    export const useDocumentPanel = () => ({ open: (d) => { window.openedDocument = d } })`,
   '@/components/side-panel': `import { createElement } from 'react'
     export const PanelExpandButton = () => null
     export const SidePanel = ({ children }) => createElement('div', { 'data-side-panel': '1' }, children)`,
@@ -262,17 +265,18 @@ describe('Markdown relative images', { skip }, () => {
     assert.equal(await page.locator('img').count(), 0)
   })
 
-  test('FilePanel passes threadId so relative ![](path) in a teammate Markdown file renders inline', async () => {
+  test("FilePanel hands a teammate's Markdown file to the document panel", async () => {
     await page.evaluate(() => {
       ;(window as unknown as { ctrl: { show: (s: unknown) => void } }).ctrl.show({
         mode: 'file-panel',
       })
     })
-    const img = page.locator('[data-side-panel] img[alt="Diagram"]')
-    await img.waitFor({ state: 'visible' })
-    assert.equal(
-      await img.getAttribute('src'),
-      'http://brigade.test/api/threads/th1/image?path=images%2Fdiagram.png&teammateId=tm1',
+    await page.waitForFunction(() => 'openedDocument' in window)
+    assert.deepEqual(
+      await page.evaluate(() => (window as unknown as { openedDocument: unknown }).openedDocument),
+      {
+        target: { kind: 'thread_file', threadId: 'th1', teammateId: 'tm1', path: 'drafts/post.md' },
+      },
     )
   })
 })

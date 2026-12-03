@@ -6,13 +6,15 @@
 // over without asking. While it shows, it checks every few seconds whether the file changed on
 // the computer: with nothing waiting to be saved, it takes the new text in place.
 //
-// The file's front matter, which the editor has no block for, is kept aside and written back
-// as it was. Its relative images load from the teammate's folder. Nothing can be uploaded into
+// Edits not saved yet (the computer offline, a conflict to settle) are kept as the code editor
+// keeps them (lib/code-drafts.ts): closed and opened again, the file shows them and saves them,
+// still against the hash they started from. The file's front matter, which the editor has no
+// block for, is kept aside and written back as it was. Its relative images load from the teammate's folder. Nothing can be uploaded into
 // it: it is no library document.
 import type { SavedThreadFile, SaveThreadFile, ThreadFile } from '@brigade/contracts'
 import { blocksToMarkdown, markdownToBlocks } from '@brigade/editor'
 import { useCreateBlockNote } from '@blocknote/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { blockDropCursor, blockDropExtension } from '@/components/document-block-drop'
 import { blockSelectExtension } from '@/components/document-block-select'
 import {
@@ -27,8 +29,10 @@ import { DocumentLoading, documentFadeIn } from '@/components/document-loading'
 import { relativeFile } from '@/components/file-links'
 import { useThreadAccess } from '@/components/thread-file-discussion'
 import { api, ApiError, documentFileUrl, threadImageUrl } from '@/lib/api'
+import { draftKey, getDraft, setDraft } from '@/lib/code-drafts'
 import { debouncedSave } from '@/lib/debounced-save'
 import {
+  isTargetFile,
   joinFrontMatter,
   splitFrontMatter,
   threadFileQuery,
@@ -55,6 +59,8 @@ export function ThreadFileView(props: Props) {
     api<ThreadFile>(threadFileQuery(target)).then(
       (f) => {
         if (!live) return
+        // Not where it was: the API looked elsewhere (another folder, the library).
+        if (!isTargetFile(target, f)) return setError(`${target.path} is no longer there.`)
         if (f.text === undefined) return setError(`${target.path} is not a text file.`)
         setFile(f)
       },
@@ -106,30 +112,51 @@ function ThreadFileEditor({
     ],
   })
 
-  /** The text on the computer that fills the editor; again when it changed there. */
-  const [source, setSource] = useState(() => ({ text: file.text ?? '', n: 0 }))
-  /** What the editor writes back for the text as it was last read or saved: unchanged until it differs. */
+  /** Where its unsaved edits are kept, shared with the code editor; none while read only. */
+  const key = editable && teammateId ? draftKey(threadId, teammateId, file.path) : undefined
+  // Edits left unsaved when it last closed, as it opens.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it opens
+  const kept = useMemo(() => (key ? getDraft(key) : undefined), [])
+  /** The text that fills the editor: the file, or the edits kept; again when it changed there. */
+  const [source, setSource] = useState(() => ({
+    text: kept?.text ?? file.text ?? '',
+    n: 0,
+    unsaved: !!kept,
+  }))
+  /** What the editor writes for the text on the computer, as last read or saved. */
   const savedBody = useRef('')
+  /** The latest text sent or about to be: what the computer holds once saves are done. */
+  const queued = useRef('')
   /** The file's front matter, kept aside, and whether it ends with a newline. */
   const shape = useRef({ front: '', newline: true })
   /** The hash a save expects to find on the computer. */
-  const base = useRef(file.hash)
+  const base = useRef(kept ? kept.base : file.hash)
   /** While the stored text fills it, its changes are not the person's. */
   const filling = useRef(true)
   /** Counts saves, so a check for changes that a save overtook is not taken for one. */
   const saves = useRef(0)
   /** Saves run one after another, each from the hash the one before left. */
   const queue = useRef<Promise<void>>(Promise.resolve())
-  const [dirty, setDirty] = useState(false)
+  /** The editor's text as last converted, for what runs outside renders. */
+  const current = useRef('')
   const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState<string>()
   const [gone, setGone] = useState(false)
   // For callbacks that outlive the render they were made in.
-  const state = useRef({ dirty, conflict })
-  state.current = { dirty, conflict }
+  const state = useRef({ conflict })
+  state.current = { conflict }
 
-  const write = async (body: string, force = false) => {
+  /** Unsaved edits, kept outside the panel; none once everything is on the computer. */
+  const keep = (body: string) => {
+    if (!key) return
+    if (body === savedBody.current && queued.current === savedBody.current)
+      return setDraft(key, undefined)
+    const { front, newline } = shape.current
+    setDraft(key, { text: joinFrontMatter(front, body, newline), base: base.current })
+  }
+
+  const write = async (body: string, force: boolean) => {
     saves.current++
     setSaving(true)
     setError(undefined)
@@ -148,29 +175,37 @@ function ThreadFileEditor({
       savedBody.current = body
       setConflict(false)
       setGone(false)
-      // Typed on while it saved: that waits for its own save.
-      if (!autosave.pending) setDirty(false)
+      // Changed since it was sent (typed on, or undone back): that waits for its own save.
+      keep(current.current)
     } catch (e) {
+      // Not on the computer: the next change, or Retry, sends it again.
+      queued.current = savedBody.current
       if (e instanceof ApiError && e.status === 409 && /changed since/.test(e.message)) {
         autosave.cancel()
         setConflict(true)
       } else setError((e as Error).message)
+      keep(current.current)
     } finally {
       saves.current++
       setSaving(false)
     }
   }
   const save = (body: string, force = false) => {
-    queue.current = queue.current.then(() =>
-      // Asked to keep theirs or mine meanwhile: the person decides, not a save that waited.
-      state.current.conflict && !force ? undefined : write(body, force),
-    )
+    queued.current = body
+    queue.current = queue.current.then(() => {
+      // A conflict found meanwhile: the person decides, not a save that waited.
+      if (state.current.conflict && !force) {
+        queued.current = savedBody.current
+        return
+      }
+      return write(body, force)
+    })
     return queue.current
   }
   const saveRef = useRef(save)
   saveRef.current = save
   const [autosave] = useState(() => debouncedSave((text) => saveRef.current(text), SAVE_MS))
-  // Closed (another tab in front, the panel gone): what waits is saved now.
+  // Closed (another tab in front, the panel gone): what waits is saved now, and kept if it fails.
   useEffect(() => () => autosave.close(), [autosave])
 
   useEffect(() => {
@@ -191,28 +226,41 @@ function ThreadFileEditor({
       })
       const text = await blocksToMarkdown(editor, editor.document)
       if (!live) return
-      savedBody.current = text
-      setDirty(false)
+      current.current = text
       filling.current = false
+      if (source.unsaved) {
+        // Edits kept from before: not on the computer, so saved now, from the hash they
+        // started from (a change made there since asks which to keep).
+        savedBody.current = queued.current = ''
+        autosave.schedule(text)
+        return
+      }
+      savedBody.current = queued.current = text
     })()
     return () => {
       live = false
     }
-  }, [editor, source])
+  }, [editor, source, autosave])
 
   /** The file as it is now on the computer, in place of what shows. Whether it came in. */
-  const takeTheirs = async () => {
+  const takeTheirs = async (asked: boolean) => {
     const before = saves.current
     const now = await api<ThreadFile>(threadFileQuery(target)).catch(() => null)
-    if (!now || now.text === undefined || !now.hash) return false
-    // Saved or typed meanwhile: what the person did stays, the next check asks again.
-    if (before !== saves.current || (state.current.dirty && !state.current.conflict)) return false
+    if (!now || !isTargetFile(target, now) || now.text === undefined || !now.hash) return false
+    // Saved or typed meanwhile, unless the person asked for theirs: what they did stays, the
+    // next check asks again.
+    const pending =
+      autosave.pending ||
+      queued.current !== savedBody.current ||
+      current.current !== savedBody.current
+    if (before !== saves.current || (!asked && pending)) return false
     autosave.cancel()
     base.current = now.hash
+    if (key) setDraft(key, undefined)
     setConflict(false)
     setGone(false)
     setError(undefined)
-    setSource((s) => ({ text: now.text!, n: s.n + 1 }))
+    setSource((s) => ({ text: now.text!, n: s.n + 1, unsaved: false }))
     return true
   }
   const theirs = useRef(takeTheirs)
@@ -226,7 +274,7 @@ function ThreadFileEditor({
     let pausedUntil = 0
     const check = async () => {
       if (document.visibilityState !== 'visible' || Date.now() < pausedUntil) return
-      if (filling.current) return
+      if (filling.current || state.current.conflict) return
       const before = saves.current
       try {
         const { hashes } = await api<{ hashes: Record<string, string | null> }>(
@@ -239,11 +287,15 @@ function ThreadFileEditor({
         if (now === undefined || now === base.current) return setGone(false)
         if (now === null) return setGone(true)
         setGone(false)
-        if (state.current.dirty || autosave.pending) {
+        const pending =
+          autosave.pending ||
+          queued.current !== savedBody.current ||
+          current.current !== savedBody.current
+        if (pending) {
           autosave.cancel()
           return setConflict(true)
         }
-        await theirs.current()
+        await theirs.current(false)
       } catch (e) {
         if (!(e instanceof ApiError) || e.status !== 409) return
         // A runner too old to tell: no watching. Offline or restarting: again in a while.
@@ -284,21 +336,17 @@ function ThreadFileEditor({
             if (filling.current || !editable) return
             void blocksToMarkdown(editor, editor.document).then((body) => {
               if (filling.current) return
-              const changed = body !== savedBody.current
-              setDirty(changed)
+              current.current = body
+              keep(body)
               if (state.current.conflict) return
-              // Back to what was saved (an undo): nothing waits any more.
-              if (changed) autosave.schedule(body)
+              // Compared with what the computer will hold once saves are done: undone back to
+              // what was saved while a save was on its way still saves, to put that back.
+              if (body !== queued.current) autosave.schedule(body)
               else autosave.cancel()
             })
           }}
         />
       </div>
-      {file.truncated && (
-        <p className="mt-auto text-xs text-muted-foreground">
-          Only its first 1 MB shows, read only.
-        </p>
-      )}
       {(problem || conflict) && (
         <div
           role="alert"
@@ -315,7 +363,7 @@ function ThreadFileEditor({
                 className="font-medium underline-offset-2 hover:underline"
                 onClick={() => {
                   if (!window.confirm('Drop your edits and show the file as it is now?')) return
-                  void theirs.current()
+                  void theirs.current(true)
                 }}
               >
                 Show theirs
@@ -324,9 +372,7 @@ function ThreadFileEditor({
                 type="button"
                 disabled={saving}
                 className="font-medium underline-offset-2 hover:underline"
-                onClick={() =>
-                  void blocksToMarkdown(editor, editor.document).then((body) => save(body, true))
-                }
+                onClick={() => void save(current.current, true)}
               >
                 Keep mine
               </button>
@@ -337,9 +383,7 @@ function ThreadFileEditor({
                 type="button"
                 disabled={saving}
                 className="font-medium underline-offset-2 hover:underline"
-                onClick={() =>
-                  void blocksToMarkdown(editor, editor.document).then((body) => save(body))
-                }
+                onClick={() => void save(current.current)}
               >
                 Retry
               </button>

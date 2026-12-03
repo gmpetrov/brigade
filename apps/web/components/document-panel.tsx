@@ -84,7 +84,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { api, ApiError, uploadNewToLibrary } from '@/lib/api'
+import { api, ApiError, attachmentUrl, uploadNewToLibrary } from '@/lib/api'
 import { changedSince, type Stamps } from '@/lib/document-changes'
 import { foldIntoButton, unfoldFromButton } from '@/lib/fold-animation'
 import {
@@ -200,11 +200,13 @@ export function libraryDocument(file: {
  */
 export function threadFileDocument(threadId: string, file: ThreadFile, path: string): OpenDocument {
   const target = threadFileTarget(threadId, file, path)
-  const slash = target.path.lastIndexOf('/')
+  // Where it is in the teammate's folder, as the read says, whatever way it was named.
+  const shown = file.source === 'thread' ? file.path : target.path
+  const slash = shown.lastIndexOf('/')
   return {
     target,
-    title: target.path.slice(slash + 1),
-    ...(slash > 0 ? { subtitle: target.path.slice(0, slash) } : {}),
+    title: shown.slice(slash + 1),
+    ...(slash > 0 ? { subtitle: shown.slice(0, slash) } : {}),
     contentType: file.contentType,
   }
 }
@@ -819,10 +821,22 @@ export function DocumentPanel() {
                 {share && <span className="text-xs text-muted-foreground">{PUBLIC_LINK}</span>}
               </DropdownMenuLabel>
               {target.kind === 'thread_file' && (
-                <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(target.path)}>
-                  <Copy aria-hidden />
-                  Copy path
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem
+                    onSelect={() => void navigator.clipboard.writeText(target.path)}
+                  >
+                    <Copy aria-hidden />
+                    Copy path
+                  </DropdownMenuItem>
+                  {target.attachmentId && (
+                    <DropdownMenuItem asChild>
+                      <a href={attachmentUrl(target.attachmentId, true)}>
+                        <Download aria-hidden />
+                        Download
+                      </a>
+                    </DropdownMenuItem>
+                  )}
+                </>
               )}
               {target.kind === 'library' && (
                 <>
