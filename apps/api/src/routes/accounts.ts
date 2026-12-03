@@ -3,6 +3,7 @@ import {
   OPENROUTER_PROTOCOL,
   ENDPOINT_CLOUD_PROTOCOL,
   ENDPOINT_PROTOCOL,
+  MACHINE_SIGN_IN_PROTOCOL,
   AddAccount,
   parseEndpointModel,
   ResumeUsagePaused,
@@ -368,9 +369,20 @@ export const accounts = new Hono<AppEnv>()
     const { scope, db } = c.var
     const account = await loadManaged(db, scope, c.req.param('id'), 'sign-in')
     if (account.source === 'machine') {
-      throw new HTTPException(409, {
-        message: `Sign in to ${providerName(account.provider)} on ${account.computer.name} itself`,
-      })
+      // Only a member's computer's own Claude login, with a runner that signs it in (its CLI, as
+      // `claude auth login` in a terminal would); any other is signed in on the machine itself.
+      if (account.provider !== 'claude_code' || account.computer.kind === 'cloud')
+        throw new HTTPException(409, {
+          message: `Sign in to ${providerName(account.provider)} on ${account.computer.name} itself`,
+        })
+      const protocol = await hubs
+        .get(scope.workspaceId)
+        .runnerProtocol(account.computerId)
+        .catch(() => undefined)
+      if (protocol !== undefined && protocol < MACHINE_SIGN_IN_PROTOCOL)
+        throw new HTTPException(409, {
+          message: `${account.computer.name}'s Brigade is too old to sign Claude in from here. Run \`claude auth login\` in a terminal on it, or try again once it updates.`,
+        })
     }
     if (account.removingAt) throw beingRemoved()
     await requireKeyRunner(scope, account.computerId, account.provider, 'sign in')

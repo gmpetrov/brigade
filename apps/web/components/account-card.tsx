@@ -133,8 +133,9 @@ export function AccountRow({
   }
   const signingIn =
     a.status === 'signing_in' && login && login.state !== 'done' && login.state !== 'failed'
+  // A member's machine's own Claude login signs in again from here too (MACHINE_SIGN_IN_PROTOCOL).
   const canSignInAgain =
-    a.source === 'brigade' &&
+    (a.source === 'brigade' || (a.provider === 'claude_code' && a.computer.kind !== 'cloud')) &&
     (a.status === 'needs_sign_in' || (a.status === 'signing_in' && !signingIn))
   const name = machineName(a.computer)
   // Who it is and its plan; a machine's own login without either says so.

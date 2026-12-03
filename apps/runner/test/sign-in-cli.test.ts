@@ -105,3 +105,24 @@ test('a machine with no claude to ask installs its own copy to read the login', 
   await writeFile(join(empty, 'claude'), '#!/bin/sh\n', { mode: 0o755 })
   assert.equal(missingCli('claude', empty), false, 'one of their own on the PATH')
 })
+
+test("a member's machine's own Claude login signs in again with `claude auth login`, in its own place", async () => {
+  const machine = { id: 'acct-machine', provider: 'claude_code', source: 'machine' } as never
+  // What the CLI was run with: its arguments, and whether Brigade pointed it at a folder of its own.
+  const seen = join(home, 'machine-seen.json')
+  const script =
+    `require('fs').writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ args: process.argv.slice(1), dir: process.env.CLAUDE_CONFIG_DIR ?? null }));` +
+    'process.exit(1)'
+  const { result } = await signIn(async () => [process.execPath, ['-e', script]], machine)
+  assert.equal(result.ok, false)
+  const { readFile } = await import('node:fs/promises')
+  const ran = JSON.parse(await readFile(seen, 'utf8')) as { args: string[]; dir: string | null }
+  assert.deepEqual(ran.args, ['auth', 'login', '--claudeai'])
+  // The machine's usual login (a Mac's keychain), never a folder of Brigade's.
+  assert.equal(ran.dir, process.env.CLAUDE_CONFIG_DIR ?? null)
+
+  // Its Codex or Antigravity login is still signed in on the machine itself.
+  const codexMachine = { id: 'acct-machine-codex', provider: 'codex', source: 'machine' } as never
+  const accounts = new Accounts({ prompt: () => undefined, done: () => undefined })
+  await assert.rejects(accounts.start('login-codex', codexMachine), /managed on the machine/)
+})
