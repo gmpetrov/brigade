@@ -760,13 +760,16 @@ function DetailsPill({
   const shown = open && !covered && !documents.current
   const Label = heading ? 'h1' : 'span'
   const pill = useSlideAcross<HTMLButtonElement>()
+  // A thread's lead teammate, and how many others: a small badge under the avatars.
+  const lead = threadId ? teammates[0] : undefined
+  const others = teammates.length - 1
   return (
     <Hint label={shown ? 'Hide details' : `Details: ${details}`}>
       <button
         ref={pill}
         type="button"
         data-look="thread-pill"
-        className="group pointer-events-auto flex h-11 max-w-full min-w-0 items-center gap-2.5 rounded-full bg-card/90 pr-4 pl-2.5 text-[0.9375rem] font-semibold shadow-sm backdrop-blur transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent"
+        className="group pointer-events-auto flex h-11 max-w-full min-w-0 items-center gap-2.5 rounded-full bg-card/90 pr-4 pl-2.5 text-sm font-medium shadow-sm backdrop-blur transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent"
         aria-pressed={shown}
         onClick={() => {
           if (shown) return setDetails(false)
@@ -783,37 +786,58 @@ function DetailsPill({
               </span>
             )}
             {/* Each on the circle before it, in a ring of the pill's colour that cuts it, as on
-              a board card. Past a few, a count of the others, named on hover. */}
-            {[
-              ...teammates
-                .slice(0, STACKED)
-                .map((p) => <TeammateAvatar key={p.id} teammate={p} className="size-6" />),
-              ...(teammates.length > STACKED
-                ? [
-                    <span
-                      key="more"
-                      title={teammates
-                        .slice(STACKED)
-                        .map((p) => p.name)
-                        .join(', ')}
-                      className="flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground tabular-nums"
-                    >
-                      +{teammates.length - STACKED}
-                    </span>,
-                  ]
-                : []),
-            ].map((avatar, i) => (
-              <span
-                key={avatar.key}
-                className={cn(
-                  'flex rounded-full',
-                  (project || i > 0) &&
-                    '-ml-2 bg-card p-[1.5px] transition-colors group-hover:bg-accent group-aria-pressed:bg-accent',
-                )}
-              >
-                {avatar}
-              </span>
-            ))}
+              a board card. Past a few, a count of the others, named on hover. The teammates in
+              a stack of their own, for the badge to center under. */}
+            <span
+              className={cn(
+                'relative flex items-center',
+                project && teammates.length > 0 && '-ml-2',
+              )}
+            >
+              {[
+                ...teammates
+                  .slice(0, STACKED)
+                  .map((p) => <TeammateAvatar key={p.id} teammate={p} className="size-6" />),
+                ...(teammates.length > STACKED
+                  ? [
+                      <span
+                        key="more"
+                        title={teammates
+                          .slice(STACKED)
+                          .map((p) => p.name)
+                          .join(', ')}
+                        className="flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground tabular-nums"
+                      >
+                        +{teammates.length - STACKED}
+                      </span>,
+                    ]
+                  : []),
+              ].map((avatar, i) => (
+                <span
+                  key={avatar.key}
+                  className={cn(
+                    'flex rounded-full',
+                    (project || i > 0) &&
+                      'bg-card p-[1.5px] transition-colors group-hover:bg-accent group-aria-pressed:bg-accent',
+                    i > 0 && '-ml-2',
+                  )}
+                >
+                  {avatar}
+                </span>
+              ))}
+              {/* Centered under the teammates' avatars, laid over their foot so nothing moves; all
+              the names on hover. */}
+              {lead && (
+                <span
+                  title={teammates.map((p) => p.name).join(', ')}
+                  className="absolute -bottom-1.5 left-1/2 z-10 flex -translate-x-1/2 rounded-full bg-foreground/5 px-1.5 backdrop-blur-[3px] text-[0.5625rem] leading-3 font-medium whitespace-nowrap text-secondary-foreground"
+                >
+                  {/* A long name fades out rather than spilling past the avatars; the count stays. */}
+                  <span className="max-w-14 min-w-0 truncate">{lead.name}</span>
+                  {others > 0 && <span className="ml-0.5 shrink-0">+{others}</span>}
+                </span>
+              )}
+            </span>
           </span>
         )}
         {/* Capped, so a long title keeps it a pill: the whole of it on hover. */}
