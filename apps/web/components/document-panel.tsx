@@ -9,7 +9,7 @@
 // swipe down on a phone), it folds into a round button, with what it shows
 // kept as it was: under a thread's Preview, else at the top right of the page
 // (DocumentsButton). A click on it brings it back.
-import { toolFolderOf, type EditTarget, type LibraryFile } from '@brigade/contracts'
+import { toolFolderOf, type LibraryFile, type ThreadFile } from '@brigade/contracts'
 import {
   ArrowUpRight,
   BookOpen,
@@ -50,6 +50,7 @@ import {
 import Link from 'next/link'
 import { TeammateAvatar, useDashboard } from '@/components/dashboard'
 import { useDocumentDiscussion } from '@/components/document-discussion'
+import { useThreadFileDiscussion } from '@/components/thread-file-discussion'
 import { useHandOff } from '@/components/list-items'
 import { DocumentEditor } from '@/components/document-editor'
 import { FilesBesideMenu } from '@/components/document-path'
@@ -96,11 +97,13 @@ import {
 import { contentUrl } from '@/lib/library-urls'
 import { isMac, useIsMac } from '@/lib/platform'
 import { openIntent, prepareDocument } from '@/lib/prepare-document'
+import { threadFileTarget, type DocumentTarget, type ThreadFileTarget } from '@/lib/thread-files'
 import { useLive } from '@/lib/use-live'
 import { cn } from '@/lib/utils'
 
 export type OpenDocument = {
-  target: EditTarget
+  /** A library or memory document, or a thread's Markdown file (lib/thread-files.ts). */
+  target: DocumentTarget
   /** "refunds.md", "Workspace memory". */
   title: string
   /** The folder, or what the document is for. */
@@ -147,7 +150,7 @@ type DocumentPanel = {
   minimize: () => void
   restore: () => void
   /** Closes a document's tab, e.g. once the file is deleted. */
-  remove: (target: EditTarget) => void
+  remove: (target: DocumentTarget) => void
   /** Closes every tab, and the panel. */
   closeAll: () => void
   /**
@@ -163,7 +166,7 @@ const TABS_KEY = 'brigade:open-documents'
 /** Before tabs: the one document open. */
 const OPEN_KEY = 'brigade:open-document'
 
-const keyOf = (target: EditTarget) => JSON.stringify(target)
+const keyOf = (target: DocumentTarget) => JSON.stringify(target)
 
 export function useDocumentPanel() {
   const value = useContext(Context)
@@ -188,6 +191,21 @@ export function libraryDocument(file: {
     ...(slash > 0 ? { subtitle: file.path.slice(0, slash) } : {}),
     ...(file.contentType !== undefined ? { contentType: file.contentType } : {}),
     ...(file.editable !== undefined ? { editable: file.editable } : {}),
+  }
+}
+
+/**
+ * A thread's Markdown file, read from `path` in `threadId` (lib/thread-files.ts): its name,
+ * and its folder below.
+ */
+export function threadFileDocument(threadId: string, file: ThreadFile, path: string): OpenDocument {
+  const target = threadFileTarget(threadId, file, path)
+  const slash = target.path.lastIndexOf('/')
+  return {
+    target,
+    title: target.path.slice(slash + 1),
+    ...(slash > 0 ? { subtitle: target.path.slice(0, slash) } : {}),
+    contentType: file.contentType,
   }
 }
 
@@ -224,7 +242,7 @@ export function DocumentPanelProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const seen = useCallback((target: EditTarget) => {
+  const seen = useCallback((target: DocumentTarget) => {
     if (target.kind !== 'library') return
     setChanged((c) => {
       if (!c.has(target.id)) return c
@@ -238,7 +256,8 @@ export function DocumentPanelProvider({ children }: { children: ReactNode }) {
     (document: OpenDocument, options: OpenOptions = {}) => {
       const key = keyOf(document.target)
       // Opening it now rather than once the editor's code is in: both at once.
-      if (inEditor(document)) prepareDocument(document.target)
+      if (inEditor(document) && document.target.kind !== 'thread_file')
+        prepareDocument(document.target)
       seen(document.target)
       setHistoryFor(options.history ? key : null)
       update(({ tabs, active }) => {
@@ -253,7 +272,8 @@ export function DocumentPanelProvider({ children }: { children: ReactNode }) {
   const replace = useCallback(
     (document: OpenDocument) => {
       const key = keyOf(document.target)
-      if (inEditor(document)) prepareDocument(document.target)
+      if (inEditor(document) && document.target.kind !== 'thread_file')
+        prepareDocument(document.target)
       seen(document.target)
       setHistoryFor(null)
       update(({ tabs, active }) => {
@@ -286,7 +306,7 @@ export function DocumentPanelProvider({ children }: { children: ReactNode }) {
   }, [update, seen])
   const closeAll = useCallback(() => update(() => ({ tabs: [], active: null })), [update])
   const remove = useCallback(
-    (target: EditTarget) => {
+    (target: DocumentTarget) => {
       const key = keyOf(target)
       update(({ tabs, active }) => {
         const at = tabs.findIndex((t) => keyOf(t.target) === key)
@@ -434,6 +454,7 @@ const parentOf = (path: string) => (path.includes('/') ? path.slice(0, path.last
 
 /** A tab's icon: a memory file's, else its file's by what it is, as far as known. */
 function iconOf(document: OpenDocument) {
+  if (document.target.kind === 'thread_file') return FileText
   if (document.target.kind !== 'library') return BookOpen
   if (document.contentType) return fileIcon(document.contentType)
   return FileText
@@ -455,7 +476,7 @@ export function DocumentPanel() {
     open,
     replace,
   } = useDocumentPanel()
-  const { me } = useDashboard()
+  const { me, teammates } = useDashboard()
   // Minimized, it stays mounted, hidden: an edit not saved yet is still there when it is back.
   const current = shown ?? minimized
   useMinimizeShortcut(Boolean(shown), Boolean(minimized), minimize, restore)
@@ -482,7 +503,12 @@ export function DocumentPanel() {
     () => (libraryId && path ? { id: libraryId, path } : null),
     [libraryId, path],
   )
-  const discussion = useDocumentDiscussion(file)
+  // A thread's file: Ask goes to the thread it came from (components/thread-file-discussion.ts).
+  const threadFile: ThreadFileTarget | null =
+    current?.target.kind === 'thread_file' ? current.target : null
+  const libraryDiscussion = useDocumentDiscussion(file)
+  const threadDiscussion = useThreadFileDiscussion(threadFile)
+  const discussion = libraryDiscussion ?? threadDiscussion
   const link = useShare(libraryId)
   const share = link.share
   const askName = discussion?.teammate?.name
@@ -620,7 +646,14 @@ export function DocumentPanel() {
     target.kind === 'library' ? fileView(current.title, current, looked.file) : 'editor'
   frontView.current = view
   const contentType = looked.file?.contentType ?? current.contentType
-  const Icon = target.kind !== 'library' ? BookOpen : contentType ? fileIcon(contentType) : FileText
+  const Icon =
+    target.kind === 'thread_file'
+      ? FileText
+      : target.kind !== 'library'
+        ? BookOpen
+        : contentType
+          ? fileIcon(contentType)
+          : FileText
   const name = path ? path.slice(path.lastIndexOf('/') + 1) : current.title
   const tabbed = tabs.length > 1
   const folder = path ? parentOf(path) : (current.subtitle ?? '')
@@ -731,11 +764,13 @@ export function DocumentPanel() {
     </>
   ) : null
   const kind: CardKind =
-    target.kind !== 'library'
-      ? 'memory'
-      : contentType === 'application/pdf'
-        ? 'file'
-        : fileKind({ contentType: contentType ?? 'text/markdown', path: path ?? current.title })
+    target.kind === 'thread_file'
+      ? 'doc'
+      : target.kind !== 'library'
+        ? 'memory'
+        : contentType === 'application/pdf'
+          ? 'file'
+          : fileKind({ contentType: contentType ?? 'text/markdown', path: path ?? current.title })
   const pinned = target.kind === 'library' && !!pins.data?.some((f) => f.id === target.id)
   return (
     <>
@@ -760,16 +795,35 @@ export function DocumentPanel() {
               kind={kind}
               icon={Icon}
               name={name}
-              tooltip={target.kind === 'library' ? 'Where it is, history, download' : undefined}
+              tooltip={
+                target.kind === 'library'
+                  ? 'Where it is, history, download'
+                  : target.kind === 'thread_file'
+                    ? 'Where it is'
+                    : undefined
+              }
             >
               <DropdownMenuLabel className="flex flex-col gap-1 font-normal">
                 <span className="text-xs break-words text-muted-foreground">
                   {target.kind === 'library'
                     ? ['Library', ...(folder ? folder.split('/') : [])].join(' › ')
-                    : (current.subtitle ?? current.title)}
+                    : target.kind === 'thread_file'
+                      ? [
+                          target.teammateId
+                            ? `${teammates.find((t) => t.id === target.teammateId)?.name ?? 'Teammate'}’s folder`
+                            : 'Given to the thread',
+                          ...(folder ? folder.split('/') : []),
+                        ].join(' › ')
+                      : (current.subtitle ?? current.title)}
                 </span>
                 {share && <span className="text-xs text-muted-foreground">{PUBLIC_LINK}</span>}
               </DropdownMenuLabel>
+              {target.kind === 'thread_file' && (
+                <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(target.path)}>
+                  <Copy aria-hidden />
+                  Copy path
+                </DropdownMenuItem>
+              )}
               {target.kind === 'library' && (
                 <>
                   <FilesBesideMenu fileId={target.id} path={path ?? current.title} />
@@ -1219,6 +1273,7 @@ const ChangedDot = () => <span aria-hidden className="size-1.5 flex-none rounded
 /** A tab per open document, and a menu of them all for those the row cannot fit. */
 /** A tab's kind, for its icon's colour: a memory file, else as the Library's cards. */
 function tabKind(t: OpenDocument): CardKind {
+  if (t.target.kind === 'thread_file') return 'doc'
   if (t.target.kind !== 'library') return 'memory'
   if (!t.contentType || t.contentType === 'application/pdf') return t.contentType ? 'file' : 'doc'
   return fileKind({ contentType: t.contentType, path: t.title })
@@ -1265,7 +1320,9 @@ function DocumentTabs() {
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  {...openIntent(!selected && inEditor(t) ? t.target : null)}
+                  {...openIntent(
+                    !selected && inEditor(t) && t.target.kind !== 'thread_file' ? t.target : null,
+                  )}
                   onClick={() => open(t)}
                   // A middle click closes it, as in a browser.
                   onAuxClick={(e) => {
@@ -1361,8 +1418,14 @@ function DocumentTabs() {
 export function AskedDocument({ text }: { text: string }) {
   const documents = useOptionalDocumentPanel()
   const asked = documents?.asked
-  if (!documents || asked?.target.kind !== 'library') return null
-  if (!text.includes(`(document:${asked.target.id})`)) return null
+  if (!documents || !asked) return null
+  const named =
+    asked.target.kind === 'library'
+      ? `(document:${asked.target.id})`
+      : asked.target.kind === 'thread_file'
+        ? `\`${asked.target.path}\``
+        : null
+  if (!named || !text.includes(named)) return null
   if (documents.current && keyOf(documents.current.target) === keyOf(asked.target)) return null
   return (
     <div className="flex items-center gap-2 pl-2 text-sm text-muted-foreground">

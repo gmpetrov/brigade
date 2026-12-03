@@ -1,6 +1,6 @@
 'use client'
 import '@blocknote/shadcn/style.css'
-import { DOCUMENT_FRAGMENT, type EditSession } from '@brigade/contracts'
+import { DOCUMENT_FRAGMENT, type EditSession, type EditTarget } from '@brigade/contracts'
 import { withCollaboration } from '@blocknote/core/yjs'
 import { blocksToMarkdown, markdownToBlocks } from '@brigade/editor'
 import { useCreateBlockNote } from '@blocknote/react'
@@ -20,6 +20,7 @@ import { checklistLookExtension } from '@/components/document-checklist'
 import { agentTyping, typeNextUpdate, type Writer } from '@/components/document-typing'
 import { Button } from '@/components/ui/button'
 import { DocumentLoading, documentFadeIn } from '@/components/document-loading'
+import { ThreadFileView } from '@/components/thread-file-view'
 import { Hint } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
 import { debouncedSave } from '@/lib/debounced-save'
@@ -30,6 +31,15 @@ import { useLive } from '@/lib/use-live'
 import { cn } from '@/lib/utils'
 
 export function DocumentEditorView(props: DocumentEditorProps) {
+  const { target } = props
+  // A thread's file: read from and saved to the teammate's computer (components/thread-file-view.tsx).
+  if (target.kind === 'thread_file') return <ThreadFileView {...props} target={target} />
+  return <LibraryEditorView {...props} target={target} />
+}
+
+type LibraryProps = DocumentEditorProps & { target: EditTarget }
+
+function LibraryEditorView(props: LibraryProps) {
   // Open already when it was prepared (lib/prepare-document.ts) or shown a moment ago: then
   // the editor shows it at once.
   const { session, error, connection, held, deleted } = useLiveSession(props.target)
@@ -265,7 +275,7 @@ function SavedDocument({
   ask,
   target,
   onHandle,
-}: DocumentEditorProps & { session: EditSession }) {
+}: LibraryProps & { session: EditSession }) {
   const self = useRef<DocumentBlockEditor>(null)
   const editor = useCreateBlockNote({
     schema: editorSchema,

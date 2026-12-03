@@ -3,8 +3,9 @@
 // teammate's working folder on its computer. Takes the desktop panel's place.
 // Text shows as text, images and PDFs as themselves. A library file opens in the
 // file panel instead (components/document-panel.tsx), and a design as the design.
-// A text file of the working folder opens in the code editor (components/code-file.tsx),
-// to edit for whoever may write to the thread (Markdown once they ask to edit it).
+// A Markdown file opens in the file panel too, as a document (lib/thread-files.ts); another
+// text file of the working folder opens in the code editor (components/code-file.tsx), to edit
+// for whoever may write to the thread.
 // While the thread's preview runs, it opens beside it too; when the preview runs
 // another teammate's copy, the panel says that edits here will not show in it.
 import {
@@ -36,11 +37,12 @@ import { FileLinksProvider, type OpenFile } from '@/components/file-links'
 import { FilePreview, PdfView } from '@/components/file-preview'
 import { Markdown } from '@/components/markdown'
 import { Badge } from '@/components/ui/badge'
-import { libraryDocument, useDocumentPanel } from '@/components/document-panel'
+import { libraryDocument, threadFileDocument, useDocumentPanel } from '@/components/document-panel'
 import { PanelExpandButton, SidePanel } from '@/components/side-panel'
 import { Button } from '@/components/ui/button'
 import { api, attachmentUrl, threadImageUrl } from '@/lib/api'
 import { draftKey, getDraft, setDraft } from '@/lib/code-drafts'
+import { opensAsDocument } from '@/lib/thread-files'
 import { API_URL } from '@/lib/config'
 
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/
@@ -245,6 +247,13 @@ function ThreadFilePanel({
           documents.open(
             libraryDocument({ id: f.documentId, path: f.path, contentType: f.contentType }),
           )
+          onClose()
+          return
+        }
+        // A Markdown file of a working folder, or given to the thread, opens there too, in the
+        // same editor, saved back to the computer (components/thread-file-view.tsx).
+        if (opensAsDocument(f)) {
+          documents.open(threadFileDocument(threadId, f, path.replace(/:\d+(:\d+)?$/, '')))
           onClose()
           return
         }

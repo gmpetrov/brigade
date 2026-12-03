@@ -1,0 +1,369 @@
+'use client'
+// A thread's Markdown file (lib/thread-files.ts) in the document editor, as a library document
+// shows: rich text, the same toolbar, Ask and Undo in the panel's bar. It saves on its own a
+// moment after the last change, to the teammate's working folder on its computer, against the
+// hash it was read at: a change made there since (the teammate writing it) is never written
+// over without asking. While it shows, it checks every few seconds whether the file changed on
+// the computer: with nothing waiting to be saved, it takes the new text in place.
+//
+// The file's front matter, which the editor has no block for, is kept aside and written back
+// as it was. Its relative images load from the teammate's folder. Nothing can be uploaded into
+// it: it is no library document.
+import type { SavedThreadFile, SaveThreadFile, ThreadFile } from '@brigade/contracts'
+import { blocksToMarkdown, markdownToBlocks } from '@brigade/editor'
+import { useCreateBlockNote } from '@blocknote/react'
+import { useEffect, useRef, useState } from 'react'
+import { blockDropCursor, blockDropExtension } from '@/components/document-block-drop'
+import { blockSelectExtension } from '@/components/document-block-select'
+import {
+  DocumentBlockNoteView,
+  editorSchema,
+  type DocumentBlockEditor,
+} from '@/components/document-blocks'
+import { checkboxTapExtension } from '@/components/document-checkbox'
+import { checklistLookExtension } from '@/components/document-checklist'
+import type { DocumentEditorProps, DocumentHandle } from '@/components/document-editor'
+import { DocumentLoading, documentFadeIn } from '@/components/document-loading'
+import { relativeFile } from '@/components/file-links'
+import { useThreadAccess } from '@/components/thread-file-discussion'
+import { api, ApiError, documentFileUrl, threadImageUrl } from '@/lib/api'
+import { debouncedSave } from '@/lib/debounced-save'
+import {
+  joinFrontMatter,
+  splitFrontMatter,
+  threadFileQuery,
+  type ThreadFileTarget,
+} from '@/lib/thread-files'
+import { cn } from '@/lib/utils'
+
+/** How long after the last change it saves. */
+const SAVE_MS = 800
+/** How often a file that shows is checked for changes on the computer. */
+const WATCH_MS = 2500
+/** How long watching waits after the computer did not answer (offline, restarting). */
+const OFFLINE_PAUSE_MS = 15_000
+
+type Props = Omit<DocumentEditorProps, 'target'> & { target: ThreadFileTarget }
+
+export function ThreadFileView(props: Props) {
+  const { target } = props
+  const [file, setFile] = useState<ThreadFile>()
+  const [error, setError] = useState<string>()
+  const access = useThreadAccess(target.threadId)
+  useEffect(() => {
+    let live = true
+    api<ThreadFile>(threadFileQuery(target)).then(
+      (f) => {
+        if (!live) return
+        if (f.text === undefined) return setError(`${target.path} is not a text file.`)
+        setFile(f)
+      },
+      (e: Error) => live && setError(e.message),
+    )
+    return () => {
+      live = false
+    }
+  }, [target])
+
+  if (error) return <p className="text-sm text-destructive-text">{error}</p>
+  if (!file || access === undefined) return <DocumentLoading />
+  // Whole, in a teammate's folder, from a runner that writes files, for who may write in the thread.
+  const editable =
+    !!access?.mayPrompt &&
+    file.source === 'thread' &&
+    !!file.teammateId &&
+    !!file.hash &&
+    !file.truncated
+  return <ThreadFileEditor {...props} file={file} editable={editable} />
+}
+
+function ThreadFileEditor({
+  target,
+  file,
+  editable,
+  label,
+  className,
+  ask,
+  onHandle,
+}: Props & { file: ThreadFile; editable: boolean }) {
+  const { threadId } = target
+  const teammateId = file.teammateId
+  const folder = file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : ''
+  const editor = useCreateBlockNote({
+    schema: editorSchema,
+    // Its relative images, from the teammate's folder; nothing uploaded into it.
+    resolveFileUrl: async (url: string) => {
+      if (url.startsWith('asset:')) return documentFileUrl(url)
+      const path = file.source === 'thread' ? relativeFile(url, folder) : undefined
+      return path ? threadImageUrl(threadId, path, teammateId) : url
+    },
+    dropCursor: blockDropCursor(),
+    extensions: [
+      checklistLookExtension(),
+      checkboxTapExtension(),
+      blockDropExtension(),
+      blockSelectExtension(),
+    ],
+  })
+
+  /** The text on the computer that fills the editor; again when it changed there. */
+  const [source, setSource] = useState(() => ({ text: file.text ?? '', n: 0 }))
+  /** What the editor writes back for the text as it was last read or saved: unchanged until it differs. */
+  const savedBody = useRef('')
+  /** The file's front matter, kept aside, and whether it ends with a newline. */
+  const shape = useRef({ front: '', newline: true })
+  /** The hash a save expects to find on the computer. */
+  const base = useRef(file.hash)
+  /** While the stored text fills it, its changes are not the person's. */
+  const filling = useRef(true)
+  /** Counts saves, so a check for changes that a save overtook is not taken for one. */
+  const saves = useRef(0)
+  /** Saves run one after another, each from the hash the one before left. */
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [conflict, setConflict] = useState(false)
+  const [error, setError] = useState<string>()
+  const [gone, setGone] = useState(false)
+  // For callbacks that outlive the render they were made in.
+  const state = useRef({ dirty, conflict })
+  state.current = { dirty, conflict }
+
+  const write = async (body: string, force = false) => {
+    saves.current++
+    setSaving(true)
+    setError(undefined)
+    const { front, newline } = shape.current
+    try {
+      const { hash } = await api<SavedThreadFile>(`/threads/${threadId}/file`, {
+        method: 'PUT',
+        body: {
+          path: file.path,
+          teammateId: teammateId!,
+          text: joinFrontMatter(front, body, newline),
+          ...(force || !base.current ? {} : { base: base.current }),
+        } satisfies SaveThreadFile,
+      })
+      base.current = hash
+      savedBody.current = body
+      setConflict(false)
+      setGone(false)
+      // Typed on while it saved: that waits for its own save.
+      if (!autosave.pending) setDirty(false)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409 && /changed since/.test(e.message)) {
+        autosave.cancel()
+        setConflict(true)
+      } else setError((e as Error).message)
+    } finally {
+      saves.current++
+      setSaving(false)
+    }
+  }
+  const save = (body: string, force = false) => {
+    queue.current = queue.current.then(() =>
+      // Asked to keep theirs or mine meanwhile: the person decides, not a save that waited.
+      state.current.conflict && !force ? undefined : write(body, force),
+    )
+    return queue.current
+  }
+  const saveRef = useRef(save)
+  saveRef.current = save
+  const [autosave] = useState(() => debouncedSave((text) => saveRef.current(text), SAVE_MS))
+  // Closed (another tab in front, the panel gone): what waits is saved now.
+  useEffect(() => () => autosave.close(), [autosave])
+
+  useEffect(() => {
+    // Only the last read fills the editor: an earlier one, still converting, would replace
+    // blocks that are gone by then.
+    let live = true
+    filling.current = true
+    const { front, body } = splitFrontMatter(source.text)
+    shape.current = { front, newline: source.text.endsWith('\n') }
+    void (async () => {
+      const blocks = await markdownToBlocks(editor, body)
+      if (!live) return
+      // Out of the undo history: Undo goes back to the person's own edits, never to before the
+      // file was read.
+      editor.transact((tr) => {
+        tr.setMeta('addToHistory', false)
+        editor.replaceBlocks(editor.document, blocks as never)
+      })
+      const text = await blocksToMarkdown(editor, editor.document)
+      if (!live) return
+      savedBody.current = text
+      setDirty(false)
+      filling.current = false
+    })()
+    return () => {
+      live = false
+    }
+  }, [editor, source])
+
+  /** The file as it is now on the computer, in place of what shows. Whether it came in. */
+  const takeTheirs = async () => {
+    const before = saves.current
+    const now = await api<ThreadFile>(threadFileQuery(target)).catch(() => null)
+    if (!now || now.text === undefined || !now.hash) return false
+    // Saved or typed meanwhile: what the person did stays, the next check asks again.
+    if (before !== saves.current || (state.current.dirty && !state.current.conflict)) return false
+    autosave.cancel()
+    base.current = now.hash
+    setConflict(false)
+    setGone(false)
+    setError(undefined)
+    setSource((s) => ({ text: now.text!, n: s.n + 1 }))
+    return true
+  }
+  const theirs = useRef(takeTheirs)
+  theirs.current = takeTheirs
+
+  // While it shows: has it changed on the computer?
+  const watched = !!teammateId && !!file.hash
+  useEffect(() => {
+    if (!watched) return
+    let stopped = false
+    let pausedUntil = 0
+    const check = async () => {
+      if (document.visibilityState !== 'visible' || Date.now() < pausedUntil) return
+      if (filling.current) return
+      const before = saves.current
+      try {
+        const { hashes } = await api<{ hashes: Record<string, string | null> }>(
+          `/threads/${threadId}/code/hashes`,
+          { body: { teammateId, paths: [file.path] } },
+        )
+        // A save started or ended meanwhile: its own change, not someone else's.
+        if (stopped || before !== saves.current || saves.current % 2) return
+        const now = hashes[file.path]
+        if (now === undefined || now === base.current) return setGone(false)
+        if (now === null) return setGone(true)
+        setGone(false)
+        if (state.current.dirty || autosave.pending) {
+          autosave.cancel()
+          return setConflict(true)
+        }
+        await theirs.current()
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 409) return
+        // A runner too old to tell: no watching. Offline or restarting: again in a while.
+        if (/Update Brigade/.test(e.message)) stopped = true
+        else pausedUntil = Date.now() + OFFLINE_PAUSE_MS
+      }
+    }
+    const timer = setInterval(() => !stopped && void check(), WATCH_MS)
+    const onFocus = () => {
+      pausedUntil = 0
+      if (!stopped) void check()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      stopped = true
+      clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [watched, threadId, teammateId, file.path, autosave])
+
+  useEditorHandle(editor, onHandle, !editable)
+
+  const problem = gone
+    ? 'This file is no longer on the computer.'
+    : error
+      ? `Could not save: ${error.replace(/\.$/, '')}. Your edits are kept here.`
+      : undefined
+  return (
+    <div className={cn('flex flex-col gap-2', className)}>
+      <div className={documentFadeIn}>
+        <DocumentBlockNoteView
+          editor={editor}
+          documentId=""
+          label={label}
+          ask={ask}
+          readOnly={!editable}
+          onChange={() => {
+            if (filling.current || !editable) return
+            void blocksToMarkdown(editor, editor.document).then((body) => {
+              if (filling.current) return
+              const changed = body !== savedBody.current
+              setDirty(changed)
+              if (state.current.conflict) return
+              // Back to what was saved (an undo): nothing waits any more.
+              if (changed) autosave.schedule(body)
+              else autosave.cancel()
+            })
+          }}
+        />
+      </div>
+      {file.truncated && (
+        <p className="mt-auto text-xs text-muted-foreground">
+          Only its first 1 MB shows, read only.
+        </p>
+      )}
+      {(problem || conflict) && (
+        <div
+          role="alert"
+          className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-[color-mix(in_oklch,var(--warning)_14%,var(--card))] px-3 py-2 text-xs text-foreground"
+        >
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+          <span className="min-w-0 flex-1">
+            {conflict ? 'This file changed on the computer while you were editing it.' : problem}
+          </span>
+          {conflict ? (
+            <>
+              <button
+                type="button"
+                className="font-medium underline-offset-2 hover:underline"
+                onClick={() => {
+                  if (!window.confirm('Drop your edits and show the file as it is now?')) return
+                  void theirs.current()
+                }}
+              >
+                Show theirs
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                className="font-medium underline-offset-2 hover:underline"
+                onClick={() =>
+                  void blocksToMarkdown(editor, editor.document).then((body) => save(body, true))
+                }
+              >
+                Keep mine
+              </button>
+            </>
+          ) : (
+            error && (
+              <button
+                type="button"
+                disabled={saving}
+                className="font-medium underline-offset-2 hover:underline"
+                onClick={() =>
+                  void blocksToMarkdown(editor, editor.document).then((body) => save(body))
+                }
+              >
+                Retry
+              </button>
+            )
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Tells the panel around the editor what it can act on: undo and redo, while it can be edited. */
+function useEditorHandle(
+  editor: DocumentBlockEditor,
+  onHandle: DocumentEditorProps['onHandle'],
+  readOnly: boolean,
+) {
+  useEffect(() => {
+    if (!onHandle) return
+    const handle: DocumentHandle = {
+      ...(readOnly ? {} : { undo: () => editor.undo(), redo: () => editor.redo() }),
+      progress: null,
+    }
+    onHandle(handle)
+  }, [editor, onHandle, readOnly])
+  useEffect(() => (onHandle ? () => onHandle(null) : undefined), [onHandle])
+}

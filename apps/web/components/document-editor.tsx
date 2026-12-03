@@ -1,12 +1,12 @@
 'use client'
-import type { EditTarget } from '@brigade/contracts'
 import { useEffect, useState, type ComponentType } from 'react'
 import type { PickedLines } from '@/components/list-items'
 import { DocumentLoading, DocumentOpening } from '@/components/document-loading'
+import type { DocumentTarget } from '@/lib/thread-files'
 
 export type DocumentEditorProps = {
-  /** The document: a Markdown library file, or a memory file. */
-  target: EditTarget
+  /** The document: a Markdown library file, a memory file, or a thread's Markdown file. */
+  target: DocumentTarget
   /** What it is, for screen readers: "refunds.md", "Workspace memory". */
   label: string
   className?: string
