@@ -222,8 +222,9 @@ has to keep its messages there.
   `email_send` ticket of its thread answering one of its mails), else the next reply set to leave
   later (sent, `scheduled`, past the 30 seconds to cancel any mail).
 - **Tabs**: To do (`waiting`: nobody took it, its thread chose not to reply, or a reply waits for
-  this member's approval: they started its thread, or are an admin, as `decide.ts` says), In progress (`handled`, but those),
-  Scheduled (a reply set for later), Done, Other (`other`), All. The sidebar counts the To do, last 30 days.
+  this member's approval: they started its thread, or are an admin, as `decide.ts` says), In progress (`handled`: a
+  teammate's thread has it, and none of those), Scheduled (a reply set for later), Done, Other (`other`: no thread has
+  it and it waits for nobody, by its `noise` or its route, such as `own_copy`, `duplicate` or `test`), All. The sidebar counts the To do, last 30 days.
 - **Other** (`MailMessage.noise`, src/mail/noise.ts): mail nobody took that waits for nobody, kept out
   of To do and its count. Decided once, as a mail is left in its box: `muted` (a sender in
   `MailMute`, by address or by a domain or one above it; never a public provider's domain),

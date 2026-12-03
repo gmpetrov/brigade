@@ -673,6 +673,34 @@ describe('the Inbox', { skip }, () => {
     )
   })
 
+  test('In progress: only what a thread has; mail no thread has that waits for nobody is Other', async () => {
+    const db = scoped(scope)
+    const ruled = await thread(riley.id)
+    // The newest, on each tab's first page whatever the other tests left.
+    const receivedAt = new Date(Date.now() + 60_000)
+    const taken = await mail(agent, { route: 'rule', sessionId: ruled.id, receivedAt })
+    // A copy of a reply sent from the address itself, a mail that came to another box first, a
+    // test: no thread has them, and they wait for nobody.
+    const own = await mail(agent, { route: 'own_copy', receivedAt })
+    const twin = await mail(agent, { route: 'duplicate', receivedAt })
+    const test = await mail(agent, { route: 'test', receivedAt })
+    const ids = async (status: 'handled' | 'other' | 'waiting') =>
+      new Set((await inbox.listInbox(db, as(0), { status })).items.map((i) => i.id))
+    const handled = await ids('handled')
+    const other = await ids('other')
+    const todo = await ids('waiting')
+    assert.ok(handled.has(`mail:${taken.id}`))
+    for (const m of [own, twin, test]) {
+      assert.ok(!handled.has(`mail:${m.id}`), `${m.route} is not in progress`)
+      assert.ok(other.has(`mail:${m.id}`), `${m.route} is in Other`)
+      assert.ok(!todo.has(`mail:${m.id}`), `${m.route} is not To do`)
+      const read = await inbox.readItem(db, as(0), `mail:${m.id}`)
+      assert.equal(read.status, 'other')
+      assert.equal(read.noise, null)
+    }
+    assert.equal((await inbox.readItem(db, as(0), `mail:${taken.id}`)).status, 'handled')
+  })
+
   test('mute a sender: what waits from them goes to Other, by address or domain; unmute brings it back', async () => {
     const db = scoped(scope)
     const first = await mail(agent, { fromAddress: `seo-${id}@links-${id}.test` })
