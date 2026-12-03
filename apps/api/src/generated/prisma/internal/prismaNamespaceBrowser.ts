@@ -577,6 +577,7 @@ export const SessionScalarFieldEnum = {
   model: 'model',
   runSeq: 'runSeq',
   browserProfileId: 'browserProfileId',
+  browserPrivate: 'browserPrivate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   taskId: 'taskId',

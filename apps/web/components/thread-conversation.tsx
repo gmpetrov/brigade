@@ -25,6 +25,7 @@ import {
   defaultEffort,
   accountRuns,
   loginOf,
+  PRIVATE_BROWSER_PROFILE,
   type BrowserProfileSummary,
   type Effort,
   formatPreviewElement,
@@ -1107,7 +1108,9 @@ export function ThreadConversation({
   )
   const resolvedBrowserProfileId = browserPicked
     ? browserPicked.value
-    : (t.browserProfileId ?? t.teammate.defaultBrowserProfileId ?? null)
+    : t.browserPrivate
+      ? null
+      : (t.browserProfileId ?? t.teammate.defaultBrowserProfileId ?? null)
   const activeBrowserProfile =
     t.computer.kind === 'cloud'
       ? (grantedProfiles.find((p) => p.id === resolvedBrowserProfileId) ??
@@ -1136,7 +1139,10 @@ export function ThreadConversation({
               const next = pickedId === 'private' ? null : pickedId
               setBrowserPicked({ value: next })
               setError(undefined)
-              api(`/threads/${id}`, { method: 'PATCH', body: { browserProfileId: next } })
+              api(`/threads/${id}`, {
+                method: 'PATCH',
+                body: { browserProfileId: next ?? PRIVATE_BROWSER_PROFILE },
+              })
                 .then(() => thread.reload())
                 .catch((e: Error) => setError(e.message))
                 .finally(() => setBrowserPicked(undefined))

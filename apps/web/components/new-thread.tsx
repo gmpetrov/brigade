@@ -19,6 +19,7 @@ import {
   loginName,
   accountRuns,
   loginOf,
+  PRIVATE_BROWSER_PROFILE,
   type BrowserProfileSummary,
   type Effort,
   type HarnessRun,
@@ -665,7 +666,9 @@ export function NewThread({
         ...(projectId !== 'none' && { projectId }),
         ...(effortValue && { effort: effortValue }),
         ...(runToSend && { run: runToSend }),
-        ...(computer?.kind === 'cloud' && browserProfileId ? { browserProfileId } : {}),
+        ...(computer?.kind === 'cloud' && browserProfileId !== undefined
+          ? { browserProfileId: browserProfileId ?? PRIVATE_BROWSER_PROFILE }
+          : {}),
       },
     })
 

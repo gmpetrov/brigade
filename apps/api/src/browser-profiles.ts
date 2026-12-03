@@ -75,10 +75,12 @@ export async function resolveThreadBrowserProfile(
   db: ScopedDb,
   input: {
     threadBrowserProfileId: string | null | undefined
+    threadBrowserPrivate?: boolean | null | undefined
     teammateId: string
     teammateDefaultBrowserProfileId: string | null | undefined
   },
 ): Promise<ThreadBrowserProfile | null> {
+  if (input.threadBrowserPrivate) return null
   const profileId = input.threadBrowserProfileId ?? input.teammateDefaultBrowserProfileId
   if (!profileId) return null
   const row = await db.browserProfile.findFirst({

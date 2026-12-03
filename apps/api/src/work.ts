@@ -604,6 +604,8 @@ export async function startThread(
     run?: HarnessRun | null
     /** Shared browser profile active for this thread; none inherits the teammate's default. */
     browserProfileId?: string | null
+    /** Explicitly forces the teammate's private browser, overriding its default shared profile. */
+    browserPrivate?: boolean
     /** The playbook run it is the root thread of: out of the sidebar until a person takes part. */
     playbookRunId?: string
     /**
@@ -696,7 +698,11 @@ export async function startThread(
         ...(input.initiativeId ? { initiativeId: input.initiativeId } : {}),
         ...(input.effort ? { effort: input.effort } : {}),
         ...(input.run ? { harness: input.run.harness, model: input.run.model } : {}),
-        ...(input.browserProfileId ? { browserProfileId: input.browserProfileId } : {}),
+        ...(input.browserPrivate
+          ? { browserProfileId: null, browserPrivate: true }
+          : input.browserProfileId
+            ? { browserProfileId: input.browserProfileId, browserPrivate: false }
+            : {}),
         ...(input.playbookRunId ? { playbookRunId: input.playbookRunId } : {}),
         ...(input.quiet ? { quiet: true } : {}),
         ...(input.chiefPassId ? { chiefPassId: input.chiefPassId } : {}),

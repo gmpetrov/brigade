@@ -114,7 +114,8 @@ case "\${1:-}" in
     id "$3" >/dev/null 2>&1 || fail "no such user"
     id "$4" >/dev/null 2>&1 || fail "no such user"
     install -d -m 755 /run/brigade-browser "/run/brigade-browser/$2"
-    install -d -o "$4" -g "$3" -m 750 "/run/brigade-browser/$2/$3"
+    install -d -o "$4" -g "$3" -m 2750 "/run/brigade-browser/$2/$3"
+    chmod 2750 "/run/brigade-browser/$2/$3"
     ;;
   browser-socket-drop) # <sessionId> [teammateUser]: remove a thread's filtered CDP socket dir
     id_ok "$2"

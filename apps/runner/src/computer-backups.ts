@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 import type { ApiToRunner } from '@brigade/contracts'
 import { AccountBackups, writeLogin } from './account-backups.js'
 import { BackupRefused, type BackupStore } from './backup-store.js'
-import { stopBrowser } from './browsers.js'
+import { deleteProfileBrowser, stopBrowser } from './browsers.js'
 import { ACCOUNTS_DIR } from './config.js'
 import type { Folders } from './folders.js'
 import { owners, profileOwners } from './repos.js'
@@ -191,6 +191,15 @@ export class ComputerBackups {
       if (size === null) return
       if (await browserRunning(runAs)) return
       await this.options.store.putBrowserProfile(profileId, file)
+    } catch (error) {
+      // Profile was deleted while this runner was offline: remove its leftover local data so it
+      // stops holding cookies on disk and does not fail every subsequent backup pass.
+      if (error instanceof BackupRefused && error.status === 404) {
+        await deleteProfileBrowser(profileId)
+        delete this.state.browser[runAs]
+        return
+      }
+      throw error
     } finally {
       await rm(file, { force: true })
     }

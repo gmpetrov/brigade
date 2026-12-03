@@ -27,6 +27,7 @@ import {
 import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
+import { isHostBridgeDenied, isHostBridgeInitMethod } from './browser-policy.js'
 import { chromeLog, chromeLogErrors } from './chrome-log.js'
 import { serveMcpLazily } from './lazy-mcp.js'
 
@@ -96,7 +97,18 @@ function notStarted() {
   return `Your browser did not start on this computer${why ? `: ${why}` : ''}. Try again in a moment.`
 }
 
-function relay(client: WebSocket, upstream: WebSocket) {
+type RelayOptions = {
+  /** Shared browser profile host bridge: deny cookie exfiltration and browser-wide destructive calls. */
+  hostBridge?: boolean
+  /**
+   * Exclusive shared profile: checked before every client CDP message, even on an already-open
+   * socket. `requireLock` is true for all non-handshake messages so a thread must actively hold the
+   * lock (not merely see an empty lock file) before driving the shared browser.
+   */
+  waitExclusive?: (requireLock: boolean) => Promise<string | null>
+}
+
+function relay(client: WebSocket, upstream: WebSocket, options: RelayOptions = {}) {
   const owned = new Set(readTabs(tabsFile!)) // target ids this thread opened, across turns
   const sessions = new Set<string>() // protocol sessions attached to those targets
   const methods = new Map<number, string>() // client request id -> method
@@ -187,7 +199,7 @@ function relay(client: WebSocket, upstream: WebSocket) {
     }
   })
 
-  const onClientMessage = (raw: Buffer) => {
+  const processClientMessage = (raw: Buffer) => {
     const m = JSON.parse(String(raw)) as Message
     const deny = (message: string) =>
       toClient({
@@ -195,6 +207,8 @@ function relay(client: WebSocket, upstream: WebSocket) {
         error: { code: -32000, message },
         ...(m.sessionId ? { sessionId: m.sessionId } : {}),
       })
+    if (options.hostBridge && isHostBridgeDenied(m.method))
+      return deny(`${m.method} is not allowed on a shared browser profile`)
     if (m.sessionId && !sessions.has(m.sessionId)) return deny('No such session')
     const target = m.params?.targetId as string | undefined
     if (
@@ -207,6 +221,41 @@ function relay(client: WebSocket, upstream: WebSocket) {
     if (m.id !== undefined && m.method) methods.set(m.id, m.method)
     if (m.method === 'Target.createTarget') creating++
     toUpstream(m)
+  }
+
+  let messageChain: Promise<void> = Promise.resolve()
+  const onClientMessage = (raw: Buffer) => {
+    if (!options.waitExclusive) {
+      processClientMessage(raw)
+      return
+    }
+    const wait = options.waitExclusive
+    messageChain = messageChain.then(async () => {
+      if (client.readyState !== WebSocket.OPEN || upstream.readyState !== WebSocket.OPEN) return
+      const m = JSON.parse(String(raw)) as Message
+      if (options.hostBridge && isHostBridgeDenied(m.method)) {
+        toClient({
+          id: m.id,
+          error: {
+            code: -32000,
+            message: `${m.method} is not allowed on a shared browser profile`,
+          },
+          ...(m.sessionId ? { sessionId: m.sessionId } : {}),
+        })
+        return
+      }
+      const busy = await wait(!isHostBridgeInitMethod(m.method))
+      if (busy) {
+        toClient({
+          id: m.id,
+          error: { code: -32000, message: busy },
+          ...(m.sessionId ? { sessionId: m.sessionId } : {}),
+        })
+        return
+      }
+      if (client.readyState !== WebSocket.OPEN || upstream.readyState !== WebSocket.OPEN) return
+      processClientMessage(raw)
+    })
   }
   client.on('message', onClientMessage)
 
@@ -319,9 +368,10 @@ async function mainHostBridge() {
       resolve()
     })
   })
-  const waitExclusive = async () => {
+  const waitExclusive = async (requireLock: boolean) => {
     if (!lockFile || !sessionId) return null
-    const deadline = Date.now() + 60_000
+    const timeoutMs = Number(process.env.BRIGADE_BROWSER_LOCK_WAIT_MS) || 60_000
+    const deadline = Date.now() + timeoutMs
     for (;;) {
       let holder: string | undefined
       try {
@@ -329,10 +379,10 @@ async function mainHostBridge() {
       } catch {
         holder = undefined
       }
-      if (!holder || holder === sessionId) return null
+      if (holder === sessionId || (!requireLock && !holder)) return null
       if (Date.now() > deadline)
         return 'This shared browser profile allows one thread at a time and is currently in use by another thread. Try again shortly.'
-      await new Promise((resolve) => setTimeout(resolve, 250))
+      await new Promise((resolve) => setTimeout(resolve, 100))
     }
   }
   server.on('connection', (client) => {
@@ -347,7 +397,7 @@ async function mainHostBridge() {
       }
       client.close()
     }
-    void waitExclusive()
+    void waitExclusive(false)
       .then((busy) => {
         if (busy) return failEarly(busy)
         return startedEndpoint().then(
@@ -355,7 +405,10 @@ async function mainHostBridge() {
             const upstream = new WebSocket(endpoint)
             upstream.once('open', () => {
               client.off('message', keep)
-              const onMessage = relay(client, upstream)
+              const onMessage = relay(client, upstream, {
+                hostBridge: true,
+                ...(lockFile && sessionId ? { waitExclusive } : {}),
+              })
               early.forEach(onMessage)
             })
             upstream.once('error', () => client.close())

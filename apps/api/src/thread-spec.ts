@@ -587,6 +587,7 @@ export async function specFor(
     (protocol ?? BROWSER_PROFILE_PROTOCOL) >= BROWSER_PROFILE_PROTOCOL
       ? await resolveThreadBrowserProfile(db, {
           threadBrowserProfileId: thread.browserProfileId,
+          threadBrowserPrivate: thread.browserPrivate,
           teammateId: teammate.id,
           teammateDefaultBrowserProfileId: teammate.defaultBrowserProfileId,
         })

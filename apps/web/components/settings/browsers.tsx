@@ -97,8 +97,8 @@ export default function BrowsersPage() {
             <span className="font-semibold text-accent-foreground">
               Each shared profile runs in its own isolated Chrome.
             </span>{' '}
-            Teammates keep their own private browser by default, never read shared profile cookies
-            from disk, and only see their own thread&apos;s tabs. Turn on{' '}
+            Teammates keep their own private browser by default, cannot read profile files from disk
+            or extract HttpOnly cookies over CDP, and only see their own thread&apos;s tabs. Turn on{' '}
             <span className="font-medium text-accent-foreground">One thread at a time</span> for
             anti-bot sensitive accounts like Reddit or LinkedIn.
           </p>

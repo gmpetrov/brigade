@@ -53,6 +53,7 @@ import {
   MoveThread,
   skillCommand,
   PreviewAction,
+  PRIVATE_BROWSER_PROFILE,
   StartPreview,
   QueuedMessageAction,
   TakeOver,
@@ -1378,7 +1379,9 @@ export const threads = new Hono<AppEnv>()
     // show it picked and run the teammate's own.
     if (input.run && !(await takesThreadRun(scope.workspaceId, computer.id)))
       throw tooOldForThreadRun()
-    if (input.browserProfileId) {
+    const explicitPrivate = input.browserProfileId === PRIVATE_BROWSER_PROFILE
+    const pickedProfileId = explicitPrivate ? null : (input.browserProfileId ?? null)
+    if (pickedProfileId) {
       if (!(await featuresOfMember(scope.memberId, scope.workspaceId)).has('shared_browsers'))
         throw new HTTPException(404, { message: 'Shared browser profiles are not enabled' })
       if (computer.kind !== 'cloud')
@@ -1387,7 +1390,7 @@ export const threads = new Hono<AppEnv>()
         })
       if (!(await takesBrowserProfiles(scope.workspaceId, computer.id)))
         throw tooOldForBrowserProfiles()
-      await requireProfileForTeammate(db, input.browserProfileId, teammate.id)
+      await requireProfileForTeammate(db, pickedProfileId, teammate.id)
     }
     // The setup thread is made once: started again, the one made already is the answer.
     const setupId = input.setup ? setupThreadId(scope.workspaceId, teammate.id) : undefined
@@ -1450,7 +1453,8 @@ export const threads = new Hono<AppEnv>()
       projectId,
       effort: input.effort ?? null,
       run: input.run ?? null,
-      browserProfileId: input.browserProfileId ?? null,
+      browserProfileId: pickedProfileId,
+      browserPrivate: explicitPrivate,
       ...(listItemIds ? { listItemIds } : {}),
       // The member's box gets the message back: no failed thread of it is left.
       dropUnstarted: true,
@@ -1924,6 +1928,7 @@ export const threads = new Hono<AppEnv>()
       const active = currentTeammate(thread)
       const shared = await resolveThreadBrowserProfile(db, {
         threadBrowserProfileId: thread.browserProfileId,
+        threadBrowserPrivate: thread.browserPrivate,
         teammateId: active.id,
         teammateDefaultBrowserProfileId: active.defaultBrowserProfileId,
       })
@@ -2766,7 +2771,9 @@ export const threads = new Hono<AppEnv>()
     )
       mayPrompt(thread, scope)
     if (input.run !== undefined) await threadRunAllowed(db, thread, input.run)
-    if (input.browserProfileId) {
+    const explicitPrivate = input.browserProfileId === PRIVATE_BROWSER_PROFILE
+    const nextProfileId = explicitPrivate ? null : input.browserProfileId
+    if (nextProfileId) {
       if (!(await featuresOfMember(scope.memberId, scope.workspaceId)).has('shared_browsers'))
         throw new HTTPException(404, { message: 'Shared browser profiles are not enabled' })
       if (thread.computer.kind !== 'cloud')
@@ -2775,12 +2782,18 @@ export const threads = new Hono<AppEnv>()
         })
       if (!(await takesBrowserProfiles(scope.workspaceId, thread.computerId)))
         throw tooOldForBrowserProfiles()
-      await requireProfileForTeammate(db, input.browserProfileId, thread.teammateId)
+      await requireProfileForTeammate(db, nextProfileId, thread.teammateId)
     }
-    const { run, ...rest } = input
+    const { run, browserProfileId: _browserProfileId, ...rest } = input
+    const browserUpdate =
+      input.browserProfileId === undefined
+        ? {}
+        : explicitPrivate
+          ? { browserProfileId: null, browserPrivate: true }
+          : { browserProfileId: nextProfileId ?? null, browserPrivate: false }
     if (run !== undefined) await saveThreadRun(thread, run)
-    if (Object.keys(rest).length)
-      await db.session.updateMany({ where: { id: thread.id }, data: rest })
+    if (Object.keys(rest).length || Object.keys(browserUpdate).length)
+      await db.session.updateMany({ where: { id: thread.id }, data: { ...rest, ...browserUpdate } })
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },

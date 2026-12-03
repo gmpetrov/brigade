@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS "BrowserProfileBackup" (
 
 ALTER TABLE "Teammate" ADD COLUMN IF NOT EXISTS "defaultBrowserProfileId" TEXT;
 ALTER TABLE "Session" ADD COLUMN IF NOT EXISTS "browserProfileId" TEXT;
+ALTER TABLE "Session" ADD COLUMN IF NOT EXISTS "browserPrivate" BOOLEAN NOT NULL DEFAULT false;
 
 CREATE INDEX IF NOT EXISTS "BrowserProfile_workspaceId_idx" ON "BrowserProfile"("workspaceId");
 CREATE UNIQUE INDEX IF NOT EXISTS "BrowserProfileGrant_profileId_teammateId_key" ON "BrowserProfileGrant"("profileId", "teammateId");

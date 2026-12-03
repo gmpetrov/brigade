@@ -3,6 +3,12 @@
 // without sharing their private profiles or duplicating cookies.
 import { z } from 'zod'
 
+/**
+ * Sentinel value on StartThread / UpdateThread (`browserProfileId: 'private'`) to explicitly force
+ * the teammate's private browser even when the teammate has a default shared browser profile.
+ */
+export const PRIVATE_BROWSER_PROFILE = 'private' as const
+
 export const BrowserProfileAccess = z.enum(['all', 'selected'])
 export type BrowserProfileAccess = z.infer<typeof BrowserProfileAccess>
 

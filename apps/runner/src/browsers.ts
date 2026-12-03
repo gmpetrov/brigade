@@ -413,7 +413,8 @@ export async function deleteProfileBrowser(profileId: string) {
  */
 export class BrowserExclusiveLock {
   private readonly holders = new Map<string, string>()
-  private readonly waiters = new Map<string, Array<() => void>>()
+  private readonly waiters = new Map<string, Array<{ sessionId: string; wake: () => void }>>()
+  private readonly writes = new Map<string, Promise<void>>()
 
   constructor(
     private readonly writeLock?: (profileId: string, sessionId: string | null) => Promise<void>,
@@ -423,21 +424,41 @@ export class BrowserExclusiveLock {
     return this.holders.get(profileId)
   }
 
+  private persist(profileId: string, sessionId: string | null): Promise<void> {
+    if (!this.writeLock) return Promise.resolve()
+    const prev = this.writes.get(profileId) ?? Promise.resolve()
+    const next = prev
+      .catch(() => undefined)
+      .then(() => this.writeLock!(profileId, sessionId))
+      .catch(() => undefined)
+    this.writes.set(profileId, next)
+    return next
+  }
+
   async acquire(profileId: string, sessionId: string, timeoutMs = 60_000) {
     const current = this.holders.get(profileId)
     if (!current || current === sessionId) {
       this.holders.set(profileId, sessionId)
-      await this.writeLock?.(profileId, sessionId).catch(() => undefined)
+      await this.persist(profileId, sessionId)
       return
     }
     await new Promise<void>((resolve, reject) => {
       let settled = false
+      const entry = {
+        sessionId,
+        wake: () => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          resolve()
+        },
+      }
       const timer = setTimeout(() => {
         if (settled) return
         settled = true
         const q = this.waiters.get(profileId)
         if (q) {
-          const i = q.indexOf(wake)
+          const i = q.indexOf(entry)
           if (i >= 0) q.splice(i, 1)
         }
         reject(
@@ -446,30 +467,27 @@ export class BrowserExclusiveLock {
           ),
         )
       }, timeoutMs)
-      const wake = () => {
-        if (settled) return
-        settled = true
-        clearTimeout(timer)
-        resolve()
-      }
       const q = this.waiters.get(profileId) ?? []
-      q.push(wake)
+      q.push(entry)
       this.waiters.set(profileId, q)
     })
-    this.holders.set(profileId, sessionId)
-    await this.writeLock?.(profileId, sessionId).catch(() => undefined)
+    // Holder was already transferred directly in release(); wait for the lock file write to settle.
+    await (this.writes.get(profileId) ?? Promise.resolve())
   }
 
-  release(profileId: string, sessionId: string) {
-    if (this.holders.get(profileId) !== sessionId) return
+  release(profileId: string, sessionId: string): Promise<void> {
+    if (this.holders.get(profileId) !== sessionId) return Promise.resolve()
     const next = this.waiters.get(profileId)?.shift()
     if (next) {
-      this.holders.delete(profileId)
-      next()
-      return
+      // Transfer ownership directly to the woken waiter before waking so no intervening acquire()
+      // can steal the lock between release() and the waiter resuming.
+      this.holders.set(profileId, next.sessionId)
+      const persisted = this.persist(profileId, next.sessionId)
+      next.wake()
+      return persisted
     }
     this.holders.delete(profileId)
-    void this.writeLock?.(profileId, null).catch(() => undefined)
+    return this.persist(profileId, null)
   }
 }
 

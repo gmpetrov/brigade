@@ -760,6 +760,8 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   model: string | null
   /** Shared browser profile explicitly chosen for this thread; null inherits the teammate's default. */
   browserProfileId?: string | null
+  /** Explicitly forces the teammate's private browser, overriding its default shared profile. */
+  browserPrivate?: boolean
   browserProfile?: { id: string; name: string; oneThreadAtATime: boolean } | null
   controlledByMemberId: string | null
   mayPrompt: boolean

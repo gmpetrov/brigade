@@ -842,4 +842,11 @@ test('shared browser profile helper commands validate bp- users and reject bad n
 
   // remove-profile-user refuses bt- users.
   assert.equal(runHelper('remove-profile-user', 'bt-abc123').status, 2)
+
+  // browser-socket-dir sets setgid (2750) so cdp.sock created by bp-* inherits the teammate's group.
+  assert.match(
+    TEAMMATE_HELPER,
+    /install -d -o "\$4" -g "\$3" -m 2750 "\/run\/brigade-browser\/\$2\/\$3"/,
+  )
+  assert.match(TEAMMATE_HELPER, /chmod 2750 "\/run\/brigade-browser\/\$2\/\$3"/)
 })

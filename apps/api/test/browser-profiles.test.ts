@@ -88,6 +88,15 @@ test('resolveThreadBrowserProfile prefers thread override, falls back to default
     teammateDefaultBrowserProfileId: 'bp2',
   })
   assert.equal(fallback?.id, 'bp2')
+
+  // Explicit private override wins over the teammate's default shared profile.
+  const forcedPrivate = await resolveThreadBrowserProfile(db, {
+    threadBrowserProfileId: null,
+    threadBrowserPrivate: true,
+    teammateId: 'tm2',
+    teammateDefaultBrowserProfileId: 'bp2',
+  })
+  assert.equal(forcedPrivate, null)
 })
 
 test('summarizeBrowserProfile formats profile summary cleanly', () => {

@@ -802,9 +802,11 @@ model Session {
   /// The thread's lastSeq when its pick was saved (saveThreadRun): a turn started before it had
   /// ended then, as a pick is saved only between turns. Null: never picked.
   runSeq               Int?
-  /// Shared browser profile active for this thread; null inherits the teammate's default (or private).
+  /// Shared browser profile active for this thread; null inherits the teammate's default (unless browserPrivate is true).
   browserProfileId     String?
   browserProfile       BrowserProfile?    @relation(fields: [browserProfileId], references: [id], onDelete: SetNull)
+  /// Explicitly forces the teammate's private browser, overriding Teammate.defaultBrowserProfileId.
+  browserPrivate       Boolean            @default(false)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
   events               SessionEvent[]
