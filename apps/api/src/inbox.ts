@@ -182,9 +182,11 @@ const WAITING = sql`(h."doneAt" is null and h."sessionId" is null and h.noise is
 
 /**
  * Other: nobody took it, and it waits for nobody (h: a head): a newsletter, a machine's or a
- * muted sender's mail (src/mail/noise.ts). Not To do; done once a person marks it so.
+ * muted sender's mail (src/mail/noise.ts), and mail no thread works on that is not To do either
+ * (a copy of a reply sent from the address itself, a duplicate, a test). Not To do; done once a
+ * person marks it so.
  */
-const OTHER = sql`(h."doneAt" is null and h."sessionId" is null and h.noise is not null)`
+const OTHER = sql`(h."doneAt" is null and h."sessionId" is null and not ${WAITING})`
 
 /**
  * Its thread chose not to reply (email_no_reply), and nothing was sent in it since (h: a head):
@@ -226,8 +228,9 @@ const scheduledSql = (scope: WorkspaceScope) => sql`exists (select 1 from "MailM
 const laterThan = () => new Date(Date.now() + UNDO_SECONDS * 1000)
 
 /**
- * To do: nobody took it, its thread chose not to reply, or a reply waits for this member. With a
- * teammate: none of these, not done.
+ * To do: nobody took it, its thread chose not to reply, or a reply waits for this member. In
+ * progress: a teammate's thread has it, and none of these, not done. Other: no thread has it,
+ * and it waits for nobody. Each conversation shows in one of them, or in Done.
  */
 const statusSql = (scope: WorkspaceScope, status: InboxFilters['status']) =>
   status === 'waiting'
@@ -235,10 +238,10 @@ const statusSql = (scope: WorkspaceScope, status: InboxFilters['status']) =>
     : status === 'done'
       ? sql`h."doneAt" is not null`
       : status === 'handled'
-        ? sql`(h."doneAt" is null and not ${WAITING} and not ${OTHER} and not ${declinedSql(scope)}
+        ? sql`(h."doneAt" is null and h."sessionId" is not null and not ${declinedSql(scope)}
             and not ${draftSql(scope)})`
         : status === 'other'
-          ? OTHER
+          ? sql`(${OTHER} and not ${declinedSql(scope)} and not ${draftSql(scope)})`
           : status === 'scheduled'
             ? scheduledSql(scope)
             : sql`true`
@@ -469,7 +472,7 @@ async function toItems(
         ? 'done'
         : waiting(m) || outcome?.kind === 'no_reply'
           ? 'waiting'
-          : !m.sessionId && m.noise
+          : !m.sessionId
             ? 'other'
             : 'handled',
       noise: !m.doneAt && !m.sessionId ? ((m.noise as Noise | null) ?? null) : null,
