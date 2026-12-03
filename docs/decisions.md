@@ -696,7 +696,9 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
 - **Library on computers** (`apps/runner/src/library.ts`). The runner keeps a read-only mirror per teammate, of
   only what it may read, at `<library>/bt-<teammate id>` under `/var/lib/brigade/library` on the workspace computer
   and `~/.brigade/library` on a member's machine: hard links into one store of the files' bytes (`.files`, by
-  SHA-256, the runner's alone). On the workspace computer the root helper makes each mirror for the teammate
+  SHA-256, the runner's alone). Each sync links again a mirror file that is a copy of its store file rather than
+  the file itself (a disk put back without its hard links: the computer replaced on Nov 18 kept one copy per
+  teammate, 20 GB of 25), and leaves it a copy where no link can be made. On the workspace computer the root helper makes each mirror for the teammate
   user's own group, so no other teammate opens it; on a member's machine every teammate runs as the member, so
   the split keeps teammates to their folders but is not a security boundary. A teammate's mirror is filled
   before its first thread there. The runner fetches a manifest from `GET /runner/library` (runner token) on
