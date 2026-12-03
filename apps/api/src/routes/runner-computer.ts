@@ -61,7 +61,7 @@ async function profileBackupOf(c: Ctx) {
     where: { id: c.req.param('profileId') },
     select: { id: true },
   })
-  if (!profile) throw new HTTPException(404, { message: 'Unknown browser profile' })
+  if (!profile) throw new HTTPException(410, { message: 'Unknown browser profile' })
   return { profileId: profile.id, key: browserProfileBackupKey(c.var.runner, profile.id) }
 }
 

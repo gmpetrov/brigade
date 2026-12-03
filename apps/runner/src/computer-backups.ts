@@ -192,9 +192,13 @@ export class ComputerBackups {
       if (await browserRunning(runAs)) return
       await this.options.store.putBrowserProfile(profileId, file)
     } catch (error) {
-      // Profile was deleted while this runner was offline: remove its leftover local data so it
-      // stops holding cookies on disk and does not fail every subsequent backup pass.
-      if (error instanceof BackupRefused && error.status === 404) {
+      // Profile was deleted while this runner was offline: remove its leftover local data only when
+      // the API explicitly answers 410 Unknown browser profile (never on a bucket 404 or rollback).
+      if (
+        error instanceof BackupRefused &&
+        error.status === 410 &&
+        /Unknown browser profile/i.test(error.message)
+      ) {
         await deleteProfileBrowser(profileId)
         delete this.state.browser[runAs]
         return
