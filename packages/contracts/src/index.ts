@@ -156,8 +156,16 @@ export * from './usage.js'
  *     them only through its relay, which follows no redirect and reaches only public addresses.
  * 63: shared browser profiles on cloud computers (BROWSER_PROFILE_PROTOCOL): ThreadSpec.browserProfile,
  *     browser.open/focus with optional profileId, browser.profile.delete, and restore.browserProfileIds.
+ * 64: the machine's own Claude login signed in again from Brigade (MACHINE_SIGN_IN_PROTOCOL):
+ *     account.login.start for a `machine` claude_code account, on a member's computer.
  */
-export const PROTOCOL_VERSION = 63
+export const PROTOCOL_VERSION = 64
+/**
+ * Runners from this version on sign a member's machine's own Claude login in again
+ * (`claude auth login` with no config folder of Brigade's), so its signed-out card offers it.
+ * An older one refuses: the API says the computer's Brigade must update first.
+ */
+export const MACHINE_SIGN_IN_PROTOCOL = 64
 /**
  * Runners from this version on support shared Chrome browser profiles (bp-<id> users, host-side
  * filtered CDP relay sockets, exclusive per-profile locks, and profile browser backups).

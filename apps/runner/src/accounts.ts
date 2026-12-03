@@ -160,7 +160,8 @@ class Login {
 
   constructor(
     readonly account: AccountRef,
-    private readonly dir: string,
+    /** The account's folder; null for the machine's own Claude login, which is never removed. */
+    private readonly dir: string | null,
     private readonly onPrompt: (prompt: Prompt) => void,
     private readonly onDone: (done: Done) => void,
     /** The vendor CLI: its program and first arguments (vendor-cli.ts). */
@@ -179,7 +180,7 @@ class Login {
               '--login',
               '--disable-telemetry',
               '--gemini-dir',
-              join(dir, signInDir(this.attempt)),
+              join(dir!, signInDir(this.attempt)),
             ],
           ]
         : account.provider === 'codex'
@@ -195,7 +196,7 @@ class Login {
       env: harnessEnv({
         ...configEnv(account),
         BROWSER: 'false',
-        ...(account.provider === 'antigravity' ? antigravitySignInEnv(dir) : {}),
+        ...(account.provider === 'antigravity' ? antigravitySignInEnv(dir!) : {}),
       }),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
@@ -313,18 +314,19 @@ class Login {
         // Only while it is still the account's sign-in: a newer one replaced it, it saves nothing.
         return this.finish({
           ok: true,
-          ...(await keepLogin(this.dir, this.attempt, () => !this.finished)),
+          ...(await keepLogin(this.dir!, this.attempt, () => !this.finished)),
         })
       } catch (error) {
         return this.finish({ ok: false, error: `Could not save the sign-in: ${String(error)}` })
       }
     }
-    if (CLOUD) await shareAccount(this.account.id)
+    if (CLOUD && this.dir) await shareAccount(this.account.id)
     this.finish({ ok: true, ...(await identity(this.account)) })
   }
 
   /** Only the runner can read it; a login from before tokens is removed. */
   private async saveToken(token: string) {
+    if (!this.dir) throw new Error("The machine's own login has no folder of Brigade's")
     const file = join(this.dir, TOKEN_FILE)
     await writeFile(file, token + '\n', { mode: 0o600 })
     await chmod(file, 0o600)
@@ -349,7 +351,8 @@ class Login {
     clearTimeout(this.quiet)
     clearTimeout(this.due)
     this.onDone(done)
-    if (done.ok || keepDir) return
+    // The machine's own login: a failed sign-in leaves it as it was, never deleted.
+    if (done.ok || keepDir || !this.dir) return
     // Antigravity's sign-in has a folder of its own: the account's login and conversations stay.
     if (this.account.provider === 'antigravity')
       void rm(join(this.dir, signInDir(this.attempt)), { recursive: true, force: true })
@@ -503,7 +506,12 @@ export class Accounts {
   /** `baseUrl`: an OpenAI-compatible endpoint's address, for its sign-in (endpoint.ts). */
   async start(loginId: string, account: AccountRef, baseUrl?: string) {
     const dir = accountDir(account)
-    if (!dir) throw new Error("The machine's own login is managed on the machine")
+    // The machine's own login: only Claude's, on a member's computer, signs in again from here,
+    // with the machine's CLI into its usual place (its keychain on a Mac), as `claude auth login`
+    // in a terminal would. A cloud computer's logins are all Brigade's own.
+    const machine = !dir
+    if (machine && (account.provider !== 'claude_code' || CLOUD))
+      throw new Error("The machine's own login is managed on the machine")
     // A sign-in the API lost (it restarted) would otherwise time out later and delete this one's login.
     const replace = () => {
       for (const login of this.logins.values())
@@ -517,7 +525,7 @@ export class Accounts {
     if (account.provider === 'openrouter' || account.provider === 'endpoint') {
       if (account.provider === 'endpoint' && !baseUrl)
         throw new Error('This endpoint has no address: add it again under Accounts.')
-      await mkdir(dir, { recursive: true, mode: 0o700 })
+      await mkdir(dir!, { recursive: true, mode: 0o700 })
       const prompt = (p: Prompt) => this.send.prompt(loginId, p)
       const done = (d: Done) => {
         this.logins.delete(loginId)
@@ -526,8 +534,8 @@ export class Accounts {
       this.logins.set(
         loginId,
         account.provider === 'endpoint'
-          ? new EndpointLogin(account, dir, baseUrl!, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher)
-          : new KeyLogin(account, dir, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher ?? fetch),
+          ? new EndpointLogin(account, dir!, baseUrl!, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher)
+          : new KeyLogin(account, dir!, prompt, done, LOGIN_TIMEOUT_MS, this.fetcher ?? fetch),
       )
       return
     }
@@ -535,7 +543,7 @@ export class Accounts {
     this.installing.set(loginId, waiting)
     let cli: [string, string[]] | undefined
     try {
-      await mkdir(dir, { recursive: true, mode: 0o700 })
+      if (dir) await mkdir(dir, { recursive: true, mode: 0o700 })
       // Codex on a member's machine: the harnesses' own copy, whatever version the machine has
       // (vendor-cli.ts), which may have to be installed first, a minute or two, once. Claude's
       // sign-in, status and sign-out (its keychain on a Mac) stay with the machine's CLI, off

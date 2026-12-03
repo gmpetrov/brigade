@@ -249,7 +249,15 @@ export async function syncMachineLogins(
       await prisma.account.update({
         where: { id: existing.id },
         data: login.loggedIn
-          ? { ...identity, status: existing.status === 'needs_sign_in' ? 'ready' : existing.status }
+          ? {
+              ...identity,
+              // Signed in on the machine itself: ready, also when a sign-in from Brigade was left
+              // under way (a runner that connects has lost any it ran, src/hub/runner-messages.ts).
+              status:
+                existing.status === 'needs_sign_in' || existing.status === 'signing_in'
+                  ? 'ready'
+                  : existing.status,
+            }
           : { status: 'needs_sign_in' },
       })
     } else if (login.loggedIn) {

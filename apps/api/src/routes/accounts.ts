@@ -3,6 +3,7 @@ import {
   OPENROUTER_PROTOCOL,
   ENDPOINT_CLOUD_PROTOCOL,
   ENDPOINT_PROTOCOL,
+  MACHINE_SIGN_IN_PROTOCOL,
   AddAccount,
   parseEndpointModel,
   ResumeUsagePaused,
@@ -368,14 +369,36 @@ export const accounts = new Hono<AppEnv>()
     const { scope, db } = c.var
     const account = await loadManaged(db, scope, c.req.param('id'), 'sign-in')
     if (account.source === 'machine') {
-      throw new HTTPException(409, {
-        message: `Sign in to ${providerName(account.provider)} on ${account.computer.name} itself`,
-      })
+      // Only a member's computer's own Claude login, with a runner that signs it in (its CLI, as
+      // `claude auth login` in a terminal would); any other is signed in on the machine itself.
+      if (account.provider !== 'claude_code' || account.computer.kind === 'cloud')
+        throw new HTTPException(409, {
+          message: `Sign in to ${providerName(account.provider)} on ${account.computer.name} itself`,
+        })
+      const protocol = await hubs
+        .get(scope.workspaceId)
+        .runnerProtocol(account.computerId)
+        .catch(() => undefined)
+      if (protocol !== undefined && protocol < MACHINE_SIGN_IN_PROTOCOL)
+        throw new HTTPException(409, {
+          message: `${account.computer.name}'s Brigade is too old to sign Claude in from here. Run \`claude auth login\` in a terminal on it, or try again once it updates.`,
+        })
     }
     if (account.removingAt) throw beingRemoved()
     await requireKeyRunner(scope, account.computerId, account.provider, 'sign in')
     if (account.provider === 'endpoint' && account.computer.kind === 'cloud')
       await requireCloudEndpointRunner(scope, account.computerId)
+    // A member's computer offline: refused before anything is written, so the account stays as
+    // it was (a status written then rolled back would race another request's, and could mark a
+    // working login signed out). One that goes offline between this and the dispatch is left
+    // signing in, as before: its runner's next hello ends it (src/hub/runner-messages.ts), and a
+    // machine login signed in meanwhile is ready again (syncMachineLogins). A cloud computer is
+    // never refused here: a stopped one is woken by the dispatch, which queues the sign-in.
+    if (
+      account.computer.kind !== 'cloud' &&
+      !(await hubs.get(scope.workspaceId).isOnline(account.computerId))
+    )
+      throw new HTTPException(409, { message: 'That computer is offline' })
     await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
     await startLogin(scope, account, account.computer)
     return c.json({ ok: true })
