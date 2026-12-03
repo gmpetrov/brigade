@@ -12,9 +12,11 @@ import {
   runModel,
   type TeammateHarness,
   threadRun,
+  piOpen,
 } from '@brigade/contracts'
 import { Check, ChevronRight, TriangleAlert } from 'lucide-react'
 import { Fragment, useState } from 'react'
+import { useDashboard } from '@/components/dashboard'
 import { HarnessLogo } from '@/components/harness-logo'
 import { ModelSearchField, modelMatches, NoModelFound } from '@/components/model-search'
 import {
@@ -73,7 +75,7 @@ export function threadHarnesses(
     'claude_code',
     'codex',
     ...(has('antigravity', 'antigravity_harness') ? (['antigravity'] as const) : []),
-    ...(has('pi', 'pi_harness') ? (['pi'] as const) : []),
+    ...(piOpen(features) || using.includes('pi') ? (['pi'] as const) : []),
   ]
 }
 
@@ -116,6 +118,7 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
   }
   const changed = !same(picked, model.own)
   const endpoints = useEndpointModels()
+  const { me } = useDashboard()
   const [query, setQuery] = useState('')
   const ownLabel = runLabel(model.own, model.accountModel)
   const showDefault = modelMatches(query, 'Default', ownLabel, harnessLabel(model.own.harness))
@@ -123,7 +126,7 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
   const groups = model.harnesses
     .map((harness) => ({
       harness,
-      models: pickableModels(harness, endpoints).filter(
+      models: pickableModels(harness, endpoints, me.features).filter(
         (m) =>
           !(harness === model.own.harness && m.id === model.own.model) &&
           modelMatches(query, m.label, m.description, harnessLabel(harness)),

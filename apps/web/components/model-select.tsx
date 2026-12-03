@@ -7,6 +7,7 @@ import {
   CODEX_DEFAULT_MODEL,
   modelLabel,
   PI_DEFAULT_MODEL,
+  piOpen,
   type TeammateHarness,
 } from '@brigade/contracts'
 import { Fragment, useState } from 'react'
@@ -24,7 +25,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { api, harnessLabel, teammateModelLabel, type Teammate } from '@/lib/api'
-import { pickableModels, useEndpointModels } from '@/lib/endpoint-models'
+import { pickableModels, piDefaultOpen, useEndpointModels } from '@/lib/endpoint-models'
 import { cn } from '@/lib/utils'
 
 type Harness = TeammateHarness
@@ -83,7 +84,8 @@ export function ModelSelect({
   variant?: 'field' | 'inline'
   disabled?: boolean
 }) {
-  // Pi only with the pi_harness feature (docs/harnesses.md), or for a teammate already on it.
+  // Pi only where it is open (piOpen: pi_harness or pi_api_keys, docs/harnesses.md), or for a
+  // teammate already on it.
   const { me } = useDashboard()
   // Antigravity likewise, with the antigravity_harness feature.
   const harnesses: Harness[] = [
@@ -91,12 +93,13 @@ export function ModelSelect({
     ...(me.features?.includes('antigravity_harness') || saved?.harness === 'antigravity'
       ? (['antigravity'] as const)
       : []),
-    ...(me.features?.includes('pi_harness') || saved?.harness === 'pi' ? (['pi'] as const) : []),
+    ...(piOpen(me.features) || saved?.harness === 'pi' ? (['pi'] as const) : []),
   ]
   const endpoints = useEndpointModels()
   // A model not in the list (saved before it, or an endpoint since removed) stays until changed.
   const legacy =
-    saved?.model && !pickableModels(saved.harness, endpoints).some((m) => m.id === saved.model)
+    saved?.model &&
+    !pickableModels(saved.harness, endpoints, me.features).some((m) => m.id === saved.model)
       ? saved
       : null
   const inline = variant === 'inline'
@@ -108,8 +111,11 @@ export function ModelSelect({
         modelMatches(query, label, line, harnessLabel(h))
       return {
         harness: h,
-        default: found('Default', defaultLine(h)),
-        models: pickableModels(h, endpoints).filter((m) => found(m.label, m.description)),
+        // Pi's Default is a Claude model: offered only where Pi runs on a Claude login.
+        default: (h !== 'pi' || piDefaultOpen(me.features)) && found('Default', defaultLine(h)),
+        models: pickableModels(h, endpoints, me.features).filter((m) =>
+          found(m.label, m.description),
+        ),
         legacy: legacy?.harness === h && found(legacy.model!, LEGACY_LINE) ? legacy : null,
       }
     })

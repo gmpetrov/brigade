@@ -21,6 +21,9 @@ import {
   threadRun,
   THREAD_RUN_PROTOCOL,
   type HarnessRun,
+  piOpen,
+  piRunsOn,
+  PI_KEYS_ONLY,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { mayWrite } from './account-sharing.js'
@@ -338,14 +341,18 @@ export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: 
 }
 
 /**
- * A teammate on Pi runs only where the pi_harness feature is open to the person the thread works
- * for, and on a runner that knows Pi (PI_PROTOCOL): an older one could not read its spec. On an
- * OpenRouter model, on one that knows OpenRouter accounts (OPENROUTER_PROTOCOL).
+ * A teammate on Pi runs only where Pi is open to the person the thread works for (piRunsOn): on
+ * its model's API key (OpenRouter, an endpoint) with pi_api_keys, on a Claude or ChatGPT login
+ * only with pi_harness. And on a runner that knows Pi (PI_PROTOCOL): an older one could not read
+ * its spec. On an OpenRouter model, on one that knows OpenRouter accounts (OPENROUTER_PROTOCOL).
  */
 async function piAllowed(thread: LoadedThread, login: HarnessId) {
-  if (!(await featuresOfMember(thread.startedByMemberId, thread.workspaceId)).has('pi_harness'))
+  const features = await featuresOfMember(thread.startedByMemberId, thread.workspaceId)
+  if (!piRunsOn(features, login))
     throw new HTTPException(409, {
-      message: 'Teammates on Pi are not open to this workspace. Switch it to Claude Code or Codex.',
+      message: piOpen(features)
+        ? PI_KEYS_ONLY
+        : 'Teammates on Pi are not open to this workspace. Switch it to Claude Code or Codex.',
     })
   const protocol = await hubs
     .get(thread.workspaceId)
@@ -526,7 +533,7 @@ export async function specFor(
   const harnesses: TeammateHarness[] = [
     'claude_code',
     'codex',
-    ...(features.has('pi_harness') ? (['pi'] as const) : []),
+    ...(piOpen(features) ? (['pi'] as const) : []),
     ...(features.has('antigravity_harness') ? (['antigravity'] as const) : []),
   ]
   // Missions (docs/missions.md): the mission the thread works for, when its starter has the feature.

@@ -11,6 +11,7 @@ import {
   loginName,
   type AccountRef,
   type HarnessId,
+  piOpen,
 } from '@brigade/contracts'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
@@ -282,7 +283,8 @@ export const accounts = new Hono<AppEnv>()
             : 'Only an OpenAI-compatible endpoint has an address',
       })
     if (input.provider === 'openrouter' || input.provider === 'endpoint') {
-      requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'pi_harness')
+      if (!piOpen(await featuresOfMember(scope.memberId, scope.workspaceId)))
+        throw new HTTPException(404, { message: 'Not found' })
       await requireKeyRunner(scope, computer.id, input.provider, 'add')
     }
     // On a cloud computer, only a runner that calls it through its relay (ENDPOINT_CLOUD_PROTOCOL,

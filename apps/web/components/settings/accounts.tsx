@@ -1,4 +1,5 @@
 'use client'
+import { piOpen } from '@brigade/contracts'
 import { useEffect, useState } from 'react'
 import { Cloud, Laptop, RotateCcw, ShieldCheck } from 'lucide-react'
 import { AccountRow, machineName } from '@/components/account-card'
@@ -115,16 +116,18 @@ export default function Accounts() {
   const online = usableComputers(computers.data)
   const addingOnCloud =
     adding !== null && online.find((c) => c.id === adding.computerId)?.kind === 'cloud'
-  // Google accounts for Antigravity only with the antigravity_harness feature, OpenRouter keys
-  // (which only Pi runs on) with pi_harness, or once one is here.
-  const shown = (provider: Account['provider'], feature: 'antigravity_harness' | 'pi_harness') =>
-    me.features?.includes(feature) || (accounts.data ?? []).some((a) => a.provider === provider)
+  // Google accounts for Antigravity only with the antigravity_harness feature, OpenRouter keys and
+  // endpoints (which only Pi runs on) where Pi is open (piOpen), or once one is here.
+  const shown = (provider: Account['provider'], open: boolean) =>
+    open || (accounts.data ?? []).some((a) => a.provider === provider)
   const providers: Account['provider'][] = [
     'claude_code',
     'codex',
-    ...(shown('antigravity', 'antigravity_harness') ? (['antigravity'] as const) : []),
-    ...(shown('openrouter', 'pi_harness') ? (['openrouter'] as const) : []),
-    ...(shown('endpoint', 'pi_harness') ? (['endpoint'] as const) : []),
+    ...(shown('antigravity', !!me.features?.includes('antigravity_harness'))
+      ? (['antigravity'] as const)
+      : []),
+    ...(shown('openrouter', piOpen(me.features)) ? (['openrouter'] as const) : []),
+    ...(shown('endpoint', piOpen(me.features)) ? (['endpoint'] as const) : []),
   ]
   const byProvider = (provider: Account['provider']) =>
     (accounts.data ?? []).filter((a) => a.provider === provider)
