@@ -325,6 +325,8 @@ type SavedState = {
     calls: WaitingCall[]
     /** The text and thinking blocks it was writing, so far, by id. */
     texts?: [string, string][]
+    /** The emitted message id of each text block in `texts` (EventMapper). */
+    textIds?: [string, string][]
     reasoning?: [string, string][]
     /**
      * Since when the turn only waited on work in the background, what ran there, since when none
@@ -891,6 +893,7 @@ export class HarnessThread {
   private readonly toolCalls = new Map<string, { toolName: string; input: unknown }>()
   /** Text and thinking blocks under way, by id (see EventMapper), handed over with the turn. */
   private readonly texts = new Map<string, string>()
+  private readonly textIds = new Map<string, string>()
   private readonly reasoning = new Map<string, string>()
   /** Built-in tool calls waiting for a person's approval, by approval id. */
   private readonly approvals = new Map<string, { toolName: string; input: unknown }>()
@@ -1022,6 +1025,7 @@ export class HarnessThread {
       this.prompts++
       // Blocks a turn cut off left unfinished end with it.
       this.texts.clear()
+      this.textIds.clear()
       this.reasoning.clear()
       // A new turn reads what it is given now.
       this.arrivals.started()
@@ -1191,6 +1195,7 @@ export class HarnessThread {
       return { input: { kind: 'resume', text: unseen } }
     // Done again from its last step, the turn writes its blocks anew.
     this.texts.clear()
+    this.textIds.clear()
     this.reasoning.clear()
     const recoveries = (saved.recoveries ?? 0) + 1
     if (recoveries > MAX_RECOVERIES) {
@@ -1802,6 +1807,7 @@ export class HarnessThread {
         groups,
         calls: [...this.toolCalls].map(([toolCallId, call]) => ({ toolCallId, ...call })),
         texts: [...this.texts],
+        textIds: [...this.textIds],
         reasoning: [...this.reasoning],
         // The bridge said so before the update, and says it only once: the next runner keeps it.
         ...(this.waitingSince !== undefined
@@ -1840,6 +1846,9 @@ export class HarnessThread {
     }
     for (const pgid of handed.groups) void stopGroup(pgid, this.runAs)
     saved.resume = withoutBridge(saved.resume)
+    this.texts.clear()
+    this.textIds.clear()
+    this.reasoning.clear()
     return []
   }
 
@@ -2059,6 +2068,8 @@ export class HarnessThread {
       // A child reports, a playbook's run ends with its report, a schedule's run with its turn.
       !this.spec.parent && !this.spec.playbook && this.spec.origin !== 'schedule',
       () => this.spec.closedApps,
+      this.textIds,
+      (id) => `${randomUUID()}:${id}`,
     )
     try {
       // Its connector tools changed (an App granted from a ticket the turn waits on, or on the
@@ -3134,6 +3145,7 @@ export class HarnessThread {
     ])
       if (!this.toolCalls.has(toolCallId)) this.toolCalls.set(toolCallId, call)
     for (const [id, text] of this.saved?.handedOver?.texts ?? []) this.texts.set(id, text)
+    for (const [raw, id] of this.saved?.handedOver?.textIds ?? []) this.textIds.set(raw, id)
     for (const [id, text] of this.saved?.handedOver?.reasoning ?? []) this.reasoning.set(id, text)
     for (const { approvalId, ...call } of this.saved?.approvals ?? [])
       if (!this.approvals.has(approvalId)) this.approvals.set(approvalId, call)
