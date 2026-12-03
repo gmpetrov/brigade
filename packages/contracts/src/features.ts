@@ -106,6 +106,13 @@ export const FEATURES = {
       'device_* tools and agent-device. Tried by the team first.',
     default: false,
   },
+  shared_browsers: {
+    description:
+      'Shared browser profiles on a workspace cloud computer: named Chrome profiles that ' +
+      'teammates can share (opt-in, selected per thread or as a teammate default) without ' +
+      'sharing their private browsers. Tried by the team first.',
+    default: false,
+  },
 } as const satisfies Record<string, { description: string; default: boolean }>
 
 export type Feature = keyof typeof FEATURES

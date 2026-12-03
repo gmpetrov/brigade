@@ -1,6 +1,7 @@
 // Messages on the one WebSocket between a runner and the API.
 import { z } from 'zod'
 import { ThreadAttachmentRef } from './attachments.js'
+import { ThreadBrowserProfile } from './browser-profiles.js'
 import { CredentialUse, TeammateCredentialSave } from './credentials.js'
 import { TeammateDesignSystem, ThreadDesignSystem } from './design.js'
 import {
@@ -363,6 +364,11 @@ export const ThreadSpec = z.object({
     .nullish(),
   /** Set when the teammate is granted a GitHub connection: its repositories through git. */
   git: GitAccess.optional(),
+  /**
+   * Shared browser profile active for this turn (BROWSER_PROFILE_PROTOCOL). Unset or null: the
+   * teammate's own private Chrome profile.
+   */
+  browserProfile: ThreadBrowserProfile.nullish(),
   /** Every file given to the thread so far: each is put in the teammate's working folder before its turn. */
   attachments: z.array(ThreadAttachmentRef).default([]),
   /**
@@ -1168,6 +1174,8 @@ export const ApiToRunner = z.discriminatedUnion('type', [
         id: z.string(),
         /** The teammates whose backups to put back. */
         teammateIds: z.array(z.string()).max(500),
+        /** Shared browser profiles whose sign-in backups to put back (BROWSER_PROFILE_PROTOCOL). */
+        browserProfileIds: z.array(z.string()).max(500).default([]),
         /** The accounts of this computer whose logins to put back. */
         accountIds: z.array(z.string()).max(500),
         /**
@@ -1426,24 +1434,38 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     memberId: z.string(),
   }),
   /**
-   * Open a window of the teammate's browser on the computer's desktop, e.g. for
-   * a person to sign it in to a site. Cloud computers only.
+   * Open a window of the teammate's (or a shared profile's) browser on the computer's desktop,
+   * e.g. for a person to sign it in to a site. Cloud computers only.
    */
   z.object({
     type: z.literal('browser.open'),
     commandId: z.string(),
-    teammateId: z.string(),
-    teammateName: z.string(),
+    teammateId: z.string().optional(),
+    teammateName: z.string().optional(),
+    /** Shared browser profile to open instead of a teammate's private browser (BROWSER_PROFILE_PROTOCOL). */
+    profileId: z.string().optional(),
+    profileName: z.string().optional(),
     url: z.url({ protocol: /^https?$/ }).optional(),
   }),
   /**
-   * Bring the thread's own tab to the front of its teammate's browser, for
+   * Bring the thread's own tab to the front of its teammate's (or shared profile's) browser, for
    * people watching the thread's desktop (FOCUS_PROTOCOL). Cloud computers only.
    */
   z.object({
     type: z.literal('browser.focus'),
     teammateId: z.string(),
     sessionId: z.string(),
+    /** Shared browser profile used by this thread, when any (BROWSER_PROFILE_PROTOCOL). */
+    profileId: z.string().optional(),
+  }),
+  /**
+   * Remove a deleted shared browser profile from the cloud computer: stops its Chrome and removes
+   * its profile data (BROWSER_PROFILE_PROTOCOL).
+   */
+  z.object({
+    type: z.literal('browser.profile.delete'),
+    commandId: z.string(),
+    profileId: z.string(),
   }),
   /**
    * The cloud computer's desktop clipboard, for a person in control copying

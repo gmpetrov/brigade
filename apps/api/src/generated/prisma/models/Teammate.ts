@@ -35,6 +35,7 @@ export type TeammateMinAggregateOutputType = {
   harness: $Enums.Harness | null
   model: string | null
   libraryAccess: $Enums.LibraryAccess | null
+  defaultBrowserProfileId: string | null
   archivedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -51,6 +52,7 @@ export type TeammateMaxAggregateOutputType = {
   harness: $Enums.Harness | null
   model: string | null
   libraryAccess: $Enums.LibraryAccess | null
+  defaultBrowserProfileId: string | null
   archivedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -69,6 +71,7 @@ export type TeammateCountAggregateOutputType = {
   caps: number
   permissionPolicy: number
   libraryAccess: number
+  defaultBrowserProfileId: number
   archivedAt: number
   createdAt: number
   updatedAt: number
@@ -87,6 +90,7 @@ export type TeammateMinAggregateInputType = {
   harness?: true
   model?: true
   libraryAccess?: true
+  defaultBrowserProfileId?: true
   archivedAt?: true
   createdAt?: true
   updatedAt?: true
@@ -103,6 +107,7 @@ export type TeammateMaxAggregateInputType = {
   harness?: true
   model?: true
   libraryAccess?: true
+  defaultBrowserProfileId?: true
   archivedAt?: true
   createdAt?: true
   updatedAt?: true
@@ -121,6 +126,7 @@ export type TeammateCountAggregateInputType = {
   caps?: true
   permissionPolicy?: true
   libraryAccess?: true
+  defaultBrowserProfileId?: true
   archivedAt?: true
   createdAt?: true
   updatedAt?: true
@@ -212,6 +218,7 @@ export type TeammateGroupByOutputType = {
   caps: runtime.JsonValue
   permissionPolicy: runtime.JsonValue
   libraryAccess: $Enums.LibraryAccess
+  defaultBrowserProfileId: string | null
   archivedAt: Date | null
   createdAt: Date
   updatedAt: Date
@@ -251,14 +258,17 @@ export type TeammateWhereInput = {
   caps?: Prisma.JsonFilter<"Teammate">
   permissionPolicy?: Prisma.JsonFilter<"Teammate">
   libraryAccess?: Prisma.EnumLibraryAccessFilter<"Teammate"> | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.StringNullableFilter<"Teammate"> | string | null
   archivedAt?: Prisma.DateTimeNullableFilter<"Teammate"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Teammate"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Teammate"> | Date | string
   workspace?: Prisma.XOR<Prisma.WorkspaceScalarRelationFilter, Prisma.WorkspaceWhereInput>
+  defaultBrowserProfile?: Prisma.XOR<Prisma.BrowserProfileNullableScalarRelationFilter, Prisma.BrowserProfileWhereInput> | null
   sessions?: Prisma.SessionListRelationFilter
   threadSeats?: Prisma.ThreadTeammateListRelationFilter
   grants?: Prisma.GrantListRelationFilter
   credentialGrants?: Prisma.CredentialGrantListRelationFilter
+  browserProfileGrants?: Prisma.BrowserProfileGrantListRelationFilter
   savedCredentials?: Prisma.CredentialListRelationFilter
   triggers?: Prisma.TriggerListRelationFilter
   connectionCalls?: Prisma.ConnectionCallListRelationFilter
@@ -290,14 +300,17 @@ export type TeammateOrderByWithRelationInput = {
   caps?: Prisma.SortOrder
   permissionPolicy?: Prisma.SortOrder
   libraryAccess?: Prisma.SortOrder
+  defaultBrowserProfileId?: Prisma.SortOrderInput | Prisma.SortOrder
   archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   workspace?: Prisma.WorkspaceOrderByWithRelationInput
+  defaultBrowserProfile?: Prisma.BrowserProfileOrderByWithRelationInput
   sessions?: Prisma.SessionOrderByRelationAggregateInput
   threadSeats?: Prisma.ThreadTeammateOrderByRelationAggregateInput
   grants?: Prisma.GrantOrderByRelationAggregateInput
   credentialGrants?: Prisma.CredentialGrantOrderByRelationAggregateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantOrderByRelationAggregateInput
   savedCredentials?: Prisma.CredentialOrderByRelationAggregateInput
   triggers?: Prisma.TriggerOrderByRelationAggregateInput
   connectionCalls?: Prisma.ConnectionCallOrderByRelationAggregateInput
@@ -332,14 +345,17 @@ export type TeammateWhereUniqueInput = Prisma.AtLeast<{
   caps?: Prisma.JsonFilter<"Teammate">
   permissionPolicy?: Prisma.JsonFilter<"Teammate">
   libraryAccess?: Prisma.EnumLibraryAccessFilter<"Teammate"> | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.StringNullableFilter<"Teammate"> | string | null
   archivedAt?: Prisma.DateTimeNullableFilter<"Teammate"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Teammate"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Teammate"> | Date | string
   workspace?: Prisma.XOR<Prisma.WorkspaceScalarRelationFilter, Prisma.WorkspaceWhereInput>
+  defaultBrowserProfile?: Prisma.XOR<Prisma.BrowserProfileNullableScalarRelationFilter, Prisma.BrowserProfileWhereInput> | null
   sessions?: Prisma.SessionListRelationFilter
   threadSeats?: Prisma.ThreadTeammateListRelationFilter
   grants?: Prisma.GrantListRelationFilter
   credentialGrants?: Prisma.CredentialGrantListRelationFilter
+  browserProfileGrants?: Prisma.BrowserProfileGrantListRelationFilter
   savedCredentials?: Prisma.CredentialListRelationFilter
   triggers?: Prisma.TriggerListRelationFilter
   connectionCalls?: Prisma.ConnectionCallListRelationFilter
@@ -371,6 +387,7 @@ export type TeammateOrderByWithAggregationInput = {
   caps?: Prisma.SortOrder
   permissionPolicy?: Prisma.SortOrder
   libraryAccess?: Prisma.SortOrder
+  defaultBrowserProfileId?: Prisma.SortOrderInput | Prisma.SortOrder
   archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -395,6 +412,7 @@ export type TeammateScalarWhereWithAggregatesInput = {
   caps?: Prisma.JsonWithAggregatesFilter<"Teammate">
   permissionPolicy?: Prisma.JsonWithAggregatesFilter<"Teammate">
   libraryAccess?: Prisma.EnumLibraryAccessWithAggregatesFilter<"Teammate"> | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.StringNullableWithAggregatesFilter<"Teammate"> | string | null
   archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Teammate"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Teammate"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Teammate"> | Date | string
@@ -416,10 +434,12 @@ export type TeammateCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -451,6 +471,7 @@ export type TeammateUncheckedCreateInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -458,6 +479,7 @@ export type TeammateUncheckedCreateInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -492,10 +514,12 @@ export type TeammateUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -527,6 +551,7 @@ export type TeammateUncheckedUpdateInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -534,6 +559,7 @@ export type TeammateUncheckedUpdateInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -565,6 +591,7 @@ export type TeammateCreateManyInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -600,6 +627,7 @@ export type TeammateUncheckedUpdateManyInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -628,6 +656,7 @@ export type TeammateCountOrderByAggregateInput = {
   caps?: Prisma.SortOrder
   permissionPolicy?: Prisma.SortOrder
   libraryAccess?: Prisma.SortOrder
+  defaultBrowserProfileId?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -644,6 +673,7 @@ export type TeammateMaxOrderByAggregateInput = {
   harness?: Prisma.SortOrder
   model?: Prisma.SortOrder
   libraryAccess?: Prisma.SortOrder
+  defaultBrowserProfileId?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -660,6 +690,7 @@ export type TeammateMinOrderByAggregateInput = {
   harness?: Prisma.SortOrder
   model?: Prisma.SortOrder
   libraryAccess?: Prisma.SortOrder
+  defaultBrowserProfileId?: Prisma.SortOrder
   archivedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -1011,6 +1042,62 @@ export type TeammateUpdateOneRequiredWithoutBackupsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.TeammateUpdateToOneWithWhereWithoutBackupsInput, Prisma.TeammateUpdateWithoutBackupsInput>, Prisma.TeammateUncheckedUpdateWithoutBackupsInput>
 }
 
+export type TeammateCreateNestedManyWithoutDefaultBrowserProfileInput = {
+  create?: Prisma.XOR<Prisma.TeammateCreateWithoutDefaultBrowserProfileInput, Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput> | Prisma.TeammateCreateWithoutDefaultBrowserProfileInput[] | Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput[]
+  connectOrCreate?: Prisma.TeammateCreateOrConnectWithoutDefaultBrowserProfileInput | Prisma.TeammateCreateOrConnectWithoutDefaultBrowserProfileInput[]
+  createMany?: Prisma.TeammateCreateManyDefaultBrowserProfileInputEnvelope
+  connect?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+}
+
+export type TeammateUncheckedCreateNestedManyWithoutDefaultBrowserProfileInput = {
+  create?: Prisma.XOR<Prisma.TeammateCreateWithoutDefaultBrowserProfileInput, Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput> | Prisma.TeammateCreateWithoutDefaultBrowserProfileInput[] | Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput[]
+  connectOrCreate?: Prisma.TeammateCreateOrConnectWithoutDefaultBrowserProfileInput | Prisma.TeammateCreateOrConnectWithoutDefaultBrowserProfileInput[]
+  createMany?: Prisma.TeammateCreateManyDefaultBrowserProfileInputEnvelope
+  connect?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+}
+
+export type TeammateUpdateManyWithoutDefaultBrowserProfileNestedInput = {
+  create?: Prisma.XOR<Prisma.TeammateCreateWithoutDefaultBrowserProfileInput, Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput> | Prisma.TeammateCreateWithoutDefaultBrowserProfileInput[] | Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput[]
+  connectOrCreate?: Prisma.TeammateCreateOrConnectWithoutDefaultBrowserProfileInput | Prisma.TeammateCreateOrConnectWithoutDefaultBrowserProfileInput[]
+  upsert?: Prisma.TeammateUpsertWithWhereUniqueWithoutDefaultBrowserProfileInput | Prisma.TeammateUpsertWithWhereUniqueWithoutDefaultBrowserProfileInput[]
+  createMany?: Prisma.TeammateCreateManyDefaultBrowserProfileInputEnvelope
+  set?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+  disconnect?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+  delete?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+  connect?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+  update?: Prisma.TeammateUpdateWithWhereUniqueWithoutDefaultBrowserProfileInput | Prisma.TeammateUpdateWithWhereUniqueWithoutDefaultBrowserProfileInput[]
+  updateMany?: Prisma.TeammateUpdateManyWithWhereWithoutDefaultBrowserProfileInput | Prisma.TeammateUpdateManyWithWhereWithoutDefaultBrowserProfileInput[]
+  deleteMany?: Prisma.TeammateScalarWhereInput | Prisma.TeammateScalarWhereInput[]
+}
+
+export type TeammateUncheckedUpdateManyWithoutDefaultBrowserProfileNestedInput = {
+  create?: Prisma.XOR<Prisma.TeammateCreateWithoutDefaultBrowserProfileInput, Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput> | Prisma.TeammateCreateWithoutDefaultBrowserProfileInput[] | Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput[]
+  connectOrCreate?: Prisma.TeammateCreateOrConnectWithoutDefaultBrowserProfileInput | Prisma.TeammateCreateOrConnectWithoutDefaultBrowserProfileInput[]
+  upsert?: Prisma.TeammateUpsertWithWhereUniqueWithoutDefaultBrowserProfileInput | Prisma.TeammateUpsertWithWhereUniqueWithoutDefaultBrowserProfileInput[]
+  createMany?: Prisma.TeammateCreateManyDefaultBrowserProfileInputEnvelope
+  set?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+  disconnect?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+  delete?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+  connect?: Prisma.TeammateWhereUniqueInput | Prisma.TeammateWhereUniqueInput[]
+  update?: Prisma.TeammateUpdateWithWhereUniqueWithoutDefaultBrowserProfileInput | Prisma.TeammateUpdateWithWhereUniqueWithoutDefaultBrowserProfileInput[]
+  updateMany?: Prisma.TeammateUpdateManyWithWhereWithoutDefaultBrowserProfileInput | Prisma.TeammateUpdateManyWithWhereWithoutDefaultBrowserProfileInput[]
+  deleteMany?: Prisma.TeammateScalarWhereInput | Prisma.TeammateScalarWhereInput[]
+}
+
+export type TeammateCreateNestedOneWithoutBrowserProfileGrantsInput = {
+  create?: Prisma.XOR<Prisma.TeammateCreateWithoutBrowserProfileGrantsInput, Prisma.TeammateUncheckedCreateWithoutBrowserProfileGrantsInput>
+  connectOrCreate?: Prisma.TeammateCreateOrConnectWithoutBrowserProfileGrantsInput
+  connect?: Prisma.TeammateWhereUniqueInput
+}
+
+export type TeammateUpdateOneRequiredWithoutBrowserProfileGrantsNestedInput = {
+  create?: Prisma.XOR<Prisma.TeammateCreateWithoutBrowserProfileGrantsInput, Prisma.TeammateUncheckedCreateWithoutBrowserProfileGrantsInput>
+  connectOrCreate?: Prisma.TeammateCreateOrConnectWithoutBrowserProfileGrantsInput
+  upsert?: Prisma.TeammateUpsertWithoutBrowserProfileGrantsInput
+  connect?: Prisma.TeammateWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.TeammateUpdateToOneWithWhereWithoutBrowserProfileGrantsInput, Prisma.TeammateUpdateWithoutBrowserProfileGrantsInput>, Prisma.TeammateUncheckedUpdateWithoutBrowserProfileGrantsInput>
+}
+
 export type TeammateCreateNestedOneWithoutInitiativesInput = {
   create?: Prisma.XOR<Prisma.TeammateCreateWithoutInitiativesInput, Prisma.TeammateUncheckedCreateWithoutInitiativesInput>
   connectOrCreate?: Prisma.TeammateCreateOrConnectWithoutInitiativesInput
@@ -1040,10 +1127,12 @@ export type TeammateCreateWithoutWorkspaceInput = {
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -1074,6 +1163,7 @@ export type TeammateUncheckedCreateWithoutWorkspaceInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1081,6 +1171,7 @@ export type TeammateUncheckedCreateWithoutWorkspaceInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -1141,6 +1232,7 @@ export type TeammateScalarWhereInput = {
   caps?: Prisma.JsonFilter<"Teammate">
   permissionPolicy?: Prisma.JsonFilter<"Teammate">
   libraryAccess?: Prisma.EnumLibraryAccessFilter<"Teammate"> | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.StringNullableFilter<"Teammate"> | string | null
   archivedAt?: Prisma.DateTimeNullableFilter<"Teammate"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Teammate"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Teammate"> | Date | string
@@ -1162,9 +1254,11 @@ export type TeammateCreateWithoutSessionsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -1196,12 +1290,14 @@ export type TeammateUncheckedCreateWithoutSessionsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -1252,9 +1348,11 @@ export type TeammateUpdateWithoutSessionsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -1286,12 +1384,14 @@ export type TeammateUncheckedUpdateWithoutSessionsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -1326,10 +1426,12 @@ export type TeammateCreateWithoutTasksInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -1360,6 +1462,7 @@ export type TeammateUncheckedCreateWithoutTasksInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1367,6 +1470,7 @@ export type TeammateUncheckedCreateWithoutTasksInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -1405,10 +1509,12 @@ export type TeammateCreateWithoutTasksCreatedInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -1439,6 +1545,7 @@ export type TeammateUncheckedCreateWithoutTasksCreatedInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1446,6 +1553,7 @@ export type TeammateUncheckedCreateWithoutTasksCreatedInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -1495,10 +1603,12 @@ export type TeammateUpdateWithoutTasksInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -1529,6 +1639,7 @@ export type TeammateUncheckedUpdateWithoutTasksInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1536,6 +1647,7 @@ export type TeammateUncheckedUpdateWithoutTasksInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -1580,10 +1692,12 @@ export type TeammateUpdateWithoutTasksCreatedInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -1614,6 +1728,7 @@ export type TeammateUncheckedUpdateWithoutTasksCreatedInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1621,6 +1736,7 @@ export type TeammateUncheckedUpdateWithoutTasksCreatedInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -1654,10 +1770,12 @@ export type TeammateCreateWithoutSchedulesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -1688,6 +1806,7 @@ export type TeammateUncheckedCreateWithoutSchedulesInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1695,6 +1814,7 @@ export type TeammateUncheckedCreateWithoutSchedulesInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -1733,10 +1853,12 @@ export type TeammateCreateWithoutSchedulesCreatedInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -1767,6 +1889,7 @@ export type TeammateUncheckedCreateWithoutSchedulesCreatedInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1774,6 +1897,7 @@ export type TeammateUncheckedCreateWithoutSchedulesCreatedInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -1823,10 +1947,12 @@ export type TeammateUpdateWithoutSchedulesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -1857,6 +1983,7 @@ export type TeammateUncheckedUpdateWithoutSchedulesInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1864,6 +1991,7 @@ export type TeammateUncheckedUpdateWithoutSchedulesInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -1908,10 +2036,12 @@ export type TeammateUpdateWithoutSchedulesCreatedInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -1942,6 +2072,7 @@ export type TeammateUncheckedUpdateWithoutSchedulesCreatedInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1949,6 +2080,7 @@ export type TeammateUncheckedUpdateWithoutSchedulesCreatedInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -1982,10 +2114,12 @@ export type TeammateCreateWithoutWakeupsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -2016,6 +2150,7 @@ export type TeammateUncheckedCreateWithoutWakeupsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2023,6 +2158,7 @@ export type TeammateUncheckedCreateWithoutWakeupsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -2072,10 +2208,12 @@ export type TeammateUpdateWithoutWakeupsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -2106,6 +2244,7 @@ export type TeammateUncheckedUpdateWithoutWakeupsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2113,6 +2252,7 @@ export type TeammateUncheckedUpdateWithoutWakeupsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -2146,10 +2286,12 @@ export type TeammateCreateWithoutReplyWatchesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -2180,6 +2322,7 @@ export type TeammateUncheckedCreateWithoutReplyWatchesInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2187,6 +2330,7 @@ export type TeammateUncheckedCreateWithoutReplyWatchesInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -2236,10 +2380,12 @@ export type TeammateUpdateWithoutReplyWatchesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -2270,6 +2416,7 @@ export type TeammateUncheckedUpdateWithoutReplyWatchesInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2277,6 +2424,7 @@ export type TeammateUncheckedUpdateWithoutReplyWatchesInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -2310,9 +2458,11 @@ export type TeammateCreateWithoutThreadSeatsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -2344,12 +2494,14 @@ export type TeammateUncheckedCreateWithoutThreadSeatsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -2400,9 +2552,11 @@ export type TeammateUpdateWithoutThreadSeatsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -2434,12 +2588,14 @@ export type TeammateUncheckedUpdateWithoutThreadSeatsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -2474,10 +2630,12 @@ export type TeammateCreateWithoutPullRequestsAuthoredInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -2508,6 +2666,7 @@ export type TeammateUncheckedCreateWithoutPullRequestsAuthoredInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2515,6 +2674,7 @@ export type TeammateUncheckedCreateWithoutPullRequestsAuthoredInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -2564,10 +2724,12 @@ export type TeammateUpdateWithoutPullRequestsAuthoredInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -2598,6 +2760,7 @@ export type TeammateUncheckedUpdateWithoutPullRequestsAuthoredInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2605,6 +2768,7 @@ export type TeammateUncheckedUpdateWithoutPullRequestsAuthoredInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -2638,10 +2802,12 @@ export type TeammateCreateWithoutPullRequestReviewsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -2672,6 +2838,7 @@ export type TeammateUncheckedCreateWithoutPullRequestReviewsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2679,6 +2846,7 @@ export type TeammateUncheckedCreateWithoutPullRequestReviewsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -2728,10 +2896,12 @@ export type TeammateUpdateWithoutPullRequestReviewsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -2762,6 +2932,7 @@ export type TeammateUncheckedUpdateWithoutPullRequestReviewsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2769,6 +2940,7 @@ export type TeammateUncheckedUpdateWithoutPullRequestReviewsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -2802,10 +2974,12 @@ export type TeammateCreateWithoutSavedCredentialsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
   documents?: Prisma.DocumentCreateNestedManyWithoutTeammateInput
@@ -2836,6 +3010,7 @@ export type TeammateUncheckedCreateWithoutSavedCredentialsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -2843,6 +3018,7 @@ export type TeammateUncheckedCreateWithoutSavedCredentialsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutTeammateInput
@@ -2892,10 +3068,12 @@ export type TeammateUpdateWithoutSavedCredentialsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutTeammateNestedInput
@@ -2926,6 +3104,7 @@ export type TeammateUncheckedUpdateWithoutSavedCredentialsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2933,6 +3112,7 @@ export type TeammateUncheckedUpdateWithoutSavedCredentialsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutTeammateNestedInput
@@ -2966,9 +3146,11 @@ export type TeammateCreateWithoutCredentialGrantsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -3000,12 +3182,14 @@ export type TeammateUncheckedCreateWithoutCredentialGrantsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -3056,9 +3240,11 @@ export type TeammateUpdateWithoutCredentialGrantsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -3090,12 +3276,14 @@ export type TeammateUncheckedUpdateWithoutCredentialGrantsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -3130,9 +3318,11 @@ export type TeammateCreateWithoutGrantsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -3164,12 +3354,14 @@ export type TeammateUncheckedCreateWithoutGrantsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -3220,9 +3412,11 @@ export type TeammateUpdateWithoutGrantsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -3254,12 +3448,14 @@ export type TeammateUncheckedUpdateWithoutGrantsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -3294,10 +3490,12 @@ export type TeammateCreateWithoutConnectionCallsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   documents?: Prisma.DocumentCreateNestedManyWithoutTeammateInput
@@ -3328,6 +3526,7 @@ export type TeammateUncheckedCreateWithoutConnectionCallsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -3335,6 +3534,7 @@ export type TeammateUncheckedCreateWithoutConnectionCallsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutTeammateInput
@@ -3384,10 +3584,12 @@ export type TeammateUpdateWithoutConnectionCallsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutTeammateNestedInput
@@ -3418,6 +3620,7 @@ export type TeammateUncheckedUpdateWithoutConnectionCallsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -3425,6 +3628,7 @@ export type TeammateUncheckedUpdateWithoutConnectionCallsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutTeammateNestedInput
@@ -3458,10 +3662,12 @@ export type TeammateCreateWithoutTriggersInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
   documents?: Prisma.DocumentCreateNestedManyWithoutTeammateInput
@@ -3492,6 +3698,7 @@ export type TeammateUncheckedCreateWithoutTriggersInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -3499,6 +3706,7 @@ export type TeammateUncheckedCreateWithoutTriggersInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutTeammateInput
@@ -3548,10 +3756,12 @@ export type TeammateUpdateWithoutTriggersInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutTeammateNestedInput
@@ -3582,6 +3792,7 @@ export type TeammateUncheckedUpdateWithoutTriggersInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -3589,6 +3800,7 @@ export type TeammateUncheckedUpdateWithoutTriggersInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutTeammateNestedInput
@@ -3622,10 +3834,12 @@ export type TeammateCreateWithoutDocumentsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -3656,6 +3870,7 @@ export type TeammateUncheckedCreateWithoutDocumentsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -3663,6 +3878,7 @@ export type TeammateUncheckedCreateWithoutDocumentsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -3712,10 +3928,12 @@ export type TeammateUpdateWithoutDocumentsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -3746,6 +3964,7 @@ export type TeammateUncheckedUpdateWithoutDocumentsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -3753,6 +3972,7 @@ export type TeammateUncheckedUpdateWithoutDocumentsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -3786,10 +4006,12 @@ export type TeammateCreateWithoutLibraryFolderGrantsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -3820,6 +4042,7 @@ export type TeammateUncheckedCreateWithoutLibraryFolderGrantsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -3827,6 +4050,7 @@ export type TeammateUncheckedCreateWithoutLibraryFolderGrantsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -3876,10 +4100,12 @@ export type TeammateUpdateWithoutLibraryFolderGrantsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -3910,6 +4136,7 @@ export type TeammateUncheckedUpdateWithoutLibraryFolderGrantsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -3917,6 +4144,7 @@ export type TeammateUncheckedUpdateWithoutLibraryFolderGrantsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -3950,10 +4178,12 @@ export type TeammateCreateWithoutPlaybookInstallationsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -3984,6 +4214,7 @@ export type TeammateUncheckedCreateWithoutPlaybookInstallationsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -3991,6 +4222,7 @@ export type TeammateUncheckedCreateWithoutPlaybookInstallationsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -4040,10 +4272,12 @@ export type TeammateUpdateWithoutPlaybookInstallationsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -4074,6 +4308,7 @@ export type TeammateUncheckedUpdateWithoutPlaybookInstallationsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -4081,6 +4316,7 @@ export type TeammateUncheckedUpdateWithoutPlaybookInstallationsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -4114,10 +4350,12 @@ export type TeammateCreateWithoutBackupsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -4148,6 +4386,7 @@ export type TeammateUncheckedCreateWithoutBackupsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -4155,6 +4394,7 @@ export type TeammateUncheckedCreateWithoutBackupsInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -4204,10 +4444,12 @@ export type TeammateUpdateWithoutBackupsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -4238,6 +4480,283 @@ export type TeammateUncheckedUpdateWithoutBackupsInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutTeammateNestedInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
+  grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
+  triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutTeammateNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  pullRequestsAuthored?: Prisma.PullRequestUncheckedUpdateManyWithoutAuthorTeammateNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedUpdateManyWithoutTeammateNestedInput
+  tasks?: Prisma.TaskUncheckedUpdateManyWithoutTeammateNestedInput
+  tasksCreated?: Prisma.TaskUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
+  schedules?: Prisma.ScheduleUncheckedUpdateManyWithoutTeammateNestedInput
+  schedulesCreated?: Prisma.ScheduleUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutTeammateNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutTeammateNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedUpdateManyWithoutTeammateNestedInput
+  initiatives?: Prisma.InitiativeUncheckedUpdateManyWithoutTeammateNestedInput
+}
+
+export type TeammateCreateWithoutDefaultBrowserProfileInput = {
+  id?: string
+  organizationId: string
+  name: string
+  title?: string
+  kind?: $Enums.TeammateKind
+  instructions?: string
+  harness?: $Enums.Harness
+  model?: string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: $Enums.LibraryAccess
+  archivedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
+  threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
+  grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
+  credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
+  savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
+  triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutTeammateInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantCreateNestedManyWithoutTeammateInput
+  pullRequestsAuthored?: Prisma.PullRequestCreateNestedManyWithoutAuthorTeammateInput
+  pullRequestReviews?: Prisma.PullRequestReviewCreateNestedManyWithoutTeammateInput
+  tasks?: Prisma.TaskCreateNestedManyWithoutTeammateInput
+  tasksCreated?: Prisma.TaskCreateNestedManyWithoutCreatedByTeammateInput
+  schedules?: Prisma.ScheduleCreateNestedManyWithoutTeammateInput
+  schedulesCreated?: Prisma.ScheduleCreateNestedManyWithoutCreatedByTeammateInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutTeammateInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutTeammateInput
+  playbookInstallations?: Prisma.PlaybookInstallationCreateNestedManyWithoutTeammateInput
+  backups?: Prisma.TeammateBackupCreateNestedManyWithoutTeammateInput
+  initiatives?: Prisma.InitiativeCreateNestedManyWithoutTeammateInput
+}
+
+export type TeammateUncheckedCreateWithoutDefaultBrowserProfileInput = {
+  id?: string
+  organizationId: string
+  workspaceId: string
+  name: string
+  title?: string
+  kind?: $Enums.TeammateKind
+  instructions?: string
+  harness?: $Enums.Harness
+  model?: string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: $Enums.LibraryAccess
+  archivedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutTeammateInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
+  grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
+  savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
+  triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutTeammateInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedCreateNestedManyWithoutTeammateInput
+  pullRequestsAuthored?: Prisma.PullRequestUncheckedCreateNestedManyWithoutAuthorTeammateInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedCreateNestedManyWithoutTeammateInput
+  tasks?: Prisma.TaskUncheckedCreateNestedManyWithoutTeammateInput
+  tasksCreated?: Prisma.TaskUncheckedCreateNestedManyWithoutCreatedByTeammateInput
+  schedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutTeammateInput
+  schedulesCreated?: Prisma.ScheduleUncheckedCreateNestedManyWithoutCreatedByTeammateInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutTeammateInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutTeammateInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedCreateNestedManyWithoutTeammateInput
+  backups?: Prisma.TeammateBackupUncheckedCreateNestedManyWithoutTeammateInput
+  initiatives?: Prisma.InitiativeUncheckedCreateNestedManyWithoutTeammateInput
+}
+
+export type TeammateCreateOrConnectWithoutDefaultBrowserProfileInput = {
+  where: Prisma.TeammateWhereUniqueInput
+  create: Prisma.XOR<Prisma.TeammateCreateWithoutDefaultBrowserProfileInput, Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput>
+}
+
+export type TeammateCreateManyDefaultBrowserProfileInputEnvelope = {
+  data: Prisma.TeammateCreateManyDefaultBrowserProfileInput | Prisma.TeammateCreateManyDefaultBrowserProfileInput[]
+  skipDuplicates?: boolean
+}
+
+export type TeammateUpsertWithWhereUniqueWithoutDefaultBrowserProfileInput = {
+  where: Prisma.TeammateWhereUniqueInput
+  update: Prisma.XOR<Prisma.TeammateUpdateWithoutDefaultBrowserProfileInput, Prisma.TeammateUncheckedUpdateWithoutDefaultBrowserProfileInput>
+  create: Prisma.XOR<Prisma.TeammateCreateWithoutDefaultBrowserProfileInput, Prisma.TeammateUncheckedCreateWithoutDefaultBrowserProfileInput>
+}
+
+export type TeammateUpdateWithWhereUniqueWithoutDefaultBrowserProfileInput = {
+  where: Prisma.TeammateWhereUniqueInput
+  data: Prisma.XOR<Prisma.TeammateUpdateWithoutDefaultBrowserProfileInput, Prisma.TeammateUncheckedUpdateWithoutDefaultBrowserProfileInput>
+}
+
+export type TeammateUpdateManyWithWhereWithoutDefaultBrowserProfileInput = {
+  where: Prisma.TeammateScalarWhereInput
+  data: Prisma.XOR<Prisma.TeammateUpdateManyMutationInput, Prisma.TeammateUncheckedUpdateManyWithoutDefaultBrowserProfileInput>
+}
+
+export type TeammateCreateWithoutBrowserProfileGrantsInput = {
+  id?: string
+  organizationId: string
+  name: string
+  title?: string
+  kind?: $Enums.TeammateKind
+  instructions?: string
+  harness?: $Enums.Harness
+  model?: string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: $Enums.LibraryAccess
+  archivedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
+  threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
+  grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
+  credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
+  triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutTeammateInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantCreateNestedManyWithoutTeammateInput
+  pullRequestsAuthored?: Prisma.PullRequestCreateNestedManyWithoutAuthorTeammateInput
+  pullRequestReviews?: Prisma.PullRequestReviewCreateNestedManyWithoutTeammateInput
+  tasks?: Prisma.TaskCreateNestedManyWithoutTeammateInput
+  tasksCreated?: Prisma.TaskCreateNestedManyWithoutCreatedByTeammateInput
+  schedules?: Prisma.ScheduleCreateNestedManyWithoutTeammateInput
+  schedulesCreated?: Prisma.ScheduleCreateNestedManyWithoutCreatedByTeammateInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutTeammateInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutTeammateInput
+  playbookInstallations?: Prisma.PlaybookInstallationCreateNestedManyWithoutTeammateInput
+  backups?: Prisma.TeammateBackupCreateNestedManyWithoutTeammateInput
+  initiatives?: Prisma.InitiativeCreateNestedManyWithoutTeammateInput
+}
+
+export type TeammateUncheckedCreateWithoutBrowserProfileGrantsInput = {
+  id?: string
+  organizationId: string
+  workspaceId: string
+  name: string
+  title?: string
+  kind?: $Enums.TeammateKind
+  instructions?: string
+  harness?: $Enums.Harness
+  model?: string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
+  archivedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutTeammateInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
+  grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
+  triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutTeammateInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedCreateNestedManyWithoutTeammateInput
+  pullRequestsAuthored?: Prisma.PullRequestUncheckedCreateNestedManyWithoutAuthorTeammateInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedCreateNestedManyWithoutTeammateInput
+  tasks?: Prisma.TaskUncheckedCreateNestedManyWithoutTeammateInput
+  tasksCreated?: Prisma.TaskUncheckedCreateNestedManyWithoutCreatedByTeammateInput
+  schedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutTeammateInput
+  schedulesCreated?: Prisma.ScheduleUncheckedCreateNestedManyWithoutCreatedByTeammateInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutTeammateInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutTeammateInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedCreateNestedManyWithoutTeammateInput
+  backups?: Prisma.TeammateBackupUncheckedCreateNestedManyWithoutTeammateInput
+  initiatives?: Prisma.InitiativeUncheckedCreateNestedManyWithoutTeammateInput
+}
+
+export type TeammateCreateOrConnectWithoutBrowserProfileGrantsInput = {
+  where: Prisma.TeammateWhereUniqueInput
+  create: Prisma.XOR<Prisma.TeammateCreateWithoutBrowserProfileGrantsInput, Prisma.TeammateUncheckedCreateWithoutBrowserProfileGrantsInput>
+}
+
+export type TeammateUpsertWithoutBrowserProfileGrantsInput = {
+  update: Prisma.XOR<Prisma.TeammateUpdateWithoutBrowserProfileGrantsInput, Prisma.TeammateUncheckedUpdateWithoutBrowserProfileGrantsInput>
+  create: Prisma.XOR<Prisma.TeammateCreateWithoutBrowserProfileGrantsInput, Prisma.TeammateUncheckedCreateWithoutBrowserProfileGrantsInput>
+  where?: Prisma.TeammateWhereInput
+}
+
+export type TeammateUpdateToOneWithWhereWithoutBrowserProfileGrantsInput = {
+  where?: Prisma.TeammateWhereInput
+  data: Prisma.XOR<Prisma.TeammateUpdateWithoutBrowserProfileGrantsInput, Prisma.TeammateUncheckedUpdateWithoutBrowserProfileGrantsInput>
+}
+
+export type TeammateUpdateWithoutBrowserProfileGrantsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumTeammateKindFieldUpdateOperationsInput | $Enums.TeammateKind
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  harness?: Prisma.EnumHarnessFieldUpdateOperationsInput | $Enums.Harness
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
+  threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
+  grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
+  credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
+  triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutTeammateNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUpdateManyWithoutTeammateNestedInput
+  pullRequestsAuthored?: Prisma.PullRequestUpdateManyWithoutAuthorTeammateNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUpdateManyWithoutTeammateNestedInput
+  tasks?: Prisma.TaskUpdateManyWithoutTeammateNestedInput
+  tasksCreated?: Prisma.TaskUpdateManyWithoutCreatedByTeammateNestedInput
+  schedules?: Prisma.ScheduleUpdateManyWithoutTeammateNestedInput
+  schedulesCreated?: Prisma.ScheduleUpdateManyWithoutCreatedByTeammateNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutTeammateNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutTeammateNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUpdateManyWithoutTeammateNestedInput
+  backups?: Prisma.TeammateBackupUpdateManyWithoutTeammateNestedInput
+  initiatives?: Prisma.InitiativeUpdateManyWithoutTeammateNestedInput
+}
+
+export type TeammateUncheckedUpdateWithoutBrowserProfileGrantsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumTeammateKindFieldUpdateOperationsInput | $Enums.TeammateKind
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  harness?: Prisma.EnumHarnessFieldUpdateOperationsInput | $Enums.Harness
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -4259,6 +4778,7 @@ export type TeammateUncheckedUpdateWithoutBackupsInput = {
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutTeammateNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutTeammateNestedInput
   playbookInstallations?: Prisma.PlaybookInstallationUncheckedUpdateManyWithoutTeammateNestedInput
+  backups?: Prisma.TeammateBackupUncheckedUpdateManyWithoutTeammateNestedInput
   initiatives?: Prisma.InitiativeUncheckedUpdateManyWithoutTeammateNestedInput
 }
 
@@ -4278,10 +4798,12 @@ export type TeammateCreateWithoutInitiativesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutTeammatesInput
+  defaultBrowserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutDefaultForInput
   sessions?: Prisma.SessionCreateNestedManyWithoutTeammateInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutTeammateInput
@@ -4312,6 +4834,7 @@ export type TeammateUncheckedCreateWithoutInitiativesInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -4319,6 +4842,7 @@ export type TeammateUncheckedCreateWithoutInitiativesInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutTeammateInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutTeammateInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutTeammateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutTeammateInput
   savedCredentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutCreatedByTeammateInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutTeammateInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutTeammateInput
@@ -4368,10 +4892,12 @@ export type TeammateUpdateWithoutInitiativesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -4402,6 +4928,7 @@ export type TeammateUncheckedUpdateWithoutInitiativesInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -4409,6 +4936,7 @@ export type TeammateUncheckedUpdateWithoutInitiativesInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -4438,6 +4966,7 @@ export type TeammateCreateManyWorkspaceInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: $Enums.LibraryAccess
+  defaultBrowserProfileId?: string | null
   archivedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -4458,10 +4987,12 @@ export type TeammateUpdateWithoutWorkspaceInput = {
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  defaultBrowserProfile?: Prisma.BrowserProfileUpdateOneWithoutDefaultForNestedInput
   sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
@@ -4492,6 +5023,7 @@ export type TeammateUncheckedUpdateWithoutWorkspaceInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -4499,6 +5031,7 @@ export type TeammateUncheckedUpdateWithoutWorkspaceInput = {
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
   savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
@@ -4529,6 +5062,121 @@ export type TeammateUncheckedUpdateManyWithoutWorkspaceInput = {
   caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  defaultBrowserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type TeammateCreateManyDefaultBrowserProfileInput = {
+  id?: string
+  organizationId: string
+  workspaceId: string
+  name: string
+  title?: string
+  kind?: $Enums.TeammateKind
+  instructions?: string
+  harness?: $Enums.Harness
+  model?: string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: $Enums.LibraryAccess
+  archivedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type TeammateUpdateWithoutDefaultBrowserProfileInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumTeammateKindFieldUpdateOperationsInput | $Enums.TeammateKind
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  harness?: Prisma.EnumHarnessFieldUpdateOperationsInput | $Enums.Harness
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutTeammatesNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutTeammateNestedInput
+  threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutTeammateNestedInput
+  grants?: Prisma.GrantUpdateManyWithoutTeammateNestedInput
+  credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutTeammateNestedInput
+  savedCredentials?: Prisma.CredentialUpdateManyWithoutCreatedByTeammateNestedInput
+  triggers?: Prisma.TriggerUpdateManyWithoutTeammateNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutTeammateNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutTeammateNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUpdateManyWithoutTeammateNestedInput
+  pullRequestsAuthored?: Prisma.PullRequestUpdateManyWithoutAuthorTeammateNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUpdateManyWithoutTeammateNestedInput
+  tasks?: Prisma.TaskUpdateManyWithoutTeammateNestedInput
+  tasksCreated?: Prisma.TaskUpdateManyWithoutCreatedByTeammateNestedInput
+  schedules?: Prisma.ScheduleUpdateManyWithoutTeammateNestedInput
+  schedulesCreated?: Prisma.ScheduleUpdateManyWithoutCreatedByTeammateNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutTeammateNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutTeammateNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUpdateManyWithoutTeammateNestedInput
+  backups?: Prisma.TeammateBackupUpdateManyWithoutTeammateNestedInput
+  initiatives?: Prisma.InitiativeUpdateManyWithoutTeammateNestedInput
+}
+
+export type TeammateUncheckedUpdateWithoutDefaultBrowserProfileInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumTeammateKindFieldUpdateOperationsInput | $Enums.TeammateKind
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  harness?: Prisma.EnumHarnessFieldUpdateOperationsInput | $Enums.Harness
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutTeammateNestedInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutTeammateNestedInput
+  grants?: Prisma.GrantUncheckedUpdateManyWithoutTeammateNestedInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  savedCredentials?: Prisma.CredentialUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
+  triggers?: Prisma.TriggerUncheckedUpdateManyWithoutTeammateNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutTeammateNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutTeammateNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedUpdateManyWithoutTeammateNestedInput
+  pullRequestsAuthored?: Prisma.PullRequestUncheckedUpdateManyWithoutAuthorTeammateNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedUpdateManyWithoutTeammateNestedInput
+  tasks?: Prisma.TaskUncheckedUpdateManyWithoutTeammateNestedInput
+  tasksCreated?: Prisma.TaskUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
+  schedules?: Prisma.ScheduleUncheckedUpdateManyWithoutTeammateNestedInput
+  schedulesCreated?: Prisma.ScheduleUncheckedUpdateManyWithoutCreatedByTeammateNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutTeammateNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutTeammateNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedUpdateManyWithoutTeammateNestedInput
+  backups?: Prisma.TeammateBackupUncheckedUpdateManyWithoutTeammateNestedInput
+  initiatives?: Prisma.InitiativeUncheckedUpdateManyWithoutTeammateNestedInput
+}
+
+export type TeammateUncheckedUpdateManyWithoutDefaultBrowserProfileInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumTeammateKindFieldUpdateOperationsInput | $Enums.TeammateKind
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  harness?: Prisma.EnumHarnessFieldUpdateOperationsInput | $Enums.Harness
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  caps?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  permissionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  libraryAccess?: Prisma.EnumLibraryAccessFieldUpdateOperationsInput | $Enums.LibraryAccess
   archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -4544,6 +5192,7 @@ export type TeammateCountOutputType = {
   threadSeats: number
   grants: number
   credentialGrants: number
+  browserProfileGrants: number
   savedCredentials: number
   triggers: number
   connectionCalls: number
@@ -4567,6 +5216,7 @@ export type TeammateCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensio
   threadSeats?: boolean | TeammateCountOutputTypeCountThreadSeatsArgs
   grants?: boolean | TeammateCountOutputTypeCountGrantsArgs
   credentialGrants?: boolean | TeammateCountOutputTypeCountCredentialGrantsArgs
+  browserProfileGrants?: boolean | TeammateCountOutputTypeCountBrowserProfileGrantsArgs
   savedCredentials?: boolean | TeammateCountOutputTypeCountSavedCredentialsArgs
   triggers?: boolean | TeammateCountOutputTypeCountTriggersArgs
   connectionCalls?: boolean | TeammateCountOutputTypeCountConnectionCallsArgs
@@ -4621,6 +5271,13 @@ export type TeammateCountOutputTypeCountGrantsArgs<ExtArgs extends runtime.Types
  */
 export type TeammateCountOutputTypeCountCredentialGrantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.CredentialGrantWhereInput
+}
+
+/**
+ * TeammateCountOutputType without action
+ */
+export type TeammateCountOutputTypeCountBrowserProfileGrantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.BrowserProfileGrantWhereInput
 }
 
 /**
@@ -4749,14 +5406,17 @@ export type TeammateSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   caps?: boolean
   permissionPolicy?: boolean
   libraryAccess?: boolean
+  defaultBrowserProfileId?: boolean
   archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
+  defaultBrowserProfile?: boolean | Prisma.Teammate$defaultBrowserProfileArgs<ExtArgs>
   sessions?: boolean | Prisma.Teammate$sessionsArgs<ExtArgs>
   threadSeats?: boolean | Prisma.Teammate$threadSeatsArgs<ExtArgs>
   grants?: boolean | Prisma.Teammate$grantsArgs<ExtArgs>
   credentialGrants?: boolean | Prisma.Teammate$credentialGrantsArgs<ExtArgs>
+  browserProfileGrants?: boolean | Prisma.Teammate$browserProfileGrantsArgs<ExtArgs>
   savedCredentials?: boolean | Prisma.Teammate$savedCredentialsArgs<ExtArgs>
   triggers?: boolean | Prisma.Teammate$triggersArgs<ExtArgs>
   connectionCalls?: boolean | Prisma.Teammate$connectionCallsArgs<ExtArgs>
@@ -4789,10 +5449,12 @@ export type TeammateSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   caps?: boolean
   permissionPolicy?: boolean
   libraryAccess?: boolean
+  defaultBrowserProfileId?: boolean
   archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
+  defaultBrowserProfile?: boolean | Prisma.Teammate$defaultBrowserProfileArgs<ExtArgs>
 }, ExtArgs["result"]["teammate"]>
 
 export type TeammateSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -4808,10 +5470,12 @@ export type TeammateSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   caps?: boolean
   permissionPolicy?: boolean
   libraryAccess?: boolean
+  defaultBrowserProfileId?: boolean
   archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
+  defaultBrowserProfile?: boolean | Prisma.Teammate$defaultBrowserProfileArgs<ExtArgs>
 }, ExtArgs["result"]["teammate"]>
 
 export type TeammateSelectScalar = {
@@ -4827,18 +5491,21 @@ export type TeammateSelectScalar = {
   caps?: boolean
   permissionPolicy?: boolean
   libraryAccess?: boolean
+  defaultBrowserProfileId?: boolean
   archivedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type TeammateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "name" | "title" | "kind" | "instructions" | "harness" | "model" | "caps" | "permissionPolicy" | "libraryAccess" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["teammate"]>
+export type TeammateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "name" | "title" | "kind" | "instructions" | "harness" | "model" | "caps" | "permissionPolicy" | "libraryAccess" | "defaultBrowserProfileId" | "archivedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["teammate"]>
 export type TeammateInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
+  defaultBrowserProfile?: boolean | Prisma.Teammate$defaultBrowserProfileArgs<ExtArgs>
   sessions?: boolean | Prisma.Teammate$sessionsArgs<ExtArgs>
   threadSeats?: boolean | Prisma.Teammate$threadSeatsArgs<ExtArgs>
   grants?: boolean | Prisma.Teammate$grantsArgs<ExtArgs>
   credentialGrants?: boolean | Prisma.Teammate$credentialGrantsArgs<ExtArgs>
+  browserProfileGrants?: boolean | Prisma.Teammate$browserProfileGrantsArgs<ExtArgs>
   savedCredentials?: boolean | Prisma.Teammate$savedCredentialsArgs<ExtArgs>
   triggers?: boolean | Prisma.Teammate$triggersArgs<ExtArgs>
   connectionCalls?: boolean | Prisma.Teammate$connectionCallsArgs<ExtArgs>
@@ -4859,19 +5526,23 @@ export type TeammateInclude<ExtArgs extends runtime.Types.Extensions.InternalArg
 }
 export type TeammateIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
+  defaultBrowserProfile?: boolean | Prisma.Teammate$defaultBrowserProfileArgs<ExtArgs>
 }
 export type TeammateIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
+  defaultBrowserProfile?: boolean | Prisma.Teammate$defaultBrowserProfileArgs<ExtArgs>
 }
 
 export type $TeammatePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Teammate"
   objects: {
     workspace: Prisma.$WorkspacePayload<ExtArgs>
+    defaultBrowserProfile: Prisma.$BrowserProfilePayload<ExtArgs> | null
     sessions: Prisma.$SessionPayload<ExtArgs>[]
     threadSeats: Prisma.$ThreadTeammatePayload<ExtArgs>[]
     grants: Prisma.$GrantPayload<ExtArgs>[]
     credentialGrants: Prisma.$CredentialGrantPayload<ExtArgs>[]
+    browserProfileGrants: Prisma.$BrowserProfileGrantPayload<ExtArgs>[]
     savedCredentials: Prisma.$CredentialPayload<ExtArgs>[]
     triggers: Prisma.$TriggerPayload<ExtArgs>[]
     connectionCalls: Prisma.$ConnectionCallPayload<ExtArgs>[]
@@ -4917,6 +5588,10 @@ export type $TeammatePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
      * Its grant on the workspace library: read and search it, or also save to it.
      */
     libraryAccess: $Enums.LibraryAccess
+    /**
+     * Shared browser profile used by default for this teammate's threads; null uses its private browser.
+     */
+    defaultBrowserProfileId: string | null
     archivedAt: Date | null
     createdAt: Date
     updatedAt: Date
@@ -5315,10 +5990,12 @@ readonly fields: TeammateFieldRefs;
 export interface Prisma__TeammateClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   workspace<T extends Prisma.WorkspaceDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.WorkspaceDefaultArgs<ExtArgs>>): Prisma.Prisma__WorkspaceClient<runtime.Types.Result.GetResult<Prisma.$WorkspacePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  defaultBrowserProfile<T extends Prisma.Teammate$defaultBrowserProfileArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Teammate$defaultBrowserProfileArgs<ExtArgs>>): Prisma.Prisma__BrowserProfileClient<runtime.Types.Result.GetResult<Prisma.$BrowserProfilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   sessions<T extends Prisma.Teammate$sessionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Teammate$sessionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   threadSeats<T extends Prisma.Teammate$threadSeatsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Teammate$threadSeatsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ThreadTeammatePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   grants<T extends Prisma.Teammate$grantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Teammate$grantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$GrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   credentialGrants<T extends Prisma.Teammate$credentialGrantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Teammate$credentialGrantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CredentialGrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  browserProfileGrants<T extends Prisma.Teammate$browserProfileGrantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Teammate$browserProfileGrantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BrowserProfileGrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   savedCredentials<T extends Prisma.Teammate$savedCredentialsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Teammate$savedCredentialsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CredentialPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   triggers<T extends Prisma.Teammate$triggersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Teammate$triggersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TriggerPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   connectionCalls<T extends Prisma.Teammate$connectionCallsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Teammate$connectionCallsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConnectionCallPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -5376,6 +6053,7 @@ export interface TeammateFieldRefs {
   readonly caps: Prisma.FieldRef<"Teammate", 'Json'>
   readonly permissionPolicy: Prisma.FieldRef<"Teammate", 'Json'>
   readonly libraryAccess: Prisma.FieldRef<"Teammate", 'LibraryAccess'>
+  readonly defaultBrowserProfileId: Prisma.FieldRef<"Teammate", 'String'>
   readonly archivedAt: Prisma.FieldRef<"Teammate", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Teammate", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Teammate", 'DateTime'>
@@ -5780,6 +6458,25 @@ export type TeammateDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Inte
 }
 
 /**
+ * Teammate.defaultBrowserProfile
+ */
+export type Teammate$defaultBrowserProfileArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the BrowserProfile
+   */
+  select?: Prisma.BrowserProfileSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the BrowserProfile
+   */
+  omit?: Prisma.BrowserProfileOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.BrowserProfileInclude<ExtArgs> | null
+  where?: Prisma.BrowserProfileWhereInput
+}
+
+/**
  * Teammate.sessions
  */
 export type Teammate$sessionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -5873,6 +6570,30 @@ export type Teammate$credentialGrantsArgs<ExtArgs extends runtime.Types.Extensio
   take?: number
   skip?: number
   distinct?: Prisma.CredentialGrantScalarFieldEnum | Prisma.CredentialGrantScalarFieldEnum[]
+}
+
+/**
+ * Teammate.browserProfileGrants
+ */
+export type Teammate$browserProfileGrantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the BrowserProfileGrant
+   */
+  select?: Prisma.BrowserProfileGrantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the BrowserProfileGrant
+   */
+  omit?: Prisma.BrowserProfileGrantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.BrowserProfileGrantInclude<ExtArgs> | null
+  where?: Prisma.BrowserProfileGrantWhereInput
+  orderBy?: Prisma.BrowserProfileGrantOrderByWithRelationInput | Prisma.BrowserProfileGrantOrderByWithRelationInput[]
+  cursor?: Prisma.BrowserProfileGrantWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.BrowserProfileGrantScalarFieldEnum | Prisma.BrowserProfileGrantScalarFieldEnum[]
 }
 
 /**

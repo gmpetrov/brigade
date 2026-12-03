@@ -28,6 +28,7 @@ await prisma.featureFlag.createMany({
     { key: 'apps', everyone: true, note: 'Local development' },
     { key: 'missions', everyone: true, note: 'Local development' },
     { key: 'antigravity_harness', everyone: true, note: 'Local development' },
+    { key: 'shared_browsers', everyone: true, note: 'Local development' },
   ],
   skipDuplicates: true,
 })

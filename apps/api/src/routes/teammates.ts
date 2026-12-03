@@ -17,6 +17,7 @@ import { HTTPException } from 'hono/http-exception'
 import { requireAccountManager } from '../apps.js'
 import { audit } from '../audit.js'
 import { planEntitled } from '../billing.js'
+import { requireProfileForTeammate } from '../browser-profiles.js'
 import { computerStarting, desktopClipboard } from '../cloud.js'
 import type { ScopedDb } from '../db.js'
 import { COMPUTER_ASLEEP, watchDesktop } from '../desktop-proxy.js'
@@ -279,6 +280,12 @@ export const teammates = new Hono<AppEnv>()
         if (input.model === undefined) input.model = null
         else throw new HTTPException(400, { message: 'Not a model this agent can run' })
       }
+    }
+    if (input.defaultBrowserProfileId) {
+      const features = await featuresOfMember(c.var.scope.memberId, c.var.scope.workspaceId)
+      if (!features.has('shared_browsers'))
+        throw new HTTPException(404, { message: 'Shared browser profiles are not enabled' })
+      await requireProfileForTeammate(c.var.db, input.defaultBrowserProfileId, c.req.param('id'))
     }
     // Changing caps or the permission policy is an admin's decision, recorded with the new values.
     const { count } = await c.var.db.teammate.updateMany({

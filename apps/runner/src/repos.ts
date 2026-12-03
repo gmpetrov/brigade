@@ -532,6 +532,13 @@ export async function owners(): Promise<(string | undefined)[]> {
   return names.filter((n) => /^bt-[a-z0-9]{1,28}$/.test(n))
 }
 
+/** The shared browser profile users (`bp-<id>`) on this cloud computer. */
+export async function profileOwners(): Promise<string[]> {
+  if (!CLOUD) return []
+  const names = await readdir('/home').catch(() => [] as string[])
+  return names.filter((n) => /^bp-[a-z0-9]{1,28}$/.test(n))
+}
+
 const findAs = async (runAs: string | undefined, args: string[]) =>
   (await run('find', args, { runAs }).catch(() => Buffer.alloc(0)))
     .toString()

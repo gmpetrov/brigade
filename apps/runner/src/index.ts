@@ -56,6 +56,7 @@ import { Library } from './library.js'
 import {
   BROWSER_START_PAGE,
   browserCandidates,
+  deleteProfileBrowser,
   ensureBrowser,
   focusThreadTab,
   startBrowsersAfter,
@@ -1045,7 +1046,17 @@ async function start() {
       case 'browser.open':
         if (!CLOUD) return
         return ensureBrowser(
-          { id: message.teammateId, name: message.teammateName },
+          message.profileId
+            ? {
+                id: message.profileId,
+                name: message.profileName ?? 'Shared',
+                owner: 'profile',
+              }
+            : {
+                id: message.teammateId!,
+                name: message.teammateName ?? 'Teammate',
+                owner: 'teammate',
+              },
           message.url ?? BROWSER_START_PAGE,
         ).then(
           () => undefined,
@@ -1058,8 +1069,17 @@ async function start() {
         )
       case 'browser.focus':
         if (!CLOUD) return
-        return focusThreadTab(message.teammateId, message.sessionId).catch((error) =>
+        return focusThreadTab(
+          message.profileId ?? message.teammateId,
+          message.sessionId,
+          message.profileId ? 'profile' : 'teammate',
+        ).catch((error) =>
           console.warn(`could not bring ${message.sessionId}'s tab to the front: ${error}`),
+        )
+      case 'browser.profile.delete':
+        if (!CLOUD) return
+        return deleteProfileBrowser(message.profileId).catch((error) =>
+          console.warn(`could not remove shared browser profile ${message.profileId}: ${error}`),
         )
     }
   }

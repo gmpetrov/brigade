@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { idleBrowsers, isBrowserTool, stopIdle } from '../src/browsers.js'
+import {
+  BrowserExclusiveLock,
+  browserMcpServer,
+  idleBrowsers,
+  isBrowserTool,
+  stopIdle,
+} from '../src/browsers.js'
 import { chromeLogErrors } from '../src/chrome-log.js'
+import { profileUser } from '../src/teammates.js'
 
 const MIN = 60_000
 
@@ -109,4 +116,56 @@ test('a browser used or taken control of while another one stops is not stopped'
     15 * MIN,
   )
   assert.deepEqual(stopped, ['bt-a'])
+})
+
+test('profileUser formats shared browser profile Linux users with bp- prefix', () => {
+  assert.equal(profileUser('cm123abc'), 'bp-cm123abc')
+  assert.throws(() => profileUser(''), /Invalid browser profile id/)
+})
+
+test('browserMcpServer builds direct and shared socket args', () => {
+  const direct = browserMcpServer(21000, '/home/bt-a/.browser-tabs/s1.json', { lazy: true })
+  assert.equal(direct.args[1], '21000')
+  assert.match(direct.lazy ?? '', /direct$/)
+
+  const shared = browserMcpServer(
+    { socket: '/run/brigade-browser/s1/bt-a/cdp.sock' },
+    '/home/bt-a/.browser-tabs/s1.json',
+    { lazy: true },
+  )
+  assert.equal(shared.args[1], '--socket')
+  assert.equal(shared.args[2], '/run/brigade-browser/s1/bt-a/cdp.sock')
+  assert.match(shared.lazy ?? '', /socket$/)
+})
+
+test('BrowserExclusiveLock serializes threads and wakes the next waiter on release', async () => {
+  const writes: Array<[string, string | null]> = []
+  const lock = new BrowserExclusiveLock(async (profileId, sessionId) => {
+    writes.push([profileId, sessionId])
+  })
+  await lock.acquire('p1', 's1')
+  assert.equal(lock.holder('p1'), 's1')
+  // Re-acquiring for the same session is a no-op.
+  await lock.acquire('p1', 's1')
+  // Releasing by a non-holder does nothing.
+  lock.release('p1', 's2')
+  assert.equal(lock.holder('p1'), 's1')
+
+  let s2Acquired = false
+  const waiting = lock.acquire('p1', 's2', 1000).then(() => {
+    s2Acquired = true
+  })
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(s2Acquired, false)
+
+  lock.release('p1', 's1')
+  await waiting
+  assert.equal(s2Acquired, true)
+  assert.equal(lock.holder('p1'), 's2')
+
+  // A third session times out while s2 holds the lock.
+  await assert.rejects(() => lock.acquire('p1', 's3', 30), /one thread at a time/)
+  lock.release('p1', 's2')
+  assert.equal(lock.holder('p1'), undefined)
+  assert.deepEqual(writes[writes.length - 1], ['p1', null])
 })

@@ -46,7 +46,10 @@ import {
   browserMcpServer,
   browserPort,
   ensureBrowser,
+  exclusiveBrowsers,
   isBrowserTool,
+  startProfileRelay,
+  stopProfileRelay,
   threadTabsFile,
   touchBrowser,
 } from '../browsers.js'
@@ -770,6 +773,8 @@ export const agentKey = (spec: ThreadSpec) =>
     ...harnessKey(spec),
     // The thread's own model (picked in its composer), from the next turn on. Left out when none.
     ...(spec.model ? [{ model: spec.model }] : []),
+    // Shared browser profile (BROWSER_PROFILE_PROTOCOL): switching profiles recreates the browser relay.
+    ...(spec.browserProfile ? [{ browserProfile: spec.browserProfile.id }] : []),
     // Codex on Default, once the account is known to run the small plans' model (codex-plan.ts):
     // an agent made on the default before is made anew. Left out otherwise, as before it.
     ...(spec.teammate?.harness === 'codex' &&
@@ -2387,6 +2392,8 @@ export class HarnessThread {
     } finally {
       clearTimeout(staleTimer)
       watch.stop()
+      if (this.spec.browserProfile?.oneThreadAtATime)
+        exclusiveBrowsers.release(this.spec.browserProfile.id, this.spec.sessionId)
     }
   }
 
@@ -2533,7 +2540,8 @@ export class HarnessThread {
    */
   private cloudDesktop(): Desktop | undefined {
     const user = this.runAs
-    if (!user || process.platform !== 'linux') return
+    // Shared browser profiles use CDP (`browser_*`) only in v1 to avoid cross-teammate X11/a11y collisions.
+    if (!user || process.platform !== 'linux' || this.spec.browserProfile) return
     return {
       exec: teammateDesktopExec(
         user,
@@ -2763,9 +2771,18 @@ export class HarnessThread {
    */
   private browserUsed(toolName: string) {
     if (!this.runAs || !isBrowserTool(toolName)) return
-    if (this.browserStarting) return touchBrowser(this.spec.teammate.id)
+    const profile = this.spec.browserProfile
+    const target = profile
+      ? { id: profile.id, name: profile.name, owner: 'profile' as const }
+      : { id: this.spec.teammate.id, name: this.spec.teammate.name, owner: 'teammate' as const }
+    if (this.browserStarting) return touchBrowser(target.id, Date.now(), target.owner)
     this.browserStarting = true
-    void ensureBrowser(this.spec.teammate)
+    const start = async () => {
+      if (profile?.oneThreadAtATime)
+        await exclusiveBrowsers.acquire(profile.id, this.spec.sessionId)
+      await ensureBrowser(target)
+    }
+    void start()
       .catch((error) => console.warn(`no browser for ${this.runAs}: ${errorMessage(error)}`))
       .finally(() => (this.browserStarting = false))
   }
@@ -2793,25 +2810,54 @@ export class HarnessThread {
       })),
       ...gitEnv(this.spec.git),
     }
-    // On a cloud computer the teammate has its own browser, signed in where a person signed it in.
-    // It starts at the first browser tool call (browserUsed), not with every turn.
+    // On a cloud computer the teammate uses either its private browser or the thread's shared
+    // browser profile. It starts at the first browser tool call (browserUsed), not with every turn.
     let browserError: string | undefined
-    const browser = this.runAs
-      ? await browserPort(this.spec.teammate.id)
-          .then(async (port) => {
+    const sharedProfile = this.spec.browserProfile ?? null
+    let browserTarget: number | { socket: string } | null = null
+    let credentialBrowser: { port: number; tabsFile: string; runAs?: string } | undefined
+    let mcpCacheTabsFile: string | undefined
+    let hasProfileRelay = false
+    if (this.runAs) {
+      if (sharedProfile) {
+        try {
+          const port = await browserPort(sharedProfile.id, 'profile')
+          const relay = await startProfileRelay({
+            profileId: sharedProfile.id,
+            sessionId: this.spec.sessionId,
+            teammateUser: this.runAs,
+            chromePort: port,
+            oneThreadAtATime: sharedProfile.oneThreadAtATime,
+          })
+          hasProfileRelay = true
+          browserTarget = { socket: relay.socketPath }
+          mcpCacheTabsFile = threadTabsFile(this.runAs, this.spec.sessionId)
+          credentialBrowser = { port, tabsFile: relay.tabsFile, runAs: relay.profileUser }
+        } catch (error) {
+          browserError = errorMessage(error)
+          console.warn(`no shared browser ${sharedProfile.id} for ${this.runAs}: ${browserError}`)
+        }
+      } else {
+        const port = await browserPort(this.spec.teammate.id)
+          .then(async (p) => {
             // In the thread's own network, its loopback is its own: the browser's port is bridged in.
             const net = await threadNet(this.spec.sessionId)
             if (net) await bridgeBrowser(net, this.runAs!)
-            return port
+            return p
           })
           .catch((error) => {
             browserError = errorMessage(error)
             console.warn(`no browser for ${this.runAs}: ${browserError}`)
             return null
           })
-      : null
-    const tabsFile =
-      browser && this.runAs ? threadTabsFile(this.runAs, this.spec.sessionId) : undefined
+        if (port !== null) {
+          browserTarget = port
+          mcpCacheTabsFile = threadTabsFile(this.runAs, this.spec.sessionId)
+          credentialBrowser = { port, tabsFile: mcpCacheTabsFile }
+        }
+      }
+    }
+    const tabsFile = mcpCacheTabsFile
     const libraryDir = await this.context.libraryDir(this.spec.teammate.id)
     // Memory loads through the harness's own instruction file: each memory's core, and its
     // topics as files beside it, read when the work touches them.
@@ -2828,7 +2874,7 @@ export class HarnessThread {
       this.spec,
       memory,
       libraryDir,
-      tabsFile
+      browserTarget
         ? { ready: true }
         : { ready: false, ...(browserError ? { error: browserError } : {}) },
     )
@@ -2845,7 +2891,7 @@ export class HarnessThread {
       sessionId: this.spec.sessionId,
       request: this.requestCredential,
       ...(this.runAs ? { runAs: this.runAs } : {}),
-      ...(browser && tabsFile ? { browser: { port: browser, tabsFile } } : {}),
+      ...(credentialBrowser ? { browser: credentialBrowser } : {}),
       readFile: (file) => this.readFile(file, 1024 * 1024, 'A secret file'),
     })
     const computer = this.computerUse()
@@ -2853,15 +2899,15 @@ export class HarnessThread {
       this.spec,
       (call) => this.callWithFiles(call),
       credentials,
-      browser && tabsFile
+      browserTarget && tabsFile
         ? {
             browser: onPi
               ? await piMcpServer(
-                  browserMcpServer(browser, tabsFile),
+                  browserMcpServer(browserTarget, tabsFile),
                   this.runAs,
                   this.spec.sessionId,
                 )
-              : browserMcpServer(browser, tabsFile, {
+              : browserMcpServer(browserTarget, tabsFile, {
                   lazy:
                     this.spec.teammate.harness !== 'codex' &&
                     this.spec.teammate.harness !== 'antigravity',
@@ -2971,14 +3017,17 @@ export class HarnessThread {
       // The harness the runner before handed over, which this session attaches to: stopped with it.
       ...(adopt.length ? { adopt } : {}),
     })
-    if (release) {
+    if (release || hasProfileRelay) {
       const destroy = sandbox.destroy.bind(sandbox)
+      const relayUser = hasProfileRelay ? this.runAs : undefined
+      const relaySession = this.spec.sessionId
       // Its own object (createLocalSandboxSession), whose type says its methods are read-only.
       ;(sandbox as unknown as { destroy: () => Promise<void> }).destroy = async () => {
         try {
           return await destroy()
         } finally {
-          release()
+          release?.()
+          if (relayUser) await stopProfileRelay(relaySession, relayUser).catch(() => undefined)
         }
       }
     }

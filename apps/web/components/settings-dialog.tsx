@@ -10,6 +10,7 @@ import {
   ChartColumn,
   CircleUserRound,
   CreditCard,
+  Globe,
   KeyRound,
   Monitor,
   Plug,
@@ -59,6 +60,7 @@ const ICONS: Record<SettingsSection, LucideIcon> = {
   skills: BookOpenText,
   memory: Brain,
   vault: KeyRound,
+  browsers: Globe,
   security: ShieldCheck,
 }
 
@@ -77,6 +79,7 @@ const SECTIONS: Record<SettingsSection, ComponentType> = {
   skills: dynamic(() => import('@/components/settings/skills')),
   memory: dynamic(() => import('@/components/settings/memory')),
   vault: dynamic(() => import('@/components/settings/vault')),
+  browsers: dynamic(() => import('@/components/settings/browsers')),
   security: dynamic(() => import('@/components/settings/security')),
 }
 

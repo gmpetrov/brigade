@@ -25,6 +25,7 @@ import {
   defaultEffort,
   accountRuns,
   loginOf,
+  type BrowserProfileSummary,
   type Effort,
   formatPreviewElement,
   type TeammateHarness,
@@ -53,6 +54,7 @@ import { flushSync } from 'react-dom'
 import {
   ComposerMenu,
   ComputerIcon,
+  type ComposerSetting,
   SentAttachments,
   UploadList,
   useFileDrop,
@@ -101,6 +103,7 @@ import {
   useThreadRepositories,
 } from '@/components/preview-panel'
 import { PendingEdits, type PendingEditRow } from '@/components/pending-edits'
+import { Badge } from '@/components/ui/badge'
 import type { PickHandlers } from '@/components/preview-panel'
 import { usePreviewStart } from '@/components/preview-start'
 import { ThreadProjectMenu } from '@/components/projects'
@@ -425,6 +428,12 @@ export function ThreadConversation({
   const [effortPicked, setEffortPicked] = useState<{ value: Effort | null }>()
   // The turn running when it was picked: that turn keeps the effort it started with.
   const [effortTurn, setEffortTurn] = useState<string>()
+  // Shared browser profile just picked, until the thread reloads with it.
+  const [browserPicked, setBrowserPicked] = useState<{ value: string | null }>()
+  const sharedBrowsersOn = Boolean(me.features?.includes('shared_browsers'))
+  const browserProfiles = useApi<BrowserProfileSummary[]>(
+    sharedBrowsersOn ? '/browser-profiles' : null,
+  )
   // The model just picked, until the thread comes back with it; a message sent meanwhile waits
   // for it to be saved, so that it runs on it.
   const [modelPicked, setModelPicked] = useState<{ value: HarnessRun | null }>()
@@ -1093,6 +1102,48 @@ export function ThreadConversation({
     },
   }
   const effortLater = busy && !!turnId && effortTurn === turnId
+  const grantedProfiles = (browserProfiles.data ?? []).filter(
+    (p) => p.access === 'all' || p.teammateIds.includes(t.teammate.id),
+  )
+  const resolvedBrowserProfileId = browserPicked
+    ? browserPicked.value
+    : (t.browserProfileId ?? t.teammate.defaultBrowserProfileId ?? null)
+  const activeBrowserProfile =
+    t.computer.kind === 'cloud'
+      ? (grantedProfiles.find((p) => p.id === resolvedBrowserProfileId) ??
+        (t.browserProfile?.id === resolvedBrowserProfileId ? t.browserProfile : null) ??
+        (t.teammate.defaultBrowserProfile?.id === resolvedBrowserProfileId
+          ? t.teammate.defaultBrowserProfile
+          : null))
+      : null
+  const browserSettings: ComposerSetting[] =
+    sharedBrowsersOn && t.computer.kind === 'cloud' && grantedProfiles.length > 0
+      ? [
+          {
+            id: 'browser',
+            label: 'Browser',
+            icon: <Globe aria-hidden />,
+            value: activeBrowserProfile?.id ?? 'private',
+            options: [
+              { id: 'private', label: 'Private browser' },
+              ...grantedProfiles.map((p) => ({
+                id: p.id,
+                label: p.name,
+                ...(p.oneThreadAtATime ? { detail: 'One thread at a time' } : {}),
+              })),
+            ],
+            onPick: (pickedId: string) => {
+              const next = pickedId === 'private' ? null : pickedId
+              setBrowserPicked({ value: next })
+              setError(undefined)
+              api(`/threads/${id}`, { method: 'PATCH', body: { browserProfileId: next } })
+                .then(() => thread.reload())
+                .catch((e: Error) => setError(e.message))
+                .finally(() => setBrowserPicked(undefined))
+            },
+          },
+        ]
+      : []
   const people = t.teammates.length ? t.teammates.map((p) => p.teammate) : [t.teammate]
   // Who is answering now: the last turn that started, else whoever was asked last.
   const lastTurn = events.findLast((e) => e.event.type === 'turn.started')?.event.teammateId
@@ -2178,6 +2229,7 @@ export function ThreadConversation({
                       {/* The + on phones too: teaching needs a desktop, so not there. */}
                       <ComposerMenu
                         onFiles={files.add}
+                        settings={browserSettings}
                         effort={effort}
                         effortLater={effortLater}
                         model={model}
@@ -2222,6 +2274,16 @@ export function ThreadConversation({
                         suggestion={suggestion}
                       />
                     </div>
+                    {activeBrowserProfile && (
+                      <Badge
+                        variant="secondary"
+                        className="mb-1 max-w-36 shrink-0 gap-1 whitespace-nowrap"
+                        title={`Shared browser profile: ${activeBrowserProfile.name}${busy ? ' (changes apply on the next turn)' : ''}`}
+                      >
+                        <Globe className="size-3 shrink-0" aria-hidden />
+                        <span className="truncate">{activeBrowserProfile.name}</span>
+                      </Badge>
+                    )}
                     <ModelButton model={model} className="mb-1" />
                     <EffortButton effort={effort} later={effortLater} className="mb-1" />
                     <DictationButton

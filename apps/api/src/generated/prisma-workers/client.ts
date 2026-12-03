@@ -764,6 +764,23 @@ export type FolderBackup = Prisma.FolderBackupModel
  */
 export type TeammateBackup = Prisma.TeammateBackupModel
 /**
+ * Model BrowserProfile
+ * A shared Chrome browser profile on the workspace's cloud computer: one Chrome under its own
+ * Linux user (`bp-<id>`), shared by authorized teammates via a host-side filtered CDP relay so
+ * teammates never read the profile's cookies on disk or see each other's tabs.
+ */
+export type BrowserProfile = Prisma.BrowserProfileModel
+/**
+ * Model BrowserProfileGrant
+ * Permission for one teammate to use one shared browser profile.
+ */
+export type BrowserProfileGrant = Prisma.BrowserProfileGrantModel
+/**
+ * Model BrowserProfileBackup
+ * A shared browser profile's encrypted sign-in backup in R2 (`profile-backups/<profileId>/browser.bin`).
+ */
+export type BrowserProfileBackup = Prisma.BrowserProfileBackupModel
+/**
  * Model AccountLoginBackup
  * An account's login files on its cloud computer (a Claude token, Codex's auth.json), encrypted
  * with the vault's key, kept as they change so a computer that replaces this one is signed in.

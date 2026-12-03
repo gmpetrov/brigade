@@ -166,6 +166,9 @@ export const ModelName = {
   InboundEvent: 'InboundEvent',
   FolderBackup: 'FolderBackup',
   TeammateBackup: 'TeammateBackup',
+  BrowserProfile: 'BrowserProfile',
+  BrowserProfileGrant: 'BrowserProfileGrant',
+  BrowserProfileBackup: 'BrowserProfileBackup',
   AccountLoginBackup: 'AccountLoginBackup',
   ComputerReplacement: 'ComputerReplacement',
   FeatureFlag: 'FeatureFlag',
@@ -460,6 +463,7 @@ export const TeammateScalarFieldEnum = {
   caps: 'caps',
   permissionPolicy: 'permissionPolicy',
   libraryAccess: 'libraryAccess',
+  defaultBrowserProfileId: 'defaultBrowserProfileId',
   archivedAt: 'archivedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -572,6 +576,7 @@ export const SessionScalarFieldEnum = {
   harness: 'harness',
   model: 'model',
   runSeq: 'runSeq',
+  browserProfileId: 'browserProfileId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   taskId: 'taskId',
@@ -2210,6 +2215,47 @@ export const TeammateBackupScalarFieldEnum = {
 } as const
 
 export type TeammateBackupScalarFieldEnum = (typeof TeammateBackupScalarFieldEnum)[keyof typeof TeammateBackupScalarFieldEnum]
+
+
+export const BrowserProfileScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  name: 'name',
+  notes: 'notes',
+  access: 'access',
+  oneThreadAtATime: 'oneThreadAtATime',
+  createdByMemberId: 'createdByMemberId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BrowserProfileScalarFieldEnum = (typeof BrowserProfileScalarFieldEnum)[keyof typeof BrowserProfileScalarFieldEnum]
+
+
+export const BrowserProfileGrantScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  profileId: 'profileId',
+  teammateId: 'teammateId',
+  createdAt: 'createdAt'
+} as const
+
+export type BrowserProfileGrantScalarFieldEnum = (typeof BrowserProfileGrantScalarFieldEnum)[keyof typeof BrowserProfileGrantScalarFieldEnum]
+
+
+export const BrowserProfileBackupScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  profileId: 'profileId',
+  computerId: 'computerId',
+  size: 'size',
+  takenAt: 'takenAt'
+} as const
+
+export type BrowserProfileBackupScalarFieldEnum = (typeof BrowserProfileBackupScalarFieldEnum)[keyof typeof BrowserProfileBackupScalarFieldEnum]
 
 
 export const AccountLoginBackupScalarFieldEnum = {

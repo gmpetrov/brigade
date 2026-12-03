@@ -177,6 +177,7 @@ export function instructions(
     // A playbook's run has only the Apps the playbook declares.
     !spec.playbook && APP_ACCOUNTS,
     unavailableApps(spec),
+    sharedBrowser(spec, browser),
     credentials(browser),
     doItYourself(browser),
     ...memoryParts(spec, memory),
@@ -1482,6 +1483,20 @@ export function unavailableApps(spec: Pick<ThreadSpec, 'connectors'>) {
       'another way. For one whose server did not answer, say so in your reply, and what you did instead. Ask for ' +
       'none the work does not need.',
   ].join('\n\n')
+}
+
+/** When the thread uses a shared browser profile: name it and pass along any admin notes. */
+const sharedBrowser = (spec: ThreadSpec, browser: Browser) => {
+  const profile = spec.browserProfile
+  if (!profile || !browser.ready) return null
+  const lines = [
+    '## Shared browser profile',
+    `This thread uses the shared browser profile "${profile.name}". Its sign-ins and cookies are shared with other teammates granted this profile, while your tabs stay private to this thread.`,
+    profile.oneThreadAtATime &&
+      'This profile is set to one thread at a time: only one thread may drive it at once to protect accounts sensitive to concurrent activity.',
+    profile.notes && `Profile notes: ${profile.notes}`,
+  ].filter(Boolean)
+  return lines.join('\n\n')
 }
 
 /** The vault, and getting a login or key it lacks without stopping the work. */
