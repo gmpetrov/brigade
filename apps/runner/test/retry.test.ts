@@ -46,6 +46,8 @@ function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promis
   const prompts: string[] = []
   /** Which turns came as a failed turn's retry (ThreadInput's `retry`). */
   const retries: boolean[] = []
+  /** Whether each turn was to fail on a limit with no end, for a try (HarnessThread.run). */
+  const retryLimits: boolean[] = []
   const threads = new Threads({
     concurrency: 2,
     emit: (_, event) => events.push(event),
@@ -63,9 +65,15 @@ function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promis
   made.push(threads)
   const harness = {
     active: false,
-    run: async (input: { kind: string; text?: string; retry?: boolean }, spec: ThreadSpec) => {
+    run: async (
+      input: { kind: string; text?: string; retry?: boolean },
+      spec: ThreadSpec,
+      _signal: AbortSignal,
+      options: { retryLimits?: boolean } = {},
+    ) => {
       prompts.push(input.text ?? '')
       retries.push(!!input.retry)
+      retryLimits.push(!!options.retryLimits)
       const outcome = outcomes.shift() ?? { status: 'idle' }
       // The memory guard stops the turn while it runs: its harness's process goes with it.
       if (outcome.memoryStop) threads.stoppedForMemory(spec.sessionId, outcome.memoryStop)
@@ -133,7 +141,7 @@ function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promis
     })
   const notes = () =>
     events.flatMap((e) => (e.type === 'raw' && typeof e.value === 'string' ? [e.value] : []))
-  return { threads, events, prompts, retries, spec, message, notes }
+  return { threads, events, prompts, retries, retryLimits, spec, message, notes }
 }
 
 const turns = (events: AgentEvent[]) => events.filter((e) => e.type === 'turn.started').length
@@ -330,4 +338,24 @@ test('the last try that fails says no more come', async () => {
     .filter((e) => e.type === 'error')
     .map((e) => (e as { retrying?: boolean }).retrying ?? false)
   assert.deepEqual(retrying, [true, true, true, false])
+})
+
+const RATE_LIMITED = "Rate limited by the account's provider: API Error: 429 Too many requests"
+
+test('a rate limit with no end is tried four times on its own, then the last turn pauses instead', async () => {
+  const t = setup(
+    'rate-limited',
+    Array.from({ length: 4 }, () => ({ status: 'failed' as const, error: RATE_LIMITED })),
+  )
+  t.message('Go')
+  await sleep(1_000)
+  assert.equal(turns(t.events), 5, 'the turn and four tries')
+  // The fifth turn is told to pause rather than fail, were it limited again.
+  assert.deepEqual(t.retryLimits, [true, true, true, true, false])
+  assert.match(t.prompts[1]!, /stopped on an error: Rate limited by the account's provider/)
+  assert.match(t.notes().join('\n'), /Mark tries again in/)
+  const retrying = t.events
+    .filter((e) => e.type === 'error')
+    .map((e) => (e as { retrying?: boolean }).retrying ?? false)
+  assert.deepEqual(retrying, [true, true, true, true])
 })

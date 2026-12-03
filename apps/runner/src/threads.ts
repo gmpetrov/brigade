@@ -24,8 +24,9 @@ import {
   mentionedIds,
   MessageAttachment,
   parseSideReply,
-  PASSING_ERROR,
-  RETRY_AFTER_MS as RETRY_DEFAULTS,
+  RATE_LIMITED_ERROR,
+  retriedOnItsOwn,
+  retryWaits,
   USAGE_LIMIT_RESUMED,
   SIDE_REPLY_TIMEOUT_MS,
   sideNote,
@@ -179,14 +180,20 @@ const OUT_OF_TURN = new Set<AgentEvent['type']>([
 // Errors that pass (PASSING_ERROR, in @brigade/contracts with the waits between tries, which the
 // API reads too): a turn that failed on one is tried again on its own, after RETRY_AFTER_MS.
 // Out of usage is not one of them: that turn moves to another account, or pauses
-// (HarnessThread.run).
+// (HarnessThread.run). But a limit that says not when it ends (RATE_LIMITED) fails the turn, to
+// be tried again further apart (RATE_LIMIT_RETRY_AFTER_MS) before it pauses.
 /** A full disk: tried again only once this much is free on it. */
 const DISK_ERROR = /ENOSPC|no space left/i
 const FREE_BYTES = 1024 ** 3
-/** How long before each try of a turn that failed on a passing error; then a person tries again. */
-const RETRY_AFTER_MS = Number(process.env.BRIGADE_RETRY_MS)
-  ? Array<number>(RETRY_DEFAULTS.length).fill(Number(process.env.BRIGADE_RETRY_MS))
-  : RETRY_DEFAULTS
+/**
+ * How long before each try of a turn that failed on this error (retryWaits: a rate limit's are
+ * further apart); then a person tries again, or the rate-limited thread pauses.
+ */
+const retryAfter = (error: string) => {
+  const waits = retryWaits(error)
+  const every = Number(process.env.BRIGADE_RETRY_MS)
+  return every ? Array<number>(waits.length).fill(every) : waits
+}
 /** What a turn's error says once the memory guard stopped it (stoppedForMemory): MEMORY_STOPPED. */
 const memoryStopped = (why: string) => `Stopped to give the computer memory back: ${why}.`
 /**
@@ -1248,7 +1255,11 @@ export class Threads {
         seat.turn = []
         seat.spec = spec
         thread.memoryStop = undefined
-        const outcome = await seat.harness.run(turn, spec, controller.signal)
+        const outcome = await seat.harness.run(turn, spec, controller.signal, {
+          // Limited without a time it ends, the turn fails to be tried again (failed) while tries
+          // are left; then it pauses.
+          retryLimits: this.retriesOnItsOwn(thread, RATE_LIMITED_ERROR),
+        })
         // Who its account is signed in as, now and then, once the turn is over (account-identity.ts).
         this.options.accountUsed?.(spec.account)
         const memoryStop = thread.memoryStop
@@ -1352,9 +1363,9 @@ export class Threads {
     clearTimeout(thread.failed?.timer)
     thread.failed = { spec, error, tries, ...(background.length ? { background } : {}) }
     const memory = MEMORY_STOPPED.test(error)
-    if (!(memory || PASSING_ERROR.test(error)) || this.stopping || thread.takeover) return
+    if (!retriedOnItsOwn(error) || this.stopping || thread.takeover) return
     const name = spec.teammate.name
-    const wait = RETRY_AFTER_MS[tries]
+    const wait = retryAfter(error)[tries]
     if (wait === undefined)
       return this.say(
         spec.sessionId,
@@ -1376,10 +1387,10 @@ export class Threads {
    */
   private retriesOnItsOwn(thread: Thread, error: string) {
     return (
-      (MEMORY_STOPPED.test(error) || PASSING_ERROR.test(error)) &&
+      retriedOnItsOwn(error) &&
       !this.stopping &&
       !thread.takeover &&
-      RETRY_AFTER_MS[thread.failed?.tries ?? 0] !== undefined
+      retryAfter(error)[thread.failed?.tries ?? 0] !== undefined
     )
   }
 
@@ -1414,7 +1425,10 @@ export class Threads {
           `The computer is still short of memory. ${failed.spec.teammate.name} goes on once it has some again.`,
         )
       failed.shortOfMemory = true
-      failed.timer = setTimeout(() => void this.tryAgain(thread, tries), RETRY_AFTER_MS[0])
+      failed.timer = setTimeout(
+        () => void this.tryAgain(thread, tries),
+        retryAfter(failed.error)[0],
+      )
       return
     }
     failed.tries = tries

@@ -756,6 +756,8 @@ export const AgentEvent = z.discriminatedUnion('type', [
     toAccountId: z.string().nullable(),
     reason: z.enum(['usage_limit', 'unavailable']),
     resetsAt: z.iso.datetime().nullable(),
+    /** What the provider said when it refused the turn, when it said something. */
+    message: z.string().optional(),
   }),
   /** A thread's live preview started, answers, failed or stopped. The latest one is its state. */
   z.object({ ...base, type: z.literal('preview.changed'), ...PreviewInfo.shape }),

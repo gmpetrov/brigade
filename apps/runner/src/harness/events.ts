@@ -458,8 +458,11 @@ export class EventMapper {
   model: string | undefined
   /** The first error the harness reported during this turn. */
   error: string | undefined
-  /** Set when the account ran out of usage during this turn. */
-  exhausted: { resetsAt: string | null } | undefined
+  /**
+   * Set when the account ran out of usage during this turn, with what the harness said of it
+   * when it did (an error's text: a rate limit event says nothing).
+   */
+  exhausted: { resetsAt: string | null; message?: string } | undefined
   /** The harness no longer has the conversation it was to resume (sessionLost); `error` says so. */
   lost = false
   /**
@@ -672,6 +675,7 @@ export class EventMapper {
           }
           this.exhausted = {
             resetsAt: exhaustedReply.resetsAt ?? this.exhausted?.resetsAt ?? null,
+            message: raw.trim(),
           }
           return
         }
@@ -898,6 +902,7 @@ export class EventMapper {
         if (exhausted)
           return void (this.exhausted = {
             resetsAt: exhausted.resetsAt ?? this.exhausted?.resetsAt ?? null,
+            message,
           })
         this.error ??= message
         // No failure of the teammate's: the thread goes on in a new session (HarnessThread.run).
@@ -920,6 +925,7 @@ export class EventMapper {
           if (status === 'rejected') {
             this.exhausted = {
               resetsAt: info.resetsAt ? new Date(info.resetsAt * 1000).toISOString() : null,
+              ...(this.exhausted?.message ? { message: this.exhausted.message } : {}),
             }
           }
           return this.emit({ at, type: 'usage.updated', status, limits: limits(info) })

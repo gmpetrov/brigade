@@ -7,7 +7,7 @@
 // one archived, nor a playbook's run nobody joined (out of the sidebar, as in GET /threads), nor
 // a routine's run (its routine waits instead, below). Not while the runner may still try it again
 // on its own either: after an error that passes (retriedOnItsOwn), it waits once that error is
-// RETRY_GRACE_MS old, so a turn that comes back on its own a minute later never made a sound.
+// retryGrace old, so a turn that comes back on its own a minute later never made a sound.
 // It waits on whoever started it, unless they put it away for later, and only while recent:
 // Home, the sidebar and pushes look back RECENT_FAILURES (failedThreadsOf). The boards, which
 // every member shares, take it whoever started it (failedWaitingAmong).
@@ -16,7 +16,7 @@
 // question ticket that firing opened is still open (schedules.ts, fire: that ticket waits
 // instead), or when its latest run failed, with the same grace, unless that run's thread was
 // archived or its owner put it away for later (failingRoutines).
-import { RETRY_GRACE_MS, retriedOnItsOwn } from '@brigade/contracts'
+import { retriedOnItsOwn, retryGrace } from '@brigade/contracts'
 import type { Prisma, ScopedDb } from './db.js'
 import { latestEvents } from './latest-events.js'
 
@@ -53,7 +53,7 @@ export function errorLine(data: unknown): string | null {
 
 /**
  * Since when a failed thread waits on a person, from its last error event: at once, unless the
- * runner tries it again on its own (a passing error), then RETRY_GRACE_MS later. A thread that
+ * runner tries it again on its own (a passing error), then retryGrace later. A thread that
  * never ran (its computer offline) has no error event: from its last change.
  */
 export function failure(
@@ -65,7 +65,7 @@ export function failure(
   const message = (lastError.data as { message?: unknown } | null)?.message
   const passes = typeof message === 'string' && retriedOnItsOwn(message)
   return {
-    at: passes ? new Date(lastError.at.getTime() + RETRY_GRACE_MS) : lastError.at,
+    at: passes ? new Date(lastError.at.getTime() + retryGrace(message)) : lastError.at,
     error,
   }
 }
