@@ -30,7 +30,7 @@ import { attachmentLink } from './connectors/email.js'
 import { gmailFile } from './connectors/gmail.js'
 import { addressOf, bareAddress } from './mail/names.js'
 import { domainOf, mutableDomain, mutedSender, noiseOf, type Noise } from './mail/noise.js'
-import { bounceOf, bulkHeaders } from './mail/text.js'
+import { bounceOf, bulkHeaders, senderHeaders } from './mail/text.js'
 import { holdGmail } from './mail/gmail-outbound.js'
 import { readReceived, unread } from './mail/inbound.js'
 import { whenToReply } from './mail/guidance.js'
@@ -996,6 +996,18 @@ export async function muteSender(
 ) {
   const m = await load(db, scope, itemId)
   const address = bareAddress(m.fromAddress)
+  // A mailbox's own address is never muted, nor what comes From it under a domain's mute: a list
+  // at it (a Google Group) writes everyone's mail From it (mutedSender).
+  const own = (
+    await db.mailAddress.findMany({
+      where: { publicAddress: { not: null } },
+      select: { publicAddress: true },
+    })
+  ).map((a) => a.publicAddress!.toLowerCase())
+  if (own.includes(address))
+    throw new HTTPException(400, {
+      message: 'This is a mailbox’s own address: a list at it relays others’ mail under it.',
+    })
   const value = kind === 'address' ? address : domainOf(address)
   if (!value || (kind === 'domain' && !mutableDomain(value)))
     throw new HTTPException(400, {
@@ -1018,7 +1030,7 @@ export async function muteSender(
       doneAt: null,
       sessionId: null,
       noise: null,
-      AND: [fromWhere(kind, value)],
+      AND: [fromWhere(kind, value), { fromAddress: { notIn: own } }],
     },
     data: { noise: 'muted' },
   })
@@ -1058,14 +1070,22 @@ export async function unmuteSender(db: ScopedDb, scope: WorkspaceScope, itemId: 
       doneAt: null,
       OR: removed.map((r) => fromWhere(r.kind, r.value)),
     },
-    select: { id: true, fromAddress: true, aliasId: true, automatic: true, headers: true },
+    select: {
+      id: true,
+      fromAddress: true,
+      aliasId: true,
+      automatic: true,
+      headers: true,
+      address: { select: { publicAddress: true } },
+    },
   })
   for (const row of held) {
     const headers = (row.headers ?? {}) as Record<string, string>
     const noise = await noiseOf(db, {
       fromAddress: row.fromAddress,
       aliasId: row.aliasId,
-      bulk: row.automatic || bulkHeaders(headers),
+      // Not the list headers a list at the mailbox's own address put on everything it relays.
+      bulk: row.automatic || bulkHeaders(senderHeaders(headers, row.address?.publicAddress)),
       bounce: bounceOf(row.fromAddress, headers),
     })
     if (noise !== 'muted')
