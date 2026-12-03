@@ -289,7 +289,7 @@ async function noteEdit(db: ScopedDb, scope: WorkspaceScope, threadId: string, p
   await noteInThread(
     db,
     threadId,
-    `${user?.name || 'A member'} edited \`${path}\` in the code editor. The change is saved in the working folder, not committed.`,
+    `${user?.name || 'A member'} edited \`${path}\` from the dashboard. The change is saved in the working folder, not committed.`,
   )
 }
 
