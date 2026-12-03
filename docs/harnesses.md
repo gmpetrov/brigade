@@ -3,7 +3,7 @@
 A teammate's turns run on a harness (`Teammate.harness`, `TeammateHarness` in
 `packages/contracts/src/runner.ts`): Claude Code or Codex, each the vendor's own CLI on its own
 login, Antigravity (Google's `agy acp`, on a Google account) behind the `antigravity_harness`
-feature, or Pi, behind the `pi_harness` feature. The login a turn runs on is
+feature, or Pi, behind the `pi_api_keys` (API keys) and `pi_harness` (every login) features. The login a turn runs on is
 `loginOf(harness, model)` (`packages/contracts/src/models.ts`): Claude Code's, Codex's and
 Antigravity's own, and for Pi the login of its model's vendor (a Claude model on a Claude login, a
 GPT model on a ChatGPT one, an OpenRouter model on an OpenRouter key: see Pi below). Accounts,
@@ -77,9 +77,10 @@ user on a cloud computer, and is handed over across a runner update.
 - **Who has it.** Only where the `antigravity_harness` feature is open (docs/feature-flags.md): the
   teammate form offers it and the Accounts page Google accounts, the API refuses both without it
   (and on a runner older than `ANTIGRAVITY_PROTOCOL`), and a thread's spec is made for it only then.
-  It is open to Brigade's own workspace. Google's forum guidance allows a third-party ACP client on
-  a personal Google AI plan only while a person drives the session: routines and background work
-  go past that, and the member accepted the risk of a suspended account (19 Nov 2026).
+  It is open to everyone since 3 Dec 2026 (Brigade's own workspace before). Google's forum
+  guidance allows a third-party ACP client on a personal Google AI plan only while a person drives
+  the session: routines and background work go past that, and the member accepted the risk of a
+  suspended account (19 Nov 2026), for every member's account too (3 Dec 2026).
 - **The CLI.** Not in the runner's bundle (about 260 MB): the runner downloads Google's build for
   its platform at the version pinned in `AGY_RELEASE`, checks its SHA-512 (Google's release
   manifest's), and keeps it in `<install dir>/antigravity/<version>/agy`, readable by every
@@ -173,9 +174,15 @@ its own. Its file tools and shell go through the thread's sandbox, as the teamma
   `apps/runner/package.json`'s devDependency and `apps/runner/pi/package.json`, then
   `pnpm install --lockfile-only --ignore-workspace` in `apps/runner/pi`; CI's Runner bundle job
   checks the bundle's size and runs Pi's tests on an install made as runners make it.
-- **Who has it.** Only where the `pi_harness` feature is open (docs/feature-flags.md): the teammate
-  form offers it, the API accepts it, and a thread's spec is made for it. It is open to Brigade's
-  own workspace only, to benchmark Pi against Claude Code and Codex.
+- **Who has it.** Where `pi_api_keys` or `pi_harness` is open (docs/feature-flags.md, `piOpen`):
+  the teammate form offers it, the API accepts it, and a thread's spec is made for it. Which logins
+  it runs on depends on which (`piRunsOn`, checked by the thread's spec, the teammate's routes, a
+  new thread's and a routine's run):
+  - `pi_api_keys`, for everyone: API keys a member pays for only, OpenRouter accounts and
+    OpenAI-compatible endpoints (below). The model lists offer only their models, and no Default
+    (Pi's Default is a Claude model); a Claude or GPT model on Pi is refused, saying so.
+  - `pi_harness`, Brigade's own workspace only, to benchmark Pi against Claude Code and Codex: the
+    Claude and ChatGPT logins too (next point), whose providers' terms do not allow it.
 - **Which accounts.** Pi runs on the same accounts as Claude Code and Codex, chosen and switched
   the same way (its model's login: `loginOf`), and on OpenRouter accounts for OpenRouter's models
   (below). It calls the providers' APIs as Claude Code and Codex
@@ -194,7 +201,7 @@ setup-token` (it never expires), else Claude Code's `.credentials.json` (an expi
   the runner's): its tools keep Claude Code's names (`mcp__browser__browser_click`), and its
   screenshots reach the model as images. Skills are written in `.agents/skills` and listed to Pi.
   Pi reads no AGENTS.md or CLAUDE.md: Brigade's instructions are its system prompt.
-- **OpenRouter accounts.** With `pi_harness`, a member adds an OpenRouter account under Accounts
+- **OpenRouter accounts.** Where Pi is open (`piOpen`), a member adds an OpenRouter account under Accounts
   (`Account.provider` `openrouter`, from `OPENROUTER_PROTOCOL` on): an API key they pay OpenRouter
   for, which only Pi runs on. Its "sign-in" is the key pasted where another account's code is
   (`account.login.prompt` with flow `paste`, the URL OpenRouter's keys page): the runner checks it
@@ -213,7 +220,7 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   teammate row never holds `openrouter`: the database's `Harness` enum names both what runs a
   teammate and an account's login, so the API reads a teammate's as a `TeammateHarness`
   (`teammateHarness`) where it builds its spec.
-- **OpenAI-compatible endpoints.** Likewise with `pi_harness`, from `ENDPOINT_PROTOCOL` on (on a
+- **OpenAI-compatible endpoints.** Likewise where Pi is open, from `ENDPOINT_PROTOCOL` on (on a
   cloud computer, from `ENDPOINT_CLOUD_PROTOCOL` on: the API adds none there, nor starts a turn on
   one, with an older runner, which refused them there). An account (`Account.provider` `endpoint`)
   for any API that speaks OpenAI's chat completions (Together, Groq, DeepInfra, a member's vLLM or

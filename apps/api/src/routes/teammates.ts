@@ -10,6 +10,9 @@ import {
   TeachRecording,
   type TeachState,
   teammateHarness,
+  piOpen,
+  piRunsOn,
+  loginOf,
 } from '@brigade/contracts'
 import { hubs } from '../hub.js'
 import { Hono } from 'hono'
@@ -184,7 +187,7 @@ export const teammates = new Hono<AppEnv>()
     requireRole(c.var.scope, 'owner', 'admin')
     const input = await parseBody(c.req.raw, CreateTeammate)
     refuseChiefName(input.name)
-    if (input.harness === 'pi') await refuseWithoutPi(c.var.scope)
+    if (input.harness === 'pi') await refuseWithoutPi(c.var.scope, input.model ?? null)
     if (input.harness === 'antigravity') await refuseWithoutAntigravity(c.var.scope)
     const row = await c.var.db.teammate.create({ data: input as never })
     await audit({
@@ -279,6 +282,10 @@ export const teammates = new Hono<AppEnv>()
         if (input.model === undefined) input.model = null
         else throw new HTTPException(400, { message: 'Not a model this agent can run' })
       }
+      // On Pi, a new model only on a login open to the person (a Claude or ChatGPT one needs
+      // pi_harness): the model it ends up on, its old one gone with a new harness.
+      if (harness === 'pi' && !unchanged)
+        await refuseWithoutPi(c.var.scope, input.model === undefined ? model : input.model)
     }
     // Changing caps or the permission policy is an admin's decision, recorded with the new values.
     const { count } = await c.var.db.teammate.updateMany({
@@ -374,10 +381,21 @@ export const teammates = new Hono<AppEnv>()
   })
 
 /** The teammate, and the workspace's cloud computer its threads run on. */
-/** Pi is a choice only where the pi_harness feature is open (docs/harnesses.md). */
-async function refuseWithoutPi(scope: { memberId: string; workspaceId: string }) {
-  if (!(await featuresOfMember(scope.memberId, scope.workspaceId)).has('pi_harness'))
+/**
+ * Pi is a choice only where it is open (piOpen, docs/harnesses.md); with a model, only on a login
+ * open to the person (piRunsOn): with pi_api_keys alone, OpenRouter's and endpoints' models.
+ */
+async function refuseWithoutPi(
+  scope: { memberId: string; workspaceId: string },
+  ...model: [string | null] | []
+) {
+  const features = await featuresOfMember(scope.memberId, scope.workspaceId)
+  if (!piOpen(features))
     throw new HTTPException(400, { message: 'Pi is not available in this workspace' })
+  if (model.length && !piRunsOn(features, loginOf('pi', model[0])))
+    throw new HTTPException(400, {
+      message: 'Pi runs only OpenRouter and OpenAI-compatible endpoint models in this workspace',
+    })
 }
 
 /** Antigravity is a choice only where the antigravity_harness feature is open (docs/harnesses.md). */

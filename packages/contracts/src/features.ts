@@ -1,3 +1,5 @@
+import { loginOf, type HarnessRun } from './models.js'
+
 // Features hidden until they are ready (docs/feature-flags.md): each is declared here, with
 // whether people have it when the database says nothing of it, and opened to some people with a
 // FeatureFlag row (everyone, addresses, email domains or workspaces).
@@ -90,7 +92,16 @@ export const FEATURES = {
       'providers as Claude Code and Codex do, which their terms do not allow a third-party client ' +
       'to, so a provider may suspend the login it runs on. With it, OpenRouter accounts too (an API ' +
       'key the member pays OpenRouter for), which Pi runs OpenRouter’s models on. Opened to ' +
-      'Brigade’s own workspace only, to benchmark Pi against Claude Code and Codex.',
+      'Brigade’s own workspace only, to benchmark Pi against Claude Code and Codex. Includes ' +
+      'everything pi_api_keys opens.',
+    default: false,
+  },
+  pi_api_keys: {
+    description:
+      'Teammates on Pi (docs/harnesses.md) on API keys a member pays for: OpenRouter accounts and ' +
+      'OpenAI-compatible endpoints, which only Pi runs on. No Claude or ChatGPT login is used, so ' +
+      'no provider’s terms stand in the way: only their models are offered on Pi, and Pi on a ' +
+      'Claude or ChatGPT login stays behind pi_harness.',
     default: false,
   },
   themes: {
@@ -111,6 +122,38 @@ export const FEATURES = {
 export type Feature = keyof typeof FEATURES
 
 export const isFeature = (key: string): key is Feature => Object.hasOwn(FEATURES, key)
+
+/** The features a person has: the API's set, or the dashboard's list (Me.features). */
+type Features = ReadonlySet<string> | readonly string[] | undefined
+
+const holds = (features: Features, feature: Feature) =>
+  !!features && [...features].includes(feature)
+
+/**
+ * The logins Pi runs on with pi_api_keys alone: API keys a member pays for (OpenRouter, an
+ * OpenAI-compatible endpoint), never a Claude or ChatGPT login.
+ */
+export const PI_KEY_LOGINS: readonly string[] = ['openrouter', 'endpoint']
+
+/** Pi as a harness: on API keys (pi_api_keys), or on every login too (pi_harness). */
+export const piOpen = (features: Features) =>
+  holds(features, 'pi_harness') || holds(features, 'pi_api_keys')
+
+/**
+ * Whether Pi may run on a login (loginOf): API keys with either feature, a Claude or ChatGPT
+ * login only with pi_harness, whose providers' terms do not allow a third-party client.
+ */
+export const piRunsOn = (features: Features, login: string) =>
+  holds(features, 'pi_harness') || (holds(features, 'pi_api_keys') && PI_KEY_LOGINS.includes(login))
+
+/**
+ * Whether a harness and model may run for the person: Pi on a login open to them (piRunsOn),
+ * Antigravity with antigravity_harness, Claude Code and Codex always.
+ */
+export const harnessOpen = (features: Features, run: HarnessRun) =>
+  run.harness === 'pi'
+    ? piRunsOn(features, loginOf('pi', run.model))
+    : run.harness !== 'antigravity' || holds(features, 'antigravity_harness')
 
 /** The App kinds behind a feature: hidden, and not connectable, for people without it. */
 export const APP_FEATURES: Partial<Record<string, Feature>> = {

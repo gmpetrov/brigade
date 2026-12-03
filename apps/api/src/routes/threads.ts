@@ -71,6 +71,7 @@ import {
   type ApiToRunner,
   type PreviewView,
   type ThreadPreviewState,
+  harnessOpen,
 } from '@brigade/contracts'
 import { Hono, type Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
@@ -1348,8 +1349,7 @@ export const threads = new Hono<AppEnv>()
     // Pi and Antigravity only where they are open to the person starting it; its account is
     // looked for as it starts (startThread).
     if (input.run?.harness === 'pi' || input.run?.harness === 'antigravity') {
-      const feature = input.run.harness === 'pi' ? 'pi_harness' : 'antigravity_harness'
-      if (!(await featuresOfMember(scope.memberId, scope.workspaceId)).has(feature))
+      if (!harnessOpen(await featuresOfMember(scope.memberId, scope.workspaceId), input.run))
         throw new HTTPException(409, { message: 'This harness is not open to this workspace' })
     }
     if (!computer || (computer.kind === 'member_machine' && computer.memberId !== scope.memberId)) {

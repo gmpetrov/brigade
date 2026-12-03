@@ -5,6 +5,8 @@ import {
   endpointModel,
   HARNESS_MODELS,
   type HarnessModel,
+  loginOf,
+  piRunsOn,
   type TeammateHarness,
 } from '@brigade/contracts'
 import { useApi, type Account } from '@/lib/api'
@@ -28,9 +30,19 @@ export function useEndpointModels(): HarnessModel[] {
   return endpointModels(accounts.data)
 }
 
-/** A harness's models to pick from: Pi's with the endpoints' after them. */
+/**
+ * A harness's models to pick from: Pi's with the endpoints' after them, those on a login open to
+ * the person (piRunsOn: with pi_api_keys alone, OpenRouter's and the endpoints').
+ */
 export const pickableModels = (
   harness: TeammateHarness,
   endpoints: readonly HarnessModel[],
+  features: readonly string[] | undefined,
 ): readonly HarnessModel[] =>
-  harness === 'pi' ? [...HARNESS_MODELS.pi, ...endpoints] : HARNESS_MODELS[harness]
+  harness === 'pi'
+    ? [...HARNESS_MODELS.pi, ...endpoints].filter((m) => piRunsOn(features, loginOf('pi', m.id)))
+    : HARNESS_MODELS[harness]
+
+/** Whether Pi's Default (PI_DEFAULT_MODEL, a Claude model) is open to the person. */
+export const piDefaultOpen = (features: readonly string[] | undefined) =>
+  piRunsOn(features, loginOf('pi', null))

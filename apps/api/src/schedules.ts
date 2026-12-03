@@ -18,6 +18,7 @@ import {
   scheduleModelIds,
   scheduleRunOf,
   threadRun,
+  harnessOpen,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { handleAppCall } from './app-calls.js'
@@ -174,8 +175,8 @@ function checked(cron: string, timezone: string) {
  */
 async function runOpen(memberId: string, workspaceId: string, run: HarnessRun | null | undefined) {
   if (run?.harness !== 'pi' && run?.harness !== 'antigravity') return
-  const feature = run.harness === 'pi' ? 'pi_harness' : 'antigravity_harness'
-  if (!(await featuresOfMember(memberId, workspaceId)).has(feature))
+  const features = await featuresOfMember(memberId, workspaceId)
+  if (!harnessOpen(features, run))
     throw new HTTPException(409, { message: 'This harness is not open to this workspace' })
 }
 
