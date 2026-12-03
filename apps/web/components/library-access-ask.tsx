@@ -1,15 +1,9 @@
 'use client'
 import { useState } from 'react'
-import { Ellipsis, Folder, Library } from 'lucide-react'
+import { Folder, Library } from 'lucide-react'
 import type { Ask, AskReply } from '@brigade/contracts'
 import { useDashboard } from '@/components/dashboard'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Textarea } from '@/components/ui/textarea'
 import { isAdmin } from '@/lib/api'
 
@@ -48,7 +42,7 @@ export function LibraryAccessTitle({
     return (
       <>
         {who} wants to {readOnly ? 'read' : 'save in'}{' '}
-        <code className="font-mono text-[0.92em]">{folder}/</code>
+        <code className="font-mono text-[0.92em] font-medium">{folder}/</code>
       </>
     )
   return (
@@ -58,7 +52,7 @@ export function LibraryAccessTitle({
   )
 }
 
-/** Document library access ask in a ticket: one primary Allow, Decline, and Something else under ···. */
+/** Document library access ask in a ticket: Allow, one-click Something else, and Decline on the right. */
 export function LibraryAccessAsk({
   ask,
   onReply,
@@ -114,37 +108,38 @@ export function LibraryAccessAsk({
     )
   }
 
-  const moreMenu = onSomethingElse && (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="ml-auto flex-none text-muted-foreground"
-          aria-label="More options"
-        >
-          <Ellipsis aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => setElseOpen(true)}>Something else</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-
   if (!admin)
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
           Only an owner or admin can change library access.
         </p>
-        {moreMenu}
+        <div className="flex flex-wrap items-center gap-2">
+          {onSomethingElse && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="whitespace-nowrap"
+              onClick={() => setElseOpen(true)}
+            >
+              Something else
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto whitespace-nowrap"
+            onClick={() => onReply({ type: 'access', granted: false })}
+          >
+            Decline
+          </Button>
+        </div>
       </div>
     )
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
           className="whitespace-nowrap"
@@ -158,21 +153,30 @@ export function LibraryAccessAsk({
         >
           Allow
         </Button>
+        {onSomethingElse && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="whitespace-nowrap"
+            onClick={() => setElseOpen(true)}
+          >
+            Something else
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"
-          className="whitespace-nowrap"
+          className="ml-auto whitespace-nowrap"
           onClick={() => onReply({ type: 'access', granted: false })}
         >
           Decline
         </Button>
-        {moreMenu}
       </div>
       {folder && scope === 'read_write' && (
         <button
           type="button"
           onClick={() => onReply({ type: 'access', granted: true, libraryScope: 'library' })}
-          className="self-start text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+          className="cursor-pointer self-start text-xs text-muted-foreground underline decoration-muted-foreground/40 underline-offset-[3px] transition-colors hover:text-foreground hover:decoration-foreground"
         >
           or allow the whole library
         </button>
