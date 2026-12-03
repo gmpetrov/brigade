@@ -57,6 +57,10 @@ describe('a login that stopped working, by what harnesses say', () => {
       'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired."}}',
       'Your access token could not be refreshed because your refresh token has expired. Please log out and sign in again.',
       'unexpected status 401 Unauthorized: Provided authentication token is expired. Please try signing in again.',
+      'Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended jobs',
+      'Failed to authenticate: this login reached its time limit · Sign in again to continue',
+      'Login reached its time limit · Please run /login',
+      'Failed to authenticate: OAuth session expired and could not be refreshed',
     ])
       assert.ok(signedOut(message), message)
   })
