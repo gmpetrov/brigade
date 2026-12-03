@@ -1,5 +1,6 @@
 import {
   APP_FEATURES,
+  BROWSER_PROFILE_PROTOCOL,
   Effort,
   type Feature,
   loginOf,
@@ -23,6 +24,7 @@ import {
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { mayWrite } from './account-sharing.js'
+import { resolveThreadBrowserProfile } from './browser-profiles.js'
 import { chiefActs, personRules } from './chief-rules.js'
 import { usableIn } from './apps.js'
 import { hubs } from './hub.js'
@@ -576,6 +578,20 @@ export async function specFor(
   )
   // Brigade's own skills an admin turned off here (src/routes/skills.ts, /builtin).
   const off = await db.workspace.findFirst({ select: { builtinSkillsOff: true } })
+  // Shared browser profile active for this turn (BROWSER_PROFILE_PROTOCOL, cloud computers only).
+  // Checked per (teammate, profile) so ungranted teammates in a thread stay on their private browser.
+  const browserProfile =
+    !passing &&
+    thread.computer.kind === 'cloud' &&
+    features.has('shared_browsers') &&
+    (protocol ?? BROWSER_PROFILE_PROTOCOL) >= BROWSER_PROFILE_PROTOCOL
+      ? await resolveThreadBrowserProfile(db, {
+          threadBrowserProfileId: thread.browserProfileId,
+          threadBrowserPrivate: thread.browserPrivate,
+          teammateId: teammate.id,
+          teammateDefaultBrowserProfileId: teammate.defaultBrowserProfileId,
+        })
+      : null
   return {
     connectors: specs,
     account: accountRef(current),
@@ -682,6 +698,7 @@ export async function specFor(
           ),
         }
       : {}),
+    ...(browserProfile ? { browserProfile } : {}),
   }
 }
 

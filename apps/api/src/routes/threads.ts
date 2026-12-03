@@ -53,6 +53,7 @@ import {
   MoveThread,
   skillCommand,
   PreviewAction,
+  PRIVATE_BROWSER_PROFILE,
   StartPreview,
   QueuedMessageAction,
   TakeOver,
@@ -78,6 +79,12 @@ import { z } from 'zod'
 import { toInfo } from '../attachments.js'
 import { isKept } from '../runner-commands.js'
 import { audit } from '../audit.js'
+import {
+  requireProfileForTeammate,
+  resolveThreadBrowserProfile,
+  takesBrowserProfiles,
+  tooOldForBrowserProfiles,
+} from '../browser-profiles.js'
 import { openChoices } from '../choices-waiting.js'
 import { attachmentKey, presignGet, streamObject, threadFileKey } from '../bucket.js'
 import {
@@ -719,7 +726,20 @@ export const threads = new Hono<AppEnv>()
     const thread = await c.var.db.session.findFirst({
       where: { id: c.req.param('id') },
       include: {
-        teammate: { select: { id: true, name: true, title: true, harness: true, model: true } },
+        teammate: {
+          select: {
+            id: true,
+            name: true,
+            title: true,
+            harness: true,
+            model: true,
+            defaultBrowserProfileId: true,
+            defaultBrowserProfile: { select: { id: true, name: true, oneThreadAtATime: true } },
+          },
+        },
+        browserProfile: {
+          select: { id: true, name: true, oneThreadAtATime: true },
+        },
         teammates: {
           select: {
             joinedAt: true,
@@ -1359,6 +1379,19 @@ export const threads = new Hono<AppEnv>()
     // show it picked and run the teammate's own.
     if (input.run && !(await takesThreadRun(scope.workspaceId, computer.id)))
       throw tooOldForThreadRun()
+    const explicitPrivate = input.browserProfileId === PRIVATE_BROWSER_PROFILE
+    const pickedProfileId = explicitPrivate ? null : (input.browserProfileId ?? null)
+    if (pickedProfileId) {
+      if (!(await featuresOfMember(scope.memberId, scope.workspaceId)).has('shared_browsers'))
+        throw new HTTPException(404, { message: 'Shared browser profiles are not enabled' })
+      if (computer.kind !== 'cloud')
+        throw new HTTPException(409, {
+          message: 'Shared browser profiles work on cloud computers only',
+        })
+      if (!(await takesBrowserProfiles(scope.workspaceId, computer.id)))
+        throw tooOldForBrowserProfiles()
+      await requireProfileForTeammate(db, pickedProfileId, teammate.id)
+    }
     // The setup thread is made once: started again, the one made already is the answer.
     const setupId = input.setup ? setupThreadId(scope.workspaceId, teammate.id) : undefined
     if (input.setup && teammate.kind !== 'chief')
@@ -1420,6 +1453,8 @@ export const threads = new Hono<AppEnv>()
       projectId,
       effort: input.effort ?? null,
       run: input.run ?? null,
+      browserProfileId: pickedProfileId,
+      browserPrivate: explicitPrivate,
       ...(listItemIds ? { listItemIds } : {}),
       // The member's box gets the message back: no failed thread of it is left.
       dropUnstarted: true,
@@ -1886,12 +1921,28 @@ export const threads = new Hono<AppEnv>()
         where: { computerId: thread.computer.id, controlledByMemberId: { not: null } },
       }))
     const hub = hubs.get(thread.workspaceId)
-    if (((await hub.runnerProtocol(thread.computer.id)) ?? 0) >= FOCUS_PROTOCOL && !(await inUse()))
+    if (
+      ((await hub.runnerProtocol(thread.computer.id)) ?? 0) >= FOCUS_PROTOCOL &&
+      !(await inUse())
+    ) {
+      const active = currentTeammate(thread)
+      const shared = await resolveThreadBrowserProfile(db, {
+        threadBrowserProfileId: thread.browserProfileId,
+        threadBrowserPrivate: thread.browserPrivate,
+        teammateId: active.id,
+        teammateDefaultBrowserProfileId: active.defaultBrowserProfileId,
+      })
       await hub.sendToRunner(
         thread.computer.id,
-        { type: 'browser.focus', teammateId: currentTeammate(thread).id, sessionId: thread.id },
+        {
+          type: 'browser.focus',
+          teammateId: active.id,
+          sessionId: thread.id,
+          ...(shared ? { profileId: shared.id } : {}),
+        },
         { touch: false },
       )
+    }
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },
@@ -2713,12 +2764,36 @@ export const threads = new Hono<AppEnv>()
       throw new HTTPException(403, {
         message: 'Only the member who started this thread can change it',
       })
-    if (input.effort !== undefined || input.run !== undefined) mayPrompt(thread, scope)
+    if (
+      input.effort !== undefined ||
+      input.run !== undefined ||
+      input.browserProfileId !== undefined
+    )
+      mayPrompt(thread, scope)
     if (input.run !== undefined) await threadRunAllowed(db, thread, input.run)
-    const { run, ...rest } = input
+    const explicitPrivate = input.browserProfileId === PRIVATE_BROWSER_PROFILE
+    const nextProfileId = explicitPrivate ? null : input.browserProfileId
+    if (nextProfileId) {
+      if (!(await featuresOfMember(scope.memberId, scope.workspaceId)).has('shared_browsers'))
+        throw new HTTPException(404, { message: 'Shared browser profiles are not enabled' })
+      if (thread.computer.kind !== 'cloud')
+        throw new HTTPException(409, {
+          message: 'Shared browser profiles work on cloud computers only',
+        })
+      if (!(await takesBrowserProfiles(scope.workspaceId, thread.computerId)))
+        throw tooOldForBrowserProfiles()
+      await requireProfileForTeammate(db, nextProfileId, thread.teammateId)
+    }
+    const { run, browserProfileId: _browserProfileId, ...rest } = input
+    const browserUpdate =
+      input.browserProfileId === undefined
+        ? {}
+        : explicitPrivate
+          ? { browserProfileId: null, browserPrivate: true }
+          : { browserProfileId: nextProfileId ?? null, browserPrivate: false }
     if (run !== undefined) await saveThreadRun(thread, run)
-    if (Object.keys(rest).length)
-      await db.session.updateMany({ where: { id: thread.id }, data: rest })
+    if (Object.keys(rest).length || Object.keys(browserUpdate).length)
+      await db.session.updateMany({ where: { id: thread.id }, data: { ...rest, ...browserUpdate } })
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },

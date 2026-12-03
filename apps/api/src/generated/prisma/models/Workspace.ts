@@ -233,6 +233,9 @@ export type WorkspaceWhereInput = {
   vaultSecrets?: Prisma.VaultSecretListRelationFilter
   credentials?: Prisma.CredentialListRelationFilter
   credentialGrants?: Prisma.CredentialGrantListRelationFilter
+  browserProfiles?: Prisma.BrowserProfileListRelationFilter
+  browserProfileGrants?: Prisma.BrowserProfileGrantListRelationFilter
+  browserProfileBackups?: Prisma.BrowserProfileBackupListRelationFilter
   grants?: Prisma.GrantListRelationFilter
   connectionCalls?: Prisma.ConnectionCallListRelationFilter
   triggers?: Prisma.TriggerListRelationFilter
@@ -329,6 +332,9 @@ export type WorkspaceOrderByWithRelationInput = {
   vaultSecrets?: Prisma.VaultSecretOrderByRelationAggregateInput
   credentials?: Prisma.CredentialOrderByRelationAggregateInput
   credentialGrants?: Prisma.CredentialGrantOrderByRelationAggregateInput
+  browserProfiles?: Prisma.BrowserProfileOrderByRelationAggregateInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantOrderByRelationAggregateInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupOrderByRelationAggregateInput
   grants?: Prisma.GrantOrderByRelationAggregateInput
   connectionCalls?: Prisma.ConnectionCallOrderByRelationAggregateInput
   triggers?: Prisma.TriggerOrderByRelationAggregateInput
@@ -428,6 +434,9 @@ export type WorkspaceWhereUniqueInput = Prisma.AtLeast<{
   vaultSecrets?: Prisma.VaultSecretListRelationFilter
   credentials?: Prisma.CredentialListRelationFilter
   credentialGrants?: Prisma.CredentialGrantListRelationFilter
+  browserProfiles?: Prisma.BrowserProfileListRelationFilter
+  browserProfileGrants?: Prisma.BrowserProfileGrantListRelationFilter
+  browserProfileBackups?: Prisma.BrowserProfileBackupListRelationFilter
   grants?: Prisma.GrantListRelationFilter
   connectionCalls?: Prisma.ConnectionCallListRelationFilter
   triggers?: Prisma.TriggerListRelationFilter
@@ -555,6 +564,9 @@ export type WorkspaceCreateInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -650,6 +662,9 @@ export type WorkspaceUncheckedCreateInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -745,6 +760,9 @@ export type WorkspaceUpdateInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -840,6 +858,9 @@ export type WorkspaceUncheckedUpdateInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -2140,6 +2161,48 @@ export type WorkspaceUpdateOneRequiredWithoutTriggerDeliveriesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutTriggerDeliveriesInput, Prisma.WorkspaceUpdateWithoutTriggerDeliveriesInput>, Prisma.WorkspaceUncheckedUpdateWithoutTriggerDeliveriesInput>
 }
 
+export type WorkspaceCreateNestedOneWithoutBrowserProfilesInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfilesInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfilesInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutBrowserProfilesInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+}
+
+export type WorkspaceUpdateOneRequiredWithoutBrowserProfilesNestedInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfilesInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfilesInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutBrowserProfilesInput
+  upsert?: Prisma.WorkspaceUpsertWithoutBrowserProfilesInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutBrowserProfilesInput, Prisma.WorkspaceUpdateWithoutBrowserProfilesInput>, Prisma.WorkspaceUncheckedUpdateWithoutBrowserProfilesInput>
+}
+
+export type WorkspaceCreateNestedOneWithoutBrowserProfileGrantsInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfileGrantsInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfileGrantsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutBrowserProfileGrantsInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+}
+
+export type WorkspaceUpdateOneRequiredWithoutBrowserProfileGrantsNestedInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfileGrantsInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfileGrantsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutBrowserProfileGrantsInput
+  upsert?: Prisma.WorkspaceUpsertWithoutBrowserProfileGrantsInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutBrowserProfileGrantsInput, Prisma.WorkspaceUpdateWithoutBrowserProfileGrantsInput>, Prisma.WorkspaceUncheckedUpdateWithoutBrowserProfileGrantsInput>
+}
+
+export type WorkspaceCreateNestedOneWithoutBrowserProfileBackupsInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfileBackupsInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfileBackupsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutBrowserProfileBackupsInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+}
+
+export type WorkspaceUpdateOneRequiredWithoutBrowserProfileBackupsNestedInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfileBackupsInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfileBackupsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutBrowserProfileBackupsInput
+  upsert?: Prisma.WorkspaceUpsertWithoutBrowserProfileBackupsInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutBrowserProfileBackupsInput, Prisma.WorkspaceUpdateWithoutBrowserProfileBackupsInput>, Prisma.WorkspaceUncheckedUpdateWithoutBrowserProfileBackupsInput>
+}
+
 export type WorkspaceCreateNestedOneWithoutSpecPullsInput = {
   create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutSpecPullsInput, Prisma.WorkspaceUncheckedCreateWithoutSpecPullsInput>
   connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutSpecPullsInput
@@ -2235,6 +2298,9 @@ export type WorkspaceCreateWithoutBillingSubscriptionsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -2329,6 +2395,9 @@ export type WorkspaceUncheckedCreateWithoutBillingSubscriptionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -2439,6 +2508,9 @@ export type WorkspaceUpdateWithoutBillingSubscriptionsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -2533,6 +2605,9 @@ export type WorkspaceUncheckedUpdateWithoutBillingSubscriptionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -2626,6 +2701,9 @@ export type WorkspaceCreateWithoutOrganizationInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -2720,6 +2798,9 @@ export type WorkspaceUncheckedCreateWithoutOrganizationInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -2856,6 +2937,9 @@ export type WorkspaceCreateWithoutComputersInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -2950,6 +3034,9 @@ export type WorkspaceUncheckedCreateWithoutComputersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -3060,6 +3147,9 @@ export type WorkspaceUpdateWithoutComputersInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -3154,6 +3244,9 @@ export type WorkspaceUncheckedUpdateWithoutComputersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -3248,6 +3341,9 @@ export type WorkspaceCreateWithoutRunnersInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -3342,6 +3438,9 @@ export type WorkspaceUncheckedCreateWithoutRunnersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -3452,6 +3551,9 @@ export type WorkspaceUpdateWithoutRunnersInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -3546,6 +3648,9 @@ export type WorkspaceUncheckedUpdateWithoutRunnersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -3640,6 +3745,9 @@ export type WorkspaceCreateWithoutTeammatesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -3734,6 +3842,9 @@ export type WorkspaceUncheckedCreateWithoutTeammatesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -3844,6 +3955,9 @@ export type WorkspaceUpdateWithoutTeammatesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -3938,6 +4052,9 @@ export type WorkspaceUncheckedUpdateWithoutTeammatesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -4033,6 +4150,9 @@ export type WorkspaceCreateWithoutThreadReadsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -4127,6 +4247,9 @@ export type WorkspaceUncheckedCreateWithoutThreadReadsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -4237,6 +4360,9 @@ export type WorkspaceUpdateWithoutThreadReadsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -4331,6 +4457,9 @@ export type WorkspaceUncheckedUpdateWithoutThreadReadsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -4425,6 +4554,9 @@ export type WorkspaceCreateWithoutThreadPinsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -4519,6 +4651,9 @@ export type WorkspaceUncheckedCreateWithoutThreadPinsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -4629,6 +4764,9 @@ export type WorkspaceUpdateWithoutThreadPinsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -4723,6 +4861,9 @@ export type WorkspaceUncheckedUpdateWithoutThreadPinsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -4817,6 +4958,9 @@ export type WorkspaceCreateWithoutSidebarOrdersInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -4911,6 +5055,9 @@ export type WorkspaceUncheckedCreateWithoutSidebarOrdersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -5021,6 +5168,9 @@ export type WorkspaceUpdateWithoutSidebarOrdersInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -5115,6 +5265,9 @@ export type WorkspaceUncheckedUpdateWithoutSidebarOrdersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -5209,6 +5362,9 @@ export type WorkspaceCreateWithoutThreadLatersInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -5303,6 +5459,9 @@ export type WorkspaceUncheckedCreateWithoutThreadLatersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -5413,6 +5572,9 @@ export type WorkspaceUpdateWithoutThreadLatersInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -5507,6 +5669,9 @@ export type WorkspaceUncheckedUpdateWithoutThreadLatersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -5601,6 +5766,9 @@ export type WorkspaceCreateWithoutHomeDismissalsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -5695,6 +5863,9 @@ export type WorkspaceUncheckedCreateWithoutHomeDismissalsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -5805,6 +5976,9 @@ export type WorkspaceUpdateWithoutHomeDismissalsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -5899,6 +6073,9 @@ export type WorkspaceUncheckedUpdateWithoutHomeDismissalsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -5992,6 +6169,9 @@ export type WorkspaceCreateWithoutSessionsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -6086,6 +6266,9 @@ export type WorkspaceUncheckedCreateWithoutSessionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -6196,6 +6379,9 @@ export type WorkspaceUpdateWithoutSessionsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -6290,6 +6476,9 @@ export type WorkspaceUncheckedUpdateWithoutSessionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -6385,6 +6574,9 @@ export type WorkspaceCreateWithoutTasksInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -6479,6 +6671,9 @@ export type WorkspaceUncheckedCreateWithoutTasksInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -6589,6 +6784,9 @@ export type WorkspaceUpdateWithoutTasksInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -6683,6 +6881,9 @@ export type WorkspaceUncheckedUpdateWithoutTasksInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -6777,6 +6978,9 @@ export type WorkspaceCreateWithoutSchedulesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -6871,6 +7075,9 @@ export type WorkspaceUncheckedCreateWithoutSchedulesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -6981,6 +7188,9 @@ export type WorkspaceUpdateWithoutSchedulesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -7075,6 +7285,9 @@ export type WorkspaceUncheckedUpdateWithoutSchedulesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -7169,6 +7382,9 @@ export type WorkspaceCreateWithoutChiefDecisionsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -7263,6 +7479,9 @@ export type WorkspaceUncheckedCreateWithoutChiefDecisionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -7373,6 +7592,9 @@ export type WorkspaceUpdateWithoutChiefDecisionsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -7467,6 +7689,9 @@ export type WorkspaceUncheckedUpdateWithoutChiefDecisionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -7561,6 +7786,9 @@ export type WorkspaceCreateWithoutChiefPassesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -7655,6 +7883,9 @@ export type WorkspaceUncheckedCreateWithoutChiefPassesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -7765,6 +7996,9 @@ export type WorkspaceUpdateWithoutChiefPassesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -7859,6 +8093,9 @@ export type WorkspaceUncheckedUpdateWithoutChiefPassesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -7953,6 +8190,9 @@ export type WorkspaceCreateWithoutGoalsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -8047,6 +8287,9 @@ export type WorkspaceUncheckedCreateWithoutGoalsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -8157,6 +8400,9 @@ export type WorkspaceUpdateWithoutGoalsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -8251,6 +8497,9 @@ export type WorkspaceUncheckedUpdateWithoutGoalsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -8345,6 +8594,9 @@ export type WorkspaceCreateWithoutWakeupsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -8439,6 +8691,9 @@ export type WorkspaceUncheckedCreateWithoutWakeupsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -8549,6 +8804,9 @@ export type WorkspaceUpdateWithoutWakeupsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -8643,6 +8901,9 @@ export type WorkspaceUncheckedUpdateWithoutWakeupsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -8737,6 +8998,9 @@ export type WorkspaceCreateWithoutReplyWatchesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -8831,6 +9095,9 @@ export type WorkspaceUncheckedCreateWithoutReplyWatchesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -8941,6 +9208,9 @@ export type WorkspaceUpdateWithoutReplyWatchesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -9035,6 +9305,9 @@ export type WorkspaceUncheckedUpdateWithoutReplyWatchesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -9128,6 +9401,9 @@ export type WorkspaceCreateWithoutThreadSeatsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -9222,6 +9498,9 @@ export type WorkspaceUncheckedCreateWithoutThreadSeatsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -9332,6 +9611,9 @@ export type WorkspaceUpdateWithoutThreadSeatsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -9426,6 +9708,9 @@ export type WorkspaceUncheckedUpdateWithoutThreadSeatsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -9520,6 +9805,9 @@ export type WorkspaceCreateWithoutSessionEventsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -9614,6 +9902,9 @@ export type WorkspaceUncheckedCreateWithoutSessionEventsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -9724,6 +10015,9 @@ export type WorkspaceUpdateWithoutSessionEventsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -9818,6 +10112,9 @@ export type WorkspaceUncheckedUpdateWithoutSessionEventsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -9913,6 +10210,9 @@ export type WorkspaceCreateWithoutEventDaysInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -10007,6 +10307,9 @@ export type WorkspaceUncheckedCreateWithoutEventDaysInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -10117,6 +10420,9 @@ export type WorkspaceUpdateWithoutEventDaysInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -10211,6 +10517,9 @@ export type WorkspaceUncheckedUpdateWithoutEventDaysInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -10304,6 +10613,9 @@ export type WorkspaceCreateWithoutTokenUsageInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -10398,6 +10710,9 @@ export type WorkspaceUncheckedCreateWithoutTokenUsageInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -10508,6 +10823,9 @@ export type WorkspaceUpdateWithoutTokenUsageInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -10602,6 +10920,9 @@ export type WorkspaceUncheckedUpdateWithoutTokenUsageInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -10696,6 +11017,9 @@ export type WorkspaceCreateWithoutAccountsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -10790,6 +11114,9 @@ export type WorkspaceUncheckedCreateWithoutAccountsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -10900,6 +11227,9 @@ export type WorkspaceUpdateWithoutAccountsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -10994,6 +11324,9 @@ export type WorkspaceUncheckedUpdateWithoutAccountsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -11089,6 +11422,9 @@ export type WorkspaceCreateWithoutPullRequestsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -11183,6 +11519,9 @@ export type WorkspaceUncheckedCreateWithoutPullRequestsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -11293,6 +11632,9 @@ export type WorkspaceUpdateWithoutPullRequestsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -11387,6 +11729,9 @@ export type WorkspaceUncheckedUpdateWithoutPullRequestsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -11481,6 +11826,9 @@ export type WorkspaceCreateWithoutPullRequestReviewsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -11575,6 +11923,9 @@ export type WorkspaceUncheckedCreateWithoutPullRequestReviewsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -11685,6 +12036,9 @@ export type WorkspaceUpdateWithoutPullRequestReviewsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -11779,6 +12133,9 @@ export type WorkspaceUncheckedUpdateWithoutPullRequestReviewsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -11872,6 +12229,9 @@ export type WorkspaceCreateWithoutCommentsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -11966,6 +12326,9 @@ export type WorkspaceUncheckedCreateWithoutCommentsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -12076,6 +12439,9 @@ export type WorkspaceUpdateWithoutCommentsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -12170,6 +12536,9 @@ export type WorkspaceUncheckedUpdateWithoutCommentsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -12264,6 +12633,9 @@ export type WorkspaceCreateWithoutAppsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -12358,6 +12730,9 @@ export type WorkspaceUncheckedCreateWithoutAppsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -12468,6 +12843,9 @@ export type WorkspaceUpdateWithoutAppsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -12562,6 +12940,9 @@ export type WorkspaceUncheckedUpdateWithoutAppsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -12656,6 +13037,9 @@ export type WorkspaceCreateWithoutConnectionsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -12750,6 +13134,9 @@ export type WorkspaceUncheckedCreateWithoutConnectionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -12860,6 +13247,9 @@ export type WorkspaceUpdateWithoutConnectionsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -12954,6 +13344,9 @@ export type WorkspaceUncheckedUpdateWithoutConnectionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -13048,6 +13441,9 @@ export type WorkspaceCreateWithoutVaultSecretsInput = {
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -13142,6 +13538,9 @@ export type WorkspaceUncheckedCreateWithoutVaultSecretsInput = {
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -13252,6 +13651,9 @@ export type WorkspaceUpdateWithoutVaultSecretsInput = {
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -13346,6 +13748,9 @@ export type WorkspaceUncheckedUpdateWithoutVaultSecretsInput = {
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -13440,6 +13845,9 @@ export type WorkspaceCreateWithoutCredentialsInput = {
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -13534,6 +13942,9 @@ export type WorkspaceUncheckedCreateWithoutCredentialsInput = {
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -13644,6 +14055,9 @@ export type WorkspaceUpdateWithoutCredentialsInput = {
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -13738,6 +14152,9 @@ export type WorkspaceUncheckedUpdateWithoutCredentialsInput = {
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -13832,6 +14249,9 @@ export type WorkspaceCreateWithoutCredentialGrantsInput = {
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -13926,6 +14346,9 @@ export type WorkspaceUncheckedCreateWithoutCredentialGrantsInput = {
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -14036,6 +14459,9 @@ export type WorkspaceUpdateWithoutCredentialGrantsInput = {
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -14130,6 +14556,9 @@ export type WorkspaceUncheckedUpdateWithoutCredentialGrantsInput = {
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -14225,6 +14654,9 @@ export type WorkspaceCreateWithoutGrantsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutWorkspaceInput
@@ -14319,6 +14751,9 @@ export type WorkspaceUncheckedCreateWithoutGrantsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -14429,6 +14864,9 @@ export type WorkspaceUpdateWithoutGrantsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutWorkspaceNestedInput
@@ -14523,6 +14961,9 @@ export type WorkspaceUncheckedUpdateWithoutGrantsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -14617,6 +15058,9 @@ export type WorkspaceCreateWithoutConnectionCallsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutWorkspaceInput
@@ -14711,6 +15155,9 @@ export type WorkspaceUncheckedCreateWithoutConnectionCallsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -14821,6 +15268,9 @@ export type WorkspaceUpdateWithoutConnectionCallsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutWorkspaceNestedInput
@@ -14915,6 +15365,9 @@ export type WorkspaceUncheckedUpdateWithoutConnectionCallsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -15009,6 +15462,9 @@ export type WorkspaceCreateWithoutTriggersInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutWorkspaceInput
@@ -15103,6 +15559,9 @@ export type WorkspaceUncheckedCreateWithoutTriggersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -15213,6 +15672,9 @@ export type WorkspaceUpdateWithoutTriggersInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutWorkspaceNestedInput
@@ -15307,6 +15769,9 @@ export type WorkspaceUncheckedUpdateWithoutTriggersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -15401,6 +15866,9 @@ export type WorkspaceCreateWithoutSubscriptionsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -15495,6 +15963,9 @@ export type WorkspaceUncheckedCreateWithoutSubscriptionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -15605,6 +16076,9 @@ export type WorkspaceUpdateWithoutSubscriptionsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -15699,6 +16173,9 @@ export type WorkspaceUncheckedUpdateWithoutSubscriptionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -15793,6 +16270,9 @@ export type WorkspaceCreateWithoutTicketsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -15887,6 +16367,9 @@ export type WorkspaceUncheckedCreateWithoutTicketsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -15997,6 +16480,9 @@ export type WorkspaceUpdateWithoutTicketsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -16091,6 +16577,9 @@ export type WorkspaceUncheckedUpdateWithoutTicketsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -16185,6 +16674,9 @@ export type WorkspaceCreateWithoutDocumentsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -16279,6 +16771,9 @@ export type WorkspaceUncheckedCreateWithoutDocumentsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -16389,6 +16884,9 @@ export type WorkspaceUpdateWithoutDocumentsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -16483,6 +16981,9 @@ export type WorkspaceUncheckedUpdateWithoutDocumentsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -16577,6 +17078,9 @@ export type WorkspaceCreateWithoutListItemsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -16671,6 +17175,9 @@ export type WorkspaceUncheckedCreateWithoutListItemsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -16781,6 +17288,9 @@ export type WorkspaceUpdateWithoutListItemsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -16875,6 +17385,9 @@ export type WorkspaceUncheckedUpdateWithoutListItemsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -16969,6 +17482,9 @@ export type WorkspaceCreateWithoutListItemThreadsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -17063,6 +17579,9 @@ export type WorkspaceUncheckedCreateWithoutListItemThreadsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -17173,6 +17692,9 @@ export type WorkspaceUpdateWithoutListItemThreadsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -17267,6 +17789,9 @@ export type WorkspaceUncheckedUpdateWithoutListItemThreadsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -17361,6 +17886,9 @@ export type WorkspaceCreateWithoutListItemPullsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -17455,6 +17983,9 @@ export type WorkspaceUncheckedCreateWithoutListItemPullsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -17565,6 +18096,9 @@ export type WorkspaceUpdateWithoutListItemPullsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -17659,6 +18193,9 @@ export type WorkspaceUncheckedUpdateWithoutListItemPullsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -17753,6 +18290,9 @@ export type WorkspaceCreateWithoutListPinsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -17847,6 +18387,9 @@ export type WorkspaceUncheckedCreateWithoutListPinsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -17957,6 +18500,9 @@ export type WorkspaceUpdateWithoutListPinsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -18051,6 +18597,9 @@ export type WorkspaceUncheckedUpdateWithoutListPinsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -18145,6 +18694,9 @@ export type WorkspaceCreateWithoutDocumentPinsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -18239,6 +18791,9 @@ export type WorkspaceUncheckedCreateWithoutDocumentPinsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -18349,6 +18904,9 @@ export type WorkspaceUpdateWithoutDocumentPinsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -18443,6 +19001,9 @@ export type WorkspaceUncheckedUpdateWithoutDocumentPinsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -18537,6 +19098,9 @@ export type WorkspaceCreateWithoutLibraryFoldersInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -18631,6 +19195,9 @@ export type WorkspaceUncheckedCreateWithoutLibraryFoldersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -18741,6 +19308,9 @@ export type WorkspaceUpdateWithoutLibraryFoldersInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -18835,6 +19405,9 @@ export type WorkspaceUncheckedUpdateWithoutLibraryFoldersInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -18929,6 +19502,9 @@ export type WorkspaceCreateWithoutLibraryFolderGrantsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -19023,6 +19599,9 @@ export type WorkspaceUncheckedCreateWithoutLibraryFolderGrantsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -19133,6 +19712,9 @@ export type WorkspaceUpdateWithoutLibraryFolderGrantsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -19227,6 +19809,9 @@ export type WorkspaceUncheckedUpdateWithoutLibraryFolderGrantsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -19321,6 +19906,9 @@ export type WorkspaceCreateWithoutLibrarySharesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -19415,6 +20003,9 @@ export type WorkspaceUncheckedCreateWithoutLibrarySharesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -19525,6 +20116,9 @@ export type WorkspaceUpdateWithoutLibrarySharesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -19619,6 +20213,9 @@ export type WorkspaceUncheckedUpdateWithoutLibrarySharesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -19713,6 +20310,9 @@ export type WorkspaceCreateWithoutToolStatesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -19807,6 +20407,9 @@ export type WorkspaceUncheckedCreateWithoutToolStatesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -19917,6 +20520,9 @@ export type WorkspaceUpdateWithoutToolStatesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -20011,6 +20617,9 @@ export type WorkspaceUncheckedUpdateWithoutToolStatesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -20105,6 +20714,9 @@ export type WorkspaceCreateWithoutThemesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -20199,6 +20811,9 @@ export type WorkspaceUncheckedCreateWithoutThemesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -20309,6 +20924,9 @@ export type WorkspaceUpdateWithoutThemesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -20403,6 +21021,9 @@ export type WorkspaceUncheckedUpdateWithoutThemesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -20497,6 +21118,9 @@ export type WorkspaceCreateWithoutThemeChangesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -20591,6 +21215,9 @@ export type WorkspaceUncheckedCreateWithoutThemeChangesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -20701,6 +21328,9 @@ export type WorkspaceUpdateWithoutThemeChangesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -20795,6 +21425,9 @@ export type WorkspaceUncheckedUpdateWithoutThemeChangesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -20889,6 +21522,9 @@ export type WorkspaceCreateWithoutToolAccountsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -20983,6 +21619,9 @@ export type WorkspaceUncheckedCreateWithoutToolAccountsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -21093,6 +21732,9 @@ export type WorkspaceUpdateWithoutToolAccountsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -21187,6 +21829,9 @@ export type WorkspaceUncheckedUpdateWithoutToolAccountsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -21281,6 +21926,9 @@ export type WorkspaceCreateWithoutAuditEntriesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -21375,6 +22023,9 @@ export type WorkspaceUncheckedCreateWithoutAuditEntriesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -21485,6 +22136,9 @@ export type WorkspaceUpdateWithoutAuditEntriesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -21579,6 +22233,9 @@ export type WorkspaceUncheckedUpdateWithoutAuditEntriesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -21673,6 +22330,9 @@ export type WorkspaceCreateWithoutAttachmentsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -21767,6 +22427,9 @@ export type WorkspaceUncheckedCreateWithoutAttachmentsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -21877,6 +22540,9 @@ export type WorkspaceUpdateWithoutAttachmentsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -21971,6 +22637,9 @@ export type WorkspaceUncheckedUpdateWithoutAttachmentsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -22065,6 +22734,9 @@ export type WorkspaceCreateWithoutThreadAttachmentsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -22159,6 +22831,9 @@ export type WorkspaceUncheckedCreateWithoutThreadAttachmentsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -22269,6 +22944,9 @@ export type WorkspaceUpdateWithoutThreadAttachmentsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -22363,6 +23041,9 @@ export type WorkspaceUncheckedUpdateWithoutThreadAttachmentsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -22457,6 +23138,9 @@ export type WorkspaceCreateWithoutFeedbackInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -22551,6 +23235,9 @@ export type WorkspaceUncheckedCreateWithoutFeedbackInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -22661,6 +23348,9 @@ export type WorkspaceUpdateWithoutFeedbackInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -22755,6 +23445,9 @@ export type WorkspaceUncheckedUpdateWithoutFeedbackInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -22849,6 +23542,9 @@ export type WorkspaceCreateWithoutDesignSystemsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -22943,6 +23639,9 @@ export type WorkspaceUncheckedCreateWithoutDesignSystemsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -23053,6 +23752,9 @@ export type WorkspaceUpdateWithoutDesignSystemsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -23147,6 +23849,9 @@ export type WorkspaceUncheckedUpdateWithoutDesignSystemsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -23241,6 +23946,9 @@ export type WorkspaceCreateWithoutSkillsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -23335,6 +24043,9 @@ export type WorkspaceUncheckedCreateWithoutSkillsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -23445,6 +24156,9 @@ export type WorkspaceUpdateWithoutSkillsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -23539,6 +24253,9 @@ export type WorkspaceUncheckedUpdateWithoutSkillsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -23633,6 +24350,9 @@ export type WorkspaceCreateWithoutSkillPacksInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -23727,6 +24447,9 @@ export type WorkspaceUncheckedCreateWithoutSkillPacksInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -23837,6 +24560,9 @@ export type WorkspaceUpdateWithoutSkillPacksInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -23931,6 +24657,9 @@ export type WorkspaceUncheckedUpdateWithoutSkillPacksInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -24025,6 +24754,9 @@ export type WorkspaceCreateWithoutPreviewRecipesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -24119,6 +24851,9 @@ export type WorkspaceUncheckedCreateWithoutPreviewRecipesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -24229,6 +24964,9 @@ export type WorkspaceUpdateWithoutPreviewRecipesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -24323,6 +25061,9 @@ export type WorkspaceUncheckedUpdateWithoutPreviewRecipesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -24417,6 +25158,9 @@ export type WorkspaceCreateWithoutVmRunsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -24511,6 +25255,9 @@ export type WorkspaceUncheckedCreateWithoutVmRunsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -24621,6 +25368,9 @@ export type WorkspaceUpdateWithoutVmRunsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -24715,6 +25465,9 @@ export type WorkspaceUncheckedUpdateWithoutVmRunsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -24809,6 +25562,9 @@ export type WorkspaceCreateWithoutPreviewVariablesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -24903,6 +25659,9 @@ export type WorkspaceUncheckedCreateWithoutPreviewVariablesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -25013,6 +25772,9 @@ export type WorkspaceUpdateWithoutPreviewVariablesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -25107,6 +25869,9 @@ export type WorkspaceUncheckedUpdateWithoutPreviewVariablesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -25201,6 +25966,9 @@ export type WorkspaceCreateWithoutProjectsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -25295,6 +26063,9 @@ export type WorkspaceUncheckedCreateWithoutProjectsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -25405,6 +26176,9 @@ export type WorkspaceUpdateWithoutProjectsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -25499,6 +26273,9 @@ export type WorkspaceUncheckedUpdateWithoutProjectsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -25593,6 +26370,9 @@ export type WorkspaceCreateWithoutProjectRepositoriesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -25687,6 +26467,9 @@ export type WorkspaceUncheckedCreateWithoutProjectRepositoriesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -25797,6 +26580,9 @@ export type WorkspaceUpdateWithoutProjectRepositoriesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -25891,6 +26677,9 @@ export type WorkspaceUncheckedUpdateWithoutProjectRepositoriesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -25985,6 +26774,9 @@ export type WorkspaceCreateWithoutPushNoticesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -26079,6 +26871,9 @@ export type WorkspaceUncheckedCreateWithoutPushNoticesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -26189,6 +26984,9 @@ export type WorkspaceUpdateWithoutPushNoticesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -26283,6 +27081,9 @@ export type WorkspaceUncheckedUpdateWithoutPushNoticesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -26377,6 +27178,9 @@ export type WorkspaceCreateWithoutPlaybookInstallationsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -26471,6 +27275,9 @@ export type WorkspaceUncheckedCreateWithoutPlaybookInstallationsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -26581,6 +27388,9 @@ export type WorkspaceUpdateWithoutPlaybookInstallationsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -26675,6 +27485,9 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookInstallationsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -26769,6 +27582,9 @@ export type WorkspaceCreateWithoutPlaybookActionsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -26863,6 +27679,9 @@ export type WorkspaceUncheckedCreateWithoutPlaybookActionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -26973,6 +27792,9 @@ export type WorkspaceUpdateWithoutPlaybookActionsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -27067,6 +27889,9 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookActionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -27161,6 +27986,9 @@ export type WorkspaceCreateWithoutPlaybookRunsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -27255,6 +28083,9 @@ export type WorkspaceUncheckedCreateWithoutPlaybookRunsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -27365,6 +28196,9 @@ export type WorkspaceUpdateWithoutPlaybookRunsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -27459,6 +28293,9 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookRunsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -27553,6 +28390,9 @@ export type WorkspaceCreateWithoutPlaybookDryRunsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -27647,6 +28487,9 @@ export type WorkspaceUncheckedCreateWithoutPlaybookDryRunsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -27757,6 +28600,9 @@ export type WorkspaceUpdateWithoutPlaybookDryRunsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -27851,6 +28697,9 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookDryRunsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -27945,6 +28794,9 @@ export type WorkspaceCreateWithoutThreadFollowsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -28039,6 +28891,9 @@ export type WorkspaceUncheckedCreateWithoutThreadFollowsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -28149,6 +29004,9 @@ export type WorkspaceUpdateWithoutThreadFollowsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -28243,6 +29101,9 @@ export type WorkspaceUncheckedUpdateWithoutThreadFollowsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -28337,6 +29198,9 @@ export type WorkspaceCreateWithoutMailProjectsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -28431,6 +29295,9 @@ export type WorkspaceUncheckedCreateWithoutMailProjectsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -28541,6 +29408,9 @@ export type WorkspaceUpdateWithoutMailProjectsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -28635,6 +29505,9 @@ export type WorkspaceUncheckedUpdateWithoutMailProjectsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -28729,6 +29602,9 @@ export type WorkspaceCreateWithoutMailAliasesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -28823,6 +29699,9 @@ export type WorkspaceUncheckedCreateWithoutMailAliasesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -28933,6 +29812,9 @@ export type WorkspaceUpdateWithoutMailAliasesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -29027,6 +29909,9 @@ export type WorkspaceUncheckedUpdateWithoutMailAliasesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -29121,6 +30006,9 @@ export type WorkspaceCreateWithoutMailMessagesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -29215,6 +30103,9 @@ export type WorkspaceUncheckedCreateWithoutMailMessagesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -29325,6 +30216,9 @@ export type WorkspaceUpdateWithoutMailMessagesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -29419,6 +30313,9 @@ export type WorkspaceUncheckedUpdateWithoutMailMessagesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -29513,6 +30410,9 @@ export type WorkspaceCreateWithoutMailDomainsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -29607,6 +30507,9 @@ export type WorkspaceUncheckedCreateWithoutMailDomainsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -29717,6 +30620,9 @@ export type WorkspaceUpdateWithoutMailDomainsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -29811,6 +30717,9 @@ export type WorkspaceUncheckedUpdateWithoutMailDomainsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -29905,6 +30814,9 @@ export type WorkspaceCreateWithoutContactsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -29999,6 +30911,9 @@ export type WorkspaceUncheckedCreateWithoutContactsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -30109,6 +31024,9 @@ export type WorkspaceUpdateWithoutContactsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -30203,6 +31121,9 @@ export type WorkspaceUncheckedUpdateWithoutContactsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -30297,6 +31218,9 @@ export type WorkspaceCreateWithoutMailMutesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -30391,6 +31315,9 @@ export type WorkspaceUncheckedCreateWithoutMailMutesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -30501,6 +31428,9 @@ export type WorkspaceUpdateWithoutMailMutesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -30595,6 +31525,9 @@ export type WorkspaceUncheckedUpdateWithoutMailMutesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -30689,6 +31622,9 @@ export type WorkspaceCreateWithoutContactHandlesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -30783,6 +31719,9 @@ export type WorkspaceUncheckedCreateWithoutContactHandlesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -30893,6 +31832,9 @@ export type WorkspaceUpdateWithoutContactHandlesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -30987,6 +31929,9 @@ export type WorkspaceUncheckedUpdateWithoutContactHandlesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -31081,6 +32026,9 @@ export type WorkspaceCreateWithoutHeldCallsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -31175,6 +32123,9 @@ export type WorkspaceUncheckedCreateWithoutHeldCallsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -31285,6 +32236,9 @@ export type WorkspaceUpdateWithoutHeldCallsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -31379,6 +32333,9 @@ export type WorkspaceUncheckedUpdateWithoutHeldCallsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -31473,6 +32430,9 @@ export type WorkspaceCreateWithoutRunnerCommandsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -31567,6 +32527,9 @@ export type WorkspaceUncheckedCreateWithoutRunnerCommandsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -31677,6 +32640,9 @@ export type WorkspaceUpdateWithoutRunnerCommandsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -31771,6 +32737,9 @@ export type WorkspaceUncheckedUpdateWithoutRunnerCommandsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -31865,6 +32834,9 @@ export type WorkspaceCreateWithoutSpecPartsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -31959,6 +32931,9 @@ export type WorkspaceUncheckedCreateWithoutSpecPartsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -32069,6 +33044,9 @@ export type WorkspaceUpdateWithoutSpecPartsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -32163,6 +33141,9 @@ export type WorkspaceUncheckedUpdateWithoutSpecPartsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -32257,6 +33238,9 @@ export type WorkspaceCreateWithoutTriggerDeliveriesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -32351,6 +33335,9 @@ export type WorkspaceUncheckedCreateWithoutTriggerDeliveriesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -32461,6 +33448,9 @@ export type WorkspaceUpdateWithoutTriggerDeliveriesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -32555,6 +33545,9 @@ export type WorkspaceUncheckedUpdateWithoutTriggerDeliveriesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -32579,6 +33572,1218 @@ export type WorkspaceUncheckedUpdateWithoutTriggerDeliveriesInput = {
   runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutWorkspaceNestedInput
   specParts?: Prisma.SpecPartUncheckedUpdateManyWithoutWorkspaceNestedInput
   eventDays?: Prisma.WorkspaceEventDayUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUncheckedUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedUpdateManyWithoutWorkspaceNestedInput
+}
+
+export type WorkspaceCreateWithoutBrowserProfilesInput = {
+  id?: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  organization: Prisma.OrganizationCreateNestedOneWithoutWorkspacesInput
+  computers?: Prisma.ComputerCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceUncheckedCreateWithoutBrowserProfilesInput = {
+  id?: string
+  organizationId: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerUncheckedCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventUncheckedCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketUncheckedCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskUncheckedCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassUncheckedCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalUncheckedCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartUncheckedCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryUncheckedCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemUncheckedCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillUncheckedCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateUncheckedCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeUncheckedCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainUncheckedCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactUncheckedCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceCreateOrConnectWithoutBrowserProfilesInput = {
+  where: Prisma.WorkspaceWhereUniqueInput
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfilesInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfilesInput>
+}
+
+export type WorkspaceUpsertWithoutBrowserProfilesInput = {
+  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutBrowserProfilesInput, Prisma.WorkspaceUncheckedUpdateWithoutBrowserProfilesInput>
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfilesInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfilesInput>
+  where?: Prisma.WorkspaceWhereInput
+}
+
+export type WorkspaceUpdateToOneWithWhereWithoutBrowserProfilesInput = {
+  where?: Prisma.WorkspaceWhereInput
+  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutBrowserProfilesInput, Prisma.WorkspaceUncheckedUpdateWithoutBrowserProfilesInput>
+}
+
+export type WorkspaceUpdateWithoutBrowserProfilesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutWorkspacesNestedInput
+  computers?: Prisma.ComputerUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUpdateManyWithoutWorkspaceNestedInput
+}
+
+export type WorkspaceUncheckedUpdateWithoutBrowserProfilesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUncheckedUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUncheckedUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUncheckedUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUncheckedUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedUpdateManyWithoutWorkspaceNestedInput
+}
+
+export type WorkspaceCreateWithoutBrowserProfileGrantsInput = {
+  id?: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  organization: Prisma.OrganizationCreateNestedOneWithoutWorkspacesInput
+  computers?: Prisma.ComputerCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceUncheckedCreateWithoutBrowserProfileGrantsInput = {
+  id?: string
+  organizationId: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerUncheckedCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventUncheckedCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketUncheckedCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskUncheckedCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassUncheckedCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalUncheckedCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartUncheckedCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryUncheckedCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemUncheckedCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillUncheckedCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateUncheckedCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeUncheckedCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainUncheckedCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactUncheckedCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceCreateOrConnectWithoutBrowserProfileGrantsInput = {
+  where: Prisma.WorkspaceWhereUniqueInput
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfileGrantsInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfileGrantsInput>
+}
+
+export type WorkspaceUpsertWithoutBrowserProfileGrantsInput = {
+  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutBrowserProfileGrantsInput, Prisma.WorkspaceUncheckedUpdateWithoutBrowserProfileGrantsInput>
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfileGrantsInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfileGrantsInput>
+  where?: Prisma.WorkspaceWhereInput
+}
+
+export type WorkspaceUpdateToOneWithWhereWithoutBrowserProfileGrantsInput = {
+  where?: Prisma.WorkspaceWhereInput
+  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutBrowserProfileGrantsInput, Prisma.WorkspaceUncheckedUpdateWithoutBrowserProfileGrantsInput>
+}
+
+export type WorkspaceUpdateWithoutBrowserProfileGrantsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutWorkspacesNestedInput
+  computers?: Prisma.ComputerUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUpdateManyWithoutWorkspaceNestedInput
+}
+
+export type WorkspaceUncheckedUpdateWithoutBrowserProfileGrantsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUncheckedUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUncheckedUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUncheckedUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUncheckedUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedUpdateManyWithoutWorkspaceNestedInput
+}
+
+export type WorkspaceCreateWithoutBrowserProfileBackupsInput = {
+  id?: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  organization: Prisma.OrganizationCreateNestedOneWithoutWorkspacesInput
+  computers?: Prisma.ComputerCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceUncheckedCreateWithoutBrowserProfileBackupsInput = {
+  id?: string
+  organizationId: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerUncheckedCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventUncheckedCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketUncheckedCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskUncheckedCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassUncheckedCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalUncheckedCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartUncheckedCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryUncheckedCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemUncheckedCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillUncheckedCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateUncheckedCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeUncheckedCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainUncheckedCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactUncheckedCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceCreateOrConnectWithoutBrowserProfileBackupsInput = {
+  where: Prisma.WorkspaceWhereUniqueInput
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfileBackupsInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfileBackupsInput>
+}
+
+export type WorkspaceUpsertWithoutBrowserProfileBackupsInput = {
+  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutBrowserProfileBackupsInput, Prisma.WorkspaceUncheckedUpdateWithoutBrowserProfileBackupsInput>
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutBrowserProfileBackupsInput, Prisma.WorkspaceUncheckedCreateWithoutBrowserProfileBackupsInput>
+  where?: Prisma.WorkspaceWhereInput
+}
+
+export type WorkspaceUpdateToOneWithWhereWithoutBrowserProfileBackupsInput = {
+  where?: Prisma.WorkspaceWhereInput
+  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutBrowserProfileBackupsInput, Prisma.WorkspaceUncheckedUpdateWithoutBrowserProfileBackupsInput>
+}
+
+export type WorkspaceUpdateWithoutBrowserProfileBackupsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutWorkspacesNestedInput
+  computers?: Prisma.ComputerUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUpdateManyWithoutWorkspaceNestedInput
+}
+
+export type WorkspaceUncheckedUpdateWithoutBrowserProfileBackupsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUncheckedUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUncheckedUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUncheckedUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedUpdateManyWithoutWorkspaceNestedInput
   projects?: Prisma.ProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
   projectRepositories?: Prisma.ProjectRepositoryUncheckedUpdateManyWithoutWorkspaceNestedInput
   auditEntries?: Prisma.AuditEntryUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -32649,6 +34854,9 @@ export type WorkspaceCreateWithoutSpecPullsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -32743,6 +34951,9 @@ export type WorkspaceUncheckedCreateWithoutSpecPullsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -32853,6 +35064,9 @@ export type WorkspaceUpdateWithoutSpecPullsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -32947,6 +35161,9 @@ export type WorkspaceUncheckedUpdateWithoutSpecPullsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -33041,6 +35258,9 @@ export type WorkspaceCreateWithoutInitiativesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -33135,6 +35355,9 @@ export type WorkspaceUncheckedCreateWithoutInitiativesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -33245,6 +35468,9 @@ export type WorkspaceUpdateWithoutInitiativesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -33339,6 +35565,9 @@ export type WorkspaceUncheckedUpdateWithoutInitiativesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -33433,6 +35662,9 @@ export type WorkspaceCreateWithoutInitiativeActionsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -33527,6 +35759,9 @@ export type WorkspaceUncheckedCreateWithoutInitiativeActionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -33637,6 +35872,9 @@ export type WorkspaceUpdateWithoutInitiativeActionsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -33731,6 +35969,9 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeActionsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -33825,6 +36066,9 @@ export type WorkspaceCreateWithoutInitiativeOutputsInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -33919,6 +36163,9 @@ export type WorkspaceUncheckedCreateWithoutInitiativeOutputsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -34029,6 +36276,9 @@ export type WorkspaceUpdateWithoutInitiativeOutputsInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -34123,6 +36373,9 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeOutputsInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -34217,6 +36470,9 @@ export type WorkspaceCreateWithoutInitiativeValuesInput = {
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
@@ -34311,6 +36567,9 @@ export type WorkspaceUncheckedCreateWithoutInitiativeValuesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
   credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
   credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
   grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
   connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
   triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -34421,6 +36680,9 @@ export type WorkspaceUpdateWithoutInitiativeValuesInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -34515,6 +36777,9 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeValuesInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -34620,6 +36885,9 @@ export type WorkspaceUpdateWithoutOrganizationInput = {
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
@@ -34714,6 +36982,9 @@ export type WorkspaceUncheckedUpdateWithoutOrganizationInput = {
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
   credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
   grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
   connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -34816,6 +37087,9 @@ export type WorkspaceCountOutputType = {
   vaultSecrets: number
   credentials: number
   credentialGrants: number
+  browserProfiles: number
+  browserProfileGrants: number
+  browserProfileBackups: number
   grants: number
   connectionCalls: number
   triggers: number
@@ -34901,6 +37175,9 @@ export type WorkspaceCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensi
   vaultSecrets?: boolean | WorkspaceCountOutputTypeCountVaultSecretsArgs
   credentials?: boolean | WorkspaceCountOutputTypeCountCredentialsArgs
   credentialGrants?: boolean | WorkspaceCountOutputTypeCountCredentialGrantsArgs
+  browserProfiles?: boolean | WorkspaceCountOutputTypeCountBrowserProfilesArgs
+  browserProfileGrants?: boolean | WorkspaceCountOutputTypeCountBrowserProfileGrantsArgs
+  browserProfileBackups?: boolean | WorkspaceCountOutputTypeCountBrowserProfileBackupsArgs
   grants?: boolean | WorkspaceCountOutputTypeCountGrantsArgs
   connectionCalls?: boolean | WorkspaceCountOutputTypeCountConnectionCallsArgs
   triggers?: boolean | WorkspaceCountOutputTypeCountTriggersArgs
@@ -35077,6 +37354,27 @@ export type WorkspaceCountOutputTypeCountCredentialsArgs<ExtArgs extends runtime
  */
 export type WorkspaceCountOutputTypeCountCredentialGrantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.CredentialGrantWhereInput
+}
+
+/**
+ * WorkspaceCountOutputType without action
+ */
+export type WorkspaceCountOutputTypeCountBrowserProfilesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.BrowserProfileWhereInput
+}
+
+/**
+ * WorkspaceCountOutputType without action
+ */
+export type WorkspaceCountOutputTypeCountBrowserProfileGrantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.BrowserProfileGrantWhereInput
+}
+
+/**
+ * WorkspaceCountOutputType without action
+ */
+export type WorkspaceCountOutputTypeCountBrowserProfileBackupsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.BrowserProfileBackupWhereInput
 }
 
 /**
@@ -35582,6 +37880,9 @@ export type WorkspaceSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   vaultSecrets?: boolean | Prisma.Workspace$vaultSecretsArgs<ExtArgs>
   credentials?: boolean | Prisma.Workspace$credentialsArgs<ExtArgs>
   credentialGrants?: boolean | Prisma.Workspace$credentialGrantsArgs<ExtArgs>
+  browserProfiles?: boolean | Prisma.Workspace$browserProfilesArgs<ExtArgs>
+  browserProfileGrants?: boolean | Prisma.Workspace$browserProfileGrantsArgs<ExtArgs>
+  browserProfileBackups?: boolean | Prisma.Workspace$browserProfileBackupsArgs<ExtArgs>
   grants?: boolean | Prisma.Workspace$grantsArgs<ExtArgs>
   connectionCalls?: boolean | Prisma.Workspace$connectionCallsArgs<ExtArgs>
   triggers?: boolean | Prisma.Workspace$triggersArgs<ExtArgs>
@@ -35711,6 +38012,9 @@ export type WorkspaceInclude<ExtArgs extends runtime.Types.Extensions.InternalAr
   vaultSecrets?: boolean | Prisma.Workspace$vaultSecretsArgs<ExtArgs>
   credentials?: boolean | Prisma.Workspace$credentialsArgs<ExtArgs>
   credentialGrants?: boolean | Prisma.Workspace$credentialGrantsArgs<ExtArgs>
+  browserProfiles?: boolean | Prisma.Workspace$browserProfilesArgs<ExtArgs>
+  browserProfileGrants?: boolean | Prisma.Workspace$browserProfileGrantsArgs<ExtArgs>
+  browserProfileBackups?: boolean | Prisma.Workspace$browserProfileBackupsArgs<ExtArgs>
   grants?: boolean | Prisma.Workspace$grantsArgs<ExtArgs>
   connectionCalls?: boolean | Prisma.Workspace$connectionCallsArgs<ExtArgs>
   triggers?: boolean | Prisma.Workspace$triggersArgs<ExtArgs>
@@ -35806,6 +38110,9 @@ export type $WorkspacePayload<ExtArgs extends runtime.Types.Extensions.InternalA
     vaultSecrets: Prisma.$VaultSecretPayload<ExtArgs>[]
     credentials: Prisma.$CredentialPayload<ExtArgs>[]
     credentialGrants: Prisma.$CredentialGrantPayload<ExtArgs>[]
+    browserProfiles: Prisma.$BrowserProfilePayload<ExtArgs>[]
+    browserProfileGrants: Prisma.$BrowserProfileGrantPayload<ExtArgs>[]
+    browserProfileBackups: Prisma.$BrowserProfileBackupPayload<ExtArgs>[]
     grants: Prisma.$GrantPayload<ExtArgs>[]
     connectionCalls: Prisma.$ConnectionCallPayload<ExtArgs>[]
     triggers: Prisma.$TriggerPayload<ExtArgs>[]
@@ -36318,6 +38625,9 @@ export interface Prisma__WorkspaceClient<T, Null = never, ExtArgs extends runtim
   vaultSecrets<T extends Prisma.Workspace$vaultSecretsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$vaultSecretsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$VaultSecretPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   credentials<T extends Prisma.Workspace$credentialsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$credentialsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CredentialPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   credentialGrants<T extends Prisma.Workspace$credentialGrantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$credentialGrantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CredentialGrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  browserProfiles<T extends Prisma.Workspace$browserProfilesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$browserProfilesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BrowserProfilePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  browserProfileGrants<T extends Prisma.Workspace$browserProfileGrantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$browserProfileGrantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BrowserProfileGrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  browserProfileBackups<T extends Prisma.Workspace$browserProfileBackupsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$browserProfileBackupsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BrowserProfileBackupPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   grants<T extends Prisma.Workspace$grantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$grantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$GrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   connectionCalls<T extends Prisma.Workspace$connectionCallsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$connectionCallsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConnectionCallPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   triggers<T extends Prisma.Workspace$triggersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$triggersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TriggerPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -37159,6 +39469,78 @@ export type Workspace$credentialGrantsArgs<ExtArgs extends runtime.Types.Extensi
   take?: number
   skip?: number
   distinct?: Prisma.CredentialGrantScalarFieldEnum | Prisma.CredentialGrantScalarFieldEnum[]
+}
+
+/**
+ * Workspace.browserProfiles
+ */
+export type Workspace$browserProfilesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the BrowserProfile
+   */
+  select?: Prisma.BrowserProfileSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the BrowserProfile
+   */
+  omit?: Prisma.BrowserProfileOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.BrowserProfileInclude<ExtArgs> | null
+  where?: Prisma.BrowserProfileWhereInput
+  orderBy?: Prisma.BrowserProfileOrderByWithRelationInput | Prisma.BrowserProfileOrderByWithRelationInput[]
+  cursor?: Prisma.BrowserProfileWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.BrowserProfileScalarFieldEnum | Prisma.BrowserProfileScalarFieldEnum[]
+}
+
+/**
+ * Workspace.browserProfileGrants
+ */
+export type Workspace$browserProfileGrantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the BrowserProfileGrant
+   */
+  select?: Prisma.BrowserProfileGrantSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the BrowserProfileGrant
+   */
+  omit?: Prisma.BrowserProfileGrantOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.BrowserProfileGrantInclude<ExtArgs> | null
+  where?: Prisma.BrowserProfileGrantWhereInput
+  orderBy?: Prisma.BrowserProfileGrantOrderByWithRelationInput | Prisma.BrowserProfileGrantOrderByWithRelationInput[]
+  cursor?: Prisma.BrowserProfileGrantWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.BrowserProfileGrantScalarFieldEnum | Prisma.BrowserProfileGrantScalarFieldEnum[]
+}
+
+/**
+ * Workspace.browserProfileBackups
+ */
+export type Workspace$browserProfileBackupsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the BrowserProfileBackup
+   */
+  select?: Prisma.BrowserProfileBackupSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the BrowserProfileBackup
+   */
+  omit?: Prisma.BrowserProfileBackupOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.BrowserProfileBackupInclude<ExtArgs> | null
+  where?: Prisma.BrowserProfileBackupWhereInput
+  orderBy?: Prisma.BrowserProfileBackupOrderByWithRelationInput | Prisma.BrowserProfileBackupOrderByWithRelationInput[]
+  cursor?: Prisma.BrowserProfileBackupWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.BrowserProfileBackupScalarFieldEnum | Prisma.BrowserProfileBackupScalarFieldEnum[]
 }
 
 /**

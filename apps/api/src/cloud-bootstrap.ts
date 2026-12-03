@@ -14,6 +14,8 @@ GROUP=brigade-teammates
 ACCOUNTS=/var/lib/brigade/accounts
 fail() { echo "brigade-teammate: $1" >&2; exit 2; }
 user_ok() { echo "$1" | grep -Eq '^bt-[a-z0-9]{1,28}$' || fail "bad user"; }
+profile_user_ok() { echo "$1" | grep -Eq '^bp-[a-z0-9]{1,28}$' || fail "bad user"; }
+browser_user_ok() { echo "$1" | grep -Eq '^b[tp]-[a-z0-9]{1,28}$' || fail "bad user"; }
 id_ok() { echo "$1" | grep -Eq '^[A-Za-z0-9_-]{1,64}$' || fail "bad id"; }
 cred() { case "$1" in claude_code) echo .credentials.json ;; codex) echo auth.json ;; *) fail "bad provider" ;; esac; }
 # <Chrome's Preferences file>: its colors dark, unless its profile chose already. Run as the teammate.
@@ -100,6 +102,39 @@ case "\${1:-}" in
     id "$2" >/dev/null 2>&1 || useradd -m -s /bin/bash -U -G "$GROUP" "$2"
     chmod 700 "/home/$2"
     ;;
+  ensure-profile-user) # <bp-user>: a Linux user for a shared browser profile, private home
+    profile_user_ok "$2"
+    id "$2" >/dev/null 2>&1 || useradd -m -s /bin/bash -U -G "$GROUP" "$2"
+    chmod 700 "/home/$2"
+    ;;
+  browser-socket-dir) # <sessionId> <teammateUser> <profileUser>: dir for a thread's filtered CDP socket
+    id_ok "$2"
+    user_ok "$3"
+    profile_user_ok "$4"
+    id "$3" >/dev/null 2>&1 || fail "no such user"
+    id "$4" >/dev/null 2>&1 || fail "no such user"
+    install -d -m 755 /run/brigade-browser "/run/brigade-browser/$2"
+    install -d -o "$4" -g "$3" -m 2750 "/run/brigade-browser/$2/$3"
+    chmod 2750 "/run/brigade-browser/$2/$3"
+    ;;
+  browser-socket-drop) # <sessionId> [teammateUser]: remove a thread's filtered CDP socket dir
+    id_ok "$2"
+    if [ -n "\${3:-}" ]; then
+      user_ok "$3"
+      rm -rf "/run/brigade-browser/$2/$3"
+      rmdir "/run/brigade-browser/$2" 2>/dev/null || true
+    else
+      rm -rf "/run/brigade-browser/$2"
+    fi
+    ;;
+  remove-profile-user) # <bp-user>: stop its Chrome and remove its browser profile data
+    profile_user_ok "$2"
+    id "$2" >/dev/null 2>&1 || exit 0
+    pkill -TERM -u "$2" 2>/dev/null || true
+    sleep 1
+    pkill -KILL -u "$2" 2>/dev/null || true
+    rm -rf "/home/$2/.browser" "/home/$2/.browser-tabs" "/home/$2/.browser.log"
+    ;;
   share-account) # <accountId>: after a sign-in, let teammate users use the login
     id_ok "$2"
     D="$ACCOUNTS/$2"
@@ -131,8 +166,8 @@ case "\${1:-}" in
     id "$2" >/dev/null 2>&1 || fail "no such user"
     install -d -o brigade -g "$2" -m 2750 "/var/lib/brigade/library/$2"
     ;;
-  browser) # <user> <port> <title> [url]: the teammate's Chrome on the desktop, its own profile
-    user_ok "$2"
+  browser) # <user> <port> <title> [url]: Chrome on the desktop, its own profile (bt-* or bp-*)
+    browser_user_ok "$2"
     echo "$3" | grep -Eq '^[0-9]{4,5}$' || fail "bad port"
     echo "$4" | grep -Eq '^[A-Za-z0-9 ._-]{1,60}$' || fail "bad title"
     URL="\${5:-}"
@@ -1211,9 +1246,16 @@ sudo systemctl restart brigade-runner
  */
 export const GIVE_HOMES_BACK = `F=0
 for H in /home/bt-*; do
+  [ -d "$H" ] || continue
   U=\${H#/home/}
   id "$U" >/dev/null 2>&1 || continue
   sudo /usr/local/sbin/brigade-teammate ensure-user "$U" || F=1
+done
+for H in /home/bp-*; do
+  [ -d "$H" ] || continue
+  U=\${H#/home/}
+  id "$U" >/dev/null 2>&1 || continue
+  sudo /usr/local/sbin/brigade-teammate ensure-profile-user "$U" || F=1
 done
 exit $F
 `

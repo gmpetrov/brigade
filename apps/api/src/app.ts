@@ -18,6 +18,7 @@ import { attachments } from './routes/attachments.js'
 import { feedback } from './routes/feedback.js'
 import { localBucket } from './routes/bucket.js'
 import { billing } from './routes/billing.js'
+import { browserProfiles } from './routes/browser-profiles.js'
 import { usage } from './routes/usage.js'
 import { allVmCosts, boatWebhook, monthOf, providerLimits, workspaceVmCosts } from './vm-costs.js'
 import { collab } from './routes/collab.js'
@@ -248,6 +249,7 @@ app.route('/api/email', email)
 app.route('/api/inbox', inbox)
 app.route('/api/dictation', dictation)
 app.route('/api/credentials', credentials)
+app.route('/api/browser-profiles', browserProfiles)
 app.route('/api/security', security)
 app.route('/api/tickets', tickets)
 app.route('/api/schedules', schedules)

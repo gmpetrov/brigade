@@ -4,6 +4,7 @@ export * from './apps.js'
 export * from './attachments.js'
 export * from './feedback.js'
 export * from './board.js'
+export * from './browser-profiles.js'
 export * from './builtin-skills.js'
 export * from './cards.js'
 export * from './catalog-schemas.js'
@@ -153,8 +154,15 @@ export * from './usage.js'
  *     models listed back (account.login.done's `models`), which Pi runs as `endpoint/<account>/…`.
  * 62: OpenAI-compatible endpoints on cloud computers too (ENDPOINT_CLOUD_PROTOCOL): the runner calls
  *     them only through its relay, which follows no redirect and reaches only public addresses.
+ * 63: shared browser profiles on cloud computers (BROWSER_PROFILE_PROTOCOL): ThreadSpec.browserProfile,
+ *     browser.open/focus with optional profileId, browser.profile.delete, and restore.browserProfileIds.
  */
-export const PROTOCOL_VERSION = 62
+export const PROTOCOL_VERSION = 63
+/**
+ * Runners from this version on support shared Chrome browser profiles (bp-<id> users, host-side
+ * filtered CDP relay sockets, exclusive per-profile locks, and profile browser backups).
+ */
+export const BROWSER_PROFILE_PROTOCOL = 63
 /**
  * Runners from this version on sign in OpenRouter accounts (an API key) and run Pi's OpenRouter
  * models on them. The API signs in none and starts no turn on one on an older runner, whose

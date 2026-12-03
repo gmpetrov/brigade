@@ -825,3 +825,28 @@ test(
     }
   },
 )
+
+test('shared browser profile helper commands validate bp- users and reject bad names', () => {
+  const runHelper = (...args: string[]) =>
+    spawnSync('sh', ['-c', TEAMMATE_HELPER, 'brigade-teammate', ...args], { encoding: 'utf8' })
+
+  // ensure-profile-user refuses bt- and invalid names.
+  assert.equal(runHelper('ensure-profile-user', 'bt-abc123').status, 2)
+  assert.equal(runHelper('ensure-profile-user', 'root').status, 2)
+  assert.equal(runHelper('ensure-profile-user', 'bp-../evil').status, 2)
+
+  // browser-socket-dir refuses wrong user prefixes or bad session ids.
+  assert.equal(runHelper('browser-socket-dir', '../bad', 'bt-abc', 'bp-def').status, 2)
+  assert.equal(runHelper('browser-socket-dir', 'sess1', 'bp-abc', 'bp-def').status, 2)
+  assert.equal(runHelper('browser-socket-dir', 'sess1', 'bt-abc', 'bt-def').status, 2)
+
+  // remove-profile-user refuses bt- users.
+  assert.equal(runHelper('remove-profile-user', 'bt-abc123').status, 2)
+
+  // browser-socket-dir sets setgid (2750) so cdp.sock created by bp-* inherits the teammate's group.
+  assert.match(
+    TEAMMATE_HELPER,
+    /install -d -o "\$4" -g "\$3" -m 2750 "\/run\/brigade-browser\/\$2\/\$3"/,
+  )
+  assert.match(TEAMMATE_HELPER, /chmod 2750 "\/run\/brigade-browser\/\$2\/\$3"/)
+})

@@ -143,6 +143,8 @@ export const UpdateTeammate = z.object({
   permissionPolicy: PermissionPolicy.optional(),
   caps: Caps.optional(),
   libraryAccess: LibraryAccess.optional(),
+  /** Shared browser profile used by default for this teammate's threads (null: private browser). */
+  defaultBrowserProfileId: z.string().min(1).max(64).nullable().optional(),
 })
 export const SetGrant = z.object({
   connectionId: z.string(),
@@ -383,6 +385,8 @@ export const StartThread = z
     effort: Effort.nullish(),
     /** The harness and model its teammate runs on in it (threadRun); omit for the teammate's own. */
     run: ThreadRun.nullish(),
+    /** Shared browser profile to use in this thread; omit for the teammate's default (or private). */
+    browserProfileId: z.string().min(1).max(64).nullish(),
     /** Lines of a list it works on, attached before its first turn so its teammate knows. */
     listLines: StartOnLines.optional(),
     /**
@@ -482,6 +486,7 @@ export const SendMessage = z
 export const UpdateThread = z.object({
   effort: Effort.nullable().optional(),
   run: ThreadRun.nullable().optional(),
+  browserProfileId: z.string().min(1).max(64).nullable().optional(),
   othersMayPrompt: z.boolean().optional(),
   private: z.boolean().optional(),
 })

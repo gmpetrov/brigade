@@ -585,6 +585,7 @@ export type Teammate = {
   permissionPolicy: { connectorWrites?: 'allow' | 'ask' | 'deny' } | null
   caps: Caps | null
   libraryAccess?: 'read' | 'read_write'
+  defaultBrowserProfileId?: string | null
   createdAt: string
 }
 
@@ -757,6 +758,11 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   /** The harness and model its starting teammate runs on in it, from the next turn on; null: its own. */
   harness: string | null
   model: string | null
+  /** Shared browser profile explicitly chosen for this thread; null inherits the teammate's default. */
+  browserProfileId?: string | null
+  /** Explicitly forces the teammate's private browser, overriding its default shared profile. */
+  browserPrivate?: boolean
+  browserProfile?: { id: string; name: string; oneThreadAtATime: boolean } | null
   controlledByMemberId: string | null
   mayPrompt: boolean
   lastSeq: number
@@ -766,7 +772,15 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   doneBy?: string | null
   /** The choices card a person dismissed without picking: it and those before it are closed. */
   choicesDismissedSeq?: number | null
-  teammate: { id: string; name: string; title: string; harness: string; model: string | null }
+  teammate: {
+    id: string
+    name: string
+    title: string
+    harness: string
+    model: string | null
+    defaultBrowserProfileId?: string | null
+    defaultBrowserProfile?: { id: string; name: string; oneThreadAtATime: boolean } | null
+  }
   teammates: {
     joinedAt: string
     lastTurnAt: string

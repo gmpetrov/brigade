@@ -1,5 +1,15 @@
 'use client'
-import { ArrowUp, Check, ChevronDown, CircleUser, FolderKanban, List, Plus, X } from 'lucide-react'
+import {
+  ArrowUp,
+  Check,
+  ChevronDown,
+  CircleUser,
+  FolderKanban,
+  Globe,
+  List,
+  Plus,
+  X,
+} from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react'
@@ -9,6 +19,8 @@ import {
   loginName,
   accountRuns,
   loginOf,
+  PRIVATE_BROWSER_PROFILE,
+  type BrowserProfileSummary,
   type Effort,
   type HarnessRun,
 } from '@brigade/contracts'
@@ -503,6 +515,17 @@ export function NewThread({
   }
   const computers = useApi<ComputersResponse>('/computers')
   const accounts = useApi<Account[]>('/accounts')
+  const sharedBrowsersOn = Boolean(me.features?.includes('shared_browsers'))
+  const browserProfiles = useApi<BrowserProfileSummary[]>(
+    sharedBrowsersOn ? '/browser-profiles' : null,
+  )
+  const [browserProfileId, setBrowserProfileId] = useState<string | null | undefined>()
+  const grantedProfiles = (browserProfiles.data ?? []).filter(
+    (p) => p.access === 'all' || p.teammateIds.includes(teammate.id),
+  )
+  const effectiveBrowserProfileId =
+    browserProfileId !== undefined ? browserProfileId : (teammate.defaultBrowserProfileId ?? null)
+  const activeBrowserProfile = grantedProfiles.find((p) => p.id === effectiveBrowserProfileId)
   // The harness and model it runs its teammate on, picked in the + menu: its own by default.
   const teammateRun: HarnessRun = { harness: teammate.harness, model: teammate.model }
   const modelBase = {
@@ -643,6 +666,9 @@ export function NewThread({
         ...(projectId !== 'none' && { projectId }),
         ...(effortValue && { effort: effortValue }),
         ...(runToSend && { run: runToSend }),
+        ...(computer?.kind === 'cloud' && browserProfileId !== undefined
+          ? { browserProfileId: browserProfileId ?? PRIVATE_BROWSER_PROFILE }
+          : {}),
       },
     })
 
@@ -691,6 +717,7 @@ export function NewThread({
       if (only === undefined) setText('')
       setEffortValue(null)
       setRunValue(null)
+      setBrowserProfileId(undefined)
       const started = sending.then(
         async () => {
           // Its conversation takes over once what it opens on is in: no blank in between.
@@ -726,6 +753,7 @@ export function NewThread({
       // draft that outlives the box (the threads panel). The model too.
       setEffortValue(null)
       setRunValue(null)
+      setBrowserProfileId(undefined)
       if (onStarted) {
         if (only === undefined) setText('')
         setBusy(false)
@@ -925,6 +953,25 @@ export function NewThread({
           },
         ]
       : []),
+    ...(sharedBrowsersOn && computer?.kind === 'cloud' && grantedProfiles.length > 0
+      ? [
+          {
+            id: 'browser',
+            label: 'Browser',
+            icon: <Globe aria-hidden />,
+            value: activeBrowserProfile?.id ?? 'private',
+            options: [
+              { id: 'private', label: 'Private browser' },
+              ...grantedProfiles.map((p) => ({
+                id: p.id,
+                label: p.name,
+                ...(p.oneThreadAtATime ? { detail: 'One thread at a time' } : {}),
+              })),
+            ],
+            onPick: (id: string) => setBrowserProfileId(id === 'private' ? null : id),
+          },
+        ]
+      : []),
   ]
   const byDefault = defaultAccount(usable)
   const where = (
@@ -943,6 +990,14 @@ export function NewThread({
           label={account.label}
           title={account.email ? `${account.label} (${account.email})` : account.label}
           onReset={() => setAccountId(undefined)}
+        />
+      )}
+      {computer?.kind === 'cloud' && activeBrowserProfile && (
+        <NotDefault
+          icon={<Globe aria-hidden />}
+          label={activeBrowserProfile.name}
+          title={`Shared browser: ${activeBrowserProfile.name}`}
+          onReset={() => setBrowserProfileId(null)}
         />
       )}
     </>

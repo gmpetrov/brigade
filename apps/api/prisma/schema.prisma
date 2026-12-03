@@ -365,6 +365,9 @@ model Workspace {
   vaultSecrets          VaultSecret[]
   credentials           Credential[]
   credentialGrants      CredentialGrant[]
+  browserProfiles       BrowserProfile[]
+  browserProfileGrants  BrowserProfileGrant[]
+  browserProfileBackups BrowserProfileBackup[]
   grants                Grant[]
   connectionCalls       ConnectionCall[]
   triggers              Trigger[]
@@ -552,15 +555,19 @@ model Teammate {
   /// Per kind of action: allow, ask or deny.
   permissionPolicy      Json                   @default("{}")
   /// Its grant on the workspace library: read and search it, or also save to it.
-  libraryAccess         LibraryAccess          @default(read)
-  archivedAt            DateTime?
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
-  sessions              Session[]
-  threadSeats           ThreadTeammate[]
-  grants                Grant[]
-  credentialGrants      CredentialGrant[]
-  savedCredentials      Credential[]
+  libraryAccess           LibraryAccess          @default(read)
+  /// Shared browser profile used by default for this teammate's threads; null uses its private browser.
+  defaultBrowserProfileId String?
+  defaultBrowserProfile   BrowserProfile?        @relation("DefaultBrowserProfile", fields: [defaultBrowserProfileId], references: [id], onDelete: SetNull)
+  archivedAt              DateTime?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+  sessions                Session[]
+  threadSeats             ThreadTeammate[]
+  grants                  Grant[]
+  credentialGrants        CredentialGrant[]
+  browserProfileGrants    BrowserProfileGrant[]
+  savedCredentials        Credential[]
   triggers              Trigger[]
   connectionCalls       ConnectionCall[]
   documents             Document[]
@@ -795,6 +802,11 @@ model Session {
   /// The thread's lastSeq when its pick was saved (saveThreadRun): a turn started before it had
   /// ended then, as a pick is saved only between turns. Null: never picked.
   runSeq               Int?
+  /// Shared browser profile active for this thread; null inherits the teammate's default (unless browserPrivate is true).
+  browserProfileId     String?
+  browserProfile       BrowserProfile?    @relation(fields: [browserProfileId], references: [id], onDelete: SetNull)
+  /// Explicitly forces the teammate's private browser, overriding Teammate.defaultBrowserProfileId.
+  browserPrivate       Boolean            @default(false)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
   events               SessionEvent[]
@@ -3896,6 +3908,64 @@ model TeammateBackup {
   takenAt        DateTime @default(now())
 
   @@unique([teammateId, kind])
+  @@index([workspaceId])
+}
+
+/// A shared Chrome browser profile on the workspace's cloud computer: one Chrome under its own
+/// Linux user (`bp-<id>`), shared by authorized teammates via a host-side filtered CDP relay so
+/// teammates never read the profile's cookies on disk or see each other's tabs.
+model BrowserProfile {
+  id               String                 @id @default(cuid())
+  organizationId   String
+  workspaceId      String
+  workspace        Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name             String
+  /// Optional guidance shown to teammates using this profile (e.g. account rules, rate limits).
+  notes            String?
+  /// `all`: every teammate may use it; `selected`: only teammates with a BrowserProfileGrant.
+  access           String                 @default("selected")
+  /// Only one thread at a time may drive this browser (e.g. anti-bot sensitive accounts like Reddit).
+  oneThreadAtATime Boolean                @default(false)
+  createdByMemberId String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  grants           BrowserProfileGrant[]
+  defaultFor       Teammate[]             @relation("DefaultBrowserProfile")
+  sessions         Session[]
+  backup           BrowserProfileBackup?
+
+  @@index([workspaceId])
+}
+
+/// Permission for one teammate to use one shared browser profile.
+model BrowserProfileGrant {
+  id             String         @id @default(cuid())
+  organizationId String
+  workspaceId    String
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  profileId      String
+  profile        BrowserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  teammateId     String
+  teammate       Teammate       @relation(fields: [teammateId], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
+
+  @@unique([profileId, teammateId])
+  @@index([workspaceId])
+  @@index([teammateId])
+}
+
+/// A shared browser profile's encrypted sign-in backup in R2 (`profile-backups/<profileId>/browser.bin`).
+model BrowserProfileBackup {
+  id             String         @id @default(cuid())
+  organizationId String
+  workspaceId    String
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  profileId      String         @unique
+  profile        BrowserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  computerId     String
+  size           BigInt
+  takenAt        DateTime       @default(now())
+
   @@index([workspaceId])
 }
 

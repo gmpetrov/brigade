@@ -512,6 +512,9 @@ export const ModelName = {
   InboundEvent: 'InboundEvent',
   FolderBackup: 'FolderBackup',
   TeammateBackup: 'TeammateBackup',
+  BrowserProfile: 'BrowserProfile',
+  BrowserProfileGrant: 'BrowserProfileGrant',
+  BrowserProfileBackup: 'BrowserProfileBackup',
   AccountLoginBackup: 'AccountLoginBackup',
   ComputerReplacement: 'ComputerReplacement',
   FeatureFlag: 'FeatureFlag',
@@ -535,7 +538,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "analyticsFirst" | "downloadSource" | "adConversion" | "billingSubscription" | "authSession" | "authAccount" | "verification" | "rateLimit" | "organization" | "billingClosing" | "member" | "invitation" | "invitationSend" | "workspace" | "computer" | "runner" | "teammate" | "threadRead" | "threadPin" | "sidebarOrder" | "threadLater" | "homeDismissal" | "session" | "task" | "schedule" | "chiefDecision" | "chiefPass" | "goal" | "goalMeasurement" | "wakeup" | "replyWatch" | "threadTeammate" | "sessionEvent" | "coldEventChunk" | "threadEventVolume" | "workspaceEventDay" | "tokenUsage" | "account" | "pullRequest" | "pullRequestReview" | "comment" | "mcpClient" | "app" | "connection" | "vaultSecret" | "credential" | "credentialGrant" | "grant" | "connectionCall" | "trigger" | "subscription" | "ticket" | "document" | "listItem" | "listItemThread" | "listItemPull" | "libraryLock" | "listPin" | "documentPin" | "memoryLine" | "documentVersion" | "libraryObjectFolder" | "libraryObject" | "libraryFolder" | "libraryFolderGrant" | "libraryShare" | "toolState" | "theme" | "themeAsset" | "themeChange" | "toolAccount" | "documentAsset" | "bucketCleanup" | "workspaceCleanup" | "auditEntry" | "upload" | "attachment" | "threadAttachment" | "feedback" | "designSystem" | "skill" | "skillPack" | "previewRecipe" | "previewMachine" | "vmRun" | "previewVariable" | "project" | "projectRepository" | "pushDevice" | "desktopDevice" | "desktopMessage" | "pushNotice" | "playbookInstallation" | "playbookAction" | "playbookRun" | "playbookDryRun" | "threadFollow" | "mailAddress" | "mailProject" | "mailAlias" | "mailMessage" | "mailHtml" | "mailDomain" | "contact" | "mailMute" | "contactHandle" | "opsAlert" | "heldCall" | "runnerCommand" | "specPart" | "triggerDelivery" | "inboundEvent" | "folderBackup" | "teammateBackup" | "accountLoginBackup" | "computerReplacement" | "featureFlag" | "specPull" | "initiative" | "initiativeAction" | "initiativeOutput" | "initiativeValue"
+    modelProps: "user" | "analyticsFirst" | "downloadSource" | "adConversion" | "billingSubscription" | "authSession" | "authAccount" | "verification" | "rateLimit" | "organization" | "billingClosing" | "member" | "invitation" | "invitationSend" | "workspace" | "computer" | "runner" | "teammate" | "threadRead" | "threadPin" | "sidebarOrder" | "threadLater" | "homeDismissal" | "session" | "task" | "schedule" | "chiefDecision" | "chiefPass" | "goal" | "goalMeasurement" | "wakeup" | "replyWatch" | "threadTeammate" | "sessionEvent" | "coldEventChunk" | "threadEventVolume" | "workspaceEventDay" | "tokenUsage" | "account" | "pullRequest" | "pullRequestReview" | "comment" | "mcpClient" | "app" | "connection" | "vaultSecret" | "credential" | "credentialGrant" | "grant" | "connectionCall" | "trigger" | "subscription" | "ticket" | "document" | "listItem" | "listItemThread" | "listItemPull" | "libraryLock" | "listPin" | "documentPin" | "memoryLine" | "documentVersion" | "libraryObjectFolder" | "libraryObject" | "libraryFolder" | "libraryFolderGrant" | "libraryShare" | "toolState" | "theme" | "themeAsset" | "themeChange" | "toolAccount" | "documentAsset" | "bucketCleanup" | "workspaceCleanup" | "auditEntry" | "upload" | "attachment" | "threadAttachment" | "feedback" | "designSystem" | "skill" | "skillPack" | "previewRecipe" | "previewMachine" | "vmRun" | "previewVariable" | "project" | "projectRepository" | "pushDevice" | "desktopDevice" | "desktopMessage" | "pushNotice" | "playbookInstallation" | "playbookAction" | "playbookRun" | "playbookDryRun" | "threadFollow" | "mailAddress" | "mailProject" | "mailAlias" | "mailMessage" | "mailHtml" | "mailDomain" | "contact" | "mailMute" | "contactHandle" | "opsAlert" | "heldCall" | "runnerCommand" | "specPart" | "triggerDelivery" | "inboundEvent" | "folderBackup" | "teammateBackup" | "browserProfile" | "browserProfileGrant" | "browserProfileBackup" | "accountLoginBackup" | "computerReplacement" | "featureFlag" | "specPull" | "initiative" | "initiativeAction" | "initiativeOutput" | "initiativeValue"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -9049,6 +9052,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    BrowserProfile: {
+      payload: Prisma.$BrowserProfilePayload<ExtArgs>
+      fields: Prisma.BrowserProfileFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BrowserProfileFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BrowserProfileFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload>
+        }
+        findFirst: {
+          args: Prisma.BrowserProfileFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BrowserProfileFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload>
+        }
+        findMany: {
+          args: Prisma.BrowserProfileFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload>[]
+        }
+        create: {
+          args: Prisma.BrowserProfileCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload>
+        }
+        createMany: {
+          args: Prisma.BrowserProfileCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BrowserProfileCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload>[]
+        }
+        delete: {
+          args: Prisma.BrowserProfileDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload>
+        }
+        update: {
+          args: Prisma.BrowserProfileUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload>
+        }
+        deleteMany: {
+          args: Prisma.BrowserProfileDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BrowserProfileUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BrowserProfileUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload>[]
+        }
+        upsert: {
+          args: Prisma.BrowserProfileUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfilePayload>
+        }
+        aggregate: {
+          args: Prisma.BrowserProfileAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBrowserProfile>
+        }
+        groupBy: {
+          args: Prisma.BrowserProfileGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BrowserProfileGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BrowserProfileCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BrowserProfileCountAggregateOutputType> | number
+        }
+      }
+    }
+    BrowserProfileGrant: {
+      payload: Prisma.$BrowserProfileGrantPayload<ExtArgs>
+      fields: Prisma.BrowserProfileGrantFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BrowserProfileGrantFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BrowserProfileGrantFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload>
+        }
+        findFirst: {
+          args: Prisma.BrowserProfileGrantFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BrowserProfileGrantFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload>
+        }
+        findMany: {
+          args: Prisma.BrowserProfileGrantFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload>[]
+        }
+        create: {
+          args: Prisma.BrowserProfileGrantCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload>
+        }
+        createMany: {
+          args: Prisma.BrowserProfileGrantCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BrowserProfileGrantCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload>[]
+        }
+        delete: {
+          args: Prisma.BrowserProfileGrantDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload>
+        }
+        update: {
+          args: Prisma.BrowserProfileGrantUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload>
+        }
+        deleteMany: {
+          args: Prisma.BrowserProfileGrantDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BrowserProfileGrantUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BrowserProfileGrantUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload>[]
+        }
+        upsert: {
+          args: Prisma.BrowserProfileGrantUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileGrantPayload>
+        }
+        aggregate: {
+          args: Prisma.BrowserProfileGrantAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBrowserProfileGrant>
+        }
+        groupBy: {
+          args: Prisma.BrowserProfileGrantGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BrowserProfileGrantGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BrowserProfileGrantCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BrowserProfileGrantCountAggregateOutputType> | number
+        }
+      }
+    }
+    BrowserProfileBackup: {
+      payload: Prisma.$BrowserProfileBackupPayload<ExtArgs>
+      fields: Prisma.BrowserProfileBackupFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BrowserProfileBackupFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BrowserProfileBackupFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload>
+        }
+        findFirst: {
+          args: Prisma.BrowserProfileBackupFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BrowserProfileBackupFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload>
+        }
+        findMany: {
+          args: Prisma.BrowserProfileBackupFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload>[]
+        }
+        create: {
+          args: Prisma.BrowserProfileBackupCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload>
+        }
+        createMany: {
+          args: Prisma.BrowserProfileBackupCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BrowserProfileBackupCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload>[]
+        }
+        delete: {
+          args: Prisma.BrowserProfileBackupDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload>
+        }
+        update: {
+          args: Prisma.BrowserProfileBackupUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload>
+        }
+        deleteMany: {
+          args: Prisma.BrowserProfileBackupDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BrowserProfileBackupUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BrowserProfileBackupUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload>[]
+        }
+        upsert: {
+          args: Prisma.BrowserProfileBackupUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BrowserProfileBackupPayload>
+        }
+        aggregate: {
+          args: Prisma.BrowserProfileBackupAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBrowserProfileBackup>
+        }
+        groupBy: {
+          args: Prisma.BrowserProfileBackupGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BrowserProfileBackupGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BrowserProfileBackupCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BrowserProfileBackupCountAggregateOutputType> | number
+        }
+      }
+    }
     AccountLoginBackup: {
       payload: Prisma.$AccountLoginBackupPayload<ExtArgs>
       fields: Prisma.AccountLoginBackupFieldRefs
@@ -9948,6 +10173,7 @@ export const TeammateScalarFieldEnum = {
   caps: 'caps',
   permissionPolicy: 'permissionPolicy',
   libraryAccess: 'libraryAccess',
+  defaultBrowserProfileId: 'defaultBrowserProfileId',
   archivedAt: 'archivedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -10060,6 +10286,8 @@ export const SessionScalarFieldEnum = {
   harness: 'harness',
   model: 'model',
   runSeq: 'runSeq',
+  browserProfileId: 'browserProfileId',
+  browserPrivate: 'browserPrivate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   taskId: 'taskId',
@@ -11700,6 +11928,47 @@ export const TeammateBackupScalarFieldEnum = {
 export type TeammateBackupScalarFieldEnum = (typeof TeammateBackupScalarFieldEnum)[keyof typeof TeammateBackupScalarFieldEnum]
 
 
+export const BrowserProfileScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  name: 'name',
+  notes: 'notes',
+  access: 'access',
+  oneThreadAtATime: 'oneThreadAtATime',
+  createdByMemberId: 'createdByMemberId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BrowserProfileScalarFieldEnum = (typeof BrowserProfileScalarFieldEnum)[keyof typeof BrowserProfileScalarFieldEnum]
+
+
+export const BrowserProfileGrantScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  profileId: 'profileId',
+  teammateId: 'teammateId',
+  createdAt: 'createdAt'
+} as const
+
+export type BrowserProfileGrantScalarFieldEnum = (typeof BrowserProfileGrantScalarFieldEnum)[keyof typeof BrowserProfileGrantScalarFieldEnum]
+
+
+export const BrowserProfileBackupScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  profileId: 'profileId',
+  computerId: 'computerId',
+  size: 'size',
+  takenAt: 'takenAt'
+} as const
+
+export type BrowserProfileBackupScalarFieldEnum = (typeof BrowserProfileBackupScalarFieldEnum)[keyof typeof BrowserProfileBackupScalarFieldEnum]
+
+
 export const AccountLoginBackupScalarFieldEnum = {
   accountId: 'accountId',
   organizationId: 'organizationId',
@@ -12978,6 +13247,9 @@ export type GlobalOmitConfig = {
   inboundEvent?: Prisma.InboundEventOmit
   folderBackup?: Prisma.FolderBackupOmit
   teammateBackup?: Prisma.TeammateBackupOmit
+  browserProfile?: Prisma.BrowserProfileOmit
+  browserProfileGrant?: Prisma.BrowserProfileGrantOmit
+  browserProfileBackup?: Prisma.BrowserProfileBackupOmit
   accountLoginBackup?: Prisma.AccountLoginBackupOmit
   computerReplacement?: Prisma.ComputerReplacementOmit
   featureFlag?: Prisma.FeatureFlagOmit

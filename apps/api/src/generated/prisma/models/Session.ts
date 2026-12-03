@@ -91,6 +91,8 @@ export type SessionMinAggregateOutputType = {
   harness: string | null
   model: string | null
   runSeq: number | null
+  browserProfileId: string | null
+  browserPrivate: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
   taskId: string | null
@@ -149,6 +151,8 @@ export type SessionMaxAggregateOutputType = {
   harness: string | null
   model: string | null
   runSeq: number | null
+  browserProfileId: string | null
+  browserPrivate: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
   taskId: string | null
@@ -209,6 +213,8 @@ export type SessionCountAggregateOutputType = {
   harness: number
   model: number
   runSeq: number
+  browserProfileId: number
+  browserPrivate: number
   createdAt: number
   updatedAt: number
   taskId: number
@@ -291,6 +297,8 @@ export type SessionMinAggregateInputType = {
   harness?: true
   model?: true
   runSeq?: true
+  browserProfileId?: true
+  browserPrivate?: true
   createdAt?: true
   updatedAt?: true
   taskId?: true
@@ -349,6 +357,8 @@ export type SessionMaxAggregateInputType = {
   harness?: true
   model?: true
   runSeq?: true
+  browserProfileId?: true
+  browserPrivate?: true
   createdAt?: true
   updatedAt?: true
   taskId?: true
@@ -409,6 +419,8 @@ export type SessionCountAggregateInputType = {
   harness?: true
   model?: true
   runSeq?: true
+  browserProfileId?: true
+  browserPrivate?: true
   createdAt?: true
   updatedAt?: true
   taskId?: true
@@ -556,6 +568,8 @@ export type SessionGroupByOutputType = {
   harness: string | null
   model: string | null
   runSeq: number | null
+  browserProfileId: string | null
+  browserPrivate: boolean
   createdAt: Date
   updatedAt: Date
   taskId: string | null
@@ -639,6 +653,8 @@ export type SessionWhereInput = {
   harness?: Prisma.StringNullableFilter<"Session"> | string | null
   model?: Prisma.StringNullableFilter<"Session"> | string | null
   runSeq?: Prisma.IntNullableFilter<"Session"> | number | null
+  browserProfileId?: Prisma.StringNullableFilter<"Session"> | string | null
+  browserPrivate?: Prisma.BoolFilter<"Session"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Session"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Session"> | Date | string
   taskId?: Prisma.StringNullableFilter<"Session"> | string | null
@@ -661,6 +677,7 @@ export type SessionWhereInput = {
   children?: Prisma.SessionListRelationFilter
   trigger?: Prisma.XOR<Prisma.TriggerNullableScalarRelationFilter, Prisma.TriggerWhereInput> | null
   schedule?: Prisma.XOR<Prisma.ScheduleNullableScalarRelationFilter, Prisma.ScheduleWhereInput> | null
+  browserProfile?: Prisma.XOR<Prisma.BrowserProfileNullableScalarRelationFilter, Prisma.BrowserProfileWhereInput> | null
   events?: Prisma.SessionEventListRelationFilter
   tokenUsage?: Prisma.TokenUsageListRelationFilter
   teammates?: Prisma.ThreadTeammateListRelationFilter
@@ -749,6 +766,8 @@ export type SessionOrderByWithRelationInput = {
   harness?: Prisma.SortOrderInput | Prisma.SortOrder
   model?: Prisma.SortOrderInput | Prisma.SortOrder
   runSeq?: Prisma.SortOrderInput | Prisma.SortOrder
+  browserProfileId?: Prisma.SortOrderInput | Prisma.SortOrder
+  browserPrivate?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   taskId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -771,6 +790,7 @@ export type SessionOrderByWithRelationInput = {
   children?: Prisma.SessionOrderByRelationAggregateInput
   trigger?: Prisma.TriggerOrderByWithRelationInput
   schedule?: Prisma.ScheduleOrderByWithRelationInput
+  browserProfile?: Prisma.BrowserProfileOrderByWithRelationInput
   events?: Prisma.SessionEventOrderByRelationAggregateInput
   tokenUsage?: Prisma.TokenUsageOrderByRelationAggregateInput
   teammates?: Prisma.ThreadTeammateOrderByRelationAggregateInput
@@ -865,6 +885,8 @@ export type SessionWhereUniqueInput = Prisma.AtLeast<{
   harness?: Prisma.StringNullableFilter<"Session"> | string | null
   model?: Prisma.StringNullableFilter<"Session"> | string | null
   runSeq?: Prisma.IntNullableFilter<"Session"> | number | null
+  browserProfileId?: Prisma.StringNullableFilter<"Session"> | string | null
+  browserPrivate?: Prisma.BoolFilter<"Session"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Session"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Session"> | Date | string
   startedFromId?: Prisma.StringNullableFilter<"Session"> | string | null
@@ -884,6 +906,7 @@ export type SessionWhereUniqueInput = Prisma.AtLeast<{
   children?: Prisma.SessionListRelationFilter
   trigger?: Prisma.XOR<Prisma.TriggerNullableScalarRelationFilter, Prisma.TriggerWhereInput> | null
   schedule?: Prisma.XOR<Prisma.ScheduleNullableScalarRelationFilter, Prisma.ScheduleWhereInput> | null
+  browserProfile?: Prisma.XOR<Prisma.BrowserProfileNullableScalarRelationFilter, Prisma.BrowserProfileWhereInput> | null
   events?: Prisma.SessionEventListRelationFilter
   tokenUsage?: Prisma.TokenUsageListRelationFilter
   teammates?: Prisma.ThreadTeammateListRelationFilter
@@ -972,6 +995,8 @@ export type SessionOrderByWithAggregationInput = {
   harness?: Prisma.SortOrderInput | Prisma.SortOrder
   model?: Prisma.SortOrderInput | Prisma.SortOrder
   runSeq?: Prisma.SortOrderInput | Prisma.SortOrder
+  browserProfileId?: Prisma.SortOrderInput | Prisma.SortOrder
+  browserPrivate?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   taskId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -1040,6 +1065,8 @@ export type SessionScalarWhereWithAggregatesInput = {
   harness?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
   model?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
   runSeq?: Prisma.IntNullableWithAggregatesFilter<"Session"> | number | null
+  browserProfileId?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
+  browserPrivate?: Prisma.BoolWithAggregatesFilter<"Session"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Session"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Session"> | Date | string
   taskId?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
@@ -1092,6 +1119,7 @@ export type SessionCreateInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -1107,6 +1135,7 @@ export type SessionCreateInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -1195,6 +1224,8 @@ export type SessionUncheckedCreateInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -1282,6 +1313,7 @@ export type SessionUpdateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1297,6 +1329,7 @@ export type SessionUpdateInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -1385,6 +1418,8 @@ export type SessionUncheckedUpdateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1480,6 +1515,8 @@ export type SessionCreateManyInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -1532,6 +1569,7 @@ export type SessionUpdateManyMutationInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1585,6 +1623,8 @@ export type SessionUncheckedUpdateManyInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1665,6 +1705,8 @@ export type SessionCountOrderByAggregateInput = {
   harness?: Prisma.SortOrder
   model?: Prisma.SortOrder
   runSeq?: Prisma.SortOrder
+  browserProfileId?: Prisma.SortOrder
+  browserPrivate?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   taskId?: Prisma.SortOrder
@@ -1734,6 +1776,8 @@ export type SessionMaxOrderByAggregateInput = {
   harness?: Prisma.SortOrder
   model?: Prisma.SortOrder
   runSeq?: Prisma.SortOrder
+  browserProfileId?: Prisma.SortOrder
+  browserPrivate?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   taskId?: Prisma.SortOrder
@@ -1792,6 +1836,8 @@ export type SessionMinOrderByAggregateInput = {
   harness?: Prisma.SortOrder
   model?: Prisma.SortOrder
   runSeq?: Prisma.SortOrder
+  browserProfileId?: Prisma.SortOrder
+  browserPrivate?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   taskId?: Prisma.SortOrder
@@ -2878,6 +2924,48 @@ export type SessionUpdateOneRequiredWithoutFolderBackupsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.SessionUpdateToOneWithWhereWithoutFolderBackupsInput, Prisma.SessionUpdateWithoutFolderBackupsInput>, Prisma.SessionUncheckedUpdateWithoutFolderBackupsInput>
 }
 
+export type SessionCreateNestedManyWithoutBrowserProfileInput = {
+  create?: Prisma.XOR<Prisma.SessionCreateWithoutBrowserProfileInput, Prisma.SessionUncheckedCreateWithoutBrowserProfileInput> | Prisma.SessionCreateWithoutBrowserProfileInput[] | Prisma.SessionUncheckedCreateWithoutBrowserProfileInput[]
+  connectOrCreate?: Prisma.SessionCreateOrConnectWithoutBrowserProfileInput | Prisma.SessionCreateOrConnectWithoutBrowserProfileInput[]
+  createMany?: Prisma.SessionCreateManyBrowserProfileInputEnvelope
+  connect?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+}
+
+export type SessionUncheckedCreateNestedManyWithoutBrowserProfileInput = {
+  create?: Prisma.XOR<Prisma.SessionCreateWithoutBrowserProfileInput, Prisma.SessionUncheckedCreateWithoutBrowserProfileInput> | Prisma.SessionCreateWithoutBrowserProfileInput[] | Prisma.SessionUncheckedCreateWithoutBrowserProfileInput[]
+  connectOrCreate?: Prisma.SessionCreateOrConnectWithoutBrowserProfileInput | Prisma.SessionCreateOrConnectWithoutBrowserProfileInput[]
+  createMany?: Prisma.SessionCreateManyBrowserProfileInputEnvelope
+  connect?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+}
+
+export type SessionUpdateManyWithoutBrowserProfileNestedInput = {
+  create?: Prisma.XOR<Prisma.SessionCreateWithoutBrowserProfileInput, Prisma.SessionUncheckedCreateWithoutBrowserProfileInput> | Prisma.SessionCreateWithoutBrowserProfileInput[] | Prisma.SessionUncheckedCreateWithoutBrowserProfileInput[]
+  connectOrCreate?: Prisma.SessionCreateOrConnectWithoutBrowserProfileInput | Prisma.SessionCreateOrConnectWithoutBrowserProfileInput[]
+  upsert?: Prisma.SessionUpsertWithWhereUniqueWithoutBrowserProfileInput | Prisma.SessionUpsertWithWhereUniqueWithoutBrowserProfileInput[]
+  createMany?: Prisma.SessionCreateManyBrowserProfileInputEnvelope
+  set?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+  disconnect?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+  delete?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+  connect?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+  update?: Prisma.SessionUpdateWithWhereUniqueWithoutBrowserProfileInput | Prisma.SessionUpdateWithWhereUniqueWithoutBrowserProfileInput[]
+  updateMany?: Prisma.SessionUpdateManyWithWhereWithoutBrowserProfileInput | Prisma.SessionUpdateManyWithWhereWithoutBrowserProfileInput[]
+  deleteMany?: Prisma.SessionScalarWhereInput | Prisma.SessionScalarWhereInput[]
+}
+
+export type SessionUncheckedUpdateManyWithoutBrowserProfileNestedInput = {
+  create?: Prisma.XOR<Prisma.SessionCreateWithoutBrowserProfileInput, Prisma.SessionUncheckedCreateWithoutBrowserProfileInput> | Prisma.SessionCreateWithoutBrowserProfileInput[] | Prisma.SessionUncheckedCreateWithoutBrowserProfileInput[]
+  connectOrCreate?: Prisma.SessionCreateOrConnectWithoutBrowserProfileInput | Prisma.SessionCreateOrConnectWithoutBrowserProfileInput[]
+  upsert?: Prisma.SessionUpsertWithWhereUniqueWithoutBrowserProfileInput | Prisma.SessionUpsertWithWhereUniqueWithoutBrowserProfileInput[]
+  createMany?: Prisma.SessionCreateManyBrowserProfileInputEnvelope
+  set?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+  disconnect?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+  delete?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+  connect?: Prisma.SessionWhereUniqueInput | Prisma.SessionWhereUniqueInput[]
+  update?: Prisma.SessionUpdateWithWhereUniqueWithoutBrowserProfileInput | Prisma.SessionUpdateWithWhereUniqueWithoutBrowserProfileInput[]
+  updateMany?: Prisma.SessionUpdateManyWithWhereWithoutBrowserProfileInput | Prisma.SessionUpdateManyWithWhereWithoutBrowserProfileInput[]
+  deleteMany?: Prisma.SessionScalarWhereInput | Prisma.SessionScalarWhereInput[]
+}
+
 export type SessionCreateNestedManyWithoutInitiativeInput = {
   create?: Prisma.XOR<Prisma.SessionCreateWithoutInitiativeInput, Prisma.SessionUncheckedCreateWithoutInitiativeInput> | Prisma.SessionCreateWithoutInitiativeInput[] | Prisma.SessionUncheckedCreateWithoutInitiativeInput[]
   connectOrCreate?: Prisma.SessionCreateOrConnectWithoutInitiativeInput | Prisma.SessionCreateOrConnectWithoutInitiativeInput[]
@@ -2987,6 +3075,7 @@ export type SessionCreateWithoutStartedByInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -3001,6 +3090,7 @@ export type SessionCreateWithoutStartedByInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -3088,6 +3178,8 @@ export type SessionUncheckedCreateWithoutStartedByInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -3212,6 +3304,8 @@ export type SessionScalarWhereInput = {
   harness?: Prisma.StringNullableFilter<"Session"> | string | null
   model?: Prisma.StringNullableFilter<"Session"> | string | null
   runSeq?: Prisma.IntNullableFilter<"Session"> | number | null
+  browserProfileId?: Prisma.StringNullableFilter<"Session"> | string | null
+  browserPrivate?: Prisma.BoolFilter<"Session"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Session"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Session"> | Date | string
   taskId?: Prisma.StringNullableFilter<"Session"> | string | null
@@ -3264,6 +3358,7 @@ export type SessionCreateWithoutWorkspaceInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -3278,6 +3373,7 @@ export type SessionCreateWithoutWorkspaceInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -3365,6 +3461,8 @@ export type SessionUncheckedCreateWithoutWorkspaceInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -3478,6 +3576,7 @@ export type SessionCreateWithoutComputerInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -3492,6 +3591,7 @@ export type SessionCreateWithoutComputerInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -3579,6 +3679,8 @@ export type SessionUncheckedCreateWithoutComputerInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -3692,6 +3794,7 @@ export type SessionCreateWithoutTeammateInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -3706,6 +3809,7 @@ export type SessionCreateWithoutTeammateInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -3793,6 +3897,8 @@ export type SessionUncheckedCreateWithoutTeammateInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -3906,6 +4012,7 @@ export type SessionCreateWithoutReadsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -3921,6 +4028,7 @@ export type SessionCreateWithoutReadsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -4008,6 +4116,8 @@ export type SessionUncheckedCreateWithoutReadsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -4110,6 +4220,7 @@ export type SessionUpdateWithoutReadsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4125,6 +4236,7 @@ export type SessionUpdateWithoutReadsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -4212,6 +4324,8 @@ export type SessionUncheckedUpdateWithoutReadsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4298,6 +4412,7 @@ export type SessionCreateWithoutPinsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -4313,6 +4428,7 @@ export type SessionCreateWithoutPinsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -4400,6 +4516,8 @@ export type SessionUncheckedCreateWithoutPinsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -4502,6 +4620,7 @@ export type SessionUpdateWithoutPinsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4517,6 +4636,7 @@ export type SessionUpdateWithoutPinsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -4604,6 +4724,8 @@ export type SessionUncheckedUpdateWithoutPinsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4690,6 +4812,7 @@ export type SessionCreateWithoutLatersInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -4705,6 +4828,7 @@ export type SessionCreateWithoutLatersInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -4792,6 +4916,8 @@ export type SessionUncheckedCreateWithoutLatersInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -4894,6 +5020,7 @@ export type SessionUpdateWithoutLatersInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4909,6 +5036,7 @@ export type SessionUpdateWithoutLatersInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -4996,6 +5124,8 @@ export type SessionUncheckedUpdateWithoutLatersInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5082,6 +5212,7 @@ export type SessionCreateWithoutChildrenInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -5096,6 +5227,7 @@ export type SessionCreateWithoutChildrenInput = {
   parent?: Prisma.SessionCreateNestedOneWithoutChildrenInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -5184,6 +5316,8 @@ export type SessionUncheckedCreateWithoutChildrenInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -5275,6 +5409,7 @@ export type SessionCreateWithoutParentInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -5289,6 +5424,7 @@ export type SessionCreateWithoutParentInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -5376,6 +5512,8 @@ export type SessionUncheckedCreateWithoutParentInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -5473,6 +5611,7 @@ export type SessionCreateWithoutStartedThreadsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -5488,6 +5627,7 @@ export type SessionCreateWithoutStartedThreadsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -5575,6 +5715,8 @@ export type SessionUncheckedCreateWithoutStartedThreadsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -5666,6 +5808,7 @@ export type SessionCreateWithoutStartedFromInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -5681,6 +5824,7 @@ export type SessionCreateWithoutStartedFromInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -5768,6 +5912,8 @@ export type SessionUncheckedCreateWithoutStartedFromInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -5875,6 +6021,7 @@ export type SessionUpdateWithoutChildrenInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5889,6 +6036,7 @@ export type SessionUpdateWithoutChildrenInput = {
   parent?: Prisma.SessionUpdateOneWithoutChildrenNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -5977,6 +6125,8 @@ export type SessionUncheckedUpdateWithoutChildrenInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6090,6 +6240,7 @@ export type SessionUpdateWithoutStartedThreadsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6105,6 +6256,7 @@ export type SessionUpdateWithoutStartedThreadsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -6192,6 +6344,8 @@ export type SessionUncheckedUpdateWithoutStartedThreadsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6294,6 +6448,7 @@ export type SessionCreateWithoutTaskInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -6309,6 +6464,7 @@ export type SessionCreateWithoutTaskInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -6396,6 +6552,8 @@ export type SessionUncheckedCreateWithoutTaskInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   startedFromId?: string | null
@@ -6498,6 +6656,7 @@ export type SessionUpdateWithoutTaskInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6513,6 +6672,7 @@ export type SessionUpdateWithoutTaskInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -6600,6 +6760,8 @@ export type SessionUncheckedUpdateWithoutTaskInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6686,6 +6848,7 @@ export type SessionCreateWithoutReportingSchedulesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -6701,6 +6864,7 @@ export type SessionCreateWithoutReportingSchedulesInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -6788,6 +6952,8 @@ export type SessionUncheckedCreateWithoutReportingSchedulesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -6879,6 +7045,7 @@ export type SessionCreateWithoutScheduleInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -6893,6 +7060,7 @@ export type SessionCreateWithoutScheduleInput = {
   parent?: Prisma.SessionCreateNestedOneWithoutChildrenInput
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -6980,6 +7148,8 @@ export type SessionUncheckedCreateWithoutScheduleInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -7088,6 +7258,7 @@ export type SessionUpdateWithoutReportingSchedulesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7103,6 +7274,7 @@ export type SessionUpdateWithoutReportingSchedulesInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -7190,6 +7362,8 @@ export type SessionUncheckedUpdateWithoutReportingSchedulesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7292,6 +7466,7 @@ export type SessionCreateWithoutChiefDecisionsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -7307,6 +7482,7 @@ export type SessionCreateWithoutChiefDecisionsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -7394,6 +7570,8 @@ export type SessionUncheckedCreateWithoutChiefDecisionsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -7485,6 +7663,7 @@ export type SessionCreateWithoutChiefDecisionInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -7500,6 +7679,7 @@ export type SessionCreateWithoutChiefDecisionInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -7587,6 +7767,8 @@ export type SessionUncheckedCreateWithoutChiefDecisionInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -7689,6 +7871,7 @@ export type SessionUpdateWithoutChiefDecisionsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7704,6 +7887,7 @@ export type SessionUpdateWithoutChiefDecisionsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -7791,6 +7975,8 @@ export type SessionUncheckedUpdateWithoutChiefDecisionsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7888,6 +8074,7 @@ export type SessionUpdateWithoutChiefDecisionInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7903,6 +8090,7 @@ export type SessionUpdateWithoutChiefDecisionInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -7990,6 +8178,8 @@ export type SessionUncheckedUpdateWithoutChiefDecisionInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8076,6 +8266,7 @@ export type SessionCreateWithoutChiefPassInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -8091,6 +8282,7 @@ export type SessionCreateWithoutChiefPassInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -8178,6 +8370,8 @@ export type SessionUncheckedCreateWithoutChiefPassInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -8280,6 +8474,7 @@ export type SessionUpdateWithoutChiefPassInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8295,6 +8490,7 @@ export type SessionUpdateWithoutChiefPassInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -8382,6 +8578,8 @@ export type SessionUncheckedUpdateWithoutChiefPassInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8468,6 +8666,7 @@ export type SessionCreateWithoutGoalsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -8483,6 +8682,7 @@ export type SessionCreateWithoutGoalsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -8570,6 +8770,8 @@ export type SessionUncheckedCreateWithoutGoalsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -8672,6 +8874,7 @@ export type SessionUpdateWithoutGoalsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8687,6 +8890,7 @@ export type SessionUpdateWithoutGoalsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -8774,6 +8978,8 @@ export type SessionUncheckedUpdateWithoutGoalsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8860,6 +9066,7 @@ export type SessionCreateWithoutWakeupsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -8875,6 +9082,7 @@ export type SessionCreateWithoutWakeupsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -8962,6 +9170,8 @@ export type SessionUncheckedCreateWithoutWakeupsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -9064,6 +9274,7 @@ export type SessionUpdateWithoutWakeupsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9079,6 +9290,7 @@ export type SessionUpdateWithoutWakeupsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -9166,6 +9378,8 @@ export type SessionUncheckedUpdateWithoutWakeupsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9252,6 +9466,7 @@ export type SessionCreateWithoutReplyWatchesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -9267,6 +9482,7 @@ export type SessionCreateWithoutReplyWatchesInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -9354,6 +9570,8 @@ export type SessionUncheckedCreateWithoutReplyWatchesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -9456,6 +9674,7 @@ export type SessionUpdateWithoutReplyWatchesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9471,6 +9690,7 @@ export type SessionUpdateWithoutReplyWatchesInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -9558,6 +9778,8 @@ export type SessionUncheckedUpdateWithoutReplyWatchesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9644,6 +9866,7 @@ export type SessionCreateWithoutTeammatesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -9659,6 +9882,7 @@ export type SessionCreateWithoutTeammatesInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   comments?: Prisma.CommentCreateNestedManyWithoutSessionInput
@@ -9746,6 +9970,8 @@ export type SessionUncheckedCreateWithoutTeammatesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -9848,6 +10074,7 @@ export type SessionUpdateWithoutTeammatesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9863,6 +10090,7 @@ export type SessionUpdateWithoutTeammatesInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   comments?: Prisma.CommentUpdateManyWithoutSessionNestedInput
@@ -9950,6 +10178,8 @@ export type SessionUncheckedUpdateWithoutTeammatesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10036,6 +10266,7 @@ export type SessionCreateWithoutEventsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -10051,6 +10282,7 @@ export type SessionCreateWithoutEventsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
   comments?: Prisma.CommentCreateNestedManyWithoutSessionInput
@@ -10138,6 +10370,8 @@ export type SessionUncheckedCreateWithoutEventsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -10240,6 +10474,7 @@ export type SessionUpdateWithoutEventsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10255,6 +10490,7 @@ export type SessionUpdateWithoutEventsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
   comments?: Prisma.CommentUpdateManyWithoutSessionNestedInput
@@ -10342,6 +10578,8 @@ export type SessionUncheckedUpdateWithoutEventsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10428,6 +10666,7 @@ export type SessionCreateWithoutColdChunksInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -10443,6 +10682,7 @@ export type SessionCreateWithoutColdChunksInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -10530,6 +10770,8 @@ export type SessionUncheckedCreateWithoutColdChunksInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -10632,6 +10874,7 @@ export type SessionUpdateWithoutColdChunksInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10647,6 +10890,7 @@ export type SessionUpdateWithoutColdChunksInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -10734,6 +10978,8 @@ export type SessionUncheckedUpdateWithoutColdChunksInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10820,6 +11066,7 @@ export type SessionCreateWithoutEventVolumeInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -10835,6 +11082,7 @@ export type SessionCreateWithoutEventVolumeInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -10922,6 +11170,8 @@ export type SessionUncheckedCreateWithoutEventVolumeInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -11024,6 +11274,7 @@ export type SessionUpdateWithoutEventVolumeInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11039,6 +11290,7 @@ export type SessionUpdateWithoutEventVolumeInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -11126,6 +11378,8 @@ export type SessionUncheckedUpdateWithoutEventVolumeInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11212,6 +11466,7 @@ export type SessionCreateWithoutTokenUsageInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -11227,6 +11482,7 @@ export type SessionCreateWithoutTokenUsageInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
   comments?: Prisma.CommentCreateNestedManyWithoutSessionInput
@@ -11314,6 +11570,8 @@ export type SessionUncheckedCreateWithoutTokenUsageInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -11416,6 +11674,7 @@ export type SessionUpdateWithoutTokenUsageInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11431,6 +11690,7 @@ export type SessionUpdateWithoutTokenUsageInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
   comments?: Prisma.CommentUpdateManyWithoutSessionNestedInput
@@ -11518,6 +11778,8 @@ export type SessionUncheckedUpdateWithoutTokenUsageInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11604,6 +11866,7 @@ export type SessionCreateWithoutAccountInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -11618,6 +11881,7 @@ export type SessionCreateWithoutAccountInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -11705,6 +11969,8 @@ export type SessionUncheckedCreateWithoutAccountInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -11818,6 +12084,7 @@ export type SessionCreateWithoutPullRequestsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -11833,6 +12100,7 @@ export type SessionCreateWithoutPullRequestsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -11920,6 +12188,8 @@ export type SessionUncheckedCreateWithoutPullRequestsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -12011,6 +12281,7 @@ export type SessionCreateWithoutReviewsOfInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -12026,6 +12297,7 @@ export type SessionCreateWithoutReviewsOfInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -12113,6 +12385,8 @@ export type SessionUncheckedCreateWithoutReviewsOfInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -12215,6 +12489,7 @@ export type SessionUpdateWithoutPullRequestsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12230,6 +12505,7 @@ export type SessionUpdateWithoutPullRequestsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -12317,6 +12593,8 @@ export type SessionUncheckedUpdateWithoutPullRequestsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12414,6 +12692,7 @@ export type SessionUpdateWithoutReviewsOfInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12429,6 +12708,7 @@ export type SessionUpdateWithoutReviewsOfInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -12516,6 +12796,8 @@ export type SessionUncheckedUpdateWithoutReviewsOfInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12602,6 +12884,7 @@ export type SessionCreateWithoutCommentsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -12617,6 +12900,7 @@ export type SessionCreateWithoutCommentsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -12704,6 +12988,8 @@ export type SessionUncheckedCreateWithoutCommentsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -12806,6 +13092,7 @@ export type SessionUpdateWithoutCommentsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12821,6 +13108,7 @@ export type SessionUpdateWithoutCommentsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -12908,6 +13196,8 @@ export type SessionUncheckedUpdateWithoutCommentsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12994,6 +13284,7 @@ export type SessionCreateWithoutConnectionCallsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -13009,6 +13300,7 @@ export type SessionCreateWithoutConnectionCallsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -13096,6 +13388,8 @@ export type SessionUncheckedCreateWithoutConnectionCallsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -13198,6 +13492,7 @@ export type SessionUpdateWithoutConnectionCallsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -13213,6 +13508,7 @@ export type SessionUpdateWithoutConnectionCallsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -13300,6 +13596,8 @@ export type SessionUncheckedUpdateWithoutConnectionCallsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -13386,6 +13684,7 @@ export type SessionCreateWithoutTriggerInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -13400,6 +13699,7 @@ export type SessionCreateWithoutTriggerInput = {
   parent?: Prisma.SessionCreateNestedOneWithoutChildrenInput
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -13487,6 +13787,8 @@ export type SessionUncheckedCreateWithoutTriggerInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -13600,6 +13902,7 @@ export type SessionCreateWithoutTicketsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -13615,6 +13918,7 @@ export type SessionCreateWithoutTicketsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -13702,6 +14006,8 @@ export type SessionUncheckedCreateWithoutTicketsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -13804,6 +14110,7 @@ export type SessionUpdateWithoutTicketsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -13819,6 +14126,7 @@ export type SessionUpdateWithoutTicketsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -13906,6 +14214,8 @@ export type SessionUncheckedUpdateWithoutTicketsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -13992,6 +14302,7 @@ export type SessionCreateWithoutDocumentsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -14007,6 +14318,7 @@ export type SessionCreateWithoutDocumentsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -14094,6 +14406,8 @@ export type SessionUncheckedCreateWithoutDocumentsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -14196,6 +14510,7 @@ export type SessionUpdateWithoutDocumentsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14211,6 +14526,7 @@ export type SessionUpdateWithoutDocumentsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -14298,6 +14614,8 @@ export type SessionUncheckedUpdateWithoutDocumentsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14384,6 +14702,7 @@ export type SessionCreateWithoutListItemsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -14399,6 +14718,7 @@ export type SessionCreateWithoutListItemsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -14486,6 +14806,8 @@ export type SessionUncheckedCreateWithoutListItemsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -14588,6 +14910,7 @@ export type SessionUpdateWithoutListItemsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14603,6 +14926,7 @@ export type SessionUpdateWithoutListItemsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -14690,6 +15014,8 @@ export type SessionUncheckedUpdateWithoutListItemsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14776,6 +15102,7 @@ export type SessionCreateWithoutSentAttachmentsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -14791,6 +15118,7 @@ export type SessionCreateWithoutSentAttachmentsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -14878,6 +15206,8 @@ export type SessionUncheckedCreateWithoutSentAttachmentsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -14980,6 +15310,7 @@ export type SessionUpdateWithoutSentAttachmentsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14995,6 +15326,7 @@ export type SessionUpdateWithoutSentAttachmentsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -15082,6 +15414,8 @@ export type SessionUncheckedUpdateWithoutSentAttachmentsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -15168,6 +15502,7 @@ export type SessionCreateWithoutAttachmentsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -15183,6 +15518,7 @@ export type SessionCreateWithoutAttachmentsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -15270,6 +15606,8 @@ export type SessionUncheckedCreateWithoutAttachmentsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -15372,6 +15710,7 @@ export type SessionUpdateWithoutAttachmentsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -15387,6 +15726,7 @@ export type SessionUpdateWithoutAttachmentsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -15474,6 +15814,8 @@ export type SessionUncheckedUpdateWithoutAttachmentsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -15560,6 +15902,7 @@ export type SessionCreateWithoutProjectInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -15575,6 +15918,7 @@ export type SessionCreateWithoutProjectInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -15662,6 +16006,8 @@ export type SessionUncheckedCreateWithoutProjectInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -15774,6 +16120,7 @@ export type SessionCreateWithoutRootOfPlaybookRunInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -15789,6 +16136,7 @@ export type SessionCreateWithoutRootOfPlaybookRunInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -15876,6 +16224,8 @@ export type SessionUncheckedCreateWithoutRootOfPlaybookRunInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -15967,6 +16317,7 @@ export type SessionCreateWithoutPlaybookRunInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -15982,6 +16333,7 @@ export type SessionCreateWithoutPlaybookRunInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -16069,6 +16421,8 @@ export type SessionUncheckedCreateWithoutPlaybookRunInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -16176,6 +16530,7 @@ export type SessionUpdateWithoutRootOfPlaybookRunInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -16191,6 +16546,7 @@ export type SessionUpdateWithoutRootOfPlaybookRunInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -16278,6 +16634,8 @@ export type SessionUncheckedUpdateWithoutRootOfPlaybookRunInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -16380,6 +16738,7 @@ export type SessionCreateWithoutPlaybookDryRunsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -16395,6 +16754,7 @@ export type SessionCreateWithoutPlaybookDryRunsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -16482,6 +16842,8 @@ export type SessionUncheckedCreateWithoutPlaybookDryRunsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -16584,6 +16946,7 @@ export type SessionUpdateWithoutPlaybookDryRunsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -16599,6 +16962,7 @@ export type SessionUpdateWithoutPlaybookDryRunsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -16686,6 +17050,8 @@ export type SessionUncheckedUpdateWithoutPlaybookDryRunsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -16772,6 +17138,7 @@ export type SessionCreateWithoutFollowersInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -16787,6 +17154,7 @@ export type SessionCreateWithoutFollowersInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -16874,6 +17242,8 @@ export type SessionUncheckedCreateWithoutFollowersInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -16965,6 +17335,7 @@ export type SessionCreateWithoutFollowingInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -16980,6 +17351,7 @@ export type SessionCreateWithoutFollowingInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -17067,6 +17439,8 @@ export type SessionUncheckedCreateWithoutFollowingInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -17169,6 +17543,7 @@ export type SessionUpdateWithoutFollowersInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17184,6 +17559,7 @@ export type SessionUpdateWithoutFollowersInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -17271,6 +17647,8 @@ export type SessionUncheckedUpdateWithoutFollowersInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17368,6 +17746,7 @@ export type SessionUpdateWithoutFollowingInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17383,6 +17762,7 @@ export type SessionUpdateWithoutFollowingInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -17470,6 +17850,8 @@ export type SessionUncheckedUpdateWithoutFollowingInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17556,6 +17938,7 @@ export type SessionCreateWithoutMailAliasesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -17571,6 +17954,7 @@ export type SessionCreateWithoutMailAliasesInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -17658,6 +18042,8 @@ export type SessionUncheckedCreateWithoutMailAliasesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -17760,6 +18146,7 @@ export type SessionUpdateWithoutMailAliasesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17775,6 +18162,7 @@ export type SessionUpdateWithoutMailAliasesInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -17862,6 +18250,8 @@ export type SessionUncheckedUpdateWithoutMailAliasesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17948,6 +18338,7 @@ export type SessionCreateWithoutMailMessagesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -17963,6 +18354,7 @@ export type SessionCreateWithoutMailMessagesInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -18050,6 +18442,8 @@ export type SessionUncheckedCreateWithoutMailMessagesInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -18152,6 +18546,7 @@ export type SessionUpdateWithoutMailMessagesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -18167,6 +18562,7 @@ export type SessionUpdateWithoutMailMessagesInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -18254,6 +18650,8 @@ export type SessionUncheckedUpdateWithoutMailMessagesInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -18340,6 +18738,7 @@ export type SessionCreateWithoutHeldCallsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -18355,6 +18754,7 @@ export type SessionCreateWithoutHeldCallsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -18442,6 +18842,8 @@ export type SessionUncheckedCreateWithoutHeldCallsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -18544,6 +18946,7 @@ export type SessionUpdateWithoutHeldCallsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -18559,6 +18962,7 @@ export type SessionUpdateWithoutHeldCallsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -18646,6 +19050,8 @@ export type SessionUncheckedUpdateWithoutHeldCallsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -18732,6 +19138,7 @@ export type SessionCreateWithoutRunnerCommandsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -18747,6 +19154,7 @@ export type SessionCreateWithoutRunnerCommandsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -18834,6 +19242,8 @@ export type SessionUncheckedCreateWithoutRunnerCommandsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -18936,6 +19346,7 @@ export type SessionUpdateWithoutRunnerCommandsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -18951,6 +19362,7 @@ export type SessionUpdateWithoutRunnerCommandsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -19038,6 +19450,8 @@ export type SessionUncheckedUpdateWithoutRunnerCommandsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19124,6 +19538,7 @@ export type SessionCreateWithoutFolderBackupsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -19139,6 +19554,7 @@ export type SessionCreateWithoutFolderBackupsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -19226,6 +19642,8 @@ export type SessionUncheckedCreateWithoutFolderBackupsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -19328,6 +19746,7 @@ export type SessionUpdateWithoutFolderBackupsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19343,6 +19762,7 @@ export type SessionUpdateWithoutFolderBackupsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -19430,6 +19850,8 @@ export type SessionUncheckedUpdateWithoutFolderBackupsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19479,6 +19901,224 @@ export type SessionUncheckedUpdateWithoutFolderBackupsInput = {
   initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutSessionNestedInput
 }
 
+export type SessionCreateWithoutBrowserProfileInput = {
+  id?: string
+  organizationId: string
+  title: string
+  status?: $Enums.SessionStatus
+  private?: boolean
+  othersMayPrompt?: boolean
+  controlledByMemberId?: string | null
+  askedByMemberId?: string | null
+  origin?: $Enums.SessionOrigin
+  rootId?: string | null
+  wakeEach?: boolean
+  parentTeammateId?: string | null
+  awaited?: boolean
+  awaitUntil?: Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Date | string | null
+  reportDueAt?: Date | string | null
+  conversationKey?: string | null
+  archivedAt?: Date | string | null
+  doneAt?: Date | string | null
+  doneSummary?: string | null
+  doneByType?: $Enums.ActorType | null
+  doneById?: string | null
+  choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
+  lastSeq?: number
+  coldSeq?: number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Date | string | null
+  movedFrom?: string | null
+  movedSeq?: number | null
+  effort?: string | null
+  harness?: string | null
+  model?: string | null
+  runSeq?: number | null
+  browserPrivate?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  playbookTeammate?: string | null
+  surfacedAt?: Date | string | null
+  quiet?: boolean
+  chiefWordSeq?: number | null
+  workspace: Prisma.WorkspaceCreateNestedOneWithoutSessionsInput
+  teammate: Prisma.TeammateCreateNestedOneWithoutSessionsInput
+  startedBy: Prisma.MemberCreateNestedOneWithoutSessionsInput
+  computer: Prisma.ComputerCreateNestedOneWithoutSessionsInput
+  account?: Prisma.AccountCreateNestedOneWithoutSessionsInput
+  parent?: Prisma.SessionCreateNestedOneWithoutChildrenInput
+  children?: Prisma.SessionCreateNestedManyWithoutParentInput
+  trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
+  schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
+  tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
+  teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
+  comments?: Prisma.CommentCreateNestedManyWithoutSessionInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutSessionInput
+  tickets?: Prisma.TicketCreateNestedManyWithoutSessionInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutSessionInput
+  attachments?: Prisma.ThreadAttachmentCreateNestedManyWithoutSessionInput
+  sentAttachments?: Prisma.AttachmentCreateNestedManyWithoutSessionInput
+  pullRequests?: Prisma.PullRequestCreateNestedManyWithoutSessionInput
+  reviewsOf?: Prisma.PullRequestCreateNestedManyWithoutReviewSessionInput
+  reads?: Prisma.ThreadReadCreateNestedManyWithoutSessionInput
+  pins?: Prisma.ThreadPinCreateNestedManyWithoutSessionInput
+  laters?: Prisma.ThreadLaterCreateNestedManyWithoutSessionInput
+  task?: Prisma.TaskCreateNestedOneWithoutSessionInput
+  startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
+  startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
+  project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
+  heldCalls?: Prisma.HeldCallCreateNestedManyWithoutSessionInput
+  runnerCommands?: Prisma.RunnerCommandCreateNestedManyWithoutSessionInput
+  reportingSchedules?: Prisma.ScheduleCreateNestedManyWithoutParentSessionInput
+  playbookRun?: Prisma.PlaybookRunCreateNestedOneWithoutThreadsInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunCreateNestedOneWithoutRootSessionInput
+  mailMessages?: Prisma.MailMessageCreateNestedManyWithoutSessionInput
+  mailAliases?: Prisma.MailAliasCreateNestedManyWithoutSessionInput
+  playbookDryRuns?: Prisma.PlaybookDryRunCreateNestedManyWithoutSessionInput
+  following?: Prisma.ThreadFollowCreateNestedManyWithoutFollowerInput
+  followers?: Prisma.ThreadFollowCreateNestedManyWithoutSessionInput
+  folderBackups?: Prisma.FolderBackupCreateNestedManyWithoutSessionInput
+  coldChunks?: Prisma.ColdEventChunkCreateNestedManyWithoutSessionInput
+  eventVolume?: Prisma.ThreadEventVolumeCreateNestedOneWithoutSessionInput
+  listItems?: Prisma.ListItemThreadCreateNestedManyWithoutSessionInput
+  chiefDecisions?: Prisma.ChiefDecisionCreateNestedManyWithoutSessionInput
+  chiefDecision?: Prisma.ChiefDecisionCreateNestedOneWithoutChildInput
+  chiefPass?: Prisma.ChiefPassCreateNestedOneWithoutThreadInput
+  goals?: Prisma.GoalCreateNestedManyWithoutSessionInput
+  initiative?: Prisma.InitiativeCreateNestedOneWithoutSessionsInput
+  initiativeActions?: Prisma.InitiativeActionCreateNestedManyWithoutSessionInput
+  initiativeOutputs?: Prisma.InitiativeOutputCreateNestedManyWithoutSessionInput
+}
+
+export type SessionUncheckedCreateWithoutBrowserProfileInput = {
+  id?: string
+  organizationId: string
+  workspaceId: string
+  teammateId: string
+  startedByMemberId: string
+  computerId: string
+  accountId?: string | null
+  title: string
+  status?: $Enums.SessionStatus
+  private?: boolean
+  othersMayPrompt?: boolean
+  controlledByMemberId?: string | null
+  askedByMemberId?: string | null
+  origin?: $Enums.SessionOrigin
+  parentId?: string | null
+  rootId?: string | null
+  wakeEach?: boolean
+  parentTeammateId?: string | null
+  awaited?: boolean
+  awaitUntil?: Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Date | string | null
+  reportDueAt?: Date | string | null
+  triggerId?: string | null
+  conversationKey?: string | null
+  scheduleId?: string | null
+  archivedAt?: Date | string | null
+  doneAt?: Date | string | null
+  doneSummary?: string | null
+  doneByType?: $Enums.ActorType | null
+  doneById?: string | null
+  choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
+  lastSeq?: number
+  coldSeq?: number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Date | string | null
+  movedFrom?: string | null
+  movedSeq?: number | null
+  effort?: string | null
+  harness?: string | null
+  model?: string | null
+  runSeq?: number | null
+  browserPrivate?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  taskId?: string | null
+  startedFromId?: string | null
+  projectId?: string | null
+  playbookRunId?: string | null
+  playbookTeammate?: string | null
+  surfacedAt?: Date | string | null
+  quiet?: boolean
+  chiefDecisionId?: string | null
+  chiefPassId?: string | null
+  chiefWordSeq?: number | null
+  initiativeId?: string | null
+  children?: Prisma.SessionUncheckedCreateNestedManyWithoutParentInput
+  events?: Prisma.SessionEventUncheckedCreateNestedManyWithoutSessionInput
+  tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutSessionInput
+  teammates?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutSessionInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutSessionInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutSessionInput
+  tickets?: Prisma.TicketUncheckedCreateNestedManyWithoutSessionInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutSessionInput
+  attachments?: Prisma.ThreadAttachmentUncheckedCreateNestedManyWithoutSessionInput
+  sentAttachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutSessionInput
+  pullRequests?: Prisma.PullRequestUncheckedCreateNestedManyWithoutSessionInput
+  reviewsOf?: Prisma.PullRequestUncheckedCreateNestedManyWithoutReviewSessionInput
+  reads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutSessionInput
+  pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
+  laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
+  startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
+  heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutSessionInput
+  reportingSchedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutParentSessionInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunUncheckedCreateNestedOneWithoutRootSessionInput
+  mailMessages?: Prisma.MailMessageUncheckedCreateNestedManyWithoutSessionInput
+  mailAliases?: Prisma.MailAliasUncheckedCreateNestedManyWithoutSessionInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedCreateNestedManyWithoutSessionInput
+  following?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutFollowerInput
+  followers?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutSessionInput
+  folderBackups?: Prisma.FolderBackupUncheckedCreateNestedManyWithoutSessionInput
+  coldChunks?: Prisma.ColdEventChunkUncheckedCreateNestedManyWithoutSessionInput
+  eventVolume?: Prisma.ThreadEventVolumeUncheckedCreateNestedOneWithoutSessionInput
+  listItems?: Prisma.ListItemThreadUncheckedCreateNestedManyWithoutSessionInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedCreateNestedManyWithoutSessionInput
+  goals?: Prisma.GoalUncheckedCreateNestedManyWithoutSessionInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedCreateNestedManyWithoutSessionInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedCreateNestedManyWithoutSessionInput
+}
+
+export type SessionCreateOrConnectWithoutBrowserProfileInput = {
+  where: Prisma.SessionWhereUniqueInput
+  create: Prisma.XOR<Prisma.SessionCreateWithoutBrowserProfileInput, Prisma.SessionUncheckedCreateWithoutBrowserProfileInput>
+}
+
+export type SessionCreateManyBrowserProfileInputEnvelope = {
+  data: Prisma.SessionCreateManyBrowserProfileInput | Prisma.SessionCreateManyBrowserProfileInput[]
+  skipDuplicates?: boolean
+}
+
+export type SessionUpsertWithWhereUniqueWithoutBrowserProfileInput = {
+  where: Prisma.SessionWhereUniqueInput
+  update: Prisma.XOR<Prisma.SessionUpdateWithoutBrowserProfileInput, Prisma.SessionUncheckedUpdateWithoutBrowserProfileInput>
+  create: Prisma.XOR<Prisma.SessionCreateWithoutBrowserProfileInput, Prisma.SessionUncheckedCreateWithoutBrowserProfileInput>
+}
+
+export type SessionUpdateWithWhereUniqueWithoutBrowserProfileInput = {
+  where: Prisma.SessionWhereUniqueInput
+  data: Prisma.XOR<Prisma.SessionUpdateWithoutBrowserProfileInput, Prisma.SessionUncheckedUpdateWithoutBrowserProfileInput>
+}
+
+export type SessionUpdateManyWithWhereWithoutBrowserProfileInput = {
+  where: Prisma.SessionScalarWhereInput
+  data: Prisma.XOR<Prisma.SessionUpdateManyMutationInput, Prisma.SessionUncheckedUpdateManyWithoutBrowserProfileInput>
+}
+
 export type SessionCreateWithoutInitiativeInput = {
   id?: string
   organizationId: string
@@ -19516,6 +20156,7 @@ export type SessionCreateWithoutInitiativeInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -19531,6 +20172,7 @@ export type SessionCreateWithoutInitiativeInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -19618,6 +20260,8 @@ export type SessionUncheckedCreateWithoutInitiativeInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -19730,6 +20374,7 @@ export type SessionCreateWithoutInitiativeActionsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -19745,6 +20390,7 @@ export type SessionCreateWithoutInitiativeActionsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -19832,6 +20478,8 @@ export type SessionUncheckedCreateWithoutInitiativeActionsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -19934,6 +20582,7 @@ export type SessionUpdateWithoutInitiativeActionsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19949,6 +20598,7 @@ export type SessionUpdateWithoutInitiativeActionsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -20036,6 +20686,8 @@ export type SessionUncheckedUpdateWithoutInitiativeActionsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20122,6 +20774,7 @@ export type SessionCreateWithoutInitiativeOutputsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookTeammate?: string | null
@@ -20137,6 +20790,7 @@ export type SessionCreateWithoutInitiativeOutputsInput = {
   children?: Prisma.SessionCreateNestedManyWithoutParentInput
   trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
   schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
   events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
   teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
@@ -20224,6 +20878,8 @@ export type SessionUncheckedCreateWithoutInitiativeOutputsInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -20326,6 +20982,7 @@ export type SessionUpdateWithoutInitiativeOutputsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20341,6 +20998,7 @@ export type SessionUpdateWithoutInitiativeOutputsInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -20428,6 +21086,8 @@ export type SessionUncheckedUpdateWithoutInitiativeOutputsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20521,6 +21181,8 @@ export type SessionCreateManyStartedByInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -20573,6 +21235,7 @@ export type SessionUpdateWithoutStartedByInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20587,6 +21250,7 @@ export type SessionUpdateWithoutStartedByInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -20674,6 +21338,8 @@ export type SessionUncheckedUpdateWithoutStartedByInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20768,6 +21434,8 @@ export type SessionUncheckedUpdateManyWithoutStartedByInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20827,6 +21495,8 @@ export type SessionCreateManyWorkspaceInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -20879,6 +21549,7 @@ export type SessionUpdateWithoutWorkspaceInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20893,6 +21564,7 @@ export type SessionUpdateWithoutWorkspaceInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -20980,6 +21652,8 @@ export type SessionUncheckedUpdateWithoutWorkspaceInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21074,6 +21748,8 @@ export type SessionUncheckedUpdateManyWithoutWorkspaceInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21133,6 +21809,8 @@ export type SessionCreateManyComputerInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -21185,6 +21863,7 @@ export type SessionUpdateWithoutComputerInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21199,6 +21878,7 @@ export type SessionUpdateWithoutComputerInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -21286,6 +21966,8 @@ export type SessionUncheckedUpdateWithoutComputerInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21380,6 +22062,8 @@ export type SessionUncheckedUpdateManyWithoutComputerInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21439,6 +22123,8 @@ export type SessionCreateManyTeammateInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -21491,6 +22177,7 @@ export type SessionUpdateWithoutTeammateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21505,6 +22192,7 @@ export type SessionUpdateWithoutTeammateInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -21592,6 +22280,8 @@ export type SessionUncheckedUpdateWithoutTeammateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21686,6 +22376,8 @@ export type SessionUncheckedUpdateManyWithoutTeammateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21745,6 +22437,8 @@ export type SessionCreateManyParentInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -21805,6 +22499,8 @@ export type SessionCreateManyStartedFromInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -21856,6 +22552,7 @@ export type SessionUpdateWithoutParentInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21870,6 +22567,7 @@ export type SessionUpdateWithoutParentInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -21957,6 +22655,8 @@ export type SessionUncheckedUpdateWithoutParentInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22051,6 +22751,8 @@ export type SessionUncheckedUpdateManyWithoutParentInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22103,6 +22805,7 @@ export type SessionUpdateWithoutStartedFromInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22118,6 +22821,7 @@ export type SessionUpdateWithoutStartedFromInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -22205,6 +22909,8 @@ export type SessionUncheckedUpdateWithoutStartedFromInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22299,6 +23005,8 @@ export type SessionUncheckedUpdateManyWithoutStartedFromInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22357,6 +23065,8 @@ export type SessionCreateManyScheduleInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -22409,6 +23119,7 @@ export type SessionUpdateWithoutScheduleInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22423,6 +23134,7 @@ export type SessionUpdateWithoutScheduleInput = {
   parent?: Prisma.SessionUpdateOneWithoutChildrenNestedInput
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -22510,6 +23222,8 @@ export type SessionUncheckedUpdateWithoutScheduleInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22604,6 +23318,8 @@ export type SessionUncheckedUpdateManyWithoutScheduleInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22663,6 +23379,8 @@ export type SessionCreateManyAccountInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -22715,6 +23433,7 @@ export type SessionUpdateWithoutAccountInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22729,6 +23448,7 @@ export type SessionUpdateWithoutAccountInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -22816,6 +23536,8 @@ export type SessionUncheckedUpdateWithoutAccountInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22910,6 +23632,8 @@ export type SessionUncheckedUpdateManyWithoutAccountInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22969,6 +23693,8 @@ export type SessionCreateManyTriggerInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -23021,6 +23747,7 @@ export type SessionUpdateWithoutTriggerInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23035,6 +23762,7 @@ export type SessionUpdateWithoutTriggerInput = {
   parent?: Prisma.SessionUpdateOneWithoutChildrenNestedInput
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -23122,6 +23850,8 @@ export type SessionUncheckedUpdateWithoutTriggerInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23216,6 +23946,8 @@ export type SessionUncheckedUpdateManyWithoutTriggerInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23276,6 +24008,8 @@ export type SessionCreateManyProjectInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -23327,6 +24061,7 @@ export type SessionUpdateWithoutProjectInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23342,6 +24077,7 @@ export type SessionUpdateWithoutProjectInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -23429,6 +24165,8 @@ export type SessionUncheckedUpdateWithoutProjectInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23523,6 +24261,8 @@ export type SessionUncheckedUpdateManyWithoutProjectInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23582,6 +24322,8 @@ export type SessionCreateManyPlaybookRunInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -23633,6 +24375,7 @@ export type SessionUpdateWithoutPlaybookRunInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23648,6 +24391,7 @@ export type SessionUpdateWithoutPlaybookRunInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -23735,6 +24479,8 @@ export type SessionUncheckedUpdateWithoutPlaybookRunInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23829,11 +24575,327 @@ export type SessionUncheckedUpdateManyWithoutPlaybookRunInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  chiefDecisionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chiefPassId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chiefWordSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  initiativeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type SessionCreateManyBrowserProfileInput = {
+  id?: string
+  organizationId: string
+  workspaceId: string
+  teammateId: string
+  startedByMemberId: string
+  computerId: string
+  accountId?: string | null
+  title: string
+  status?: $Enums.SessionStatus
+  private?: boolean
+  othersMayPrompt?: boolean
+  controlledByMemberId?: string | null
+  askedByMemberId?: string | null
+  origin?: $Enums.SessionOrigin
+  parentId?: string | null
+  rootId?: string | null
+  wakeEach?: boolean
+  parentTeammateId?: string | null
+  awaited?: boolean
+  awaitUntil?: Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Date | string | null
+  reportDueAt?: Date | string | null
+  triggerId?: string | null
+  conversationKey?: string | null
+  scheduleId?: string | null
+  archivedAt?: Date | string | null
+  doneAt?: Date | string | null
+  doneSummary?: string | null
+  doneByType?: $Enums.ActorType | null
+  doneById?: string | null
+  choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
+  lastSeq?: number
+  coldSeq?: number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Date | string | null
+  movedFrom?: string | null
+  movedSeq?: number | null
+  effort?: string | null
+  harness?: string | null
+  model?: string | null
+  runSeq?: number | null
+  browserPrivate?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  taskId?: string | null
+  startedFromId?: string | null
+  projectId?: string | null
+  playbookRunId?: string | null
+  playbookTeammate?: string | null
+  surfacedAt?: Date | string | null
+  quiet?: boolean
+  chiefDecisionId?: string | null
+  chiefPassId?: string | null
+  chiefWordSeq?: number | null
+  initiativeId?: string | null
+}
+
+export type SessionUpdateWithoutBrowserProfileInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  private?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  othersMayPrompt?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  controlledByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  askedByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  origin?: Prisma.EnumSessionOriginFieldUpdateOperationsInput | $Enums.SessionOrigin
+  rootId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wakeEach?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  parentTeammateId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  awaited?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  awaitUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportDueAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  conversationKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
+  doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  movedFrom?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  movedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  chiefWordSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSessionsNestedInput
+  teammate?: Prisma.TeammateUpdateOneRequiredWithoutSessionsNestedInput
+  startedBy?: Prisma.MemberUpdateOneRequiredWithoutSessionsNestedInput
+  computer?: Prisma.ComputerUpdateOneRequiredWithoutSessionsNestedInput
+  account?: Prisma.AccountUpdateOneWithoutSessionsNestedInput
+  parent?: Prisma.SessionUpdateOneWithoutChildrenNestedInput
+  children?: Prisma.SessionUpdateManyWithoutParentNestedInput
+  trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
+  schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
+  tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
+  teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutSessionNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutSessionNestedInput
+  tickets?: Prisma.TicketUpdateManyWithoutSessionNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutSessionNestedInput
+  attachments?: Prisma.ThreadAttachmentUpdateManyWithoutSessionNestedInput
+  sentAttachments?: Prisma.AttachmentUpdateManyWithoutSessionNestedInput
+  pullRequests?: Prisma.PullRequestUpdateManyWithoutSessionNestedInput
+  reviewsOf?: Prisma.PullRequestUpdateManyWithoutReviewSessionNestedInput
+  reads?: Prisma.ThreadReadUpdateManyWithoutSessionNestedInput
+  pins?: Prisma.ThreadPinUpdateManyWithoutSessionNestedInput
+  laters?: Prisma.ThreadLaterUpdateManyWithoutSessionNestedInput
+  task?: Prisma.TaskUpdateOneWithoutSessionNestedInput
+  startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
+  startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
+  project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
+  heldCalls?: Prisma.HeldCallUpdateManyWithoutSessionNestedInput
+  runnerCommands?: Prisma.RunnerCommandUpdateManyWithoutSessionNestedInput
+  reportingSchedules?: Prisma.ScheduleUpdateManyWithoutParentSessionNestedInput
+  playbookRun?: Prisma.PlaybookRunUpdateOneWithoutThreadsNestedInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunUpdateOneWithoutRootSessionNestedInput
+  mailMessages?: Prisma.MailMessageUpdateManyWithoutSessionNestedInput
+  mailAliases?: Prisma.MailAliasUpdateManyWithoutSessionNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUpdateManyWithoutSessionNestedInput
+  following?: Prisma.ThreadFollowUpdateManyWithoutFollowerNestedInput
+  followers?: Prisma.ThreadFollowUpdateManyWithoutSessionNestedInput
+  folderBackups?: Prisma.FolderBackupUpdateManyWithoutSessionNestedInput
+  coldChunks?: Prisma.ColdEventChunkUpdateManyWithoutSessionNestedInput
+  eventVolume?: Prisma.ThreadEventVolumeUpdateOneWithoutSessionNestedInput
+  listItems?: Prisma.ListItemThreadUpdateManyWithoutSessionNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUpdateManyWithoutSessionNestedInput
+  chiefDecision?: Prisma.ChiefDecisionUpdateOneWithoutChildNestedInput
+  chiefPass?: Prisma.ChiefPassUpdateOneWithoutThreadNestedInput
+  goals?: Prisma.GoalUpdateManyWithoutSessionNestedInput
+  initiative?: Prisma.InitiativeUpdateOneWithoutSessionsNestedInput
+  initiativeActions?: Prisma.InitiativeActionUpdateManyWithoutSessionNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUpdateManyWithoutSessionNestedInput
+}
+
+export type SessionUncheckedUpdateWithoutBrowserProfileInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  teammateId?: Prisma.StringFieldUpdateOperationsInput | string
+  startedByMemberId?: Prisma.StringFieldUpdateOperationsInput | string
+  computerId?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  private?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  othersMayPrompt?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  controlledByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  askedByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  origin?: Prisma.EnumSessionOriginFieldUpdateOperationsInput | $Enums.SessionOrigin
+  parentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  rootId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wakeEach?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  parentTeammateId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  awaited?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  awaitUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportDueAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  triggerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  conversationKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
+  doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  movedFrom?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  movedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  chiefDecisionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chiefPassId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chiefWordSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  initiativeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  children?: Prisma.SessionUncheckedUpdateManyWithoutParentNestedInput
+  events?: Prisma.SessionEventUncheckedUpdateManyWithoutSessionNestedInput
+  tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutSessionNestedInput
+  teammates?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutSessionNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutSessionNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutSessionNestedInput
+  tickets?: Prisma.TicketUncheckedUpdateManyWithoutSessionNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutSessionNestedInput
+  attachments?: Prisma.ThreadAttachmentUncheckedUpdateManyWithoutSessionNestedInput
+  sentAttachments?: Prisma.AttachmentUncheckedUpdateManyWithoutSessionNestedInput
+  pullRequests?: Prisma.PullRequestUncheckedUpdateManyWithoutSessionNestedInput
+  reviewsOf?: Prisma.PullRequestUncheckedUpdateManyWithoutReviewSessionNestedInput
+  reads?: Prisma.ThreadReadUncheckedUpdateManyWithoutSessionNestedInput
+  pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
+  laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
+  startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
+  heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutSessionNestedInput
+  reportingSchedules?: Prisma.ScheduleUncheckedUpdateManyWithoutParentSessionNestedInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunUncheckedUpdateOneWithoutRootSessionNestedInput
+  mailMessages?: Prisma.MailMessageUncheckedUpdateManyWithoutSessionNestedInput
+  mailAliases?: Prisma.MailAliasUncheckedUpdateManyWithoutSessionNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedUpdateManyWithoutSessionNestedInput
+  following?: Prisma.ThreadFollowUncheckedUpdateManyWithoutFollowerNestedInput
+  followers?: Prisma.ThreadFollowUncheckedUpdateManyWithoutSessionNestedInput
+  folderBackups?: Prisma.FolderBackupUncheckedUpdateManyWithoutSessionNestedInput
+  coldChunks?: Prisma.ColdEventChunkUncheckedUpdateManyWithoutSessionNestedInput
+  eventVolume?: Prisma.ThreadEventVolumeUncheckedUpdateOneWithoutSessionNestedInput
+  listItems?: Prisma.ListItemThreadUncheckedUpdateManyWithoutSessionNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedUpdateManyWithoutSessionNestedInput
+  goals?: Prisma.GoalUncheckedUpdateManyWithoutSessionNestedInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedUpdateManyWithoutSessionNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutSessionNestedInput
+}
+
+export type SessionUncheckedUpdateManyWithoutBrowserProfileInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  teammateId?: Prisma.StringFieldUpdateOperationsInput | string
+  startedByMemberId?: Prisma.StringFieldUpdateOperationsInput | string
+  computerId?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  private?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  othersMayPrompt?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  controlledByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  askedByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  origin?: Prisma.EnumSessionOriginFieldUpdateOperationsInput | $Enums.SessionOrigin
+  parentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  rootId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wakeEach?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  parentTeammateId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  awaited?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  awaitUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportDueAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  triggerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  conversationKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
+  doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  movedFrom?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  movedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -23888,6 +24950,8 @@ export type SessionCreateManyInitiativeInput = {
   harness?: string | null
   model?: string | null
   runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   taskId?: string | null
@@ -23939,6 +25003,7 @@ export type SessionUpdateWithoutInitiativeInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23954,6 +25019,7 @@ export type SessionUpdateWithoutInitiativeInput = {
   children?: Prisma.SessionUpdateManyWithoutParentNestedInput
   trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
   schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
   events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
   teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
@@ -24041,6 +25107,8 @@ export type SessionUncheckedUpdateWithoutInitiativeInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24135,6 +25203,8 @@ export type SessionUncheckedUpdateManyWithoutInitiativeInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24513,6 +25583,8 @@ export type SessionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   harness?: boolean
   model?: boolean
   runSeq?: boolean
+  browserProfileId?: boolean
+  browserPrivate?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   taskId?: boolean
@@ -24535,6 +25607,7 @@ export type SessionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   children?: boolean | Prisma.Session$childrenArgs<ExtArgs>
   trigger?: boolean | Prisma.Session$triggerArgs<ExtArgs>
   schedule?: boolean | Prisma.Session$scheduleArgs<ExtArgs>
+  browserProfile?: boolean | Prisma.Session$browserProfileArgs<ExtArgs>
   events?: boolean | Prisma.Session$eventsArgs<ExtArgs>
   tokenUsage?: boolean | Prisma.Session$tokenUsageArgs<ExtArgs>
   teammates?: boolean | Prisma.Session$teammatesArgs<ExtArgs>
@@ -24624,6 +25697,8 @@ export type SessionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   harness?: boolean
   model?: boolean
   runSeq?: boolean
+  browserProfileId?: boolean
+  browserPrivate?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   taskId?: boolean
@@ -24645,6 +25720,7 @@ export type SessionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   parent?: boolean | Prisma.Session$parentArgs<ExtArgs>
   trigger?: boolean | Prisma.Session$triggerArgs<ExtArgs>
   schedule?: boolean | Prisma.Session$scheduleArgs<ExtArgs>
+  browserProfile?: boolean | Prisma.Session$browserProfileArgs<ExtArgs>
   task?: boolean | Prisma.Session$taskArgs<ExtArgs>
   startedFrom?: boolean | Prisma.Session$startedFromArgs<ExtArgs>
   project?: boolean | Prisma.Session$projectArgs<ExtArgs>
@@ -24699,6 +25775,8 @@ export type SessionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   harness?: boolean
   model?: boolean
   runSeq?: boolean
+  browserProfileId?: boolean
+  browserPrivate?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   taskId?: boolean
@@ -24720,6 +25798,7 @@ export type SessionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   parent?: boolean | Prisma.Session$parentArgs<ExtArgs>
   trigger?: boolean | Prisma.Session$triggerArgs<ExtArgs>
   schedule?: boolean | Prisma.Session$scheduleArgs<ExtArgs>
+  browserProfile?: boolean | Prisma.Session$browserProfileArgs<ExtArgs>
   task?: boolean | Prisma.Session$taskArgs<ExtArgs>
   startedFrom?: boolean | Prisma.Session$startedFromArgs<ExtArgs>
   project?: boolean | Prisma.Session$projectArgs<ExtArgs>
@@ -24774,6 +25853,8 @@ export type SessionSelectScalar = {
   harness?: boolean
   model?: boolean
   runSeq?: boolean
+  browserProfileId?: boolean
+  browserPrivate?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   taskId?: boolean
@@ -24789,7 +25870,7 @@ export type SessionSelectScalar = {
   initiativeId?: boolean
 }
 
-export type SessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "startedByMemberId" | "computerId" | "accountId" | "title" | "status" | "private" | "othersMayPrompt" | "controlledByMemberId" | "askedByMemberId" | "origin" | "parentId" | "rootId" | "wakeEach" | "parentTeammateId" | "awaited" | "awaitUntil" | "report" | "reportDeliveredAt" | "reportDueAt" | "triggerId" | "conversationKey" | "scheduleId" | "archivedAt" | "doneAt" | "doneSummary" | "doneByType" | "doneById" | "choicesDismissedSeq" | "choicesSeq" | "choicesThrough" | "lastSeq" | "coldSeq" | "move" | "movedAt" | "movedFrom" | "movedSeq" | "effort" | "harness" | "model" | "runSeq" | "createdAt" | "updatedAt" | "taskId" | "startedFromId" | "projectId" | "playbookRunId" | "playbookTeammate" | "surfacedAt" | "quiet" | "chiefDecisionId" | "chiefPassId" | "chiefWordSeq" | "initiativeId", ExtArgs["result"]["session"]>
+export type SessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "startedByMemberId" | "computerId" | "accountId" | "title" | "status" | "private" | "othersMayPrompt" | "controlledByMemberId" | "askedByMemberId" | "origin" | "parentId" | "rootId" | "wakeEach" | "parentTeammateId" | "awaited" | "awaitUntil" | "report" | "reportDeliveredAt" | "reportDueAt" | "triggerId" | "conversationKey" | "scheduleId" | "archivedAt" | "doneAt" | "doneSummary" | "doneByType" | "doneById" | "choicesDismissedSeq" | "choicesSeq" | "choicesThrough" | "lastSeq" | "coldSeq" | "move" | "movedAt" | "movedFrom" | "movedSeq" | "effort" | "harness" | "model" | "runSeq" | "browserProfileId" | "browserPrivate" | "createdAt" | "updatedAt" | "taskId" | "startedFromId" | "projectId" | "playbookRunId" | "playbookTeammate" | "surfacedAt" | "quiet" | "chiefDecisionId" | "chiefPassId" | "chiefWordSeq" | "initiativeId", ExtArgs["result"]["session"]>
 export type SessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   teammate?: boolean | Prisma.TeammateDefaultArgs<ExtArgs>
@@ -24800,6 +25881,7 @@ export type SessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs
   children?: boolean | Prisma.Session$childrenArgs<ExtArgs>
   trigger?: boolean | Prisma.Session$triggerArgs<ExtArgs>
   schedule?: boolean | Prisma.Session$scheduleArgs<ExtArgs>
+  browserProfile?: boolean | Prisma.Session$browserProfileArgs<ExtArgs>
   events?: boolean | Prisma.Session$eventsArgs<ExtArgs>
   tokenUsage?: boolean | Prisma.Session$tokenUsageArgs<ExtArgs>
   teammates?: boolean | Prisma.Session$teammatesArgs<ExtArgs>
@@ -24852,6 +25934,7 @@ export type SessionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   parent?: boolean | Prisma.Session$parentArgs<ExtArgs>
   trigger?: boolean | Prisma.Session$triggerArgs<ExtArgs>
   schedule?: boolean | Prisma.Session$scheduleArgs<ExtArgs>
+  browserProfile?: boolean | Prisma.Session$browserProfileArgs<ExtArgs>
   task?: boolean | Prisma.Session$taskArgs<ExtArgs>
   startedFrom?: boolean | Prisma.Session$startedFromArgs<ExtArgs>
   project?: boolean | Prisma.Session$projectArgs<ExtArgs>
@@ -24869,6 +25952,7 @@ export type SessionIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   parent?: boolean | Prisma.Session$parentArgs<ExtArgs>
   trigger?: boolean | Prisma.Session$triggerArgs<ExtArgs>
   schedule?: boolean | Prisma.Session$scheduleArgs<ExtArgs>
+  browserProfile?: boolean | Prisma.Session$browserProfileArgs<ExtArgs>
   task?: boolean | Prisma.Session$taskArgs<ExtArgs>
   startedFrom?: boolean | Prisma.Session$startedFromArgs<ExtArgs>
   project?: boolean | Prisma.Session$projectArgs<ExtArgs>
@@ -24890,6 +25974,7 @@ export type $SessionPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     children: Prisma.$SessionPayload<ExtArgs>[]
     trigger: Prisma.$TriggerPayload<ExtArgs> | null
     schedule: Prisma.$SchedulePayload<ExtArgs> | null
+    browserProfile: Prisma.$BrowserProfilePayload<ExtArgs> | null
     events: Prisma.$SessionEventPayload<ExtArgs>[]
     tokenUsage: Prisma.$TokenUsagePayload<ExtArgs>[]
     /**
@@ -25134,6 +26219,14 @@ export type $SessionPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
      * ended then, as a pick is saved only between turns. Null: never picked.
      */
     runSeq: number | null
+    /**
+     * Shared browser profile active for this thread; null inherits the teammate's default (unless browserPrivate is true).
+     */
+    browserProfileId: string | null
+    /**
+     * Explicitly forces the teammate's private browser, overriding Teammate.defaultBrowserProfileId.
+     */
+    browserPrivate: boolean
     createdAt: Date
     updatedAt: Date
     /**
@@ -25594,6 +26687,7 @@ export interface Prisma__SessionClient<T, Null = never, ExtArgs extends runtime.
   children<T extends Prisma.Session$childrenArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$childrenArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   trigger<T extends Prisma.Session$triggerArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$triggerArgs<ExtArgs>>): Prisma.Prisma__TriggerClient<runtime.Types.Result.GetResult<Prisma.$TriggerPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   schedule<T extends Prisma.Session$scheduleArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$scheduleArgs<ExtArgs>>): Prisma.Prisma__ScheduleClient<runtime.Types.Result.GetResult<Prisma.$SchedulePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  browserProfile<T extends Prisma.Session$browserProfileArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$browserProfileArgs<ExtArgs>>): Prisma.Prisma__BrowserProfileClient<runtime.Types.Result.GetResult<Prisma.$BrowserProfilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   events<T extends Prisma.Session$eventsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$eventsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SessionEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   tokenUsage<T extends Prisma.Session$tokenUsageArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$tokenUsageArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TokenUsagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   teammates<T extends Prisma.Session$teammatesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$teammatesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ThreadTeammatePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -25708,6 +26802,8 @@ export interface SessionFieldRefs {
   readonly harness: Prisma.FieldRef<"Session", 'String'>
   readonly model: Prisma.FieldRef<"Session", 'String'>
   readonly runSeq: Prisma.FieldRef<"Session", 'Int'>
+  readonly browserProfileId: Prisma.FieldRef<"Session", 'String'>
+  readonly browserPrivate: Prisma.FieldRef<"Session", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"Session", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Session", 'DateTime'>
   readonly taskId: Prisma.FieldRef<"Session", 'String'>
@@ -26219,6 +27315,25 @@ export type Session$scheduleArgs<ExtArgs extends runtime.Types.Extensions.Intern
    */
   include?: Prisma.ScheduleInclude<ExtArgs> | null
   where?: Prisma.ScheduleWhereInput
+}
+
+/**
+ * Session.browserProfile
+ */
+export type Session$browserProfileArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the BrowserProfile
+   */
+  select?: Prisma.BrowserProfileSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the BrowserProfile
+   */
+  omit?: Prisma.BrowserProfileOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.BrowserProfileInclude<ExtArgs> | null
+  where?: Prisma.BrowserProfileWhereInput
 }
 
 /**
