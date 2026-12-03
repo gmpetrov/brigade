@@ -455,8 +455,10 @@ function ThreadFilePanel({
             className="h-full"
           />
         ) : file.contentType === 'text/markdown' ? (
-          // Its own relative links open next to it.
-          <FileLinksProvider value={{ open: onOpen, base: folder, teammateId: file.teammateId }}>
+          // Its own relative links open next to it, and relative images load from the thread's folder.
+          <FileLinksProvider
+            value={{ open: onOpen, base: folder, threadId, teammateId: file.teammateId }}
+          >
             <Markdown text={file.text} className="px-5 py-4 text-sm" />
           </FileLinksProvider>
         ) : (
