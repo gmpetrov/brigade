@@ -41,6 +41,7 @@ import {
   KEPT_HEADERS,
   listHeadersOf,
   messageIds,
+  senderHeaders,
 } from './text.js'
 
 /** Mail left in its box is deleted after this. */
@@ -316,7 +317,7 @@ async function readMail(db: ScopedDb, scope: Scope, row: Row): Promise<Row> {
       text,
       headers,
       authentication: email.authentication ?? undefined,
-      automatic: automaticHeaders(headers),
+      automatic: automaticHeaders(senderHeaders(headers, row.address.publicAddress)),
       messageId: email.message_id ?? row.messageId,
       inReplyTo,
       references,
@@ -429,9 +430,19 @@ async function deliverMail(db: ScopedDb, scope: Scope, row: Row): Promise<Outcom
   // Brigade's test mail (Settings › Apps › Email): it arrived, which is all it is for.
   if ((row.headers as Record<string, string>)['x-brigade-test']) return { route: 'test' }
 
-  // A reply a person sent from Gmail, copied here by their own rule: theirs, not a new mail.
-  if (address.publicAddress && row.fromAddress === address.publicAddress.toLowerCase())
-    return { route: 'own_copy', note: 'a reply sent from the address itself' }
+  // A reply a person sent from Gmail, copied here by their own rule, or mail this address sent
+  // that came back to it: theirs, not a new mail. Not mail written to the address that a list at
+  // it (a Google Group) relayed From the address in its sender's name: that one is to the address,
+  // where a reply sent from it is to someone else.
+  const own = address.publicAddress?.toLowerCase()
+  if (own && row.fromAddress === own) {
+    const toIt = row.to.includes(own) || row.cc.includes(own)
+    const sentHere =
+      !!row.messageId &&
+      (await db.mailMessage.count({ where: { messageId: row.messageId, direction: 'out' } })) > 0
+    if (!toIt || sentHere)
+      return { route: 'own_copy', note: 'a reply sent from the address itself' }
+  }
 
   // The same mail came to another box of this workspace first (a copy to two addresses).
   if (row.messageId) {
@@ -585,7 +596,7 @@ async function deliverMail(db: ScopedDb, scope: Scope, row: Row): Promise<Outcom
     noise: await noiseOf(db, {
       fromAddress: row.fromAddress,
       aliasId: row.aliasId,
-      bulk: bulkHeaders(headers),
+      bulk: bulkHeaders(senderHeaders(headers, address.publicAddress)),
       bounce,
     }),
   }

@@ -108,7 +108,8 @@ address's journal (`GET /api/email/addresses/:id/journal`):
    sign-up's mail whose conversation has mail that stays: it marks the conversation as its thread's.
 
 Before these: a copy of a reply a person sent from the mailbox itself (`own_copy`, its From is the
-inbox's public address), the same `Message-ID` already delivered from another address of the
+inbox's public address and it is not written to that address, or its `Message-ID` is one this
+workspace sent), the same `Message-ID` already delivered from another address of the
 workspace (`duplicate`), a conversation that sent mail to threads 8 times within the hour (`loop`),
 and Brigade's test mail (`test`, `X-Brigade-Test`). A rule past its threads for the day (`perDay`,
 50 by default) leaves the mail in the box and opens one ticket (`cap`).
@@ -228,7 +229,10 @@ has to keep its messages there.
   of To do and its count. Decided once, as a mail is left in its box: `muted` (a sender in
   `MailMute`, by address or by a domain or one above it; never a public provider's domain),
   `sign_up` (to a sign-up address whose thread no longer waits), `automatic` (Auto-Submitted,
-  Precedence bulk or list, List-Id or List-Unsubscribe). A mail server's bounce stays To do. Gmail's mail keeps the same few headers (`keptHeaders`). It never
+  Precedence bulk or list, List-Id or List-Unsubscribe; not those a list at the mailbox's own
+  address added, such as a Google Group at `support@acme.com` forwarding to it, which puts them on
+  every mail it relays: `senderHeaders`). A Google Group writes a sender with a strict DMARC policy
+  From its own address ("'Name' via group"): written to the address, that is not an `own_copy`. A mail server's bounce stays To do. Gmail's mail keeps the same few headers (`keptHeaders`). It never
   changes where a mail goes. Resend gives the List-* headers folded into one `list` header (a JSON
   object), read back under their names (`listHeadersOf`). Move to To do clears it for the
   conversation; muting moves what waits from that sender; unmuting sorts each of its mails again (another mute that still holds, a sign-up's, a list's). Mail to a sign-up
