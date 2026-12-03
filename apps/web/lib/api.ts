@@ -2,6 +2,7 @@
 import {
   type Effort,
   TeammateHarness,
+  loginOf,
   modelLabel,
   playbookApprovalOf,
   type FolderRule,
@@ -28,6 +29,7 @@ import type {
   ChiefDecisionView,
   GoalView,
   PullReview,
+  ResumeUsagePausedResult,
   RunOutcome,
   ReviewPolicy,
   SkillProposalPayload,
@@ -924,6 +926,8 @@ export type Account = {
   shared: boolean
   /** Who added it. */
   addedBy: string
+  /** Paused threads waiting on a usage limit for this account's provider that the member can resume. */
+  pausedThreads?: number
 }
 
 export type ComputersResponse = {
@@ -1336,6 +1340,7 @@ export type Ticket = {
     limit?: number
     used?: number
     accountId?: string
+    provider?: Account['provider']
     memberId?: string
     triggerId?: string
     pullRequest?: { repository: string; number: number }
@@ -1359,6 +1364,8 @@ export type Ticket = {
     id: string
     title: string
     origin: 'member' | 'trigger' | 'schedule' | 'child'
+    status?: string
+    accountId?: string | null
     startedByMemberId: string
     projectId: string | null
     /** A child thread's parent: out of the sidebar, its ticket marks the parent there. */
@@ -1372,7 +1379,7 @@ export type Ticket = {
     archivedAt: string | null
     /** Its thread (a child's: its parent) put away for later by this member: none waits on them. */
     laterAt?: string | null
-    teammate: { id: string; name: string }
+    teammate: { id: string; name: string; harness?: string; model?: string | null }
     /** Where it runs, and who has taken it over: Home's takeover from a ticket. */
     computer?: { kind: string }
     controlledByMemberId?: string | null
@@ -1384,13 +1391,39 @@ export type Ticket = {
   playbook?: { id: string; name: string; count: number; yours: number } | null
 }
 
+/** Which login provider a usage-limit ticket belongs to. */
+export function usageLimitProvider(t: Ticket): Account['provider'] {
+  if (t.payload.provider) return t.payload.provider
+  const harness = TeammateHarness.safeParse(t.session?.teammate.harness)
+  if (harness.success) return loginOf(harness.data, t.session?.teammate.model ?? null)
+  return 'claude_code'
+}
+
 /**
  * What a ticket is one item of, wherever things waiting on a person are listed or counted
- * (Home, the sidebar's count, the badge): itself, or its playbook's approvals, all as one.
+ * (Home, the sidebar's count, the badge): itself, its playbook's approvals all as one, or
+ * a provider's usage-limit pauses all as one.
  */
 export const waitingItemKey = (t: Ticket) => {
   const playbook = playbookApprovalOf(t)
-  return playbook ? `playbook:${playbook.installationId}` : `ticket:${t.id}`
+  if (playbook) return `playbook:${playbook.installationId}`
+  if (t.type === 'usage_limit') return `usage_limit:${usageLimitProvider(t)}`
+  return `ticket:${t.id}`
+}
+
+/** Clear out-of-usage marks and resume paused threads for an account or provider. */
+export const resumeUsagePaused = (input: { accountId?: string; provider?: Account['provider'] }) =>
+  api<ResumeUsagePausedResult>('/accounts/resume-paused', { body: input })
+
+/** One-line summary of a bulk usage-limit resume for status banners. */
+export function resumeSummary(result: ResumeUsagePausedResult) {
+  if (result.total === 0) {
+    if (result.offline > 0)
+      return `${result.offline} paused ${result.offline === 1 ? 'thread' : 'threads'} on an offline computer`
+    return 'Usage marked as back'
+  }
+  const base = result.total === 1 ? 'Resumed 1 thread' : `Resuming ${result.total} threads`
+  return result.offline > 0 ? `${base} · ${result.offline} offline` : base
 }
 
 /** A pull request that waits on a person, from /pulls/attention, with where its review stands. */

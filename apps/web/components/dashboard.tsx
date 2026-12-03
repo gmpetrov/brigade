@@ -762,7 +762,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                         </span>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <UsageMenu accounts={accounts.data} />
+                      <UsageMenu
+                        accounts={accounts.data}
+                        onReload={() => {
+                          void accounts.reload()
+                          void tickets.reload()
+                        }}
+                      />
                       <DropdownMenuSeparator />
                       {/* Theme on one row: three icon segments, kept open on pick so the change shows. */}
                       <div

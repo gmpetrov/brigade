@@ -429,6 +429,30 @@ export const UpdateAccount = z.object({
   /** Usable again before the reset Brigade noted, as the member says (usage reset or bought). */
   exhaustedUntil: z.null().optional(),
 })
+/**
+ * Clear an account's (or provider's) out-of-usage mark and resume every paused thread waiting on
+ * its usage limit, staggered with a probe first so an un-propagated upgrade stops the wave.
+ */
+export const ResumeUsagePaused = z
+  .object({
+    accountId: z.string().min(1).max(64).optional(),
+    provider: HarnessId.optional(),
+  })
+  .refine((v) => Boolean(v.accountId || v.provider), {
+    message: 'Choose an account or a provider',
+  })
+export type ResumeUsagePausedResult = {
+  /** Accounts whose out-of-usage mark was cleared. */
+  clearedAccounts: number
+  /** The probe thread dispatched immediately (0 or 1). */
+  resumed: number
+  /** Remaining eligible threads queued in a staggered wave. */
+  scheduled: number
+  /** Threads left paused because their computer is offline. */
+  offline: number
+  /** Total threads resumed or scheduled (`resumed + scheduled`). */
+  total: number
+}
 export const SendMessage = z
   .object({
     text: z.string().trim().max(100_000).default(''),

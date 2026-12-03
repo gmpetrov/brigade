@@ -12,6 +12,7 @@ import {
   type ReplyTo,
   RETRY_PROTOCOL,
   type ThreadAttachmentRef,
+  USAGE_LIMIT_RESUMED,
   messageCommand,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
@@ -234,10 +235,11 @@ export async function promptThread(
 }
 
 /**
- * Try a thread's failed turn again (POST /threads/:id/retry, a person; or Chief's daily pass in a
- * person's name, src/chief-pass.ts, whose commandId keeps it only while their pass is on): its
- * latest turn event must be an error. Throws a 409 when there is nothing to try again, or the
- * computer cannot.
+ * Try a thread's failed or usage-limit-paused turn again (POST /threads/:id/retry, a person;
+ * bulk resume after usage returns; or Chief's daily pass in a person's name, src/chief-pass.ts,
+ * whose commandId keeps it only while their pass is on): its latest turn event must be an error,
+ * or a usage-limit pause (`account.switched` with no target) while the thread is paused. Throws
+ * a 409 when there is nothing to try again, or the computer cannot.
  */
 export async function retryThread(
   db: ScopedDb,
@@ -251,12 +253,14 @@ export async function retryThread(
     throw new HTTPException(409, {
       message: "This computer's Brigade is too old to try a turn again. Send a message instead.",
     })
-  // The thread's latest turn event: an error, with the turn it ended before it.
+  // The thread's latest turn event: an error, or a usage-limit pause, with the turn it ended before it.
   const [last, started] = await Promise.all([
     db.sessionEvent.findFirst({
       where: {
         sessionId: thread.id,
-        type: { in: ['turn.started', 'turn.completed', 'error', 'message.user'] },
+        type: {
+          in: ['turn.started', 'turn.completed', 'error', 'message.user', 'account.switched'],
+        },
       },
       orderBy: { seq: 'desc' },
       select: { data: true },
@@ -267,22 +271,41 @@ export async function retryThread(
       select: { data: true },
     }),
   ])
-  const error = last?.data as AgentEvent | undefined
-  if (error?.type !== 'error')
-    throw new HTTPException(409, { message: 'There is nothing to try again: no turn failed.' })
+  const lastEvent = last?.data as AgentEvent | undefined
+  const usagePaused =
+    thread.status === 'paused' &&
+    lastEvent?.type === 'account.switched' &&
+    !lastEvent.toAccountId &&
+    lastEvent.reason === 'usage_limit'
+  const retryError = usagePaused
+    ? USAGE_LIMIT_RESUMED
+    : lastEvent?.type === 'error'
+      ? lastEvent.message.slice(0, 10_000)
+      : null
+  if (!retryError)
+    throw new HTTPException(409, {
+      message: 'There is nothing to try again: no turn failed or paused on a usage limit.',
+    })
   const turn = started?.data as AgentEvent | undefined
   const teammate = teammateIn(thread, turn?.type === 'turn.started' ? turn.teammateId : undefined)
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
     type: 'thread.retry',
     commandId,
     thread: await specFor(db, thread, { teammate }),
-    error: error.message.slice(0, 10_000),
+    error: retryError,
     memberId,
   })
   if (sent === 'offline')
     throw new HTTPException(409, {
       message: 'That computer is offline. Start its runner and try again.',
     })
+  if (usagePaused) {
+    const resolved = await db.ticket.updateMany({
+      where: { sessionId: thread.id, status: 'open', type: 'usage_limit' },
+      data: { status: 'resolved', resolvedByMemberId: memberId, resolvedAt: new Date() },
+    })
+    if (resolved.count > 0) void hubs.get(thread.workspaceId).notifyList('tickets.updated')
+  }
 }
 
 /** The member in control hands the thread back: the teammate continues, told their note and what changed. */

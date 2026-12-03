@@ -201,6 +201,10 @@ async function noteAccountSwitches(
         where: { sessionId: session.id, type: 'usage_limit', status: 'open' },
       }))
     ) {
+      const fromAccount = await prisma.account.findFirst({
+        where: { id: event.fromAccountId, workspaceId: session.workspaceId },
+        select: { provider: true },
+      })
       await db.ticket.create({
         data: {
           organizationId: session.organizationId,
@@ -208,7 +212,11 @@ async function noteAccountSwitches(
           sessionId: session.id,
           type: 'usage_limit',
           title: 'Paused: every account has run out of usage',
-          payload: { resetsAt: event.resetsAt },
+          payload: {
+            resetsAt: event.resetsAt,
+            accountId: event.fromAccountId,
+            ...(fromAccount ? { provider: fromAccount.provider } : {}),
+          },
         },
       })
     }
@@ -349,7 +357,8 @@ async function noteTickets(
   events: SequencedEvent[],
 ) {
   const db = scoped(session)
-  for (const { event } of events) {
+  for (let i = 0; i < events.length; i++) {
+    const { event } = events[i]!
     if (event.type === 'approval.requested') {
       // Connector writes already have their ticket; its id is the approval id.
       const exists = await db.ticket.count({ where: { id: event.approvalId } })
@@ -458,6 +467,17 @@ async function noteTickets(
           resolvedByMemberId: event.memberId,
           resolvedAt: new Date(event.at),
         },
+      })
+    } else if (
+      event.type === 'turn.started' &&
+      !events.some(
+        (later, j) => j > i && later.event.type === 'account.switched' && !later.event.toAccountId,
+      )
+    ) {
+      // A resumed turn started running without immediately pausing again: close prior usage-limit tickets.
+      await db.ticket.updateMany({
+        where: { sessionId: session.id, status: 'open', type: 'usage_limit' },
+        data: { status: 'resolved', resolvedAt: new Date(event.at) },
       })
     }
   }

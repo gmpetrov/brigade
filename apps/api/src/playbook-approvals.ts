@@ -62,6 +62,8 @@ const TICKET_SESSION = {
     id: true,
     title: true,
     origin: true,
+    status: true,
+    accountId: true,
     startedByMemberId: true,
     projectId: true,
     // A child's ticket also marks its parent, which shows the child; a child's review's, both.
@@ -69,7 +71,7 @@ const TICKET_SESSION = {
     parent: { select: { parentId: true } },
     // Archived: it no longer waits on anyone (waitsOn), though the Tickets page lists it.
     archivedAt: true,
-    teammate: { select: { id: true, name: true } },
+    teammate: { select: { id: true, name: true, harness: true, model: true } },
     // A ticket to do in the teammate's browser is taken over from Home too: on the cloud
     // computer, unless another member has control.
     computer: { select: { kind: true } },

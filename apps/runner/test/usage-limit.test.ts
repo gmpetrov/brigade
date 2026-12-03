@@ -34,3 +34,57 @@ test("a limit's error message is no error of the thread's, and keeps when its li
   assert.equal(events.filter((e) => e.type === 'error').length, 0)
   assert.equal(mapper.exhausted?.resetsAt, new Date(1763307600 * 1000).toISOString())
 })
+
+test('recognises Antigravity individual quota reached and parses relative reset duration', () => {
+  const now = Date.UTC(2026, 11, 3, 10, 0, 0)
+  const msg =
+    '⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 3h47m25s.'
+  const parsed = EventMapper.exhaustedBy(msg, now)
+  assert.ok(parsed)
+  assert.equal(parsed.resetsAt, new Date(now + (3 * 3600 + 47 * 60 + 25) * 1000).toISOString())
+  assert.equal(
+    EventMapper.exhaustedBy('Daily quota reached. Resets in 1d 2h 30m.', now)?.resetsAt,
+    new Date(now + (24 * 3600 + 2 * 3600 + 30 * 60) * 1000).toISOString(),
+  )
+})
+
+test('suppresses Antigravity CLI warning text block and marks mapper exhausted', () => {
+  const events: AgentEvent[] = []
+  const mapper = new EventMapper((event) => events.push(event))
+  mapper.map({
+    type: 'text-delta',
+    id: 'msg-1',
+    text: '⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 3h47m25s.',
+  } as never)
+  mapper.map({ type: 'text-end', id: 'msg-1' } as never)
+  assert.equal(
+    events.filter((e) => e.type === 'message.delta' || e.type === 'message.done').length,
+    0,
+  )
+  assert.ok(mapper.exhausted)
+  assert.ok(mapper.exhausted.resetsAt)
+})
+
+test('normal replies mentioning quota reached or starting with a warning are not treated as exhausted', () => {
+  const events: AgentEvent[] = []
+  const mapper = new EventMapper((event) => events.push(event))
+  mapper.map({
+    type: 'text-delta',
+    id: 'msg-1',
+    text: 'I checked the logs and saw "Individual quota reached" in the screenshot.',
+  } as never)
+  mapper.map({ type: 'text-end', id: 'msg-1' } as never)
+  assert.equal(mapper.exhausted, undefined)
+  assert.equal(events.filter((e) => e.type === 'message.done').length, 1)
+
+  const events2: AgentEvent[] = []
+  const mapper2 = new EventMapper((event) => events2.push(event))
+  mapper2.map({
+    type: 'text-delta',
+    id: 'msg-2',
+    text: '⚠ Be careful when editing production migrations.',
+  } as never)
+  mapper2.map({ type: 'text-end', id: 'msg-2' } as never)
+  assert.equal(mapper2.exhausted, undefined)
+  assert.equal(events2.filter((e) => e.type === 'message.done').length, 1)
+})

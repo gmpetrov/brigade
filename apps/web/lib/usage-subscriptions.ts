@@ -9,6 +9,8 @@ const OTHERS_STALE_MS = 7 * 24 * 60 * 60_000
 
 export type Subscription = {
   key: string
+  /** One login id of this subscription (preferring the default), for actions like "Usage is back". */
+  accountId: string
   provider: Account['provider']
   /** Its email, else the computer its only login is on. */
   email: string | null
@@ -19,6 +21,8 @@ export type Subscription = {
   usage: Account['lastUsage']
   /** Out of usage until then (ISO), once all its logins are: the soonest of their resets. */
   exhaustedUntil: string | null
+  /** Paused threads waiting on a usage limit for this provider that the member can resume. */
+  pausedThreads: number
   mine: boolean
   /** Who added it, for another member's. */
   addedBy: string
@@ -60,21 +64,31 @@ export function subscriptions(accounts: Account[], now = Date.now()): Subscripti
     const out = logins.every((a) => outAt(a, now))
       ? [...logins].sort((a, b) => time(a.exhaustedUntil) - time(b.exhaustedUntil))[0]
       : undefined
-    if (!read && !out) return []
+    const pausedThreads = Math.max(0, ...logins.map((a) => a.pausedThreads ?? 0))
+    if (!read && !out && pausedThreads === 0) return []
     const first = logins[0]!
-    if (!first.mine && !out && now - time(read?.lastUsageAt) > OTHERS_STALE_MS) return []
+    if (
+      !first.mine &&
+      !out &&
+      pausedThreads === 0 &&
+      now - time(read?.lastUsageAt) > OTHERS_STALE_MS
+    )
+      return []
     const computers = logins
       .map((a) => a.computer)
       .filter((c, i, all) => all.findIndex((d) => d.id === c.id) === i)
+    const primary = logins.find((a) => a.isDefault) ?? first
     return [
       {
         key,
+        accountId: primary.id,
         provider: first.provider,
         email: logins.find((a) => a.email)?.email ?? null,
         plan: logins.find((a) => a.plan)?.plan ?? null,
         computers,
         usage: read?.lastUsage ?? null,
         exhaustedUntil: out?.exhaustedUntil ?? null,
+        pausedThreads,
         mine: first.mine,
         addedBy: first.addedBy,
         isDefault: logins.some((a) => a.isDefault),

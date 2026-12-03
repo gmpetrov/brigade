@@ -27,6 +27,7 @@ import {
   parseSideReply,
   PASSING_ERROR,
   RETRY_AFTER_MS as RETRY_DEFAULTS,
+  USAGE_LIMIT_RESUMED,
   SIDE_REPLY_TIMEOUT_MS,
   sideNote,
   sidePrompt,
@@ -213,9 +214,11 @@ const TURNS_ALWAYS = 4
 const SETTLE_MS = Number(process.env.BRIGADE_TURN_SETTLE_MS) || 3_000
 /** After the memory guard stopped a turn, one more turn at once each time this goes by without another stop. */
 const RAISE_MS = Number(process.env.BRIGADE_TURN_RAISE_MS) || 5 * 60_000
-/** What a teammate is told when its turn is tried again after it failed. */
+/** What a teammate is told when its turn is tried again after it failed or paused on a usage limit. */
 const retried = (error: string, background: BackgroundWork[] = []) =>
-  `Your last turn in this thread stopped on an error: ${error.slice(0, 2_000)}\n\n` +
+  (error === USAGE_LIMIT_RESUMED
+    ? 'Your last turn in this thread paused because all accounts had reached their usage limit. Usage is available again.\n\n'
+    : `Your last turn in this thread stopped on an error: ${error.slice(0, 2_000)}\n\n`) +
   (MEMORY_STOPPED.test(error)
     ? 'Run heavy commands (tests, typechecks, builds) one at a time, and only those you need.\n\n'
     : '') +

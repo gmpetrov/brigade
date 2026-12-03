@@ -47,6 +47,7 @@ import { sendAdConversions } from './google-ads.js'
 import { sweepIdleGuests } from './guests.js'
 import { sealMcpClients } from './connectors/mcp.js'
 import { dueWorkspaceCleanups, sweepDeletedWorkspaces } from './workspace-delete.js'
+import { runStaggeredUsageResume } from './usage-resume.js'
 
 /** One run of a job: for a workspace, for one row (an event a webhook kept), or for all (null). */
 export type JobMessage = { job: string; key: string | null }
@@ -168,6 +169,10 @@ export const JOBS = {
   // One row each, when asked for (enqueue): a webhook's event kept, a received mail kept.
   'inbound-event': { run: (key) => (key ? processInbound(key) : Promise.resolve()) },
   'received-mail': { run: (key) => (key ? processMail(key) : Promise.resolve()) },
+  // One paused thread in a staggered bulk resume after a usage limit clears (src/usage-resume.ts).
+  'usage-resume': {
+    run: (key) => (key ? runStaggeredUsageResume(key).then(() => {}) : Promise.resolve()),
+  },
 } satisfies Record<string, Job>
 
 export type JobName = keyof typeof JOBS
