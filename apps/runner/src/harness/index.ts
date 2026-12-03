@@ -39,6 +39,7 @@ import { promisify } from 'node:util'
 import type { ShotResult } from '../design-shot.js'
 import { accountDir, accountEnv, accountToken } from '../accounts.js'
 import { codexHomeEnv, machineCodexEnv } from '../codex-home.js'
+import { readAntigravityLimits } from '../antigravity-usage.js'
 import { readCodexLimits } from '../codex-usage.js'
 import { codexDefaultFor, modelRefused, onSmallPlanModel, refusedDefault } from '../codex-plan.js'
 import {
@@ -136,6 +137,7 @@ import { asTeammate, bridgeBrowser, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
 import { createPiHarness, endpointOf, piModel, piSkills } from './pi.js'
 import { keyLimits } from '../openrouter.js'
+import { antigravityToolProxy, antigravityToolsNote } from './antigravity-tools.js'
 import {
   antigravityEnv,
   createAntigravityHarness,
@@ -640,6 +642,17 @@ function createAgent(
         // Chief writes people's rules with them.
         ...(chief ? chiefTools(callSchedule, { pass: false }) : {}),
       }
+  // Antigravity forces all session MCP tools eager under a shared 20k-token budget and silently
+  // drops the largest ones (antigravity-tools.ts): proxy all Brigade & App tools behind two tiny
+  // tools (brigade_tools + brigade_call) and list their names in the appended system prompt.
+  const harnessTools = onAntigravity ? antigravityToolProxy(tools) : tools
+  const instructions = onPi
+    ? [pi?.instructions, spec.teammate.instructions].filter(Boolean).join('\n\n')
+    : onAntigravity
+      ? [spec.teammate.instructions, antigravityToolsNote(Object.keys(tools))]
+          .filter(Boolean)
+          .join('\n\n')
+      : spec.teammate.instructions
   // Read together, at once: the account's Codex model (codex-plan.ts) can change while a thread
   // attaches, and the agent, its key and the model it is known to run must agree.
   const run = withModel(spec.teammate, spec.account, spec.effort)
@@ -650,21 +663,13 @@ function createAgent(
     model: run.model,
     agent: new HarnessAgent({
       harness,
-      tools,
+      tools: harnessTools,
       // The API is the enforcement point for connector calls and credentials; the harness does not ask again.
       toolApproval: Object.fromEntries(
-        Object.keys(tools).map((name) => [name, 'not-applicable' as const]),
+        Object.keys(harnessTools).map((name) => [name, 'not-applicable' as const]),
       ),
       ...run,
-      ...(onPi
-        ? {
-            instructions: [pi?.instructions, spec.teammate.instructions]
-              .filter(Boolean)
-              .join('\n\n'),
-          }
-        : spec.teammate.instructions
-          ? { instructions: spec.teammate.instructions }
-          : {}),
+      ...(instructions ? { instructions } : {}),
       // Codex cannot ask before built-in tool calls (spec, known limits). Antigravity can, but a
       // turn waiting on an approval cannot be continued once parked (asksAtOnce above).
       permissionMode: codex || onAntigravity ? 'allow-all' : spec.permissionMode,
@@ -1149,6 +1154,13 @@ export class HarnessThread {
         const account = this.current
         void keyLimits(account, accountDir(account)).then((limits) => {
           if (limits.length) this.emit({ type: 'usage.updated', accountId: account.id, limits })
+        })
+      }
+      // Nor Antigravity's: `agy usage --json`, read once the turn is over without holding it up.
+      if (result && this.current.provider === 'antigravity') {
+        const account = this.current
+        void readAntigravityLimits(account).then((limits) => {
+          if (limits?.length) this.emit({ type: 'usage.updated', accountId: account.id, limits })
         })
       }
     }

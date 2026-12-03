@@ -48,38 +48,38 @@ const run = promisify(execFile)
 
 /** Google's build of the CLI, pinned: what each platform downloads, and its SHA-512. */
 export const AGY_RELEASE = {
-  version: '1.5.12',
-  base: 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.12-5281398513336320',
+  version: '1.5.22',
+  base: 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.22-5241614164164608',
   builds: {
     linux_x64: {
       path: 'linux-x64/cli_linux_x64.tar.gz',
       sha512:
-        '26de25fccb3fbf0b093e090ce14a14ac1df1ec3e90ef4ea6106887d3a81b0cc9edb0dadea7b9101d07f9606eba159062a6fb7b78e91b73f7520684a24db73428',
+        'eeaee801572073a8fa8c1b9faaac62fd2d7e9b76e8b9bd27d5f14707cfa5c64ee8661e08e57ebba8a25efe0714c5fe9d029a29e0412c352eb6714c9699d1fb35',
     },
     linux_arm64: {
       path: 'linux-arm/cli_linux_arm64.tar.gz',
       sha512:
-        '1030d89ce9e5cb39509e272cb89b71fde0e0d5d6527b7392525d5ef2683da54fb49230449107486d91c02ded39a678faaa649b2041304a6cf82a3a332d5819d9',
+        'c42f8dbf045f4041634155bcc42ad8297cbe34bf6c3e08da87cb31d9b857556496dc6bb06c57ada81e6010457c750008bacd7a4d6d599b3c951870681a857f2b',
     },
     linux_x64_musl: {
       path: 'linux-x64-musl/cli_linux_x64_musl.tar.gz',
       sha512:
-        '4499b2a2127df1b89601ce81c9aaa1aaa7aad6d282bac8c7ed8a2b20e1f5c2bec43bd5ffcd3be7ea258d7205cf4911cd995114c311df7bf2d07fbf7d3518e4fa',
+        '7132d26c34b69040f63a5e73416c747a21426a7fc8b63ffd8b0c48c9b15aa01865a4e34087cbee3440f778e3c63e64fd0e9ff8a2aa7bf116c841f8eb37eda2dc',
     },
     linux_arm64_musl: {
       path: 'linux-arm-musl/cli_linux_arm64_musl.tar.gz',
       sha512:
-        '5379e2a0610b400e2f7152d1ba3f0500c775959ac1c52b338c6bcf15e7e6c0324bf277bbf4e4633cb1377efd42faa7689294ff08377bb61644d3ba9ecc49f9a6',
+        '12e6f0980b8a60e7af070297667f97f0874340eb4c35593cc3a82229bcfe7ea7680c628aa3619ce71e4ec7c3877242dcdeda4a8c77675d61b437478994267314',
     },
     darwin_arm64: {
       path: 'darwin-arm/cli_mac_arm64.tar.gz',
       sha512:
-        'f0d951b41bddb62cbee0199a60cc9a9aba16cecb95c5cf7d5c71349c745c578f2d2bbce1194b058e867e85456030ac1b1ec72772ee17b31de1d606f34cce3154',
+        '0c48778d90b3e30b90d037e5049b359f4b74c90b63bf080d68f3362808a948aaf09e5476ad114b962c0135a5a6c91a1490228266bf406d5b5d3d0aee423e2f80',
     },
     darwin_x64: {
       path: 'darwin-x64/cli_mac_x64.tar.gz',
       sha512:
-        'b392e94e593a3c93e90b14e277c80e9712c1442dba0f68a7b48918bbeb990250a544eedf791426d3afd95162128b4de320f549f2639640d20e1d25b567784c7f',
+        'abc9a0c92e8df23b5635fb61bd08e947d0fa333f1cc5719e24e195b54f0fae769984c4ba41607dd6c9db5c92dda2c43725daaabdf2b0b7d6fd410c42cdd18e11',
     },
   },
 } as const

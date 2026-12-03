@@ -130,16 +130,31 @@ user on a cloud computer, and is handed over across a runner update.
   it fails with Google's "Unknown model ID" until it is.
 - **Tools.** Brigade's tools reach it through the adapter's MCP server; Antigravity names an MCP
   tool `mcp_<server>_<tool>` and adds a `toolSummary` to its input, which `resolveHostToolCall`
-  strips. The browser is an MCP server of its own, started by Antigravity. Instructions are in
-  `AGENTS.md` and skills in `.agents/skills`, which Antigravity reads, and the teammate's own
-  instructions in its system prompt (`_meta.antigravity.systemPrompt.append`).
+  strips. Because `agy acp` hardcodes `ForceAllToolsEager` on per-session `mcpServers` and silently
+  drops the largest schemas past its shared 20k-token budget (evicting tools such as `open_ticket`,
+  `start_preview` and `github_create_pull_request`), Brigade exposes all of its own and connected
+  App tools behind two small proxy tools (`brigade_tools` and `brigade_call`,
+  `apps/runner/src/harness/antigravity-tools.ts`), lists the available tool names in the appended
+  system prompt (`_meta.antigravity.systemPrompt.append`), and unwraps `brigade_call` in
+  `EventMapper` so tickets, questions, PR/widget cards and outputs behave as direct calls. The
+  browser is an MCP server of its own, started by Antigravity. Instructions are in `AGENTS.md` and
+  skills in `.agents/skills`, which Antigravity reads, and the teammate's own instructions in its
+  system prompt (`_meta.antigravity.systemPrompt.append`).
 - **Asks.** As on Codex, a ticket or question opens and returns at once (`asksWithoutWaiting`),
   and the person's answer comes as a message; its turns run commands and edit files without
   asking (`allow-all`). The ACP adapter continues a turn frozen on a person only under the bridge it
   ran under, which a parked session no longer has, so a turn never waits on one.
+- **Usage limits.** Antigravity's ACP stream reports no limits; after a turn, the runner runs
+  `agy usage --json` (introduced in CLI 1.5.22; `apps/runner/src/antigravity-usage.ts`), throttled
+  to once every 5 minutes per account and serialized because each launch unpacks ~1 GB. Since
+  `agy usage` ignores `--gemini-dir` and reads `$HOME/.gemini/antigravity-cli/antigravity-oauth-token`
+  (and on macOS, the login Keychain for `$HOME`), a Brigade-signed-in account runs it with a
+  private `.usage-home` inside the account's own folder holding a `0600` copy of its login; a
+  machine account runs in the person's own home. Only the Gemini buckets (`five_hour`, `seven_day`)
+  are reported, since Brigade runs Gemini models on Antigravity. Google's quota errors are also
+  recognised as out of usage.
 - **What it lacks next to Claude Code.** No side replies (a message steers the running turn); no
-  usage limits read (Google's quota errors are recognised as out of
-  usage); no per-response token log (the turn's totals are counted); Windows.
+  per-response token log (the turn's totals are counted); Windows.
 
 ## Pi
 
