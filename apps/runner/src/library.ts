@@ -158,6 +158,7 @@ export class Library {
     for (const [sha, id] of needed) if (await this.store(sha, id)) fetched++
 
     let changed = 0
+    let relinked = 0
     for (const [teammateId, files] of wanted) {
       const root = await this.viewRoot(teammateId).catch((error) => {
         console.warn(`library: no mirror for ${teammateId}: ${String(error)}`)
@@ -170,13 +171,11 @@ export class Library {
         const target = inside(root, file.path)
         if (!target || !(await exists(join(STORE, file.sha256)))) continue
         keep.add(file.path)
-        if (index[file.path] === file.sha256 && (await exists(target))) continue
-        await mkdir(dirname(target), { recursive: true, mode: 0o750 })
-        const tmp = join(root, `.tmp-${randomUUID()}`)
-        await link(join(STORE, file.sha256), tmp).catch(() =>
-          copyFile(join(STORE, file.sha256), tmp),
-        )
-        await rename(tmp, target)
+        const placed = await place(join(STORE, file.sha256), target, root, {
+          current: index[file.path] === file.sha256,
+        })
+        if (placed === 'relinked') relinked++
+        if (placed !== 'written') continue
         index[file.path] = file.sha256
         changed++
       }
@@ -201,6 +200,8 @@ export class Library {
       console.log(
         `library: ${fetched} file(s) fetched, ${changed} change(s) across ${wanted.size} teammate mirror(s)`,
       )
+    if (relinked > 0)
+      console.log(`library: ${relinked} copied file(s) linked to the store again, kept once`)
   }
 
   /** Put a file's bytes in the store, unless they are there. True when fetched. */
@@ -292,6 +293,45 @@ export class Library {
       )
     }
   }
+}
+
+/**
+ * Put the store's `source` at a mirror's `target`, as a hard link, so its bytes are kept once.
+ * `current`: the mirror's index already has these bytes there. Then a target that is a copy
+ * rather than the store's own file (a disk put back without its hard links, as when a cloud
+ * computer was replaced on Nov 18, which kept one copy per teammate) is linked again; where
+ * no link can be made it stays as it is, rather than being copied once more each sync.
+ * 'written': the target is new or changed; 'relinked': a copy became a link; 'kept'.
+ */
+export async function place(
+  source: string,
+  target: string,
+  root: string,
+  { current }: { current: boolean },
+): Promise<'written' | 'relinked' | 'kept'> {
+  const there = current ? await stat(target).catch(() => undefined) : undefined
+  if (there) {
+    const bytes = await stat(source).catch(() => undefined)
+    if (!bytes || (there.ino === bytes.ino && there.dev === bytes.dev)) return 'kept'
+    const tmp = join(root, `.tmp-${randomUUID()}`)
+    if (
+      !(await link(source, tmp).then(
+        () => true,
+        () => false,
+      ))
+    )
+      return 'kept'
+    await rename(tmp, target).catch(async (error: unknown) => {
+      await rm(tmp, { force: true })
+      throw error
+    })
+    return 'relinked'
+  }
+  await mkdir(dirname(target), { recursive: true, mode: 0o750 })
+  const tmp = join(root, `.tmp-${randomUUID()}`)
+  await link(source, tmp).catch(() => copyFile(source, tmp))
+  await rename(tmp, target)
+  return 'written'
 }
 
 /** The path of a library path under `root`, or undefined if it would leave it. */
