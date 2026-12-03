@@ -38,6 +38,7 @@ import { wakeLabel } from '@/lib/snooze'
 import {
   api,
   harnessLabel,
+  mayPromptTicketSession,
   resumeSummary,
   resumeUsagePaused,
   usageLimitProvider,
@@ -46,6 +47,7 @@ import {
   type ChoiceWaiting,
   type FailedThread,
   type FailingRoutine,
+  type Me,
   type PullWaiting,
   type Ticket,
 } from '@/lib/api'
@@ -261,10 +263,21 @@ type Waiting = { key: string; title: string; from?: string } & OneOf<Kinds>
  * Threads paused on a provider's usage limit, grouped into one card: one click clears the
  * out-of-usage mark and resumes all of them in a staggered wave, or dismisses all tickets.
  */
-function UsageLimitGroupCard({ group, onAnswer }: { group: UsageLimitGroup; onAnswer: Answer }) {
+function UsageLimitGroupCard({
+  group,
+  me,
+  onAnswer,
+}: {
+  group: UsageLimitGroup
+  me: Me
+  onAnswer: Answer
+}) {
   const { provider, tickets } = group
   const label = harnessLabel(provider)
   const count = tickets.length
+  const resumableCount = tickets.filter(
+    (t) => t.session && !t.session.controlledByMemberId && mayPromptTicketSession(t.session, me),
+  ).length
   const resets = tickets
     .map((t) => t.payload.resetsAt)
     .filter((r): r is string => Boolean(r))
@@ -321,20 +334,23 @@ function UsageLimitGroupCard({ group, onAnswer }: { group: UsageLimitGroup; onAn
           </Collapsible>
         )}
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <Button
-            size="sm"
-            onClick={() => {
-              let summary = count === 1 ? 'Resumed 1 thread' : `Resuming ${count} threads`
-              void onAnswer(summary, async () => {
-                const result = await resumeUsagePaused({ provider })
-                summary = resumeSummary(result)
-                return result
-              }).catch(() => undefined)
-            }}
-          >
-            <RotateCcw className="size-3.5" aria-hidden />
-            {count === 1 ? 'Resume thread' : `Resume all ${count} threads`}
-          </Button>
+          {resumableCount > 0 && (
+            <Button
+              size="sm"
+              onClick={() => {
+                let summary =
+                  resumableCount === 1 ? 'Resumed 1 thread' : `Resuming ${resumableCount} threads`
+                void onAnswer(summary, async () => {
+                  const result = await resumeUsagePaused({ provider })
+                  summary = resumeSummary(result)
+                  return result
+                }).catch(() => undefined)
+              }}
+            >
+              <RotateCcw className="size-3.5" aria-hidden />
+              {resumableCount === 1 ? 'Resume thread' : `Resume all ${resumableCount} threads`}
+            </Button>
+          )}
           <Button size="sm" variant="outline" asChild>
             <Link href="/app/accounts" onClick={(e) => clickSettings(e, '/app/accounts')}>
               Add account
@@ -716,7 +732,12 @@ export function NeedsYou({
         />
       </div>
     ) : item.usageLimit ? (
-      <UsageLimitGroupCard key={item.key} group={item.usageLimit} onAnswer={answerFor(item)} />
+      <UsageLimitGroupCard
+        key={item.key}
+        group={item.usageLimit}
+        me={me}
+        onAnswer={answerFor(item)}
+      />
     ) : item.choice ? (
       <ChoiceToMake key={item.key} choice={item.choice} onAnswer={answerFor(item)} />
     ) : item.failed ? (

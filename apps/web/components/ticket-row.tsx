@@ -12,7 +12,14 @@ import {
 import { StatusBadge, type StatusTone } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { api, credentialManagersOnly, pullHref, type Me, type Ticket } from '@/lib/api'
+import {
+  api,
+  credentialManagersOnly,
+  mayPromptTicketSession,
+  pullHref,
+  type Me,
+  type Ticket,
+} from '@/lib/api'
 import { clickSettings } from '@/lib/settings-dialog'
 
 const typeLabel: Record<Ticket['type'], string> = {
@@ -280,11 +287,14 @@ export function TicketRow({
   } else if (open && (admin || concerns)) {
     actions = (
       <>
-        {t.type === 'usage_limit' && t.session && (
-          <Button size="sm" onClick={resumeThread}>
-            Resume
-          </Button>
-        )}
+        {t.type === 'usage_limit' &&
+          t.session &&
+          !t.session.controlledByMemberId &&
+          mayPromptTicketSession(t.session, me) && (
+            <Button size="sm" onClick={resumeThread}>
+              Resume
+            </Button>
+          )}
         {t.type === 'sign_in' && (
           <Button asChild size="sm">
             <Link href="/app/accounts" onClick={(e) => clickSettings(e, '/app/accounts')}>

@@ -48,43 +48,59 @@ test('recognises Antigravity individual quota reached and parses relative reset 
   )
 })
 
-test('suppresses Antigravity CLI warning text block and marks mapper exhausted', () => {
-  const events: AgentEvent[] = []
-  const mapper = new EventMapper((event) => events.push(event))
-  mapper.map({
-    type: 'text-delta',
-    id: 'msg-1',
-    text: '⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 3h47m25s.',
-  } as never)
-  mapper.map({ type: 'text-end', id: 'msg-1' } as never)
+test('suppresses Antigravity CLI warning text block and marks mapper exhausted only on Antigravity', () => {
+  const warning =
+    '⚠ Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 3h47m25s.'
+
+  const agyEvents: AgentEvent[] = []
+  const agyMapper = new EventMapper(
+    (event) => agyEvents.push(event),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    undefined,
+    true,
+  )
+  agyMapper.map({ type: 'text-delta', id: 'msg-1', text: warning } as never)
+  agyMapper.map({ type: 'text-end', id: 'msg-1' } as never)
   assert.equal(
-    events.filter((e) => e.type === 'message.delta' || e.type === 'message.done').length,
+    agyEvents.filter((e) => e.type === 'message.delta' || e.type === 'message.done').length,
     0,
   )
-  assert.ok(mapper.exhausted)
-  assert.ok(mapper.exhausted.resetsAt)
+  assert.ok(agyMapper.exhausted)
+  assert.ok(agyMapper.exhausted.resetsAt)
+
+  // Non-Antigravity harnesses never treat assistant text as an account quota stop.
+  const otherEvents: AgentEvent[] = []
+  const otherMapper = new EventMapper((event) => otherEvents.push(event))
+  otherMapper.map({ type: 'text-delta', id: 'msg-2', text: warning } as never)
+  otherMapper.map({ type: 'text-end', id: 'msg-2' } as never)
+  assert.equal(otherMapper.exhausted, undefined)
+  assert.equal(otherEvents.filter((e) => e.type === 'message.done').length, 1)
 })
 
-test('normal replies mentioning quota reached or starting with a warning are not treated as exhausted', () => {
-  const events: AgentEvent[] = []
-  const mapper = new EventMapper((event) => events.push(event))
-  mapper.map({
-    type: 'text-delta',
-    id: 'msg-1',
-    text: 'I checked the logs and saw "Individual quota reached" in the screenshot.',
-  } as never)
-  mapper.map({ type: 'text-end', id: 'msg-1' } as never)
-  assert.equal(mapper.exhausted, undefined)
-  assert.equal(events.filter((e) => e.type === 'message.done').length, 1)
-
-  const events2: AgentEvent[] = []
-  const mapper2 = new EventMapper((event) => events2.push(event))
-  mapper2.map({
-    type: 'text-delta',
-    id: 'msg-2',
-    text: '⚠ Be careful when editing production migrations.',
-  } as never)
-  mapper2.map({ type: 'text-end', id: 'msg-2' } as never)
-  assert.equal(mapper2.exhausted, undefined)
-  assert.equal(events2.filter((e) => e.type === 'message.done').length, 1)
+test('normal replies mentioning quota reached or external rate limits are not treated as exhausted', () => {
+  for (const text of [
+    'I checked the logs and saw "Individual quota reached" in the screenshot.',
+    '⚠ Be careful when editing production migrations.',
+    '⚠ GitHub API rate limit reached; waiting a minute before retrying.',
+  ]) {
+    const events: AgentEvent[] = []
+    const mapper = new EventMapper(
+      (event) => events.push(event),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      true,
+    )
+    mapper.map({ type: 'text-delta', id: 'msg-1', text } as never)
+    mapper.map({ type: 'text-end', id: 'msg-1' } as never)
+    assert.equal(mapper.exhausted, undefined, text)
+    assert.equal(events.filter((e) => e.type === 'message.done').length, 1, text)
+  }
 })

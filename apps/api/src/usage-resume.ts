@@ -29,10 +29,10 @@ import { subscriptionIds } from './subscriptions.js'
 import { loadThread } from './thread-spec.js'
 import { retryThread } from './work.js'
 
-/** Seconds after the probe before the second thread starts, giving a quota rejection time to land. */
-export const PROBE_WAIT_S = 5
+/** Seconds after the probe before the second thread starts, giving harness start + first call time to report a quota rejection. */
+export const PROBE_WAIT_S = 15
 /** Seconds between subsequent threads in the wave, avoiding memory spikes and burst rate limits. */
-export const STAGGER_STEP_S = 2
+export const STAGGER_STEP_S = 3
 /** Maximum delay for a single queued resume in a large wave. */
 const MAX_STAGGER_S = 180
 

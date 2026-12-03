@@ -503,12 +503,17 @@ export class EventMapper {
   /**
    * Antigravity's ACP stream reports an individual quota stop as a short warning text block
    * (`⚠ Individual quota reached. Please upgrade your subscription... Resets in 3h47m25s.`)
-   * rather than an error event. Match only standalone warning blocks so an agent discussing
-   * quotas in a normal reply is never mistaken for an exhausted account.
+   * rather than an error event. Match only Antigravity's exact `⚠ … quota reached` wording so
+   * warnings like `⚠ GitHub API rate limit reached` are never mistaken for an exhausted account.
    */
   static exhaustedReply(text: string, now = Date.now()): { resetsAt: string | null } | undefined {
     const trimmed = text.trim()
-    if (!trimmed.startsWith('⚠') || trimmed.length > 400 || trimmed.split('\n').length > 4) return
+    if (
+      trimmed.length > 400 ||
+      trimmed.split('\n').length > 4 ||
+      !/^⚠\uFE0F?\s*(?:[\w-]+\s+)?quota reached(?:\.|!|\s|$)/i.test(trimmed)
+    )
+      return
     return EventMapper.exhaustedBy(trimmed, now)
   }
 
@@ -538,6 +543,11 @@ export class EventMapper {
      * ticket for one is refused. Read at each call, as Codex's ticket tool reads it.
      */
     private readonly closedApps: () => readonly string[] = () => [],
+    /**
+     * Whether standalone `⚠ … quota reached` text blocks end the turn as out of usage:
+     * enabled for Antigravity only, whose ACP stream reports quota stops as assistant text.
+     */
+    private readonly detectTextQuota = false,
   ) {}
 
   /**
@@ -584,10 +594,10 @@ export class EventMapper {
         if (!stream) this.streams.set(part.id, (stream = new MaskedStream(before)))
         const text = stream.next(part.text)
         if (!text) return
-        // Hold back a short block starting with `⚠` until text-end decides whether it is a CLI
-        // quota warning (exhaustedReply), so it never leaks as a stray assistant bubble.
+        // Hold back a short block starting with `⚠` on Antigravity until text-end decides whether
+        // it is a CLI quota warning (exhaustedReply), so it never leaks as a stray assistant bubble.
         const trimmed = full.trimStart()
-        const holdWarning = trimmed.startsWith('⚠') && trimmed.length <= 400
+        const holdWarning = this.detectTextQuota && trimmed.startsWith('⚠') && trimmed.length <= 400
         // Then grouped (DELTA_EVERY_MS): what goes out of it meanwhile, as one delta.
         const pending = this.pending
         if (pending && pending.id === part.id) {
@@ -606,7 +616,7 @@ export class EventMapper {
         this.streams.delete(part.id)
         const raw = this.texts.get(part.id) ?? ''
         this.texts.delete(part.id)
-        const exhaustedReply = EventMapper.exhaustedReply(raw)
+        const exhaustedReply = this.detectTextQuota ? EventMapper.exhaustedReply(raw) : undefined
         if (exhaustedReply) {
           if (this.pending?.id === part.id) {
             clearTimeout(this.pendingTimer)

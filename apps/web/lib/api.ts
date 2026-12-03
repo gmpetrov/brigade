@@ -1367,6 +1367,7 @@ export type Ticket = {
     status?: string
     accountId?: string | null
     startedByMemberId: string
+    othersMayPrompt?: boolean
     projectId: string | null
     /** A child thread's parent: out of the sidebar, its ticket marks the parent there. */
     parentId: string | null
@@ -1564,6 +1565,16 @@ export const isViewer = (me: Me) => me.role === 'viewer'
 /** A credential's ticket only its creator or an admin decides: sharing it, or changing it. */
 export const credentialManagersOnly = (t: Ticket) =>
   t.payload.credentialAction === 'grant' || t.payload.credentialAction === 'update'
+
+/** Whether this member may write in / resume this ticket's thread (mirrors API's mayWrite). */
+export function mayPromptTicketSession(session: NonNullable<Ticket['session']>, me: Me): boolean {
+  if (me.role === 'viewer') return false
+  return (
+    session.startedByMemberId === me.memberId ||
+    Boolean(session.othersMayPrompt) ||
+    session.computer?.kind === 'cloud'
+  )
+}
 
 /** Whether an open ticket waits on this member: the same rules that give them actions below. */
 export function waitsOn(t: Ticket, me: Me) {

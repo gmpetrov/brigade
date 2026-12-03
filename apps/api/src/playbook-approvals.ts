@@ -65,6 +65,7 @@ const TICKET_SESSION = {
     status: true,
     accountId: true,
     startedByMemberId: true,
+    othersMayPrompt: true,
     projectId: true,
     // A child's ticket also marks its parent, which shows the child; a child's review's, both.
     parentId: true,

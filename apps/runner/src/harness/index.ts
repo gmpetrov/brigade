@@ -1711,15 +1711,24 @@ export class HarnessThread {
       })
       try {
         let text = ''
-        const mapper = new EventMapper((event) => {
-          if (event.type === 'message.done') text = event.text
-          reportRunUsage(event, {
-            kind: 'side',
-            accountId: live.account.id,
-            sessionId: spec.sessionId,
-            teammateId: spec.teammate.id,
-          })
-        })
+        const mapper = new EventMapper(
+          (event) => {
+            if (event.type === 'message.done') text = event.text
+            reportRunUsage(event, {
+              kind: 'side',
+              accountId: live.account.id,
+              sessionId: spec.sessionId,
+              teammateId: spec.teammate.id,
+            })
+          },
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          false,
+          undefined,
+          spec.teammate.harness === 'antigravity',
+        )
         const result = await agent.stream({ session, prompt, abortSignal: signal })
         for await (const part of result.fullStream) mapper.map(part)
         if (signal.aborted) throw new Error('The side reply was stopped')
@@ -2059,6 +2068,7 @@ export class HarnessThread {
       // A child reports, a playbook's run ends with its report, a schedule's run with its turn.
       !this.spec.parent && !this.spec.playbook && this.spec.origin !== 'schedule',
       () => this.spec.closedApps,
+      this.spec.teammate.harness === 'antigravity',
     )
     try {
       // Its connector tools changed (an App granted from a ticket the turn waits on, or on the
@@ -3525,10 +3535,19 @@ async function runHolding(input: Parameters<typeof runOnce>[0], signal: AbortSig
     // A Google account removed while the run started (account.remove): it does not go on.
     if (spec.account.provider === 'antigravity') refuseRemoved(spec.account)
     let text = ''
-    const mapper = new EventMapper((event) => {
-      if (event.type === 'message.done') text = event.text
-      reportRunUsage(event, { ...input.usage, accountId: spec.account.id })
-    })
+    const mapper = new EventMapper(
+      (event) => {
+        if (event.type === 'message.done') text = event.text
+        reportRunUsage(event, { ...input.usage, accountId: spec.account.id })
+      },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      spec.account.provider === 'antigravity',
+    )
     const result = await agent.stream({ session, prompt: input.prompt, abortSignal: signal })
     for await (const part of result.fullStream) mapper.map(part)
     if (mapper.exhausted) throw new Error('The account is out of usage')
