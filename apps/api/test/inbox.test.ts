@@ -732,7 +732,7 @@ describe('the Inbox', { skip }, () => {
     assert.equal(await mutedSender(db, `other-${id}@gmail.com`), null)
   })
 
-  test('a Google Group at the mailbox’s address: its address is never muted; unmuting leaves out its list headers', async () => {
+  test('a Google Group at the mailbox’s address: what it relays is never muted; unmuting leaves out its list headers', async () => {
     const db = scoped(scope)
     const own = `desk-${id}@acme-${id}.test`
     await prisma.mailAddress.update({ where: { id: support.id }, data: { publicAddress: own } })
@@ -751,9 +751,19 @@ describe('the Inbox', { skip }, () => {
         fromAddress: own,
         headers: group(`ann-${id}@shop-${id}.test`),
       })
-      for (const kind of ['address', 'domain'] as const)
-        await assert.rejects(inbox.muteSender(db, as(1), `mail:${relayed.id}`, kind), /own address/)
+      await assert.rejects(
+        inbox.muteSender(db, as(1), `mail:${relayed.id}`, 'address'),
+        /own address/,
+      )
+      // Its domain, muted from another mailbox's mail: what the group relays is never muted, now
+      // or as it comes.
+      const colleague = await mail(agent, { fromAddress: `bob-${id}@acme-${id}.test` })
+      await inbox.muteSender(db, as(1), `mail:${colleague.id}`, 'domain')
+      assert.equal((await row(colleague)).noise, 'muted')
       assert.equal((await row(relayed)).noise, null)
+      const { mutedSender } = await import('../src/mail/noise.js')
+      assert.equal(await mutedSender(db, own), null)
+      await inbox.unmuteSender(db, as(1), `mail:${colleague.id}`)
 
       // A person's mail through the group: muted, then unmuted, back To do, not list mail.
       const ann = await mail(support, {

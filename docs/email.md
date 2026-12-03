@@ -233,7 +233,8 @@ has to keep its messages there.
   address added, such as a Google Group at `support@acme.com` forwarding to it, which puts them on
   every mail it relays: `senderHeaders`). A Google Group writes a sender with a strict DMARC policy
   From its own address ("'Name' via group"): such a mail is never a member's (the mail server
-  proved the group, not its writer), and neither the address nor its domain can be muted. A mail server's bounce stays To do. Gmail's mail keeps the same few headers (`keptHeaders`). It never
+  proved the group, not its writer) nor a contact's (everyone the group relays shares that From),
+  and a mailbox's own address is never muted, by address or under a domain's mute (`mutedSender`). A mail server's bounce stays To do. Gmail's mail keeps the same few headers (`keptHeaders`). It never
   changes where a mail goes. Resend gives the List-* headers folded into one `list` header (a JSON
   object), read back under their names (`listHeadersOf`). Move to To do clears it for the
   conversation; muting moves what waits from that sender; unmuting sorts each of its mails again (another mute that still holds, a sign-up's, a list's). Mail to a sign-up

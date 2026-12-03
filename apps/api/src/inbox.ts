@@ -993,12 +993,17 @@ export async function muteSender(
 ) {
   const m = await load(db, scope, itemId)
   const address = bareAddress(m.fromAddress)
-  // A list at the mailbox's own address (a Google Group) writes others' mail From it: muting it,
-  // or its domain, would mute everyone the list relays.
-  const own = m.address?.publicAddress?.toLowerCase()
-  if (own && (address === own || (kind === 'domain' && domainOf(address) === domainOf(own))))
+  // A mailbox's own address is never muted, nor what comes From it under a domain's mute: a list
+  // at it (a Google Group) writes everyone's mail From it (mutedSender).
+  const own = (
+    await db.mailAddress.findMany({
+      where: { publicAddress: { not: null } },
+      select: { publicAddress: true },
+    })
+  ).map((a) => a.publicAddress!.toLowerCase())
+  if (own.includes(address))
     throw new HTTPException(400, {
-      message: 'This is the mailbox’s own address: a list at it relays others’ mail under it.',
+      message: 'This is a mailbox’s own address: a list at it relays others’ mail under it.',
     })
   const value = kind === 'address' ? address : domainOf(address)
   if (!value || (kind === 'domain' && !mutableDomain(value)))
@@ -1022,7 +1027,7 @@ export async function muteSender(
       doneAt: null,
       sessionId: null,
       noise: null,
-      AND: [fromWhere(kind, value)],
+      AND: [fromWhere(kind, value), { fromAddress: { notIn: own } }],
     },
     data: { noise: 'muted' },
   })

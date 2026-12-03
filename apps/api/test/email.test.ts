@@ -981,6 +981,72 @@ describe('receiving', { skip }, () => {
     assert.equal(elsewhere!.route, 'own_copy')
   })
 
+  test('a Google Group at the mailbox’s address: everyone it relays shares its From, never one contact', async () => {
+    const db = scoped(a)
+    const inbox = await addresses.createInbox(db, ws(a), { projectId, label: 'Desk' })
+    const own = `desk-${id}@lovarank.test`
+    await prisma.mailAddress.update({ where: { id: inbox.id }, data: { publicAddress: own } })
+    const relay = (original: string, extra: Record<string, string> = {}) => ({
+      from: `"'${original}' via Desk" <${own}>`,
+      to: own,
+      precedence: 'list',
+      'x-original-sender': original,
+      list: JSON.stringify({ id: { id: own.replace('@', '.') } }),
+      ...extra,
+    })
+    // A thread waits on a reply in a conversation the box sent: Alice's reply reaches it.
+    const session = await thread('member')
+    await prisma.mailMessage.create({
+      data: {
+        ...a,
+        addressId: inbox.id,
+        box: `${inbox.id}:-`,
+        direction: 'out',
+        status: 'sent',
+        conversationId: `conv-desk-${id}`,
+        fromAddress: own,
+        messageId: `<asked-${id}@lovarank.test>`,
+        subject: 'Your order',
+      },
+    })
+    await prisma.replyWatch.create({
+      data: {
+        ...a,
+        sessionId: session.id,
+        teammateId: riley.id,
+        connectionId: inbox.connectionId!,
+        conversationKey: `conv-desk-${id}`,
+        to: 'x',
+        subject: 'x',
+        until: new Date(Date.now() + 3600_000),
+      },
+    })
+    const [alice] = await arrive(
+      mail({
+        to: [to(inbox.name)],
+        from: own,
+        subject: 'Re: Your order',
+        headers: relay(`alice-${id}@client.test`, {
+          'in-reply-to': `<asked-${id}@lovarank.test>`,
+        }),
+      }),
+    )
+    assert.equal(alice!.sessionId, session.id)
+    assert.equal(alice!.contactId, null)
+    assert.equal(await db.contactHandle.count({ where: { kind: 'email', value: own } }), 0)
+    // Bob's mail, relayed the same way, is no known contact's and carries none of Alice's: even
+    // when the address is a contact already (made before, or by mail written to it).
+    const known = await db.contact.create({ data: { name: 'Desk' } as never })
+    await db.contactHandle.create({
+      data: { contactId: known.id, kind: 'email', value: own } as never,
+    })
+    const [bob] = await arrive(
+      mail({ to: [to(inbox.name)], from: own, headers: relay(`bob-${id}@client.test`) }),
+    )
+    assert.equal(bob!.sender, 'unknown')
+    assert.equal(bob!.contactId, null)
+  })
+
   test('a Google Group at a member’s address: what it relays for others is never that member’s', async () => {
     const db = scoped(a)
     const inbox = await addresses.createInbox(db, ws(a), { projectId, label: 'Ada desk' })

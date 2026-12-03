@@ -244,7 +244,8 @@ export const processMail = (id: string) =>
         !read.aliasId &&
         read.sender !== 'member' &&
         read.sender !== 'brigade' &&
-        !read.contactId
+        !read.contactId &&
+        !rewrittenByOwnList(read)
       ) {
         const contactId = await contactFor(db, read.fromAddress, read.fromName)
         if (contactId)
@@ -270,6 +271,23 @@ export const processMail = (id: string) =>
     }
   })
 
+/**
+ * Relayed From the mailbox's own address by a list at it, in someone else's name (relayedFor):
+ * the From is the list's, shared by everyone it relays.
+ */
+function rewrittenByOwnList(row: {
+  fromAddress: string
+  headers: unknown
+  address: { publicAddress: string | null }
+}) {
+  const own = row.address.publicAddress?.toLowerCase()
+  return (
+    !!own &&
+    row.fromAddress === own &&
+    !!relayedFor((row.headers ?? {}) as Record<string, string>, own)
+  )
+}
+
 /** Its words, headers, authentication, sender and conversation, from Resend's full email. */
 async function readMail(db: ScopedDb, scope: Scope, row: Row): Promise<Row> {
   const email = await receivedEmail(row.resendId!)
@@ -289,18 +307,19 @@ async function readMail(db: ScopedDb, scope: Scope, row: Row): Promise<Row> {
   const inReplyTo = messageIds(headerOf(email.headers, 'in-reply-to'))[0] ?? null
   const references = messageIds(headerOf(email.headers, 'references')).slice(-50)
   // Relayed From the address by a list at it, in someone else's name: the mail server proved the
-  // list, not who wrote it, so never a member, whatever the address is.
-  const relayed =
-    !!row.address.publicAddress &&
-    bareAddress(email.from) === row.address.publicAddress.toLowerCase() &&
-    !!relayedFor(headers, row.address.publicAddress)
-  const sender = await senderOf(
-    db,
-    scope,
-    email.from,
-    fromName,
-    relayed ? null : email.authentication,
-  )
+  // list, not who wrote it, so never a member; and the address is everyone's the list relays, so
+  // never one contact's either.
+  const relayed = rewrittenByOwnList({
+    fromAddress: bareAddress(email.from),
+    headers,
+    address: row.address,
+  })
+  const sender: Sender = relayed
+    ? {
+        kind: 'unknown',
+        line: `${fromName ? `${fromName} ` : ''}<${bareAddress(email.from)}>, relayed by the list at this address in someone else's name`,
+      }
+    : await senderOf(db, scope, email.from, fromName, email.authentication)
   const project = await replyProject(db, row, [inReplyTo, ...references])
   const conversationId = await conversationOf(db, project ? { ...row, ...project } : row, [
     inReplyTo,
