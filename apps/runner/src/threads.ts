@@ -1061,14 +1061,21 @@ export class Threads {
   }
 
   /**
-   * The runner stops with tries of rate-limited turns to come (RATE_LIMITED): their timers go
-   * with it, and a failed thread is tried again by nobody. Each pauses instead, as its last try
-   * would have, so its usage ticket and its Resume come up.
+   * The runner stops with tries of rate-limited turns to come (RATE_LIMITED): their timers, and
+   * a try queued for a slot, go with it, and a failed thread is tried again by nobody. Each
+   * pauses instead, as its last try would have, so its usage ticket and its Resume come up. A try
+   * running already is handed over or frozen as any turn; a message waiting goes on instead.
    */
   private pauseLimitRetries() {
     for (const thread of this.threads.values()) {
       const failed = thread.failed
-      if (!failed?.timer || !RATE_LIMITED.test(failed.error)) continue
+      if (
+        !failed ||
+        !RATE_LIMITED.test(failed.error) ||
+        thread.controller ||
+        thread.messages.size > 0
+      )
+        continue
       clearTimeout(failed.timer)
       failed.timer = undefined
       const said = failed.error.slice(RATE_LIMITED_ERROR.length).replace(/^[:.]\s*/, '')

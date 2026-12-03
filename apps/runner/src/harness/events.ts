@@ -527,11 +527,12 @@ export class EventMapper {
   }
 
   /**
-   * An out-of-usage error that no wait ends: credits spent (OpenRouter's, an API key's balance),
+   * An out-of-usage error that no wait ends (402 as its HTTP status, not "retry after 402
+   * seconds"): credits spent (OpenRouter's, an API key's balance),
    * a key's spending limit, a payment due. Unlike a rate limit, its thread pauses at once.
    */
   static outOfCredits(message: string) {
-    return /\b402\b|payment required|out of credits|insufficient (?:credits|balance|funds)|requires more credits|credit balance is too low|insufficient_quota|key limit exceeded/i.test(
+    return /(?:^|API Error:?|status(?: code)?:?|HTTP(?:\/[\d.]+)?|code:?)\s*402\b|payment required|out of credits|insufficient (?:credits|balance|funds)|requires more credits|credit balance is too low|insufficient_quota|key limit exceeded/i.test(
       message,
     )
   }

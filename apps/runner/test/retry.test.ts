@@ -373,3 +373,20 @@ test('the runner stopping while a rate-limited turn waits for its try: the threa
   await sleep(200)
   assert.equal(turns(t.events), 1, 'no try after the stop')
 })
+
+test('the runner stopping once the try is due but before it starts: the thread pauses too', async () => {
+  const t = setup('limited-due', [{ status: 'failed', error: RATE_LIMITED }])
+  t.message('Go')
+  await sleep(50)
+  // Its timer went off, its try queued for a slot that is not free yet.
+  const failed = (
+    t.threads as unknown as { threads: Map<string, { failed?: { timer?: NodeJS.Timeout } }> }
+  ).threads.get('limited-due')!.failed!
+  clearTimeout(failed.timer)
+  failed.timer = undefined
+  await t.threads.stop()
+  assert.deepEqual(
+    t.events.flatMap((e) => (e.type === 'account.switched' ? [e.toAccountId] : [])),
+    [null],
+  )
+})

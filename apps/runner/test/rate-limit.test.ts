@@ -179,3 +179,18 @@ test('a session that cannot be kept still fails the turn, said first', async () 
   assert.equal(outcome.status, 'failed')
   assert.match(errors(events)[0]!, RATE_LIMITED)
 })
+
+test('only a 402 status reads as credits spent, not a wait that says 402', async () => {
+  const { EventMapper } = await import('../src/harness/events.js')
+  assert.ok(EventMapper.outOfCredits('API Error: 402 Insufficient credits'))
+  assert.ok(EventMapper.outOfCredits('402 Payment Required'))
+  assert.ok(EventMapper.outOfCredits('status 402: key limit exceeded'))
+  assert.equal(
+    EventMapper.outOfCredits('API Error: 429 Too many requests, retry after 402 seconds'),
+    false,
+  )
+  assert.equal(
+    EventMapper.outOfCredits('Allocated quota exceeded, please increase your quota limit'),
+    false,
+  )
+})
