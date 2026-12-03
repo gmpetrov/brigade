@@ -849,7 +849,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                       </DropdownMenuItem>
                       {/* A viewer can't upload or send (requireWorkspace answers 403). */}
                       {!isViewer(data) && (
-                        <DropdownMenuItem ref={feedbackItem} onSelect={openFeedback}>
+                        <DropdownMenuItem
+                          ref={feedbackItem}
+                          onSelect={openFeedback}
+                          className="data-[pointed]:bg-accent data-[pointed]:text-accent-foreground"
+                        >
                           <MessageCircle /> Give feedback
                         </DropdownMenuItem>
                       )}
