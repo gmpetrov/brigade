@@ -12,6 +12,7 @@ import {
   ShareFileRequest,
   LIBRARY_FILE_MAX,
   LIBRARY_READ_MAX,
+  libraryContentVersion,
   TRASH_DAYS,
   WriteLibraryText,
   WriteMemory,
@@ -86,12 +87,17 @@ const MEDIA = /^(audio|video)\//
 /**
  * A file's bytes, to show or download, as they stream. Never run as a page on this origin. Audio,
  * video and large files come from the bucket's short-lived URL, never through the API.
+ * `lasting`: whether this URL always names the same bytes (a version, or a file's content URL
+ * naming its current version), so the browser may keep the redirect for the signed URL's
+ * minutes. Otherwise the redirect is asked again each time: a file saved again at the same path
+ * (same id, same URL) would else play its old bytes until the browser's copy ran out.
  */
 export async function fileResponse(
   c: Context,
   key: string,
   file: { path: string; contentType: string; size: number },
   download: boolean,
+  lasting = true,
 ) {
   const inline = !download && INLINE.test(file.contentType)
   const name = file.path.split('/').pop()!
@@ -99,7 +105,7 @@ export async function fileResponse(
   if (directUploads && (MEDIA.test(file.contentType) || file.size > LIBRARY_READ_MAX)) {
     const signed = await presignGet(key, { contentType: file.contentType, disposition })
     // The signed URL works a little longer than the browser keeps this.
-    c.header('cache-control', `private, max-age=${signed.seconds - 60}`)
+    c.header('cache-control', redirectCacheControl(signed.seconds, lasting))
     return c.redirect(signed.url, 302)
   }
   return serveObject(c, key, {
@@ -112,6 +118,10 @@ export async function fileResponse(
     'cache-control': 'private, no-cache',
   })
 }
+
+/** How long the browser keeps the redirect to a signed URL working `seconds`: see fileResponse. */
+export const redirectCacheControl = (seconds: number, lasting: boolean) =>
+  lasting ? `private, max-age=${seconds - 60}` : 'no-store'
 
 const folderParam = (value: string | undefined) => {
   const path = LibraryPath.safeParse(value ?? '')
@@ -616,9 +626,16 @@ export const library = new Hono<AppEnv>()
   })
 
   /** The file's bytes. Shown inline only for types that cannot run script on this origin. */
+  /** `?v=`: the version the dashboard knows of (libraryContentVersion); see fileResponse. */
   .get('/:id/content', async (c) => {
     const row = await libraryFile(c.var.db, c.req.param('id'))
-    return fileResponse(c, fileKey(c.var.scope, row), row, c.req.query('download') !== undefined)
+    return fileResponse(
+      c,
+      fileKey(c.var.scope, row),
+      row,
+      c.req.query('download') !== undefined,
+      c.req.query('v') === libraryContentVersion(row.updatedAt),
+    )
   })
 
   /** A Word document, spreadsheet or deck, readable in the dashboard. `?version=` for an older one. */

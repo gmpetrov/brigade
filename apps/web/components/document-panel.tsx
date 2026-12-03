@@ -999,7 +999,7 @@ export function DocumentPanel() {
               ) : (
                 <FilePreview
                   key={`${target.id}:${looked.file?.updatedAt ?? ''}`}
-                  url={contentUrl(target.id)}
+                  url={contentUrl(target.id, false, looked.file?.updatedAt)}
                   previewUrl={`/library/${target.id}/preview`}
                   name={name}
                   contentType={contentType ?? ''}

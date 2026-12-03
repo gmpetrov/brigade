@@ -79,6 +79,15 @@ export const LibraryFile = z.object({
 })
 export type LibraryFile = z.infer<typeof LibraryFile>
 
+/**
+ * The version a library file's content URL names (`/api/library/:id/content?v=`): its
+ * `updatedAt` in milliseconds, which each save changes. The API lets the browser keep the
+ * redirect to a video's bytes only on a URL naming the current version, so a file saved again
+ * at the same path never plays its old bytes from the browser's cache.
+ */
+export const libraryContentVersion = (updatedAt: string | Date) =>
+  String(new Date(updatedAt).getTime())
+
 /** A library file's public link, as members see it: GET, POST and DELETE /api/library/:id/share. */
 export const LibraryShare = z.object({
   /** brigade.lol/s/<token>: anyone with it reads the file as it is now, without signing in. */

@@ -211,7 +211,7 @@ export function VideoThumb({ file }: { file: LibraryFile }) {
   return (
     <Sheet wide dark>
       <video
-        src={`${contentUrl(file.id)}#t=0.5`}
+        src={`${contentUrl(file.id, false, file.updatedAt)}#t=0.5`}
         muted
         playsInline
         preload="metadata"

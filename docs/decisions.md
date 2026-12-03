@@ -657,7 +657,9 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   downloads. A file can be up to 500 MB, from a member or a teammate (`LIBRARY_FILE_MAX`): its bytes go straight to
   the bucket and are copied inside it, never held whole by the API. Audio, video and files over 25 MB
   (`LIBRARY_READ_MAX`) are served from a signed bucket URL the API redirects to, which answers a player's ranges, as
-  are the files runners mirror; the runner writes them as they arrive, and stages a teammate's save on its disk to
+  are the files runners mirror. A file saved again at its path keeps its id and content URL, so the browser keeps that
+  redirect only on a URL naming its current version (`?v=`, `libraryContentVersion`); otherwise a replaced video
+  played its old bytes; the runner writes them as they arrive, and stages a teammate's save on its disk to
   send it as it streams. Past 25 MB a file is not previewed nor opened as text, and a restore copies its version
   inside the bucket. A library video or sound a teammate's reply mentions plays under the text that names it
   (`apps/web/lib/played-files.ts`). Word documents, spreadsheets and decks are read on the API
