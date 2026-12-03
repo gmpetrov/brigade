@@ -50,6 +50,7 @@ import { useSidebarKeys } from '@/components/sidebar-keys'
 import { PebbleAvatar } from '@/components/pebble-avatar'
 import { ProviderLogo, type ProviderKind } from '@/components/provider-logo'
 import { useAppNotifications } from '@/components/notifications'
+import { preloadProjectRoute } from '@/components/project-shell'
 import { NewProjectDialog, ProjectIcon } from '@/components/projects'
 import { SearchDialog } from '@/components/search'
 import { SettingsDialog } from '@/components/settings-dialog'
@@ -252,7 +253,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     },
     [],
   )
-  useEffect(() => preloadThreadPanel(pathname), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    preloadThreadPanel(pathname)
+    preloadProjectRoute(pathname)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const teammates = useApi<Teammate[]>('/teammates', ['teammates.updated'])
   const projects = useApi<ProjectSummary[]>('/projects', ['projects.updated'])
   const reloadProjects = projects.reload

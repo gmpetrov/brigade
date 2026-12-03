@@ -1686,7 +1686,7 @@ export type { ProjectSummary }
 /** A project as rows that belong to one name it. */
 export type ProjectRef = { id: string; name: string; icon: string | null; logo?: string | null }
 
-/** A project page's data: its repositories with their saved previews, and its week. */
+/** A project page's data: its repositories with their saved previews, memory and file count. */
 export type ProjectDetail = ProjectSummary & {
   brief: string
   /** The website the project is about. */
@@ -1697,13 +1697,10 @@ export type ProjectDetail = ProjectSummary & {
   reviewPolicy: ReviewPolicy
   repositories: {
     repository: string
-    /** Null when GitHub could not be asked. */
-    reachable: boolean | null
     preview: { command: string; cwd: string | null; port: number } | null
   }[]
   memory: { documentId: string; lines: number } | null
   files: number
-  week: { threads: number; merged: number; workingHours: number }
 }
 
 /** `?project=` for a list: a project's id, "none", or nothing for all. */
