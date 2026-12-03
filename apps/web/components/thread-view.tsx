@@ -103,6 +103,11 @@ import { notThroughText, type Outgoing } from '@/components/queued-messages'
 import { showNotThrough } from '@/lib/outgoing-messages'
 import { PdfPreview } from '@/components/file-preview'
 import { APP_NAMES, AppAccessAsk } from '@/components/app-access-ask'
+import {
+  LibraryAccessAsk,
+  LibraryAccessIcon,
+  LibraryAccessTitle,
+} from '@/components/library-access-ask'
 import { CredentialForm } from '@/components/credential-form'
 import { SignedOutError } from '@/components/thread-sign-in'
 import { signInCards } from '@/lib/thread-sign-in'
@@ -4427,9 +4432,11 @@ export function TicketCard({
   const answered = answer?.action === 'answered' ? answer.replies : undefined
   const disabled = !canAnswer || done
   const soleAccess = item.asks.length === 1 && item.asks[0]!.type === 'access'
-  // A lone credential ask has Something else among its own buttons.
+  // A lone credential or library ask keeps Something else inside its own controls.
   const sole = item.asks.length === 1 ? item.asks[0]! : undefined
-  const elseInline = sole?.type === 'access' && sole.kind === 'credential' && !sole.app
+  const soleLibrary = sole?.type === 'access' && sole.kind === 'library' ? sole : undefined
+  const elseInline =
+    sole?.type === 'access' && (sole.kind === 'credential' || sole.kind === 'library') && !sole.app
   const somethingElse = (note: string) => void send({ action: 'declined', note })
 
   const several = item.asks.length > 1
@@ -4441,8 +4448,18 @@ export function TicketCard({
   return (
     <Card data-look="chat-card" className="gap-0 border-primary/40 px-5 py-4">
       <div className="flex items-start gap-2">
-        <ClipboardList aria-hidden className="mt-0.5 size-4 flex-none text-primary" />
-        <div className="min-w-0 flex-1 font-semibold">{item.title}</div>
+        {soleLibrary ? (
+          <LibraryAccessIcon ask={soleLibrary} className="mt-0.5 size-4 flex-none text-primary" />
+        ) : (
+          <ClipboardList aria-hidden className="mt-0.5 size-4 flex-none text-primary" />
+        )}
+        <div className="min-w-0 flex-1 font-semibold">
+          {soleLibrary ? (
+            <LibraryAccessTitle ask={soleLibrary} askerName={askerName} teammates={teammates} />
+          ) : (
+            item.title
+          )}
+        </div>
         {answer ? (
           <StatusBadge status={answer.action} {...answerBadge(answer)} />
         ) : (
@@ -4468,7 +4485,10 @@ export function TicketCard({
       {item.asks.map((ask, i) => (
         <div
           key={ask.id}
-          className={cn('flex flex-col gap-2.5', i === 0 ? 'mt-3' : 'mt-3 border-t pt-3')}
+          className={cn(
+            'flex flex-col gap-2.5',
+            i === 0 ? (soleLibrary ? 'mt-1.5' : 'mt-3') : 'mt-3 border-t pt-3',
+          )}
         >
           <AskView
             ask={ask}
@@ -4478,6 +4498,7 @@ export function TicketCard({
             teammates={teammates}
             askerId={askerId}
             askerName={askerName}
+            hideHeading={!!soleLibrary}
             onReply={(value) => reply(ask.id, value)}
             onUndo={done ? undefined : () => undo(ask.id)}
             onSomethingElse={elseInline && canAnswer ? somethingElse : undefined}
@@ -4535,6 +4556,12 @@ function replyLabel(ask: Ask, reply: AskReply, teammates: { id: string; name: st
           : 'Declined'
     case 'access':
       if (!reply.granted) return 'Not granted'
+      if (ask.type === 'access' && ask.kind === 'library') {
+        const access = (ask.library?.scope ?? 'read_write') === 'read' ? 'read' : 'read and write'
+        return ask.library?.path && reply.libraryScope !== 'library'
+          ? `Granted ${access} on ${ask.library.path}/`
+          : `Granted ${access} on library`
+      }
       return reply.credential ? `Granted ${mentionsToText(reply.credential)}` : 'Granted'
     case 'action':
       return reply.done ? 'Done' : 'Not done'
@@ -4555,6 +4582,7 @@ function AskView({
   teammates,
   askerId,
   askerName,
+  hideHeading = false,
   onReply,
   onUndo,
   onSomethingElse,
@@ -4566,6 +4594,8 @@ function AskView({
   teammates: { id: string; name: string }[]
   askerId: string | undefined
   askerName: string
+  /** True when the card header already carries this ask's title. */
+  hideHeading?: boolean
   onReply: (reply: AskReply) => void
   onUndo: (() => void) | undefined
   /** Something else from the ask's own buttons, rather than below the card's asks. */
@@ -4580,9 +4610,13 @@ function AskView({
     ask.type === 'approval' || ask.type === 'action'
       ? ask.title
       : ask.type === 'access'
-        ? ask.app?.repository
-          ? `Access to ${ask.app.repository} on GitHub`
-          : `Access to ${ask.app ? (APP_NAMES[ask.app.kind] ?? ask.what) : ask.what}`
+        ? ask.kind === 'library'
+          ? ask.library?.path
+            ? `${(ask.library.scope ?? 'read_write') === 'read' ? 'Read' : 'Write'} access to ${ask.library.path}/ in the library`
+            : `${(ask.library?.scope ?? 'read_write') === 'read' ? 'Read' : 'Write'} access to the document library`
+          : ask.app?.repository
+            ? `Access to ${ask.app.repository} on GitHub`
+            : `Access to ${ask.app ? (APP_NAMES[ask.app.kind] ?? ask.what) : ask.what}`
         : ask.type === 'variables'
           ? `Values for the preview of ${ask.repository}`
           : ask.question
@@ -4596,8 +4630,12 @@ function AskView({
           <CircleX className="mt-0.5 size-4 flex-none text-warning" aria-hidden />
         )}
         <div className="min-w-0 flex-1 text-muted-foreground">
-          <Markdown text={heading} className="inline [&>p]:inline" />
-          <span aria-hidden> · </span>
+          {!hideHeading && (
+            <>
+              <Markdown text={heading} className="inline [&>p]:inline" />
+              <span aria-hidden> · </span>
+            </>
+          )}
           <span>{replyLabel(ask, reply, teammates)}</span>
         </div>
         {onUndo && (
@@ -4610,14 +4648,26 @@ function AskView({
 
   return (
     <>
-      <div className="flex flex-col gap-0.5">
-        <CopyableCode>
-          <Markdown text={heading} className="font-medium" />
-        </CopyableCode>
-        {ask.type === 'access' && ask.reason && (
-          <p className="text-sm text-muted-foreground">{ask.reason}</p>
-        )}
-      </div>
+      {(!hideHeading || (ask.type === 'access' && ask.reason)) && (
+        <div className="flex flex-col gap-0.5">
+          {!hideHeading &&
+            (ask.type === 'access' && ask.kind === 'library' ? (
+              <div className="flex items-center gap-2 font-medium">
+                <LibraryAccessIcon ask={ask} className="size-4 flex-none text-primary" />
+                <span>
+                  <LibraryAccessTitle ask={ask} askerName={askerName} teammates={teammates} />
+                </span>
+              </div>
+            ) : (
+              <CopyableCode>
+                <Markdown text={heading} className="font-medium" />
+              </CopyableCode>
+            ))}
+          {ask.type === 'access' && ask.reason && (
+            <p className="text-sm text-muted-foreground">{ask.reason}</p>
+          )}
+        </div>
+      )}
 
       {ask.type === 'approval' && (
         <>
@@ -4748,6 +4798,8 @@ function AskView({
           <VariablesAsk ask={ask} askerName={askerName} onReply={onReply} />
         ) : ask.type === 'access' && ask.app ? (
           <AppAccessAsk ask={{ ...ask, app: ask.app }} askerName={askerName} onReply={onReply} />
+        ) : ask.type === 'access' && ask.kind === 'library' ? (
+          <LibraryAccessAsk ask={ask} onReply={onReply} onSomethingElse={onSomethingElse} />
         ) : ask.type === 'access' && ask.kind === 'credential' ? (
           <CredentialAccess
             ask={ask}

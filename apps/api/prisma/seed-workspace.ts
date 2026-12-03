@@ -144,6 +144,7 @@ export async function seedWorkspace(
     title: 'Lead customer support',
     instructions:
       'Customer support: answers support@acme.test, looks customers up in Stripe.\nRefunds over $100 need a person to approve.',
+    libraryAccess: 'read',
     permissionPolicy: { connectorWrites: 'ask' },
     caps: { writeCallsPerConnectionPerDay: 20 },
   })
@@ -785,6 +786,57 @@ export async function seedWorkspace(
         ],
       },
       createdAt: hours(2),
+    },
+  })
+
+  // Waits on a library access ticket so the preview shows one-click folder / whole-library grants.
+  const libraryAccessRequest = `req_${id()}`
+  const libraryAccessAsks = [
+    {
+      id: 'support-folder',
+      type: 'access',
+      kind: 'library',
+      what: 'Projects/Support/ in the library',
+      reason: 'Save this week’s support digest and updated FAQ draft.',
+      library: { path: 'Projects/Support', scope: 'read_write' },
+    },
+  ]
+  const supportDigest = await thread({
+    title: 'Save weekly support digest',
+    teammateId: sam.id,
+    member: ada,
+    accountId: adaAccount.id,
+    status: 'waiting',
+    startedAt: minutes(25),
+    projectId: support.id,
+    events: turn(
+      sam.id,
+      adaAccount.id,
+      'Write this week’s support digest and save it under Projects/Support/.',
+      ada.id,
+      [
+        {
+          type: 'ticket.opened',
+          requestId: libraryAccessRequest,
+          title: 'Write access to Projects/Support/',
+          asks: libraryAccessAsks,
+        },
+      ],
+    ),
+  })
+  await prisma.ticket.create({
+    data: {
+      ...inWorkspace,
+      sessionId: supportDigest.id,
+      type: 'request',
+      title: 'Sam: Write access to Projects/Support/',
+      payload: {
+        source: 'harness',
+        teammateId: sam.id,
+        requestId: libraryAccessRequest,
+        asks: libraryAccessAsks,
+      },
+      createdAt: minutes(25),
     },
   })
 

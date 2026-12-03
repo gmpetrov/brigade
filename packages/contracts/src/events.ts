@@ -5,6 +5,7 @@ import { MessageAttachment } from './attachments.js'
 import { PROPOSE_TEAM_TOOL } from './chief.js'
 import { CredentialKind } from './credentials.js'
 import { DeviceInfo } from './devices.js'
+import { LibraryAccess, LibraryPath } from './library.js'
 import { EnvName, PreviewInfo } from './previews.js'
 import { RepositoryName } from './repositories.js'
 
@@ -294,11 +295,11 @@ export const Ask = z.discriminatedUnion('type', [
       .max(10)
       .optional(),
   }),
-  /** A connection or a credential the teammate lacks. */
+  /** A connection, credential, or document library access the teammate lacks. */
   z.object({
     id: z.string(),
     type: z.literal('access'),
-    kind: z.enum(['connection', 'credential']),
+    kind: z.enum(['connection', 'credential', 'library']),
     what: z.string(),
     reason: z.string().optional(),
     /**
@@ -354,6 +355,29 @@ export const Ask = z.discriminatedUnion('type', [
         name: z.string().max(80).optional(),
         url: z.string().max(2000).optional(),
         username: z.string().max(500).optional(),
+      })
+      .optional(),
+    /**
+     * Document library access (kind library): whole library or a folder, and the access needed.
+     * Granting gives the teammate that access from the ticket.
+     */
+    library: z
+      .object({
+        /** Folder path such as "Projects/Website"; omit for the whole library. */
+        path: z.preprocess((v) => {
+          if (typeof v !== 'string') return v
+          const cleaned = v
+            .trim()
+            .replace(/\\/g, '/')
+            .replace(/^\/+|\/+$/g, '')
+          return cleaned === '' ? undefined : cleaned
+        }, LibraryPath.optional()),
+        scope: LibraryAccess.default('read_write'),
+        /**
+         * The teammate the access is for, by id or name, when not the one asking.
+         * Unset: the one asking.
+         */
+        teammate: z.string().max(100).optional(),
       })
       .optional(),
   }),
@@ -419,6 +443,8 @@ export const AskReply = z.discriminatedUnion('type', [
     connectionId: z.string().max(100).optional(),
     /** A credential granted from the vault, as its mention: the teammate may use it in this thread. */
     credential: z.string().max(1000).optional(),
+    /** For kind library: whether access was granted on the asked folder or the whole library. */
+    libraryScope: z.enum(['folder', 'library']).optional(),
   }),
   z.object({
     type: z.literal('action'),

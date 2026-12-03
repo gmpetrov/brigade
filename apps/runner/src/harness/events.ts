@@ -163,6 +163,16 @@ export function ticketAsks(input: unknown): { title: string; asks: Ask[] } | und
                 : (a.app as { kind: string }).kind,
           }
         : {}),
+      // A library ask names its folder or the whole document library.
+      ...(!a.what && a.kind === 'library'
+        ? {
+            what:
+              typeof (a.library as { path?: unknown } | undefined)?.path === 'string' &&
+              (a.library as { path: string }).path.trim().replace(/^\/+|\/+$/g, '')
+                ? `${(a.library as { path: string }).path.trim().replace(/^\/+|\/+$/g, '')}/ in the library`
+                : 'the document library',
+          }
+        : {}),
       // An MCP server named by its id: with a URL no server has too, so that an API from before
       // app.server, which drops it, grants nothing rather than the first server of its name.
       ...((a.app as { kind?: string; server?: unknown } | undefined)?.kind === 'mcp' &&
@@ -238,6 +248,19 @@ export function ticketResult(asks: Ask[], answer: TicketAnswer) {
                       : ask.app.repository
                         ? `It reaches ${ask.app.repository}: check it out with checkout_repository and carry on.`
                         : `Its tools (${ask.app.kind}_…) are yours in this thread from now on: carry on with them.`),
+                }
+              : {}),
+            ...(reply.granted && ask.kind === 'library'
+              ? {
+                  note:
+                    `The person gave you ${(ask.library?.scope ?? 'read_write') === 'read' ? 'read' : 'read and write'} access to ` +
+                    (ask.library?.path && reply.libraryScope !== 'library'
+                      ? `${ask.library.path}/ in the document library`
+                      : 'the document library') +
+                    ' from the ticket. ' +
+                    ((ask.library?.scope ?? 'read_write') === 'read_write'
+                      ? 'The library write tools (`save_to_library`, `move_in_library`, `delete_from_library`) are yours in this thread from now on: carry on with them.'
+                      : 'You can search and read it in this thread from now on: carry on.'),
                 }
               : {}),
             ...(reply.granted && reply.credential

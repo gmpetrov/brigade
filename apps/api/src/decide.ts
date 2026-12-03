@@ -2,9 +2,11 @@
 // cap, or dismisses a notice. The Tickets page and the thread view both come here.
 import { randomUUID } from 'node:crypto'
 import {
+  folderAccessFor,
   mentionedIds,
   parseMentions,
   type Ask,
+  type LibraryAccess,
   type PlaybookPromotionPayload,
   type Question,
   type QuestionAnswer,
@@ -23,6 +25,7 @@ import type { ConnectorKind } from './connectors/types.js'
 import { mayManage, type CredentialAction } from './credentials.js'
 import { scoped, type ScopedDb } from './db.js'
 import { hubs, threadUpdated } from './hub.js'
+import { folderRules } from './library-folders.js'
 import { accountReaching } from './repository-grant.js'
 import type { WorkspaceScope } from './scope.js'
 import { decidePromotion } from './playbook-autonomy.js'
@@ -144,6 +147,13 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     what: string
     connectionId?: string
   }[] = []
+  // Document library access granted from the ticket, given once every answer checks out.
+  const libraryGrants: {
+    path?: string
+    scope: LibraryAccess
+    teammate?: string
+    libraryScope?: 'folder' | 'library'
+  }[] = []
   if (answer.action === 'answered') {
     const asks = payload.asks ?? []
     for (const id of Object.keys(answer.replies))
@@ -187,6 +197,18 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
           what: ask.what,
           ...(reply.connectionId ? { connectionId: reply.connectionId } : {}),
         })
+      if (
+        ask.type === 'access' &&
+        reply.type === 'access' &&
+        ask.kind === 'library' &&
+        reply.granted
+      )
+        libraryGrants.push({
+          ...(ask.library?.path ? { path: ask.library.path } : {}),
+          scope: ask.library?.scope ?? 'read_write',
+          ...(ask.library?.teammate ? { teammate: ask.library.teammate } : {}),
+          ...(reply.libraryScope ? { libraryScope: reply.libraryScope } : {}),
+        })
       if (ask.type === 'access' && reply.type === 'access' && reply.credential) {
         // A credential the person picked or just saved: one of this workspace's vault.
         const ids = mentionedIds(reply.credential, 'credential')
@@ -221,8 +243,8 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     throw new HTTPException(409, {
       message: 'Another member has control of this thread. It can be answered once they hand back.',
     })
-  // Every account checked before any is given, then given before the answer goes out, so the
-  // spec it carries has the App's tools.
+  // Every account and library ask checked before any is given, then given before the answer goes
+  // out, so the spec it carries has the new tools.
   const accounts = []
   for (const grant of grants)
     accounts.push(
@@ -231,15 +253,35 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
   // Each for the teammate it names (a playbook's developer), else the one asking.
   const holders = []
   for (const grant of grants) holders.push(await accessHolder(db, asker, grant.app.teammate))
+  if (libraryGrants.length > 0 && scope.role !== 'owner' && scope.role !== 'admin')
+    throw new HTTPException(403, { message: 'Only an owner or admin can change library access' })
+  const libraryHolders = []
+  for (const grant of libraryGrants) {
+    libraryHolders.push(await accessHolder(db, asker, grant.teammate))
+    if (
+      grant.path &&
+      (await db.document.findFirst({
+        where: { kind: 'library', path: grant.path, deletedAt: null },
+      }))
+    )
+      throw new HTTPException(409, { message: 'That is a file, not a folder' })
+  }
   for (const [i, account] of accounts.entries())
     await grantAccount(db, scope, holders[i]!.id, account, grants[i]!.app.scope)
+  for (const [i, grant] of libraryGrants.entries())
+    await grantLibraryAccess(db, scope, libraryHolders[i]!, grant)
+  if (libraryGrants.length > 0) void hubs.get(scope.workspaceId).notifyLibraryChanged()
   // What they answer the teammate goes on with (a decline's note too): they ask in it too.
   if (answer.action !== 'declined' || answer.note?.trim())
     await noteAsker(db, thread.id, scope.memberId)
+  // Reload the teammate when its libraryAccess may have changed so the spec carries the new tools.
+  const currentAsker = libraryGrants.length
+    ? teammateIn(await loadThread(db, thread.id), payload.teammateId)
+    : asker
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
     type: 'thread.ticket',
     commandId: randomUUID(),
-    thread: await specFor(db, thread, { teammate: asker }),
+    thread: await specFor(db, thread, { teammate: currentAsker }),
     requestId: payload.requestId,
     answer,
     memberId: scope.memberId,
@@ -378,7 +420,11 @@ async function accountToGrant(
  * The teammate an access ask is for: the one it names, else the one asking. Brigade put its id
  * there when the ticket was stored (withTeammateIds), which the card shows too: by id alone.
  */
-async function accessHolder(db: ScopedDb, asker: { id: string }, ref: string | undefined) {
+async function accessHolder<T extends { id: string; libraryAccess: LibraryAccess }>(
+  db: ScopedDb,
+  asker: T,
+  ref: string | undefined,
+): Promise<{ id: string; libraryAccess: LibraryAccess }> {
   if (!ref?.trim()) return asker
   const teammate = await db.teammate.findFirst({ where: { id: ref.trim(), archivedAt: null } })
   if (!teammate)
@@ -386,6 +432,82 @@ async function accessHolder(db: ScopedDb, asker: { id: string }, ref: string | u
       message: `This access is for "${ref}", which is not one of the workspace's teammates (or is archived). Decline it, and the teammate asks again.`,
     })
   return teammate
+}
+
+/** Give the teammate folder access; an existing read_write grant stays. */
+async function grantLibraryFolder(
+  db: ScopedDb,
+  scope: WorkspaceScope,
+  teammateId: string,
+  path: string,
+  access: LibraryAccess,
+) {
+  const existingFolder = await db.libraryFolder.findFirst({ where: { path } })
+  const folder =
+    existingFolder ??
+    (await db.libraryFolder.create({
+      data: {
+        path,
+        restricted: false,
+        createdByType: 'member',
+        createdById: scope.memberId,
+      } as never,
+    }))
+  const existing = await db.libraryFolderGrant.findFirst({
+    where: { folderId: folder.id, teammateId },
+  })
+  if (existing?.access === 'read_write' || existing?.access === access) return
+  await db.libraryFolderGrant.deleteMany({ where: { folderId: folder.id, teammateId } })
+  await db.libraryFolderGrant.create({
+    data: { folderId: folder.id, teammateId, access } as never,
+  })
+  await audit({
+    ...scope,
+    actor: { type: 'member', id: scope.memberId },
+    action: 'library.folder_access_changed',
+    target: { type: 'library_folder', id: folder.id },
+    data: { path, teammateId, access, from: 'ticket' },
+  })
+}
+
+/**
+ * Give the teammate document library access from a ticket: whole library or a folder.
+ * Never downgrades existing read_write access; when granting whole-library access for a folder
+ * ask that is still blocked by a folder rule (restricted or read-only), grants that folder too.
+ */
+async function grantLibraryAccess(
+  db: ScopedDb,
+  scope: WorkspaceScope,
+  holder: { id: string; libraryAccess: LibraryAccess },
+  grant: { path?: string; scope: LibraryAccess; libraryScope?: 'folder' | 'library' },
+) {
+  let libraryAccess = holder.libraryAccess
+  if (
+    (!grant.path || grant.libraryScope === 'library') &&
+    grant.scope === 'read_write' &&
+    libraryAccess !== 'read_write'
+  ) {
+    await db.teammate.updateMany({
+      where: { id: holder.id, archivedAt: null },
+      data: { libraryAccess: 'read_write' },
+    })
+    libraryAccess = 'read_write'
+    await audit({
+      ...scope,
+      actor: { type: 'member', id: scope.memberId },
+      action: 'teammate.updated',
+      target: { type: 'teammate', id: holder.id },
+      data: { fields: ['libraryAccess'], libraryAccess: 'read_write', from: 'ticket' },
+    })
+  }
+  if (!grant.path) return
+  const effective = folderAccessFor(
+    grant.path,
+    { id: holder.id, library: libraryAccess },
+    await folderRules(db),
+  )
+  const satisfied = grant.scope === 'read_write' ? effective === 'read_write' : effective !== 'none'
+  if (!satisfied) await grantLibraryFolder(db, scope, holder.id, grant.path, grant.scope)
 }
 
 /** Give the teammate the account; an existing read and write grant stays. */

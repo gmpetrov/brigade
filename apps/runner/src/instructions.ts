@@ -99,13 +99,15 @@ function saving(spec: ThreadSpec) {
     const readOnly = list('read')
     return (
       ` To add or update a library file, ${how}.` +
-      (readOnly ? ` These folders are read-only for you: ${readOnly}.` : '')
+      (readOnly
+        ? ` These folders are read-only for you: ${readOnly}. If you need access to a read-only or restricted folder, open a ticket (\`open_ticket\`) with an \`access\` ask of kind \`library\` (\`library: { path, scope }\`).`
+        : '')
     )
   }
   const writable = list('read_write')
   return writable
-    ? ` To add or update a file in ${writable}, ${how}. The rest is read-only for you.`
-    : ''
+    ? ` To add or update a file in ${writable}, ${how}. The rest is read-only for you: if you need to save elsewhere, open a ticket (\`open_ticket\`) with an \`access\` ask of kind \`library\` (\`library: { scope: "read_write" }\` for the whole library, or with \`path\` for a folder).`
+    : ' The library is read-only for you: if you need to save, move or delete files there, open a ticket (`open_ticket`) with an `access` ask of kind `library` (`library: { scope: "read_write" }` for the whole library, or with `path` for a folder), and an admin can grant it from the ticket.'
 }
 
 export function instructions(
@@ -133,14 +135,16 @@ export function instructions(
       'Asked to build a design in a product, match it at ' +
       "each of its viewports with the product's own components and conventions, and use the values in its " +
       `\`${DESIGN_KNOBS}\`. ` +
-      'Name a library file in your reply by its mention (`save_to_library` returns it) or its whole library path, ' +
+      (canSaveToLibrary(spec)
+        ? 'Name a library file in your reply by its mention (`save_to_library` returns it) or its whole library path, '
+        : 'Name a library file in your reply by its mention or its whole library path, ') +
       'never its bare file name. A message mentions a thread as `@[title](thread:id)`: `search_workspace` finds its ' +
       'summary by words of its title. Name a thread in your reply by its mention (`search_workspace` gives it with ' +
       'its summary), never by its id alone.' +
       saving(spec),
     CLOUD && YOUR_FILES,
     WINDOWS && !CLOUD && windowsComputer(spec),
-    spec.project && project(spec.project, libraryDir),
+    spec.project && project(spec.project, libraryDir, canSaveToLibrary(spec)),
     projects(spec),
     brigadeItself(spec),
     spec.teammate.kind === 'chief' && chief(spec),
@@ -357,13 +361,14 @@ function actingPass(spec: ThreadSpec, memory: ThreadMemory, libraryDir: string) 
  * The project this thread works in: what it is, where its files and code are,
  * which connections to use. It focuses the teammate; it restricts nothing.
  */
-function project(p: NonNullable<ThreadSpec['project']>, libraryDir: string) {
+function project(p: NonNullable<ThreadSpec['project']>, libraryDir: string, canSave: boolean) {
   return [
     `## Project: ${p.name}`,
     `This thread is part of the project "${p.name}". The workspace has other projects; keep to this one unless asked.`,
     p.brief && p.brief,
     p.folder &&
-      `Its files are in the library folder ${p.folder}/ (at ${libraryDir}/${p.folder}). Save what you make for it there.`,
+      `Its files are in the library folder ${p.folder}/ (at ${libraryDir}/${p.folder}).` +
+        (canSave ? ' Save what you make for it there.' : ''),
     p.repositories.length > 0 &&
       `Its code: ${p.repositories.join(', ')}. When the work needs code and the message names no repository, it is one of these.`,
     p.connections.length > 0 &&

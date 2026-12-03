@@ -340,7 +340,9 @@ export async function withTeammateIds(
       asks.push(
         ask.type === 'access' && ask.app?.teammate
           ? { ...ask, app: { ...ask.app, teammate: await resolve(ask.app.teammate) } }
-          : ask,
+          : ask.type === 'access' && ask.library?.teammate
+            ? { ...ask, library: { ...ask.library, teammate: await resolve(ask.library.teammate) } }
+            : ask,
       )
     out.push({ ...e, event: { ...e.event, asks } })
   }
