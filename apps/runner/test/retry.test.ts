@@ -359,3 +359,17 @@ test('a rate limit with no end is tried four times on its own, then the last tur
     .map((e) => (e as { retrying?: boolean }).retrying ?? false)
   assert.deepEqual(retrying, [true, true, true, true])
 })
+
+test('the runner stopping while a rate-limited turn waits for its try: the thread pauses', async () => {
+  const t = setup('limited-stop', [{ status: 'failed', error: RATE_LIMITED }])
+  t.message('Go')
+  await sleep(50)
+  await t.threads.stop()
+  const paused = t.events.filter((e) => e.type === 'account.switched')
+  assert.deepEqual(
+    paused.map((e) => e.type === 'account.switched' && [e.toAccountId, e.message]),
+    [[null, 'API Error: 429 Too many requests']],
+  )
+  await sleep(200)
+  assert.equal(turns(t.events), 1, 'no try after the stop')
+})

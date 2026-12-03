@@ -1129,10 +1129,19 @@ export class HarnessThread {
         const said = outcome.message?.trim().slice(0, LIMIT_CHARS)
         // A limit that says not when it ends may pass within minutes (a third-party endpoint's
         // rate limit): the turn fails, and Threads tries it again later, on the same account.
-        if (!next && outcome.resetsAt === null && options.retryLimits) {
-          await this.park()
+        // Not on a fallback the turn moved to (the try would start on the spec's spent account
+        // again), nor when the provider refuses for want of credits, which no wait brings back.
+        if (
+          !next &&
+          outcome.resetsAt === null &&
+          options.retryLimits &&
+          from === spec.account.id &&
+          !EventMapper.outOfCredits(said ?? '')
+        ) {
           const error = `${RATE_LIMITED_ERROR}${said ? `: ${said}` : '.'}`
+          // Said first: a session that cannot be kept (a full disk) leaves no thread running.
           this.emit({ type: 'error', message: error })
+          await this.drop().catch(() => undefined)
           return (result = { status: 'failed', error })
         }
         if (!next) {

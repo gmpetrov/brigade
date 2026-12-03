@@ -21,7 +21,7 @@ const OUT_OF_USAGE = 'Claude AI usage limit reached|1764800000'
 type Emit = (part: Record<string, unknown>) => void
 
 /** Claude Code as a thread sees it, its every turn refused with `error`. */
-function refusing(error: string) {
+function refusing(error: string, stopFails = false) {
   return {
     harnessId: 'scripted',
     specificationVersion: 'harness-v1',
@@ -37,18 +37,25 @@ function refusing(error: string) {
       },
       doContinueTurn: async () => ({ submitToolResult: async () => {}, done: Promise.resolve() }),
       // Parked, as a paused or limited thread is: its conversation kept for the next try.
-      doStop: async () => ({
-        type: 'resume-session',
-        harnessId: 'scripted',
-        specificationVersion: 'harness-v1',
-        data: {},
-      }),
+      doStop: async () => {
+        if (stopFails) throw new Error('ENOSPC: no space left on device')
+        return {
+          type: 'resume-session',
+          harnessId: 'scripted',
+          specificationVersion: 'harness-v1',
+          data: {},
+        }
+      },
       doDestroy: async () => {},
     }),
   }
 }
 
-async function limited(error: string, retryLimits: boolean) {
+async function limited(
+  error: string,
+  retryLimits: boolean,
+  { fallbacks = [] as unknown[], stopFails = false } = {},
+) {
   const dir = await mkdtemp(join(tmpdir(), 'brigade-rate-limit-'))
   const events: AgentEvent[] = []
   const spec = {
@@ -57,7 +64,7 @@ async function limited(error: string, retryLimits: boolean) {
     teammate: { id: 'chief', name: 'Chief', harness: 'claude_code', model: null, kind: 'teammate' },
     account: { id: 'third-party', provider: 'claude_code', source: 'machine' },
     connectors: [],
-    fallbacks: [],
+    fallbacks,
   } as unknown as ThreadSpec
   const thread = new HarnessThread(
     spec,
@@ -69,14 +76,14 @@ async function limited(error: string, retryLimits: boolean) {
     {} as never,
   )
   const agent = new HarnessAgent({
-    harness: refusing(error) as never,
+    harness: refusing(error, stopFails) as never,
     tools: {},
     permissionMode: 'allow-all',
     sandboxConfig: { workDir: '.' },
   })
   const sandboxes: ReturnType<typeof createLocalSandboxSession>[] = []
   Object.assign(thread, {
-    attach: async function (this: { live?: unknown }) {
+    attach: async function (this: { live?: unknown; spec: ThreadSpec }) {
       if (this.live) return this.live
       const sandbox = createLocalSandboxSession({
         id: `rate-limit-${sandboxes.length}`,
@@ -90,7 +97,8 @@ async function limited(error: string, retryLimits: boolean) {
         agent,
         session,
         sandbox,
-        account: spec.account,
+        // As the real one: the account the turn runs on now, a fallback once it moved.
+        account: this.spec.account,
         credentials: { cleanup: async () => {} },
         made: agentKey(spec),
         harness: 'claude_code',
@@ -147,4 +155,27 @@ test('a limit that says when it resets pauses at once, tries left or not', async
     new Date(1764800000 * 1000).toISOString(),
   )
   assert.equal(pause?.type === 'account.switched' && pause.message, OUT_OF_USAGE)
+})
+
+test('refused for want of credits, the thread pauses at once: no wait brings them back', async () => {
+  const { outcome, events } = await limited('API Error: 402 Insufficient credits', true)
+  assert.deepEqual(outcome, { status: 'paused' })
+  assert.deepEqual(errors(events), [])
+})
+
+test('limited on the fallback the turn moved to, the thread pauses rather than go back', async () => {
+  // A try would start on the spec's account, spent already, and drop the fallback's session.
+  const { outcome, events } = await limited(LIMITED, true, {
+    fallbacks: [{ id: 'fallback', provider: 'claude_code', source: 'machine' }],
+  })
+  assert.deepEqual(outcome, { status: 'paused' })
+  assert.deepEqual(errors(events), [])
+  const switched = pauses(events)
+  assert.equal(switched.at(-1)?.type === 'account.switched' && switched.at(-1)!.toAccountId, null)
+})
+
+test('a session that cannot be kept still fails the turn, said first', async () => {
+  const { outcome, events } = await limited(LIMITED, true, { stopFails: true })
+  assert.equal(outcome.status, 'failed')
+  assert.match(errors(events)[0]!, RATE_LIMITED)
 })

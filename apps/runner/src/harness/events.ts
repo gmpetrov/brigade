@@ -527,6 +527,16 @@ export class EventMapper {
   }
 
   /**
+   * An out-of-usage error that no wait ends: credits spent (OpenRouter's, an API key's balance),
+   * a key's spending limit, a payment due. Unlike a rate limit, its thread pauses at once.
+   */
+  static outOfCredits(message: string) {
+    return /\b402\b|payment required|out of credits|insufficient (?:credits|balance|funds)|requires more credits|credit balance is too low|insufficient_quota|key limit exceeded/i.test(
+      message,
+    )
+  }
+
+  /**
    * Antigravity's ACP stream reports an individual quota stop as a short warning text block
    * (`⚠ Individual quota reached. Please upgrade your subscription... Resets in 3h47m25s.`)
    * rather than an error event. Match only Antigravity's exact `⚠ … quota reached` wording so

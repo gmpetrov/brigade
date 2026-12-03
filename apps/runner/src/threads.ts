@@ -24,6 +24,7 @@ import {
   mentionedIds,
   MessageAttachment,
   parseSideReply,
+  RATE_LIMITED,
   RATE_LIMITED_ERROR,
   retriedOnItsOwn,
   retryWaits,
@@ -1022,6 +1023,7 @@ export class Threads {
    * may run for hours and every thread here would wait with it.
    */
   async stop() {
+    this.pauseLimitRetries()
     this.stopping = true
     this.stopped.abort()
     await this.parkAll()
@@ -1038,6 +1040,7 @@ export class Threads {
    * Resolves to those harnesses' process groups, for the next runner to keep (hand-over.ts).
    */
   async handOverTurns(): Promise<HandedOver[]> {
+    this.pauseLimitRetries()
     this.stopping = true
     this.stopped.abort()
     const handed = await Promise.all(
@@ -1055,6 +1058,30 @@ export class Threads {
     await Promise.race([this.settle(), sleep(STOP_GRACE_MS)])
     await this.parkAll()
     return handed.flat()
+  }
+
+  /**
+   * The runner stops with tries of rate-limited turns to come (RATE_LIMITED): their timers go
+   * with it, and a failed thread is tried again by nobody. Each pauses instead, as its last try
+   * would have, so its usage ticket and its Resume come up.
+   */
+  private pauseLimitRetries() {
+    for (const thread of this.threads.values()) {
+      const failed = thread.failed
+      if (!failed?.timer || !RATE_LIMITED.test(failed.error)) continue
+      clearTimeout(failed.timer)
+      failed.timer = undefined
+      const said = failed.error.slice(RATE_LIMITED_ERROR.length).replace(/^[:.]\s*/, '')
+      this.options.emit(failed.spec.sessionId, {
+        at: new Date().toISOString(),
+        type: 'account.switched',
+        fromAccountId: failed.spec.account.id,
+        toAccountId: null,
+        reason: 'usage_limit',
+        resetsAt: null,
+        ...(said ? { message: said } : {}),
+      })
+    }
   }
 
   /** Wait until no turn is running or queued. */
