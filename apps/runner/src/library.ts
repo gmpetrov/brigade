@@ -300,7 +300,8 @@ export class Library {
  * `current`: the mirror's index already has these bytes there. Then a target that is a copy
  * rather than the store's own file (a disk put back without its hard links, as when a cloud
  * computer was replaced on Nov 18, which kept one copy per teammate) is linked again; where
- * no link can be made it stays as it is, rather than being copied once more each sync.
+ * no link can be made, or it cannot replace the copy, it stays as it is, rather than being copied
+ * once more each sync or stopping it.
  * 'written': the target is new or changed; 'relinked': a copy became a link; 'kept'.
  */
 export async function place(
@@ -313,19 +314,17 @@ export async function place(
   if (there) {
     const bytes = await stat(source).catch(() => undefined)
     if (!bytes || (there.ino === bytes.ino && there.dev === bytes.dev)) return 'kept'
+    // Only a saving: whatever stops it (no link here, a folder it may not write in) leaves the
+    // copy, and the rest of the sync goes on.
     const tmp = join(root, `.tmp-${randomUUID()}`)
-    if (
-      !(await link(source, tmp).then(
-        () => true,
-        () => false,
-      ))
-    )
+    try {
+      await link(source, tmp)
+      await rename(tmp, target)
+      return 'relinked'
+    } catch {
+      await rm(tmp, { force: true }).catch(() => undefined)
       return 'kept'
-    await rename(tmp, target).catch(async (error: unknown) => {
-      await rm(tmp, { force: true })
-      throw error
-    })
-    return 'relinked'
+    }
   }
   await mkdir(dirname(target), { recursive: true, mode: 0o750 })
   const tmp = join(root, `.tmp-${randomUUID()}`)

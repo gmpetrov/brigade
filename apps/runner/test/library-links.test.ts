@@ -1,5 +1,16 @@
 import assert from 'node:assert/strict'
-import { copyFile, link, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  copyFile,
+  link,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -62,3 +73,28 @@ test('a current file gone from the mirror is written again', async () => {
   assert.equal(await place(source, target, root, { current: true }), 'written')
   assert.ok(await sameFile(source, target))
 })
+
+test(
+  'a copy it cannot replace (a folder it may not write in) is kept, with no link left over',
+  {
+    skip: process.getuid?.() === 0 && 'root writes in any folder',
+  },
+  async () => {
+    const { source, root, target } = await setup('locked')
+    const folder = join(root, 'Projects')
+    await mkdir(folder, { recursive: true })
+    await copyFile(source, target)
+    await chmod(folder, 0o550)
+    try {
+      assert.equal(await place(source, target, root, { current: true }), 'kept')
+      assert.ok(!(await sameFile(source, target)))
+      assert.deepEqual(
+        (await readdir(root)).filter((name) => name.startsWith('.tmp-')),
+        [],
+      )
+      assert.equal((await stat(source)).nlink, 1)
+    } finally {
+      await chmod(folder, 0o750)
+    }
+  },
+)
