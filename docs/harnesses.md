@@ -117,9 +117,16 @@ user on a cloud computer, and is handed over across a runner update.
   it fails with Google's "Unknown model ID" until it is.
 - **Tools.** Brigade's tools reach it through the adapter's MCP server; Antigravity names an MCP
   tool `mcp_<server>_<tool>` and adds a `toolSummary` to its input, which `resolveHostToolCall`
-  strips. The browser is an MCP server of its own, started by Antigravity. Instructions are in
-  `AGENTS.md` and skills in `.agents/skills`, which Antigravity reads, and the teammate's own
-  instructions in its system prompt (`_meta.antigravity.systemPrompt.append`).
+  strips. Because `agy acp` hardcodes `ForceAllToolsEager` on per-session `mcpServers` and silently
+  drops the largest schemas past its shared 20k-token budget (evicting tools such as `open_ticket`,
+  `start_preview` and `github_create_pull_request`), Brigade exposes all of its own and connected
+  App tools behind two small proxy tools (`brigade_tools` and `brigade_call`,
+  `apps/runner/src/harness/antigravity-tools.ts`), lists the available tool names in the appended
+  system prompt (`_meta.antigravity.systemPrompt.append`), and unwraps `brigade_call` in
+  `EventMapper` so tickets, questions, PR/widget cards and outputs behave as direct calls. The
+  browser is an MCP server of its own, started by Antigravity. Instructions are in `AGENTS.md` and
+  skills in `.agents/skills`, which Antigravity reads, and the teammate's own instructions in its
+  system prompt (`_meta.antigravity.systemPrompt.append`).
 - **Asks.** As on Codex, a ticket or question opens and returns at once (`asksWithoutWaiting`),
   and the person's answer comes as a message; its turns run commands and edit files without
   asking (`allow-all`). The ACP adapter continues a turn frozen on a person only under the bridge it

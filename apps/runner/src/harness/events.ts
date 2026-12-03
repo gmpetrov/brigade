@@ -1,5 +1,6 @@
 // Maps AI SDK harness stream parts to Brigade's AgentEvent. Nothing outside
 // this module sees an AI SDK type.
+import { BRIGADE_CALL_TOOL, unwrapProxyCall } from './antigravity-tools.js'
 import {
   ANSWER_MESSAGE_TOOL,
   Ask,
@@ -445,6 +446,8 @@ export class EventMapper {
   private readonly streams = new Map<string, MaskedStream>()
   /** answer_message calls recorded as the teammate's message: their result shows nothing. */
   private answers = new Set<string>()
+  /** Proxied Antigravity calls (brigade_call): their real tool name, kept for tool.finished. */
+  private readonly proxied = new Map<string, string>()
   /** Streamed text not sent yet (DELTA_EVERY_MS), with when its first piece came. */
   private pending: { id: string; text: string; at: string } | undefined
   private pendingTimer: ReturnType<typeof setTimeout> | undefined
@@ -623,11 +626,15 @@ export class EventMapper {
         // Adapters may repeat a call around approvals, or after its result.
         if (this.toolCalls.has(part.toolCallId) || this.started.has(part.toolCallId)) return
         this.started.add(part.toolCallId)
-        this.toolCalls.set(part.toolCallId, { toolName: part.toolName, input: part.input })
+        const unwrapped = unwrapProxyCall(part.toolName, part.input)
+        const toolName = unwrapped ? unwrapped.toolName : part.toolName
+        const input = unwrapped ? unwrapped.input : part.input
+        if (unwrapped) this.proxied.set(part.toolCallId, toolName)
+        this.toolCalls.set(part.toolCallId, { toolName, input })
         // An answer to a person's message given to the turn: the teammate's message, which
         // answers the one given to it last, word for word. Without an answer, an error step.
         const answer =
-          bareToolName(part.toolName) === ANSWER_MESSAGE_TOOL ? answerText(part.input) : undefined
+          bareToolName(toolName) === ANSWER_MESSAGE_TOOL ? answerText(input) : undefined
         if (answer) {
           this.answers.add(part.toolCallId)
           const answers = this.steered()
@@ -640,11 +647,11 @@ export class EventMapper {
           })
         }
         // The harness's own question tool: a person answers, then the turn continues.
-        if (part.toolName === QUESTION_TOOL || part.toolName === ASK_USER_TOOL) {
+        if (toolName === QUESTION_TOOL || toolName === ASK_USER_TOOL) {
           const questions =
-            part.toolName === ASK_USER_TOOL
-              ? askUserQuestions(part.input)
-              : Question.array().safeParse(part.input?.questions).data
+            toolName === ASK_USER_TOOL
+              ? askUserQuestions(input)
+              : Question.array().safeParse(input?.questions).data
           if (questions)
             return this.emit({
               at,
@@ -654,9 +661,9 @@ export class EventMapper {
             })
         }
         // Brigade's ticket tool: a person answers every ask, then the turn continues.
-        if (part.toolName === OPEN_TICKET_TOOL) {
-          const refused = ticketRefused(part.input, this.closedApps())
-          const ticket = refused ? undefined : ticketAsks(part.input)
+        if (toolName === OPEN_TICKET_TOOL) {
+          const refused = ticketRefused(input, this.closedApps())
+          const ticket = refused ? undefined : ticketAsks(input)
           if (ticket)
             return this.emit({
               at,
@@ -668,7 +675,7 @@ export class EventMapper {
           // Nobody could answer it: the turn gets the error back instead of waiting.
           this.rejected.push({
             toolCallId: part.toolCallId,
-            toolName: part.toolName,
+            toolName,
             error: refused ?? INVALID_TICKET,
           })
         }
@@ -676,14 +683,14 @@ export class EventMapper {
           at,
           type: 'tool.started',
           toolCallId: part.toolCallId,
-          toolName: part.toolName,
-          input: part.input,
+          toolName,
+          input,
         })
-        if (PLAN_TOOLS.has(part.toolName) && Array.isArray(part.input?.todos)) {
+        if (PLAN_TOOLS.has(toolName) && Array.isArray(input?.todos)) {
           this.emit({
             at,
             type: 'plan.updated',
-            items: part.input.todos.map((t: { content?: string; status?: string }) => ({
+            items: input.todos.map((t: { content?: string; status?: string }) => ({
               content: String(t.content ?? ''),
               status: t.status === 'completed' || t.status === 'in_progress' ? t.status : 'pending',
             })),
@@ -691,55 +698,76 @@ export class EventMapper {
         }
         return
       }
-      case 'tool-approval-request':
+      case 'tool-approval-request': {
+        const unwrapped = unwrapProxyCall(part.toolCall.toolName, part.toolCall.input)
         return this.emit({
           at,
           type: 'approval.requested',
           approvalId: part.approvalId,
           toolCallId: part.toolCall.toolCallId,
-          toolName: part.toolCall.toolName,
-          input: part.toolCall.input,
+          toolName: unwrapped ? unwrapped.toolName : part.toolCall.toolName,
+          input: unwrapped ? unwrapped.input : part.toolCall.input,
         })
+      }
       case 'tool-result': {
         const call = this.toolCalls.get(part.toolCallId)
         this.toolCalls.delete(part.toolCallId)
+        const proxied =
+          this.proxied.get(part.toolCallId) ??
+          (bareToolName(part.toolName) === BRIGADE_CALL_TOOL ? call?.toolName : undefined)
+        this.proxied.delete(part.toolCallId)
+        const toolName = proxied ?? part.toolName
         if (this.answers.delete(part.toolCallId)) return
         this.emit({
           at,
           type: 'tool.finished',
           toolCallId: part.toolCallId,
-          toolName: part.toolName,
+          toolName,
           output: part.output,
           isError: false,
         })
         const path = call?.input as
           { file_path?: string; notebook_path?: string; path?: string } | undefined
         const file = path?.file_path ?? path?.notebook_path ?? path?.path
-        if (FILE_TOOLS.has(part.toolName) && file)
-          this.emit({ at, type: 'file.changed', path: file, toolName: part.toolName })
+        if (FILE_TOOLS.has(toolName) && file)
+          this.emit({ at, type: 'file.changed', path: file, toolName })
         return
       }
-      case 'tool-error':
+      case 'tool-error': {
+        const call = this.toolCalls.get(part.toolCallId)
         this.toolCalls.delete(part.toolCallId)
+        const proxied =
+          this.proxied.get(part.toolCallId) ??
+          (bareToolName(part.toolName) === BRIGADE_CALL_TOOL ? call?.toolName : undefined)
+        this.proxied.delete(part.toolCallId)
+        const toolName = proxied ?? part.toolName
         if (this.answers.delete(part.toolCallId)) return
         return this.emit({
           at,
           type: 'tool.finished',
           toolCallId: part.toolCallId,
-          toolName: part.toolName,
+          toolName,
           output: toolErrorText(part.error),
           isError: true,
         })
-      case 'tool-output-denied':
+      }
+      case 'tool-output-denied': {
+        const call = this.toolCalls.get(part.toolCallId)
         this.toolCalls.delete(part.toolCallId)
+        const proxied =
+          this.proxied.get(part.toolCallId) ??
+          (bareToolName(part.toolName) === BRIGADE_CALL_TOOL ? call?.toolName : undefined)
+        this.proxied.delete(part.toolCallId)
+        const toolName = proxied ?? part.toolName
         return this.emit({
           at,
           type: 'tool.finished',
           toolCallId: part.toolCallId,
-          toolName: part.toolName,
+          toolName,
           output: 'Denied',
           isError: true,
         })
+      }
       case 'finish': {
         this.finishReason = part.finishReason
         const usage = tokenCounts(part.totalUsage, this.model)
