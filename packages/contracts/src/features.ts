@@ -146,6 +146,16 @@ export const piOpen = (features: Features) =>
 export const piRunsOn = (features: Features, login: string) =>
   holds(features, 'pi_harness') || (holds(features, 'pi_api_keys') && PI_KEY_LOGINS.includes(login))
 
+/** What the API says to a person with pi_api_keys alone who picks Pi on a Claude or GPT model. */
+export const PI_KEYS_ONLY =
+  'Pi runs only OpenRouter and OpenAI-compatible endpoint models in this workspace. Pick one of those, or switch the teammate to Claude Code or Codex.'
+
+/** Why a run harnessOpen refuses may not start: on Pi with pi_api_keys, its model's login. */
+export const harnessClosed = (run: HarnessRun, features: Features) =>
+  run.harness === 'pi' && piOpen(features)
+    ? PI_KEYS_ONLY
+    : 'This harness is not open to this workspace'
+
 /**
  * Whether a harness and model may run for the person: Pi on a login open to them (piRunsOn),
  * Antigravity with antigravity_harness, Claude Code and Codex always.

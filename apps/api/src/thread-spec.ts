@@ -22,6 +22,7 @@ import {
   type HarnessRun,
   piOpen,
   piRunsOn,
+  PI_KEYS_ONLY,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { mayWrite } from './account-sharing.js'
@@ -348,7 +349,7 @@ async function piAllowed(thread: LoadedThread, login: HarnessId) {
   if (!piRunsOn(features, login))
     throw new HTTPException(409, {
       message: piOpen(features)
-        ? 'Pi runs only OpenRouter and OpenAI-compatible endpoint models in this workspace. Pick one of those, or switch the teammate to Claude Code or Codex.'
+        ? PI_KEYS_ONLY
         : 'Teammates on Pi are not open to this workspace. Switch it to Claude Code or Codex.',
     })
   const protocol = await hubs

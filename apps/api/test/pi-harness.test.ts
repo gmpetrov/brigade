@@ -3,7 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { after, before, describe, test } from 'node:test'
 import { parseEnv } from 'node:util'
-import { harnessOpen, loginOf, piOpen, piRunsOn } from '@brigade/contracts'
+import {
+  harnessClosed,
+  harnessOpen,
+  loginOf,
+  piOpen,
+  piRunsOn,
+  PI_KEYS_ONLY,
+} from '@brigade/contracts'
 
 // Teammates on Pi (docs/harnesses.md), behind the pi_harness feature: a thread's spec says Pi, and
 // runs on the login of its model's vendor, on the member's accounts as any teammate does (any
@@ -49,6 +56,12 @@ test('pi_api_keys opens Pi on API keys only, pi_harness on every login', () => {
   assert.equal(harnessOpen([], { harness: 'antigravity', model: null }), false)
   assert.equal(harnessOpen(['antigravity_harness'], { harness: 'antigravity', model: null }), true)
   assert.equal(harnessOpen([], { harness: 'codex', model: null }), true)
+  // Refused on Pi with pi_api_keys: it says which models it runs.
+  assert.equal(harnessClosed({ harness: 'pi', model: null }, keys), PI_KEYS_ONLY)
+  assert.equal(
+    harnessClosed({ harness: 'pi', model: null }, []),
+    'This harness is not open to this workspace',
+  )
 })
 
 describe('a thread with a teammate on Pi', { skip: !database && 'no database answers' }, () => {

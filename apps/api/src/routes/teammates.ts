@@ -223,6 +223,9 @@ export const teammates = new Hono<AppEnv>()
           name: t.name,
           instructions: t.instructions,
           harness: chief?.harness ?? 'claude_code',
+          // On Pi, the chief's model too: Pi's Default is a Claude model, which a member with
+          // pi_api_keys alone may not run (piRunsOn).
+          ...(chief?.harness === 'pi' ? { model: chief.model } : {}),
           permissionPolicy: { connectorWrites: 'ask' },
         } as never,
       })

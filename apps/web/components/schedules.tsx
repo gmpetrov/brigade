@@ -3,7 +3,6 @@ import {
   cronProblem,
   EFFORTS,
   type Effort,
-  HARNESS_MODELS,
   type HarnessRun,
   nextRuns,
   type RunOutcome,
@@ -38,6 +37,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { api, harnessLabel, teammateModelLabel, type Schedule } from '@/lib/api'
+import { pickableModels, useEndpointModels } from '@/lib/endpoint-models'
 
 /** How a routine's run ended, as a dot. */
 export const OUTCOME: Record<RunOutcome, { label: string; dot: string }> = {
@@ -212,6 +212,9 @@ export function ScheduleDialog({
   const teammate = teammateId ?? teammates[0]?.id
   const chosen = teammates.find((t) => t.id === teammate)
   const harnesses = threadHarnesses(me.features, chosen?.harness, runOfKey(run)?.harness)
+  // Each harness's models open to the person: under Pi, with pi_api_keys alone, only OpenRouter's
+  // and their endpoints' (pickableModels), as the other model pickers.
+  const endpoints = useEndpointModels()
   const reports = schedule?.parentSession
   const cron = toCron(when)
   const problem = cron ? cronProblem(cron, timezone) : 'Enter a cron expression'
@@ -334,7 +337,7 @@ export function ScheduleDialog({
                         <HarnessLogo harness={harness} className="size-3.5" />
                         {harnessLabel(harness)}
                       </SelectLabel>
-                      {HARNESS_MODELS[harness].map((m) => (
+                      {pickableModels(harness, endpoints, me.features).map((m) => (
                         <SelectItem key={m.id} value={runKey({ harness, model: m.id })}>
                           {m.label}
                         </SelectItem>

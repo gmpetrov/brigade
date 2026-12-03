@@ -18,6 +18,7 @@ import {
   scheduleModelIds,
   scheduleRunOf,
   threadRun,
+  harnessClosed,
   harnessOpen,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
@@ -177,7 +178,7 @@ async function runOpen(memberId: string, workspaceId: string, run: HarnessRun | 
   if (run?.harness !== 'pi' && run?.harness !== 'antigravity') return
   const features = await featuresOfMember(memberId, workspaceId)
   if (!harnessOpen(features, run))
-    throw new HTTPException(409, { message: 'This harness is not open to this workspace' })
+    throw new HTTPException(409, { message: harnessClosed(run, features) })
 }
 
 /** The model a schedule's runs start on, while its harness still lists it; null: the teammate's own. */
