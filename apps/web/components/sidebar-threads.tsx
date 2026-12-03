@@ -48,6 +48,7 @@ import {
 } from 'react'
 import { TeammateAvatar } from '@/components/dashboard'
 import { TeammateTitle } from '@/components/teammate-title'
+import { preloadProjectOnPoint } from '@/components/project-shell'
 import { ProjectIcon } from '@/components/projects'
 import { RailPanel } from '@/components/rail-menu'
 import { preloadOnPoint } from '@/components/thread-conversation'
@@ -1944,6 +1945,7 @@ export function SidebarWork({
                   }
                   title={`${p.name}: its page, and only its threads above`}
                   onClick={() => clickProject(p.id)}
+                  point={preloadProjectOnPoint(p.id, pathname === `/app/projects/${p.id}`)}
                   icon={<ProjectIcon project={p} />}
                   label={p.name}
                 />
@@ -1973,6 +1975,7 @@ function SidebarRow({
   active,
   title,
   onClick,
+  point,
   icon,
   label,
   badge,
@@ -1981,6 +1984,8 @@ function SidebarRow({
   active: boolean
   title: string
   onClick: () => void
+  /** Preload handlers on the row's button. */
+  point?: Pick<ComponentProps<'button'>, 'onPointerEnter' | 'onPointerLeave' | 'onPointerDown'>
   icon: ReactNode
   label: string
   /** Beside the label: a teammate's title. */
@@ -1991,7 +1996,7 @@ function SidebarRow({
 }) {
   return (
     <SidebarMenuItem {...drag}>
-      <SidebarMenuButton isActive={active} title={title} onClick={onClick}>
+      <SidebarMenuButton isActive={active} title={title} onClick={onClick} {...point}>
         {icon}
         <span className="truncate">{label}</span>
         {badge}
