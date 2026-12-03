@@ -19,6 +19,11 @@ const SIGNED_OUT = [
   /access token could not be refreshed/i,
   /authentication token is expired/i,
   /please (sign|log) ?in again/i,
+  // Claude Code once its refresh token reached its maximum lifetime, or could not be refreshed:
+  // "Failed to authenticate: this login reached its time limit and cannot be renewed. Run
+  // `claude auth login` to sign in again…", "…OAuth session expired and could not be refreshed".
+  /login reached its time limit/i,
+  /oauth session expired and could not be refreshed/i,
   // Antigravity's ACP server without a working Google login.
   /authentication required/i,
   // OpenRouter, through Pi, on a key it no longer knows (deleted or disabled).
