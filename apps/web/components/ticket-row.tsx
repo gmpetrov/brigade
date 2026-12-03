@@ -12,7 +12,14 @@ import {
 import { StatusBadge, type StatusTone } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { credentialManagersOnly, pullHref, type Me, type Ticket } from '@/lib/api'
+import {
+  api,
+  credentialManagersOnly,
+  mayPromptTicketSession,
+  pullHref,
+  type Me,
+  type Ticket,
+} from '@/lib/api'
 import { clickSettings } from '@/lib/settings-dialog'
 
 const typeLabel: Record<Ticket['type'], string> = {
@@ -101,11 +108,16 @@ export function TicketRow({
   const starter = t.session?.startedByMemberId === me.memberId
   // Decided here: shown at once, as the list will have it once reloaded; one that did not go
   // gives the buttons back (its caller says why).
-  const [decided, setDecided] = useState<{ approved: boolean }>()
+  const [decided, setDecided] = useState<{ approved: boolean; label?: string }>()
   const decide = (approved: boolean, always?: boolean, edited?: EditedEmail) => {
     if (decided) return
     setDecided({ approved })
     onResolve(t.id, approved, always, edited).catch(() => setDecided(undefined))
+  }
+  const resumeThread = () => {
+    if (decided || !t.session) return
+    setDecided({ approved: true, label: 'Resumed' })
+    api(`/threads/${t.session.id}/retry`, { body: {} }).catch(() => setDecided(undefined))
   }
   const open = t.status === 'open' && !decided
   const concerns = t.payload.memberId ? t.payload.memberId === me.memberId : starter
@@ -275,6 +287,14 @@ export function TicketRow({
   } else if (open && (admin || concerns)) {
     actions = (
       <>
+        {t.type === 'usage_limit' &&
+          t.session &&
+          !t.session.controlledByMemberId &&
+          mayPromptTicketSession(t.session, me) && (
+            <Button size="sm" onClick={resumeThread}>
+              Resume
+            </Button>
+          )}
         {t.type === 'sign_in' && (
           <Button asChild size="sm">
             <Link href="/app/accounts" onClick={(e) => clickSettings(e, '/app/accounts')}>
@@ -325,8 +345,8 @@ export function TicketRow({
         {decided ? (
           <StatusBadge
             status={decided.approved ? 'approved' : 'denied'}
-            tone={decidedTone(t, decided.approved)}
-            label={resolvedLabel(t, decided.approved)}
+            tone={decided.label ? 'success' : decidedTone(t, decided.approved)}
+            label={decided.label ?? resolvedLabel(t, decided.approved)}
           />
         ) : (
           !actions && <StatusBadge status={t.status} tone={statusTone(t.status)} />

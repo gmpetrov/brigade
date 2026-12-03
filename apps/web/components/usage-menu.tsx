@@ -1,8 +1,9 @@
 'use client'
-import { ChevronDown, Gauge } from 'lucide-react'
+import { ChevronDown, Gauge, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { machineName, resetLabel, UsageMeters } from '@/components/account-card'
 import { HarnessLogo } from '@/components/harness-logo'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -11,7 +12,7 @@ import {
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { harnessLabel, type Account } from '@/lib/api'
+import { harnessLabel, resumeSummary, resumeUsagePaused, type Account } from '@/lib/api'
 import { openSettings } from '@/lib/settings-dialog'
 import {
   currentUsage,
@@ -39,7 +40,13 @@ const highest = (s: Subscription) => {
  * once. On a phone the sidebar fills the screen and leaves no room beside it for a submenu, so the
  * details unfold in the menu.
  */
-export function UsageMenu({ accounts }: { accounts: Account[] | undefined }) {
+export function UsageMenu({
+  accounts,
+  onReload,
+}: {
+  accounts: Account[] | undefined
+  onReload?: () => void
+}) {
   const shown = subscriptions(accounts ?? [])
   const summary = PROVIDERS.flatMap((provider) => {
     const s = defaultSubscription(accounts ?? [], provider, shown)
@@ -86,7 +93,7 @@ export function UsageMenu({ accounts }: { accounts: Account[] | undefined }) {
           {row}
           <ChevronDown className={cn('transition-transform', open && 'rotate-180')} />
         </DropdownMenuItem>
-        {open && <UsageDetails shown={shown} />}
+        {open && <UsageDetails shown={shown} onReload={onReload} />}
       </>
     )
 
@@ -94,14 +101,14 @@ export function UsageMenu({ accounts }: { accounts: Account[] | undefined }) {
     <DropdownMenuSub>
       <DropdownMenuSubTrigger className="gap-2">{row}</DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="w-64 p-1">
-        <UsageDetails shown={shown} />
+        <UsageDetails shown={shown} onReload={onReload} />
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   )
 }
 
 /** Every subscription's limits and when they reset, then where to see more. */
-function UsageDetails({ shown }: { shown: Subscription[] }) {
+function UsageDetails({ shown, onReload }: { shown: Subscription[]; onReload?: () => void }) {
   const mine = shown.filter((s) => s.mine)
   const others = new Map<string, Subscription[]>()
   for (const s of shown.filter((s) => !s.mine))
@@ -114,13 +121,13 @@ function UsageDetails({ shown }: { shown: Subscription[] }) {
         </p>
       )}
       {mine.map((s) => (
-        <SubscriptionUsage key={s.key} subscription={s} />
+        <SubscriptionUsage key={s.key} subscription={s} onReload={onReload} />
       ))}
       {[...others].map(([addedBy, list]) => (
         <div key={addedBy}>
           <p className="text-muted-foreground truncate px-2 pt-2 text-xs">Shared by {addedBy}</p>
           {list.map((s) => (
-            <SubscriptionUsage key={s.key} subscription={s} />
+            <SubscriptionUsage key={s.key} subscription={s} onReload={onReload} />
           ))}
         </div>
       ))}
@@ -136,8 +143,35 @@ function UsageDetails({ shown }: { shown: Subscription[] }) {
 }
 
 /** One subscription: who it is, the computers it is signed in on, its limits. */
-function SubscriptionUsage({ subscription: s }: { subscription: Subscription }) {
+function SubscriptionUsage({
+  subscription: s,
+  onReload,
+}: {
+  subscription: Subscription
+  onReload?: () => void
+}) {
   const where = s.computers.map(machineName)
+  const out = isOut(s)
+  const [resuming, setResuming] = useState(false)
+  const [feedback, setFeedback] = useState<string>()
+  const canResume = (out && s.mine) || s.pausedThreads > 0
+
+  async function resume() {
+    setResuming(true)
+    setFeedback(undefined)
+    try {
+      const result = await resumeUsagePaused(
+        s.mine ? { accountId: s.accountId } : { provider: s.provider },
+      )
+      setFeedback(resumeSummary(result))
+      onReload?.()
+    } catch (e) {
+      setFeedback(e instanceof Error ? e.message : 'Could not resume')
+    } finally {
+      setResuming(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-2 px-2 py-1.5">
       <div className="flex min-w-0 flex-col">
@@ -154,7 +188,7 @@ function SubscriptionUsage({ subscription: s }: { subscription: Subscription }) 
           <span className="text-muted-foreground truncate pl-5.5 text-xs">{where.join(' · ')}</span>
         )}
       </div>
-      {isOut(s) ? (
+      {out ? (
         <span className="text-warning text-xs">
           Out of usage until {resetLabel(s.exhaustedUntil)}
         </span>
@@ -166,6 +200,30 @@ function SubscriptionUsage({ subscription: s }: { subscription: Subscription }) 
           </>
         )
       )}
+      {canResume && (
+        <Button
+          type="button"
+          size="xs"
+          variant={s.pausedThreads > 0 ? 'default' : 'outline'}
+          className="w-full justify-center"
+          disabled={resuming}
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            void resume()
+          }}
+        >
+          <RotateCcw className="size-3" aria-hidden />
+          {resuming
+            ? 'Resuming…'
+            : s.pausedThreads > 0
+              ? out
+                ? `Usage is back · Resume ${s.pausedThreads}`
+                : `Resume ${s.pausedThreads} paused ${s.pausedThreads === 1 ? 'thread' : 'threads'}`
+              : 'Usage is back'}
+        </Button>
+      )}
+      {feedback && <span className="text-muted-foreground text-xs">{feedback}</span>}
     </div>
   )
 }

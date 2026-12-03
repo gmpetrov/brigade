@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { Cloud, Laptop, ShieldCheck } from 'lucide-react'
+import { Cloud, Laptop, RotateCcw, ShieldCheck } from 'lucide-react'
 import { AccountRow, machineName } from '@/components/account-card'
 import { isAdmin, useDashboard } from '@/components/dashboard'
 import { HarnessLogo } from '@/components/harness-logo'
@@ -18,6 +18,8 @@ import {
 import {
   api,
   harnessLabel,
+  resumeSummary,
+  resumeUsagePaused,
   useApi,
   usableComputers,
   type Account,
@@ -32,6 +34,8 @@ export default function Accounts() {
   const computers = useApi<ComputersResponse>('/computers')
   const [logins, setLogins] = useState<Record<string, AccountLogin>>({})
   const [error, setError] = useState<string>()
+  const [notice, setNotice] = useState<string>()
+  const [resumingProvider, setResumingProvider] = useState<Account['provider']>()
 
   // A machine's own login can show up any time its runner reads them again (machine.logins):
   // the list catches up by itself, as onboarding's does.
@@ -47,11 +51,35 @@ export default function Accounts() {
     if (message.state === 'done' || message.state === 'failed') void accounts.reload()
   })
 
+  async function resumeProvider(provider: Account['provider']) {
+    setError(undefined)
+    setNotice(undefined)
+    setResumingProvider(provider)
+    try {
+      const result = await resumeUsagePaused({ provider })
+      setNotice(`${harnessLabel(provider)}: ${resumeSummary(result)}`)
+      await accounts.reload()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setResumingProvider(undefined)
+    }
+  }
   /** Whether it went through; else its error shows. */
   async function act(promise: Promise<unknown>) {
     setError(undefined)
+    setNotice(undefined)
     try {
-      await promise
+      const result = await promise
+      if (
+        result &&
+        typeof result === 'object' &&
+        'total' in result &&
+        'offline' in result &&
+        'clearedAccounts' in result
+      ) {
+        setNotice(resumeSummary(result as Parameters<typeof resumeSummary>[0]))
+      }
       await accounts.reload()
       return true
     } catch (e) {
@@ -119,43 +147,66 @@ export default function Accounts() {
           </p>
         </div>
         {error && <p className="text-sm text-destructive-text">{error}</p>}
+        {notice && (
+          <p role="status" className="text-sm text-success">
+            {notice}
+          </p>
+        )}
       </header>
 
-      {providers.map((provider) => (
-        <section
-          key={provider}
-          aria-labelledby={`accounts-${provider}`}
-          className="flex flex-col gap-3"
-        >
-          <h2
-            id={`accounts-${provider}`}
-            className="flex items-center gap-2 text-lg font-bold tracking-tight"
+      {providers.map((provider) => {
+        const list = byProvider(provider)
+        const pausedCount = Math.max(0, ...list.map((a) => a.pausedThreads ?? 0))
+        return (
+          <section
+            key={provider}
+            aria-labelledby={`accounts-${provider}`}
+            className="flex flex-col gap-3"
           >
-            <HarnessLogo harness={provider} className="size-5" />
-            {harnessLabel(provider)}
-            <span className="font-semibold text-muted-foreground">
-              {byProvider(provider).length}
-            </span>
-          </h2>
-          {byProvider(provider).length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No {harnessLabel(provider)} accounts yet.
-            </p>
-          ) : (
-            <Card className="gap-0 divide-y overflow-hidden py-0">
-              {byProvider(provider).map((a) => (
-                <AccountRow
-                  key={a.id}
-                  account={a}
-                  login={logins[a.id] ?? a.login}
-                  onAct={async (p) => void (await act(p))}
-                  admin={isAdmin(me)}
-                />
-              ))}
-            </Card>
-          )}
-        </section>
-      ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id={`accounts-${provider}`}
+                className="flex items-center gap-2 text-lg font-bold tracking-tight"
+              >
+                <HarnessLogo harness={provider} className="size-5" />
+                {harnessLabel(provider)}
+                <span className="font-semibold text-muted-foreground">{list.length}</span>
+              </h2>
+              {pausedCount > 0 && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="ml-auto"
+                  disabled={resumingProvider === provider}
+                  onClick={() => void resumeProvider(provider)}
+                >
+                  <RotateCcw className="size-3" aria-hidden />
+                  {resumingProvider === provider
+                    ? 'Resuming…'
+                    : `Resume ${pausedCount} paused ${pausedCount === 1 ? 'thread' : 'threads'}`}
+                </Button>
+              )}
+            </div>
+            {list.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No {harnessLabel(provider)} accounts yet.
+              </p>
+            ) : (
+              <Card className="gap-0 divide-y overflow-hidden py-0">
+                {list.map((a) => (
+                  <AccountRow
+                    key={a.id}
+                    account={a}
+                    login={logins[a.id] ?? a.login}
+                    onAct={async (p) => void (await act(p))}
+                    admin={isAdmin(me)}
+                  />
+                ))}
+              </Card>
+            )}
+          </section>
+        )
+      })}
 
       <section aria-labelledby="accounts-add" className="flex flex-col gap-3">
         <h2 id="accounts-add" className="sr-only">

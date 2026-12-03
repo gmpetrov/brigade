@@ -5,6 +5,7 @@ import {
   ENDPOINT_PROTOCOL,
   AddAccount,
   parseEndpointModel,
+  ResumeUsagePaused,
   SubmitLoginCode,
   UpdateAccount,
   loginName,
@@ -19,6 +20,7 @@ import { featuresOfMember, requireFeature } from '../features.js'
 import { prisma, type ScopedDb } from '../db.js'
 import { hubs } from '../hub.js'
 import { subscriptionIds } from '../subscriptions.js'
+import { pausedCountsByAccount, resumeUsagePaused } from '../usage-resume.js'
 import {
   parseBody,
   requireUser,
@@ -213,9 +215,10 @@ export const accounts = new Hono<AppEnv>()
       },
       orderBy: [{ provider: 'asc' }, { createdAt: 'asc' }],
     })
-    const logins = rows.length
-      ? await hubs.get(scope.workspaceId).loginStates(rows.map((a) => a.id))
-      : {}
+    const [logins, pausedCounts] = await Promise.all([
+      rows.length ? hubs.get(scope.workspaceId).loginStates(rows.map((a) => a.id)) : undefined,
+      pausedCountsByAccount(c.var.db, scope, rows),
+    ])
     const subscriptions = subscriptionIds(rows)
     return c.json(
       rows.map(({ member, vendorOrg: _, ...a }) => ({
@@ -226,9 +229,17 @@ export const accounts = new Hono<AppEnv>()
         shared: isShared(a.computer),
         addedBy: member.user.name,
         // A login under way shows only to whoever is signing in.
-        login: a.memberId === scope.memberId ? (logins[a.id] ?? null) : null,
+        login: a.memberId === scope.memberId ? (logins?.[a.id] ?? null) : null,
+        pausedThreads: pausedCounts.get(a.id) ?? 0,
       })),
     )
+  })
+
+  /** Clear out-of-usage marks on an account/provider and resume every paused thread in a wave. */
+  .post('/resume-paused', async (c) => {
+    const { scope, db } = c.var
+    const input = await parseBody(c.req.raw, ResumeUsagePaused)
+    return c.json(await resumeUsagePaused(db, scope, input))
   })
 
   /** Add an account by running the vendor's own sign-in on the computer. */

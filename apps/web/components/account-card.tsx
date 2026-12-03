@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { Hint } from '@/components/ui/tooltip'
-import { api, harnessLabel, type Account, type AccountLogin } from '@/lib/api'
+import { api, harnessLabel, resumeUsagePaused, type Account, type AccountLogin } from '@/lib/api'
 import { currentUsage } from '@/lib/usage-subscriptions'
 
 export const resetLabel = (iso: string | null) =>
@@ -156,8 +156,10 @@ export function AccountRow({
   ]
     .filter(Boolean)
     .join(' · ')
-  // Only whoever added it changes it; a shared one an owner or admin can remove too.
+  // Only whoever added it changes it; a shared one an owner or admin can remove or resume too.
   const removable = a.mine || (a.shared && admin)
+  const pausedCount = a.pausedThreads ?? 0
+  const canResume = (a.mine || (a.shared && admin)) && (Boolean(exhausted) || pausedCount > 0)
   const status = exhausted
     ? {
         tone: 'bg-warning',
@@ -208,7 +210,7 @@ export function AccountRow({
             className={cn('size-2 shrink-0 rounded-full', status.tone)}
           />
         </Hint>
-        {(a.mine || removable) && (
+        {(a.mine || removable || canResume) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -231,15 +233,15 @@ export function AccountRow({
                   Make default
                 </DropdownMenuItem>
               )}
-              {a.mine && exhausted && (
+              {canResume && (
                 <DropdownMenuItem
-                  onSelect={() =>
-                    void onAct(
-                      api(`/accounts/${a.id}`, { method: 'PATCH', body: { exhaustedUntil: null } }),
-                    )
-                  }
+                  onSelect={() => void onAct(resumeUsagePaused({ accountId: a.id }))}
                 >
-                  Usage is back
+                  {pausedCount > 0
+                    ? exhausted
+                      ? `Usage is back · Resume ${pausedCount} ${pausedCount === 1 ? 'thread' : 'threads'}`
+                      : `Resume ${pausedCount} paused ${pausedCount === 1 ? 'thread' : 'threads'}`
+                    : 'Usage is back'}
                 </DropdownMenuItem>
               )}
               {a.mine && canSignInAgain && (
@@ -256,10 +258,10 @@ export function AccountRow({
                   Change address
                 </DropdownMenuItem>
               )}
-              {a.mine &&
-                ((!a.isDefault && a.status === 'ready') ||
-                  exhausted ||
-                  canSignInAgain ||
+              {(a.mine || canResume) &&
+                ((a.mine && !a.isDefault && a.status === 'ready') ||
+                  canResume ||
+                  (a.mine && canSignInAgain) ||
                   editAddress) && <DropdownMenuSeparator />}
               {removable && (
                 <DropdownMenuItem

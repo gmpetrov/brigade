@@ -15,6 +15,13 @@ export const PASSING_ERROR =
 /** What a turn's error starts with once the runner's memory guard stopped it: tried again too. */
 export const MEMORY_STOPPED = /^Stopped to give the computer memory back/
 
+/**
+ * Passed as `thread.retry`'s error when resuming a thread paused for a usage limit:
+ * older runners still read it as a clear reason, and newer ones phrase the prompt for a pause.
+ */
+export const USAGE_LIMIT_RESUMED =
+  'All accounts had reached their usage limit. Usage is available again.'
+
 /** How long before each try of a turn that failed on a passing error; then a person tries again. */
 export const RETRY_AFTER_MS: readonly number[] = [60_000, 5 * 60_000, 15 * 60_000]
 

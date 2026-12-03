@@ -118,3 +118,20 @@ test('a window that reset since it was read shows 0%, without its past reset', (
     ],
   )
 })
+
+test('subscriptions keep pausedThreads count and stay visible while threads are paused', () => {
+  const shown = subscriptions(
+    [
+      account('a1', {
+        provider: 'antigravity',
+        lastUsage: null,
+        lastUsageAt: null,
+        pausedThreads: 4,
+      }),
+    ],
+    now,
+  )
+  assert.equal(shown.length, 1)
+  assert.equal(shown[0]!.accountId, 'a1')
+  assert.equal(shown[0]!.pausedThreads, 4)
+})

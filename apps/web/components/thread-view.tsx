@@ -188,9 +188,12 @@ import { commandSummary } from '@/lib/command-summary'
 import { SideReply, type SideAction, type SideState } from '@/components/side-reply'
 import {
   attachmentUrl,
+  resumeSummary,
+  resumeUsagePaused,
   storedFileUrl,
   threadImageUrl,
   useApi,
+  type Account,
   type Credential,
   type ThreadChild,
 } from '@/lib/api'
@@ -329,6 +332,14 @@ export type Item =
   | { kind: 'gap'; key: string; gap: EventGap }
   /** signedOutAccountId: the failed turn's account, whose login is gone (signedOut). */
   | { kind: 'error'; key: string; message: string; signedOutAccountId?: string }
+  /** Paused because every account for this agent ran out of usage (account.switched without target). */
+  | {
+      kind: 'usage_paused'
+      key: string
+      text: string
+      fromAccountId: string
+      resetsAt: string | null
+    }
   /** settles: something happened that the buttons asked before it no longer fit (thread.note). */
   | { kind: 'note'; key: string; text: string; settles?: true }
   /**
@@ -830,16 +841,25 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           }
           break
         case 'account.switched':
-          if (e.toAccountId) turnAccount = e.toAccountId
-          add({
-            kind: 'note',
-            key: `n${seq}`,
-            text: e.toAccountId
-              ? e.reason === 'usage_limit'
-                ? 'The account ran out of usage. Continuing on your next account with a summary of this thread.'
-                : 'Continuing on another of your accounts with a summary of this thread.'
-              : `Paused: all your accounts for this agent are out of usage${e.resetsAt ? ` until ${new Date(e.resetsAt).toLocaleString()}` : ''}. Send a message to try again, for example after upgrading your plan, or add an account.`,
-          })
+          if (e.toAccountId) {
+            turnAccount = e.toAccountId
+            add({
+              kind: 'note',
+              key: `n${seq}`,
+              text:
+                e.reason === 'usage_limit'
+                  ? 'The account ran out of usage. Continuing on your next account with a summary of this thread.'
+                  : 'Continuing on another of your accounts with a summary of this thread.',
+            })
+          } else {
+            add({
+              kind: 'usage_paused',
+              key: `n${seq}`,
+              fromAccountId: e.fromAccountId,
+              resetsAt: e.resetsAt,
+              text: `Paused: all your accounts for this agent are out of usage${e.resetsAt ? ` until ${new Date(e.resetsAt).toLocaleString()}` : ''}.`,
+            })
+          }
           break
         case 'terminal.command': {
           const command = {
@@ -3369,6 +3389,25 @@ export function ThreadItems({
             )}
           </div>
         )
+      case 'usage_paused':
+        if (!retryable(i))
+          return (
+            <div key={item.key} className="text-sm text-muted-foreground">
+              {item.text}
+            </div>
+          )
+        return (
+          <UsagePausedCard
+            key={item.key}
+            fromAccountId={item.fromAccountId}
+            text={item.text}
+            retrying={retrying === item.key}
+            onResumeOne={() => {
+              setRetrying(item.key)
+              void onRetry!().catch(() => setRetrying(undefined))
+            }}
+          />
+        )
       case 'note':
         return (
           <div key={item.key} className="text-sm text-muted-foreground">
@@ -5236,6 +5275,72 @@ function SuggestedReplyButtons({
         ))}
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+/**
+ * Shown when a thread is paused because every account for its agent ran out of usage:
+ * lets the person resume this thread in one click, or resume all paused threads on that account
+ * at once after upgrading their plan or adding an account.
+ */
+function UsagePausedCard({
+  fromAccountId,
+  text,
+  retrying,
+  onResumeOne,
+}: {
+  fromAccountId: string
+  text: string
+  retrying: boolean
+  onResumeOne: () => void
+}) {
+  const accounts = useApi<Account[]>('/accounts')
+  const account = accounts.data?.find((a) => a.id === fromAccountId)
+  const pausedCount = account?.pausedThreads ?? 0
+  const [resumingAll, setResumingAll] = useState(false)
+  const [summary, setSummary] = useState<string>()
+  const [error, setError] = useState<string>()
+
+  async function resumeAll() {
+    setResumingAll(true)
+    setError(undefined)
+    try {
+      const result = await resumeUsagePaused({ accountId: fromAccountId })
+      setSummary(resumeSummary(result))
+      void accounts.reload()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not resume paused threads')
+    } finally {
+      setResumingAll(false)
+    }
+  }
+
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-2.5 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
+    >
+      <p className="text-foreground">{text}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="xs" disabled={retrying || resumingAll} onClick={onResumeOne}>
+          <RotateCcw className="size-3" aria-hidden />
+          {retrying ? 'Resuming…' : 'Resume this thread'}
+        </Button>
+        {pausedCount > 1 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={retrying || resumingAll}
+            onClick={() => void resumeAll()}
+          >
+            {resumingAll ? 'Resuming…' : `Resume all ${pausedCount} threads`}
+          </Button>
+        )}
+      </div>
+      {summary && <p className="text-xs text-muted-foreground">{summary}</p>}
+      {error && <p className="text-xs text-destructive-text">{error}</p>}
     </div>
   )
 }

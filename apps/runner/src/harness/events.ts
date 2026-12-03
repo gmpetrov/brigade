@@ -470,18 +470,51 @@ export class EventMapper {
 
   /**
    * Recognise an out-of-usage error from a harness: Claude Code's, Codex's, Antigravity's
-   * (Google's RESOURCE_EXHAUSTED, its weekly and five-hour quotas), or OpenRouter's through Pi
-   * (credits spent, or the key's spending limit reached).
+   * (Google's RESOURCE_EXHAUSTED, its weekly, five-hour and individual quotas), or OpenRouter's
+   * through Pi (credits spent, or the key's spending limit reached).
    */
-  static exhaustedBy(message: string): { resetsAt: string | null } | undefined {
+  static exhaustedBy(message: string, now = Date.now()): { resetsAt: string | null } | undefined {
     if (
-      !/usage limit|limit reached|hit your (?:[\w-]+ )?limit|out of (usage|credits)|quota exceeded|rate_limit_error|too many requests|resource.?exhausted|exhausted your (?:[\w-]+ )?(?:quota|capacity)|(?:weekly|five-hour|5-hour) quota|insufficient credits|requires more credits|key limit exceeded/i.test(
+      !/usage limit|limit reached|hit your (?:[\w-]+ )?limit|out of (usage|credits)|quota (?:exceeded|reached)|rate_limit_error|too many requests|resource.?exhausted|exhausted your (?:[\w-]+ )?(?:quota|capacity)|(?:weekly|five-hour|5-hour) quota|insufficient credits|requires more credits|key limit exceeded/i.test(
         message,
       )
     )
       return
     const epoch = message.match(/\|(\d{10})\b/)?.[1]
-    return { resetsAt: epoch ? new Date(Number(epoch) * 1000).toISOString() : null }
+    if (epoch) return { resetsAt: new Date(Number(epoch) * 1000).toISOString() }
+    const relative = message.match(
+      /resets?\s+in\s+((?:\d+\s*(?:d(?:ays?)?|h(?:ours?|rs?)?|m(?:in(?:utes?|s)?)?|s(?:ec(?:onds?|s)?)?)\s*)+)/i,
+    )?.[1]
+    if (relative) {
+      let ms = 0
+      for (const [, raw, unit] of relative.matchAll(/(\d+)\s*([dhms])/gi)) {
+        const value = Number(raw)
+        const u = unit!.toLowerCase()
+        if (u === 'd') ms += value * 86_400_000
+        else if (u === 'h') ms += value * 3_600_000
+        else if (u === 'm') ms += value * 60_000
+        else if (u === 's') ms += value * 1_000
+      }
+      if (ms > 0) return { resetsAt: new Date(now + ms).toISOString() }
+    }
+    return { resetsAt: null }
+  }
+
+  /**
+   * Antigravity's ACP stream reports an individual quota stop as a short warning text block
+   * (`⚠ Individual quota reached. Please upgrade your subscription... Resets in 3h47m25s.`)
+   * rather than an error event. Match only Antigravity's exact `⚠ … quota reached` wording so
+   * warnings like `⚠ GitHub API rate limit reached` are never mistaken for an exhausted account.
+   */
+  static exhaustedReply(text: string, now = Date.now()): { resetsAt: string | null } | undefined {
+    const trimmed = text.trim()
+    if (
+      trimmed.length > 400 ||
+      trimmed.split('\n').length > 4 ||
+      !/^⚠\uFE0F?\s*(?:[\w-]+\s+)?quota reached(?:\.|!|\s|$)/i.test(trimmed)
+    )
+      return
+    return EventMapper.exhaustedBy(trimmed, now)
   }
 
   constructor(
@@ -519,6 +552,11 @@ export class EventMapper {
     private readonly textIds = new Map<string, string>(),
     /** Builds the emitted message id for a newly started block (defaults to the harness's own id). */
     private readonly makeMessageId: (raw: string) => string = (raw) => raw,
+    /**
+     * Whether standalone `⚠ … quota reached` text blocks end the turn as out of usage:
+     * enabled for Antigravity only, whose ACP stream reports quota stops as assistant text.
+     */
+    private readonly detectTextQuota = false,
   ) {}
 
   /**
@@ -569,7 +607,8 @@ export class EventMapper {
       case 'text-delta': {
         const id = this.messageId(part.id)
         const before = this.texts.get(part.id) ?? ''
-        this.texts.set(part.id, before + part.text)
+        const full = before + part.text
+        this.texts.set(part.id, full)
         // Masked with the text before it, a secret over several deltas whole (MaskedStream). A
         // block this mapper did not start (a new turn, a turn handed over) goes on from its text
         // so far, as if it had all gone out: what was held of it shows with its message.done.
@@ -577,24 +616,43 @@ export class EventMapper {
         if (!stream) this.streams.set(part.id, (stream = new MaskedStream(before)))
         const text = stream.next(part.text)
         if (!text) return
+        // Hold back a short block starting with `⚠` on Antigravity until text-end decides whether
+        // it is a CLI quota warning (exhaustedReply), so it never leaks as a stray assistant bubble.
+        const trimmed = full.trimStart()
+        const holdWarning = this.detectTextQuota && trimmed.startsWith('⚠') && trimmed.length <= 400
         // Then grouped (DELTA_EVERY_MS): what goes out of it meanwhile, as one delta.
         const pending = this.pending
         if (pending && pending.id === id) {
           pending.text += text
+          if (!holdWarning && !this.pendingTimer)
+            this.pendingTimer = setTimeout(() => this.flush(), DELTA_EVERY_MS)
           return
         }
         // Another block's text (two replies in a row): the first one's goes first.
         this.flush()
         this.pending = { id, text, at }
-        this.pendingTimer = setTimeout(() => this.flush(), DELTA_EVERY_MS)
+        if (!holdWarning) this.pendingTimer = setTimeout(() => this.flush(), DELTA_EVERY_MS)
         return
       }
       case 'text-end': {
         const id = this.messageId(part.id)
         this.streams.delete(part.id)
-        const { text, replies, choices, done } = replyCard(this.texts.get(part.id) ?? '')
+        const raw = this.texts.get(part.id) ?? ''
         this.texts.delete(part.id)
         this.textIds.delete(part.id)
+        const exhaustedReply = this.detectTextQuota ? EventMapper.exhaustedReply(raw) : undefined
+        if (exhaustedReply) {
+          if (this.pending?.id === id) {
+            clearTimeout(this.pendingTimer)
+            this.pendingTimer = undefined
+            this.pending = undefined
+          }
+          this.exhausted = {
+            resetsAt: exhaustedReply.resetsAt ?? this.exhausted?.resetsAt ?? null,
+          }
+          return
+        }
+        const { text, replies, choices, done } = replyCard(raw)
         this.emit({ at, type: 'message.done', id, text })
         // A card written at the end of the reply, recorded as the card tools recorded one: threads read it as before.
         const card = replies
