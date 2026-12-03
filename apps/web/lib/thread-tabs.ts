@@ -2,8 +2,9 @@
 // Files, Diff, thread Files), which tab is in front, and whether the panel is currently shown.
 // Kept per thread in sessionStorage (same pattern as lib/code-tabs.ts) so switching threads
 // or reloading restores the tabs as left.
+import { designFolderOf, toolFolderOf } from '@brigade/contracts'
 import { useCallback, useSyncExternalStore } from 'react'
-import { readThreadSide } from '@/lib/thread-side'
+import { readThreadSide, type ThreadSide } from '@/lib/thread-side'
 
 export type WorkspaceTab =
   | { id: 'web'; kind: 'web' }
@@ -83,6 +84,40 @@ export function reduceSetOpen(state: ThreadWorkspaceState, open: boolean): Threa
   return { ...state, open }
 }
 
+/** Migrates a legacy single-panel ThreadSide entry into workspace tabs (excluding design/tool folders). */
+export function migrateLegacyThreadSide(
+  legacy: ThreadSide | undefined,
+): ThreadWorkspaceState | undefined {
+  if (!legacy) return undefined
+  if (legacy.kind === 'preview') {
+    return { open: true, tabs: [{ id: 'web', kind: 'web' }], activeId: 'web' }
+  }
+  if (legacy.kind === 'changes') {
+    return { open: true, tabs: [{ id: 'diff', kind: 'diff' }], activeId: 'diff' }
+  }
+  const clean = legacy.path.trim().replace(/\/+$/, '')
+  if (!clean.startsWith('/')) {
+    if (designFolderOf(clean) === clean) return undefined
+    const tool = toolFolderOf(clean)
+    if (tool && (clean === tool || (clean === `${tool}/index.html` && !legacy.teammateId))) {
+      return undefined
+    }
+  }
+  const id = fileTabId(legacy.path, legacy.teammateId)
+  return {
+    open: true,
+    tabs: [
+      {
+        id,
+        kind: 'file',
+        path: legacy.path,
+        ...(legacy.teammateId ? { teammateId: legacy.teammateId } : {}),
+      },
+    ],
+    activeId: id,
+  }
+}
+
 function readFromStorage(threadId: string): ThreadWorkspaceState {
   try {
     const raw = sessionStorage.getItem(storageKey(threadId))
@@ -106,12 +141,8 @@ function readFromStorage(threadId: string): ThreadWorkspaceState {
       }
     }
     // Migrate legacy single-panel state on first read so open panels survive upgrades.
-    const legacy = readThreadSide(threadId)
-    if (legacy?.kind === 'preview' || legacy?.kind === 'changes') {
-      const migrated: ThreadWorkspaceState =
-        legacy.kind === 'preview'
-          ? { open: true, tabs: [{ id: 'web', kind: 'web' }], activeId: 'web' }
-          : { open: true, tabs: [{ id: 'diff', kind: 'diff' }], activeId: 'diff' }
+    const migrated = migrateLegacyThreadSide(readThreadSide(threadId))
+    if (migrated) {
       sessionStorage.setItem(storageKey(threadId), JSON.stringify(migrated))
       return migrated
     }

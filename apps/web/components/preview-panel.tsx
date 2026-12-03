@@ -194,6 +194,7 @@ function LivePreviewPanel({
   code: codeOptions,
   expectedCommit,
   hidden = false,
+  keepAlive,
   embedded = false,
   modeSwitch,
   showDevice = false,
@@ -233,6 +234,11 @@ function LivePreviewPanel({
    * frame as it was left, and no longer keeping the preview running.
    */
   hidden?: boolean
+  /**
+   * Keeps touching the preview so it stays running while the panel is open, even when another
+   * workspace tab is in front (`hidden` is true). Defaults to `!hidden`.
+   */
+  keepAlive?: boolean
   /** Rendered inside a tab of the unified workspace panel (no outer SidePanel or close ×). */
   embedded?: boolean
   /** Optional Web | Device segmented switch rendered in the panel header. */
@@ -334,15 +340,16 @@ function LivePreviewPanel({
 
   // Still open: keep it running. Kept away from its thread, it may stop as one closed would.
   const live = previewLive(preview)
+  const shouldKeepAlive = keepAlive ?? !hidden
   useEffect(() => {
-    if (!live || hidden) return
+    if (!live || !shouldKeepAlive) return
     const timer = setInterval(
       () =>
         void api(`/threads/${threadId}/preview`, { body: { touch: true } }).catch(() => undefined),
       TOUCH_MS,
     )
     return () => clearInterval(timer)
-  }, [threadId, live, hidden])
+  }, [threadId, live, shouldKeepAlive])
 
   const loadLogs = useCallback(async () => {
     try {

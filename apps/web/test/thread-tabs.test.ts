@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   EMPTY_WORKSPACE,
   fileTabId,
+  migrateLegacyThreadSide,
   reduceCloseTab,
   reduceOpenTab,
   reduceSetActiveTab,
@@ -80,4 +81,37 @@ test('reduceSetOpen hides and restores the panel without losing open tabs', () =
   assert.equal(state.activeId, 'device')
   // Unknown tab id is a no-op.
   assert.equal(reduceSetActiveTab(state, 'missing'), state)
+})
+
+test('migrateLegacyThreadSide migrates preview, changes, and ordinary files while skipping design/tool folders', () => {
+  assert.deepEqual(migrateLegacyThreadSide({ kind: 'preview' }), {
+    open: true,
+    tabs: [{ id: 'web', kind: 'web' }],
+    activeId: 'web',
+  })
+  assert.deepEqual(migrateLegacyThreadSide({ kind: 'changes' }), {
+    open: true,
+    tabs: [{ id: 'diff', kind: 'diff' }],
+    activeId: 'diff',
+  })
+  const migratedFile = migrateLegacyThreadSide({
+    kind: 'file',
+    path: 'notes/plan.md',
+    teammateId: 'tm_1',
+  })
+  assert.deepEqual(migratedFile, {
+    open: true,
+    tabs: [
+      {
+        id: fileTabId('notes/plan.md', 'tm_1'),
+        kind: 'file',
+        path: 'notes/plan.md',
+        teammateId: 'tm_1',
+      },
+    ],
+    activeId: fileTabId('notes/plan.md', 'tm_1'),
+  })
+  // Standalone library designs and tools stay in KeepDesign / KeepTool instead of workspace tabs.
+  assert.equal(migrateLegacyThreadSide({ kind: 'file', path: 'acme/pricing.design' }), undefined)
+  assert.equal(migrateLegacyThreadSide({ kind: 'file', path: 'acme/review.webapp' }), undefined)
 })

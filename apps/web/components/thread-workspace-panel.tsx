@@ -1,6 +1,6 @@
 'use client'
 // Unified tabbed right-side workspace panel beside a thread: Web preview, Device simulator,
-// Files, Diff / Changes, and thread Files share one tab bar with a + launcher and single-key
+// Files, Diff / Changes, and thread Files share one tab bar with a + launcher and Alt+Shift
 // shortcuts (W / M / F / D). Stateful tabs (Web iframe and Device WebRTC stream) stay mounted
 // while hidden so switching tabs or threads never drops a live stream or reloads a page.
 import { FileDiff, FileText, FolderTree, Globe, Plus, Smartphone, X } from 'lucide-react'
@@ -35,6 +35,7 @@ import {
 import { Hint } from '@/components/ui/tooltip'
 import { setCodePanel } from '@/lib/code-tabs'
 import { deviceDisplayName, deviceOsLabel } from '@/lib/device-label'
+import { useIsMac } from '@/lib/platform'
 import {
   closeWorkspaceTab,
   openWorkspaceTab,
@@ -98,6 +99,7 @@ export type ThreadWorkspacePanelProps = {
   code?: ThreadWorkspaceCode
   previewCopy?: { teammateId: string; name: string; open: (path: string) => void }
   onOpenFile: OpenFile
+  onOpenDesign?: (folder: string, board?: string) => void
 }
 
 export function ThreadWorkspacePanel({
@@ -118,8 +120,10 @@ export function ThreadWorkspacePanel({
   code,
   previewCopy,
   onOpenFile,
+  onOpenDesign,
 }: ThreadWorkspacePanelProps) {
   const workspace = useThreadWorkspace(threadId)
+  const mac = useIsMac()
   const [deviceInfo, setDeviceInfo] = useState<DeviceTabInfo>()
 
   const tabs = workspace.tabs
@@ -148,25 +152,26 @@ export function ThreadWorkspacePanel({
     if (!hasDeviceTab) setDeviceInfo(undefined)
   }, [hasDeviceTab])
 
-  // Single-key tab shortcuts (W / M / F / D) while the workspace panel is open and visible.
+  // Alt+Shift tab shortcuts (⌥⇧W / M / F / D on Mac) while the workspace panel is visible.
+  // Requires Alt+Shift so bare letters still reach the composer's type-to-focus handler.
   useEffect(() => {
     if (hidden) return
     function onKeyDown(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      if (e.defaultPrevented || e.repeat || !e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey)
+        return
       if (isTypingTarget(e.target)) return
       if (document.querySelector('[role=dialog][data-state=open]')) return
-      const key = e.key.toLowerCase()
-      if (key === 'w') {
+      if (e.code === 'KeyW') {
         e.preventDefault()
         openWorkspaceTab(threadId, { id: 'web', kind: 'web' })
-      } else if (key === 'm' && devicesEnabled) {
+      } else if (e.code === 'KeyM' && devicesEnabled) {
         e.preventDefault()
         openWorkspaceTab(threadId, { id: 'device', kind: 'device' })
-      } else if (key === 'f' && canOpenCode) {
+      } else if (e.code === 'KeyF' && canOpenCode) {
         e.preventDefault()
         setCodePanel(threadId, { side: 'files', tree: true })
         openWorkspaceTab(threadId, { id: 'files', kind: 'files' })
-      } else if (key === 'd' && canOpenCode) {
+      } else if (e.code === 'KeyD' && canOpenCode) {
         e.preventDefault()
         setCodePanel(threadId, { side: 'changes', tree: true })
         openWorkspaceTab(threadId, { id: 'diff', kind: 'diff' })
@@ -322,14 +327,14 @@ export function ThreadWorkspacePanel({
                 <Plus aria-hidden className="size-3.5" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuContent align="start" className="w-52">
               <DropdownMenuItem onSelect={() => openFromMenu({ id: 'web', kind: 'web' })}>
                 <Globe aria-hidden />
                 <span className="flex-1 truncate">Web</span>
                 {webIsLive && webPhase && (
                   <span aria-hidden className={cn('size-1.5 rounded-full', PHASE[webPhase].dot)} />
                 )}
-                <DropdownMenuShortcut>W</DropdownMenuShortcut>
+                <DropdownMenuShortcut>{mac ? '⌥⇧W' : 'Alt+Shift+W'}</DropdownMenuShortcut>
               </DropdownMenuItem>
               {devicesEnabled && (
                 <DropdownMenuItem onSelect={() => openFromMenu({ id: 'device', kind: 'device' })}>
@@ -338,7 +343,7 @@ export function ThreadWorkspacePanel({
                   {deviceDotClass && (
                     <span aria-hidden className={cn('size-1.5 rounded-full', deviceDotClass)} />
                   )}
-                  <DropdownMenuShortcut>M</DropdownMenuShortcut>
+                  <DropdownMenuShortcut>{mac ? '⌥⇧M' : 'Alt+Shift+M'}</DropdownMenuShortcut>
                 </DropdownMenuItem>
               )}
               {canOpenCode && (
@@ -346,7 +351,7 @@ export function ThreadWorkspacePanel({
                   <DropdownMenuItem onSelect={() => openFromMenu({ id: 'files', kind: 'files' })}>
                     <FolderTree aria-hidden />
                     <span className="flex-1 truncate">Files</span>
-                    <DropdownMenuShortcut>F</DropdownMenuShortcut>
+                    <DropdownMenuShortcut>{mac ? '⌥⇧F' : 'Alt+Shift+F'}</DropdownMenuShortcut>
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => openFromMenu({ id: 'diff', kind: 'diff' })}>
                     <FileDiff aria-hidden />
@@ -356,7 +361,7 @@ export function ThreadWorkspacePanel({
                         {changedBadge}
                       </span>
                     )}
-                    <DropdownMenuShortcut>D</DropdownMenuShortcut>
+                    <DropdownMenuShortcut>{mac ? '⌥⇧D' : 'Alt+Shift+D'}</DropdownMenuShortcut>
                   </DropdownMenuItem>
                 </>
               )}
@@ -385,6 +390,7 @@ export function ThreadWorkspacePanel({
           <PreviewPanel
             embedded
             hidden={hidden || activeTab?.id !== 'web'}
+            keepAlive={!hidden}
             threadId={threadId}
             {...(preview ? { preview } : {})}
             teammateName={teammateName}
@@ -456,6 +462,7 @@ export function ThreadWorkspacePanel({
           mayEdit={code?.mayEdit ?? mayControl}
           {...(previewCopy ? { previewCopy } : {})}
           onOpen={onOpenFile}
+          {...(onOpenDesign ? { onOpenDesign } : {})}
           onClose={() => closeWorkspaceTab(threadId, activeTab.id)}
         />
       )}

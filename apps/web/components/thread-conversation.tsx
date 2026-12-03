@@ -588,7 +588,7 @@ export function ThreadConversation({
     return false
   }
   const [standaloneFile, setStandaloneFile] = useState<
-    { path: string; teammateId?: string } | undefined
+    { path: string; teammateId?: string; board?: string } | undefined
   >(() => {
     const side = readThreadSide(id)
     if (side?.kind !== 'file') return undefined
@@ -669,6 +669,12 @@ export function ThreadConversation({
       path: f.path,
       ...(f.teammateId ? { teammateId: f.teammateId } : {}),
     })
+  }
+  const openDesign = (folder: string, board?: string) => {
+    if (!expanded) onExpand()
+    documents.close()
+    setWorkspaceOpen(id, false)
+    setStandaloneFile({ path: folder, ...(board ? { board } : {}) })
   }
   const openPreview = (mode?: 'web' | 'device') => {
     if (!expanded) onExpand()
@@ -1717,6 +1723,7 @@ export function ThreadConversation({
           shown={expanded}
           threadId={t.id}
           folder={keptDesign}
+          {...(standaloneFile.board ? { board: standaloneFile.board } : {})}
           onClose={() => setStandaloneFile(undefined)}
         />
       )}
@@ -1771,6 +1778,7 @@ export function ThreadConversation({
               : undefined
           }
           onOpenFile={openFile}
+          onOpenDesign={openDesign}
           {...(t.mayPrompt ? { onPick: pickElement, picked: elements.length } : {})}
         />
       )}

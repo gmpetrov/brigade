@@ -113,7 +113,7 @@ export const dropKeptWorkspace = workspaces.drop
 export const KeepTool = tools.Keep
 export const dropKeptTool = tools.drop
 
-type DesignProps = { threadId: string; folder: string; onClose: () => void }
+type DesignProps = { threadId: string; folder: string; board?: string; onClose: () => void }
 const designs = keeper<DesignProps>(DesignFolderPanel, (p) => `${p.threadId}:${p.folder}`)
 
 export const KeepDesign = designs.Keep

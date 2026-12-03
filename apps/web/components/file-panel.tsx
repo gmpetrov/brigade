@@ -65,6 +65,7 @@ type FilePanelProps = {
    */
   previewCopy?: { teammateId: string; name: string; open: (path: string) => void }
   onOpen: OpenFile
+  onOpenDesign?: (folder: string, board?: string) => void
   onClose: () => void
   /** Rendered inside a tab of the unified workspace panel (no outer SidePanel or close ×). */
   embedded?: boolean
@@ -91,19 +92,33 @@ export function FilePanel(props: FilePanelProps) {
  */
 export function DesignFolderPanel({
   folder,
+  board,
   threadId,
   onClose,
   hidden = false,
 }: {
   folder: string
+  board?: string
   threadId: string
   onClose: () => void
   hidden?: boolean
 }) {
   return designOptionsOf(folder) ? (
-    <OptionPanel folder={folder} threadId={threadId} onClose={onClose} hidden={hidden} />
+    <OptionPanel
+      folder={folder}
+      {...(board ? { board } : {})}
+      threadId={threadId}
+      onClose={onClose}
+      hidden={hidden}
+    />
   ) : (
-    <DesignPanel folder={folder} threadId={threadId} onClose={onClose} hidden={hidden} />
+    <DesignPanel
+      folder={folder}
+      {...(board ? { board } : {})}
+      threadId={threadId}
+      onClose={onClose}
+      hidden={hidden}
+    />
   )
 }
 
@@ -113,11 +128,13 @@ export function DesignFolderPanel({
  */
 function OptionPanel({
   folder,
+  board,
   threadId,
   onClose,
   hidden = false,
 }: {
   folder: string
+  board?: string
   threadId: string
   onClose: () => void
   hidden?: boolean
@@ -139,7 +156,15 @@ function OptionPanel({
   }, [folder])
 
   if (where && !where.trashed)
-    return <DesignPanel folder={where.path} threadId={threadId} onClose={onClose} hidden={hidden} />
+    return (
+      <DesignPanel
+        folder={where.path}
+        {...(board ? { board } : {})}
+        threadId={threadId}
+        onClose={onClose}
+        hidden={hidden}
+      />
+    )
 
   const slash = folder.lastIndexOf('/')
   return (
@@ -194,6 +219,7 @@ function ThreadFilePanel({
   mayEdit = false,
   previewCopy,
   onOpen,
+  onOpenDesign,
   onClose: close,
   embedded = false,
 }: FilePanelProps) {
@@ -259,13 +285,15 @@ function ThreadFilePanel({
           return
         }
         if (folder) {
+          const file = f.path.slice(folder.length + 1)
+          const board = file.endsWith('.html') ? file : undefined
           if (embedded) {
             onClose()
-            onOpen({ path: folder })
+            if (onOpenDesign) onOpenDesign(folder, board)
+            else onOpen({ path: folder })
             return
           }
-          const file = f.path.slice(folder.length + 1)
-          setDesignBoard(file.endsWith('.html') ? file : undefined)
+          setDesignBoard(board)
           return setDesign(folder)
         }
         setFile(f)
