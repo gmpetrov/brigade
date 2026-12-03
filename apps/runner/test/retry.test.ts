@@ -16,6 +16,9 @@ process.env.BRIGADE_MEMORY_NOTICE_MS = '300'
 await mkdir(join(home, 'state'), { recursive: true })
 const { Threads } = await import('../src/threads.js')
 
+/** How a turn's folder gets ready (Folders.ready): at once, unless a test holds it. */
+let folderReady: () => Promise<unknown> = async () => undefined
+
 /** The runner's timers (parking a session, taking memory) would keep the tests from ending. */
 const made: InstanceType<typeof Threads>[] = []
 const seats: { parkTimer?: NodeJS.Timeout }[] = []
@@ -46,12 +49,14 @@ function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promis
   const prompts: string[] = []
   /** Which turns came as a failed turn's retry (ThreadInput's `retry`). */
   const retries: boolean[] = []
+  /** Whether each turn was to fail on a limit with no end, for a try (HarnessThread.run). */
+  const retryLimits: boolean[] = []
   const threads = new Threads({
     concurrency: 2,
     emit: (_, event) => events.push(event),
     folders: {
       arrive: async () => undefined,
-      ready: async () => undefined,
+      ready: () => folderReady(),
       takeNote: async () => '',
       touch: () => undefined,
     },
@@ -63,9 +68,15 @@ function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promis
   made.push(threads)
   const harness = {
     active: false,
-    run: async (input: { kind: string; text?: string; retry?: boolean }, spec: ThreadSpec) => {
+    run: async (
+      input: { kind: string; text?: string; retry?: boolean },
+      spec: ThreadSpec,
+      _signal: AbortSignal,
+      options: { retryLimits?: boolean } = {},
+    ) => {
       prompts.push(input.text ?? '')
       retries.push(!!input.retry)
+      retryLimits.push(!!options.retryLimits)
       const outcome = outcomes.shift() ?? { status: 'idle' }
       // The memory guard stops the turn while it runs: its harness's process goes with it.
       if (outcome.memoryStop) threads.stoppedForMemory(spec.sessionId, outcome.memoryStop)
@@ -133,7 +144,7 @@ function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promis
     })
   const notes = () =>
     events.flatMap((e) => (e.type === 'raw' && typeof e.value === 'string' ? [e.value] : []))
-  return { threads, events, prompts, retries, spec, message, notes }
+  return { threads, events, prompts, retries, retryLimits, spec, message, notes }
 }
 
 const turns = (events: AgentEvent[]) => events.filter((e) => e.type === 'turn.started').length
@@ -330,4 +341,82 @@ test('the last try that fails says no more come', async () => {
     .filter((e) => e.type === 'error')
     .map((e) => (e as { retrying?: boolean }).retrying ?? false)
   assert.deepEqual(retrying, [true, true, true, false])
+})
+
+const RATE_LIMITED = "Rate limited by the account's provider: API Error: 429 Too many requests"
+
+test('a rate limit with no end is tried four times on its own, then the last turn pauses instead', async () => {
+  const t = setup(
+    'rate-limited',
+    Array.from({ length: 4 }, () => ({ status: 'failed' as const, error: RATE_LIMITED })),
+  )
+  t.message('Go')
+  await sleep(1_000)
+  assert.equal(turns(t.events), 5, 'the turn and four tries')
+  // The fifth turn is told to pause rather than fail, were it limited again.
+  assert.deepEqual(t.retryLimits, [true, true, true, true, false])
+  assert.match(t.prompts[1]!, /stopped on an error: Rate limited by the account's provider/)
+  assert.match(t.notes().join('\n'), /Mark tries again in/)
+  const retrying = t.events
+    .filter((e) => e.type === 'error')
+    .map((e) => (e as { retrying?: boolean }).retrying ?? false)
+  assert.deepEqual(retrying, [true, true, true, true])
+})
+
+test('the runner stopping while a rate-limited turn waits for its try: the thread pauses', async () => {
+  const t = setup('limited-stop', [{ status: 'failed', error: RATE_LIMITED }])
+  t.message('Go')
+  await sleep(50)
+  await t.threads.stop()
+  const paused = t.events.filter((e) => e.type === 'account.switched')
+  assert.deepEqual(
+    paused.map((e) => e.type === 'account.switched' && [e.toAccountId, e.message]),
+    [[null, 'API Error: 429 Too many requests']],
+  )
+  await sleep(200)
+  assert.equal(turns(t.events), 1, 'no try after the stop')
+})
+
+test('the runner stopping once the try is due but before it starts: the thread pauses too', async () => {
+  const t = setup('limited-due', [{ status: 'failed', error: RATE_LIMITED }])
+  t.message('Go')
+  await sleep(50)
+  // Its timer went off, its try queued for a slot that is not free yet.
+  const failed = (
+    t.threads as unknown as { threads: Map<string, { failed?: { timer?: NodeJS.Timeout } }> }
+  ).threads.get('limited-due')!.failed!
+  clearTimeout(failed.timer)
+  failed.timer = undefined
+  await t.threads.stop()
+  assert.deepEqual(
+    t.events.flatMap((e) => (e.type === 'account.switched' ? [e.toAccountId] : [])),
+    [null],
+  )
+})
+
+test('the runner stopping while the try gets its folder ready: the thread pauses, and no try starts', async () => {
+  const t = setup('limited-preparing', [{ status: 'failed', error: RATE_LIMITED }])
+  let release!: () => void
+  let preparing!: () => void
+  const held = new Promise<void>((resolve) => (preparing = resolve))
+  t.message('Go')
+  await sleep(50)
+  // The try's folder (an archived one, say) takes its time to come back.
+  folderReady = () => {
+    preparing()
+    return new Promise<void>((resolve) => (release = resolve))
+  }
+  try {
+    await held
+    const stopped = t.threads.stop()
+    release()
+    await stopped
+  } finally {
+    folderReady = async () => undefined
+  }
+  assert.deepEqual(
+    t.events.flatMap((e) => (e.type === 'account.switched' ? [e.toAccountId] : [])),
+    [null],
+  )
+  assert.equal(turns(t.events), 1, 'the try never started')
 })

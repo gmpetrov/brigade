@@ -1320,6 +1320,8 @@ export type Ticket = {
     target?: string
     input?: unknown
     resetsAt?: string
+    /** usage_limit: what the provider said when it refused the turn. */
+    message?: string
     reason?: string
     /** A mission action's draft to approve before its deadline (docs/missions.md). */
     missionAction?: {

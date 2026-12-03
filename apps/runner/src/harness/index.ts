@@ -15,6 +15,7 @@ import {
   ATTACHMENT_MAX,
   CODEX_DEFAULT_MODEL,
   LIBRARY_FILE_MAX,
+  RATE_LIMITED_ERROR,
   THEME_LIMITS,
   type AccountRef,
   type AgentEvent,
@@ -345,6 +346,8 @@ type SavedState = {
 const TRANSCRIPT_CHARS = 40_000
 /** A turn cut off by this many restarts in a row is not continued again: it may be what stops the computer. */
 const MAX_RECOVERIES = 3
+/** What a turn's limit error keeps of the provider's words, in the thread and on its pause. */
+const LIMIT_CHARS = 2_000
 /** The tools whose turn waits on a person's answer. */
 const PERSON_TOOLS = new Set([OPEN_TICKET_TOOL, QUESTION_TOOL, ASK_USER_TOOL])
 /** What a teammate is told when the computer stopped without warning during its turn. */
@@ -984,7 +987,16 @@ export class HarnessThread {
     this.outbox = new Outbox((event) => this.out(event))
   }
 
-  async run(input: ThreadInput, spec: ThreadSpec, signal: AbortSignal): Promise<TurnOutcome> {
+  async run(
+    input: ThreadInput,
+    spec: ThreadSpec,
+    signal: AbortSignal,
+    /**
+     * A limit that says not when it ends fails the turn (RATE_LIMITED), for Threads to try it
+     * again later, rather than pause it: Threads has tries left for it.
+     */
+    options: { retryLimits?: boolean } = {},
+  ): Promise<TurnOutcome> {
     this.spec = spec
     this.toolStats = { calls: 0, errors: 0 }
     await this.load()
@@ -1114,6 +1126,24 @@ export class HarnessThread {
         // Out of usage: continue on the member's next account, or pause.
         const next = fallbacks.shift()
         const from = this.current.id
+        const said = outcome.message?.trim().slice(0, LIMIT_CHARS)
+        // A limit that says not when it ends may pass within minutes (a third-party endpoint's
+        // rate limit): the turn fails, and Threads tries it again later, on the same account.
+        // Not on a fallback the turn moved to (the try would start on the spec's spent account
+        // again), nor when the provider refuses for want of credits, which no wait brings back.
+        if (
+          !next &&
+          outcome.resetsAt === null &&
+          options.retryLimits &&
+          from === spec.account.id &&
+          !EventMapper.outOfCredits(said ?? '')
+        ) {
+          const error = `${RATE_LIMITED_ERROR}${said ? `: ${said}` : '.'}`
+          // Said first: a session that cannot be kept (a full disk) leaves no thread running.
+          this.emit({ type: 'error', message: error })
+          await this.drop().catch(() => undefined)
+          return (result = { status: 'failed', error })
+        }
         if (!next) {
           this.emit({
             type: 'account.switched',
@@ -1121,6 +1151,7 @@ export class HarnessThread {
             toAccountId: null,
             reason: 'usage_limit',
             resetsAt: outcome.resetsAt,
+            ...(said ? { message: said } : {}),
           })
           await this.park()
           return (result = { status: 'paused' })
@@ -1906,7 +1937,7 @@ export class HarnessThread {
     approved?: Call,
   ): Promise<
     | { kind: 'done'; result: TurnOutcome }
-    | { kind: 'exhausted'; resetsAt: string | null }
+    | { kind: 'exhausted'; resetsAt: string | null; message?: string }
     /**
      * The harness no longer has the conversation it resumed (EventMapper.sessionLost). `said`:
      * what to tell a new session of this turn's input; `approved`: the call it approved.
@@ -2359,7 +2390,7 @@ export class HarnessThread {
       if (frozenUnder()) return { kind: 'done', result: { status: 'waiting' } }
       // A login from before tokens, refreshed during the turn, goes back to the shared account directory.
       if (this.runAs) await linkAccount(this.runAs, live.account).catch(() => undefined)
-      if (mapper.exhausted) return { kind: 'exhausted', resetsAt: mapper.exhausted.resetsAt }
+      if (mapper.exhausted) return { kind: 'exhausted', ...mapper.exhausted }
       if (live.session.hasUnfinishedTurn()) return { kind: 'done', result: { status: 'waiting' } }
       // An error reported inside the stream fails the turn (it was already emitted). The harness
       // reports a fatal one there too, not by throwing (its bridge killed: its channel stays
@@ -2389,7 +2420,7 @@ export class HarnessThread {
       }
       const message = errorMessage(error)
       const exhausted = EventMapper.exhaustedBy(message)
-      if (exhausted) return { kind: 'exhausted', resetsAt: exhausted.resetsAt }
+      if (exhausted) return { kind: 'exhausted', resetsAt: exhausted.resetsAt, message }
       if (EventMapper.sessionLost(message)) {
         await this.drop()
         return lost(message, lostWhy(message))

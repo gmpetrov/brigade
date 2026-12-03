@@ -129,7 +129,13 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
 - **Stacking and switching.** A thread runs on the starter's chosen or default account on its computer. When the
   harness reports the account is out of usage, the runner continues on the next usable account of the same member,
   in a new harness session in the same directory, whose first message is a summary of the thread so far. With none
-  left the thread pauses (`account.switched` with no target) and a `usage_limit` ticket is opened.
+  left the thread pauses (`account.switched` with no target) and a `usage_limit` ticket is opened, keeping what the
+  provider said (`message`), shown on the pause. A limit that says not when it ends (a third-party endpoint behind
+  Claude Code rate-limits so, and lets go within the hour) does not pause at once: the turn fails as
+  `RATE_LIMITED`, and the runner tries it again on its own after 1, 5, 15 and 30 minutes on the same account, as
+  after a passing error; only then does it pause. Claude's and Codex's own limits say when they reset, and pause at
+  once, as do credits spent (`EventMapper.outOfCredits`) and a limit on a fallback the turn moved to. A runner that
+  stops while such a try waits pauses the thread instead, since its timer goes with it.
 - **Codex** threads run with built-in tools allowed: the adapter cannot ask before them (spec known limit).
 - **Claude Code's own ways are off where Brigade has its own.** Its schedules (Cron, ScheduleWakeup), its memory,
   other sessions on the computer (ListAgents), workflows, cloud routines, phone notifications, worktrees and its design

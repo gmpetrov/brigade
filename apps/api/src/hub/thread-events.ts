@@ -216,6 +216,8 @@ async function noteAccountSwitches(
             resetsAt: event.resetsAt,
             accountId: event.fromAccountId,
             ...(fromAccount ? { provider: fromAccount.provider } : {}),
+            // The provider's own words: a third party's limit may not be out of usage at all.
+            ...(event.message ? { message: event.message } : {}),
           },
         },
       })

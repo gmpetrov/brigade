@@ -340,6 +340,11 @@ export function TicketRow({
               <> · resets {new Date(t.payload.resetsAt).toLocaleString()}</>
             )}
           </div>
+          {t.type === 'usage_limit' && t.payload.message && (
+            <div className="mt-1 line-clamp-3 text-xs break-words text-muted-foreground">
+              The provider said: “{t.payload.message}”
+            </div>
+          )}
         </div>
         {/* Answered: its status at the top, as on the cards in a thread. */}
         {decided ? (

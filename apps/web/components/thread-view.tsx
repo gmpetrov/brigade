@@ -344,6 +344,8 @@ export type Item =
       text: string
       fromAccountId: string
       resetsAt: string | null
+      /** What the provider said when it refused the turn. */
+      message?: string
     }
   /** settles: something happened that the buttons asked before it no longer fit (thread.note). */
   | { kind: 'note'; key: string; text: string; settles?: true }
@@ -863,6 +865,7 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
               fromAccountId: e.fromAccountId,
               resetsAt: e.resetsAt,
               text: `Paused: all your accounts for this agent are out of usage${e.resetsAt ? ` until ${new Date(e.resetsAt).toLocaleString()}` : ''}.`,
+              ...(e.message ? { message: e.message } : {}),
             })
           }
           break
@@ -3399,6 +3402,7 @@ export function ThreadItems({
           return (
             <div key={item.key} className="text-sm text-muted-foreground">
               {item.text}
+              {item.message && <ProviderSaid message={item.message} />}
             </div>
           )
         return (
@@ -3406,6 +3410,7 @@ export function ThreadItems({
             key={item.key}
             fromAccountId={item.fromAccountId}
             text={item.text}
+            message={item.message}
             retrying={retrying === item.key}
             onResumeOne={() => {
               setRetrying(item.key)
@@ -5332,6 +5337,18 @@ function SuggestedReplyButtons({
 }
 
 /**
+ * The provider's own words on a usage pause: a third party's rate limit reads as out of usage
+ * too, and only its words tell the two apart.
+ */
+function ProviderSaid({ message }: { message: string }) {
+  return (
+    <span className="mt-1 block text-xs break-words text-muted-foreground">
+      The provider said: “{message}”
+    </span>
+  )
+}
+
+/**
  * Shown when a thread is paused because every account for its agent ran out of usage:
  * lets the person resume this thread in one click, or resume all paused threads on that account
  * at once after upgrading their plan or adding an account.
@@ -5339,11 +5356,13 @@ function SuggestedReplyButtons({
 function UsagePausedCard({
   fromAccountId,
   text,
+  message,
   retrying,
   onResumeOne,
 }: {
   fromAccountId: string
   text: string
+  message?: string
   retrying: boolean
   onResumeOne: () => void
 }) {
@@ -5373,7 +5392,10 @@ function UsagePausedCard({
       role="status"
       className="flex flex-col gap-2.5 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
     >
-      <p className="text-foreground">{text}</p>
+      <p className="text-foreground">
+        {text}
+        {message && <ProviderSaid message={message} />}
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="xs" disabled={retrying || resumingAll} onClick={onResumeOne}>
           <RotateCcw className="size-3" aria-hidden />
