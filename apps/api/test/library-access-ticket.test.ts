@@ -243,6 +243,30 @@ describe(
       assert.equal(dispatched?.thread.library, 'read_write')
     })
 
+    test('granting read on an unrestricted folder does not downgrade existing read_write access', async () => {
+      const opened = ticketAsks({
+        title: 'Read docs',
+        asks: [
+          {
+            id: 'a1',
+            type: 'access',
+            kind: 'library',
+            library: { path: 'Projects/Open', scope: 'read' },
+          },
+        ],
+      })!
+      await openAndAnswer(opened.asks, {
+        type: 'access',
+        granted: true,
+        libraryScope: 'folder',
+      })
+      const rules = await folderRules(db)
+      assert.equal(
+        folderAccessFor('Projects/Open', { id: ids.neon, library: 'read_write' }, rules),
+        'read_write',
+      )
+    })
+
     test('refuses a library folder ask whose path is an existing file', async () => {
       await db.document.create({
         data: {

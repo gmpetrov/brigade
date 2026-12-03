@@ -481,35 +481,33 @@ async function grantLibraryAccess(
   holder: { id: string; libraryAccess: LibraryAccess },
   grant: { path?: string; scope: LibraryAccess; libraryScope?: 'folder' | 'library' },
 ) {
-  if (!grant.path || grant.libraryScope === 'library') {
-    let libraryAccess = holder.libraryAccess
-    if (grant.scope === 'read_write' && libraryAccess !== 'read_write') {
-      await db.teammate.updateMany({
-        where: { id: holder.id, archivedAt: null },
-        data: { libraryAccess: 'read_write' },
-      })
-      libraryAccess = 'read_write'
-      await audit({
-        ...scope,
-        actor: { type: 'member', id: scope.memberId },
-        action: 'teammate.updated',
-        target: { type: 'teammate', id: holder.id },
-        data: { fields: ['libraryAccess'], libraryAccess: 'read_write', from: 'ticket' },
-      })
-    }
-    if (grant.path) {
-      const effective = folderAccessFor(
-        grant.path,
-        { id: holder.id, library: libraryAccess },
-        await folderRules(db),
-      )
-      const satisfied =
-        grant.scope === 'read_write' ? effective === 'read_write' : effective !== 'none'
-      if (!satisfied) await grantLibraryFolder(db, scope, holder.id, grant.path, grant.scope)
-    }
-    return
+  let libraryAccess = holder.libraryAccess
+  if (
+    (!grant.path || grant.libraryScope === 'library') &&
+    grant.scope === 'read_write' &&
+    libraryAccess !== 'read_write'
+  ) {
+    await db.teammate.updateMany({
+      where: { id: holder.id, archivedAt: null },
+      data: { libraryAccess: 'read_write' },
+    })
+    libraryAccess = 'read_write'
+    await audit({
+      ...scope,
+      actor: { type: 'member', id: scope.memberId },
+      action: 'teammate.updated',
+      target: { type: 'teammate', id: holder.id },
+      data: { fields: ['libraryAccess'], libraryAccess: 'read_write', from: 'ticket' },
+    })
   }
-  await grantLibraryFolder(db, scope, holder.id, grant.path, grant.scope)
+  if (!grant.path) return
+  const effective = folderAccessFor(
+    grant.path,
+    { id: holder.id, library: libraryAccess },
+    await folderRules(db),
+  )
+  const satisfied = grant.scope === 'read_write' ? effective === 'read_write' : effective !== 'none'
+  if (!satisfied) await grantLibraryFolder(db, scope, holder.id, grant.path, grant.scope)
 }
 
 /** Give the teammate the account; an existing read and write grant stays. */
