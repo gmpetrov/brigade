@@ -1,9 +1,9 @@
 diff --git a/dist/bridge/index.mjs b/dist/bridge/index.mjs
-index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e3e9abf70 100644
+index 9ea98c50674b93e866978752387558a94ae70fe4..fb720abd9b9b9b0c1bd8ec5a5cb6bec928bda72f 100644
 --- a/dist/bridge/index.mjs
 +++ b/dist/bridge/index.mjs
 @@ -1,12 +1,21 @@
- import { appendFile, lstat, mkdir, readdir, realpath, writeFile } from "node:fs/promises";
+ import { appendFile, lstat, mkdir, readdir, realpath, stat, writeFile } from "node:fs/promises";
 -import { existsSync, readFileSync } from "node:fs";
 -import { createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
 +import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -26,7 +26,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  import { isDeepStrictEqual } from "node:util";
  import { z } from "zod/v4";
  //#region ../harness/dist/bridge/index.js
-@@ -475,7 +484,11 @@ async function runBridge(options) {
+@@ -524,7 +533,11 @@ async function runBridge(options) {
  	};
  	const writeStartConfig = async (start) => {
  		try {
@@ -39,7 +39,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  			await writeFile(startConfigPath, serialized);
  			if (!existsSync(rerunStartConfigPath)) await writeFile(rerunStartConfigPath, serialized);
  		} catch {}
-@@ -1361,6 +1374,8 @@ function handleStreamEvent({ event, message, state, send, toCommonName }) {
+@@ -1417,6 +1430,8 @@ function handleStreamEvent({ event, message, state, send, toCommonName, toHostTo
  			id: block.id,
  			delta: event.delta.partial_json
  		});
@@ -48,7 +48,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  		return;
  	}
  	if (event.type === "content_block_stop") {
-@@ -1371,9 +1386,12 @@ function handleStreamEvent({ event, message, state, send, toCommonName }) {
+@@ -1427,9 +1442,12 @@ function handleStreamEvent({ event, message, state, send, toCommonName, toHostTo
  			type: "text-end",
  			id: block.id
  		});
@@ -62,7 +62,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  		});
  		else send({
  			type: "tool-input-end",
-@@ -1802,8 +1820,328 @@ await runBridge({
+@@ -1866,8 +1884,328 @@ await runBridge({
  			});
  		}
  	},
@@ -392,7 +392,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  function createPermissionOptions(input) {
  	const permissionMode = input.start.permissionMode ?? "allow-all";
  	const autoMode = input.start.autoMode === true && permissionMode !== "allow-all";
-@@ -1932,6 +2270,21 @@ function createPermissionSettings(input) {
+@@ -1997,6 +2335,21 @@ function createPermissionSettings(input) {
  	};
  }
  /**
@@ -414,7 +414,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  * Claude Code picks a model's output limit, system prompt and default effort
  * from its own reading of the model id, and misreads AI Gateway ids with a
  * dotted version such as `anthropic/claude-opus-5.5`. `modelOverrides` maps
-@@ -1965,6 +2318,11 @@ async function needsHostApproval(input) {
+@@ -2030,6 +2383,11 @@ async function needsHostApproval(input) {
  		nativeName: input.toolName,
  		permissionMode: input.permissionMode
  	})) return true;
@@ -426,7 +426,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  	const args = input.toolInput != null && typeof input.toolInput === "object" ? input.toolInput : {};
  	let paths;
  	let access;
-@@ -2069,6 +2427,36 @@ function createApprovalPreToolUseHook(input) {
+@@ -2135,6 +2493,36 @@ function createApprovalPreToolUseHook(input) {
  		} };
  	};
  }
@@ -463,7 +463,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  function nativeToolRequiresApproval(input) {
  	if (input.permissionMode === "allow-all") return false;
  	if (input.nativeName === "EnterWorktree" || input.nativeName === "ExitWorktree") return true;
-@@ -2077,6 +2465,160 @@ function nativeToolRequiresApproval(input) {
+@@ -2143,6 +2531,160 @@ function nativeToolRequiresApproval(input) {
  	if (input.permissionMode === "allow-edits") return kind === "bash";
  	return kind === "edit" || kind === "bash";
  }
@@ -624,9 +624,9 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  async function runTurn(start, turn) {
  	const emit = (msg) => {
  		if (!turn.abortSignal.aborted) turn.emit(msg);
-@@ -2092,85 +2634,112 @@ async function runTurn(start, turn) {
- 	else turn.abortSignal.addEventListener("abort", onHostAbort, { once: true });
- 	const streamEventState = createClaudeStreamEventState();
+@@ -2168,85 +2710,112 @@ async function runTurn(start, turn) {
+ 	const toolAliases = Object.fromEntries((start.tools ?? []).filter((tool) => !reservedToolNames.has(tool.name) && !tool.name.startsWith("mcp__")).map((tool) => [tool.name, `${HOST_TOOL_PREFIX}${tool.name}`]));
+ 	const toHostToolName = (toolName) => resolveHostToolName(toolName, toolAliases);
  	const mcpServers = { ...start.mcpServers };
 -	if (start.tools && start.tools.length > 0) {
 -		const server = new mcpModule.McpServer({
@@ -812,7 +812,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  	}
  	const compaction = createCompactionLatch((event) => {
  		const hasOpenStep = streamEventState.stepOpen;
-@@ -2229,11 +2798,25 @@ async function runTurn(start, turn) {
+@@ -2307,11 +2876,25 @@ async function runTurn(start, turn) {
  		deferredToolUseIds,
  		nativeToolCallNames: streamEventState.nativeToolCallNames
  	});
@@ -840,7 +840,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  	const questionPreToolUseHook = createQuestionPreToolUseHook({
  		turn,
  		emit,
-@@ -2248,9 +2831,19 @@ async function runTurn(start, turn) {
+@@ -2326,9 +2909,19 @@ async function runTurn(start, turn) {
  			toolUseId
  		})
  	});
@@ -860,7 +860,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  			...start.model ? { model: start.model } : {},
  			...start.maxTurns !== void 0 ? { maxTurns: start.maxTurns } : {},
  			...start.maxBudgetUsd !== void 0 ? { maxBudgetUsd: start.maxBudgetUsd } : {},
-@@ -2271,28 +2864,92 @@ async function runTurn(start, turn) {
+@@ -2349,29 +2942,93 @@ async function runTurn(start, turn) {
  			} } : {},
  			includePartialMessages: true,
  			hooks: {
@@ -888,6 +888,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  			...permissionOptions,
  			...Object.keys(settings).length > 0 ? { settings } : {},
  			mcpServers,
+ 			...Object.keys(toolAliases).length > 0 ? { toolAliases } : {},
 -			settingSources: ["user"],
 +			// Brigade: every settings file, as before 1.0.180, which read only the user's. Brigade's
 +			// instructions are the CLAUDE.md in the thread's folder, read only with the project's
@@ -961,7 +962,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  	const hostAborted = new Promise((resolve) => {
  		if (abortCtl.signal.aborted) resolve(void 0);
  		abortCtl.signal.addEventListener("abort", () => resolve(void 0), { once: true });
-@@ -2348,6 +3005,11 @@ async function runTurn(start, turn) {
+@@ -2427,6 +3084,11 @@ async function runTurn(start, turn) {
  	let emittedTerminalError = false;
  	let emittedTerminalFinish = false;
  	const emitTerminalError = (message) => {
@@ -973,9 +974,9 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  		const normalized = message?.trim();
  		if (!normalized || emittedTerminalError || emittedTerminalFinish) return;
  		streamEventState.observedTerminalError = normalized;
-@@ -2367,6 +3029,81 @@ async function runTurn(start, turn) {
- 		onCompactionBoundary: (boundary) => compaction.onBoundary(boundary),
- 		toCommonName
+@@ -2447,6 +3109,81 @@ async function runTurn(start, turn) {
+ 		toCommonName,
+ 		toHostToolName
  	});
 +	// Brigade: work started in the background (agents, workflows, shells, Monitors) reports
 +	// back in a turn Claude Code starts by itself. Ending the query at the first result killed
@@ -1055,7 +1056,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  	async function* messages() {
  		for (;;) {
  			if (deferredToolUseId != null) {
-@@ -2380,7 +3117,7 @@ async function runTurn(start, turn) {
+@@ -2460,7 +3197,7 @@ async function runTurn(start, turn) {
  				approvalDecisions.set(toolUseId, decision);
  				deferredToolUseId = void 0;
  				resumingDeferredCall = true;
@@ -1064,7 +1065,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  					prompt: withoutInitialMessage(queryInput.input),
  					options: {
  						...queryArgs.options,
-@@ -2407,6 +3144,19 @@ async function runTurn(start, turn) {
+@@ -2487,6 +3224,19 @@ async function runTurn(start, turn) {
  			if (type === "command_lifecycle") queryInput.handleLifecycle(msg);
  			const sessionId = msg.session_id;
  			if (typeof sessionId === "string" && sessionId.length > 0) lastClaudeSessionId = sessionId;
@@ -1084,7 +1085,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  			emitStreamEvent(msg);
  			if (type === "result" && msg.terminal_reason === "tool_deferred" && msg.deferred_tool_use?.id != null) {
  				const harnessUsage = mapUsage(msg.usage ?? msg.message?.usage);
-@@ -2418,8 +3168,46 @@ async function runTurn(start, turn) {
+@@ -2498,8 +3248,46 @@ async function runTurn(start, turn) {
  					toolName: msg.deferred_tool_use.name,
  					toolInput: msg.deferred_tool_use.input
  				});
@@ -1131,7 +1132,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  			if (type === "result") {
  				if (msg.subtype === "success") {
  					if (msg.is_error) {
-@@ -2455,34 +3243,64 @@ async function runTurn(start, turn) {
+@@ -2535,34 +3323,64 @@ async function runTurn(start, turn) {
  						emit,
  						usage: streamEventState.pendingStepUsage ?? harnessUsage
  					});
@@ -1204,7 +1205,7 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  	emittedTerminalFinish = true;
  	emit({
  		type: "finish",
-@@ -2491,9 +3309,10 @@ async function runTurn(start, turn) {
+@@ -2571,9 +3389,10 @@ async function runTurn(start, turn) {
  			raw: "stop"
  		},
  		totalUsage: turnUsage ?? streamEventState.stepUsage ?? defaultUsage(),
@@ -1218,37 +1219,37 @@ index a87ea1281b2bcf80ffa2e7ecd5929bba92837c62..40eef02eabe4e9d56396f2104cc97e8e
  	});
  }
 diff --git a/dist/bridge/package.json b/dist/bridge/package.json
-index 1698be76a84980bcbcf2fa38b6ee744ad8efcdd6..d18e604e2ebeebefaeb3ceebb48701b99c11e6f0 100644
+index 9038f075fcd52f914501677f2d2d83ad8a4461ac..836aaa4a30ae4b69ab86464cbc12ea87306de28d 100644
 --- a/dist/bridge/package.json
 +++ b/dist/bridge/package.json
 @@ -4,8 +4,8 @@
    "private": true,
    "type": "module",
    "dependencies": {
--    "@anthropic-ai/claude-agent-sdk": "0.3.319",
--    "@anthropic-ai/claude-code": "2.1.319",
-+    "@anthropic-ai/claude-agent-sdk": "0.3.327",
-+    "@anthropic-ai/claude-code": "2.1.327",
+-    "@anthropic-ai/claude-agent-sdk": "0.3.332",
+-    "@anthropic-ai/claude-code": "2.1.332",
++    "@anthropic-ai/claude-agent-sdk": "0.3.336",
++    "@anthropic-ai/claude-code": "2.1.336",
      "@modelcontextprotocol/sdk": "1.32.2",
      "ws": "8.21.0",
      "zod": "4.6.7"
 diff --git a/dist/bridge/pnpm-lockfile.yaml b/dist/bridge/pnpm-lockfile.yaml
-index 70c0125f8712b56ac63a7234ddd7f4f3b5dba80b..b67f0eef750cb2e646ddb829cc2a4a614770517c 100644
+index 581040df519b9e83caa32a43a88c28453a4c9d07..7a8738d8db5723bc24b9c96a0a0763007f0924ce 100644
 --- a/dist/bridge/pnpm-lockfile.yaml
 +++ b/dist/bridge/pnpm-lockfile.yaml
 @@ -9,11 +9,11 @@ importers:
    .:
      dependencies:
        '@anthropic-ai/claude-agent-sdk':
--        specifier: 0.3.319
--        version: 0.3.319(@anthropic-ai/sdk@0.97.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
-+        specifier: 0.3.327
-+        version: 0.3.327(@anthropic-ai/sdk@0.97.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
+-        specifier: 0.3.332
+-        version: 0.3.332(@anthropic-ai/sdk@0.97.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
++        specifier: 0.3.336
++        version: 0.3.336(@anthropic-ai/sdk@0.97.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
        '@anthropic-ai/claude-code':
--        specifier: 2.1.319
--        version: 2.1.319
-+        specifier: 2.1.327
-+        version: 2.1.327
+-        specifier: 2.1.332
+-        version: 2.1.332
++        specifier: 2.1.336
++        version: 2.1.336
        '@modelcontextprotocol/sdk':
          specifier: 1.32.2
          version: 1.32.2(zod@4.6.7)
@@ -1256,140 +1257,140 @@ index 70c0125f8712b56ac63a7234ddd7f4f3b5dba80b..b67f0eef750cb2e646ddb829cc2a4a61
  
  packages:
  
--  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.319':
--    resolution: {integrity: sha512-rNiAbMbRhgOM2CELsDTIq7q++sFVIZukTkgeswcncGbcX8STIgtf0XaZzKdRXtKK+v9ez+mQn8P4pb2Ka17wGA==}
-+  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.327':
-+    resolution: {integrity: sha512-n+tQOPqz264l12BAKBcBPBbdB/bmZ2SfyONtEXQufTU6EeCoQMPS58RSt51Cxk5sDUme1hTF0vVAqRPdhq8tFg==}
+-  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.332':
+-    resolution: {integrity: sha512-EFqYJyg1zpgQM3NxfOsOLCi2ktm8uYwgSR1DP9D6Z/InlQ0KSBbWAXL/s11itvLTAj6Pn15VeFtNJS7Ehw4xpg==}
++  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.336':
++    resolution: {integrity: sha512-Bfdv7nGCYBP2lLwvjqOCl2e74cW+6zbeA+OdRvQBt0ToLHc6NPEoRpx40jRWYguarqWfouPdPvH9SBcv0eYo6w==}
      cpu: [arm64]
      os: [darwin]
  
--  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.319':
--    resolution: {integrity: sha512-jM730Fl+cFotDnjF9cStIf+Xe57YdfDB3TXaSVVv8uVAXW4xoWFwIj2eDvmsciEEe5UMkKzjVqXu9kR21OrXng==}
-+  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.327':
-+    resolution: {integrity: sha512-u091X+eQIyqg8BIEYLWJ0o6U3BaivMcf8Im4hI3hti/NGJ6YC5sR+LLEa1RjSIKE+JoOfCxipdCNSKaEI+0d5Q==}
+-  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.332':
+-    resolution: {integrity: sha512-vHanIaflUZ5OGgkefYjLjUBfQfiduETCqFlnpvh3DjelEdpphDkBvVmYnPLgH1Lx/eAQBLbIwR8z0qry30u8Dw==}
++  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.336':
++    resolution: {integrity: sha512-oZ7EKx0hflSxLgr8TgJbI3j1bRn5NfAlfflSp7pxewj+QM9DKYmf6WIQnlfGu/JeVqwnYLfw89ICBaFbIrj+Fg==}
      cpu: [x64]
      os: [darwin]
  
--  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.319':
--    resolution: {integrity: sha512-8KDZQJAS2CEb5aGAvuXkpyHMc9TOM/zYTw2iKmbbVi4im0atw93EtJPapYyp0g/lQI/Xk8jMYdWU6Zlv9EWjLw==}
-+  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.327':
-+    resolution: {integrity: sha512-oV8/+ZixiPzEW1BStoP9FOXsHcznONaom6S2PwwIfhi5Pxa5fGuloy8TiOB9wK+03zavqt7jmzLgVPF2a2NsTA==}
+-  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.332':
+-    resolution: {integrity: sha512-dlt1/pFZ4PNTsmSa/cS3m/DD4D17c5S7LEtlD0I8Ue4jbTIdYaNZOIUOYulhy9iD4Eoa47rWfP9L8MkmCrCMUg==}
++  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.336':
++    resolution: {integrity: sha512-MocjgVmephFgnC1JjQ8sEEkp7TS28V0PxnGs8EeqeGwk1ftuKaP9afrU9XTvdwSXgW1Syst8CSN63u1+Y87VRA==}
      cpu: [arm64]
      os: [linux]
      libc: [musl]
  
--  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.319':
--    resolution: {integrity: sha512-g2tpMsHLMQahI4bk5CIcMHAB/RwzxoPGmL5Q5G5MDir5WTrl71vulWbtLQISUPm/yFPRG97tdzZnCa5Uq1v/dw==}
-+  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.327':
-+    resolution: {integrity: sha512-/k6BfV+L2er67UoLUabcp0w3L1DMemJjoijdxvXDiU8w81fGfHaKWKhRuhUQFmIrMLyMyQcBKaoyUNSLWovPnw==}
+-  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.332':
+-    resolution: {integrity: sha512-sFApHjuWc+1+1cPoEvC9OpSKv+1LxWQJisjgGK2zIVXE+tBGYSodbsVvhLfLHFKc3pWEnqm90QqUqEQ+v+5vWA==}
++  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.336':
++    resolution: {integrity: sha512-T39G6glJJxY555KBXNaqJ2Y6Cq1aJTJe2dEjQhqX8EXHf+tt2aN7Fj8Vh8fuJOBC84Z5ZO2wDn8HdE41DOFCSg==}
      cpu: [arm64]
      os: [linux]
      libc: [glibc]
  
--  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.319':
--    resolution: {integrity: sha512-XkKYj3c1jVFjLATrZr4YTsmS5AIb5s2iphF9X670EcVQqDCCGIKKTVNLLg9mg1e7D+2xX8FU0XNlOJatWfpBeA==}
-+  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.327':
-+    resolution: {integrity: sha512-O0nDZ1gpXi83qAdd8SM0gTdjlzrqpOlW0M4W7PfHVrMXWLh9I+1tvHat+s17ehIW6A9VQIWIq4oMwq7jb708Dg==}
+-  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.332':
+-    resolution: {integrity: sha512-weDfrdbgQVDuIKjk4kMoQA2x+/FPCpWno/5a9tDKeYg+jbqjIhlpvfvniteEjViL7GVf/U3SfTrjHljylsvSSg==}
++  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.336':
++    resolution: {integrity: sha512-CufYwSlc7Nzb3stIt5kZVIP6n0fD0Vgp1pNVATUAARrk3S00PIUYhh9NIY2f8O7u+ee9EJSrW2OKiT+VFR2iWQ==}
      cpu: [x64]
      os: [linux]
      libc: [musl]
  
--  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.319':
--    resolution: {integrity: sha512-uBAZA8x0hd5gVifyL5Lo73dVmi9xZeJ6jro2NO0al6yyWaw/6UL9xbsVh9lOhLFOmYIdSbQ2j4zAfnvG/t5F3Q==}
-+  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.327':
-+    resolution: {integrity: sha512-oAdL7KM9UVAZlATeSjh2haeEjex1N7ZcHzWO1tY2hgyhkyLNVw/tWUhITOucxMwokBx++h2dMVjxiPJiZ5uVOQ==}
+-  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.332':
+-    resolution: {integrity: sha512-jcy9+qHfZp8chlyAzugVCDSVoMv3lNIrDxuWo8ukM2SkZWJn0pr4K8sXhJIKbUIvbGrZhZeY5E68zPHNfpv6Sw==}
++  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.336':
++    resolution: {integrity: sha512-ZkAXqw7kHM5vglaBZfX+I+qyPencCHyivpu5ouiWNtwrQqF0Iw7Uqqre7jPonVJF3B+2bbFCjT5SlN6HTW4dTQ==}
      cpu: [x64]
      os: [linux]
      libc: [glibc]
  
--  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.319':
--    resolution: {integrity: sha512-YoP0lYHJCziENFCotHQq9qd/gaJrwUNkAcnZyVjXxg1OPmtKuyw31aG60s4cWXRDXXGm/m1siNSQaGGfAYBvrw==}
-+  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.327':
-+    resolution: {integrity: sha512-a5ju83mylDvUwvQyRt1E0TQ0ar2nzVMPeWZhjcmgpB1cNTjf+KT5jgUnLvxPOG2tyjhm8bYGysRMdgB+tVnhvw==}
+-  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.332':
+-    resolution: {integrity: sha512-FWzNarl2AiOzNlF6FQZRFMN1t75elEdDsgVfrB+yIlMZeoMZG9OhFv38oWfgcVbZe4Hv+sR0VEQ5aYRtFDh0AQ==}
++  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.336':
++    resolution: {integrity: sha512-nzgLXe26RXLwFj81NsAw1Np5QV0AciwujB7gdyWng8e1YCRrDUdrzPG7vyHrqaIX2NdtIH1qJPu28jkg7Diq2A==}
      cpu: [arm64]
      os: [win32]
  
--  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.319':
--    resolution: {integrity: sha512-UC27x+8gfCS2OjNGJWrueP0gLOOKsLEsJ/kg0p6aa8GToZcJYjJ8KeAapHHRYMUAIB6Sarqe49Itm5P1wswCcQ==}
-+  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.327':
-+    resolution: {integrity: sha512-bf52nw4j5RCvkXI5Poj5Qf0jWvuLQ/UPFqdav86UwaGTZZ0txNV33MKBIUoCyxXV6IC1/p2BNfkwmCAZ+Uc9pw==}
+-  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.332':
+-    resolution: {integrity: sha512-UgAe9yBXZJU3km8SY2/jRetE16HpPtWhEcfmQscS4PQFwqGvKHbpUjIZ6J917gAKA8jpJ2PRtDNpDHvCcgrOqg==}
++  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.336':
++    resolution: {integrity: sha512-6P9cuKSJKM1xG6jhJV+WybORUH30kCSSl49cf/lZP6ntfeqvzX5G9fADVd23Car5r3R0aOZFxxZi7L4FE/AySQ==}
      cpu: [x64]
      os: [win32]
  
--  '@anthropic-ai/claude-agent-sdk@0.3.319':
--    resolution: {integrity: sha512-7X+sh4uZv/u4OL4I4cQvMr9N3NM6FDiuyk829hFylgbrnNwVyiGElWEDWGuO26zwMIxmgpKdPoDILoFIHh1uwA==}
-+  '@anthropic-ai/claude-agent-sdk@0.3.327':
-+    resolution: {integrity: sha512-zS5RIrYphnhftgafFUpNCGwNUwR6UzLUv3cEy6iD1+LDxmVKnwJAaYTgzgsdijqwuGvcpeiWmbkVrEk0Jc4M5A==}
+-  '@anthropic-ai/claude-agent-sdk@0.3.332':
+-    resolution: {integrity: sha512-N0ejnrTLMNJYXkvhdmLEy8QSfjym2ljJCkUBCrLKesYNGgqooi8zHDHawNsi+An6zav/ImPnpi27sbRsRjfcOw==}
++  '@anthropic-ai/claude-agent-sdk@0.3.336':
++    resolution: {integrity: sha512-nkxW7QZdNmMzfqGIHTtgR0j9kpge1FJbz6Uq8aVB7Ndtc62ET343m5OppsYGQrXsdB+BYzCHSmkwPavdYqZIGw==}
      engines: {node: '>=18.14.0'}
      peerDependencies:
        '@anthropic-ai/sdk': '>=0.93.0'
        '@modelcontextprotocol/sdk': ^1.29.0
        zod: ^4.0.0
  
--  '@anthropic-ai/claude-code-darwin-arm64@2.1.319':
--    resolution: {integrity: sha512-dyAOFnsXbeyGgFJMlo2n6zSgLli5r4fTZ3Tj48eELxjccqM4s/wUmQ6P0DyCbxU0EC44VV44T2qj5xEpen25aA==}
-+  '@anthropic-ai/claude-code-darwin-arm64@2.1.327':
-+    resolution: {integrity: sha512-LAK6PYjIZLxLMqhjj/R4bexyKqItk8RXtyUpIHPpgs3opSBzNb7AszbbN3hfdyoyf0VacA2hThVsnDkkpz9R7g==}
+-  '@anthropic-ai/claude-code-darwin-arm64@2.1.332':
+-    resolution: {integrity: sha512-L/F5mypyB7SK59cesiAqGv1bVNd+8xTn0LF5kV6EGL6UMhofVJMFlokhDRoxNzANNC5i/5JdzfJyDOKUbZObiA==}
++  '@anthropic-ai/claude-code-darwin-arm64@2.1.336':
++    resolution: {integrity: sha512-ZqtLhiHjmz9KSa4ykB2PCEkAd1O70G+4idkKRCHRhSVGVz5ln5HWXd0TtlNohjjM2FgBOE4ja1bpSRppgrDPnw==}
      cpu: [arm64]
      os: [darwin]
  
--  '@anthropic-ai/claude-code-darwin-x64@2.1.319':
--    resolution: {integrity: sha512-XuzaFESZRKPupllcbbFCy0xdw9G9+VHLWbXaJhJhUD4gNTmt/ALkKMnECwr3umA7if1cAGDNb2tcgRCIpIy+nQ==}
-+  '@anthropic-ai/claude-code-darwin-x64@2.1.327':
-+    resolution: {integrity: sha512-QNGpfnwjftqzx1otsZjD9f+PAyo7PBomfnB+yNBgZ911o/1ERu9S5n5oNL3jeJTGV2pLbrVRCx/yg2X4/zkqOA==}
+-  '@anthropic-ai/claude-code-darwin-x64@2.1.332':
+-    resolution: {integrity: sha512-i0GV2ejBOeHMXs+XPCd1IaJj1GV3VdZl8hiQD6hLMR/N7f4Nt8q4Edj1GYJCKXPLJa/zsE9Uv6r9rZ/ldVFQPQ==}
++  '@anthropic-ai/claude-code-darwin-x64@2.1.336':
++    resolution: {integrity: sha512-tqIEZRDlLP8VVYzjcEPWggfl61EL3yFuAZ6fqSZyOMPXjBFT50eU0BlkCwU9xVJTLATPBiWG1t++INxzJf/fYA==}
      cpu: [x64]
      os: [darwin]
  
--  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.319':
--    resolution: {integrity: sha512-969quP2nXj7GRHzLSe9kov9c/f2p+ZuZrXkrvaenbLOX6zZJtyqZKRUyhDUjaVmSEEGFSxgCr/BtUMOXV8jaOw==}
-+  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.327':
-+    resolution: {integrity: sha512-zVRKZ1IdMOvm7M4Y0FIuJY1g3BWnpGVUOv8Fu8kGHYk0WbkES1BkuJG0O/6Jzd+LhkadEmBypz0odbGqvoqD+w==}
+-  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.332':
+-    resolution: {integrity: sha512-jdjkkJLfAQ9M1HbT05tZHQpGNZUEPUebYwW/xpiMypZddB0lNlHlB9mXfOVV/UUPO0JCghj1NSQjxhhJc4L4CA==}
++  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.336':
++    resolution: {integrity: sha512-iaFNLrgGJup7/RuOotpewqIX3n+7wRCERDFxJ5SeHFgAcWeyiakLJiWfiENBB22BqW6aJaUl50mtwo40sOb9yA==}
      cpu: [arm64]
      os: [linux]
      libc: [musl]
  
--  '@anthropic-ai/claude-code-linux-arm64@2.1.319':
--    resolution: {integrity: sha512-PlyxaZTAuU0VF3P/ERF4+deMRjT57cr90SHCrYms3HTebr3eItEWJozw6zq9cs88tc8XoF9ESAIghKXfq9HACg==}
-+  '@anthropic-ai/claude-code-linux-arm64@2.1.327':
-+    resolution: {integrity: sha512-vI4ygSwj6e8f0hWzM2sRxe6r2OvQU35HgoIZtx0rkvu574lxCFUUKUpn9hgWd6FwwMFz2gQyRhwQD7lPmTgW9A==}
+-  '@anthropic-ai/claude-code-linux-arm64@2.1.332':
+-    resolution: {integrity: sha512-BlHNEtK38KBPWU31F4lUSS9sHclCyfWbThT1CErvxxH8+XcljYLZlQwdyXBkTD62rw1TgfE1u1a+quMWS0NSJg==}
++  '@anthropic-ai/claude-code-linux-arm64@2.1.336':
++    resolution: {integrity: sha512-Q6BfaujTIPOl6t0eXECfe8t1UAfyJSjisXkp8RqcFClJYQAKew06whwch+/kdSyCOnYaCUUrOW8h8c5MibOIwQ==}
      cpu: [arm64]
      os: [linux]
      libc: [glibc]
  
--  '@anthropic-ai/claude-code-linux-x64-musl@2.1.319':
--    resolution: {integrity: sha512-LAj03VLWWZ+5T2c3dMxWZh5BhFzExwywIpT6y1oHnBj0Tx/ILIXYF1z6lcKSYsmiKChixPWzso35QnIfYLO8jg==}
-+  '@anthropic-ai/claude-code-linux-x64-musl@2.1.327':
-+    resolution: {integrity: sha512-GhxvaKxZSNSFOyGP3Dwm+QoHz2h5TMmONN+GXb4xH4tbWT5AnvoCT6P62r342fTdGoonVEigEH1bnkcALNzLOw==}
+-  '@anthropic-ai/claude-code-linux-x64-musl@2.1.332':
+-    resolution: {integrity: sha512-QoQzwipnqRAdBKDAJNJ2Qvl37G6x8nCugfOQa+nuMcGIRgGEOLeWoq3pTLMQRScL37estAQBGH9ygR3WFVbIfw==}
++  '@anthropic-ai/claude-code-linux-x64-musl@2.1.336':
++    resolution: {integrity: sha512-B48NbsIrEFwUeQI/CkIFv2PfQeYs+vLkqjxp2+Fox3IqG40SsyGjrKY5mky2E+KFCQDr8egkMxM56fB9qiJWRg==}
      cpu: [x64]
      os: [linux]
      libc: [musl]
  
--  '@anthropic-ai/claude-code-linux-x64@2.1.319':
--    resolution: {integrity: sha512-FO4Sd23BO1VCQPiJe5vG3bNnmV5+YiTau7o1lqK3Fr5VlE4TLdKiyYpwQRwEXO91kE2l12Ep2i7J19T8Md2oOQ==}
-+  '@anthropic-ai/claude-code-linux-x64@2.1.327':
-+    resolution: {integrity: sha512-uJ24I+t47cpQjeo31ZrHepsFQ8QUsLjCxmDxLshMjYHEtoxhQdgKc4iuViQDaKpFqn3puR85gwHlLj4e7s+1iQ==}
+-  '@anthropic-ai/claude-code-linux-x64@2.1.332':
+-    resolution: {integrity: sha512-f4JWhzwYutJIHScC7/dYOPX6s28tt7ZADhsOi8zwOHq5fFPEuUeChh2NMfinSg0GrUckYxaeebC4h0DqiKzLcw==}
++  '@anthropic-ai/claude-code-linux-x64@2.1.336':
++    resolution: {integrity: sha512-FRGBI9JUfXRoEgA5EFko/OkC/l3zDRwEQR032v0TZSe1Ku+estWXNBdbbO/v7uZgLa8w/jSLQixJ54HwYdk1iw==}
      cpu: [x64]
      os: [linux]
      libc: [glibc]
  
--  '@anthropic-ai/claude-code-win32-arm64@2.1.319':
--    resolution: {integrity: sha512-LJXWhy1rZGysmjwmC1/kapdaM55phYFPa3MGad033F01f76+q1lT4N8TCPC6wysHxrkLed/yucLGqMSTNY63cg==}
-+  '@anthropic-ai/claude-code-win32-arm64@2.1.327':
-+    resolution: {integrity: sha512-NRHSCyQEVLxhOHSP/nuiZwdTABGGICNiUfiJe2Z2BDOcodR6kCg99rYuLlXoyws6SLI50tzgjZLDL9c9KeZkrw==}
+-  '@anthropic-ai/claude-code-win32-arm64@2.1.332':
+-    resolution: {integrity: sha512-rd2vER0bvylh1FHmXH/xC0SjoSF6RCsP+ezmDPR6qJLn+Mm4qfmBNC2JYfAH6KmrYq6u0O8m8YL/R95yAMgNvA==}
++  '@anthropic-ai/claude-code-win32-arm64@2.1.336':
++    resolution: {integrity: sha512-uNR3wMUPU8JhRz4Cxh6fST6Dq07tjJZuYvjcyFU9jiFuS846q9TzTwQHXaHWNmJv1qjgvFTnYa7u4pIxq9UiQA==}
      cpu: [arm64]
      os: [win32]
  
--  '@anthropic-ai/claude-code-win32-x64@2.1.319':
--    resolution: {integrity: sha512-wncPKSYL/zvjs84k7wZEj+IGQx/LjqQNhgnQhzDEibP0yAVBguAs4p8nBfFAEDbDdUc4Z2co+OaKZV1t02xINA==}
-+  '@anthropic-ai/claude-code-win32-x64@2.1.327':
-+    resolution: {integrity: sha512-iOg2eIuMxvTiqIjS0rl//2iWU4ziZ6hyFzzvr/1cxNTTUH9miYNehzZaAni8chj3tB2RnQp81B1NZW3CnveuSQ==}
+-  '@anthropic-ai/claude-code-win32-x64@2.1.332':
+-    resolution: {integrity: sha512-BqPm3Fqw8LqRooC8QZUVAfaepl+jNb7JV1yp1atCyoU6kpm1CZ7z/6+IUHsrD8ljq/K2yb13obMw0mo3BA5dzw==}
++  '@anthropic-ai/claude-code-win32-x64@2.1.336':
++    resolution: {integrity: sha512-IdscRRyeyDsUnyrBI2XfF/mUa89TYB3DjIBbZRGLJLvXv0yrEUucvt3OMzJDsNr0yC6m1J60dZYqwiSz58LOdg==}
      cpu: [x64]
      os: [win32]
  
--  '@anthropic-ai/claude-code@2.1.319':
--    resolution: {integrity: sha512-XoyAxGXBmNsb9ahz0xLAtyz/I6b1j+4lyLpucyTQIq4FcKUxrMDM2AzA2sHipHoN1DdMJINQQrLZxRZRq7FqBA==}
-+  '@anthropic-ai/claude-code@2.1.327':
-+    resolution: {integrity: sha512-QToNtikIupqVMsxRUdDHUP0nS/uv3Wc43vcbT8YNRo7FtQOE9MvYLqPLQPoVhJ2DQQVPOFMB5PkaBNJbnNYeVg==}
+-  '@anthropic-ai/claude-code@2.1.332':
+-    resolution: {integrity: sha512-tvSh6bLvEbd97APD31AnojOrRC3AmcRj5R8sF8QIQitu3x2ucOb1kKmTkGDw41kjva+CGJfpkt+wYouk6yv56Q==}
++  '@anthropic-ai/claude-code@2.1.336':
++    resolution: {integrity: sha512-Rx+r3Y1yiSDoJsmskktMZux6jWI6rSpCMfy1XF6090EgGFJAR/hREG7bA3nxgxjKiWhlxrLGZ1G7/SQgjrT+6Q==}
      engines: {node: '>=22.0.0'}
      hasBin: true
  
@@ -1397,114 +1398,114 @@ index 70c0125f8712b56ac63a7234ddd7f4f3b5dba80b..b67f0eef750cb2e646ddb829cc2a4a61
  
  snapshots:
  
--  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.319':
-+  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.327':
+-  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.332':
++  '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.336':
      optional: true
  
--  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.319':
-+  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.327':
+-  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.332':
++  '@anthropic-ai/claude-agent-sdk-darwin-x64@0.3.336':
      optional: true
  
--  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.319':
-+  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.327':
+-  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.332':
++  '@anthropic-ai/claude-agent-sdk-linux-arm64-musl@0.3.336':
      optional: true
  
--  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.319':
-+  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.327':
+-  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.332':
++  '@anthropic-ai/claude-agent-sdk-linux-arm64@0.3.336':
      optional: true
  
--  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.319':
-+  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.327':
+-  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.332':
++  '@anthropic-ai/claude-agent-sdk-linux-x64-musl@0.3.336':
      optional: true
  
--  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.319':
-+  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.327':
+-  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.332':
++  '@anthropic-ai/claude-agent-sdk-linux-x64@0.3.336':
      optional: true
  
--  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.319':
-+  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.327':
+-  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.332':
++  '@anthropic-ai/claude-agent-sdk-win32-arm64@0.3.336':
      optional: true
  
--  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.319':
-+  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.327':
+-  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.332':
++  '@anthropic-ai/claude-agent-sdk-win32-x64@0.3.336':
      optional: true
  
--  '@anthropic-ai/claude-agent-sdk@0.3.319(@anthropic-ai/sdk@0.97.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)':
-+  '@anthropic-ai/claude-agent-sdk@0.3.327(@anthropic-ai/sdk@0.97.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)':
+-  '@anthropic-ai/claude-agent-sdk@0.3.332(@anthropic-ai/sdk@0.97.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)':
++  '@anthropic-ai/claude-agent-sdk@0.3.336(@anthropic-ai/sdk@0.97.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)':
      dependencies:
        '@anthropic-ai/sdk': 0.97.1(zod@4.6.7)
        '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
        zod: 4.6.7
      optionalDependencies:
--      '@anthropic-ai/claude-agent-sdk-darwin-arm64': 0.3.319
--      '@anthropic-ai/claude-agent-sdk-darwin-x64': 0.3.319
--      '@anthropic-ai/claude-agent-sdk-linux-arm64': 0.3.319
--      '@anthropic-ai/claude-agent-sdk-linux-arm64-musl': 0.3.319
--      '@anthropic-ai/claude-agent-sdk-linux-x64': 0.3.319
--      '@anthropic-ai/claude-agent-sdk-linux-x64-musl': 0.3.319
--      '@anthropic-ai/claude-agent-sdk-win32-arm64': 0.3.319
--      '@anthropic-ai/claude-agent-sdk-win32-x64': 0.3.319
+-      '@anthropic-ai/claude-agent-sdk-darwin-arm64': 0.3.332
+-      '@anthropic-ai/claude-agent-sdk-darwin-x64': 0.3.332
+-      '@anthropic-ai/claude-agent-sdk-linux-arm64': 0.3.332
+-      '@anthropic-ai/claude-agent-sdk-linux-arm64-musl': 0.3.332
+-      '@anthropic-ai/claude-agent-sdk-linux-x64': 0.3.332
+-      '@anthropic-ai/claude-agent-sdk-linux-x64-musl': 0.3.332
+-      '@anthropic-ai/claude-agent-sdk-win32-arm64': 0.3.332
+-      '@anthropic-ai/claude-agent-sdk-win32-x64': 0.3.332
 -
--  '@anthropic-ai/claude-code-darwin-arm64@2.1.319':
-+      '@anthropic-ai/claude-agent-sdk-darwin-arm64': 0.3.327
-+      '@anthropic-ai/claude-agent-sdk-darwin-x64': 0.3.327
-+      '@anthropic-ai/claude-agent-sdk-linux-arm64': 0.3.327
-+      '@anthropic-ai/claude-agent-sdk-linux-arm64-musl': 0.3.327
-+      '@anthropic-ai/claude-agent-sdk-linux-x64': 0.3.327
-+      '@anthropic-ai/claude-agent-sdk-linux-x64-musl': 0.3.327
-+      '@anthropic-ai/claude-agent-sdk-win32-arm64': 0.3.327
-+      '@anthropic-ai/claude-agent-sdk-win32-x64': 0.3.327
+-  '@anthropic-ai/claude-code-darwin-arm64@2.1.332':
++      '@anthropic-ai/claude-agent-sdk-darwin-arm64': 0.3.336
++      '@anthropic-ai/claude-agent-sdk-darwin-x64': 0.3.336
++      '@anthropic-ai/claude-agent-sdk-linux-arm64': 0.3.336
++      '@anthropic-ai/claude-agent-sdk-linux-arm64-musl': 0.3.336
++      '@anthropic-ai/claude-agent-sdk-linux-x64': 0.3.336
++      '@anthropic-ai/claude-agent-sdk-linux-x64-musl': 0.3.336
++      '@anthropic-ai/claude-agent-sdk-win32-arm64': 0.3.336
++      '@anthropic-ai/claude-agent-sdk-win32-x64': 0.3.336
 +
-+  '@anthropic-ai/claude-code-darwin-arm64@2.1.327':
++  '@anthropic-ai/claude-code-darwin-arm64@2.1.336':
      optional: true
  
--  '@anthropic-ai/claude-code-darwin-x64@2.1.319':
-+  '@anthropic-ai/claude-code-darwin-x64@2.1.327':
+-  '@anthropic-ai/claude-code-darwin-x64@2.1.332':
++  '@anthropic-ai/claude-code-darwin-x64@2.1.336':
      optional: true
  
--  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.319':
-+  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.327':
+-  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.332':
++  '@anthropic-ai/claude-code-linux-arm64-musl@2.1.336':
      optional: true
  
--  '@anthropic-ai/claude-code-linux-arm64@2.1.319':
-+  '@anthropic-ai/claude-code-linux-arm64@2.1.327':
+-  '@anthropic-ai/claude-code-linux-arm64@2.1.332':
++  '@anthropic-ai/claude-code-linux-arm64@2.1.336':
      optional: true
  
--  '@anthropic-ai/claude-code-linux-x64-musl@2.1.319':
-+  '@anthropic-ai/claude-code-linux-x64-musl@2.1.327':
+-  '@anthropic-ai/claude-code-linux-x64-musl@2.1.332':
++  '@anthropic-ai/claude-code-linux-x64-musl@2.1.336':
      optional: true
  
--  '@anthropic-ai/claude-code-linux-x64@2.1.319':
-+  '@anthropic-ai/claude-code-linux-x64@2.1.327':
+-  '@anthropic-ai/claude-code-linux-x64@2.1.332':
++  '@anthropic-ai/claude-code-linux-x64@2.1.336':
      optional: true
  
--  '@anthropic-ai/claude-code-win32-arm64@2.1.319':
-+  '@anthropic-ai/claude-code-win32-arm64@2.1.327':
+-  '@anthropic-ai/claude-code-win32-arm64@2.1.332':
++  '@anthropic-ai/claude-code-win32-arm64@2.1.336':
      optional: true
  
--  '@anthropic-ai/claude-code-win32-x64@2.1.319':
-+  '@anthropic-ai/claude-code-win32-x64@2.1.327':
+-  '@anthropic-ai/claude-code-win32-x64@2.1.332':
++  '@anthropic-ai/claude-code-win32-x64@2.1.336':
      optional: true
  
--  '@anthropic-ai/claude-code@2.1.319':
-+  '@anthropic-ai/claude-code@2.1.327':
+-  '@anthropic-ai/claude-code@2.1.332':
++  '@anthropic-ai/claude-code@2.1.336':
      optionalDependencies:
--      '@anthropic-ai/claude-code-darwin-arm64': 2.1.319
--      '@anthropic-ai/claude-code-darwin-x64': 2.1.319
--      '@anthropic-ai/claude-code-linux-arm64': 2.1.319
--      '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.319
--      '@anthropic-ai/claude-code-linux-x64': 2.1.319
--      '@anthropic-ai/claude-code-linux-x64-musl': 2.1.319
--      '@anthropic-ai/claude-code-win32-arm64': 2.1.319
--      '@anthropic-ai/claude-code-win32-x64': 2.1.319
-+      '@anthropic-ai/claude-code-darwin-arm64': 2.1.327
-+      '@anthropic-ai/claude-code-darwin-x64': 2.1.327
-+      '@anthropic-ai/claude-code-linux-arm64': 2.1.327
-+      '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.327
-+      '@anthropic-ai/claude-code-linux-x64': 2.1.327
-+      '@anthropic-ai/claude-code-linux-x64-musl': 2.1.327
-+      '@anthropic-ai/claude-code-win32-arm64': 2.1.327
-+      '@anthropic-ai/claude-code-win32-x64': 2.1.327
+-      '@anthropic-ai/claude-code-darwin-arm64': 2.1.332
+-      '@anthropic-ai/claude-code-darwin-x64': 2.1.332
+-      '@anthropic-ai/claude-code-linux-arm64': 2.1.332
+-      '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.332
+-      '@anthropic-ai/claude-code-linux-x64': 2.1.332
+-      '@anthropic-ai/claude-code-linux-x64-musl': 2.1.332
+-      '@anthropic-ai/claude-code-win32-arm64': 2.1.332
+-      '@anthropic-ai/claude-code-win32-x64': 2.1.332
++      '@anthropic-ai/claude-code-darwin-arm64': 2.1.336
++      '@anthropic-ai/claude-code-darwin-x64': 2.1.336
++      '@anthropic-ai/claude-code-linux-arm64': 2.1.336
++      '@anthropic-ai/claude-code-linux-arm64-musl': 2.1.336
++      '@anthropic-ai/claude-code-linux-x64': 2.1.336
++      '@anthropic-ai/claude-code-linux-x64-musl': 2.1.336
++      '@anthropic-ai/claude-code-win32-arm64': 2.1.336
++      '@anthropic-ai/claude-code-win32-x64': 2.1.336
  
    '@anthropic-ai/sdk@0.97.1(zod@4.6.7)':
      dependencies:
@@ -1529,7 +1530,7 @@ index 70c0125f8712b56ac63a7234ddd7f4f3b5dba80b..b67f0eef750cb2e646ddb829cc2a4a61
  
    ajv@8.20.0:
 diff --git a/dist/index.js b/dist/index.js
-index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..eb76dfeec049813caa12f265e01c84022e39391a 100644
+index fe530c266ffcdf44b005f634b77fa243f1692a17..f6e55c0a4e0cde6f5483162ebaf145b140e5d38e 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -5,6 +5,7 @@ import { generateId, isRecord, safeParseJSON, tool } from "@ai-sdk/provider-util
@@ -1548,7 +1549,7 @@ index 2c6e1d3107a45c4fe9eeefcc7df19cb28128a229..eb76dfeec049813caa12f265e01c8402
  	instructions: z.string().optional(),
  	thinking: thinkingSchema,
  	effort: z.enum([
-@@ -350,6 +352,25 @@ const VERSION = "1.0.200";
+@@ -350,6 +352,25 @@ const VERSION = "1.0.206";
  //#endregion
  //#region src/claude-code-harness.ts
  /**

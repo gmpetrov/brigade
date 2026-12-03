@@ -421,7 +421,6 @@ export function createLocalSandboxSession(options: {
     defaultWorkingDirectory: shown,
     ports: [options.port],
     getPortEndpoint: async ({ port, protocol }) => ({ url: await endpoint(port, protocol) }),
-    getPortUrl: async ({ port, protocol }) => endpoint(port, protocol),
     stop,
     destroy,
     restricted: () => restricted,
