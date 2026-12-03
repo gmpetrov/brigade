@@ -16,6 +16,9 @@ process.env.BRIGADE_MEMORY_NOTICE_MS = '300'
 await mkdir(join(home, 'state'), { recursive: true })
 const { Threads } = await import('../src/threads.js')
 
+/** How a turn's folder gets ready (Folders.ready): at once, unless a test holds it. */
+let folderReady: () => Promise<unknown> = async () => undefined
+
 /** The runner's timers (parking a session, taking memory) would keep the tests from ending. */
 const made: InstanceType<typeof Threads>[] = []
 const seats: { parkTimer?: NodeJS.Timeout }[] = []
@@ -53,7 +56,7 @@ function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promis
     emit: (_, event) => events.push(event),
     folders: {
       arrive: async () => undefined,
-      ready: async () => undefined,
+      ready: () => folderReady(),
       takeNote: async () => '',
       touch: () => undefined,
     },
@@ -389,4 +392,31 @@ test('the runner stopping once the try is due but before it starts: the thread p
     t.events.flatMap((e) => (e.type === 'account.switched' ? [e.toAccountId] : [])),
     [null],
   )
+})
+
+test('the runner stopping while the try gets its folder ready: the thread pauses, and no try starts', async () => {
+  const t = setup('limited-preparing', [{ status: 'failed', error: RATE_LIMITED }])
+  let release!: () => void
+  let preparing!: () => void
+  const held = new Promise<void>((resolve) => (preparing = resolve))
+  t.message('Go')
+  await sleep(50)
+  // The try's folder (an archived one, say) takes its time to come back.
+  folderReady = () => {
+    preparing()
+    return new Promise<void>((resolve) => (release = resolve))
+  }
+  try {
+    await held
+    const stopped = t.threads.stop()
+    release()
+    await stopped
+  } finally {
+    folderReady = async () => undefined
+  }
+  assert.deepEqual(
+    t.events.flatMap((e) => (e.type === 'account.switched' ? [e.toAccountId] : [])),
+    [null],
+  )
+  assert.equal(turns(t.events), 1, 'the try never started')
 })

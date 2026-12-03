@@ -392,8 +392,11 @@ type Thread = {
   harnesses: Map<string, Seat>
   queue: Promise<void>
   controller: AbortController | undefined
-  /** The turn running now, and whose. */
-  running?: { teammateId: string; turnId: string }
+  /**
+   * The turn running now, and whose; `started` once it said so (turn.started), past getting
+   * its folder and files ready.
+   */
+  running?: { teammateId: string; turnId: string; started?: true }
   /** Whose turn waits for a free slot on this computer, all its turns being taken. */
   slotWait?: TurnWaiting
   /** Messages not yet read: queued, held or being steered, by id. */
@@ -1062,9 +1065,10 @@ export class Threads {
 
   /**
    * The runner stops with tries of rate-limited turns to come (RATE_LIMITED): their timers, and
-   * a try queued for a slot, go with it, and a failed thread is tried again by nobody. Each
-   * pauses instead, as its last try would have, so its usage ticket and its Resume come up. A try
-   * running already is handed over or frozen as any turn; a message waiting goes on instead.
+   * a try queued for a slot or still getting its folder ready, go with it (none starts once the
+   * runner stops), and a failed thread is tried again by nobody. Each pauses instead, as its last
+   * try would have, so its usage ticket and its Resume come up. A try started already is handed
+   * over or frozen as any turn; a message waiting goes on instead.
    */
   private pauseLimitRetries() {
     for (const thread of this.threads.values()) {
@@ -1072,7 +1076,7 @@ export class Threads {
       if (
         !failed ||
         !RATE_LIMITED.test(failed.error) ||
-        thread.controller ||
+        thread.running?.started ||
         thread.messages.size > 0
       )
         continue
@@ -1276,6 +1280,7 @@ export class Threads {
         )
           return
         turnStarted = true
+        if (thread.running?.turnId === turnId) thread.running.started = true
         this.options.emit(spec.sessionId, {
           at: new Date().toISOString(),
           type: 'turn.started',
