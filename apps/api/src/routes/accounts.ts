@@ -392,10 +392,11 @@ export const accounts = new Hono<AppEnv>()
     try {
       await startLogin(scope, account, account.computer)
     } catch (error) {
-      // Never started (its computer offline): the account is as it was, not left signing in.
+      // Never started (its computer offline): the account is as it was, never left signing in,
+      // also when another request read it signing in (this one's own write, or a sign-in lost).
       await db.account.updateMany({
         where: { id: account.id, status: 'signing_in' },
-        data: { status: account.status },
+        data: { status: account.status === 'signing_in' ? 'needs_sign_in' : account.status },
       })
       throw error
     }
