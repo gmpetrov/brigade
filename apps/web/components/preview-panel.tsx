@@ -1372,7 +1372,6 @@ function NoticeAction({ onClick, children }: { onClick: () => void; children: Re
 export type PreviewPanelDevices = {
   enabled: boolean
   device?: ThreadDevice
-  cloud: boolean
   online: boolean
   request?: { mode: 'web' | 'device'; key: number }
 }
@@ -1473,7 +1472,6 @@ export function PreviewPanel({ preview, devices, ...rest }: PreviewPanelProps) {
       threadId={rest.threadId}
       device={devices.device}
       computerName={rest.computerName}
-      computerCloud={devices.cloud}
       computerOnline={devices.online}
       mayControl={rest.mayControl}
       hidden={rest.hidden || mode !== 'device'}

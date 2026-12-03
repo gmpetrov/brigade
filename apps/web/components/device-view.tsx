@@ -81,7 +81,6 @@ export function DeviceView({
   threadId,
   device,
   computerName,
-  computerCloud,
   computerOnline = true,
   mayControl,
   hidden = false,
@@ -89,7 +88,6 @@ export function DeviceView({
   threadId: string
   device?: ThreadDevice
   computerName: string
-  computerCloud: boolean
   computerOnline?: boolean
   mayControl: boolean
   hidden?: boolean
@@ -148,7 +146,7 @@ export function DeviceView({
   }, [device, localDevice])
 
   const loadList = useCallback(async () => {
-    if (computerCloud || !computerOnline) return
+    if (!computerOnline) return
     setLoadingList(true)
     setListError(undefined)
     try {
@@ -162,7 +160,7 @@ export function DeviceView({
     } finally {
       setLoadingList(false)
     }
-  }, [threadId, computerCloud, computerOnline, activeDevice])
+  }, [threadId, computerOnline, activeDevice])
 
   useEffect(() => {
     if (!hidden && !activeDevice) {
@@ -383,25 +381,6 @@ export function DeviceView({
       field.focus()
       setKeyboardOpen(true)
     }
-  }
-
-  // Cloud computer in Phase 1.
-  if (computerCloud) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-        <Smartphone aria-hidden className="size-8 text-muted-foreground" />
-        <div className="max-w-sm space-y-1.5">
-          <p className="text-sm font-medium text-foreground">
-            Simulators run on your local computer
-          </p>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            In Phase 1, iOS Simulators and Android Emulators run on your own Mac or PC and stream
-            live to any browser over WebRTC. Cloud simulators arrive in Phase 2. Start a thread on
-            your Mac to open its iOS Simulator.
-          </p>
-        </div>
-      </div>
-    )
   }
 
   // Offline local computer.

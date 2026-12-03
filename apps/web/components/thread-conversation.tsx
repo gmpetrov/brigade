@@ -365,16 +365,15 @@ export function ThreadConversation({
   }, [opened, delivered, id])
   const outputs = useThreadOutputs(events)
   const preview = useCheckedPreview(id, useThreadPreview(events))
-  const devicesEnabled = me.features?.includes('devices') ?? false
+  // Simulators only run on the member's own computer: on a cloud computer there is no Device tab.
+  const devicesEnabled =
+    (me.features?.includes('devices') ?? false) && thread.data?.computer.kind === 'member_machine'
   const device = useThreadDevice(events)
   const hasLiveDevice = devicesEnabled && deviceLive(device)
   // Preview is offered once there is something to preview: a preview it had, code it checked out,
   // or a device simulator on the member's local computer (when the devices feature is enabled).
   const repositories = useThreadRepositories(events)
-  const offersPreview =
-    !!preview ||
-    repositories.length > 0 ||
-    (devicesEnabled && (!!device || thread.data?.computer.kind === 'member_machine'))
+  const offersPreview = !!preview || repositories.length > 0 || devicesEnabled
   // Whose code its Changes show: the teammate that last checked out code here.
   const codeTeammateId = useMemo(() => {
     const event = events.findLast(
@@ -1657,8 +1656,7 @@ export function ThreadConversation({
         if (previewing) return setPreviewing(false)
         if (live) return openPreview('web')
         if (hasLiveDevice) return openPreview('device')
-        if (!preview && devicesEnabled && t.computer.kind === 'member_machine')
-          return openPreview('device')
+        if (!preview && devicesEnabled) return openPreview('device')
         // Stopped: the panel says what happens while it starts again.
         if (preview) openPreview('web')
         void previewStart.start()
@@ -1782,7 +1780,6 @@ export function ThreadConversation({
                 devices: {
                   enabled: true,
                   ...(device ? { device } : {}),
-                  cloud: t.computer.kind === 'cloud',
                   online: !!machineOnline,
                   ...(previewModeRequest ? { request: previewModeRequest } : {}),
                 },
