@@ -1,8 +1,8 @@
 diff --git a/dist/agent/index.js b/dist/agent/index.js
-index ec43e1900494ea25ec18006790a654d36b9d2919..fff7646a8ee292526194710789cc6f1bce9bb62b 100644
+index 2de9843e4e1669e5cdb23c50272143c77b001aa3..389d0bc565b789ca175e350a8b47a4b9ce1b439d 100644
 --- a/dist/agent/index.js
 +++ b/dist/agent/index.js
-@@ -1756,6 +1756,21 @@ function runPrompt(input) {
+@@ -1720,6 +1720,21 @@ function runPrompt(input) {
  		let ignoredFinishStep;
  		const hostToolCallIdsAwaitingEcho = /* @__PURE__ */ new Set();
  		const submittedHostToolResults = /* @__PURE__ */ new Map();
@@ -24,7 +24,7 @@ index ec43e1900494ea25ec18006790a654d36b9d2919..fff7646a8ee292526194710789cc6f1b
  		const buildModelCallContent = () => {
  			const parts = [];
  			if (stepText) parts.push({
-@@ -1959,8 +1974,10 @@ function runPrompt(input) {
+@@ -1923,8 +1938,10 @@ function runPrompt(input) {
  				});
  			}
  			if (!input.isTurnSuspending?.()) {
@@ -37,7 +37,7 @@ index ec43e1900494ea25ec18006790a654d36b9d2919..fff7646a8ee292526194710789cc6f1b
  				return control.submitToolResult(submission);
  			}
  			const toolCall = rawToolCallsByToolCallId.get(submission.toolCallId) ?? pendingResultsByToolCallId.get(submission.toolCallId) ?? pendingToolApprovals.find((approval) => approval.toolCallId === submission.toolCallId);
-@@ -2154,7 +2171,20 @@ function runPrompt(input) {
+@@ -2118,7 +2135,20 @@ function runPrompt(input) {
  					await pauseForHostInput(deferredPauseFinishStep);
  					return;
  				}
@@ -59,7 +59,7 @@ index ec43e1900494ea25ec18006790a654d36b9d2919..fff7646a8ee292526194710789cc6f1b
  				if (done) {
  					releasePendingStopBoundary();
  					break;
-@@ -2169,6 +2199,7 @@ function runPrompt(input) {
+@@ -2133,6 +2163,7 @@ function runPrompt(input) {
  					hostToolCallIdsAwaitingEcho.delete(value.toolCallId);
  					submittedHostToolResults.delete(value.toolCallId);
  					pendingResultsByToolCallId.delete(value.toolCallId);
@@ -67,7 +67,7 @@ index ec43e1900494ea25ec18006790a654d36b9d2919..fff7646a8ee292526194710789cc6f1b
  				}
  				if (pendingStopBoundary != null) {
  					if (value.type === "finish") releasePendingStopBoundary();
-@@ -2206,6 +2237,7 @@ function runPrompt(input) {
+@@ -2170,6 +2201,7 @@ function runPrompt(input) {
  							await pauseForHostInput(value);
  							return;
  						}
@@ -75,7 +75,7 @@ index ec43e1900494ea25ec18006790a654d36b9d2919..fff7646a8ee292526194710789cc6f1b
  						deferredPauseFinishStep = value;
  						continue;
  					}
-@@ -3413,22 +3445,63 @@ function bootstrapMarkerPath({ recipe, identity, stateDirectory }) {
+@@ -3414,22 +3446,63 @@ function bootstrapMarkerPath({ recipe, identity, stateDirectory }) {
  * recipe (resumed from snapshot, reused across sessions, or applied by
  * an earlier process) this is a single fast read.
  */
@@ -145,7 +145,7 @@ index ec43e1900494ea25ec18006790a654d36b9d2919..fff7646a8ee292526194710789cc6f1b
  		env: { BOOTSTRAP_DIR: bootstrapDir },
  		abortSignal
  	});
-@@ -3455,6 +3528,17 @@ async function applyBootstrapRecipe({ session, recipe, identity, stateDirectory,
+@@ -3456,6 +3529,17 @@ async function applyBootstrapRecipe({ session, recipe, identity, stateDirectory,
  		abortSignal
  	});
  }
@@ -164,7 +164,7 @@ index ec43e1900494ea25ec18006790a654d36b9d2919..fff7646a8ee292526194710789cc6f1b
  	return posix.isAbsolute(path) ? path : posix.resolve(stateDirectory, path);
  }
 diff --git a/dist/utils/index.js b/dist/utils/index.js
-index 75e567d21460efab4274c8baee5c29c6ecdc0f25..54e173f037780fec948930ba95dfb24a79271d72 100644
+index 894161f596a80b813421c1335e1b8a1957f4364f..f5bae81a8c0ae4cc05d55146fe23d0ed1056c0a7 100644
 --- a/dist/utils/index.js
 +++ b/dist/utils/index.js
 @@ -1059,7 +1059,9 @@ function isInstructionsMetadata(value) {
