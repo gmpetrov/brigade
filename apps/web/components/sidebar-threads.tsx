@@ -63,6 +63,7 @@ import {
 } from '@/components/sidebar-pinned-files'
 import { ThreadRow } from '@/components/thread-row'
 import { renameThread, useThreadMenu } from '@/components/thread-menu'
+import { pageAfterDeletingThread, SIDEBAR_FILTER_KEY } from '@/lib/sidebar-filter'
 import { wakeLabel } from '@/lib/snooze'
 import { WakeupIcon } from '@/components/wakeup-icon'
 import { StreamedTitle } from '@/components/streamed-title'
@@ -845,7 +846,7 @@ type Filter = {
 }
 
 /** The filter this browser last set, and whether it showed the archived or later threads. */
-const FILTER_KEY = 'brigade:sidebar-filter'
+const FILTER_KEY = SIDEBAR_FILTER_KEY
 type SavedFilter = Filter & { archived?: boolean; later?: boolean }
 
 /** Whether `pathname` is the page a filter from a row goes with. */
@@ -1358,7 +1359,7 @@ export function SidebarWork({
   }
   function deleted(id: string) {
     setOlder((o) => o.filter((t) => t.id !== id))
-    if (threadId === id) router.push('/app')
+    if (threadId === id) router.push(pageAfterDeletingThread())
   }
   /** A sub-thread's or a list's thread's menu, as on a thread's own row. */
   const subMenu: SubMenu = { memberId, admin, onChanged: changed, onDeleted: deleted }
