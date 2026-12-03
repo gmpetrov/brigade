@@ -43,6 +43,7 @@ import {
 import { AppLoader } from '@/components/app-loader'
 import { ConnectAppsDialog, openConnectApps } from '@/components/connect-apps'
 import { FeedbackDialog, openFeedback } from '@/components/feedback'
+import { FeedbackHintCard, FeedbackPointer, useFeedbackHint } from '@/components/feedback-hint'
 import { DocumentPanel, DocumentPanelProvider, DocumentsCorner } from '@/components/document-panel'
 import { KeptPreviews } from '@/components/kept-previews'
 import { openShortcuts, ShortcutsDialog } from '@/components/help-menu'
@@ -311,6 +312,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [searching, setSearching] = useState(false)
   // A guest (docs/guests.md) saves their account; asked to sign out, they are offered it first.
   const [saving, setSaving] = useState<'save' | 'leave'>()
+  // The member's menu (the photo's), opened by its trigger or by the feedback card, whose
+  // pointer then shows its Give feedback line (components/feedback-hint.tsx).
+  const [menuOpen, setMenuOpen] = useState(false)
+  const feedbackItem = useRef<HTMLDivElement>(null)
+  // Not for a guest, nor a viewer, who has no Give feedback (requireWorkspace answers 403).
+  const feedbackHint = useFeedbackHint(!!me.data && !me.data.guest && !isViewer(me.data))
   // Expanded or folded to icons, as the member left it: the sidebar keeps it in a cookie.
   // Read once, before the sidebar first shows (it waits for the member to load).
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -697,6 +704,16 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 <DemoBanner place="sidebar" />
                 {data?.guest && <GuestBanner onSave={() => setSaving('save')} />}
                 <CloudHoursBanner admin={isAdmin(data)} />
+                {feedbackHint.visible && (
+                  <FeedbackHintCard
+                    onShow={(from) => {
+                      feedbackHint.start(from)
+                      setMenuOpen(true)
+                      void reloadAccounts()
+                    }}
+                    onDismiss={feedbackHint.dismiss}
+                  />
+                )}
                 <SaveAccountDialog
                   open={!!saving}
                   onOpenChange={(open) => !open && setSaving(undefined)}
@@ -706,7 +723,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 />
                 {/* The member and their menu, and the way to connect apps; folded, a column. */}
                 <div className="flex items-center gap-2 px-2 pb-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:p-0">
-                  <DropdownMenu onOpenChange={(open) => open && void reloadAccounts()}>
+                  <DropdownMenu
+                    open={menuOpen}
+                    onOpenChange={(open) => {
+                      setMenuOpen(open)
+                      if (open) void reloadAccounts()
+                      else feedbackHint.end()
+                    }}
+                  >
                     <DropdownMenuTrigger asChild>
                       <button
                         type="button"
@@ -829,7 +853,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                       </DropdownMenuItem>
                       {/* A viewer can't upload or send (requireWorkspace answers 403). */}
                       {!isViewer(data) && (
-                        <DropdownMenuItem onSelect={openFeedback}>
+                        <DropdownMenuItem
+                          ref={feedbackItem}
+                          onSelect={openFeedback}
+                          className="data-[pointed]:bg-accent data-[pointed]:text-accent-foreground"
+                        >
                           <MessageCircle /> Give feedback
                         </DropdownMenuItem>
                       )}
@@ -840,6 +868,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  {menuOpen && feedbackHint.from && (
+                    <FeedbackPointer from={feedbackHint.from} target={feedbackItem} />
+                  )}
                   <ConnectAppsButton />
                 </div>
               </SidebarFooter>
