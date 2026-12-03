@@ -5178,7 +5178,8 @@ function SuggestedReplyButtons({
                   key={`${a.action}:${a.label}`}
                   type="button"
                   size="sm"
-                  className="rounded-full"
+                  className="max-w-full min-w-0 rounded-full"
+                  tooltip={a.label}
                   disabled={preview.busy}
                   onClick={() => preview.start(a.label)}
                 >
@@ -5187,7 +5188,7 @@ function SuggestedReplyButtons({
                   ) : (
                     <Globe aria-hidden />
                   )}
-                  {a.label}
+                  <span className="truncate">{a.label}</span>
                 </Button>
               ),
         )}
@@ -5197,10 +5198,11 @@ function SuggestedReplyButtons({
             type="button"
             size="sm"
             variant="outline"
-            className="rounded-full"
+            className="max-w-full min-w-0 rounded-full"
+            tooltip={reply}
             onClick={() => void send(reply)}
           >
-            {reply}
+            <span className="truncate">{reply}</span>
           </Button>
         ))}
       </div>

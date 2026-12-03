@@ -1031,7 +1031,7 @@ const visuals = (spec: ThreadSpec) =>
 const replies = (spec: ThreadSpec) =>
   '## Buttons and choices\n\n' +
   'When your reply ends by proposing a next step for the person to approve (send the email, post it, build it ' +
-  'and open a PR), end it with the 1 to 3 answers they would most likely type, each naming the action ("Send it", ' +
+  'and open a PR), end it with the 1 to 3 answers they would most likely type, each a short answer naming the action ("Send it", ' +
   '"Send to 5 first", "Build and merge", "Not yet"), never a generic "Yes", one per line in a `replies` block:\n\n' +
   '```replies\nSend it\nNot yet\n```\n\n' +
   'They show as buttons under your reply; a click is their next message, word for word, and counts as them ' +
