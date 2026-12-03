@@ -775,6 +775,18 @@ export const agentKey = (spec: ThreadSpec) =>
     ...(spec.model ? [{ model: spec.model }] : []),
     // Shared browser profile (BROWSER_PROFILE_PROTOCOL): switching profiles recreates the browser relay.
     ...(spec.browserProfile ? [{ browserProfile: spec.browserProfile.id }] : []),
+    // Document library access: granting write or folder access mid-thread adds save_to_library and
+    // updates instructions. Left out when read-only with no folder exceptions, as before it.
+    ...(spec.library === 'read_write' || (spec.libraryFolders?.length ?? 0) > 0
+      ? [
+          {
+            library: spec.library,
+            folders: [...(spec.libraryFolders ?? [])]
+              .sort((a, b) => a.path.localeCompare(b.path))
+              .map((f) => [f.path, f.access]),
+          },
+        ]
+      : []),
     // Codex on Default, once the account is known to run the small plans' model (codex-plan.ts):
     // an agent made on the default before is made anew. Left out otherwise, as before it.
     ...(spec.teammate?.harness === 'codex' &&

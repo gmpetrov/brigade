@@ -103,6 +103,7 @@ import { notThroughText, type Outgoing } from '@/components/queued-messages'
 import { showNotThrough } from '@/lib/outgoing-messages'
 import { PdfPreview } from '@/components/file-preview'
 import { APP_NAMES, AppAccessAsk } from '@/components/app-access-ask'
+import { LibraryAccessAsk } from '@/components/library-access-ask'
 import { CredentialForm } from '@/components/credential-form'
 import { SignedOutError } from '@/components/thread-sign-in'
 import { signInCards } from '@/lib/thread-sign-in'
@@ -4535,6 +4536,12 @@ function replyLabel(ask: Ask, reply: AskReply, teammates: { id: string; name: st
           : 'Declined'
     case 'access':
       if (!reply.granted) return 'Not granted'
+      if (ask.type === 'access' && ask.kind === 'library') {
+        const access = (ask.library?.scope ?? 'read_write') === 'read' ? 'read' : 'read and write'
+        return ask.library?.path && reply.libraryScope !== 'library'
+          ? `Granted ${access} on ${ask.library.path}/`
+          : `Granted ${access} on library`
+      }
       return reply.credential ? `Granted ${mentionsToText(reply.credential)}` : 'Granted'
     case 'action':
       return reply.done ? 'Done' : 'Not done'
@@ -4580,9 +4587,13 @@ function AskView({
     ask.type === 'approval' || ask.type === 'action'
       ? ask.title
       : ask.type === 'access'
-        ? ask.app?.repository
-          ? `Access to ${ask.app.repository} on GitHub`
-          : `Access to ${ask.app ? (APP_NAMES[ask.app.kind] ?? ask.what) : ask.what}`
+        ? ask.kind === 'library'
+          ? ask.library?.path
+            ? `${(ask.library.scope ?? 'read_write') === 'read' ? 'Read' : 'Write'} access to ${ask.library.path}/ in the library`
+            : `${(ask.library?.scope ?? 'read_write') === 'read' ? 'Read' : 'Write'} access to the document library`
+          : ask.app?.repository
+            ? `Access to ${ask.app.repository} on GitHub`
+            : `Access to ${ask.app ? (APP_NAMES[ask.app.kind] ?? ask.what) : ask.what}`
         : ask.type === 'variables'
           ? `Values for the preview of ${ask.repository}`
           : ask.question
@@ -4748,6 +4759,8 @@ function AskView({
           <VariablesAsk ask={ask} askerName={askerName} onReply={onReply} />
         ) : ask.type === 'access' && ask.app ? (
           <AppAccessAsk ask={{ ...ask, app: ask.app }} askerName={askerName} onReply={onReply} />
+        ) : ask.type === 'access' && ask.kind === 'library' ? (
+          <LibraryAccessAsk ask={ask} askerName={askerName} onReply={onReply} />
         ) : ask.type === 'access' && ask.kind === 'credential' ? (
           <CredentialAccess
             ask={ask}

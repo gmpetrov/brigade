@@ -555,7 +555,7 @@ model Teammate {
   /// Per kind of action: allow, ask or deny.
   permissionPolicy      Json                   @default("{}")
   /// Its grant on the workspace library: read and search it, or also save to it.
-  libraryAccess           LibraryAccess          @default(read)
+  libraryAccess           LibraryAccess          @default(read_write)
   /// Shared browser profile used by default for this teammate's threads; null uses its private browser.
   defaultBrowserProfileId String?
   defaultBrowserProfile   BrowserProfile?        @relation("DefaultBrowserProfile", fields: [defaultBrowserProfileId], references: [id], onDelete: SetNull)

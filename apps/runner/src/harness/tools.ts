@@ -662,7 +662,9 @@ export const openTicketTool = tool({
     "person sets them for the repository's preview, and each start_preview gives them to the app; you learn which " +
     'were set, never their values. For a login or key the vault lacks, ' +
     'use an access ask of kind credential and fill in `credential` with what you know: the person saves it to the ' +
-    'vault right in the ticket, and its mention comes back for you to use at once. Write it to be read at a glance: ' +
+    'vault right in the ticket, and its mention comes back for you to use at once. When you lack write or folder ' +
+    'access to the document library, use an access ask of kind library (with `library: { scope: "read_write" }` for ' +
+    'the whole library, or add `path` for one folder): an admin grants it right from the ticket. Write it to be read at a glance: ' +
     "the ticket's title says what it is about once, each ask's title says what to do, without repeating it, and " +
     'anything a person copies elsewhere (an address, a value, a command) goes in `backticks`, which gives it a copy ' +
     'button.',
@@ -707,7 +709,7 @@ export const openTicketTool = tool({
             },
             kind: {
               type: 'string',
-              enum: ['connection', 'credential'],
+              enum: ['connection', 'credential', 'library'],
               description: 'access: what you lack',
             },
             what: {
@@ -769,6 +771,23 @@ export const openTicketTool = tool({
                 username: {
                   type: 'string',
                   description: 'website: the username or email, if known',
+                },
+              },
+            },
+            library: {
+              type: 'object',
+              description:
+                'access to the document library (kind library): whole library (omit path) or a specific folder (path, e.g. "Projects/Website"), and the access you need (read or read_write, default read_write). An admin grants it right from the ticket',
+              properties: {
+                path: {
+                  type: 'string',
+                  description:
+                    'Folder path such as "Projects/Website" when you only need one folder; omit for the whole library',
+                },
+                scope: { type: 'string', enum: ['read', 'read_write'] },
+                teammate: {
+                  type: 'string',
+                  description: 'The teammate the access is for, by name, when it is not you',
                 },
               },
             },

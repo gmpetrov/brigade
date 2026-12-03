@@ -703,7 +703,7 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   the split keeps teammates to their folders but is not a security boundary. A teammate's mirror is filled
   before its first thread there. The runner fetches a manifest from `GET /runner/library` (runner token) on
   every connect, when the API sends `library.changed`, and every 15 minutes; runners before protocol 13 get only
-  the files every teammate may read. A teammate's grant on the library is `read` (default) or `read_write`;
+  the files every teammate may read. A teammate's grant on the library is `read_write` (default) or `read`;
   folders override it: an admin sets a teammate's access to a folder (`LibraryFolderGrant`), and a restricted
   folder reaches only the teammates granted access to it or to a folder inside. The deepest folder with a rule
   wins (`libraryAccessFor` in `@brigade/contracts`). Search, `save_to_library` and the mirror all follow it, and
