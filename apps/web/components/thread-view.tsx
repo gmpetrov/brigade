@@ -5178,7 +5178,7 @@ function SuggestedReplyButtons({
                   key={`${a.action}:${a.label}`}
                   type="button"
                   size="sm"
-                  className="rounded-full"
+                  className="h-auto min-h-8 max-w-full shrink whitespace-normal rounded-2xl py-1.5 text-left leading-tight"
                   disabled={preview.busy}
                   onClick={() => preview.start(a.label)}
                 >
@@ -5197,7 +5197,7 @@ function SuggestedReplyButtons({
             type="button"
             size="sm"
             variant="outline"
-            className="rounded-full"
+            className="h-auto min-h-8 max-w-full shrink whitespace-normal rounded-2xl py-1.5 text-left leading-tight"
             onClick={() => void send(reply)}
           >
             {reply}

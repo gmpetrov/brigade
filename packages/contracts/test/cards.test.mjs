@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { SUGGESTED_REPLY_MAX } from '../dist/events.js'
 import { buttonText, replyCard, safeChoices, safeReplies, withoutCard } from '../dist/cards.js'
 
 const reply = 'Je merge #148 et je teste la connexion BigQuery ?'
@@ -11,10 +12,19 @@ test('takes the replies block off the end of a reply', () => {
   })
 })
 
-test('keeps three replies, cut at a word to fit a button', () => {
-  const long = 'Merge #148 et teste BigQuery puis la tuile Google Cloud'
-  const { replies } = replyCard(`${reply}\n\`\`\`replies\n${long}\nA\nB\nC\n\`\`\``)
-  assert.deepEqual(replies?.replies, ['Merge #148 et teste BigQuery puis la', 'A', 'B'])
+test('keeps full replies up to SUGGESTED_REPLY_MAX, and cuts longer ones at a word', () => {
+  const normal = 'Mettre en place la routine hebdo de posts Reddit'
+  const detailed = 'Merge #148 et teste BigQuery puis la tuile Google Cloud'
+  assert.deepEqual(
+    replyCard(`${reply}\n\`\`\`replies\n${normal}\n${detailed}\nA\nB\n\`\`\``).replies?.replies,
+    [normal, detailed, 'A'],
+  )
+  const over = `${'mot '.repeat(50)}fin`
+  const clipped = replyCard(`${reply}\n\`\`\`replies\n${over}\n\`\`\``).replies?.replies[0]
+  assert.ok(clipped)
+  assert.ok(clipped.length <= SUGGESTED_REPLY_MAX)
+  assert.ok(!clipped.endsWith(' '))
+  assert.ok(over.startsWith(`${clipped} `))
 })
 
 test('reads choices as JSON, and keeps designs only from one options folder', () => {

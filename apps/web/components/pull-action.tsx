@@ -52,8 +52,14 @@ export function PullMergeButton({
     )
   }
   return (
-    <span className="flex items-center gap-2">
-      <Button type="button" size="sm" className="rounded-full" disabled={busy} onClick={merge}>
+    <span className="flex min-w-0 max-w-full items-center gap-2">
+      <Button
+        type="button"
+        size="sm"
+        className="h-auto min-h-8 max-w-full shrink whitespace-normal rounded-2xl py-1.5 text-left leading-tight"
+        disabled={busy}
+        onClick={merge}
+      >
         <GitMerge />
         {busy ? 'Merging…' : label}
       </Button>
