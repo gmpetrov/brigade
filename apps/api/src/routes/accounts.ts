@@ -388,12 +388,16 @@ export const accounts = new Hono<AppEnv>()
     await requireKeyRunner(scope, account.computerId, account.provider, 'sign in')
     if (account.provider === 'endpoint' && account.computer.kind === 'cloud')
       await requireCloudEndpointRunner(scope, account.computerId)
-    // Offline: refused before anything is written, so the account stays as it was (a status
-    // written then rolled back would race another request's, and could mark a working login
-    // signed out). One that goes offline between this and the dispatch is left signing in, as
-    // before: its runner's next hello ends it (src/hub/runner-messages.ts), and a machine login
-    // signed in meanwhile is ready again (syncMachineLogins).
-    if (!(await hubs.get(scope.workspaceId).isOnline(account.computerId)))
+    // A member's computer offline: refused before anything is written, so the account stays as
+    // it was (a status written then rolled back would race another request's, and could mark a
+    // working login signed out). One that goes offline between this and the dispatch is left
+    // signing in, as before: its runner's next hello ends it (src/hub/runner-messages.ts), and a
+    // machine login signed in meanwhile is ready again (syncMachineLogins). A cloud computer is
+    // never refused here: a stopped one is woken by the dispatch, which queues the sign-in.
+    if (
+      account.computer.kind !== 'cloud' &&
+      !(await hubs.get(scope.workspaceId).isOnline(account.computerId))
+    )
       throw new HTTPException(409, { message: 'That computer is offline' })
     await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
     await startLogin(scope, account, account.computer)
