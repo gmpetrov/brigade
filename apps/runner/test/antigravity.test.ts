@@ -302,6 +302,108 @@ test('the wrapper’s install script stays as it was: the adapter keys saved ses
   )
 })
 
+test('Antigravity’s clientApp is pinned and sessions saved under older @ai-sdk/harness-acp versions resume', async () => {
+  assert.deepEqual(agy.AGY_CLIENT_APP, { name: 'ai-sdk-harness-acp', version: '1.0.142' })
+  const harness = agy.createAntigravityHarness({ mcpServers: {} })
+  // Authentication profile digest produced by @ai-sdk/harness-acp when neither authentication nor
+  // providerAuthentication is configured.
+  const authDigest = createHash('sha256')
+    .update(JSON.stringify({ authentication: null, providerAuthentication: null }))
+    .digest('hex')
+  const sentinel = new Error('PAST_VALIDATION')
+  const sandboxSession = {
+    id: 'sb-1',
+    getPortEndpoint: async () => 'http://127.0.0.1:0',
+    run: async () => {
+      throw sentinel
+    },
+    readTextFile: async () => '',
+    writeTextFile: async () => undefined,
+  }
+  const startWith = (resumeFrom: unknown) =>
+    harness.doStart({
+      sessionId: 's-1',
+      sandboxSession: sandboxSession as never,
+      sessionWorkDir: '/tmp',
+      resumeFrom: resumeFrom as never,
+    })
+
+  // A session saved under an older @ai-sdk/harness-acp version (e.g. 1.0.136 before clientApp was
+  // pinned) is rejected raw, and passes compatibility once normalized by antigravityResume.
+  const from136 = {
+    type: 'resume-session',
+    specificationVersion: 'harness-v1',
+    harnessId: 'antigravity',
+    data: {
+      agentIdentity: agy.antigravityAgentIdentity({
+        name: 'ai-sdk-harness-acp',
+        version: '1.0.136',
+      }),
+      authenticationProfile: { digest: authDigest, providerKind: 'direct' },
+      acpSessionId: 'acp-sess-1',
+    },
+  }
+  await assert.rejects(
+    startWith(from136),
+    /ACP lifecycle state is incompatible with the configured agent/,
+  )
+  await assert.rejects(
+    startWith(agy.antigravityResume(from136)),
+    (err: unknown) => err === sentinel,
+  )
+
+  // A session saved under 1.0.142 already matches the pinned identity (no rewrite, rollback safe).
+  const from142 = {
+    ...from136,
+    data: {
+      ...from136.data,
+      agentIdentity: agy.antigravityAgentIdentity({
+        name: 'ai-sdk-harness-acp',
+        version: '1.0.142',
+      }),
+    },
+  }
+  assert.equal(agy.antigravityResume(from142), from142)
+  await assert.rejects(startWith(from142), (err: unknown) => err === sentinel)
+
+  // A handed-over / suspended continueFrom state also gets its agentIdentity updated.
+  const suspended = {
+    type: 'resume-session',
+    specificationVersion: 'harness-v1',
+    harnessId: 'antigravity',
+    data: { ...from136.data },
+    continueFrom: {
+      specificationVersion: 'harness-v1',
+      harnessId: 'antigravity',
+      data: {
+        agentIdentity: agy.antigravityAgentIdentity({
+          name: 'ai-sdk-harness-acp',
+          version: '1.0.127',
+        }),
+        authenticationProfile: { digest: authDigest, providerKind: 'direct' },
+        acpSessionId: 'acp-sess-1',
+      },
+    },
+  }
+  await assert.rejects(
+    startWith(suspended),
+    /ACP lifecycle state is incompatible with the configured agent/,
+  )
+  await assert.rejects(
+    startWith(agy.antigravityResume(suspended)),
+    (err: unknown) => err === sentinel,
+  )
+
+  // Other harnesses' resume states are left untouched.
+  const codex = {
+    type: 'resume-session',
+    specificationVersion: 'harness-v1',
+    harnessId: 'codex',
+    data: { threadId: 't-1' },
+  }
+  assert.equal(agy.antigravityResume(codex), codex)
+})
+
 test('the files of Antigravity’s home on a Mac are replaced whole, and only when they change', () => {
   const dir = mkdtempSync(join(root, 'acct-whole-'))
   const home = agy.keychainlessHome(dir, 'darwin')!

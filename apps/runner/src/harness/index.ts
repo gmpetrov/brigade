@@ -144,6 +144,7 @@ import { keyLimits } from '../openrouter.js'
 import { antigravityToolProxy, antigravityToolsNote } from './antigravity-tools.js'
 import {
   antigravityEnv,
+  antigravityResume,
   createAntigravityHarness,
   holdAccount,
   isRemoved,
@@ -3077,7 +3078,12 @@ export class HarnessThread {
       }
     }
     const saved = savedResume(this.saved, this.spec, account)
-    const resume = saved ? withTools(saved, tools) : undefined
+    const resume = saved
+      ? withTools(
+          this.spec.teammate.harness === 'antigravity' ? antigravityResume(saved) : saved,
+          tools,
+        )
+      : undefined
     const session = await agent.createSession({
       sessionId: this.key,
       sandboxSession: sandbox,

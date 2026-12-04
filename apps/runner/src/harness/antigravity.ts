@@ -650,6 +650,78 @@ export function acpMcpServer(server: unknown, home?: string): Record<string, unk
   return { command: s.command, args: s.args ?? [], env }
 }
 
+/**
+ * The ACP clientApp passed to `@ai-sdk/harness-acp`, pinned so upgrading the package does not
+ * change its default `version` (the package's own version), which the adapter hashes into
+ * `agentIdentity` and rejects mismatched parked sessions on. Matches 1.0.142 so sessions saved
+ * under 1.0.142 — or across a rollback to it — share the same identity.
+ */
+export const AGY_CLIENT_APP = { name: 'ai-sdk-harness-acp', version: '1.0.142' } as const
+
+/**
+ * The `agentIdentity` digest `@ai-sdk/harness-acp` computes for `createAntigravityHarness` with
+ * `clientApp`. Checked against the adapter itself in `antigravity.test.ts` so any upstream change
+ * to its formula is caught before shipping.
+ */
+export function antigravityAgentIdentity(
+  clientApp: { readonly name: string; readonly version: string } = AGY_CLIENT_APP,
+): string {
+  // Keys in alphabetical order, matching @ai-sdk/harness-acp's canonicalFingerprint.
+  const payload = {
+    acpVersion: 'v1',
+    args: ['acp', '--disable-telemetry'],
+    clientApp: { name: clientApp.name, version: clientApp.version },
+    clientCapabilities: null,
+    environment: { credential: [], forwarded: [], literal: {} },
+    executable: 'agy',
+    harnessId: 'antigravity',
+    modelMapping: { path: 'modelId', type: 'session-model' },
+    nonTextContentTypes: ['image'],
+    permissionModeMapping: null,
+    providerAuthentication: null,
+    source: { command: WRAPPER_INSTALL, type: 'install-command' },
+  }
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
+}
+
+const CURRENT_AGENT_IDENTITY = antigravityAgentIdentity()
+
+/**
+ * Update a saved Antigravity resume state's `agentIdentity` to the current one so threads parked
+ * under an earlier `@ai-sdk/harness-acp` version (before `AGY_CLIENT_APP` was pinned, when each
+ * package bump changed the default `clientApp.version`) still resume their existing ACP session.
+ */
+export function antigravityResume(resume: unknown): unknown {
+  if (!resume || typeof resume !== 'object' || Array.isArray(resume)) return resume
+  const state = resume as {
+    harnessId?: unknown
+    data?: unknown
+    continueFrom?: { harnessId?: unknown; data?: unknown }
+  }
+  const patch = <T extends { harnessId?: unknown; data?: unknown }>(entry: T): T => {
+    if (
+      entry.harnessId !== 'antigravity' ||
+      !entry.data ||
+      typeof entry.data !== 'object' ||
+      Array.isArray(entry.data)
+    )
+      return entry
+    const data = entry.data as Record<string, unknown>
+    if (typeof data.agentIdentity !== 'string' || data.agentIdentity === CURRENT_AGENT_IDENTITY)
+      return entry
+    return { ...entry, data: { ...data, agentIdentity: CURRENT_AGENT_IDENTITY } }
+  }
+  const top = patch(state)
+  const cont =
+    state.continueFrom &&
+    typeof state.continueFrom === 'object' &&
+    !Array.isArray(state.continueFrom)
+      ? patch(state.continueFrom)
+      : state.continueFrom
+  if (top === state && cont === state.continueFrom) return resume
+  return { ...top, ...(cont !== undefined ? { continueFrom: cont } : {}) }
+}
+
 /** The harness: Antigravity's ACP server, with Brigade's tools and the browser as MCP servers. */
 export function createAntigravityHarness(options: {
   mcpServers: Record<string, unknown>
@@ -658,6 +730,7 @@ export function createAntigravityHarness(options: {
 }) {
   return createACP({
     harnessId: 'antigravity',
+    clientApp: AGY_CLIENT_APP,
     source: { type: 'install-command', command: WRAPPER_INSTALL },
     executable: 'agy',
     args: ['acp', '--disable-telemetry'],
