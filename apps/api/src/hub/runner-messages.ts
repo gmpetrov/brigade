@@ -40,6 +40,7 @@ import { endLogin, loginById, loginsOnComputer, updateLogin, type PendingLogin }
 import { noteMailLeft } from '../mail/outcomes.js'
 import { noteGoalTurnEnded, noteMeasured } from '../goals.js'
 import { movesOn, onReleased } from '../move.js'
+import { catchUpMissed } from '../offline-runs.js'
 import { noteFailure } from '../ops/failures.js'
 import { noteDryRunEvents } from '../playbook-dry-runs.js'
 import { handlePreviewMachine } from '../preview-machines.js'
@@ -471,6 +472,12 @@ async function hello(
   // Threads that moved here while it was offline get their message now; not while its
   // workspace is being deleted, as that message starts a turn: on its next hello.
   if (!fenced) void movesOn(runner.computerId).catch(console.error)
+  // Routines that did not run while it was off run once each now (offline-runs.ts).
+  if (!fenced)
+    void catchUpMissed(
+      { organizationId: runner.organizationId, workspaceId: runner.workspaceId },
+      runner.computerId,
+    ).catch(console.error)
 }
 
 /** A sign-in the runner runs said where it stands: its member hears it. */

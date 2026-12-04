@@ -125,6 +125,30 @@ The conditional update means a firing runs once, even with two instances.
    title is `"<title> · <date>"`.
 3. **Failure.** On `offline`, or an `HTTPException` such as `noAccount`, set
    `lastError` and send the owner a ticket.
+4. **Computer off.** On `offline` (a member's own computer whose runner is not
+   connected), the ticket is one per computer and owner, not one per routine
+   (`src/offline-runs.ts`): it names each routine once, with its latest missed
+   time ("2 routines didn't run: your Mac was off"), says it runs once the
+   computer is back and, where Brigade Cloud is sold, offers it (Get Brigade
+   Cloud), since Cloud keeps routines running while the computer is off. Firings
+   at the same minute take a lock on the computer and owner, so they make one
+   ticket, and a routine's older per-routine ticket for the same reason closes.
+   What runs later is kept on the routine itself (`Schedule.missedAt`,
+   `missedComputerId`), never only on the ticket, so dismissing the ticket
+   changes nothing. When the computer's runner says hello again
+   (`hub/runner-messages.ts`), each routine it missed is claimed on its own row
+   (both fields cleared where they still hold, so two hellos at once run it once)
+   and runs once, however many firings it missed; its run's message says it runs
+   late. Not one paused, nor one whose next firing is due within 5 minutes (or
+   overdue): that firing runs it. A regular firing's claim (moving `nextRunAt`)
+   clears the pending catch-up in the same write, and the catch-up's claim needs
+   `nextRunAt` as it read it, so the two never start together. A miss noted
+   while the runner is already back (its hello raced the firing) is caught up at
+   once. The ticket closes once none of its routines still waits. A late run that
+   cannot start notes its miss again: it is caught up at once only on a newer
+   connection than the one it ran for (a hello that came meanwhile found nothing
+   to run), else at the next hello, so it never loops. Its lastError stays until
+   a run starts, so the routine waits in Needs you with Run now.
 
 **Code to change:**
 

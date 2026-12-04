@@ -39,6 +39,8 @@ export type ScheduleMinAggregateOutputType = {
   pausedAt: Date | null
   nextRunAt: Date | null
   lastError: string | null
+  missedAt: Date | null
+  missedComputerId: string | null
   projectId: string | null
   parentSessionId: string | null
   harness: string | null
@@ -64,6 +66,8 @@ export type ScheduleMaxAggregateOutputType = {
   pausedAt: Date | null
   nextRunAt: Date | null
   lastError: string | null
+  missedAt: Date | null
+  missedComputerId: string | null
   projectId: string | null
   parentSessionId: string | null
   harness: string | null
@@ -89,6 +93,8 @@ export type ScheduleCountAggregateOutputType = {
   pausedAt: number
   nextRunAt: number
   lastError: number
+  missedAt: number
+  missedComputerId: number
   projectId: number
   parentSessionId: number
   harness: number
@@ -116,6 +122,8 @@ export type ScheduleMinAggregateInputType = {
   pausedAt?: true
   nextRunAt?: true
   lastError?: true
+  missedAt?: true
+  missedComputerId?: true
   projectId?: true
   parentSessionId?: true
   harness?: true
@@ -141,6 +149,8 @@ export type ScheduleMaxAggregateInputType = {
   pausedAt?: true
   nextRunAt?: true
   lastError?: true
+  missedAt?: true
+  missedComputerId?: true
   projectId?: true
   parentSessionId?: true
   harness?: true
@@ -166,6 +176,8 @@ export type ScheduleCountAggregateInputType = {
   pausedAt?: true
   nextRunAt?: true
   lastError?: true
+  missedAt?: true
+  missedComputerId?: true
   projectId?: true
   parentSessionId?: true
   harness?: true
@@ -264,6 +276,8 @@ export type ScheduleGroupByOutputType = {
   pausedAt: Date | null
   nextRunAt: Date | null
   lastError: string | null
+  missedAt: Date | null
+  missedComputerId: string | null
   projectId: string | null
   parentSessionId: string | null
   harness: string | null
@@ -310,6 +324,8 @@ export type ScheduleWhereInput = {
   pausedAt?: Prisma.DateTimeNullableFilter<"Schedule"> | Date | string | null
   nextRunAt?: Prisma.DateTimeNullableFilter<"Schedule"> | Date | string | null
   lastError?: Prisma.StringNullableFilter<"Schedule"> | string | null
+  missedAt?: Prisma.DateTimeNullableFilter<"Schedule"> | Date | string | null
+  missedComputerId?: Prisma.StringNullableFilter<"Schedule"> | string | null
   projectId?: Prisma.StringNullableFilter<"Schedule"> | string | null
   parentSessionId?: Prisma.StringNullableFilter<"Schedule"> | string | null
   harness?: Prisma.StringNullableFilter<"Schedule"> | string | null
@@ -344,6 +360,8 @@ export type ScheduleOrderByWithRelationInput = {
   pausedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   nextRunAt?: Prisma.SortOrderInput | Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  missedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  missedComputerId?: Prisma.SortOrderInput | Prisma.SortOrder
   projectId?: Prisma.SortOrderInput | Prisma.SortOrder
   parentSessionId?: Prisma.SortOrderInput | Prisma.SortOrder
   harness?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -381,6 +399,8 @@ export type ScheduleWhereUniqueInput = Prisma.AtLeast<{
   pausedAt?: Prisma.DateTimeNullableFilter<"Schedule"> | Date | string | null
   nextRunAt?: Prisma.DateTimeNullableFilter<"Schedule"> | Date | string | null
   lastError?: Prisma.StringNullableFilter<"Schedule"> | string | null
+  missedAt?: Prisma.DateTimeNullableFilter<"Schedule"> | Date | string | null
+  missedComputerId?: Prisma.StringNullableFilter<"Schedule"> | string | null
   projectId?: Prisma.StringNullableFilter<"Schedule"> | string | null
   parentSessionId?: Prisma.StringNullableFilter<"Schedule"> | string | null
   harness?: Prisma.StringNullableFilter<"Schedule"> | string | null
@@ -415,6 +435,8 @@ export type ScheduleOrderByWithAggregationInput = {
   pausedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   nextRunAt?: Prisma.SortOrderInput | Prisma.SortOrder
   lastError?: Prisma.SortOrderInput | Prisma.SortOrder
+  missedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  missedComputerId?: Prisma.SortOrderInput | Prisma.SortOrder
   projectId?: Prisma.SortOrderInput | Prisma.SortOrder
   parentSessionId?: Prisma.SortOrderInput | Prisma.SortOrder
   harness?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -446,6 +468,8 @@ export type ScheduleScalarWhereWithAggregatesInput = {
   pausedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Schedule"> | Date | string | null
   nextRunAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Schedule"> | Date | string | null
   lastError?: Prisma.StringNullableWithAggregatesFilter<"Schedule"> | string | null
+  missedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Schedule"> | Date | string | null
+  missedComputerId?: Prisma.StringNullableWithAggregatesFilter<"Schedule"> | string | null
   projectId?: Prisma.StringNullableWithAggregatesFilter<"Schedule"> | string | null
   parentSessionId?: Prisma.StringNullableWithAggregatesFilter<"Schedule"> | string | null
   harness?: Prisma.StringNullableWithAggregatesFilter<"Schedule"> | string | null
@@ -467,6 +491,8 @@ export type ScheduleCreateInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -497,6 +523,8 @@ export type ScheduleUncheckedCreateInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -519,6 +547,8 @@ export type ScheduleUpdateInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -549,6 +579,8 @@ export type ScheduleUncheckedUpdateInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -575,6 +607,8 @@ export type ScheduleCreateManyInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -596,6 +630,8 @@ export type ScheduleUpdateManyMutationInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -617,6 +653,8 @@ export type ScheduleUncheckedUpdateManyInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -657,6 +695,8 @@ export type ScheduleCountOrderByAggregateInput = {
   pausedAt?: Prisma.SortOrder
   nextRunAt?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  missedAt?: Prisma.SortOrder
+  missedComputerId?: Prisma.SortOrder
   projectId?: Prisma.SortOrder
   parentSessionId?: Prisma.SortOrder
   harness?: Prisma.SortOrder
@@ -682,6 +722,8 @@ export type ScheduleMaxOrderByAggregateInput = {
   pausedAt?: Prisma.SortOrder
   nextRunAt?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  missedAt?: Prisma.SortOrder
+  missedComputerId?: Prisma.SortOrder
   projectId?: Prisma.SortOrder
   parentSessionId?: Prisma.SortOrder
   harness?: Prisma.SortOrder
@@ -707,6 +749,8 @@ export type ScheduleMinOrderByAggregateInput = {
   pausedAt?: Prisma.SortOrder
   nextRunAt?: Prisma.SortOrder
   lastError?: Prisma.SortOrder
+  missedAt?: Prisma.SortOrder
+  missedComputerId?: Prisma.SortOrder
   projectId?: Prisma.SortOrder
   parentSessionId?: Prisma.SortOrder
   harness?: Prisma.SortOrder
@@ -1080,6 +1124,8 @@ export type ScheduleCreateWithoutOwnerInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -1108,6 +1154,8 @@ export type ScheduleUncheckedCreateWithoutOwnerInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -1163,6 +1211,8 @@ export type ScheduleScalarWhereInput = {
   pausedAt?: Prisma.DateTimeNullableFilter<"Schedule"> | Date | string | null
   nextRunAt?: Prisma.DateTimeNullableFilter<"Schedule"> | Date | string | null
   lastError?: Prisma.StringNullableFilter<"Schedule"> | string | null
+  missedAt?: Prisma.DateTimeNullableFilter<"Schedule"> | Date | string | null
+  missedComputerId?: Prisma.StringNullableFilter<"Schedule"> | string | null
   projectId?: Prisma.StringNullableFilter<"Schedule"> | string | null
   parentSessionId?: Prisma.StringNullableFilter<"Schedule"> | string | null
   harness?: Prisma.StringNullableFilter<"Schedule"> | string | null
@@ -1184,6 +1234,8 @@ export type ScheduleCreateWithoutWorkspaceInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -1212,6 +1264,8 @@ export type ScheduleUncheckedCreateWithoutWorkspaceInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -1260,6 +1314,8 @@ export type ScheduleCreateWithoutTeammateInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -1288,6 +1344,8 @@ export type ScheduleUncheckedCreateWithoutTeammateInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -1320,6 +1378,8 @@ export type ScheduleCreateWithoutCreatedByTeammateInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -1348,6 +1408,8 @@ export type ScheduleUncheckedCreateWithoutCreatedByTeammateInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -1412,6 +1474,8 @@ export type ScheduleCreateWithoutSessionsInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -1441,6 +1505,8 @@ export type ScheduleUncheckedCreateWithoutSessionsInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -1467,6 +1533,8 @@ export type ScheduleCreateWithoutParentSessionInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -1496,6 +1564,8 @@ export type ScheduleUncheckedCreateWithoutParentSessionInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   harness?: string | null
   model?: string | null
@@ -1538,6 +1608,8 @@ export type ScheduleUpdateWithoutSessionsInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1567,6 +1639,8 @@ export type ScheduleUncheckedUpdateWithoutSessionsInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1604,6 +1678,8 @@ export type ScheduleCreateWithoutProjectInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -1633,6 +1709,8 @@ export type ScheduleUncheckedCreateWithoutProjectInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   parentSessionId?: string | null
   harness?: string | null
   model?: string | null
@@ -1680,6 +1758,8 @@ export type ScheduleCreateWithoutPlaybookInstallationInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -1709,6 +1789,8 @@ export type ScheduleUncheckedCreateWithoutPlaybookInstallationInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -1756,6 +1838,8 @@ export type ScheduleCreateWithoutInitiativeInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   harness?: string | null
   model?: string | null
   effort?: string | null
@@ -1785,6 +1869,8 @@ export type ScheduleUncheckedCreateWithoutInitiativeInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -1835,6 +1921,8 @@ export type ScheduleCreateManyOwnerInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -1856,6 +1944,8 @@ export type ScheduleUpdateWithoutOwnerInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1884,6 +1974,8 @@ export type ScheduleUncheckedUpdateWithoutOwnerInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1909,6 +2001,8 @@ export type ScheduleUncheckedUpdateManyWithoutOwnerInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1933,6 +2027,8 @@ export type ScheduleCreateManyWorkspaceInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -1954,6 +2050,8 @@ export type ScheduleUpdateWithoutWorkspaceInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1982,6 +2080,8 @@ export type ScheduleUncheckedUpdateWithoutWorkspaceInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2007,6 +2107,8 @@ export type ScheduleUncheckedUpdateManyWithoutWorkspaceInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2031,6 +2133,8 @@ export type ScheduleCreateManyTeammateInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -2055,6 +2159,8 @@ export type ScheduleCreateManyCreatedByTeammateInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -2076,6 +2182,8 @@ export type ScheduleUpdateWithoutTeammateInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2104,6 +2212,8 @@ export type ScheduleUncheckedUpdateWithoutTeammateInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2129,6 +2239,8 @@ export type ScheduleUncheckedUpdateManyWithoutTeammateInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2150,6 +2262,8 @@ export type ScheduleUpdateWithoutCreatedByTeammateInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2178,6 +2292,8 @@ export type ScheduleUncheckedUpdateWithoutCreatedByTeammateInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2203,6 +2319,8 @@ export type ScheduleUncheckedUpdateManyWithoutCreatedByTeammateInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2228,6 +2346,8 @@ export type ScheduleCreateManyParentSessionInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   harness?: string | null
   model?: string | null
@@ -2248,6 +2368,8 @@ export type ScheduleUpdateWithoutParentSessionInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2277,6 +2399,8 @@ export type ScheduleUncheckedUpdateWithoutParentSessionInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2302,6 +2426,8 @@ export type ScheduleUncheckedUpdateManyWithoutParentSessionInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2326,6 +2452,8 @@ export type ScheduleCreateManyProjectInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   parentSessionId?: string | null
   harness?: string | null
   model?: string | null
@@ -2346,6 +2474,8 @@ export type ScheduleUpdateWithoutProjectInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2375,6 +2505,8 @@ export type ScheduleUncheckedUpdateWithoutProjectInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2400,6 +2532,8 @@ export type ScheduleUncheckedUpdateManyWithoutProjectInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2424,6 +2558,8 @@ export type ScheduleCreateManyPlaybookInstallationInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -2444,6 +2580,8 @@ export type ScheduleUpdateWithoutPlaybookInstallationInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2473,6 +2611,8 @@ export type ScheduleUncheckedUpdateWithoutPlaybookInstallationInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2498,6 +2638,8 @@ export type ScheduleUncheckedUpdateManyWithoutPlaybookInstallationInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2522,6 +2664,8 @@ export type ScheduleCreateManyInitiativeInput = {
   pausedAt?: Date | string | null
   nextRunAt?: Date | string | null
   lastError?: string | null
+  missedAt?: Date | string | null
+  missedComputerId?: string | null
   projectId?: string | null
   parentSessionId?: string | null
   harness?: string | null
@@ -2542,6 +2686,8 @@ export type ScheduleUpdateWithoutInitiativeInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2571,6 +2717,8 @@ export type ScheduleUncheckedUpdateWithoutInitiativeInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2596,6 +2744,8 @@ export type ScheduleUncheckedUpdateManyWithoutInitiativeInput = {
   pausedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  missedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  missedComputerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   parentSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2651,6 +2801,8 @@ export type ScheduleSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   pausedAt?: boolean
   nextRunAt?: boolean
   lastError?: boolean
+  missedAt?: boolean
+  missedComputerId?: boolean
   projectId?: boolean
   parentSessionId?: boolean
   harness?: boolean
@@ -2686,6 +2838,8 @@ export type ScheduleSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   pausedAt?: boolean
   nextRunAt?: boolean
   lastError?: boolean
+  missedAt?: boolean
+  missedComputerId?: boolean
   projectId?: boolean
   parentSessionId?: boolean
   harness?: boolean
@@ -2719,6 +2873,8 @@ export type ScheduleSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   pausedAt?: boolean
   nextRunAt?: boolean
   lastError?: boolean
+  missedAt?: boolean
+  missedComputerId?: boolean
   projectId?: boolean
   parentSessionId?: boolean
   harness?: boolean
@@ -2752,6 +2908,8 @@ export type ScheduleSelectScalar = {
   pausedAt?: boolean
   nextRunAt?: boolean
   lastError?: boolean
+  missedAt?: boolean
+  missedComputerId?: boolean
   projectId?: boolean
   parentSessionId?: boolean
   harness?: boolean
@@ -2763,7 +2921,7 @@ export type ScheduleSelectScalar = {
   initiativeId?: boolean
 }
 
-export type ScheduleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "title" | "instructions" | "cron" | "timezone" | "ownerMemberId" | "createdByTeammateId" | "pausedAt" | "nextRunAt" | "lastError" | "projectId" | "parentSessionId" | "harness" | "model" | "effort" | "createdAt" | "updatedAt" | "playbookInstallationId" | "initiativeId", ExtArgs["result"]["schedule"]>
+export type ScheduleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "title" | "instructions" | "cron" | "timezone" | "ownerMemberId" | "createdByTeammateId" | "pausedAt" | "nextRunAt" | "lastError" | "missedAt" | "missedComputerId" | "projectId" | "parentSessionId" | "harness" | "model" | "effort" | "createdAt" | "updatedAt" | "playbookInstallationId" | "initiativeId", ExtArgs["result"]["schedule"]>
 export type ScheduleInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   teammate?: boolean | Prisma.TeammateDefaultArgs<ExtArgs>
@@ -2845,6 +3003,12 @@ export type $SchedulePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
      * Why the last firing could not start; cleared by the next one that does.
      */
     lastError: string | null
+    /**
+     * A firing its computer missed, being off (src/offline-runs.ts): the latest one's time and that
+     * computer. It runs once the computer is back; cleared by the next run that starts.
+     */
+    missedAt: Date | null
+    missedComputerId: string | null
     /**
      * Its runs start in this project. Reporting to a thread, it is that thread's project, kept in step when the thread moves.
      */
@@ -3317,6 +3481,8 @@ export interface ScheduleFieldRefs {
   readonly pausedAt: Prisma.FieldRef<"Schedule", 'DateTime'>
   readonly nextRunAt: Prisma.FieldRef<"Schedule", 'DateTime'>
   readonly lastError: Prisma.FieldRef<"Schedule", 'String'>
+  readonly missedAt: Prisma.FieldRef<"Schedule", 'DateTime'>
+  readonly missedComputerId: Prisma.FieldRef<"Schedule", 'String'>
   readonly projectId: Prisma.FieldRef<"Schedule", 'String'>
   readonly parentSessionId: Prisma.FieldRef<"Schedule", 'String'>
   readonly harness: Prisma.FieldRef<"Schedule", 'String'>

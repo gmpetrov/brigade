@@ -1308,6 +1308,14 @@ export type ConnectionCall = {
   teammate: { name: string }
 }
 
+/** A computer's routines that did not run while it was off: the latest missed firing of each. */
+export type OfflineRunsPayload = {
+  computerId: string
+  missed: { scheduleId: string; title: string; dueAt: string; due: string }[]
+  /** Brigade Cloud is sold here: it keeps routines running while the computer is off. */
+  cloudOffer: boolean
+}
+
 export type Ticket = {
   id: string
   type: 'approval' | 'question' | 'request' | 'sign_in' | 'cap' | 'usage_limit' | 'disk_full'
@@ -1360,6 +1368,9 @@ export type Ticket = {
     memberId?: string
     triggerId?: string
     pullRequest?: { repository: string; number: number }
+    /** Routines a computer that was off missed (apps/api/src/offline-runs.ts). */
+    offlineRuns?: OfflineRunsPayload
+    scheduleIds?: string[]
     /** A credential's ticket: use one, grant one, keep one a teammate saved, or change one. */
     credentialAction?: 'use' | 'grant' | 'create' | 'update'
     credentialId?: string

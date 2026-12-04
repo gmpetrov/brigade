@@ -634,6 +634,8 @@ export const ScheduleScalarFieldEnum = {
   pausedAt: 'pausedAt',
   nextRunAt: 'nextRunAt',
   lastError: 'lastError',
+  missedAt: 'missedAt',
+  missedComputerId: 'missedComputerId',
   projectId: 'projectId',
   parentSessionId: 'parentSessionId',
   harness: 'harness',

@@ -1007,6 +1007,10 @@ model Schedule {
   nextRunAt              DateTime?
   /// Why the last firing could not start; cleared by the next one that does.
   lastError              String?
+  /// A firing its computer missed, being off (src/offline-runs.ts): the latest one's time and that
+  /// computer. It runs once the computer is back; cleared by the next run that starts.
+  missedAt               DateTime?
+  missedComputerId       String?
   /// Its runs start in this project. Reporting to a thread, it is that thread's project, kept in step when the thread moves.
   projectId              String?
   project                Project?              @relation(fields: [projectId], references: [id], onDelete: SetNull)
