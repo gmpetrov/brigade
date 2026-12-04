@@ -534,12 +534,15 @@ export async function fire(
     if (runId) await settleRun(db, runId, outcome === 'offline' ? null : thread.id)
     // Its owner's ticket for that computer names it, and it runs once the computer is back.
     if (outcome === 'offline') {
-      await noteMissedRun(schedule, computer, dueAt)
+      await noteMissedRun(schedule, computer, dueAt, { late: !!options.late })
       void hubs.get(scope.workspaceId).broadcast(scheduleUpdated(schedule.id))
       return { error: OFFLINE }
     }
-    if (schedule.lastError)
-      await db.schedule.updateMany({ where: { id: schedule.id }, data: { lastError: null } })
+    // It ran: its error goes, and a missed firing waiting for its computer has nothing to catch up.
+    await db.schedule.updateMany({
+      where: { id: schedule.id, OR: [{ lastError: { not: null } }, { missedAt: { not: null } }] },
+      data: { lastError: null, missedAt: null, missedComputerId: null },
+    })
     void hubs.get(scope.workspaceId).broadcast(scheduleUpdated(schedule.id))
     return { threadId: thread.id }
   } catch (error) {

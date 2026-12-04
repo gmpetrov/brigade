@@ -116,6 +116,14 @@ describe('routines whose computer was off', { skip: !database && 'no database an
     const digest = await routine('Evening digest')
 
     // The briefing misses Monday and Tuesday, the digest Monday: one ticket names both, once each.
+    // A ticket of the briefing's own, from before, for the same reason: the new one replaces it.
+    const legacy = await db.ticket.create({
+      data: {
+        type: 'question',
+        title: `Schedule "Morning briefing" could not start a run: ${OFFLINE}`,
+        payload: { scheduleId: briefing.id, memberId: ids.bob },
+      } as never,
+    })
     const monday = new Date('2026-11-30T06:30:00Z')
     const tuesday = new Date('2026-12-01T06:30:00Z')
     assert.deepEqual(await fire(briefing, monday), { error: OFFLINE })
@@ -142,7 +150,14 @@ describe('routines whose computer was off', { skip: !database && 'no database an
     // No routine's own ticket either: that one is the workspace's only one.
     assert.equal(await db.ticket.count({ where: { status: 'open' } }), 1)
 
-    // Back: one run each, however many it missed; the ticket closes, the errors clear.
+    assert.equal(
+      (await db.ticket.findFirstOrThrow({ where: { id: legacy.id } })).status,
+      'resolved',
+    )
+    // Bob dismisses the ticket: the routines still run once the Mac is back.
+    await db.ticket.update({ where: { id: ticket.id }, data: { status: 'resolved' } })
+
+    // Back: one run each, however many it missed; the errors clear.
     const { fakeRunner } = await import('./in-hub.js')
     const runner = await fakeRunner(scope, computer.id)
     try {
@@ -176,6 +191,42 @@ describe('routines whose computer was off', { skip: !database && 'no database an
       assert.deepEqual(errors, [{ lastError: null }, { lastError: null }])
       // Another hello: nothing more to catch up.
       assert.deepEqual(await runner.run(() => catchUpMissed(scope, computer.id)), [])
+    } finally {
+      runner.close()
+    }
+  })
+
+  test('a miss noted once the Mac is back runs at once; one about to fire anyway waits', async () => {
+    const { noteMissedRun, catchUpMissed } = await import('../src/offline-runs.js')
+    const computer = await mac("Bob's third Mac")
+    const late = await routine(`Late ${suffix}`)
+    const soon = await routine(`Soon ${suffix}`)
+    // Its next firing is in two minutes: that one runs it.
+    await db.schedule.updateMany({
+      where: { id: soon.id },
+      data: { nextRunAt: new Date(Date.now() + 2 * 60_000) },
+    })
+    await noteMissedRun(soon, computer, new Date())
+    const { fakeRunner } = await import('./in-hub.js')
+    const runner = await fakeRunner(scope, computer.id)
+    try {
+      assert.deepEqual(await runner.run(() => catchUpMissed(scope, computer.id)), [])
+      assert.equal(await db.session.count({ where: { scheduleId: soon.id } }), 0)
+      assert.equal(
+        (await db.schedule.findFirstOrThrow({ where: { id: soon.id } })).missedAt,
+        null,
+        'nothing left to catch up',
+      )
+      assert.equal((await openTickets(computer.id)).length, 0)
+
+      // A firing that found the Mac off, noted just after its hello: it runs now, not next time.
+      await runner.run(() => noteMissedRun(late, computer, new Date()))
+      for (let i = 0; i < 50 && !(await db.session.count({ where: { scheduleId: late.id } })); i++)
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      assert.equal(await db.session.count({ where: { scheduleId: late.id } }), 1)
+      for (let i = 0; i < 50 && (await openTickets(computer.id)).length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      assert.equal((await openTickets(computer.id)).length, 0)
     } finally {
       runner.close()
     }

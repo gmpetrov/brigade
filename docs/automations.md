@@ -132,11 +132,19 @@ The conditional update means a firing runs once, even with two instances.
    computer is back and, where Brigade Cloud is sold, offers it (Get Brigade
    Cloud), since Cloud keeps routines running while the computer is off. Firings
    at the same minute take a lock on the computer and owner, so they make one
-   ticket. When the computer's runner says hello again, the ticket is claimed
-   (closed) and each routine it names runs once, however many firings it missed,
-   unless it ran meanwhile or was paused or deleted; its run's message says it
-   runs late. A run that cannot start makes its own ticket again; one lost after
-   the claim leaves its routine in Needs you, with Run now, until a run starts.
+   ticket, and a routine's older per-routine ticket for the same reason closes.
+   What runs later is kept on the routine itself (`Schedule.missedAt`,
+   `missedComputerId`), never only on the ticket, so dismissing the ticket
+   changes nothing. When the computer's runner says hello again
+   (`hub/runner-messages.ts`), each routine it missed is claimed on its own row
+   (both fields cleared where they still hold, so two hellos at once run it once)
+   and runs once, however many firings it missed; its run's message says it runs
+   late. Not one paused, nor one whose next firing is due within 5 minutes (or
+   overdue): that firing runs it, and the two never start together. A miss noted
+   while the runner is already back (its hello raced the firing) is caught up at
+   once. The ticket closes once none of its routines still waits. A late run that
+   cannot start notes its miss again for the next hello; its lastError stays
+   until a run starts, so the routine waits in Needs you with Run now.
 
 **Code to change:**
 
