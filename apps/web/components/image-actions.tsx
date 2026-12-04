@@ -1,8 +1,10 @@
 'use client'
-// Download and Copy on an image shown in the thread: over its top right corner while the
-// pointer is on it (or it has focus), and always on a touch screen, which has no hover.
+// Download and Copy on an image: in the thread, over its top right corner while the pointer is
+// on it (or it has focus), and always on a touch screen, which has no hover; in the panel an
+// image is open in, in its header.
 import { Check, Copy, Download, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { Hint } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -59,11 +61,14 @@ function Action({
   doneLabel,
   icon: Icon,
   run,
+  header,
 }: {
   label: string
   doneLabel: string
   icon: typeof Download
   run: () => Promise<void>
+  /** In a panel's header: a ghost button like its others, rather than one over the image. */
+  header?: boolean
 }) {
   const [state, setState] = useState<State>()
   const click = async () => {
@@ -78,23 +83,66 @@ function Action({
     setTimeout(() => setState(undefined), 2000)
   }
   const shown = state === 'done' ? doneLabel : state === 'failed' ? 'Couldn’t do it' : label
+  const icon =
+    state === 'busy' ? (
+      <LoaderCircle aria-hidden className="animate-spin" />
+    ) : state === 'done' ? (
+      <Check aria-hidden />
+    ) : (
+      <Icon aria-hidden />
+    )
+  if (header)
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={shown}
+        tooltip={shown}
+        onClick={click}
+      >
+        {icon}
+      </Button>
+    )
   return (
     <Hint label={shown}>
       <button
         type="button"
         aria-label={shown}
         onClick={click}
-        className="grid size-7 place-items-center rounded-md bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white"
+        className="grid size-7 place-items-center rounded-md bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white [&_svg]:size-3.5"
       >
-        {state === 'busy' ? (
-          <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
-        ) : state === 'done' ? (
-          <Check aria-hidden className="size-3.5" />
-        ) : (
-          <Icon aria-hidden className="size-3.5" />
-        )}
+        {icon}
       </button>
     </Hint>
+  )
+}
+
+/** Download, then Copy where the browser can put an image on the clipboard. */
+function Actions({ src, name, header }: { src: string; name: string; header?: boolean }) {
+  return (
+    <>
+      <Action
+        label="Download"
+        doneLabel="Downloaded"
+        icon={Download}
+        header={header}
+        run={() => downloadImage(src, name)}
+      />
+      {canCopy() && (
+        <Action
+          label="Copy image"
+          doneLabel="Copied"
+          icon={Copy}
+          header={header}
+          run={async () => {
+            // A promise in the ClipboardItem keeps Safari's user gesture while the image loads.
+            const png = fetchImage(src).then(asPng)
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+          }}
+        />
+      )}
+    </>
   )
 }
 
@@ -118,24 +166,12 @@ export function ImageActions({
         className,
       )}
     >
-      <Action
-        label="Download"
-        doneLabel="Downloaded"
-        icon={Download}
-        run={() => downloadImage(src, name)}
-      />
-      {canCopy() && (
-        <Action
-          label="Copy image"
-          doneLabel="Copied"
-          icon={Copy}
-          run={async () => {
-            // A promise in the ClipboardItem keeps Safari's user gesture while the image loads.
-            const png = fetchImage(src).then(asPng)
-            await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
-          }}
-        />
-      )}
+      <Actions src={src} name={name} />
     </span>
   )
+}
+
+/** The same two, in the header of the panel an image is open in. */
+export function ImageHeaderActions({ src, name }: { src: string; name: string }) {
+  return <Actions src={src} name={name} header />
 }

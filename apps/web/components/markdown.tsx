@@ -404,43 +404,43 @@ function LibraryImages({ files }: { files: PlayedFile[] }) {
     <span className="my-3 flex flex-wrap gap-2 first:mt-0 last:mb-0">
       {tiles.map((f, i) => (
         <span key={f.id} className="group/image relative block">
-        <Hint label={`Preview ${nameOf(f)}`}>
-          <button
-            type="button"
-            aria-label={`Preview ${nameOf(f)}`}
-            onClick={() => setOpen(f)}
-            className={cn(
-              'relative block cursor-zoom-in overflow-hidden rounded-lg border bg-muted/40',
-              !single && 'size-32',
-            )}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- a library file through the API */}
-            <img
-              src={libraryContent(f.id)}
-              alt={nameOf(f)}
-              loading="lazy"
-              onError={() => fail(f.id)}
+          <Hint label={`Preview ${nameOf(f)}`}>
+            <button
+              type="button"
+              aria-label={`Preview ${nameOf(f)}`}
+              onClick={() => setOpen(f)}
               className={cn(
-                'block',
-                single
-                  ? 'max-h-[min(20rem,50vh)] max-w-[min(100%,36rem)]'
-                  : 'size-full object-cover',
+                'relative block cursor-zoom-in overflow-hidden rounded-lg border bg-muted/40',
+                !single && 'size-32',
               )}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- a library file through the API */}
+              <img
+                src={libraryContent(f.id)}
+                alt={nameOf(f)}
+                loading="lazy"
+                onError={() => fail(f.id)}
+                className={cn(
+                  'block',
+                  single
+                    ? 'max-h-[min(20rem,50vh)] max-w-[min(100%,36rem)]'
+                    : 'size-full object-cover',
+                )}
+              />
+              {more > 0 && i === tiles.length - 1 && (
+                <span className="absolute inset-0 grid place-items-center bg-black/55 text-lg font-semibold text-white">
+                  +{more}
+                </span>
+              )}
+            </button>
+          </Hint>
+          {(single || !(more > 0 && i === tiles.length - 1)) && (
+            <ImageActions
+              src={libraryContent(f.id)}
+              name={nameOf(f)}
+              className={single ? undefined : 'top-1 right-1'}
             />
-            {more > 0 && i === tiles.length - 1 && (
-              <span className="absolute inset-0 grid place-items-center bg-black/55 text-lg font-semibold text-white">
-                +{more}
-              </span>
-            )}
-          </button>
-        </Hint>
-        {(single || !(more > 0 && i === tiles.length - 1)) && (
-          <ImageActions
-            src={libraryContent(f.id)}
-            name={nameOf(f)}
-            className={single ? undefined : 'top-1 right-1'}
-          />
-        )}
+          )}
         </span>
       ))}
       <MediaPreview
