@@ -21,6 +21,7 @@ import {
   EGRESS_SCRIPT,
   GIVE_HOMES_BACK,
   setupScript,
+  startRunnerScript,
   TEAMMATE_HELPER,
   THREAD_HELPER,
   WALLPAPER_SCRIPT,
@@ -38,6 +39,8 @@ test('the helpers and the setup the computer runs are valid shell', () => {
   parses(setupScript())
   parses(bootstrapScript({ apiUrl: 'https://api.example.com', code: 'abc' }))
   parses(GIVE_HOMES_BACK)
+  parses(startRunnerScript('https://api.example.com', true))
+  parses(startRunnerScript('https://api.example.com', false))
   parses(EGRESS_SCRIPT)
 })
 
@@ -269,6 +272,131 @@ test("a restored computer's teammate homes are given back, only for users that e
   assert.deepEqual(giveBack(''), { status: 0, calls })
   // One that fails fails the run, after the others had theirs.
   assert.deepEqual(giveBack('bt-kai'), { status: 1, calls })
+})
+
+/**
+ * startRunnerScript on a computer of its own: /opt/brigade in a folder, root and systemd stubbed.
+ * systemctl logs its calls and counts NRestarts up by one at each look while LOOPING; the API's
+ * installer (from curl) puts a whole install in place, or fails with INSTALL_FAILS.
+ */
+function startRunner(
+  options: {
+    reinstall?: boolean
+    wrapper?: boolean
+    nodeRuns?: boolean
+    looping?: boolean
+    installFails?: boolean
+  } = {},
+) {
+  const {
+    reinstall = true,
+    wrapper = true,
+    nodeRuns = true,
+    looping = false,
+    installFails = false,
+  } = options
+  const dir = mkdtempSync(join(tmpdir(), 'start-runner-'))
+  const opt = join(dir, 'opt')
+  const bin = join(dir, 'bin')
+  for (const sub of ['opt/bin', 'opt/runner/dist', 'opt/node/bin', 'bin'])
+    mkdirSync(join(dir, sub), { recursive: true })
+  const node = join(opt, 'node/bin/node')
+  writeFileSync(node, `#!/bin/sh\nexit ${nodeRuns ? 0 : 1}\n`, { mode: 0o755 })
+  writeFileSync(join(opt, 'runner/dist/index.js'), '')
+  const wrapperText = `#!/bin/sh\nexport BRIGADE_SUPERVISED=1\nwhile :; do\n  "${node}" "${opt}/runner/dist/index.js" "$@"\n  CODE=$?\n  [ "$CODE" -eq 75 ] || exit "$CODE"\ndone\n`
+  if (wrapper) writeFileSync(join(opt, 'bin/brigade-runner'), wrapperText, { mode: 0o755 })
+  const log = join(dir, 'calls.log')
+  writeFileSync(log, '')
+  const stub = (name: string, body: string) =>
+    writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+  // As root or as the brigade user: here.
+  stub(
+    'sudo',
+    'while case "$1" in -u) shift 2 ;; -H) shift ;; *) false ;; esac; do :; done\nexec "$@"',
+  )
+  stub('install', 'echo "install $*" >>"$LOG"')
+  stub('sleep', 'exit 0')
+  stub(
+    'systemctl',
+    [
+      'case "$1" in',
+      '  show) N=$(cat "$COUNT" 2>/dev/null || echo 7); [ -z "$LOOPING" ] || echo $((N + 1)) >"$COUNT"; echo "$N" ;;',
+      '  *) echo "systemctl $*" >>"$LOG" ;;',
+      'esac',
+    ].join('\n'),
+  )
+  writeFileSync(
+    join(dir, 'install.sh'),
+    installFails
+      ? 'echo "Runner bundle checksum mismatch" >&2; exit 1\n'
+      : `echo "installer into $BRIGADE_INSTALL_DIR" >>"$LOG"\nprintf '%s' '${wrapperText.replaceAll("'", "'\\''")}' >"$BRIGADE_INSTALL_DIR/bin/brigade-runner"\nchmod +x "$BRIGADE_INSTALL_DIR/bin/brigade-runner"\n`,
+  )
+  stub('curl', `echo "curl $*" >>"$LOG"; cat "${join(dir, 'install.sh')}"`)
+  const result = spawnSync(
+    'sh',
+    ['-c', startRunnerScript('https://api.example.com', reinstall).replaceAll('/opt/brigade', opt)],
+    {
+      env: {
+        PATH: `${bin}:/usr/bin:/bin`,
+        LOG: log,
+        COUNT: join(dir, 'count'),
+        LOOPING: looping ? '1' : '',
+      },
+      encoding: 'utf8',
+    },
+  )
+  return {
+    status: result.status,
+    stdout: result.stdout.trim().split('\n').filter(Boolean),
+    calls: readFileSync(log, 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.replaceAll(opt, '/opt/brigade')),
+    wrapper: existsSync(join(opt, 'bin/brigade-runner')),
+  }
+}
+
+test('a runner away whose install is whole and not failing over and over only has its service started', () => {
+  // Restarts from crashes long ago: the same count at both looks.
+  assert.deepEqual(startRunner(), {
+    status: 0,
+    stdout: [],
+    calls: ['systemctl start brigade-runner'],
+    wrapper: true,
+  })
+})
+
+test('a runner whose wrapper a disk restore lost is installed again and restarted', () => {
+  const reinstalled = [
+    'install -d -o brigade -g brigade -m 755 /opt/brigade',
+    'curl -fsSL https://api.example.com/runner/install.sh',
+    'installer into /opt/brigade',
+    'systemctl restart brigade-runner',
+  ]
+  assert.deepEqual(startRunner({ wrapper: false }), {
+    status: 0,
+    stdout: ['reinstalling', 'reinstalled'],
+    calls: reinstalled,
+    wrapper: true,
+  })
+  // A Node.js that no longer runs (a file of it lost), or a runner systemd keeps starting again.
+  assert.deepEqual(startRunner({ nodeRuns: false }).calls, reinstalled)
+  assert.deepEqual(startRunner({ looping: true }).stdout, ['reinstalling', 'reinstalled'])
+  assert.deepEqual(startRunner({ looping: true }).calls, reinstalled)
+})
+
+test("a runner's install is not tried again while the API holds it back, nor restarted when it fails", () => {
+  assert.deepEqual(startRunner({ wrapper: false, reinstall: false }), {
+    status: 0,
+    stdout: [],
+    calls: ['systemctl start brigade-runner'],
+    wrapper: false,
+  })
+  const failed = startRunner({ wrapper: false, installFails: true })
+  assert.equal(failed.status, 1)
+  assert.deepEqual(failed.stdout, ['reinstalling'])
+  assert.ok(!failed.calls.some((call) => call.startsWith('systemctl')), failed.calls.join('\n'))
 })
 
 /**

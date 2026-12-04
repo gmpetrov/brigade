@@ -1240,6 +1240,44 @@ sudo systemctl restart brigade-runner
 `
 
 /**
+ * For a runner away from its running computer (cloud.ts's startRunnerService): its service
+ * started, or, with `reinstall`, its install made whole again first when it is not, or when
+ * systemd keeps starting it again. On Dec 4, a resume's disk restore came back without 2,896
+ * files, the runner's wrapper among them: systemd tried to start it every 3 seconds (status
+ * 203/EXEC) for close to two hours, boat went on saving the disk and answering commands, so
+ * nothing else stepped in, and threads stayed "starting up". Installed again as bootstrapScript
+ * does it (the installer swaps the runner in last, so a failed one changes nothing), then
+ * restarted. Prints "reinstalling" before it tries, "reinstalled" once it did.
+ */
+export const startRunnerScript = (apiUrl: string, reinstall: boolean) => `set -u
+R=${runner}
+# The wrapper, the runner's code and the Node.js the wrapper runs it with, which runs.
+whole() {
+  [ -x "$R" ] && [ -f ${install}/runner/dist/index.js ] || return 1
+  N=$(awk -F'"' '/dist\\/index\\.js/ { print $2; exit }' "$R")
+  [ -n "$N" ] && "$N" -e 0 >/dev/null 2>&1
+}
+restarts() { sudo systemctl show -p NRestarts --value brigade-runner 2>/dev/null; }
+# systemd starting it again and again: a runner that exits at once (a file of its install lost
+# or damaged). Counted twice, its restarts RestartSec (3 s) apart: a runner up now that crashed
+# days ago has the same count both times.
+looping() {
+  A=$(restarts)
+  sleep 10
+  B=$(restarts)
+  [ "\${B:-0}" -gt "\${A:-0}" ] 2>/dev/null
+}
+if [ ${reinstall ? 1 : 0} = 0 ] || { whole && ! looping; }; then
+  exec sudo systemctl start brigade-runner
+fi
+echo reinstalling
+sudo install -d -o brigade -g brigade -m 755 ${install}
+sudo -u brigade -H env BRIGADE_INSTALL_DIR=${install} sh -c 'curl -fsSL ${apiUrl}/runner/install.sh | sh' >&2 || exit 1
+sudo systemctl restart brigade-runner || exit 1
+echo reinstalled
+`
+
+/**
  * Every teammate's home given back to it (the helper's ensure-user), through the provider
  * once a resumed computer's disk is all there (cloud.ts). Only users that exist: ensure-user
  * would make one.

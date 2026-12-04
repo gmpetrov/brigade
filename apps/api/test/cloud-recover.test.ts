@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
-import { after, before, beforeEach, test } from 'node:test'
+import { after, before, beforeEach, mock, test } from 'node:test'
 import pg from 'pg'
 
 // A cloud computer marked running whose runner stays away, on a machine boat no longer saves, is
@@ -71,6 +71,10 @@ const boat = {
   refuseStop: new Set<string>(),
   /** Sandboxes whose next stop fails on the way (a 503), once. */
   failStopOnce: new Set<string>(),
+  /** By sandbox: what its machine answers a command; boat cannot reach it unless said. */
+  answers: new Map<string, { exitCode: number; stdout: string }>(),
+  /** The commands machines with an answer ran. */
+  ran: [] as { sandbox: string; command: string }[],
 }
 const longAgo = () => new Date(Date.now() - 2 * 60 * MIN)
 const conflict = (code: string) =>
@@ -133,9 +137,18 @@ Object.assign(BoatApi.prototype, {
     boat.creates.push(sandboxId)
     return { sandbox: { id: sandboxId, state: 'ready' } }
   },
-  command: async ({ sandboxId }: { sandboxId: string }) => {
+  command: async ({
+    sandboxId,
+    commandRequest,
+  }: {
+    sandboxId: string
+    commandRequest: { command: string }
+  }) => {
     boat.commands.push(sandboxId)
-    throw new Error('the sandbox agent is not reachable')
+    const answer = boat.answers.get(sandboxId)
+    if (!answer) throw new Error('the sandbox agent is not reachable')
+    boat.ran.push({ sandbox: sandboxId, command: commandRequest.command })
+    return { exitCode: answer.exitCode, stdout: answer.stdout, stderr: '' }
   },
 })
 
@@ -155,6 +168,7 @@ const {
 } = await import('../src/runner-away.js')
 type RunnerAway = import('../src/runner-away.js').RunnerAway
 const { computerProblem } = await import('../src/ops/checks.js')
+const { onFailureError } = await import('../src/ops/failures.js')
 const { AUTOMATIC_REPLACEMENT, drive, replaceAutomatically } =
   await import('../src/cloud-replace.js')
 const { localHub } = await import('../src/hub/memory-host.js')
@@ -475,6 +489,60 @@ test(
     hub.noteAwayUnreached(computer.id, Date.now())
     hub.noteAwayReached(computer.id)
     assert.equal(hub.runnerAway(computer.id)?.unreachedSince, undefined)
+  },
+)
+
+test(
+  'a runner whose install a restore broke is installed again, at most once an hour, and the team told',
+  { skip },
+  async () => {
+    const computer = await runningComputer(30)
+    const sandbox = sandboxOf(computer)
+    const hub = localHub(workspaceId)
+    // Dec 4: its wrapper gone after a resume, boat went on saving the disk and running commands.
+    hub.runnerAway(computer.id, Date.now() - 10 * MIN)
+    savedAgo(computer, 1)
+    boat.answers.set(sandbox, { exitCode: 0, stdout: 'reinstalling\nreinstalled\n' })
+    const told: string[] = []
+    onFailureError((kind, error) => {
+      if (error.message.includes(computer.id)) told.push(kind)
+    })
+    const started = (n: number) => boat.ran.filter((r) => r.sandbox === sandbox).length >= n
+    const check = async (n: number) => {
+      hub.touch(computer.id)
+      await inHub(() => cloud.checkIdle(computer))
+      for (let i = 0; i < 200 && !started(n); i++)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      // Its answer handled: the failure noted, the audit written.
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return boat.ran.filter((r) => r.sandbox === sandbox)[n - 1]?.command ?? ''
+    }
+    const now = Date.now()
+    mock.timers.enable({ apis: ['Date'], now })
+    try {
+      assert.match(await check(1), /^if \[ 1 = 0 \]/m)
+      assert.deepEqual(told, ['cloud:runner-reinstalled'])
+      const audited = await prisma.auditEntry.count({
+        where: { organizationId, action: 'runner.reinstalled', targetId: computer.id },
+      })
+      assert.equal(audited, 1)
+      // Still away 10 minutes later: its service started again, its install not touched.
+      boat.answers.set(sandbox, { exitCode: 0, stdout: '' })
+      mock.timers.setTime(now + 10 * MIN)
+      assert.match(await check(2), /^if \[ 0 = 0 \]/m)
+      // An hour after: may be installed again; this time it fails, and the team hears of that.
+      boat.answers.set(sandbox, { exitCode: 1, stdout: 'reinstalling\n' })
+      mock.timers.setTime(now + 70 * MIN)
+      assert.match(await check(3), /^if \[ 1 = 0 \]/m)
+      assert.deepEqual(told, ['cloud:runner-reinstalled', 'cloud:runner-reinstall-failed'])
+      // Tried, though failed: held back for the next hour too.
+      boat.answers.set(sandbox, { exitCode: 0, stdout: '' })
+      mock.timers.setTime(now + 80 * MIN)
+      assert.match(await check(4), /^if \[ 0 = 0 \]/m)
+    } finally {
+      mock.timers.reset()
+      boat.answers.delete(sandbox)
+    }
   },
 )
 
