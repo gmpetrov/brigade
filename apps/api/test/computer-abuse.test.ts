@@ -105,39 +105,33 @@ test('a report with no thread at work says so', () => {
   assert.match(alert.detail, /No thread called tools on the computer/)
 })
 
-test('while the alert is open, earlier reports stay in its detail, newest first', () => {
-  const first = abuseAlert(
-    { type: 'abuse', blocked: { ...quiet, scan: 33443 }, miners: [], cpu: [] },
-    'cmcomputer',
-    'Acme',
-    {
-      at: new Date('2026-12-03T14:54:35Z'),
-    },
-  )
-  const second = abuseAlert(
-    { type: 'abuse', blocked: { ...quiet, smtp: 28 }, miners: [], cpu: [] },
-    'cmcomputer',
-    'Acme',
-    {
-      at: new Date('2026-12-03T15:04:37Z'),
-      earlier: first.detail,
-    },
-  )
-  // The scan the first report counted is still told, after the later report of a few mails.
-  assert.match(
-    second.detail,
-    /15:04 UTC:\nStopped[^]*port 25\): 28 packet[^]*14:54 UTC:\nStopped[^]*scan makes: 33443 packet/,
-  )
-  assert.equal(second.detail.match(/Workspace: Acme/g)?.length, 1)
-  assert.equal(second.detail.match(/What to do/g)?.length, 1)
-  // A detail written before reports had their time keeps nothing it cannot place.
-  const old = abuseAlert(
+test("a report keeps the open alert's earlier ones, by its history", () => {
+  const alert = abuseAlert(
     { type: 'abuse', blocked: { ...quiet, smtp: 1 }, miners: [], cpu: [] },
     'cmcomputer',
     'Acme',
     {
-      earlier: 'Workspace: Acme. Computer: cmcomputer.\n\nStopped by the egress limits…',
+      at: new Date('2026-12-03T15:04:37Z'),
     },
   )
-  assert.equal(old.detail.match(/Stopped by/g)?.length, 1)
+  assert.equal(alert.history, '\n\nReport at ')
+  // The header comes before it, once: raise keeps only what follows it in the earlier detail.
+  assert.equal(
+    alert.detail.indexOf(alert.history),
+    alert.detail.indexOf('\n\nReport at 2026-12-03 15:04 UTC'),
+  )
+  assert.ok(alert.detail.indexOf('Workspace: Acme') < alert.detail.indexOf(alert.history))
+})
+
+test('threads that could not be read are said so, and the alert is still raised', () => {
+  const alert = abuseAlert(
+    { type: 'abuse', blocked: { ...quiet, scan: 5 }, miners: [], cpu: [] },
+    'cmcomputer',
+    'Acme',
+    {
+      threads: null,
+    },
+  )
+  assert.equal(alert.severity, 'critical')
+  assert.match(alert.detail, /could not be read/)
 })

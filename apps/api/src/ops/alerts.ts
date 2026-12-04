@@ -13,7 +13,21 @@ import {
   type Severity,
 } from './send.js'
 
-export type Alert = { key: string; severity: Severity; title: string; detail?: string }
+export type Alert = {
+  key: string
+  severity: Severity
+  title: string
+  detail?: string
+  /**
+   * Keeps the open alert's earlier detail: what follows this text's first place in it goes under
+   * the new detail (cut at the length kept, oldest last), read and written in one statement, so
+   * that two raises at once both stay. Gone once the alert is resolved.
+   */
+  history?: string
+}
+
+/** The longest detail an alert keeps. */
+const DETAIL_MAX = 4000
 
 /** How often a problem that lasts is told again. */
 export const REMIND_MS = 6 * 60 * 60_000
@@ -109,7 +123,7 @@ async function tell(notice: Notice) {
  * default, now.
  */
 export async function raise(alert: Alert, now = new Date(), lastAt = now) {
-  const detail = (alert.detail ?? '').slice(0, 4000)
+  const detail = (alert.detail ?? '').slice(0, DETAIL_MAX)
   const row = await prisma.opsAlert.findUnique({ where: { key: alert.key } })
   const step = onRaise(row, alert.severity, now)
   const notified =
@@ -140,7 +154,11 @@ export async function raise(alert: Alert, now = new Date(), lastAt = now) {
     VALUES (${alert.key}, ${step.severity}, ${alert.title}, ${detail}, ${step.firstAt}, ${lastAt}, ${notifiedAt}::timestamp(3), ${notifiedSeverity}::text, NULL)
     ON CONFLICT ("key") DO UPDATE SET
       "title" = EXCLUDED."title",
-      "detail" = EXCLUDED."detail",
+      "detail" = CASE
+        WHEN ${alert.history ?? null}::text IS NOT NULL AND "OpsAlert"."resolvedAt" IS NULL
+          AND strpos("OpsAlert"."detail", ${alert.history ?? null}::text) > 0
+          THEN left(EXCLUDED."detail" || substr("OpsAlert"."detail", strpos("OpsAlert"."detail", ${alert.history ?? null}::text)), ${DETAIL_MAX})
+        ELSE EXCLUDED."detail" END,
       "severity" = CASE
         WHEN "OpsAlert"."resolvedAt" IS NULL AND "OpsAlert"."severity" = 'critical' THEN 'critical'
         ELSE EXCLUDED."severity" END,

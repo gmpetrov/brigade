@@ -50,7 +50,12 @@ CPU alone or a pool only in arguments, resolved an hour after the last report. E
 its detail has its time and the computer's threads that called tools in the 5 minutes before
 (title, id, teammate, how many calls), most first; while the alert is open, the earlier
 reports stay under the newest (cut past 4,000 characters, oldest first), since each counts
-only what was stopped since the one before.
+only what was stopped since the one before; the alert's emails hold only the newest. The
+5 minutes are counted back from when the API received the report: one held while the runner
+was not connected may name threads of that later time, and miss the one that sent the
+packets; when the named threads did nothing of the sort, read the computer's threads' events
+around the reports before (and when the threads could not be read, the report says so and is
+raised anyway).
 
 ### When the alert comes
 

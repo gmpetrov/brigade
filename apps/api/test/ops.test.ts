@@ -720,6 +720,31 @@ describe('alerts in the database', { skip }, () => {
     assert.deepEqual(row.resolvedAt, at(3 * MIN))
   })
 
+  test('with a history, raises at once all stay in the open alert, newest first', async () => {
+    const key = `${prefix}h`
+    const R = '\n\nReport at '
+    const report = (n: number) => ({
+      key,
+      severity: 'critical' as const,
+      title: 'H',
+      detail: `Head.${R}${n}: ${n} packet(s)`,
+      history: R,
+    })
+    await raise(report(1), at(0))
+    // Two reports from two connections of the same runner, raised together.
+    await Promise.all([raise(report(2), at(MIN)), raise(report(3), at(MIN))])
+    let { detail } = await prisma.opsAlert.findUniqueOrThrow({ where: { key } })
+    assert.equal(detail.match(/Head\./g)?.length, 1)
+    for (const n of [1, 2, 3]) assert.match(detail, new RegExp(`Report at ${n}: ${n} packet`))
+    assert.ok(detail.indexOf('Report at 1:') > detail.indexOf('Report at 2:'))
+    assert.ok(detail.indexOf('Report at 1:') > detail.indexOf('Report at 3:'))
+    // Once resolved, what came before is over: a new alert starts with its own report.
+    await resolve(key, at(2 * MIN))
+    await raise(report(4), at(3 * MIN))
+    ;({ detail } = await prisma.opsAlert.findUniqueOrThrow({ where: { key } }))
+    assert.equal(detail, `Head.${R}4: 4 packet(s)`)
+  })
+
   test('a notice that could not be sent is sent on the next run', async () => {
     const key = `${prefix}b`
     answer = () => new Response('down', { status: 503 })
