@@ -138,11 +138,14 @@ thread but a playbook's run, which reads its own threads alone (`list_children`)
 - **Within its library access.** Nothing of a list in a folder the teammate may not read reaches
   it: such a line reads `A line of a list you may not read`, with no list and no note, and a thread
   on it (a hand-off titles it with the line's words) `A thread on a list you may not read`, on the
-  Board, in a routine's last run and in a Tree, with no report.
+  Board, in a routine's last run and in a Tree, with no report. So do the sub-threads below such a
+  thread, which are on no line of their own, even asked for by their own id.
 - **Nothing another member's private thread wrote.** Its title stays, as in the sidebar, but not
-  its note (its error, the choice it asks, what it delivered), nor a routine run's summary or a
-  sub-thread's report (sub-threads are private with their parent). The member's own teammate reads
-  them, as the member does. As `search_workspace` keeps them.
+  its note (its error, the choice it asks, what it delivered), nor a routine run's summary, the
+  error of a routine's failed run on its card, or a sub-thread's report (sub-threads are private
+  with their parent). The member's own teammate reads them, as the member does, but not in a thread
+  another member asks in too (`shownAccounts`: it works for several members, as with their own App
+  accounts). As `search_workspace` keeps them.
 - **With a thread's id, its sub-threads** (`threadTree`, the Tree section): who works in each, where,
   what it is at, its report's start, its pull requests, when it started and last moved.
 - **Read only.** It writes nowhere: `message_thread` writes in a thread, and checks it may.

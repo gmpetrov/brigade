@@ -4,10 +4,11 @@
 // thread's sub-threads, as its Tree section shows them (thread-tree.ts). Every member reads both
 // for any thread of the workspace; a teammate reads them for the member its thread works for,
 // with two things kept from it, as search_workspace keeps them:
-// - a list it may not read: nothing of a line in it, nor the title of a thread on such a line,
-//   which a hand-off starts with the line's own words;
+// - a list it may not read: nothing of a line in it, nor the title or words of a thread on such a
+//   line, which a hand-off starts with the line's own words, nor of the sub-threads below it;
 // - a private thread of another member (sub-threads are private with their parent): no word it
-//   wrote, its report, error, choice or what it delivered. Its title stays, as in the sidebar.
+//   wrote, its report, error, choice or what it delivered. Its title stays, as in the sidebar. In
+//   a thread several members ask in, every member's private thread is another member's.
 // Read only: it writes in a thread with message_thread, which checks that.
 //
 // Before it, a teammate knew other threads only through search_workspace's summaries, written
@@ -25,6 +26,7 @@ import { prisma, type ScopedDb } from './db.js'
 import { teammateLibraryAccess } from './library-folders.js'
 import { runsWaitingOnPerson } from './runs-waiting.js'
 import type { Role, WorkspaceScope } from './scope.js'
+import { shownAccounts } from './thread-spec.js'
 import { threadTree } from './thread-tree.js'
 
 type Operation = Extract<ScheduleOperation, { name: typeof READ_BOARD_TOOL }>
@@ -39,6 +41,12 @@ const STOPPED_MAX = 20
 /** What stands for a title it may not read. */
 const UNREAD_LINE = 'A line of a list you may not read'
 const UNREAD_THREAD = 'A thread on a list you may not read'
+
+/** A thread's address on the Board (board.ts). */
+const THREAD_HREF = '/app/threads/'
+/** A routine's card's failed run: board.ts gives it no threads, and its href opens the run. */
+const runOf = (c: BoardCard) =>
+  c.kind === 'routine' && c.href?.startsWith(THREAD_HREF) ? c.href.slice(THREAD_HREF.length) : null
 
 type Session = {
   id: string
@@ -68,28 +76,39 @@ async function memberScope(session: Session): Promise<WorkspaceScope> {
 }
 
 /**
- * Of these threads, those whose title it may not read (on a line of a list it may not read) and
- * those whose words it may not read (a private thread of another member than `memberId`).
+ * Of these threads, those whose title it may not read (on a line of a list it may not read, or
+ * below such a thread: a sub-thread is on no line of its own, and its title and report are its
+ * parent's work) and those whose words it may not read (a private thread of another member than
+ * `memberId`; null, the thread works for several members: of any member).
  */
-async function keptFrom(db: ScopedDb, access: Access, memberId: string, ids: string[]) {
+async function keptFrom(db: ScopedDb, access: Access, memberId: string | null, ids: string[]) {
   const unique = [...new Set(ids)]
-  const [lines, rows] = unique.length
-    ? await Promise.all([
-        db.listItemThread.findMany({
-          where: { sessionId: { in: unique } },
-          select: { sessionId: true, item: { select: { document: { select: { path: true } } } } },
-        }),
-        db.session.findMany({
-          where: { id: { in: unique }, private: true, startedByMemberId: { not: memberId } },
-          select: { id: true },
-        }),
-      ])
-    : [[], []]
+  const rows = unique.length
+    ? await db.session.findMany({
+        where: { id: { in: unique } },
+        select: { id: true, parentId: true, rootId: true, private: true, startedByMemberId: true },
+      })
+    : []
+  // A thread and the threads above it: sub-threads go two levels down, so its parent and root.
+  const lineage = (r: (typeof rows)[number]) =>
+    [r.id, r.parentId, r.rootId].filter((id): id is string => !!id)
+  const all = [...new Set(rows.flatMap(lineage))]
+  const lines = all.length
+    ? await db.listItemThread.findMany({
+        where: { sessionId: { in: all } },
+        select: { sessionId: true, item: { select: { document: { select: { path: true } } } } },
+      })
+    : []
+  const onUnread = new Set(
+    lines.filter((l) => access.of(l.item.document.path) === 'none').map((l) => l.sessionId),
+  )
   return {
-    title: new Set(
-      lines.filter((l) => access.of(l.item.document.path) === 'none').map((l) => l.sessionId),
+    title: new Set(rows.filter((r) => lineage(r).some((id) => onUnread.has(id))).map((r) => r.id)),
+    words: new Set(
+      rows
+        .filter((r) => r.private && (memberId === null || r.startedByMemberId !== memberId))
+        .map((r) => r.id),
     ),
-    words: new Set(rows.map((r) => r.id)),
   }
 }
 
@@ -101,9 +120,13 @@ export async function handleBoardCall(
 ): Promise<object | { error: string }> {
   if (session.playbookRunId)
     return { error: "A playbook's run reads only its own threads: list_children shows them." }
-  const access = await teammateLibraryAccess(db, teammate)
-  if (op.threadId)
-    return subThreads(db, session.workspaceId, session.startedByMemberId, access, op.threadId)
+  const [access, { person }] = await Promise.all([
+    teammateLibraryAccess(db, teammate),
+    // Whose private threads it reads: its starter's while nobody else asks in it; nobody's once
+    // another member does, as with that member's own App accounts (shownAccounts).
+    shownAccounts(db, session),
+  ])
+  if (op.threadId) return subThreads(db, session.workspaceId, person, access, op.threadId)
 
   const projects = await db.project.findMany({ select: { id: true, name: true } })
   const asked = op.project?.toLowerCase()
@@ -126,8 +149,9 @@ export async function handleBoardCall(
   const routines = read.routines.filter((r) => inProject(r.projectId))
   const lastIds = routines.flatMap((r) => (r.last ? [r.last.id] : []))
   const [kept, waiting] = await Promise.all([
-    keptFrom(db, access, session.startedByMemberId, [
-      ...cards.flatMap((c) => c.threads.map((t) => t.id)),
+    // A routine's card's failed run is its last run too, today; read on its own all the same.
+    keptFrom(db, access, person, [
+      ...cards.flatMap((c) => [...c.threads.map((t) => t.id), ...(runOf(c) ? [runOf(c)!] : [])]),
       ...stopped.map((s) => s.threadId),
       ...lastIds,
     ]),
@@ -154,8 +178,13 @@ export async function handleBoardCall(
     // Its title is a line's or its thread's words, which may be a line's (a thread done this
     // week whose line it no longer holds is a card of its own).
     const unread = unreadList(c.list) || c.threads.some((t) => kept.title.has(t.id))
-    // Its note is a thread's words: its error, the choice it asks, what it delivered.
-    const silent = unread || c.threads.some((t) => kept.words.has(t.id))
+    // Its note is a thread's words: its error, the choice it asks, what it delivered; a routine's,
+    // its failed run's error (else why it could not start, Brigade's own words).
+    const run = runOf(c)
+    const silent =
+      unread ||
+      c.threads.some((t) => kept.words.has(t.id)) ||
+      (!!run && (kept.words.has(run) || kept.title.has(run)))
     return {
       title: unread ? (c.kind === 'item' ? UNREAD_LINE : UNREAD_THREAD) : c.title,
       ...(c.reason ? { why: c.reason } : {}),
@@ -226,7 +255,7 @@ export async function handleBoardCall(
 async function subThreads(
   db: ScopedDb,
   workspaceId: string,
-  memberId: string,
+  memberId: string | null,
   access: Access,
   threadId: string,
 ) {

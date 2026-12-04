@@ -11,9 +11,10 @@ import type { ScheduleOperation } from '@brigade/contracts'
 // - the Board as the person the thread works for sees it: what waits on them and why, what is at
 //   work, a routine whose last run waits on a person, a project's part of it alone;
 // - nothing of a list the teammate may not read: neither a line's text nor the title of a thread
-//   on it, which a hand-off starts with the line's words, even once done;
+//   on it, which a hand-off starts with the line's words, even once done, nor of its sub-threads;
 // - nothing another member's private thread wrote (its sub-threads are private with it): its
-//   report, what it delivered; its title, as in the sidebar. Its member's own teammate reads them;
+//   report, what it delivered, its failed routine run's error; its title, as in the sidebar. Its
+//   member's own teammate reads them, but not in a thread another member asks in too;
 // - with a thread's id, its sub-threads, each with what it is at and when it last moved;
 // - none in a playbook's run, nor for a thread of another workspace.
 const envFile = new URL('../.env', import.meta.url)
@@ -283,6 +284,7 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
     await db.listItemThread.create({
       data: { itemId: 'dddddddddddddddd', sessionId: signing },
     } as never)
+    // Its sub-threads, as start_child makes them: on no line of their own.
     await db.session.create({
       data: {
         teammateId: ids.riley,
@@ -296,19 +298,32 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
       },
     } as never)
     const valuing = await db.session.findFirstOrThrow({ where: { parentId: buying } })
-    await db.listItemThread.create({
-      data: { itemId: 'cccccccccccccccc', sessionId: valuing.id },
+    await db.session.create({
+      data: {
+        teammateId: ids.riley,
+        startedByMemberId: ids.member,
+        computerId: ids.computer,
+        title: "Read the rival's accounts",
+        origin: 'child',
+        status: 'idle',
+        parentId: valuing.id,
+        rootId: buying,
+        report: {
+          status: 'report',
+          summary: 'The rival is worth 3M.',
+          at: new Date().toISOString(),
+        },
+      },
     } as never)
 
     const board = await read(monitor)
     const card = board.inProgress.find((c) => c.threads.some((t) => t.id === buying))
     assert.equal(card?.title, 'A line of a list you may not read')
     assert.equal(card?.list, undefined)
-    // The line's thread and its sub-thread on the same line.
-    assert.deepEqual(card?.threads.map((t) => t.title).sort(), [
-      'A thread on a list you may not read',
-      'A thread on a list you may not read',
-    ])
+    assert.deepEqual(
+      card?.threads.map((t) => t.title),
+      ['A thread on a list you may not read'],
+    )
     const done = board.doneThisWeek.filter((c) => c.threads.some((t) => t.id === signing))
     assert.ok(done.length >= 1, 'its done line and thread are on the Board')
     for (const c of done) assert.equal(c.note, undefined)
@@ -316,10 +331,14 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
     for (const word of ['rival', 'term sheet', 'Plan'])
       assert.ok(!text.includes(word), `nothing of the list: "${word}"`)
 
-    // Nor through the thread's tree.
-    const tree = JSON.stringify((await call(monitor, { threadId: buying })).output)
-    assert.ok(tree.includes(valuing.id))
-    assert.ok(!tree.includes('rival'), tree)
+    // Nor through its sub-threads: from the thread, or from a sub-thread asked for by its id.
+    const tree = (await call(monitor, { threadId: buying })).output as Tree
+    assert.equal(tree.subThreads.length, 2)
+    for (const asked of [buying, valuing.id]) {
+      const text = JSON.stringify((await call(monitor, { threadId: asked })).output)
+      assert.ok(text.includes(valuing.id))
+      assert.ok(!text.includes('rival') && !text.includes('3M'), text)
+    }
   })
 
   test("nothing another member's private thread wrote, but its title; its member's teammate reads it", async () => {
@@ -364,6 +383,52 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
     )
     assert.ok(!JSON.stringify(board).includes('40k') && !JSON.stringify(tree).includes('40k'))
 
+    // Nor in a thread Bob started that Ada asks in too: it works for both of them.
+    const shared = await thread('Team sync', {
+      status: 'running',
+      startedByMemberId: ids.bob,
+      askedByMemberId: '*',
+    })
+    const theirs = await read(shared)
+    assert.equal(
+      theirs.doneThisWeek.find((c) => c.threads.some((t) => t.id === planning))?.note,
+      undefined,
+    )
+    const sharedTree = (await call(shared, { threadId: planning })).output as Tree
+    assert.equal(sharedTree.subThreads[0]!.report, undefined)
+
+    // Nor the error of Bob's routine's private run that failed, on its routine's card.
+    const routine = await db.schedule.create({
+      data: {
+        teammateId: ids.riley,
+        ownerMemberId: ids.bob,
+        title: 'Agency invoices',
+        instructions: 'Check the agency invoices',
+        cron: '0 9 * * *',
+        timezone: 'UTC',
+      },
+    } as never)
+    const failedRun = await thread('Agency invoices · 4 Dec', {
+      scheduleId: routine.id,
+      origin: 'schedule',
+      startedByMemberId: ids.bob,
+      private: true,
+      status: 'failed',
+    })
+    await db.sessionEvent.create({
+      data: {
+        sessionId: failedRun,
+        seq: 1,
+        at: new Date(Date.now() - 60_000),
+        type: 'error',
+        data: { type: 'error', message: 'The 40k invoice from the agency is overdue' },
+      },
+    } as never)
+    const failing = (r: Read) => r.needsYou.find((c) => c.title === 'Agency invoices')
+    assert.equal(failing(await read(adas))?.why, 'routine_failed')
+    assert.equal(failing(await read(adas))?.note, undefined)
+    assert.equal(failing(await read(shared))?.note, undefined)
+
     // Bob's own teammate reads what his threads wrote.
     const bobs = await thread("Bob's review", { status: 'running', startedByMemberId: ids.bob })
     const his = await read(bobs)
@@ -373,6 +438,7 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
     )
     const hisTree = (await call(bobs, { threadId: planning })).output as Tree
     assert.equal(hisTree.subThreads[0]!.report, 'report: The agency costs 40k a quarter.')
+    assert.equal(failing(his)?.note, 'The 40k invoice from the agency is overdue')
   })
 
   test('a routine whose last run waits on a person says so; the Board counts it ended', async () => {
