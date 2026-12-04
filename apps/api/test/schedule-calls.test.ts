@@ -417,12 +417,71 @@ describe("a teammate's schedules", { skip: !database && 'no database answers' },
       assert.ok('threadId' in next, JSON.stringify(next))
       await db.session.deleteMany({ where: { id: next.threadId } })
 
-      // Still waiting a day later: a routine that runs daily always starts its run.
+      // Its turn over, it waits for a sub-thread that waits on a person: held as well.
+      const child = await db.session.create({
+        data: {
+          teammateId: ids.riley,
+          startedByMemberId: ids.bob,
+          computerId: ids.computer,
+          title: 'Ask for the access',
+          origin: 'child',
+          status: 'waiting',
+          parentId: asking.id,
+          rootId: asking.id,
+          awaited: true,
+        } as never,
+      })
+      assert.deepEqual(await fire(schedule, new Date()), {
+        skipped: 'The previous run is waiting on a person',
+      })
+      // Or one level further down: its sub-thread waits for its own, which asks a person.
+      await db.session.updateMany({ where: { id: child.id }, data: { status: 'idle' } })
+      const grandchild = await db.session.create({
+        data: {
+          teammateId: ids.riley,
+          startedByMemberId: ids.bob,
+          computerId: ids.computer,
+          title: 'Ask the admin',
+          origin: 'child',
+          status: 'waiting',
+          parentId: child.id,
+          rootId: asking.id,
+          awaited: true,
+        } as never,
+      })
+      assert.deepEqual(await fire(schedule, new Date()), {
+        skipped: 'The previous run is waiting on a person',
+      })
+      await db.session.delete({ where: { id: grandchild.id } })
+      // A sub-thread it started without waiting for it leaves the routine free.
+      await db.session.updateMany({
+        where: { id: child.id },
+        data: { status: 'waiting', awaited: false },
+      })
+      const detached = await fire(schedule, new Date())
+      assert.ok('threadId' in detached, JSON.stringify(detached))
+      await db.session.deleteMany({ where: { id: { in: [detached.threadId, child.id] } } })
+
+      // Still waiting 20 hours later: the routine runs again.
       await db.session.updateMany({ where: { id: asking.id }, data: { status: 'waiting' } })
       await ago(WAITING_HOLDS_MS + 60_000)
+      const later = await fire(schedule, new Date())
+      assert.ok('threadId' in later, JSON.stringify(later))
+      await db.session.deleteMany({ where: { id: later.threadId } })
+
+      // A routine that runs daily always starts its run, even 5 minutes after a Run now that
+      // still waits on a person.
       assert.ok(WAITING_HOLDS_MS < 24 * 60 * 60_000)
-      const daily = await fire(schedule, new Date())
-      assert.ok('threadId' in daily, JSON.stringify(daily))
+      await ago(5 * 60_000)
+      const daily = { ...schedule, cron: '0 9 * * *', timezone: 'Europe/Paris' }
+      const nine = new Date('2026-12-04T08:00:00Z')
+      const dailyRun = await fire(daily, nine)
+      assert.ok('threadId' in dailyRun, JSON.stringify(dailyRun))
+      await db.session.deleteMany({ where: { id: dailyRun.threadId } })
+      // The half-hourly one, at the same moment, is held.
+      assert.deepEqual(await fire(schedule, nine), {
+        skipped: 'The previous run is waiting on a person',
+      })
     } finally {
       await db.session.deleteMany({ where: { scheduleId: id } })
       await db.account.deleteMany({ where: { memberId: ids.bob } })

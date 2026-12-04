@@ -9,6 +9,7 @@ import {
   modelLabel,
   nextRun,
   nextRuns,
+  previousRun,
   scheduledRunMessage,
   type ApiToRunner,
   type RunnerToApi,
@@ -28,6 +29,7 @@ import { outcomeOf } from './board.js'
 import { prisma, scoped, type Scope, type ScopedDb } from './db.js'
 import { handleBoardCall, isBoardOperation } from './board-calls.js'
 import { handleChildCall, isChildOperation } from './children.js'
+import { runsWaitingOnPerson } from './runs-waiting.js'
 import { fileIdea } from './playbook-ideas.js'
 import { handleStartedThreadCall, isStartedThreadOperation } from './started-threads.js'
 import { onChiefsWord } from './chief-answers.js'
@@ -61,13 +63,25 @@ import { startThread } from './work.js'
 const STARTING_STALE_MS = 15 * 60_000
 
 /**
- * A run waiting on a person (its ticket, question or approval still open) holds its routine's
- * next firings back this long after it started, at most: under a day, so a routine that runs
- * daily or less often always starts its run. One that runs every half hour, asking a person
- * for something only they can give, opened the same ticket on each of its runs (22 in two
- * days) and spent its subscription on runs that could only ask again.
+ * A run waiting on a person (its ticket, question or approval still open, or a sub-thread's it
+ * waits for: runsWaitingOnPerson) holds its routine's next firings back this long after it
+ * started, at most; and only a firing that comes less than this long after the routine's
+ * previous one, so a routine that runs daily or less often always starts its run, even right
+ * after a Run now that waits. One that runs every half hour, asking a person for something only
+ * they can give, opened the same ticket on each of its runs (22 in two days) and spent its
+ * subscription on runs that could only ask again.
  */
 export const WAITING_HOLDS_MS = 20 * 60 * 60_000
+
+/** Whether this firing comes less than WAITING_HOLDS_MS after the routine's previous one. */
+function firesOften(schedule: { cron: string; timezone: string }, dueAt: Date) {
+  try {
+    const before = previousRun(schedule.cron, schedule.timezone, dueAt)
+    return !!before && dueAt.getTime() - before.getTime() < WAITING_HOLDS_MS
+  } catch {
+    return false
+  }
+}
 
 type Runner = { organizationId: string; workspaceId: string; computerId: string }
 type Schedule = NonNullable<Awaited<ReturnType<typeof findSchedule>>>
@@ -412,10 +426,12 @@ export async function fire(
   // Not a playbook's: each of its firings takes the events that came since (a support inbox's
   // mail), which a run waiting on an approval leaves to the next; its runs a day bound it.
   if (
+    previous &&
     !options.byPerson &&
     !schedule.playbookInstallationId &&
-    previous?.status === 'waiting' &&
-    Date.now() - previous.createdAt.getTime() < WAITING_HOLDS_MS
+    Date.now() - previous.createdAt.getTime() < WAITING_HOLDS_MS &&
+    firesOften(schedule, dueAt) &&
+    (await runsWaitingOnPerson(db, [previous.id])).has(previous.id)
   )
     return { skipped: 'The previous run is waiting on a person' }
 

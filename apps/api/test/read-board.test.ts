@@ -10,7 +10,10 @@ import type { ScheduleOperation } from '@brigade/contracts'
 // organization of its own removed at the end; skipped when no database answers:
 // - the Board as the person the thread works for sees it: what waits on them and why, what is at
 //   work, a routine whose last run waits on a person, a project's part of it alone;
-// - a line of a list the teammate may not read goes by its thread's title, never the line's text;
+// - nothing of a list the teammate may not read: neither a line's text nor the title of a thread
+//   on it, which a hand-off starts with the line's words, even once done;
+// - nothing another member's private thread wrote (its sub-threads are private with it): its
+//   report, what it delivered; its title, as in the sidebar. Its member's own teammate reads them;
 // - with a thread's id, its sub-threads, each with what it is at and when it last moved;
 // - none in a playbook's run, nor for a thread of another workspace.
 const envFile = new URL('../.env', import.meta.url)
@@ -65,13 +68,23 @@ type Reply = { type: string; ok?: boolean; error?: string; output?: unknown }
 describe("a teammate's read_board", { skip: !database && 'no database answers' }, () => {
   const suffix = randomUUID().slice(0, 8)
   const ids = {} as Record<
-    'org' | 'user' | 'member' | 'workspace' | 'computer' | 'riley' | 'web' | 'open' | 'secret',
+    | 'org'
+    | 'user'
+    | 'member'
+    | 'bobUser'
+    | 'bob'
+    | 'workspace'
+    | 'computer'
+    | 'riley'
+    | 'web'
+    | 'open'
+    | 'secret',
     string
   >
   let db: ReturnType<typeof scoped>
   let scope: { organizationId: string; workspaceId: string }
 
-  /** A top-level thread of Riley's that Ada started, Riley seated in it. */
+  /** A top-level thread of Riley's that Ada started (or `startedByMemberId`), Riley seated in it. */
   async function thread(title: string, data: Record<string, unknown> = {}) {
     const row = await db.session.create({
       data: {
@@ -138,6 +151,14 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
     await prisma.member.create({
       data: { id: ids.member, organizationId: ids.org, userId: ids.user, role: 'member' },
     })
+    ids.bobUser = `bob-read-board-${suffix}`
+    ids.bob = `m-bob-read-board-${suffix}`
+    await prisma.user.create({
+      data: { id: ids.bobUser, name: 'Bob', email: `${ids.bobUser}@test.local` },
+    })
+    await prisma.member.create({
+      data: { id: ids.bob, organizationId: ids.org, userId: ids.bobUser, role: 'member' },
+    })
     ids.workspace = (
       await prisma.workspace.create({ data: { organizationId: ids.org, name: 'Read board' } })
     ).id
@@ -171,6 +192,7 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
       '# Plan',
       '',
       '* [ ] Buy the rival company <!-- item:cccccccccccccccc -->',
+      '* [x] Sign the term sheet <!-- item:dddddddddddddddd -->',
       '',
     ])
     // Teammates reach Projects/Secret only through a grant, and Riley has none.
@@ -183,7 +205,7 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
     await prisma.libraryObjectFolder.deleteMany({ where: { organizationId: ids.org } })
     await prisma.member.deleteMany({ where: { organizationId: ids.org } })
     await prisma.organization.deleteMany({ where: { id: ids.org } })
-    await prisma.user.deleteMany({ where: { id: ids.user } })
+    await prisma.user.deleteMany({ where: { id: { in: [ids.user, ids.bobUser] } } })
   })
 
   test('the Board as its person sees it: what waits on them and why, what moves, a project alone', async () => {
@@ -231,22 +253,126 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
     assert.equal(unknown.error, 'No project is called "Mobile". The projects: Web.')
   })
 
-  test('a line of a list it may not read goes by its thread, never by its text', async () => {
+  test('nothing of a list it may not read: its lines, nor the threads a hand-off titled with them', async () => {
     const monitor = await thread('Watch the lists', { status: 'running' })
-    const secret = await thread('Due diligence', { status: 'running' })
+    // As a hand-off starts them: titled with the line's own words.
+    const buying = await thread('Buy the rival company', { status: 'running' })
     await db.listItem.create({
       data: { id: 'cccccccccccccccc', documentId: ids.secret, text: 'Buy the rival company' },
     } as never)
     await db.listItemThread.create({
-      data: { itemId: 'cccccccccccccccc', sessionId: secret },
+      data: { itemId: 'cccccccccccccccc', sessionId: buying },
+    } as never)
+    // Done this week, its line ticked: the thread is a Done card of its own beside its line's.
+    const signing = await thread('Sign the term sheet', {
+      doneAt: new Date(Date.now() - 60_000),
+      doneSummary: 'Signed the term sheet with the rival.',
+      doneByType: 'teammate',
+      doneById: ids.riley,
+    })
+    await db.listItem.create({
+      data: {
+        id: 'dddddddddddddddd',
+        documentId: ids.secret,
+        text: 'Sign the term sheet',
+        doneAt: new Date(Date.now() - 60_000),
+        doneByType: 'teammate',
+        doneById: ids.riley,
+      },
+    } as never)
+    await db.listItemThread.create({
+      data: { itemId: 'dddddddddddddddd', sessionId: signing },
+    } as never)
+    await db.session.create({
+      data: {
+        teammateId: ids.riley,
+        startedByMemberId: ids.member,
+        computerId: ids.computer,
+        title: 'Value the rival',
+        origin: 'child',
+        status: 'running',
+        parentId: buying,
+        rootId: buying,
+      },
+    } as never)
+    const valuing = await db.session.findFirstOrThrow({ where: { parentId: buying } })
+    await db.listItemThread.create({
+      data: { itemId: 'cccccccccccccccc', sessionId: valuing.id },
     } as never)
 
     const board = await read(monitor)
-    const card = board.inProgress.find((c) => c.threads.some((t) => t.id === secret))
-    assert.equal(card?.title, 'Due diligence')
+    const card = board.inProgress.find((c) => c.threads.some((t) => t.id === buying))
+    assert.equal(card?.title, 'A line of a list you may not read')
     assert.equal(card?.list, undefined)
-    assert.ok(!JSON.stringify(board).includes('rival'), 'nothing of the line, nor of its list')
-    assert.ok(!JSON.stringify(board).includes('Plan'))
+    // The line's thread and its sub-thread on the same line.
+    assert.deepEqual(card?.threads.map((t) => t.title).sort(), [
+      'A thread on a list you may not read',
+      'A thread on a list you may not read',
+    ])
+    const done = board.doneThisWeek.filter((c) => c.threads.some((t) => t.id === signing))
+    assert.ok(done.length >= 1, 'its done line and thread are on the Board')
+    for (const c of done) assert.equal(c.note, undefined)
+    const text = JSON.stringify(board)
+    for (const word of ['rival', 'term sheet', 'Plan'])
+      assert.ok(!text.includes(word), `nothing of the list: "${word}"`)
+
+    // Nor through the thread's tree.
+    const tree = JSON.stringify((await call(monitor, { threadId: buying })).output)
+    assert.ok(tree.includes(valuing.id))
+    assert.ok(!tree.includes('rival'), tree)
+  })
+
+  test("nothing another member's private thread wrote, but its title; its member's teammate reads it", async () => {
+    const planning = await thread('Agency review', {
+      startedByMemberId: ids.bob,
+      private: true,
+      doneAt: new Date(Date.now() - 60_000),
+      doneSummary: 'Ended the contract with the agency.',
+      doneByType: 'teammate',
+      doneById: ids.riley,
+    })
+    // Its sub-thread, private with it.
+    await db.session.create({
+      data: {
+        teammateId: ids.riley,
+        startedByMemberId: ids.bob,
+        computerId: ids.computer,
+        title: 'Agency costs',
+        origin: 'child',
+        status: 'idle',
+        private: true,
+        parentId: planning,
+        rootId: planning,
+        report: {
+          status: 'report',
+          summary: 'The agency costs 40k a quarter.',
+          at: new Date().toISOString(),
+        },
+      },
+    } as never)
+
+    // Ada's teammate: the titles, as in her sidebar, and none of its words.
+    const adas = await thread('Weekly review', { status: 'running' })
+    const board = await read(adas)
+    const card = board.doneThisWeek.find((c) => c.threads.some((t) => t.id === planning))
+    assert.equal(card?.title, 'Agency review')
+    assert.equal(card?.note, undefined)
+    const tree = (await call(adas, { threadId: planning })).output as Tree
+    assert.deepEqual(
+      tree.subThreads.map((s) => [s.title, s.state, s.report]),
+      [['Agency costs', 'done', undefined]],
+    )
+    assert.ok(!JSON.stringify(board).includes('40k') && !JSON.stringify(tree).includes('40k'))
+
+    // Bob's own teammate reads what his threads wrote.
+    const bobs = await thread("Bob's review", { status: 'running', startedByMemberId: ids.bob })
+    const his = await read(bobs)
+    assert.equal(
+      his.doneThisWeek.find((c) => c.threads.some((t) => t.id === planning))?.note,
+      'Ended the contract with the agency.',
+    )
+    const hisTree = (await call(bobs, { threadId: planning })).output as Tree
+    assert.equal(hisTree.subThreads[0]!.report, 'report: The agency costs 40k a quarter.')
   })
 
   test('a routine whose last run waits on a person says so; the Board counts it ended', async () => {
@@ -276,8 +402,28 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
     assert.equal(routine?.lastRun?.outcome, 'waiting_on_person')
     // Once answered, its outcome is the Board's again.
     await db.session.updateMany({ where: { id: run }, data: { status: 'idle' } })
-    const after = await read(monitor)
-    assert.equal(after.routines.find((r) => r.id === schedule.id)?.lastRun?.outcome, 'ended')
+    const outcome = async () =>
+      (await read(monitor)).routines.find((r) => r.id === schedule.id)?.lastRun?.outcome
+    assert.equal(await outcome(), 'ended')
+
+    // Its turn over, it waits for a sub-thread that waits on a person: so does the run.
+    const child = await db.session.create({
+      data: {
+        teammateId: ids.riley,
+        startedByMemberId: ids.member,
+        computerId: ids.computer,
+        title: 'Ask for the access',
+        origin: 'child',
+        status: 'waiting',
+        parentId: run,
+        rootId: run,
+        awaited: true,
+      },
+    } as never)
+    assert.equal(await outcome(), 'waiting_on_person')
+    // One it started without waiting for it leaves the run free.
+    await db.session.updateMany({ where: { id: child.id }, data: { awaited: false } })
+    assert.equal(await outcome(), 'ended')
   })
 
   test("with a thread's id, its sub-threads: what each is at, its report, when it last moved", async () => {

@@ -3,8 +3,12 @@
 // reads of the workspace never disagrees with what people see. Or, with a thread's id, that
 // thread's sub-threads, as its Tree section shows them (thread-tree.ts). Every member reads both
 // for any thread of the workspace; a teammate reads them for the member its thread works for,
-// within its own library access: a list it may not read gives no line of its text, the card
-// keeps its threads. Read only: it writes in a thread with message_thread, which checks that.
+// with two things kept from it, as search_workspace keeps them:
+// - a list it may not read: nothing of a line in it, nor the title of a thread on such a line,
+//   which a hand-off starts with the line's own words;
+// - a private thread of another member (sub-threads are private with their parent): no word it
+//   wrote, its report, error, choice or what it delivered. Its title stays, as in the sidebar.
+// Read only: it writes in a thread with message_thread, which checks that.
 //
 // Before it, a teammate knew other threads only through search_workspace's summaries, written
 // once a thread is idle: a routine set up to watch the workspace's hand-offs found nothing to read,
@@ -19,16 +23,22 @@ import {
 import { board } from './board.js'
 import { prisma, type ScopedDb } from './db.js'
 import { teammateLibraryAccess } from './library-folders.js'
+import { runsWaitingOnPerson } from './runs-waiting.js'
 import type { Role, WorkspaceScope } from './scope.js'
 import { threadTree } from './thread-tree.js'
 
 type Operation = Extract<ScheduleOperation, { name: typeof READ_BOARD_TOOL }>
+type Access = Awaited<ReturnType<typeof teammateLibraryAccess>>
 
 export const isBoardOperation = (op: ScheduleOperation): op is Operation =>
   op.name === READ_BOARD_TOOL
 
 /** The stopped threads read_board lists at most, the latest first: the others are counted. */
 const STOPPED_MAX = 20
+
+/** What stands for a title it may not read. */
+const UNREAD_LINE = 'A line of a list you may not read'
+const UNREAD_THREAD = 'A thread on a list you may not read'
 
 type Session = {
   id: string
@@ -37,15 +47,6 @@ type Session = {
   startedByMemberId: string
   playbookRunId: string | null
 }
-
-/** How a thread shows in what read_board returns. */
-const threadOut = (t: BoardThread) => ({
-  id: t.id,
-  title: t.title,
-  teammate: t.teammate.name,
-  status: t.status,
-  ...(t.routine ? { routine: t.routine.title } : {}),
-})
 
 /**
  * The scope of the member the thread works for: its starter, whom a routine's run and a
@@ -66,6 +67,32 @@ async function memberScope(session: Session): Promise<WorkspaceScope> {
   }
 }
 
+/**
+ * Of these threads, those whose title it may not read (on a line of a list it may not read) and
+ * those whose words it may not read (a private thread of another member than `memberId`).
+ */
+async function keptFrom(db: ScopedDb, access: Access, memberId: string, ids: string[]) {
+  const unique = [...new Set(ids)]
+  const [lines, rows] = unique.length
+    ? await Promise.all([
+        db.listItemThread.findMany({
+          where: { sessionId: { in: unique } },
+          select: { sessionId: true, item: { select: { document: { select: { path: true } } } } },
+        }),
+        db.session.findMany({
+          where: { id: { in: unique }, private: true, startedByMemberId: { not: memberId } },
+          select: { id: true },
+        }),
+      ])
+    : [[], []]
+  return {
+    title: new Set(
+      lines.filter((l) => access.of(l.item.document.path) === 'none').map((l) => l.sessionId),
+    ),
+    words: new Set(rows.map((r) => r.id)),
+  }
+}
+
 export async function handleBoardCall(
   db: ScopedDb,
   session: Session,
@@ -74,7 +101,9 @@ export async function handleBoardCall(
 ): Promise<object | { error: string }> {
   if (session.playbookRunId)
     return { error: "A playbook's run reads only its own threads: list_children shows them." }
-  if (op.threadId) return subThreads(db, session.workspaceId, op.threadId)
+  const access = await teammateLibraryAccess(db, teammate)
+  if (op.threadId)
+    return subThreads(db, session.workspaceId, session.startedByMemberId, access, op.threadId)
 
   const projects = await db.project.findMany({ select: { id: true, name: true } })
   const asked = op.project?.toLowerCase()
@@ -90,24 +119,47 @@ export async function handleBoardCall(
   const projectName = new Map(projects.map((p) => [p.id, p.name]))
   const inProject = (projectId: string | null) => !project || projectId === project.id
 
-  const [read, access] = await Promise.all([
-    board(db, await memberScope(session)),
-    teammateLibraryAccess(db, teammate),
+  const read = await board(db, await memberScope(session))
+  const cards = read.cards.filter((c) => inProject(c.projectId))
+  const done = cards.filter((c) => c.column === 'done')
+  const stopped = read.stopped.filter((s) => inProject(s.projectId))
+  const routines = read.routines.filter((r) => inProject(r.projectId))
+  const lastIds = routines.flatMap((r) => (r.last ? [r.last.id] : []))
+  const [kept, waiting] = await Promise.all([
+    keptFrom(db, access, session.startedByMemberId, [
+      ...cards.flatMap((c) => c.threads.map((t) => t.id)),
+      ...stopped.map((s) => s.threadId),
+      ...lastIds,
+    ]),
+    // A routine's last run that waits on a person, itself or through a sub-thread it waits
+    // for: the Board counts it ended, and no card shows a run.
+    runsWaitingOnPerson(db, lastIds),
   ])
   // The lists it may read, by document: a line's text and its list's name come from its file.
   const readable = new Set(
     read.lists.filter((l) => access.of(l.path) !== 'none').map((l) => l.documentId),
   )
-  const hidden = (list: { documentId: string } | null) => !!list && !readable.has(list.documentId)
+  const unreadList = (list: { documentId: string } | null) =>
+    !!list && !readable.has(list.documentId)
+
+  const threadOut = (t: BoardThread) => ({
+    id: t.id,
+    title: kept.title.has(t.id) ? UNREAD_THREAD : t.title,
+    teammate: t.teammate.name,
+    status: t.status,
+    ...(t.routine ? { routine: t.routine.title } : {}),
+  })
 
   const cardOut = (c: BoardCard) => {
-    const unread = hidden(c.list)
+    // Its title is a line's or its thread's words, which may be a line's (a thread done this
+    // week whose line it no longer holds is a card of its own).
+    const unread = unreadList(c.list) || c.threads.some((t) => kept.title.has(t.id))
+    // Its note is a thread's words: its error, the choice it asks, what it delivered.
+    const silent = unread || c.threads.some((t) => kept.words.has(t.id))
     return {
-      // A line of a list it may not read goes by its first thread's title.
-      title: unread ? (c.threads[0]?.title ?? 'A line of a list you may not read') : c.title,
+      title: unread ? (c.kind === 'item' ? UNREAD_LINE : UNREAD_THREAD) : c.title,
       ...(c.reason ? { why: c.reason } : {}),
-      // A thread's error, or the choice it asks: the thread's words, never the list's.
-      ...(c.note ? { note: c.note } : {}),
+      ...(c.note && !silent ? { note: c.note } : {}),
       ...(c.list && !unread
         ? { list: c.list.section ? `${c.list.title} › ${c.list.section}` : c.list.title }
         : {}),
@@ -121,24 +173,6 @@ export async function handleBoardCall(
       ...(c.wakeAt ? { wakesAt: c.wakeAt } : {}),
     }
   }
-
-  const cards = read.cards.filter((c) => inProject(c.projectId))
-  const done = cards.filter((c) => c.column === 'done')
-  const stopped = read.stopped.filter((s) => inProject(s.projectId))
-  const routines = read.routines.filter((r) => inProject(r.projectId))
-  // A routine's last run that waits on a person (a ticket, a question): the Board counts it as
-  // ended, and no card shows it.
-  const lastIds = routines.flatMap((r) => (r.last ? [r.last.id] : []))
-  const waiting = new Set(
-    lastIds.length
-      ? (
-          await db.session.findMany({
-            where: { id: { in: lastIds }, status: 'waiting' },
-            select: { id: true },
-          })
-        ).map((s) => s.id)
-      : [],
-  )
 
   return {
     ...(project ? { project: project.name } : {}),
@@ -163,14 +197,20 @@ export async function handleBoardCall(
             threadId: r.last.id,
             at: r.last.at,
             outcome: waiting.has(r.last.id) ? 'waiting_on_person' : r.last.outcome,
-            ...(r.last.summary ? { summary: r.last.summary } : {}),
+            ...(r.last.summary && !kept.words.has(r.last.id) && !kept.title.has(r.last.id)
+              ? { summary: r.last.summary }
+              : {}),
           }
         : null,
       ...(r.error ? { error: r.error } : {}),
       nextRunAt: r.nextRunAt,
     })),
     stopped: stopped.slice(0, STOPPED_MAX).map((s) => ({
-      title: hidden(s.list) ? 'A line of a list you may not read' : s.title,
+      title: unreadList(s.list)
+        ? UNREAD_LINE
+        : kept.title.has(s.threadId)
+          ? UNREAD_THREAD
+          : s.title,
       threadId: s.threadId,
       teammate: s.teammate.name,
       idleSince: s.idleSince,
@@ -183,7 +223,13 @@ export async function handleBoardCall(
 }
 
 /** A thread's sub-threads, each with when it last moved: its Tree section, for a teammate. */
-async function subThreads(db: ScopedDb, workspaceId: string, threadId: string) {
+async function subThreads(
+  db: ScopedDb,
+  workspaceId: string,
+  memberId: string,
+  access: Access,
+  threadId: string,
+) {
   const thread = await db.session.findFirst({
     where: { id: threadId },
     select: {
@@ -200,20 +246,22 @@ async function subThreads(db: ScopedDb, workspaceId: string, threadId: string) {
   })
   if (!thread) return { error: 'No thread of this workspace has that id.' }
   const tree = await threadTree(db, workspaceId, thread)
-  const moved = new Map(
-    tree.nodes.length
-      ? (
-          await db.session.findMany({
-            where: { id: { in: tree.nodes.map((n) => n.id) } },
-            select: { id: true, updatedAt: true },
-          })
-        ).map((s) => [s.id, s.updatedAt.toISOString()])
+  const ids = tree.nodes.map((n) => n.id)
+  const [moved, kept] = await Promise.all([
+    ids.length
+      ? db.session.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, updatedAt: true },
+        })
       : [],
-  )
+    keptFrom(db, access, memberId, [thread.id, ...ids]),
+  ])
+  const lastMoved = new Map(moved.map((s) => [s.id, s.updatedAt.toISOString()]))
+  const title = (id: string, text: string) => (kept.title.has(id) ? UNREAD_THREAD : text)
   return {
     thread: {
       id: thread.id,
-      title: thread.title,
+      title: title(thread.id, thread.title),
       teammate: thread.teammate.name,
       status: thread.status,
       ...(thread._count.tickets ? { openTickets: thread._count.tickets } : {}),
@@ -223,17 +271,21 @@ async function subThreads(db: ScopedDb, workspaceId: string, threadId: string) {
     },
     subThreads: tree.nodes.map((n) => ({
       id: n.id,
-      title: n.title,
+      title: title(n.id, n.title),
       parentId: n.parentId,
       teammate: n.teammate.name,
       computer: n.computer.name,
       state: n.state,
-      ...(n.report ? { report: `${n.report.status}: ${n.report.summary}` } : {}),
+      // Its report is its own words: not another member's private thread's, nor one on a line
+      // it may not read.
+      ...(n.report && !kept.words.has(n.id) && !kept.title.has(n.id)
+        ? { report: `${n.report.status}: ${n.report.summary}` }
+        : {}),
       ...(n.pullRequests.length
         ? { pulls: n.pullRequests.map((p) => `${p.repository}#${p.number} (${p.state})`) }
         : {}),
       startedAt: n.createdAt,
-      lastActivity: moved.get(n.id) ?? n.createdAt,
+      lastActivity: lastMoved.get(n.id) ?? n.createdAt,
     })),
     ...(tree.nodes.length ? {} : { note: 'It has no sub-threads.' }),
   }

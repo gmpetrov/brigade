@@ -133,11 +133,16 @@ thread but a playbook's run, which reads its own threads alone (`list_children`)
   week the latest 20 and a count; each routine with its health, its week, its last run and what it
   found; the latest 20 stopped threads and a count. Not Closed. `project` (an id or a name) gives
   that project's part alone.
-- **A routine's last run that waits on a person says so** (`waiting_on_person`): the Board counts
-  it ended, and no card shows a run.
-- **Within its library access.** A line of a list in a folder the teammate may not read goes by its
-  first thread's title, with no list: nothing of the file reaches it. Its threads and their notes
-  stay, as they are the threads' own.
+- **A routine's last run that waits on a person says so** (`waiting_on_person`), itself or through
+  a sub-thread it waits for: the Board counts it ended, and no card shows a run.
+- **Within its library access.** Nothing of a list in a folder the teammate may not read reaches
+  it: such a line reads `A line of a list you may not read`, with no list and no note, and a thread
+  on it (a hand-off titles it with the line's words) `A thread on a list you may not read`, on the
+  Board, in a routine's last run and in a Tree, with no report.
+- **Nothing another member's private thread wrote.** Its title stays, as in the sidebar, but not
+  its note (its error, the choice it asks, what it delivered), nor a routine run's summary or a
+  sub-thread's report (sub-threads are private with their parent). The member's own teammate reads
+  them, as the member does. As `search_workspace` keeps them.
 - **With a thread's id, its sub-threads** (`threadTree`, the Tree section): who works in each, where,
   what it is at, its report's start, its pull requests, when it started and last moved.
 - **Read only.** It writes nowhere: `message_thread` writes in a thread, and checks it may.
