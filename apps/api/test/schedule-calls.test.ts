@@ -365,4 +365,67 @@ describe("a teammate's schedules", { skip: !database && 'no database answers' },
     assert.equal(bob.instructions, 'Bob standup: read my inbox and email me a digest.')
     assert.equal(bob.pausedAt, null)
   })
+
+  test('a run waiting on a person holds the next firings back, for less than a day', async () => {
+    const { fire, WAITING_HOLDS_MS } = await import('../src/schedules.js')
+    const id = await scheduleOf(ids.bob, 'Hand-off monitor')
+    await db.schedule.updateMany({ where: { id }, data: { cron: '*/30 * * * *' } })
+    const schedule = await db.schedule.findFirstOrThrow({
+      where: { id },
+      include: { teammate: true },
+    })
+    await db.account.create({
+      data: {
+        memberId: ids.bob,
+        computerId: ids.computer,
+        provider: 'claude_code',
+        label: 'Claude',
+        status: 'ready',
+      } as never,
+    })
+    const runs = () => db.session.count({ where: { scheduleId: id } })
+    try {
+      // Its run asked a person for something only they can give, half an hour ago.
+      const asking = await db.session.create({
+        data: {
+          teammateId: ids.riley,
+          startedByMemberId: ids.bob,
+          computerId: ids.computer,
+          title: 'Hand-off monitor · 09:00',
+          origin: 'schedule',
+          scheduleId: id,
+          status: 'waiting',
+        } as never,
+      })
+      const ago = (ms: number) =>
+        prisma.$executeRaw`update "Session" set "createdAt" = ${new Date(Date.now() - ms)} where id = ${asking.id}`
+      await ago(30 * 60_000)
+      assert.deepEqual(await fire(schedule, new Date()), {
+        skipped: 'The previous run is waiting on a person',
+      })
+      assert.equal(await runs(), 1, 'no second run, and no second ticket from it')
+
+      // A person asks for one (Run now): it runs.
+      const asked = await fire(schedule, new Date(), { byPerson: true })
+      assert.ok('threadId' in asked, JSON.stringify(asked))
+      assert.equal(await runs(), 2)
+      await db.session.deleteMany({ where: { id: asked.threadId } })
+
+      // Answered, the next one runs.
+      await db.session.updateMany({ where: { id: asking.id }, data: { status: 'idle' } })
+      const next = await fire(schedule, new Date())
+      assert.ok('threadId' in next, JSON.stringify(next))
+      await db.session.deleteMany({ where: { id: next.threadId } })
+
+      // Still waiting a day later: a routine that runs daily always starts its run.
+      await db.session.updateMany({ where: { id: asking.id }, data: { status: 'waiting' } })
+      await ago(WAITING_HOLDS_MS + 60_000)
+      assert.ok(WAITING_HOLDS_MS < 24 * 60 * 60_000)
+      const daily = await fire(schedule, new Date())
+      assert.ok('threadId' in daily, JSON.stringify(daily))
+    } finally {
+      await db.session.deleteMany({ where: { scheduleId: id } })
+      await db.account.deleteMany({ where: { memberId: ids.bob } })
+    }
+  })
 })

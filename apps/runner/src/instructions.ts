@@ -141,6 +141,12 @@ export function instructions(
       'never its bare file name. A message mentions a thread as `@[title](thread:id)`: `search_workspace` finds its ' +
       'summary by words of its title. Name a thread in your reply by its mention (`search_workspace` gives it with ' +
       'its summary), never by its id alone.' +
+      // The Board, read only (docs/board.md, Read by teammates); a playbook's run has its own threads.
+      (spec.playbook
+        ? ''
+        : ' To see where work stands across the workspace (what waits on a person, what is at work, what was ' +
+          "done this week, how each routine's runs went), read the Board with `read_board`; with a thread's id, " +
+          "it gives that thread's sub-threads.") +
       saving(spec),
     CLOUD && YOUR_FILES,
     WINDOWS && !CLOUD && windowsComputer(spec),

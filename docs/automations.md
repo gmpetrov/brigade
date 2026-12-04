@@ -32,6 +32,12 @@ docs/hand-offs.md).
 - **No overlap.** A firing is skipped while the previous run's thread is still
   `running`, or `starting` for less than 15 minutes. A thread stuck in `starting` (its
   queued prompt lost in a restart) does not block the schedule for ever.
+- **No pile of asks.** A firing is skipped too while the previous run waits on a person (its
+  ticket, question or approval still open, status `waiting`) and started less than 20 hours ago
+  (`WAITING_HOLDS_MS`): under a day, so a routine that runs daily or less often always starts its
+  run. Run now still starts one, and a playbook's schedule is never held (each firing takes the
+  events that came since, and its runs a day bound it). A routine that ran every half hour, asking
+  a person for an access nobody could give, opened the same ticket on each run: 22 in two days.
 - **Missed firings collapse.** After downtime, a schedule runs once, not once per
   missed firing.
 - **Never silent.** When a run cannot start, the owner gets a `question` ticket. Only

@@ -498,7 +498,8 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   prompted with the same instructions on a cron schedule (five fields plus an IANA timezone, runs at least 5 minutes
   apart), each firing in a fresh thread on the accounts of the member who owns it. A minute tick moves `nextRunAt`
   with a conditional update, which is the claim: a firing starts once, and missed firings collapse into one. A firing
-  is skipped while the previous run is still going; one that cannot start opens a ticket for the owner. Only the owner
+  is skipped while the previous run is still going, or waits on a person since less than 20 hours (not on Run now, nor a
+  playbook's; docs/automations.md); one that cannot start opens a ticket for the owner. Only the owner
   edits a schedule; admins may pause, run or delete it. Teammates create, list and change schedules with their tools,
   only from a member's thread (never a trigger's or a schedule's), owned by that thread's starter, and only that
   member's: never another member's, whose id reads as unknown, and none in a thread several people ask in

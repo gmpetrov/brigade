@@ -4,6 +4,7 @@
 import { Cron } from 'croner'
 import { z } from 'zod'
 import { AppOperations } from './apps.js'
+import { BoardOperations } from './board.js'
 import { ChiefOperations } from './chief-answers.js'
 import { ChildOperations } from './children.js'
 import { GoalOperations } from './goals.js'
@@ -180,6 +181,7 @@ export const ScheduleOperation = z.discriminatedUnion('name', [
   ...TriggerOperations,
   ...ListOperations,
   ...AppOperations,
+  ...BoardOperations,
   ...DoneOperations,
   ...ChiefOperations,
   ...GoalOperations,
