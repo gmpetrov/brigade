@@ -46,6 +46,7 @@ import { renamedHere } from '@/components/streamed-title'
 import { useThreadPanel } from '@/components/thread-panel'
 import { api, type Thread, type ThreadSummary } from '@/lib/api'
 import { changeThread, setPinned, useShownThreads } from '@/lib/optimistic-threads'
+import { pageAfterDeletingThread } from '@/lib/sidebar-filter'
 import { wakeLabel } from '@/lib/snooze'
 
 type Action = 'preview' | 'pin' | 'later' | 'rename' | 'done' | 'archive' | 'delete'
@@ -300,7 +301,7 @@ export function ThreadMenu({ thread, onChanged }: { thread: Thread; onChanged: (
     // A dialog of the app's own: Electron has no window.prompt, so Brigade.app could not rename.
     onRename: () => setRenaming(true),
     onChanged: changed,
-    onDeleted: () => router.push('/app'),
+    onDeleted: () => router.push(pageAfterDeletingThread()),
   })
   return (
     <>
