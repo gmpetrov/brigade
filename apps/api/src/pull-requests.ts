@@ -424,9 +424,9 @@ async function sync(db: ScopedDb, scope: Scope, row: Row | undefined, p: GhPull)
  * A repository renamed or transferred on GitHub: the workspace's pull requests kept under its
  * old name take its name now, and its id. One already kept under the new name as well (made
  * there meanwhile) keeps its row, and the old one stays as it is: each is still read from GitHub.
- * Only rows not yet under that name and id are written, in one statement while none is kept under
- * the new name too: a row that had only missed its id once rewrote each of its repository's
- * thousand pull requests one by one, past the inbound job's limit, on every try for 15 hours.
+ * Only rows not yet under that name and id are written, in two statements at most: a row that had
+ * only missed its id once rewrote each of its repository's thousand pull requests one by one,
+ * past the inbound job's limit, on every try for 15 hours.
  * The row's repository and id after it.
  */
 export async function renameRepository(
@@ -451,34 +451,45 @@ export async function renameRepository(
         { OR: [{ repository: { not: repository } }, { repositoryId: null }] },
       ],
     },
-    select: { id: true },
+    select: { id: true, number: true, repository: true },
   })
-  const ids = kept.map((other) => other.id)
-  if (!ids.length) return { repository: row.repository, repositoryId }
-  try {
+  if (!kept.length) return { repository: row.repository, repositoryId }
+  // Those whose number is kept under the new name already (made there meanwhile, or among them
+  // with no id yet), or by another of them, stay where they are and only learn the id; the row
+  // takes its number first.
+  const there = kept.filter((other) => other.repository === repository)
+  const taken = new Set([
+    ...there.map((other) => other.number),
+    ...(
+      await db.pullRequest.findMany({
+        where: {
+          repository,
+          number: { in: kept.map((other) => other.number) },
+          id: { notIn: kept.map((other) => other.id) },
+        },
+        select: { number: true },
+      })
+    ).map((other) => other.number),
+  ])
+  const move: string[] = []
+  const stay = there.map((other) => other.id)
+  const elsewhere = kept.filter((other) => other.repository !== repository)
+  elsewhere.sort((x, y) => Number(y.id === row.id) - Number(x.id === row.id))
+  for (const other of elsewhere)
+    if (taken.has(other.number)) stay.push(other.id)
+    else {
+      taken.add(other.number)
+      move.push(other.id)
+    }
+  // Two statements whatever their number: one per row once rewrote a repository's thousand.
+  if (move.length)
     await db.pullRequest.updateMany({
-      where: { id: { in: ids } },
+      where: { id: { in: move } },
       data: { repository, repositoryId },
     })
-    // The row moved with them, or was under the new name already.
-    return { repository: ids.includes(row.id) ? repository : row.repository, repositoryId }
-  } catch (error) {
-    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'))
-      throw error
-  }
-  // Some are kept under the new name too: each in turn, so that only those stay behind.
-  let now = row.repository
-  for (const id of ids)
-    try {
-      await db.pullRequest.updateMany({ where: { id }, data: { repository, repositoryId } })
-      if (id === row.id) now = repository
-    } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'))
-        throw error
-      // Kept under the new name too: this one only learns the id.
-      await db.pullRequest.updateMany({ where: { id }, data: { repositoryId } })
-    }
-  return { repository: now, repositoryId }
+  if (stay.length)
+    await db.pullRequest.updateMany({ where: { id: { in: stay } }, data: { repositoryId } })
+  return { repository: move.includes(row.id) ? repository : row.repository, repositoryId }
 }
 
 /**

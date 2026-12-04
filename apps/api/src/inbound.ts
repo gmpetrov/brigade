@@ -77,9 +77,10 @@ export async function processInbound(id: string, now = new Date()) {
   })
   if (!count) return
   const event = await prisma.inboundEvent.findUniqueOrThrow({ where: { id } })
-  // Past its time and still pending: its tries never came back (each ran past the job's limit,
-  // and its lease ran out), so it is given up before it runs again, and operators hear of it.
-  if (now.getTime() - event.createdAt.getTime() > GIVE_UP_MS) {
+  // Past its time, tried before and still pending: its tries never came back (each ran past the
+  // job's limit, and its lease ran out), so it is given up before it runs again, and operators
+  // hear of it. One never tried (kept during an outage) still gets its first try.
+  if (event.attempts > 1 && now.getTime() - event.createdAt.getTime() > GIVE_UP_MS) {
     noteFailure(
       'inbound',
       `${event.source} ${event.type} ${event.externalId}: not processed in 24 hours (${event.attempts - 1} tries${event.error ? `, ${event.error}` : ', none came back'})`,

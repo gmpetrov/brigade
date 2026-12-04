@@ -458,6 +458,49 @@ describe('a repository renamed', { skip: !database && 'no database answers' }, (
     )
   })
 
+  test('a rename with one number already kept under the new name moves all the others', async () => {
+    const id = repository(`acme/many-old-${suffix}`)
+    const session = await thread()
+    await prisma.pullRequest.createMany({
+      data: Array.from({ length: 50 }, (_, i) => ({
+        ...scope,
+        repository: `acme/many-old-${suffix}`,
+        number: 300 + i,
+        title: `Change ${300 + i}`,
+        headRef: `brigade/change-${300 + i}`,
+        baseRef: 'main',
+        sessionId: session.id,
+      })) as never,
+    })
+    // Made under the new name meanwhile, with the number of one of them.
+    await db.pullRequest.create({
+      data: {
+        repository: `acme/many-new-${suffix}`,
+        number: 300,
+        title: 'Change 300',
+        headRef: 'brigade/change-300',
+        baseRef: 'main',
+      } as never,
+    })
+    rename(id, `acme/many-new-${suffix}`)
+    await deliver('repository', {
+      action: 'renamed',
+      changes: { repository: { name: { from: `many-old-${suffix}` } } },
+      repository: { id, name: `many-new-${suffix}`, full_name: `acme/many-new-${suffix}` },
+    })
+    const rows = await db.pullRequest.findMany({
+      where: { sessionId: session.id },
+      select: { repository: true, repositoryId: true, number: true },
+    })
+    assert.equal(rows.length, 50)
+    assert.ok(rows.every((r) => r.repositoryId === String(id)))
+    assert.deepEqual(
+      rows.filter((r) => r.repository !== `acme/many-new-${suffix}`).map((r) => r.number),
+      [300],
+      'only the one whose number is taken stays under the old name',
+    )
+  })
+
   test('a pull request merged from the dashboard is kept with its repository id', async () => {
     const id = repository(`acme/dash-${suffix}`)
     const { mergeNow } = await import('../src/pull-requests.js')

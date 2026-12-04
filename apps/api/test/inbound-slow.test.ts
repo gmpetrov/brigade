@@ -10,7 +10,7 @@ import { parseEnv } from 'node:util'
 // - the minute's tick starts no new event past its budget, so that it ends within the job's
 //   limit, and what it left is processed by the next tick;
 // - an event whose tries never came back (each ran past the job's limit, its lease ran out) is
-//   given up once it is a day old, without running it again.
+//   given up once it is a day old, without running it again; one never tried yet gets its try.
 const envFile = new URL('../.env', import.meta.url)
 if (!process.env.DATABASE_URL && existsSync(envFile))
   process.env.DATABASE_URL = parseEnv(readFileSync(envFile, 'utf8')).DATABASE_URL
@@ -44,7 +44,10 @@ describe('slow inbound events', { skip: !database && 'no database answers' }, ()
   }
 
   /** An event kept, due long ago: first in the tick's order, before any the database holds. */
-  const kept = (externalId: string, data: { createdAt?: Date; attempts?: number } = {}) =>
+  const kept = (
+    externalId: string,
+    data: { createdAt?: Date; attempts?: number; nextAt?: Date } = {},
+  ) =>
     prisma.inboundEvent.create({
       data: {
         source: kind,
@@ -58,7 +61,9 @@ describe('slow inbound events', { skip: !database && 'no database answers' }, ()
 
   test('the tick starts no new event past its budget; the next tick takes the rest', async () => {
     await handled()
-    for (const id of ['a', 'b', 'c']) await kept(id)
+    // Due one after the other, so that the tick's order is theirs.
+    for (const [i, id] of ['a', 'b', 'c'].entries())
+      await kept(id, { nextAt: new Date(Date.UTC(2000, 0, 1, 0, i)) })
     const { processDueInbound } = await import('../src/inbound.js')
     // Each event takes longer than the budget: the tick stops after the first.
     await processDueInbound(SLOW_MS / 2)
@@ -90,5 +95,16 @@ describe('slow inbound events', { skip: !database && 'no database answers' }, ()
     const after = await prisma.inboundEvent.findUniqueOrThrow({ where: { id: event.id } })
     assert.equal(after.status, 'failed')
     assert.equal(after.error, 'not through in 24 hours')
+  })
+
+  test('an event a day old never tried yet (kept during an outage) still gets its try', async () => {
+    await handled()
+    ran.length = 0
+    const event = await kept('late', { createdAt: new Date(Date.now() - 25 * 60 * 60_000) })
+    const { processInbound } = await import('../src/inbound.js')
+    await processInbound(event.id)
+    assert.deepEqual(ran, ['late'])
+    const after = await prisma.inboundEvent.findUniqueOrThrow({ where: { id: event.id } })
+    assert.equal(after.status, 'done')
   })
 })
