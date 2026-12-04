@@ -156,7 +156,7 @@ import { filesFieldsOf, withUploads } from './call-files.js'
 import { stageStream, type StagedFile } from '../uploads.js'
 import { readCommand, reportWithFiles } from './report-files.js'
 import { backgroundTasks, backgroundWait, reportWaitsFor } from './background.js'
-import { StallWatch } from './stall.js'
+import { StallWatch, WORK_STALL_MS } from './stall.js'
 import {
   answerMessageTool,
   ASK_USER_TOOL,
@@ -2004,13 +2004,15 @@ export class HarnessThread {
     this.openCalls.clear()
     const open = this.openCalls
     const watch = new StallWatch({
+      // Answered, parked, or waiting on a person's approval: no bound. A tool call or background
+      // work open: bounded in a scheduled run nobody watches (stall.ts, WORK_STALL_MS).
       busy: () =>
-        early ||
-        frozenUnder() ||
-        open.size > 0 ||
-        this.approvals.size > 0 ||
-        this.background.length > 0 ||
-        this.waitingSince !== undefined,
+        early || frozenUnder() || this.approvals.size > 0
+          ? true
+          : open.size > 0 || this.background.length > 0 || this.waitingSince !== undefined
+            ? 'work'
+            : false,
+      ...(this.spec.origin === 'schedule' ? { workQuietMs: WORK_STALL_MS } : {}),
       onStall: (message) => {
         console.warn(`thread ${this.spec.sessionId}: ${message}`)
         stall.abort()

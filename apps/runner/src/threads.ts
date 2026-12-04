@@ -454,6 +454,11 @@ type Thread = {
     timer?: NodeJS.Timeout
     /** Its next try waits for the computer to have memory, said in the thread (tryAgain). */
     shortOfMemory?: boolean
+    /**
+     * The turn never started (its files could not be put back): its try is what it was to be
+     * given, a person's answer or approval included, not a note that a turn stopped.
+     */
+    unstarted?: ThreadInput | 'prompt' | Lost | Retry
   }
   /** The memory guard stopped its running turn, and why (stoppedForMemory). */
   memoryStop?: string
@@ -1229,12 +1234,19 @@ export class Threads {
           // A frozen preview, and the containers it paused: the turn may use them.
           await this.options.previews.threadBusy(spec.sessionId)
         } catch (error) {
+          // The turn did not start: it fails, so the thread stops showing it running, and on a
+          // passing error (the network) it is tried again on its own. Said only as a note, the
+          // thread stayed running with nothing from its runner: on 2026-12-03 a scheduled run's
+          // restore hit "fetch failed" at 05:01 UTC, and its thread showed running for 4 hours.
+          const message = `Could not put ${spec.teammate.name}'s files for this thread back on this computer, so its turn did not start (${String(error)}).`
+          const retrying = this.retriesOnItsOwn(thread, message)
           this.options.emit(spec.sessionId, {
             at: new Date().toISOString(),
-            type: 'raw',
-            source: 'runner',
-            value: `Could not put ${spec.teammate.name}'s files for this thread back on this computer, so its turn did not start (${String(error)}). Send a message to try again.`,
+            type: 'error',
+            message: retrying ? message : `${message} Send a message to try again.`,
+            ...(retrying ? { retrying: true } : {}),
           })
+          this.failed(thread, spec, message, false, undefined, input)
           return
         }
         await this.placeFiles(spec, seat, preparing)
@@ -1397,10 +1409,17 @@ export class Threads {
     error: string,
     diskFull = false,
     background = thread.failed?.background ?? [],
+    unstarted?: NonNullable<Thread['failed']>['unstarted'],
   ) {
     const tries = thread.failed?.tries ?? 0
     clearTimeout(thread.failed?.timer)
-    thread.failed = { spec, error, tries, ...(background.length ? { background } : {}) }
+    thread.failed = {
+      spec,
+      error,
+      tries,
+      ...(background.length ? { background } : {}),
+      ...(unstarted ? { unstarted } : {}),
+    }
     const memory = MEMORY_STOPPED.test(error)
     if (!retriedOnItsOwn(error) || this.stopping || thread.takeover) return
     const name = spec.teammate.name
@@ -1472,7 +1491,14 @@ export class Threads {
     }
     failed.tries = tries
     if (DISK_ERROR.test(failed.error) && !(await roomOnDisk()))
-      return this.failed(thread, failed.spec, failed.error, true)
+      return this.failed(
+        thread,
+        failed.spec,
+        failed.error,
+        true,
+        failed.background,
+        failed.unstarted,
+      )
     this.retryTurn(thread, failed)
   }
 
@@ -1480,12 +1506,13 @@ export class Threads {
   private retry(spec: ThreadSpec, error: string | undefined) {
     const thread = this.thread(spec.sessionId)
     clearTimeout(thread.failed?.timer)
-    const background = thread.failed?.background
+    const { background, unstarted } = thread.failed ?? {}
     thread.failed = {
       spec,
       error: error ?? thread.failed?.error ?? 'unknown error',
       tries: 0,
       ...(background ? { background } : {}),
+      ...(unstarted ? { unstarted } : {}),
     }
     this.retryTurn(thread, thread.failed)
   }
@@ -1498,11 +1525,14 @@ export class Threads {
       [...thread.waiting.values()].some((n) => n > 0)
     )
       return
-    this.enqueue(failed.spec, {
-      kind: 'retry',
-      error: failed.error,
-      ...(failed.background ? { background: failed.background } : {}),
-    })
+    this.enqueue(
+      failed.spec,
+      failed.unstarted ?? {
+        kind: 'retry',
+        error: failed.error,
+        ...(failed.background ? { background: failed.background } : {}),
+      },
+    )
   }
 
   /** No failed turn to try again any more: it went on, or someone wrote or stopped it. */

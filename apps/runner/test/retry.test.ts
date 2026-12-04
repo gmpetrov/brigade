@@ -47,6 +47,8 @@ type Outcome = {
 function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promise<boolean>) {
   const events: AgentEvent[] = []
   const prompts: string[] = []
+  /** What each turn was given: a prompt, an approval, an answer. */
+  const kinds: string[] = []
   /** Which turns came as a failed turn's retry (ThreadInput's `retry`). */
   const retries: boolean[] = []
   /** Whether each turn was to fail on a limit with no end, for a try (HarnessThread.run). */
@@ -75,6 +77,7 @@ function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promis
       options: { retryLimits?: boolean } = {},
     ) => {
       prompts.push(input.text ?? '')
+      kinds.push(input.kind)
       retries.push(!!input.retry)
       retryLimits.push(!!options.retryLimits)
       const outcome = outcomes.shift() ?? { status: 'idle' }
@@ -144,7 +147,7 @@ function setup(sessionId: string, outcomes: Outcome[], memoryRoom?: () => Promis
     })
   const notes = () =>
     events.flatMap((e) => (e.type === 'raw' && typeof e.value === 'string' ? [e.value] : []))
-  return { threads, events, prompts, retries, retryLimits, spec, message, notes }
+  return { threads, events, prompts, kinds, retries, retryLimits, spec, message, notes }
 }
 
 const turns = (events: AgentEvent[]) => events.filter((e) => e.type === 'turn.started').length
@@ -419,4 +422,74 @@ test('the runner stopping while the try gets its folder ready: the thread pauses
     [null],
   )
   assert.equal(turns(t.events), 1, 'the try never started')
+})
+
+test('a turn whose files could not come back fails, shown, and is tried again on its own', async () => {
+  // On 2026-12-03 a scheduled run's folder could not be restored ("fetch failed"): said only as
+  // a note, its thread showed running with nothing from its runner for 4 hours.
+  const t = setup('restore', [])
+  let failures = 1
+  folderReady = async () => {
+    if (failures-- > 0) throw new TypeError('fetch failed')
+  }
+  try {
+    t.message('Pick a backlog line')
+    await sleep(400)
+  } finally {
+    folderReady = async () => undefined
+  }
+  const error = t.events.find((e) => e.type === 'error')
+  assert.ok(error?.type === 'error', 'the thread shows it failed, and stops showing it running')
+  assert.match(error.message, /^Could not put Mark's files .* \(TypeError: fetch failed\)\.$/)
+  assert.equal(error.retrying, true, 'tried again on its own: not over yet')
+  assert.ok(
+    t.events.indexOf(error) < t.events.findIndex((e) => e.type === 'turn.started'),
+    'before the try',
+  )
+  assert.equal(turns(t.events), 1, 'the try ran')
+  assert.deepEqual(t.prompts, ['Pick a backlog line'], 'given the message it never got')
+  assert.deepEqual(t.retries, [false], 'as that message, not as a turn that stopped')
+})
+
+test("a person's decision whose turn's files could not come back is given on the try", async () => {
+  // The approval is recorded once decided: a try that told the turn only of an error would
+  // leave the call it waits on without its decision.
+  const t = setup('restore-approval', [])
+  let failures = 1
+  folderReady = async () => {
+    if (failures-- > 0) throw new TypeError('fetch failed')
+  }
+  try {
+    t.threads.handle({
+      type: 'thread.approval',
+      commandId: 'ap-1',
+      thread: t.spec,
+      approvalId: 'ap-1',
+      approved: true,
+      memberId: 'm1',
+    })
+    await sleep(400)
+  } finally {
+    folderReady = async () => undefined
+  }
+  assert.equal(t.events.find((e) => e.type === 'error')?.type, 'error')
+  assert.deepEqual(t.kinds, ['approval'], 'the decision itself, on the try')
+})
+
+test('a turn whose files could not come back on an error that does not pass waits for a person', async () => {
+  const t = setup('restore-bug', [])
+  folderReady = async () => {
+    throw new Error('the folder is corrupt')
+  }
+  try {
+    t.message('Go')
+    await sleep(300)
+  } finally {
+    folderReady = async () => undefined
+  }
+  const error = t.events.find((e) => e.type === 'error')
+  assert.ok(error?.type === 'error')
+  assert.match(error.message, /Send a message to try again\.$/)
+  assert.equal(error.retrying, undefined)
+  assert.equal(turns(t.events), 0)
 })
