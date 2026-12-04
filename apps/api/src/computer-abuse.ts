@@ -19,15 +19,39 @@ const WHAT: Record<keyof Report['blocked'], string> = {
   mining: "a mining pool's protocol",
 }
 
+/** How far back the threads a report names are looked for: its runner looks every 2 minutes. */
+export const ABUSE_THREADS_MS = 5 * 60_000
+
+/** A thread of the computer that called tools while the runner looked, for the operator to read. */
+export type ThreadAtWork = { id: string; title: string; teammate: string; tools: number }
+
+/** Each report's part of the alert's detail starts with this, then its time. */
+const REPORT = '\n\nReport at '
+
+const minute = (at: Date) => `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+
 /**
  * The alert a report raises: critical for a miner killed, mail or a scan; a warning for CPU alone
- * or a process with a pool in its arguments.
+ * or a process with a pool in its arguments. Its detail holds this report, then, newest first,
+ * the earlier ones of the same alert while it is open (`earlier`: its detail so far), since a
+ * report tells only what was stopped since the last one: a scan's count must not be lost to a
+ * later report of a few mails. Each report names the computer's threads that called tools then,
+ * which an operator otherwise looks for by hand (docs/abuse.md).
  */
-export function abuseAlert(report: Report, computerId: string, workspace: string) {
+export function abuseAlert(
+  report: Report,
+  computerId: string,
+  workspace: string,
+  {
+    threads = [],
+    at = new Date(),
+    earlier = '',
+  }: { threads?: ThreadAtWork[]; at?: Date; earlier?: string } = {},
+) {
   const blocked = (Object.keys(WHAT) as (keyof Report['blocked'])[]).filter(
     (k) => report.blocked[k] > 0,
   )
-  const lines: string[] = [`Workspace: ${workspace}. Computer: ${computerId}.`]
+  const lines: string[] = []
   if (blocked.length)
     lines.push(
       `Stopped by the egress limits since the last report:\n${blocked
@@ -49,15 +73,54 @@ export function abuseAlert(report: Report, computerId: string, workspace: string
         .map((c) => `- ${c.user}: ${Math.round(c.share * 100)}% of all cores for ${c.minutes} min`)
         .join('\n')}`,
     )
-  lines.push('What to do: docs/abuse.md.')
+  lines.push(
+    threads.length
+      ? `Threads that called tools on the computer in the ${ABUSE_THREADS_MS / 60_000} minutes before:\n${threads
+          .map((t) => `- "${t.title}" (${t.id}), ${t.teammate}: ${t.tools} tool call(s)`)
+          .join('\n')}`
+      : `No thread called tools on the computer in the ${ABUSE_THREADS_MS / 60_000} minutes before.`,
+  )
+  const i = earlier.indexOf(REPORT)
+  const detail =
+    `Workspace: ${workspace}. Computer: ${computerId}.\n\nWhat to do: docs/abuse.md.` +
+    `${REPORT}${minute(at)}:\n${lines.join('\n\n')}` +
+    (i >= 0 ? earlier.slice(i) : '')
   // A miner only by an argument may be something else: an operator looks.
   const serious = blocked.length > 0 || report.miners.some((m) => m.evidence !== 'arguments')
   return {
     key: `abuse:${computerId}`,
     severity: serious ? ('critical' as const) : ('warning' as const),
     title: `Abuse on a cloud computer: ${workspace}`,
-    detail: lines.join('\n\n'),
+    detail,
   }
+}
+
+/**
+ * The computer's threads that called tools since `since`, most calls first: what made the
+ * traffic a report counts is among them.
+ */
+export async function threadsAtWork(runner: Runner, since: Date): Promise<ThreadAtWork[]> {
+  const counts = await prisma.sessionEvent.groupBy({
+    by: ['sessionId'],
+    where: {
+      workspaceId: runner.workspaceId,
+      type: 'tool.started',
+      at: { gte: since },
+      session: { computerId: runner.computerId },
+    },
+    _count: { _all: true },
+  })
+  const top = counts.sort((a, b) => b._count._all - a._count._all).slice(0, 10)
+  if (!top.length) return []
+  const sessions = await prisma.session.findMany({
+    where: { id: { in: top.map((c) => c.sessionId) } },
+    select: { id: true, title: true, teammate: { select: { name: true } } },
+  })
+  const byId = new Map(sessions.map((s) => [s.id, s]))
+  return top.flatMap((c) => {
+    const s = byId.get(c.sessionId)
+    return s ? [{ id: s.id, title: s.title, teammate: s.teammate.name, tools: c._count._all }] : []
+  })
 }
 
 /** What the runner said (an `abuse` message). */
@@ -68,7 +131,18 @@ export async function noteAbuse(runner: Runner, report: Report, now = new Date()
   })
   // A member's own machine is theirs: its runner never looks anyway.
   if (computer?.kind !== 'cloud') return
-  await raise(abuseAlert(report, runner.computerId, computer.workspace.name), now)
+  const [threads, open] = await Promise.all([
+    threadsAtWork(runner, new Date(now.getTime() - ABUSE_THREADS_MS)),
+    prisma.opsAlert.findUnique({
+      where: { key: `abuse:${runner.computerId}` },
+      select: { detail: true, resolvedAt: true },
+    }),
+  ])
+  const earlier = open && !open.resolvedAt ? open.detail : ''
+  await raise(
+    abuseAlert(report, runner.computerId, computer.workspace.name, { threads, at: now, earlier }),
+    now,
+  )
 }
 
 /** abuse: alerts with no report for ABUSE_QUIET_MS, resolved. */
