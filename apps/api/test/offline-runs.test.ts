@@ -250,5 +250,80 @@ describe('routines whose computer was off', { skip: !database && 'no database an
     )
   })
 
+  test('a catch-up after the regular firing claimed the routine runs nothing', async () => {
+    const { claimFiring, fire } = await import('../src/schedules.js')
+    const { catchUpMissed } = await import('../src/offline-runs.js')
+    const computer = await mac("Bob's racing Mac")
+    // It missed yesterday and is due again now.
+    const race = await routine(`Race ${suffix}`)
+    const due = new Date(Date.now() - 60_000)
+    await db.schedule.updateMany({
+      where: { id: race.id },
+      data: {
+        nextRunAt: due,
+        missedAt: new Date(Date.now() - 86_400_000),
+        missedComputerId: computer.id,
+      },
+    })
+    const { fakeRunner } = await import('./in-hub.js')
+    const runner = await fakeRunner(scope, computer.id)
+    try {
+      // The minute's job moved it to tomorrow and has yet to start its run: a hello now finds
+      // nothing to catch up, so the two never start together.
+      assert.equal(
+        await claimFiring({ id: race.id, nextRunAt: due }, new Date(Date.now() + 86_400_000)),
+        1,
+      )
+      assert.deepEqual(await runner.run(() => catchUpMissed(scope, computer.id)), [])
+      await runner.run(() => fire(race, due))
+      assert.equal(await db.session.count({ where: { scheduleId: race.id } }), 1)
+    } finally {
+      runner.close()
+    }
+  })
+
+  test("a catch-up's run that missed runs again on a newer connection only", async () => {
+    const { noteMissedRun } = await import('../src/offline-runs.js')
+    const { hubs } = await import('../src/hub.js')
+    const computer = await mac("Bob's flaky Mac")
+    const same = await routine(`Same ${suffix}`)
+    const newer = await routine(`Newer ${suffix}`)
+    const { fakeRunner } = await import('./in-hub.js')
+    const runner = await fakeRunner(scope, computer.id)
+    try {
+      const connectedSince = await runner.run(() =>
+        hubs.get(scope.workspaceId).connectedSince(computer.id),
+      )
+      assert.ok(connectedSince)
+      // Missed on the connection it ran for: it waits for the next hello (no loop).
+      await runner.run(() =>
+        noteMissedRun(same, computer, new Date(), { late: { connectedSince } }),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      assert.equal(await db.session.count({ where: { scheduleId: same.id } }), 0)
+      assert.equal(
+        (await db.schedule.findFirstOrThrow({ where: { id: same.id } })).missedComputerId,
+        computer.id,
+        'still waiting',
+      )
+      // Missed on an older one, while a hello came that found nothing to run: both run now.
+      await runner.run(() =>
+        noteMissedRun(newer, computer, new Date(), {
+          late: { connectedSince: connectedSince - 1 },
+        }),
+      )
+      const ran = () => db.session.count({ where: { scheduleId: { in: [same.id, newer.id] } } })
+      for (let i = 0; i < 50 && (await ran()) < 2; i++)
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      assert.equal(await db.session.count({ where: { scheduleId: newer.id } }), 1)
+      assert.equal(await db.session.count({ where: { scheduleId: same.id } }), 1)
+      for (let i = 0; i < 50 && (await openTickets(computer.id)).length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      assert.equal((await openTickets(computer.id)).length, 0)
+    } finally {
+      runner.close()
+    }
+  })
+
   const bob = () => ids.bob
 })

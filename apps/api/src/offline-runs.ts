@@ -26,6 +26,9 @@ export type OfflineRunsPayload = {
   offlineRuns: { computerId: string; missed: MissedRun[]; cloudOffer: boolean }
 }
 
+/** A catch-up's run: the connection (connectedSince) it was caught up for. */
+export type LateRun = { connectedSince: number | null }
+
 type Computer = { id: string; name: string; kind: string; memberId: string | null }
 
 /** What its owner calls the computer: "your Mac" for their own, else its name. */
@@ -74,7 +77,9 @@ const openTicketWhere = (workspaceId: string, computerId: string, memberId: stri
  * time (a routine named already keeps one line, its latest). A routine's own ticket from before,
  * for the same reason, closes: this one says it. Under a lock on the computer and owner: firings
  * at the same minute make one ticket. Back already (its hello came while this firing was on its
- * way), the computer catches it up at once rather than at its next hello.
+ * way), the computer catches it up at once rather than at its next hello. A catch-up's own run
+ * that missed is caught up again only on a newer connection than the one it ran for: a hello that
+ * came while it was on its way found nothing to run; the same one would loop.
  */
 export async function noteMissedRun(
   schedule: Pick<
@@ -83,8 +88,7 @@ export async function noteMissedRun(
   >,
   computer: Computer,
   dueAt: Date,
-  /** A late run's own miss: caught up at the next hello, never at once (no loop). */
-  options: { late?: boolean } = {},
+  options: { late?: LateRun } = {},
 ) {
   const scope: Scope = {
     organizationId: schedule.organizationId,
@@ -134,10 +138,22 @@ export async function noteMissedRun(
   })
   const hub = hubs.get(scope.workspaceId)
   hub.notifyList('tickets.updated')
-  if (!options.late && (await hub.isOnline(computer.id)))
+  if (await backSince(computer.id, scope.workspaceId, options.late))
     void catchUpMissed(scope, computer.id).catch((error: unknown) =>
       console.error(`catching up on ${computer.id} failed`, error),
     )
+}
+
+/** Whether the computer is back and a catch-up should run now: for a late run, on a newer connection. */
+async function backSince(computerId: string, workspaceId: string, late: LateRun | undefined) {
+  const hub = hubs.get(workspaceId)
+  if (!late) return hub.isOnline(computerId)
+  // One restarting counts as connected as of each moment asked: not a newer connection.
+  const [since, restarting] = await Promise.all([
+    hub.connectedSince(computerId),
+    hub.isRestarting(computerId),
+  ])
+  return !restarting && since !== null && since !== late.connectedSince
 }
 
 /** Within this of its next firing, a routine is not caught up: that firing runs it anyway. */
@@ -148,11 +164,15 @@ export const NEXT_FIRING_COVERS_MS = 5 * 60_000
  * Each is claimed on its own row (missedAt and missedComputerId cleared where they still are), so
  * two hellos at once never run it twice, whatever its ticket says or whether it was dismissed. Not
  * one paused, nor one whose next firing is due within NEXT_FIRING_COVERS_MS (or overdue, being
- * fired now): that firing runs it, and the two never start together. A run that cannot start makes
- * its ticket again (fire); its lastError stays until a run starts, so a lost one waits in Needs you
- * with Run now. Then each owner's ticket for the computer closes, once none of its routines waits.
+ * fired now): that firing runs it, and its claim (claimFiring) drops the catch-up in the same
+ * write, so the two never start together. A run that cannot start makes its ticket again (fire),
+ * and is caught up again at once only on a newer connection (backSince); its lastError stays until
+ * a run starts, so a lost one waits in Needs you with Run now. Then each owner's ticket for the computer closes, once none of its routines waits.
  */
 export async function catchUpMissed(scope: Scope, computerId: string) {
+  const late: LateRun = {
+    connectedSince: await hubs.get(scope.workspaceId).connectedSince(computerId),
+  }
   const waiting = await prisma.schedule.findMany({
     where: { workspaceId: scope.workspaceId, missedComputerId: computerId },
     include: { teammate: true },
@@ -167,6 +187,9 @@ export async function catchUpMissed(scope: Scope, computerId: string) {
         id: schedule.id,
         missedComputerId: computerId,
         missedAt: schedule.missedAt,
+        // As read: a firing that moved it since (fireDueSchedules) dropped the catch-up already.
+        nextRunAt: schedule.nextRunAt,
+        pausedAt: schedule.pausedAt,
       },
       data: { missedAt: null, missedComputerId: null },
     })
@@ -175,7 +198,7 @@ export async function catchUpMissed(scope: Scope, computerId: string) {
       !schedule.pausedAt && (schedule.nextRunAt === null || schedule.nextRunAt > covered)
     if (!runsLater || !schedule.missedAt) continue
     const result = await fire(schedule as Schedule & { teammate: Teammate }, schedule.missedAt, {
-      late: true,
+      late,
     }).catch((error: unknown) => {
       console.error(`schedule ${schedule.id}: could not catch up`, error)
       return null

@@ -58,7 +58,7 @@ import { handleThemeCall, isThemeOperation } from './themes.js'
 import { handleInitiativeCall, isInitiativeOperation, missionIdOfThread } from './initiatives.js'
 import { completeThread, isDoneOperation } from './thread-done.js'
 import { startThread } from './work.js'
-import { noteMissedRun, OFFLINE } from './offline-runs.js'
+import { noteMissedRun, OFFLINE, type LateRun } from './offline-runs.js'
 
 /** A thread still `starting` after this is taken as lost (e.g. its queued prompt went with a restart). */
 const STARTING_STALE_MS = 15 * 60_000
@@ -406,8 +406,11 @@ export async function fire(
   dueAt: Date,
   options: {
     byPerson?: boolean
-    /** A firing its computer missed, run once it is back (offline-runs.ts): its message says so. */
-    late?: boolean
+    /**
+     * A firing its computer missed, run once it is back (offline-runs.ts): its message says so.
+     * With the connection it was caught up for (connectedSince), to catch up again on a newer one.
+     */
+    late?: LateRun
   } = {},
 ): Promise<Firing> {
   const scope: Scope = {
@@ -534,7 +537,7 @@ export async function fire(
     if (runId) await settleRun(db, runId, outcome === 'offline' ? null : thread.id)
     // Its owner's ticket for that computer names it, and it runs once the computer is back.
     if (outcome === 'offline') {
-      await noteMissedRun(schedule, computer, dueAt, { late: !!options.late })
+      await noteMissedRun(schedule, computer, dueAt, { late: options.late })
       void hubs.get(scope.workspaceId).broadcast(scheduleUpdated(schedule.id))
       return { error: OFFLINE }
     }
@@ -550,6 +553,20 @@ export async function fire(
     if (error instanceof HTTPException) return failed(error.message)
     throw error
   }
+}
+
+/**
+ * A due firing's claim (fireDueSchedules): moves nextRunAt off the due value it was read with, 0
+ * when another run moved it first. This firing runs the routine anyway: a catch-up of an earlier
+ * one its computer missed is dropped in the same write, so the two never start together
+ * (offline-runs.ts).
+ */
+export async function claimFiring(schedule: Pick<Schedule, 'id' | 'nextRunAt'>, next: Date | null) {
+  const { count } = await prisma.schedule.updateMany({
+    where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
+    data: { nextRunAt: next, missedAt: null, missedComputerId: null },
+  })
+  return count
 }
 
 /** Workspaces with a schedule due now (src/jobs.ts). */
@@ -583,10 +600,7 @@ export async function fireDueSchedules(workspaceId?: string) {
     } catch (error) {
       console.error(`schedule ${schedule.id}: bad cron, it stops`, error)
     }
-    const { count } = await prisma.schedule.updateMany({
-      where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
-      data: { nextRunAt: next },
-    })
+    const count = await claimFiring(schedule, next)
     if (!count) continue
     const result = await fire(schedule, schedule.nextRunAt!).catch((error: unknown) => {
       console.error(`schedule ${schedule.id}: could not fire`, error)

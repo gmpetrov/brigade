@@ -140,11 +140,15 @@ The conditional update means a firing runs once, even with two instances.
    (both fields cleared where they still hold, so two hellos at once run it once)
    and runs once, however many firings it missed; its run's message says it runs
    late. Not one paused, nor one whose next firing is due within 5 minutes (or
-   overdue): that firing runs it, and the two never start together. A miss noted
+   overdue): that firing runs it. A regular firing's claim (moving `nextRunAt`)
+   clears the pending catch-up in the same write, and the catch-up's claim needs
+   `nextRunAt` as it read it, so the two never start together. A miss noted
    while the runner is already back (its hello raced the firing) is caught up at
    once. The ticket closes once none of its routines still waits. A late run that
-   cannot start notes its miss again for the next hello; its lastError stays
-   until a run starts, so the routine waits in Needs you with Run now.
+   cannot start notes its miss again: it is caught up at once only on a newer
+   connection than the one it ran for (a hello that came meanwhile found nothing
+   to run), else at the next hello, so it never loops. Its lastError stays until
+   a run starts, so the routine waits in Needs you with Run now.
 
 **Code to change:**
 
