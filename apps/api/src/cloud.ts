@@ -1034,8 +1034,8 @@ const RUNNER_REINSTALL_EVERY_MS = 60 * 60_000
  * whose own start of the VM's services failed (boat's "reboot semantics", whose daemon-reload
  * timed out on Nov 1) left the enabled service down, and its threads waiting until the idle stop,
  * or for good with one of them running. Already running, the start changes nothing. An install
- * a disk restore left broken, which systemd fails to start again and again, is installed again
- * (startRunnerScript), at most once every RUNNER_REINSTALL_EVERY_MS, and the team told.
+ * a disk restore left broken (a file of it missing, or a Node.js that does not run) is installed
+ * again (startRunnerScript), at most once every RUNNER_REINSTALL_EVERY_MS, and the team told.
  */
 async function startRunnerService(computer: Computer, ref: ComputerRef) {
   // Its status just changed: its runner may still be on its way.
