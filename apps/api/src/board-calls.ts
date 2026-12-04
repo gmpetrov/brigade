@@ -86,12 +86,21 @@ async function keptFrom(db: ScopedDb, access: Access, memberId: string | null, i
   const rows = unique.length
     ? await db.session.findMany({
         where: { id: { in: unique } },
-        select: { id: true, parentId: true, rootId: true, private: true, startedByMemberId: true },
+        select: {
+          id: true,
+          parentId: true,
+          rootId: true,
+          parent: { select: { parentId: true } },
+          private: true,
+          startedByMemberId: true,
+        },
       })
     : []
-  // A thread and the threads above it: sub-threads go two levels down, so its parent and root.
+  // A thread and the threads above it: sub-threads go two levels down, so its parent and its
+  // parent's, which is its root (rootId) but for a sub-thread from before rootId (a pull request's
+  // review below a sub-thread), as threadTree finds it.
   const lineage = (r: (typeof rows)[number]) =>
-    [r.id, r.parentId, r.rootId].filter((id): id is string => !!id)
+    [r.id, r.parentId, r.rootId, r.parent?.parentId].filter((id): id is string => !!id)
   const all = [...new Set(rows.flatMap(lineage))]
   const lines = all.length
     ? await db.listItemThread.findMany({

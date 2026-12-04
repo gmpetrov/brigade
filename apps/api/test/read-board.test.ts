@@ -315,6 +315,23 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
         },
       },
     } as never)
+    // And one from before rootId (a pull request's review below a sub-thread): its parent alone.
+    await db.session.create({
+      data: {
+        teammateId: ids.riley,
+        startedByMemberId: ids.member,
+        computerId: ids.computer,
+        title: 'Review the rival deal',
+        origin: 'child',
+        status: 'idle',
+        parentId: valuing.id,
+        report: {
+          status: 'report',
+          summary: 'The rival deal closes at 3M.',
+          at: new Date().toISOString(),
+        },
+      },
+    } as never)
 
     const board = await read(monitor)
     const card = board.inProgress.find((c) => c.threads.some((t) => t.id === buying))
@@ -333,7 +350,7 @@ describe("a teammate's read_board", { skip: !database && 'no database answers' }
 
     // Nor through its sub-threads: from the thread, or from a sub-thread asked for by its id.
     const tree = (await call(monitor, { threadId: buying })).output as Tree
-    assert.equal(tree.subThreads.length, 2)
+    assert.equal(tree.subThreads.length, 3)
     for (const asked of [buying, valuing.id]) {
       const text = JSON.stringify((await call(monitor, { threadId: asked })).output)
       assert.ok(text.includes(valuing.id))
