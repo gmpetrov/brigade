@@ -58,6 +58,7 @@ import { handleThemeCall, isThemeOperation } from './themes.js'
 import { handleInitiativeCall, isInitiativeOperation, missionIdOfThread } from './initiatives.js'
 import { completeThread, isDoneOperation } from './thread-done.js'
 import { startThread } from './work.js'
+import { noteMissedRun, OFFLINE } from './offline-runs.js'
 
 /** A thread still `starting` after this is taken as lost (e.g. its queued prompt went with a restart). */
 const STARTING_STALE_MS = 15 * 60_000
@@ -397,13 +398,17 @@ export type Firing = { threadId: string } | { skipped: string } | { error: strin
  * Start one run: a fresh thread with the instructions, on the owner's accounts,
  * unless the previous run is still going, or waits on a person since less than
  * WAITING_HOLDS_MS (unless a person asks for this one: Run now). When it cannot
- * start, the owner gets a ticket (one open per schedule) and the error stays on
- * the schedule.
+ * start, the owner gets a ticket (one open per schedule; for a computer that was off, one per
+ * computer, offline-runs.ts) and the error stays on the schedule.
  */
 export async function fire(
   schedule: Schedule,
   dueAt: Date,
-  options: { byPerson?: boolean } = {},
+  options: {
+    byPerson?: boolean
+    /** A firing its computer missed, run once it is back (offline-runs.ts): its message says so. */
+    late?: boolean
+  } = {},
 ): Promise<Firing> {
   const scope: Scope = {
     organizationId: schedule.organizationId,
@@ -501,7 +506,9 @@ export async function fire(
 
   const text = scheduledRunMessage({
     title: schedule.title,
-    due: localTime(dueAt, schedule.timezone),
+    due: options.late
+      ? `${localTime(dueAt, schedule.timezone)}, run late: its computer was off then`
+      : localTime(dueAt, schedule.timezone),
     timezone: schedule.timezone,
     ...(parent ? { parentTitle: parent.title } : {}),
     instructions: schedule.instructions,
@@ -525,7 +532,12 @@ export async function fire(
       ...(runId ? { playbookRunId: runId } : {}),
     })
     if (runId) await settleRun(db, runId, outcome === 'offline' ? null : thread.id)
-    if (outcome === 'offline') return failed('the computer is offline')
+    // Its owner's ticket for that computer names it, and it runs once the computer is back.
+    if (outcome === 'offline') {
+      await noteMissedRun(schedule, computer, dueAt)
+      void hubs.get(scope.workspaceId).broadcast(scheduleUpdated(schedule.id))
+      return { error: OFFLINE }
+    }
     if (schedule.lastError)
       await db.schedule.updateMany({ where: { id: schedule.id }, data: { lastError: null } })
     void hubs.get(scope.workspaceId).broadcast(scheduleUpdated(schedule.id))

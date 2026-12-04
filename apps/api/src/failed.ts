@@ -14,7 +14,7 @@
 //
 // A routine waits on its owner when its last firing could not start (its lastError), unless the
 // question ticket that firing opened is still open (schedules.ts, fire: that ticket waits
-// instead), or when its latest run failed, with the same grace, unless that run's thread was
+// instead; for a computer that was off, its computer's ticket, which names it: offline-runs.ts), or when its latest run failed, with the same grace, unless that run's thread was
 // archived or its owner put it away for later (failingRoutines).
 import { retriedOnItsOwn, retryGrace } from '@brigade/contracts'
 import type { Prisma, ScopedDb } from './db.js'
@@ -232,7 +232,11 @@ async function routineFailures(db: ScopedDb, where: { ownerMemberId?: string }) 
           where: {
             type: 'question',
             status: 'open',
-            OR: notStarted.map((s) => ({ payload: { path: ['scheduleId'], equals: s.id } })),
+            // A routine's own, or its computer's when that was off (offline-runs.ts).
+            OR: notStarted.flatMap((s) => [
+              { payload: { path: ['scheduleId'], equals: s.id } },
+              { payload: { path: ['scheduleIds'], array_contains: [s.id] } },
+            ]),
           },
           select: { payload: true },
         })
@@ -248,7 +252,12 @@ async function routineFailures(db: ScopedDb, where: { ownerMemberId?: string }) 
       }),
     ),
   ])
-  const ticketed = new Set(asked.map((t) => (t.payload as { scheduleId?: string }).scheduleId))
+  const ticketed = new Set(
+    asked.flatMap((t) => {
+      const p = t.payload as { scheduleId?: string; scheduleIds?: string[] }
+      return [...(p.scheduleId ? [p.scheduleId] : []), ...(p.scheduleIds ?? [])]
+    }),
+  )
   return schedules.flatMap((s): FailingRoutine[] => {
     const run = s.run
     const failed = run && runs.get(run.id)

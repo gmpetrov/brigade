@@ -125,6 +125,18 @@ The conditional update means a firing runs once, even with two instances.
    title is `"<title> · <date>"`.
 3. **Failure.** On `offline`, or an `HTTPException` such as `noAccount`, set
    `lastError` and send the owner a ticket.
+4. **Computer off.** On `offline` (a member's own computer whose runner is not
+   connected), the ticket is one per computer and owner, not one per routine
+   (`src/offline-runs.ts`): it names each routine once, with its latest missed
+   time ("2 routines didn't run: your Mac was off"), says it runs once the
+   computer is back and, where Brigade Cloud is sold, offers it (Get Brigade
+   Cloud), since Cloud keeps routines running while the computer is off. Firings
+   at the same minute take a lock on the computer and owner, so they make one
+   ticket. When the computer's runner says hello again, the ticket is claimed
+   (closed) and each routine it names runs once, however many firings it missed,
+   unless it ran meanwhile or was paused or deleted; its run's message says it
+   runs late. A run that cannot start makes its own ticket again; one lost after
+   the claim leaves its routine in Needs you, with Run now, until a run starts.
 
 **Code to change:**
 

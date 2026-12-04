@@ -18,6 +18,7 @@ import {
   mayPromptTicketSession,
   pullHref,
   type Me,
+  type OfflineRunsPayload,
   type Ticket,
 } from '@/lib/api'
 import { clickSettings } from '@/lib/settings-dialog'
@@ -284,6 +285,22 @@ export function TicketRow({
       ) : (
         <span className="text-sm text-muted-foreground">For the member who started the thread</span>
       )
+  } else if (open && t.payload.offlineRuns && (admin || concerns)) {
+    // Routines its computer missed (apps/api/src/offline-runs.ts): they run once it is back.
+    actions = (
+      <>
+        {t.payload.offlineRuns.cloudOffer && (
+          <Button asChild size="sm">
+            <Link href="/app/billing" onClick={(e) => clickSettings(e, '/app/billing')}>
+              Get Brigade Cloud
+            </Link>
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={() => decide(true)}>
+          Dismiss
+        </Button>
+      </>
+    )
   } else if (open && (admin || concerns)) {
     actions = (
       <>
@@ -322,7 +339,7 @@ export function TicketRow({
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{t.title}</div>
           <div className="text-sm text-muted-foreground">
-            {typeLabel[t.type]} · {timeAgo(t.createdAt)}
+            {t.payload.offlineRuns ? 'Routines' : typeLabel[t.type]} · {timeAgo(t.createdAt)}
             {t.session && (
               <>
                 {' · '}
@@ -360,6 +377,7 @@ export function TicketRow({
       {t.payload.reason && (
         <p className="mt-1.5 text-sm text-muted-foreground">{t.payload.reason}</p>
       )}
+      {t.payload.offlineRuns && <OfflineRuns runs={t.payload.offlineRuns} open={open} />}
       {t.payload.credentialAction === 'create' && t.payload.details && (
         <Detail summary={`What ${t.payload.credential} would hold (never its value)`}>
           {JSON.stringify({ kind: t.payload.kind, ...t.payload.details }, null, 2)}
@@ -491,6 +509,30 @@ function TriggerProposalDetail({ ticket: t }: { ticket: Ticket }) {
         {p.verification === 'none' && ' · unsigned: anyone with its URL can start a thread'}
       </p>
       <Detail summary="Its instructions for each event">{p.instructions}</Detail>
+    </div>
+  )
+}
+
+/** What a computer that was off missed, and what happens now (apps/api/src/offline-runs.ts). */
+function OfflineRuns({ runs, open }: { runs: OfflineRunsPayload; open: boolean }) {
+  return (
+    <div className="mt-1.5 flex flex-col gap-1 text-sm text-muted-foreground">
+      {runs.missed.length > 1 && (
+        <ul className="flex flex-col gap-0.5">
+          {runs.missed.map((m) => (
+            <li key={m.scheduleId} className="truncate">
+              {m.title} · {m.due}
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <p>
+          {runs.missed.length > 1 ? 'Each runs once' : 'It runs'} as soon as the computer is back
+          on.
+          {runs.cloudOffer && ' Brigade Cloud keeps routines running while it’s off.'}
+        </p>
+      )}
     </div>
   )
 }
