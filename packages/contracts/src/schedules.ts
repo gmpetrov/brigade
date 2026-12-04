@@ -4,6 +4,7 @@
 import { Cron } from 'croner'
 import { z } from 'zod'
 import { AppOperations } from './apps.js'
+import { BoardOperations } from './board.js'
 import { ChiefOperations } from './chief-answers.js'
 import { ChildOperations } from './children.js'
 import { GoalOperations } from './goals.js'
@@ -43,6 +44,11 @@ export function nextRuns(cron: string, timezone: string, count: number, after = 
 /** The first run after `after`, or null when the expression never fires again. */
 export function nextRun(cron: string, timezone: string, after = new Date()) {
   return cronOf(cron, timezone).nextRun(after)
+}
+
+/** The last run strictly before `before`, or null when there is none. Throws on an invalid expression. */
+export function previousRun(cron: string, timezone: string, before: Date) {
+  return cronOf(cron, timezone).previousRuns(1, before)[0] ?? null
 }
 
 /** Why a cron expression cannot be used, or null when it can. */
@@ -180,6 +186,7 @@ export const ScheduleOperation = z.discriminatedUnion('name', [
   ...TriggerOperations,
   ...ListOperations,
   ...AppOperations,
+  ...BoardOperations,
   ...DoneOperations,
   ...ChiefOperations,
   ...GoalOperations,

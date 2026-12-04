@@ -11,6 +11,7 @@ import {
   SUBTHREADS_AT_WORK,
   CHIEF_NAME,
   COMPLETE_THREAD_TOOL,
+  READ_BOARD_TOOL,
   DONE_SUMMARY_MAX,
   DoneSummary,
   FOLLOWERS_PER_THREAD,
@@ -2650,6 +2651,65 @@ export function appTools(
             throw error
           },
         ),
+    }),
+  }
+}
+
+/** What read_board says on an API from before it, which cannot read the call. */
+const READ_BOARD_UNKNOWN =
+  "Brigade's server does not have read_board yet: it is older than this computer's runner. Until it " +
+  'updates, search_workspace finds the summaries of threads once they are idle.'
+
+/**
+ * The Board (docs/board.md, Read by teammates): what waits on a person, what moves and what was
+ * done across the workspace, its routines and the threads that stopped, as the person the thread
+ * works for sees them; or one thread's sub-threads. Read only. None in a playbook's run, which
+ * reads its own threads alone (the API refuses it too).
+ */
+export function boardTools(
+  call: ScheduleCaller,
+  options: { playbook: boolean },
+): Record<string, Tool> {
+  if (options.playbook) return {}
+  return {
+    [READ_BOARD_TOOL]: tool({
+      description:
+        "Read the workspace's Board, as the person this thread works for sees it: needsYou (what waits on a " +
+        'person, and why: an open ticket or question, a teammate waiting on an answer, a pull request to merge, ' +
+        'choices to pick, a failed thread or routine), inProgress (at work, in review, or waiting on a ' +
+        'wake-up), doneThisWeek, each routine with its health and last run, and the threads that stopped ' +
+        "without being done. With threadId, that thread's sub-threads instead: who works in each, what it is " +
+        'at, the start of its report, when it last moved. Use it to check on work across threads and ' +
+        'teammates; your own child threads are in list_children. Read only: it writes nowhere.',
+      inputSchema: jsonSchema<{ project?: string; threadId?: string }>({
+        type: 'object',
+        properties: {
+          project: {
+            type: 'string',
+            description: "A project's id or name: its part of the Board only",
+          },
+          threadId: {
+            type: 'string',
+            description: 'A thread of the workspace (from the Board or a mention): its sub-threads',
+          },
+        },
+      }),
+      execute: (input, { toolCallId }) =>
+        call({
+          operation: {
+            name: READ_BOARD_TOOL,
+            ...(input.project ? { project: input.project } : {}),
+            ...(input.threadId ? { threadId: input.threadId } : {}),
+          },
+          toolCallId,
+          toolName: READ_BOARD_TOOL,
+          input,
+        }).catch((error: unknown) => {
+          // An API from before it answers that it cannot read the call (hub/runner-messages.ts).
+          if (errorMessage(error).includes('could not read this call'))
+            throw new Error(READ_BOARD_UNKNOWN)
+          throw error
+        }),
     }),
   }
 }

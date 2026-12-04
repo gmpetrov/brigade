@@ -161,6 +161,7 @@ import {
   answerMessageTool,
   ASK_USER_TOOL,
   appTools,
+  boardTools,
   askUserTool,
   computerUseTools,
   CATALOG_TOOL,
@@ -565,6 +566,9 @@ function createAgent(
             : {}),
         // Nor the workspace's other Apps: it has only those the playbook declares.
         ...appTools(callSchedule, { playbook: !!spec.playbook }),
+        // The Board, read only: what moves across the workspace's threads and routines; a
+        // playbook's run reads its own threads alone.
+        ...boardTools(callSchedule, { playbook: !!spec.playbook }),
         // Lists' items (docs/lists.md): read, attach to this thread, tick, add.
         ...listTools(callSchedule),
         // Sub-threads (docs/sub-threads.md): started from a thread above the last level, where its
