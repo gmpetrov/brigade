@@ -92,7 +92,11 @@ user on a cloud computer, and is handed over across a runner update.
   bootstrap folder, which Antigravity's shell commands would inherit. What it starts is a wrapper
   its install writes (`WRAPPER_INSTALL`), which gives Antigravity the teammate's own home
   (`AGY_BRIGADE_HOME`) and the account's folder for its state (`AGY_BRIGADE_GEMINI_DIR`, passed
-  as `--gemini-dir`), then runs the pinned CLI (`AGY_BRIGADE_BIN`).
+  as `--gemini-dir`), then runs the pinned CLI (`AGY_BRIGADE_BIN`). The adapter hashes both
+  `WRAPPER_INSTALL` and `clientApp` into each saved session's `agentIdentity` and refuses to
+  resume when it changes, so `createAntigravityHarness` pins `clientApp` (`AGY_CLIENT_APP`)
+  rather than letting `@ai-sdk/harness-acp` default it to the package's own version, and
+  `antigravityResume` upgrades `agentIdentity` on sessions parked under earlier package versions.
 - **The Keychain, on a Mac.** On macOS, Antigravity keeps its Google login in the login Keychain
   (service `gemini`, account `antigravity`): one item for the whole Mac user, whatever
   `--gemini-dir` says, read before the folder's `antigravity-oauth-token`. So for an account
