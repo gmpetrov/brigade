@@ -1239,52 +1239,67 @@ sudo -u brigade -H env BRIGADE_INSTALL_DIR=${install} sh -c 'curl -fsSL ${apiUrl
 sudo systemctl restart brigade-runner
 `
 
-/**
- * For a runner away from its running computer (cloud.ts's startRunnerService): its service
- * started, or, with `reinstall`, its install made whole again first when it is not, or when
- * systemd keeps starting it again. On Dec 4, a resume's disk restore came back without 2,896
- * files, the runner's wrapper among them: systemd tried to start it every 3 seconds (status
- * 203/EXEC) for close to two hours, boat went on saving the disk and answering commands, so
- * nothing else stepped in, and threads stayed "starting up". Installed again as bootstrapScript
- * does it (the installer swaps the runner in last, so a failed one changes nothing), and
- * restarted only once the install is whole. One install at a time on the computer (a lock the
- * kernel lets go of when the command ends, however it ends). Prints "reinstalling" before it
- * tries, "reinstalled" once it did; "reinstall under way" when another one holds the lock.
- */
-export const startRunnerScript = (apiUrl: string, reinstall: boolean) => `set -u
-R=${runner}
+/** Whether the runner's install is whole, as a shell function (startRunnerScript). */
+const WHOLE = `R=${runner}
 # The wrapper, the runner's code and the Node.js the wrapper runs it with, which runs: as the
-# brigade user, who can write it, never as the provider's user, who has sudo.
+# brigade user, who can write it, never as the provider's user or root.
 whole() {
   [ -x "$R" ] && [ -f ${install}/runner/dist/index.js ] || return 1
   N=$(awk -F'"' '/dist\\/index\\.js/ { print $2; exit }' "$R")
   [ -n "$N" ] && sudo -u brigade -H "$N" -e 0 >/dev/null 2>&1
-}
+}`
+
+/**
+ * For a runner away from its running computer (cloud.ts's startRunnerService): its service
+ * started, or, with `reinstall`, its install made whole again first when it is not, or when
+ * systemd is still starting it again and again. On Dec 4, a resume's disk restore came back
+ * without 2,896 files, the runner's wrapper among them: systemd tried to start it every 3
+ * seconds (status 203/EXEC) for close to two hours, boat went on saving the disk and answering
+ * commands, so nothing else stepped in, and threads stayed "starting up". Installed again as
+ * bootstrapScript does it (the installer swaps the runner in last, so a failed one changes
+ * nothing), and restarted only once the install is whole. One install at a time on the computer:
+ * a lock in /run, where only root writes (/run/lock is anyone's), which the kernel lets go of
+ * when the command ends, however it ends. Prints "reinstalling" before it tries, "reinstalled"
+ * once it did; "reinstall under way" when another one holds the lock.
+ */
+export const startRunnerScript = (apiUrl: string, reinstall: boolean) => `set -u
+${WHOLE}
 restarts() { sudo systemctl show -p NRestarts --value brigade-runner 2>/dev/null; }
-# systemd starting it again and again: a runner that exits at once (a file of its install lost
-# or damaged). Counted twice, 10 seconds apart: a loop restarts it every 3 (RestartSec) and adds
-# 3; a runner that crashed once and is up again adds 1 at most, one that crashed days ago none.
+# systemd starting it again and again, still: a runner that exits at once (a file of its install
+# lost or damaged). Its restarts counted three times, 10 seconds apart, going up in both: a loop
+# restarts it every 3 (RestartSec); a runner that crashed and came back up, on any retry, stops
+# adding, and one that crashed days ago adds nothing.
 looping() {
   A=$(restarts)
   sleep 10
   B=$(restarts)
-  case "$A" in '' | *[!0-9]*) return 1 ;; esac
-  case "$B" in '' | *[!0-9]*) return 1 ;; esac
-  [ "$B" -ge $((A + 2)) ]
+  sleep 10
+  C=$(restarts)
+  for V in "$A" "$B" "$C"; do
+    case "$V" in '' | *[!0-9]*) return 1 ;; esac
+  done
+  [ "$B" -gt "$A" ] && [ "$C" -gt "$B" ]
 }
 if [ ${reinstall ? 1 : 0} = 0 ] || { whole && ! looping; }; then
   exec sudo systemctl start brigade-runner
 fi
-exec 9>/run/lock/brigade-runner-install
-flock -n 9 || { echo "reinstall under way"; exit 0; }
+# As root under the lock: 75 when another install holds it; a lock that cannot be taken for
+# another reason fails as any install does.
+sudo flock -n -E 75 /run/brigade-runner-install.lock sh -s <<'INSTALL'
+set -u
+${WHOLE}
 echo reinstalling
-sudo install -d -o brigade -g brigade -m 755 ${install}
+install -d -o brigade -g brigade -m 755 ${install}
 # The installer downloaded whole before it runs: piped into sh, a failed download ran nothing
 # and succeeded.
 sudo -u brigade -H env BRIGADE_INSTALL_DIR=${install} sh -c 'T=$(mktemp) && curl -fsSL ${apiUrl}/runner/install.sh -o "$T" && sh "$T"; S=$?; rm -f "$T"; exit $S' >&2 || exit 1
 whole || { echo "the runner's install is still not whole" >&2; exit 1; }
-sudo systemctl restart brigade-runner || exit 1
+systemctl restart brigade-runner || exit 1
 echo reinstalled
+INSTALL
+S=$?
+[ "$S" != 75 ] || { echo "reinstall under way"; exit 0; }
+exit "$S"
 `
 
 /**

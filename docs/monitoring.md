@@ -113,11 +113,12 @@ A cloud computer `running` without its runner is mended before operators need to
 - after 3 minutes, its runner's service is started through boat, every 5 minutes while it stays
   away, one start at a time (`startRunnerScript` in `src/cloud-bootstrap.ts`). When its install
   is not whole (the wrapper `/opt/brigade/bin/brigade-runner`, the runner's code, or the Node.js
-  the wrapper names, run as the `brigade` user), or systemd keeps starting it again (its
-  `NRestarts` up by 2 or more within 10 seconds; one crash it came back from adds 1), the runner
-  is installed again from the API's bundle, as at the computer's creation, under a lock on the
-  computer (`/run/lock/brigade-runner-install`), and restarted once the install is whole: at most
-  once an hour (`RUNNER_REINSTALL_EVERY_MS`), raising `cloud:runner-reinstalled`, or
+  the wrapper names, run as the `brigade` user), or systemd is still starting it again and again
+  (its `NRestarts` going up in each of two 10-second windows; a runner that crashed and came back
+  up, on any retry, stops adding), the runner is installed again from the API's bundle, as at the
+  computer's creation, as root under a lock only root can make (`/run/brigade-runner-install.lock`,
+  never the world-writable `/run/lock`), and restarted once the install is whole: at most once an
+  hour (`RUNNER_REINSTALL_EVERY_MS`), raising `cloud:runner-reinstalled`, or
   `cloud:runner-reinstall-failed` when the install failed. On Dec 4, a resume's disk restore came
   back without 2,896 files, the wrapper among them: systemd tried to start it every 3 seconds
   (status 203/EXEC) for close to two hours while boat went on saving the disk, so none of the
