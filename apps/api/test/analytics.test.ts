@@ -576,6 +576,45 @@ test(
 )
 
 test(
+  "a sign-up in the browser tab Brigade.app opens takes the download's source, not one that has its own",
+  { skip },
+  async () => {
+    const { rememberDownload, visitorOf } = await import('../src/download-source.js')
+    const ip = `192.0.2.${Math.floor(Math.random() * 200) + 1}`
+    await rememberDownload(ip, { utm_source: 'macaiapps', lp: '/' })
+    const headers = new Headers({ 'cf-connecting-ip': ip })
+
+    // A sign-up from its own campaign keeps it, and leaves the download for the next one.
+    const own = { id: randomUUID(), email: `own-${run}@example.com` }
+    emails.push(own.email)
+    await prisma.user.create({ data: { ...own, name: 'Own' } })
+    await analytics.recordSignup(own, {
+      path: '/sign-in/email-otp',
+      body: { signupSource: { utm_source: 'reddit', lp: '/' } },
+      headers,
+    })
+    const kept = await prisma.user.findUniqueOrThrow({ where: { id: own.id } })
+    assert.equal((kept.attribution as { source?: string }).source, 'reddit')
+    assert.equal(await prisma.downloadSource.count({ where: { visitor: visitorOf(ip)! } }), 1)
+
+    // One with nothing to say (the app's tab), with a code or Google, takes the download's.
+    const app = { id: randomUUID(), email: `app-${run}@example.com` }
+    emails.push(app.email)
+    await prisma.user.create({ data: { ...app, name: 'App' } })
+    await analytics.recordSignup(app, { path: '/callback/google', body: {}, headers })
+    const saved = await prisma.user.findUniqueOrThrow({ where: { id: app.id } })
+    assert.deepEqual(saved.attribution, {
+      channel: 'other',
+      source: 'macaiapps',
+      landingPage: '/',
+      fromDownload: true,
+      method: 'google',
+    })
+    assert.equal(await prisma.downloadSource.count({ where: { visitor: visitorOf(ip)! } }), 0)
+  },
+)
+
+test(
   'a direct download clears an earlier source, and two guests at once take a download once',
   { skip },
   async () => {
