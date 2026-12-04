@@ -30,6 +30,7 @@ import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markd
 import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
 import { MediaPreview } from '@/components/attachments'
+import { ImageActions } from '@/components/image-actions'
 import { useRenewingMedia } from '@/hooks/use-renewing-media'
 import {
   FileLinksProvider,
@@ -232,7 +233,7 @@ function FileImage({
   return (
     <>
       {showInline ? (
-        <span className="my-2 block w-fit max-w-full first:mt-0 last:mb-0">
+        <span className="group/image relative my-2 block w-fit max-w-full first:mt-0 last:mb-0">
           <Hint label={`Preview ${name}`}>
             <button
               type="button"
@@ -250,6 +251,7 @@ function FileImage({
               />
             </button>
           </Hint>
+          <ImageActions src={src} name={name} />
         </span>
       ) : (
         <Hint label={`Preview ${name}`}>
@@ -401,36 +403,45 @@ function LibraryImages({ files }: { files: PlayedFile[] }) {
   return (
     <span className="my-3 flex flex-wrap gap-2 first:mt-0 last:mb-0">
       {tiles.map((f, i) => (
-        <Hint key={f.id} label={`Preview ${nameOf(f)}`}>
-          <button
-            type="button"
-            aria-label={`Preview ${nameOf(f)}`}
-            onClick={() => setOpen(f)}
-            className={cn(
-              'relative block cursor-zoom-in overflow-hidden rounded-lg border bg-muted/40',
-              !single && 'size-32',
-            )}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- a library file through the API */}
-            <img
-              src={libraryContent(f.id)}
-              alt={nameOf(f)}
-              loading="lazy"
-              onError={() => fail(f.id)}
+        <span key={f.id} className="group/image relative block">
+          <Hint label={`Preview ${nameOf(f)}`}>
+            <button
+              type="button"
+              aria-label={`Preview ${nameOf(f)}`}
+              onClick={() => setOpen(f)}
               className={cn(
-                'block',
-                single
-                  ? 'max-h-[min(20rem,50vh)] max-w-[min(100%,36rem)]'
-                  : 'size-full object-cover',
+                'relative block cursor-zoom-in overflow-hidden rounded-lg border bg-muted/40',
+                !single && 'size-32',
               )}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- a library file through the API */}
+              <img
+                src={libraryContent(f.id)}
+                alt={nameOf(f)}
+                loading="lazy"
+                onError={() => fail(f.id)}
+                className={cn(
+                  'block',
+                  single
+                    ? 'max-h-[min(20rem,50vh)] max-w-[min(100%,36rem)]'
+                    : 'size-full object-cover',
+                )}
+              />
+              {more > 0 && i === tiles.length - 1 && (
+                <span className="absolute inset-0 grid place-items-center bg-black/55 text-lg font-semibold text-white">
+                  +{more}
+                </span>
+              )}
+            </button>
+          </Hint>
+          {(single || !(more > 0 && i === tiles.length - 1)) && (
+            <ImageActions
+              src={libraryContent(f.id)}
+              name={nameOf(f)}
+              className={single ? undefined : 'top-1 right-1'}
             />
-            {more > 0 && i === tiles.length - 1 && (
-              <span className="absolute inset-0 grid place-items-center bg-black/55 text-lg font-semibold text-white">
-                +{more}
-              </span>
-            )}
-          </button>
-        </Hint>
+          )}
+        </span>
       ))}
       <MediaPreview
         media={

@@ -1177,8 +1177,39 @@ export async function seedWorkspace(
     'name,email,plan,seats,mrr\nGlobex,ops@globex.test,pro,18,342\nInitech,it@initech.test,business,40,1560\nUmbrella,billing@umbrella.test,pro,7,133\nHooli,team@hooli.test,business,95,3705\n',
   )
   // A tool (docs/apps.md) Maya made in the newsletter's thread: a review board for the visuals.
-  for (const [name, svg] of Object.entries(SAMPLE_VISUALS))
-    await file(`Projects/Fall launch/visuals/${name}`, svg, asMaya)
+  const visuals: { path: string; id: string }[] = []
+  for (const [name, svg] of Object.entries(SAMPLE_VISUALS)) {
+    const path = `Projects/Fall launch/visuals/${name}`
+    visuals.push({ path, id: (await file(path, svg, asMaya)).id })
+  }
+  // Images a reply mentions show under it, one whole or several as tiles, with Download and Copy.
+  const mention = (v: (typeof visuals)[number]) => `@[${v.path}](document:${v.id})`
+  await thread({
+    title: 'Fall launch visuals',
+    teammateId: maya.id,
+    member: ada,
+    accountId: adaAccount.id,
+    status: 'idle',
+    startedAt: hours(5),
+    events: [
+      ...turn(
+        maya.id,
+        adaAccount.id,
+        'Can you show me the hero visual for the launch?',
+        ada.id,
+        [],
+        `Here is the hero, ${mention(visuals[0])}: the headline on a light violet ground.`,
+      ),
+      ...turn(
+        maya.id,
+        adaAccount.id,
+        'And the others?',
+        ada.id,
+        [],
+        `The other three: ${visuals.slice(1).map(mention).join(', ')}.`,
+      ),
+    ],
+  })
   const fromNewsletter = { sessionId: newsletter.id }
   const reviewTool = 'Projects/Fall launch/visual-review.webapp'
   await saveLibraryFile(

@@ -70,6 +70,7 @@ import { fileIcon } from '@/components/file-icon'
 import { FilePreview, togglePlay } from '@/components/file-preview'
 import { FileRenameDialog } from '@/components/file-rename'
 import { FileHistory } from '@/components/library-history'
+import { ImageHeaderActions } from '@/components/image-actions'
 import { TextFile } from '@/components/library-text-file'
 import { PUBLIC_LINK, ShareButton, useShare } from '@/components/share-button'
 import { PanelExpandButton, SidePanel } from '@/components/side-panel'
@@ -934,6 +935,11 @@ export function DocumentPanel() {
                 )}
               </>
             )}
+            {target.kind === 'library' &&
+              view === 'preview' &&
+              contentType?.startsWith('image/') && (
+                <ImageHeaderActions src={contentUrl(target.id)} name={name} />
+              )}
             {target.kind === 'library' && (
               <ShareButton key={target.id} name={name} link={link} label />
             )}
