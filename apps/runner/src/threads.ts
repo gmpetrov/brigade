@@ -1229,12 +1229,19 @@ export class Threads {
           // A frozen preview, and the containers it paused: the turn may use them.
           await this.options.previews.threadBusy(spec.sessionId)
         } catch (error) {
+          // The turn did not start: it fails, so the thread stops showing it running, and on a
+          // passing error (the network) it is tried again on its own. Said only as a note, the
+          // thread stayed running with nothing from its runner: on 2026-12-03 a scheduled run's
+          // restore hit "fetch failed" at 05:01 UTC, and its thread showed running for 4 hours.
+          const message = `Could not put ${spec.teammate.name}'s files for this thread back on this computer, so its turn did not start (${String(error)}).`
+          const retrying = this.retriesOnItsOwn(thread, message)
           this.options.emit(spec.sessionId, {
             at: new Date().toISOString(),
-            type: 'raw',
-            source: 'runner',
-            value: `Could not put ${spec.teammate.name}'s files for this thread back on this computer, so its turn did not start (${String(error)}). Send a message to try again.`,
+            type: 'error',
+            message: retrying ? message : `${message} Send a message to try again.`,
+            ...(retrying ? { retrying: true } : {}),
           })
+          this.failed(thread, spec, message)
           return
         }
         await this.placeFiles(spec, seat, preparing)

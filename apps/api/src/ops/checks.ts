@@ -524,7 +524,7 @@ export function silentTurnProblems(
               `${t.id} (${t.title.slice(0, 60)}) since ${t.lastAt.toISOString().slice(0, 16)}Z`,
           )
           .join('\n'),
-        "A long command or Monitor can be quiet this long too; a model's response quiet for 20 min with nothing running ends the turn by itself (apps/runner/src/harness/stall.ts). Stop in the thread ends a stuck turn; the runner's journal (journalctl -u brigade-runner) says what its harness last did.",
+        "A long command or Monitor can be quiet this long too; a model's response quiet for 20 min with nothing running ends the turn by itself, and in a scheduled run so does a tool call or background work quiet for 45 min (apps/runner/src/harness/stall.ts). Stop in the thread ends a stuck turn; the runner's journal (journalctl -u brigade-runner) says what its harness last did.",
       ].join('\n\n'),
     }
   })

@@ -420,3 +420,48 @@ test('the runner stopping while the try gets its folder ready: the thread pauses
   )
   assert.equal(turns(t.events), 1, 'the try never started')
 })
+
+test('a turn whose files could not come back fails, shown, and is tried again on its own', async () => {
+  // On 2026-12-03 a scheduled run's folder could not be restored ("fetch failed"): said only as
+  // a note, its thread showed running with nothing from its runner for 4 hours.
+  const t = setup('restore', [])
+  let failures = 1
+  folderReady = async () => {
+    if (failures-- > 0) throw new TypeError('fetch failed')
+  }
+  try {
+    t.message('Pick a backlog line')
+    await sleep(400)
+  } finally {
+    folderReady = async () => undefined
+  }
+  const error = t.events.find((e) => e.type === 'error')
+  assert.ok(error?.type === 'error', 'the thread shows it failed, and stops showing it running')
+  assert.match(error.message, /^Could not put Mark's files .* \(TypeError: fetch failed\)\.$/)
+  assert.equal(error.retrying, true, 'tried again on its own: not over yet')
+  assert.ok(
+    t.events.indexOf(error) < t.events.findIndex((e) => e.type === 'turn.started'),
+    'before the try',
+  )
+  assert.equal(turns(t.events), 1, 'the try ran')
+  assert.match(t.prompts[0]!, /so its turn did not start/)
+  assert.match(t.prompts[0]!, /Pick a backlog line/, 'with the message it never got')
+})
+
+test('a turn whose files could not come back on an error that does not pass waits for a person', async () => {
+  const t = setup('restore-bug', [])
+  folderReady = async () => {
+    throw new Error('the folder is corrupt')
+  }
+  try {
+    t.message('Go')
+    await sleep(300)
+  } finally {
+    folderReady = async () => undefined
+  }
+  const error = t.events.find((e) => e.type === 'error')
+  assert.ok(error?.type === 'error')
+  assert.match(error.message, /Send a message to try again\.$/)
+  assert.equal(error.retrying, undefined)
+  assert.equal(turns(t.events), 0)
+})
