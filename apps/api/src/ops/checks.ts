@@ -167,7 +167,7 @@ export const RULES: Rule[] = [
     warning: 1,
     critical: 5,
     quietMs: 6 * 60 * MINUTE,
-    hint: "Its runner stayed away while its computer ran, and its install was not whole or systemd kept failing to start it (src/cloud.ts's startRunnerService): most likely a resume's disk restore that came back incomplete (boat's sandbox error says \"Restore incomplete\"). Check that its runner connected again: the restore may have lost more than the install (its link in ~/.brigade). Several at once points at boat's restores.",
+    hint: "Its runner stayed away while its computer ran, and its install was not whole: a file of it missing, or a Node.js that does not run (src/cloud.ts's startRunnerService): most likely a resume's disk restore that came back incomplete (boat's sandbox error says \"Restore incomplete\"). Check that its runner connected again: the restore may have lost more than the install (its link in ~/.brigade). Several at once points at boat's restores.",
   },
   {
     kind: 'cloud:runner-reinstall-failed',
