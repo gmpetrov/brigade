@@ -50,7 +50,7 @@ export const RELEASES: ChangelogRelease[] = [
           },
           {
             title: 'Antigravity, and Pi on your own keys',
-            text: 'Teammates can run on Antigravity, Google’s own CLI, on a Google account with an AI Pro or Ultra plan that you sign in to under Accounts. Google allows other apps to drive it only while a person is in the session, so it may suspend an account used by routines or background work. Teammates can also run on Pi with an OpenRouter key or an OpenAI-compatible endpoint you pay for; on Brigade Cloud, endpoints must be public https addresses.',
+            text: 'Teammates on a Mac, on Linux or on Brigade Cloud can run on Antigravity, Google’s own CLI, on a Google account with an AI Pro or Ultra plan that you sign in to under Accounts. Google allows other apps to drive it only while a person is in the session, so it may suspend an account used by routines or background work. Teammates can also run on Pi with an OpenRouter key or an OpenAI-compatible endpoint you pay for; on Brigade Cloud, endpoints must be public https addresses.',
             prs: [1036, 1056, 1058, 1061, 1045, 1049, 1050, 1051, 1064],
           },
           {
@@ -80,7 +80,7 @@ export const RELEASES: ChangelogRelease[] = [
           },
           {
             title: 'Usage limits',
-            text: 'Once you upgrade, add an account or the limit resets, resume every thread an account’s limit paused in one click, from Needs you, the thread or Accounts. A limit that does not say when it ends is tried again on its own after 1, 5, 15 and 30 minutes before the thread pauses.',
+            text: 'Once you upgrade, add an account or the limit resets, resume every thread an account’s limit paused in one click, from Needs you, the thread or Accounts. A temporary rate limit that does not say when it ends is tried again on its own after 1, 5, 15 and 30 minutes before the thread pauses.',
             prs: [1062, 1073],
           },
           {
