@@ -1102,12 +1102,22 @@ export class Folders {
   }
 
   /** Put a folder back from an archive or a backup: never backed up half-way. */
+  /**
+   * Unpacks into a folder not there before (ready, arrive). One cut off midway (a full disk, a
+   * truncated archive) is removed: left there, the turn's next try would find it and work in
+   * half its files, and the archive it came from would be deleted.
+   */
   private async unpack(file: string, workDir: string, runAs?: string) {
     this.unpacking.add(workDir)
     try {
       // A computer that replaced another has no teammate user before its first turn.
       if (runAs) await ensureUser(runAs)
-      await unpack(file, workDir, runAs)
+      await unpack(file, workDir, runAs).catch(async (error: unknown) => {
+        await run('rm', ['-rf', '--', workDir], { runAs }).catch((removing: unknown) =>
+          console.warn(`could not remove ${workDir}, half unpacked: ${String(removing)}`),
+        )
+        throw error
+      })
     } finally {
       this.unpacking.delete(workDir)
     }
