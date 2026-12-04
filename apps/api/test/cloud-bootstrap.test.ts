@@ -21,6 +21,7 @@ import {
   EGRESS_SCRIPT,
   GIVE_HOMES_BACK,
   setupScript,
+  startRunnerScript,
   TEAMMATE_HELPER,
   THREAD_HELPER,
   WALLPAPER_SCRIPT,
@@ -38,6 +39,8 @@ test('the helpers and the setup the computer runs are valid shell', () => {
   parses(setupScript())
   parses(bootstrapScript({ apiUrl: 'https://api.example.com', code: 'abc' }))
   parses(GIVE_HOMES_BACK)
+  parses(startRunnerScript('https://api.example.com', true))
+  parses(startRunnerScript('https://api.example.com', false))
   parses(EGRESS_SCRIPT)
 })
 
@@ -269,6 +272,175 @@ test("a restored computer's teammate homes are given back, only for users that e
   assert.deepEqual(giveBack(''), { status: 0, calls })
   // One that fails fails the run, after the others had theirs.
   assert.deepEqual(giveBack('bt-kai'), { status: 1, calls })
+})
+
+/**
+ * startRunnerScript on a computer of its own: /opt/brigade in a folder, root and
+ * systemd stubbed. systemctl and install log their calls; curl
+ * downloads the API's installer, which puts a whole install in place (a Node.js that runs too),
+ * fails, or is not there (`download: 'fails'`, curl's exit 22 on a 503, nothing written).
+ */
+function startRunner(
+  options: {
+    reinstall?: boolean
+    wrapper?: boolean
+    nodeRuns?: boolean
+    installer?: 'works' | 'fails' | 'leaves-it-broken'
+    download?: 'works' | 'fails'
+    locked?: boolean
+  } = {},
+) {
+  const {
+    reinstall = true,
+    wrapper = true,
+    nodeRuns = true,
+    installer = 'works',
+    download = 'works',
+    locked = false,
+  } = options
+  const dir = mkdtempSync(join(tmpdir(), 'start-runner-'))
+  const opt = join(dir, 'opt')
+  const bin = join(dir, 'bin')
+  for (const sub of ['opt/bin', 'opt/runner/dist', 'opt/node/bin', 'bin', 'lock'])
+    mkdirSync(join(dir, sub), { recursive: true })
+  const node = join(opt, 'node/bin/node')
+  writeFileSync(node, `#!/bin/sh\nexit ${nodeRuns ? 0 : 1}\n`, { mode: 0o755 })
+  writeFileSync(join(opt, 'runner/dist/index.js'), '')
+  const wrapperText = `#!/bin/sh\nexport BRIGADE_SUPERVISED=1\nwhile :; do\n  "${node}" "${opt}/runner/dist/index.js" "$@"\n  CODE=$?\n  [ "$CODE" -eq 75 ] || exit "$CODE"\ndone\n`
+  if (wrapper) writeFileSync(join(opt, 'bin/brigade-runner'), wrapperText, { mode: 0o755 })
+  const log = join(dir, 'calls.log')
+  writeFileSync(log, '')
+  const stub = (name: string, body: string) =>
+    writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+  // As root or as the brigade user: here, the user it runs as logged.
+  stub(
+    'sudo',
+    [
+      'U=',
+      'while case "$1" in -u) U=$2; shift 2 ;; -H) shift ;; *) false ;; esac; do :; done',
+      '[ -z "$U" ] || echo "as $U: $1" >>"$LOG"',
+      'exec "$@"',
+    ].join('\n'),
+  )
+  stub('install', 'echo "install $*" >>"$LOG"')
+  // flock -n -E 75 <lock> <command…>: the command run, unless another holds the lock.
+  stub('flock', '[ -z "$LOCKED" ] || exit "$3"\nshift 4\nexec "$@"')
+  stub('systemctl', 'echo "systemctl $*" >>"$LOG"')
+  const quoted = (text: string) => `'${text.replaceAll("'", "'\\''")}'`
+  writeFileSync(
+    join(dir, 'install.sh'),
+    installer === 'fails'
+      ? 'echo "Runner bundle checksum mismatch" >&2; exit 1\n'
+      : [
+          'echo "installer into $BRIGADE_INSTALL_DIR" >>"$LOG"',
+          ...(installer === 'leaves-it-broken'
+            ? []
+            : [
+                `printf '%s' ${quoted(wrapperText)} >"$BRIGADE_INSTALL_DIR/bin/brigade-runner"`,
+                'chmod +x "$BRIGADE_INSTALL_DIR/bin/brigade-runner"',
+                `printf '#!/bin/sh\\nexit 0\\n' >"$BRIGADE_INSTALL_DIR/node/bin/node"`,
+              ]),
+          '',
+        ].join('\n'),
+  )
+  // curl -fsSL <url> -o <file>
+  stub(
+    'curl',
+    download === 'fails'
+      ? 'echo "curl: (22) The requested URL returned error: 503" >&2; exit 22'
+      : `echo "curl $1 $2" >>"$LOG"; cp "${join(dir, 'install.sh')}" "$4"`,
+  )
+  const script = startRunnerScript('https://api.example.com', reinstall).replaceAll(
+    '/opt/brigade',
+    opt,
+  )
+  const result = spawnSync('sh', ['-c', script], {
+    env: {
+      PATH: `${bin}:/usr/bin:/bin`,
+      LOG: log,
+      LOCKED: locked ? '1' : '',
+    },
+    encoding: 'utf8',
+  })
+  return {
+    status: result.status,
+    stdout: result.stdout.trim().split('\n').filter(Boolean),
+    calls: readFileSync(log, 'utf8')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.replaceAll(opt, '/opt/brigade')),
+  }
+}
+
+/** What a runner's whole install answers to its node check, as the brigade user. */
+const NODE_CHECK = 'as brigade: /opt/brigade/node/bin/node'
+
+/** The computer's install lock's folder, made only root's before the lock is taken. */
+const LOCK_FOLDER = 'install -d -o root -g root -m 700 /run/brigade-runner-install'
+
+test('a runner away whose install is whole only has its service started', () => {
+  // Even one systemd keeps restarting (Dec 4 review: its last retry may be the one that
+  // connected and took a turn): its install is not touched.
+  const script = startRunnerScript('https://api.example.com', true)
+  assert.doesNotMatch(script, /NRestarts/)
+  assert.deepEqual(startRunner(), {
+    status: 0,
+    stdout: [],
+    calls: [NODE_CHECK, 'systemctl start brigade-runner'],
+  })
+})
+
+test('a runner whose wrapper a disk restore lost is installed again, then restarted once whole', () => {
+  const reinstalled = [
+    LOCK_FOLDER,
+    'install -d -o brigade -g brigade -m 755 /opt/brigade',
+    'as brigade: env',
+    'curl -fsSL https://api.example.com/runner/install.sh',
+    'installer into /opt/brigade',
+    NODE_CHECK,
+    'systemctl restart brigade-runner',
+  ]
+  assert.deepEqual(startRunner({ wrapper: false }), {
+    status: 0,
+    stdout: ['reinstalling', 'reinstalled'],
+    calls: reinstalled,
+  })
+  // A Node.js that no longer runs (a file of it lost).
+  assert.deepEqual(startRunner({ nodeRuns: false }).calls, [NODE_CHECK, ...reinstalled])
+})
+
+test("a runner's install is not tried while the API holds it back or another runs, nor restarted when it fails", () => {
+  assert.deepEqual(startRunner({ wrapper: false, reinstall: false }), {
+    status: 0,
+    stdout: [],
+    calls: ['systemctl start brigade-runner'],
+  })
+  // Another reinstall holds the computer's lock, taken as root in a folder only root can enter
+  // (in /run/lock anyone can make the file first; a file anyone can read, anyone can hold the
+  // lock on): nothing done.
+  const script = startRunnerScript('https://api.example.com', true)
+  assert.match(
+    script,
+    /^sudo install -d -o root -g root -m 700 \/run\/brigade-runner-install \|\| exit 1\nsudo flock -n -E 75 \/run\/brigade-runner-install\/lock sh -s <<'INSTALL'$/m,
+  )
+  assert.doesNotMatch(script, /\/run\/lock\//)
+  assert.deepEqual(startRunner({ wrapper: false, locked: true }), {
+    status: 0,
+    stdout: ['reinstall under way'],
+    calls: [LOCK_FOLDER],
+  })
+  // The installer fails, its download fails (nothing to run: no success), or it leaves the
+  // install broken: no restart, and the API hears of the failure.
+  for (const failing of [
+    startRunner({ wrapper: false, installer: 'fails' }),
+    startRunner({ wrapper: false, download: 'fails' }),
+    startRunner({ wrapper: false, installer: 'leaves-it-broken' }),
+  ]) {
+    assert.equal(failing.status, 1, failing.calls.join('\n'))
+    assert.deepEqual(failing.stdout, ['reinstalling'])
+    assert.ok(!failing.calls.some((call) => call.startsWith('systemctl')), failing.calls.join('\n'))
+  }
 })
 
 /**
