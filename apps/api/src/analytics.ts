@@ -392,9 +392,10 @@ export function signupMethod(path: string | undefined) {
 /**
  * Keep where the person came from on the user, once (a user that has it keeps it), and send
  * `signed_up` with it. The sign-up page sends it with the code (`signupSource` in the body),
- * or through Google's round trip (the OAuth state's `additionalData.signupSource`). A guest of
- * Brigade.app, whose window knows nothing of the site, takes the source of a download from the
- * same address (src/download-source.ts).
+ * or through Google's round trip (the OAuth state's `additionalData.signupSource`). A sign-up
+ * that says nothing of where it came from (Brigade.app's, whose window or browser tab knows
+ * nothing of the site) takes the source of a download from the same address
+ * (src/download-source.ts).
  */
 export async function recordSignup(
   user: { id: string; email: string },
@@ -408,7 +409,9 @@ export async function recordSignup(
   }
   const method = signupMethod(context?.path)
   let source = parseSignupSource(raw)
-  if (method === 'guest' && unknownSource(source)) {
+  // Not only a guest's: Brigade.app signs in through the browser too (Google or a code, guest
+  // mode being off), in a tab that knows nothing of the site.
+  if (unknownSource(source)) {
     const downloaded = await takeDownloadSource(
       ipOf(context?.headers ?? context?.request?.headers),
     ).catch(() => undefined)
