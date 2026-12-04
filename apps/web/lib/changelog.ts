@@ -29,6 +29,154 @@ export type ChangelogRelease = {
 
 export const RELEASES: ChangelogRelease[] = [
   {
+    slug: '2026-12-04',
+    version: '0.8.0',
+    title: 'Sub-threads two levels deep, a model per thread and a new Library',
+    summary:
+      'Teammates split big work into sub-threads that start their own, each on the computer that fits, and you can pick any model you have an account for for one thread. Teammates also run on Antigravity, and on Pi with an OpenRouter key or an OpenAI-compatible endpoint, and Gmail and Google Drive are open to everyone. The Library has cards with previews, pinned files in the sidebar and one viewer for every file.',
+    sections: [
+      {
+        heading: 'Highlights',
+        items: [
+          {
+            title: 'Sub-threads two levels deep',
+            text: 'A sub-thread can start sub-threads of its own, two levels deep, with up to eight at work in one tree. Each runs on the computer that fits: its parent’s, Brigade Cloud for long or heavy work, or your own computer, only when you asked for it. Thread details show the tree, folded from its title, and the sidebar marks sub-threads that run on a member’s computer.',
+            prs: [1003, 1009, 1010],
+          },
+          {
+            title: 'A model for one thread',
+            text: 'Pick a model for one thread from the composer’s + menu, of any provider you have an account for on the thread’s computer; it applies from the next turn, and the menu’s Model line names the model in use. Owners and admins can keep it as the teammate’s own. A field searches the model lists, and a routine can name the model and effort its runs start on.',
+            prs: [1034, 1038, 1052, 1043],
+          },
+          {
+            title: 'Antigravity, and Pi on your own keys',
+            text: 'Teammates can run on Antigravity, Google’s own CLI, on a Google account with an AI Pro or Ultra plan that you sign in to under Accounts. Google allows other apps to drive it only while a person is in the session, so it may suspend an account used by routines or background work. Teammates can also run on Pi with an OpenRouter key or an OpenAI-compatible endpoint you pay for; on Brigade Cloud, endpoints must be public https addresses.',
+            prs: [1036, 1056, 1058, 1061, 1045, 1049, 1050, 1051, 1064],
+          },
+          {
+            title: 'Gmail and Google Drive for everyone',
+            text: 'Brigade passed Google’s CASA security assessment, so everyone can now connect Gmail and Google Drive.',
+            prs: [1029],
+          },
+          {
+            title: 'A new Library',
+            text: 'The Library shows files as cards with previews, starts new files from Make something new, and keeps its actions in one toolbar. Pin a file to the sidebar, where it sits and drags among pinned threads and lists and has its own ⋯ menu, and filter the Library to files with a public link. Every file opens in one frame, with Share, Rename, Move and Duplicate, zoom for images and PDFs, and playback for videos. Memory moves to Settings, beside Skills.',
+            prs: [1016, 1018, 1019, 1020],
+          },
+          {
+            title: 'Design canvas',
+            text: 'Screens sit in rows and sections instead of one long strip. Open one screen alone from the screen list and step through them with the arrow keys, zoom from a menu, and find your way with a minimap. A design’s public link now shows every screen on a read-only canvas.',
+            prs: [1017, 1021],
+          },
+        ],
+      },
+      {
+        heading: 'Improvements',
+        items: [
+          {
+            title: 'One row per subscription',
+            text: 'A plan signed in on several computers is one row in the Usage menu, and a limit reached on one computer counts on all of them, so the next thread no longer goes into the same limit.',
+            prs: [1014],
+          },
+          {
+            title: 'Usage limits',
+            text: 'Once you upgrade, add an account or the limit resets, resume every thread an account’s limit paused in one click, from Needs you, the thread or Accounts. A limit that does not say when it ends is tried again on its own after 1, 5, 15 and 30 minutes before the thread pauses.',
+            prs: [1062, 1073],
+          },
+          {
+            title: 'Signing in again',
+            text: 'A Claude login that reached its time limit shows Sign in again rather than only Try again, and a Claude login on your own computer that expired can be signed in again from Brigade, from the thread or Accounts.',
+            prs: [1075, 1078],
+          },
+          {
+            title: 'Library access',
+            text: 'New teammates can read and write the library. A teammate without access asks in a ticket, where an owner or admin grants a folder or the whole library in one click.',
+            prs: [1067],
+          },
+          {
+            title: 'Files in threads',
+            text: 'A Markdown file a teammate names from its working folder opens in the document panel like a library document, with the editor, Ask, Undo and Redo, and edits save to the teammate’s folder. Images a Markdown file links by a relative path show inline.',
+            prs: [1065, 1063],
+          },
+          {
+            title: 'Previews on your computer',
+            text: 'A preview running on your own computer shows in the Preview pane: Chrome asks for access to your local network, and Safari opens it in a new tab.',
+            prs: [1005],
+          },
+          {
+            title: 'Questions from Claude Code',
+            text: 'A teammate on Claude Code asks its questions as Codex does: the question opens and your answer reaches it as a message, instead of a turn that could hang when nobody answered within 10 minutes.',
+            prs: [1011],
+          },
+          {
+            title: 'Codex',
+            text: 'New Codex threads on a Mac or Linux computer no longer show up in your own ChatGPT and Codex apps, and a Codex teammate on ChatGPT Free or Go runs GPT-6 Luna on Default instead of failing every turn.',
+            prs: [1040, 1054],
+          },
+          {
+            title: 'Inbox and email',
+            text: 'In progress holds only conversations a teammate’s thread has. Mail a Google Group relays to a mailbox from its own address is read as its sender’s, so teammates can answer it.',
+            prs: [1076, 1077],
+          },
+          {
+            title: 'Around the dashboard',
+            text: 'The thread’s pill shows who leads it in a small badge under the avatars, project pages load faster, and a sidebar card shows where Give feedback lives. Claude Code 2.1.336 and Codex 0.173.0 run teammates.',
+            prs: [1074, 1071, 1070, 1072, 1013],
+          },
+          {
+            title: 'Site',
+            text: 'On phones, the landing page offers a sign-up instead of a download, Get your 24/7 AI team goes straight to the sign-up, and the pricing, changelog, guides and legal pages share the landing’s header and footer. Made with Brigade shows on public links on phones too.',
+            prs: [999, 1004, 1024],
+          },
+        ],
+      },
+      {
+        heading: 'Security',
+        items: [
+          {
+            title: 'After the CASA assessment',
+            text: 'The sign-in routes kept only for the assessment’s scanner are closed, and a session can no longer be sent as a bearer token.',
+            prs: [1029],
+          },
+        ],
+      },
+      {
+        heading: 'Fixes',
+        items: [
+          {
+            title: 'Previews',
+            text: 'Every write from a preview at brigade.surf failed with “cross-origin request denied”: previews work again.',
+            prs: [1015],
+          },
+          {
+            title: 'Threads',
+            text: 'A thread opened from cache or reconnecting no longer flashes Not delivered, long suggested replies stay on one line with the whole text on hover, the composer no longer locks the page in an update loop, and Rename in a thread’s panel menu works in Brigade.app.',
+            prs: [1059, 1057, 1031, 1025],
+          },
+          {
+            title: 'Replaced videos',
+            text: 'A library video saved again at the same path plays its new version instead of the one the browser kept.',
+            prs: [1069],
+          },
+          {
+            title: 'After sleep',
+            text: 'A computer that slept reconnects to Brigade when it wakes.',
+            prs: [1037],
+          },
+        ],
+      },
+      {
+        heading: 'Brigade.app',
+        items: [
+          {
+            title: '0.4.11',
+            text: 'Prepares Brigade.app for a feature still being tried; nothing changes in how you use it yet.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     slug: '2026-11-27',
     version: '0.7.0',
     title: 'Chief’s first meeting, Profile and a signed Windows app',
