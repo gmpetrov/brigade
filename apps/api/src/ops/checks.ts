@@ -162,12 +162,12 @@ export const RULES: Rule[] = [
   },
   {
     kind: 'cloud:runner-reinstalled',
-    title: "A cloud computer's runner install was broken: installed again",
+    title: "A cloud computer's runner install was broken: installed again and restarted",
     windowMs: 60 * MINUTE,
     warning: 1,
     critical: 5,
     quietMs: 6 * 60 * MINUTE,
-    hint: "Its runner stayed away while its computer ran, and its install was not whole or systemd kept failing to start it (src/cloud.ts's startRunnerService): most likely a resume's disk restore that came back incomplete (boat's sandbox error says \"Restore incomplete\"). It is back; several at once points at boat's restores.",
+    hint: "Its runner stayed away while its computer ran, and its install was not whole or systemd kept failing to start it (src/cloud.ts's startRunnerService): most likely a resume's disk restore that came back incomplete (boat's sandbox error says \"Restore incomplete\"). Check that its runner connected again: the restore may have lost more than the install (its link in ~/.brigade). Several at once points at boat's restores.",
   },
   {
     kind: 'cloud:runner-reinstall-failed',

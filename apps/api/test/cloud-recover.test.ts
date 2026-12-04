@@ -72,7 +72,7 @@ const boat = {
   /** Sandboxes whose next stop fails on the way (a 503), once. */
   failStopOnce: new Set<string>(),
   /** By sandbox: what its machine answers a command; boat cannot reach it unless said. */
-  answers: new Map<string, { exitCode: number; stdout: string }>(),
+  answers: new Map<string, { exitCode: number; stdout: string; until?: Promise<void> }>(),
   /** The commands machines with an answer ran. */
   ran: [] as { sandbox: string; command: string }[],
 }
@@ -148,6 +148,7 @@ Object.assign(BoatApi.prototype, {
     const answer = boat.answers.get(sandboxId)
     if (!answer) throw new Error('the sandbox agent is not reachable')
     boat.ran.push({ sandbox: sandboxId, command: commandRequest.command })
+    await answer.until
     return { exitCode: answer.exitCode, stdout: answer.stdout, stderr: '' }
   },
 })
@@ -545,6 +546,48 @@ test(
     }
   },
 )
+
+test('a reinstall boat has not finished is not joined by another start', { skip }, async () => {
+  const computer = await runningComputer(30)
+  const sandbox = sandboxOf(computer)
+  const hub = localHub(workspaceId)
+  hub.runnerAway(computer.id, Date.now() - 10 * MIN)
+  savedAgo(computer, 1)
+  let finish = () => {}
+  const until = new Promise<void>((resolve) => (finish = resolve))
+  boat.answers.set(sandbox, { exitCode: 0, stdout: 'reinstalling\nreinstalled\n', until })
+  const ran = () => boat.ran.filter((r) => r.sandbox === sandbox).length
+  const now = Date.now()
+  mock.timers.enable({ apis: ['Date'], now })
+  try {
+    hub.touch(computer.id)
+    await inHub(() => cloud.checkIdle(computer))
+    for (let i = 0; i < 200 && ran() < 1; i++)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.equal(ran(), 1)
+    // 6 minutes on, boat still running the install (a command may take 10): no second one.
+    mock.timers.setTime(now + 6 * MIN)
+    hub.touch(computer.id)
+    await inHub(() => cloud.checkIdle(computer))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.equal(ran(), 1)
+    finish()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    // Once it ended, the next minute's check may start it again (here, only start it).
+    boat.answers.set(sandbox, { exitCode: 0, stdout: '' })
+    mock.timers.setTime(now + 12 * MIN)
+    hub.touch(computer.id)
+    await inHub(() => cloud.checkIdle(computer))
+    for (let i = 0; i < 200 && ran() < 2; i++)
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.equal(ran(), 2)
+    assert.match(boat.ran.filter((r) => r.sandbox === sandbox)[1]!.command, /^if \[ 0 = 0 \]/m)
+  } finally {
+    finish()
+    mock.timers.reset()
+    boat.answers.delete(sandbox)
+  }
+})
 
 test('a machine boat still saves is left as it is, its runner away or not', { skip }, async () => {
   const computer = await runningComputer(60)

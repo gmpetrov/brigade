@@ -82,6 +82,8 @@ const state = () =>
     runnerStarted: new Map<string, number>(),
     /** When each last had its runner installed again for it (startRunnerService). */
     runnerReinstalled: new Map<string, number>(),
+    /** Starts of runners' services under way with the provider: one at a time each. */
+    runnerStarting: new Set<string>(),
     /** Recoveries under way (recoverAway): one at a time each. */
     recovering: new Set<string>(),
   }))
@@ -1038,9 +1040,22 @@ const RUNNER_REINSTALL_EVERY_MS = 60 * 60_000
 async function startRunnerService(computer: Computer, ref: ComputerRef) {
   // Its status just changed: its runner may still be on its way.
   if (Date.now() - computer.updatedAt.getTime() < RUNNER_LOST_MS) return
-  const { runnerStarted, runnerReinstalled } = state()
+  const { runnerStarted, runnerReinstalled, runnerStarting } = state()
   if (Date.now() - (runnerStarted.get(computer.id) ?? 0) < RUNNER_START_EVERY_MS) return
+  // A reinstall can take boat's whole 10 minutes for a command: the next one waits for it (the
+  // script also takes a lock on the computer, for a hub that restarted meanwhile).
+  if (runnerStarting.has(computer.id)) return
   runnerStarted.set(computer.id, Date.now())
+  runnerStarting.add(computer.id)
+  try {
+    await startRunnerServiceNow(computer, ref)
+  } finally {
+    runnerStarting.delete(computer.id)
+  }
+}
+
+async function startRunnerServiceNow(computer: Computer, ref: ComputerRef) {
+  const { runnerReinstalled } = state()
   console.warn(`computer ${computer.id} up without its runner: starting its service`)
   const hub = currentHub(computer.workspaceId)
   const sentAt = Date.now()
@@ -1048,6 +1063,10 @@ async function startRunnerService(computer: Computer, ref: ComputerRef) {
     Date.now() - (runnerReinstalled.get(computer.id) ?? 0) >= RUNNER_REINSTALL_EVERY_MS
   // Whether boat still gets a command to the machine, which its snapshots do not tell: on Nov 18
   // they went on for 34 minutes after a resume whose machine never ran a command (recoveryStep).
+  // A reply lost on the way leaves a reinstall uncounted, on purpose: the next start installs
+  // again only if the install is still broken, and the script's lock keeps two from overlapping.
+  // Counted, a resumed machine that froze, its commands never ending for its first 15 minutes
+  // or so (Nov 19), would have its broken install left for the hour.
   const result = await provider!
     .exec(ref, startRunnerScript(env.API_URL, mayReinstall))
     .catch((error: unknown) => {
