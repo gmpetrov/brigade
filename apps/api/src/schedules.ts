@@ -98,6 +98,8 @@ type Changes = {
   run?: HarnessRun | null
   /** null: back to the harness's default. */
   effort?: Effort | null
+  /** Silent: its next runs start quiet (Schedule.quiet). */
+  quiet?: boolean
 }
 
 const findSchedule = (db: ScopedDb, id: string) =>
@@ -247,6 +249,8 @@ export async function createSchedule(
     run?: HarnessRun | null | undefined
     /** How hard its runs think; none: the harness's default. */
     effort?: Effort | null | undefined
+    /** Silent: its runs stay out of the sidebar until a person takes part or one needs a person. */
+    quiet?: boolean | undefined
   },
   by: { memberId: string; teammateId?: string },
 ) {
@@ -269,6 +273,7 @@ export async function createSchedule(
       harness: input.run?.harness ?? null,
       model: input.run?.model ?? null,
       effort: input.effort ?? null,
+      quiet: input.quiet ?? false,
       nextRunAt: upcoming(input.cron, input.timezone),
     } as never,
   })
@@ -322,6 +327,7 @@ async function applyChanges(
         ? { harness: changes.run?.harness ?? null, model: changes.run?.model ?? null }
         : {}),
       ...(changes.effort !== undefined ? { effort: changes.effort } : {}),
+      ...(changes.quiet !== undefined ? { quiet: changes.quiet } : {}),
       cron,
       timezone,
       ...(paused
@@ -532,6 +538,9 @@ export async function fire(
       projectId: parent ? parent.projectId : schedule.projectId,
       run: ownRun,
       effort: scheduleEffort(schedule),
+      // Silent: out of the sidebar, Today and notifications until a person takes part or it
+      // needs one (Session.quiet). A run reporting to a thread is out of them already, as a child.
+      ...(schedule.quiet && !parent ? { quiet: true } : {}),
       ...(runId ? { playbookRunId: runId } : {}),
     })
     if (runId) await settleRun(db, runId, outcome === 'offline' ? null : thread.id)
@@ -631,12 +640,15 @@ const brief = (s: {
   harness: string | null
   model: string | null
   effort: string | null
+  quiet: boolean
 }) => ({
   scheduleId: s.id,
   title: s.title,
   cron: s.cron,
   timezone: s.timezone,
   paused: s.pausedAt !== null,
+  // Its runs stay out of the sidebar until a person takes part or one needs a person.
+  quiet: s.quiet,
   // Its runs' own model and effort; unset: the teammate's own model, the harness's default effort.
   ...(scheduleRun(s)
     ? { model: s.model, modelName: modelLabel(scheduleRun(s)!.harness, s.model) }
@@ -841,6 +853,7 @@ export async function handleScheduleCall(
           initiativeId: await missionIdOfThread(db, session.id),
           run,
           effort: op.effort ?? null,
+          quiet: op.quiet ?? false,
         },
         // Owned by the thread's starter: they asked, and its runs spend their accounts.
         { memberId: person, teammateId: teammate.id },

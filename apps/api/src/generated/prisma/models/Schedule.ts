@@ -46,6 +46,7 @@ export type ScheduleMinAggregateOutputType = {
   harness: string | null
   model: string | null
   effort: string | null
+  quiet: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
   playbookInstallationId: string | null
@@ -73,6 +74,7 @@ export type ScheduleMaxAggregateOutputType = {
   harness: string | null
   model: string | null
   effort: string | null
+  quiet: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
   playbookInstallationId: string | null
@@ -100,6 +102,7 @@ export type ScheduleCountAggregateOutputType = {
   harness: number
   model: number
   effort: number
+  quiet: number
   createdAt: number
   updatedAt: number
   playbookInstallationId: number
@@ -129,6 +132,7 @@ export type ScheduleMinAggregateInputType = {
   harness?: true
   model?: true
   effort?: true
+  quiet?: true
   createdAt?: true
   updatedAt?: true
   playbookInstallationId?: true
@@ -156,6 +160,7 @@ export type ScheduleMaxAggregateInputType = {
   harness?: true
   model?: true
   effort?: true
+  quiet?: true
   createdAt?: true
   updatedAt?: true
   playbookInstallationId?: true
@@ -183,6 +188,7 @@ export type ScheduleCountAggregateInputType = {
   harness?: true
   model?: true
   effort?: true
+  quiet?: true
   createdAt?: true
   updatedAt?: true
   playbookInstallationId?: true
@@ -283,6 +289,7 @@ export type ScheduleGroupByOutputType = {
   harness: string | null
   model: string | null
   effort: string | null
+  quiet: boolean
   createdAt: Date
   updatedAt: Date
   playbookInstallationId: string | null
@@ -331,6 +338,7 @@ export type ScheduleWhereInput = {
   harness?: Prisma.StringNullableFilter<"Schedule"> | string | null
   model?: Prisma.StringNullableFilter<"Schedule"> | string | null
   effort?: Prisma.StringNullableFilter<"Schedule"> | string | null
+  quiet?: Prisma.BoolFilter<"Schedule"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Schedule"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Schedule"> | Date | string
   playbookInstallationId?: Prisma.StringNullableFilter<"Schedule"> | string | null
@@ -367,6 +375,7 @@ export type ScheduleOrderByWithRelationInput = {
   harness?: Prisma.SortOrderInput | Prisma.SortOrder
   model?: Prisma.SortOrderInput | Prisma.SortOrder
   effort?: Prisma.SortOrderInput | Prisma.SortOrder
+  quiet?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   playbookInstallationId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -406,6 +415,7 @@ export type ScheduleWhereUniqueInput = Prisma.AtLeast<{
   harness?: Prisma.StringNullableFilter<"Schedule"> | string | null
   model?: Prisma.StringNullableFilter<"Schedule"> | string | null
   effort?: Prisma.StringNullableFilter<"Schedule"> | string | null
+  quiet?: Prisma.BoolFilter<"Schedule"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Schedule"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Schedule"> | Date | string
   playbookInstallationId?: Prisma.StringNullableFilter<"Schedule"> | string | null
@@ -442,6 +452,7 @@ export type ScheduleOrderByWithAggregationInput = {
   harness?: Prisma.SortOrderInput | Prisma.SortOrder
   model?: Prisma.SortOrderInput | Prisma.SortOrder
   effort?: Prisma.SortOrderInput | Prisma.SortOrder
+  quiet?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   playbookInstallationId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -475,6 +486,7 @@ export type ScheduleScalarWhereWithAggregatesInput = {
   harness?: Prisma.StringNullableWithAggregatesFilter<"Schedule"> | string | null
   model?: Prisma.StringNullableWithAggregatesFilter<"Schedule"> | string | null
   effort?: Prisma.StringNullableWithAggregatesFilter<"Schedule"> | string | null
+  quiet?: Prisma.BoolWithAggregatesFilter<"Schedule"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Schedule"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Schedule"> | Date | string
   playbookInstallationId?: Prisma.StringNullableWithAggregatesFilter<"Schedule"> | string | null
@@ -496,6 +508,7 @@ export type ScheduleCreateInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutSchedulesInput
@@ -530,6 +543,7 @@ export type ScheduleUncheckedCreateInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -552,6 +566,7 @@ export type ScheduleUpdateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSchedulesNestedInput
@@ -586,6 +601,7 @@ export type ScheduleUncheckedUpdateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -614,6 +630,7 @@ export type ScheduleCreateManyInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -635,6 +652,7 @@ export type ScheduleUpdateManyMutationInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -660,6 +678,7 @@ export type ScheduleUncheckedUpdateManyInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -702,6 +721,7 @@ export type ScheduleCountOrderByAggregateInput = {
   harness?: Prisma.SortOrder
   model?: Prisma.SortOrder
   effort?: Prisma.SortOrder
+  quiet?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   playbookInstallationId?: Prisma.SortOrder
@@ -729,6 +749,7 @@ export type ScheduleMaxOrderByAggregateInput = {
   harness?: Prisma.SortOrder
   model?: Prisma.SortOrder
   effort?: Prisma.SortOrder
+  quiet?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   playbookInstallationId?: Prisma.SortOrder
@@ -756,6 +777,7 @@ export type ScheduleMinOrderByAggregateInput = {
   harness?: Prisma.SortOrder
   model?: Prisma.SortOrder
   effort?: Prisma.SortOrder
+  quiet?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   playbookInstallationId?: Prisma.SortOrder
@@ -1129,6 +1151,7 @@ export type ScheduleCreateWithoutOwnerInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutSchedulesInput
@@ -1161,6 +1184,7 @@ export type ScheduleUncheckedCreateWithoutOwnerInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -1218,6 +1242,7 @@ export type ScheduleScalarWhereInput = {
   harness?: Prisma.StringNullableFilter<"Schedule"> | string | null
   model?: Prisma.StringNullableFilter<"Schedule"> | string | null
   effort?: Prisma.StringNullableFilter<"Schedule"> | string | null
+  quiet?: Prisma.BoolFilter<"Schedule"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Schedule"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Schedule"> | Date | string
   playbookInstallationId?: Prisma.StringNullableFilter<"Schedule"> | string | null
@@ -1239,6 +1264,7 @@ export type ScheduleCreateWithoutWorkspaceInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   teammate: Prisma.TeammateCreateNestedOneWithoutSchedulesInput
@@ -1271,6 +1297,7 @@ export type ScheduleUncheckedCreateWithoutWorkspaceInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -1319,6 +1346,7 @@ export type ScheduleCreateWithoutTeammateInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutSchedulesInput
@@ -1351,6 +1379,7 @@ export type ScheduleUncheckedCreateWithoutTeammateInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -1383,6 +1412,7 @@ export type ScheduleCreateWithoutCreatedByTeammateInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutSchedulesInput
@@ -1415,6 +1445,7 @@ export type ScheduleUncheckedCreateWithoutCreatedByTeammateInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -1479,6 +1510,7 @@ export type ScheduleCreateWithoutSessionsInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutSchedulesInput
@@ -1512,6 +1544,7 @@ export type ScheduleUncheckedCreateWithoutSessionsInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -1538,6 +1571,7 @@ export type ScheduleCreateWithoutParentSessionInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutSchedulesInput
@@ -1570,6 +1604,7 @@ export type ScheduleUncheckedCreateWithoutParentSessionInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -1613,6 +1648,7 @@ export type ScheduleUpdateWithoutSessionsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSchedulesNestedInput
@@ -1646,6 +1682,7 @@ export type ScheduleUncheckedUpdateWithoutSessionsInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1683,6 +1720,7 @@ export type ScheduleCreateWithoutProjectInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutSchedulesInput
@@ -1715,6 +1753,7 @@ export type ScheduleUncheckedCreateWithoutProjectInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -1763,6 +1802,7 @@ export type ScheduleCreateWithoutPlaybookInstallationInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutSchedulesInput
@@ -1796,6 +1836,7 @@ export type ScheduleUncheckedCreateWithoutPlaybookInstallationInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   initiativeId?: string | null
@@ -1843,6 +1884,7 @@ export type ScheduleCreateWithoutInitiativeInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutSchedulesInput
@@ -1876,6 +1918,7 @@ export type ScheduleUncheckedCreateWithoutInitiativeInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -1928,6 +1971,7 @@ export type ScheduleCreateManyOwnerInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -1949,6 +1993,7 @@ export type ScheduleUpdateWithoutOwnerInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSchedulesNestedInput
@@ -1981,6 +2026,7 @@ export type ScheduleUncheckedUpdateWithoutOwnerInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2008,6 +2054,7 @@ export type ScheduleUncheckedUpdateManyWithoutOwnerInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2034,6 +2081,7 @@ export type ScheduleCreateManyWorkspaceInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -2055,6 +2103,7 @@ export type ScheduleUpdateWithoutWorkspaceInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   teammate?: Prisma.TeammateUpdateOneRequiredWithoutSchedulesNestedInput
@@ -2087,6 +2136,7 @@ export type ScheduleUncheckedUpdateWithoutWorkspaceInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2114,6 +2164,7 @@ export type ScheduleUncheckedUpdateManyWithoutWorkspaceInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2140,6 +2191,7 @@ export type ScheduleCreateManyTeammateInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -2166,6 +2218,7 @@ export type ScheduleCreateManyCreatedByTeammateInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -2187,6 +2240,7 @@ export type ScheduleUpdateWithoutTeammateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSchedulesNestedInput
@@ -2219,6 +2273,7 @@ export type ScheduleUncheckedUpdateWithoutTeammateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2246,6 +2301,7 @@ export type ScheduleUncheckedUpdateManyWithoutTeammateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2267,6 +2323,7 @@ export type ScheduleUpdateWithoutCreatedByTeammateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSchedulesNestedInput
@@ -2299,6 +2356,7 @@ export type ScheduleUncheckedUpdateWithoutCreatedByTeammateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2326,6 +2384,7 @@ export type ScheduleUncheckedUpdateManyWithoutCreatedByTeammateInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2352,6 +2411,7 @@ export type ScheduleCreateManyParentSessionInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -2373,6 +2433,7 @@ export type ScheduleUpdateWithoutParentSessionInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSchedulesNestedInput
@@ -2405,6 +2466,7 @@ export type ScheduleUncheckedUpdateWithoutParentSessionInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2432,6 +2494,7 @@ export type ScheduleUncheckedUpdateManyWithoutParentSessionInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2458,6 +2521,7 @@ export type ScheduleCreateManyProjectInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -2479,6 +2543,7 @@ export type ScheduleUpdateWithoutProjectInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSchedulesNestedInput
@@ -2511,6 +2576,7 @@ export type ScheduleUncheckedUpdateWithoutProjectInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2538,6 +2604,7 @@ export type ScheduleUncheckedUpdateManyWithoutProjectInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2565,6 +2632,7 @@ export type ScheduleCreateManyPlaybookInstallationInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   initiativeId?: string | null
@@ -2585,6 +2653,7 @@ export type ScheduleUpdateWithoutPlaybookInstallationInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSchedulesNestedInput
@@ -2618,6 +2687,7 @@ export type ScheduleUncheckedUpdateWithoutPlaybookInstallationInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   initiativeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2645,6 +2715,7 @@ export type ScheduleUncheckedUpdateManyWithoutPlaybookInstallationInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   initiativeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2671,6 +2742,7 @@ export type ScheduleCreateManyInitiativeInput = {
   harness?: string | null
   model?: string | null
   effort?: string | null
+  quiet?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   playbookInstallationId?: string | null
@@ -2691,6 +2763,7 @@ export type ScheduleUpdateWithoutInitiativeInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSchedulesNestedInput
@@ -2724,6 +2797,7 @@ export type ScheduleUncheckedUpdateWithoutInitiativeInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2751,6 +2825,7 @@ export type ScheduleUncheckedUpdateManyWithoutInitiativeInput = {
   harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   playbookInstallationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2808,6 +2883,7 @@ export type ScheduleSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   harness?: boolean
   model?: boolean
   effort?: boolean
+  quiet?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   playbookInstallationId?: boolean
@@ -2845,6 +2921,7 @@ export type ScheduleSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   harness?: boolean
   model?: boolean
   effort?: boolean
+  quiet?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   playbookInstallationId?: boolean
@@ -2880,6 +2957,7 @@ export type ScheduleSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   harness?: boolean
   model?: boolean
   effort?: boolean
+  quiet?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   playbookInstallationId?: boolean
@@ -2915,13 +2993,14 @@ export type ScheduleSelectScalar = {
   harness?: boolean
   model?: boolean
   effort?: boolean
+  quiet?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   playbookInstallationId?: boolean
   initiativeId?: boolean
 }
 
-export type ScheduleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "title" | "instructions" | "cron" | "timezone" | "ownerMemberId" | "createdByTeammateId" | "pausedAt" | "nextRunAt" | "lastError" | "missedAt" | "missedComputerId" | "projectId" | "parentSessionId" | "harness" | "model" | "effort" | "createdAt" | "updatedAt" | "playbookInstallationId" | "initiativeId", ExtArgs["result"]["schedule"]>
+export type ScheduleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "title" | "instructions" | "cron" | "timezone" | "ownerMemberId" | "createdByTeammateId" | "pausedAt" | "nextRunAt" | "lastError" | "missedAt" | "missedComputerId" | "projectId" | "parentSessionId" | "harness" | "model" | "effort" | "quiet" | "createdAt" | "updatedAt" | "playbookInstallationId" | "initiativeId", ExtArgs["result"]["schedule"]>
 export type ScheduleInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   teammate?: boolean | Prisma.TeammateDefaultArgs<ExtArgs>
@@ -3026,6 +3105,11 @@ export type $SchedulePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
      * How hard its runs think (Session.effort). Null: the harness's default.
      */
     effort: string | null
+    /**
+     * Silent: its runs start quiet (Session.quiet), out of the sidebar, Today and notifications
+     * until a person takes part or one needs a person. Its failures still reach its owner.
+     */
+    quiet: boolean
     createdAt: Date
     updatedAt: Date
     /**
@@ -3488,6 +3572,7 @@ export interface ScheduleFieldRefs {
   readonly harness: Prisma.FieldRef<"Schedule", 'String'>
   readonly model: Prisma.FieldRef<"Schedule", 'String'>
   readonly effort: Prisma.FieldRef<"Schedule", 'String'>
+  readonly quiet: Prisma.FieldRef<"Schedule", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"Schedule", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Schedule", 'DateTime'>
   readonly playbookInstallationId: Prisma.FieldRef<"Schedule", 'String'>

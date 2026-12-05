@@ -47,6 +47,19 @@ docs/hand-offs.md).
 - **Never silent.** When a run cannot start, the owner gets a `question` ticket. Only
   one is open per schedule at a time, as for triggers.
 - **History is the threads.** No separate table of runs: `Session.scheduleId` lists them.
+- **Silent, optionally.** A schedule may be silent (`Schedule.quiet`): each run of its own starts
+  quiet (`Session.quiet`, as a mailbox rule's thread), so it stays out of the sidebar's Threads,
+  Today's thread feed, the Board's cards and notifications until a person takes part in it (a
+  message, a takeover, a pin) or it needs one (a ticket opens in it), which sets
+  `surfacedAt`. The sidebar's Pinned lists leave its runs out too (`pinnedListThreads`): a run
+  linking a line of a pinned list needs nobody. Its run dots on Routines (the latest eight)
+  and search still find them, and Today's routines still shows its status.
+  Failures are never silent: a run that fails or cannot start reaches its owner under Needs
+  you as for any routine (`apps/api/src/failed.ts`). For upkeep such as sorting an inbox each
+  morning, where a run with nothing to say should take nobody's attention. A schedule that
+  reports to a thread ignores it: its runs are children, out of the sidebar already. The
+  editor offers it as **Silent**, the row's menu as **Make silent** and **Show runs in
+  sidebar**, the row says **Silent**; it applies to the next runs, not those already made.
 - **Its own model and effort, optionally.** A schedule may name the harness and model
   (`Schedule.harness`, `model`) and the effort (`Schedule.effort`) its runs start on, as a
   thread's pick does (`Session.harness`, `model`, `effort`; threadRun). Unset, a run uses the
@@ -169,7 +182,7 @@ handled by `handleScheduleCall` in `schedules.ts`, and answered with `connector.
   the thread's starter while no other member asks in it. A thread several people ask in, or
   one another member alone asks in, has no such person: it makes, lists and changes no
   schedule, and says why.
-- `create_schedule { title, instructions, cron, timezone?, attachToThread?, model?, effort? }`
+- `create_schedule { title, instructions, cron, timezone?, attachToThread?, quiet?, model?, effort? }`
   - Creates a schedule for the calling teammate, owned by the thread's starter.
   - Refused in a thread started by a trigger or a schedule, and in a thread several people
     ask in: a person sets one up from a thread of their own.
@@ -182,7 +195,7 @@ handled by `handleScheduleCall` in `schedules.ts`, and answered with `connector.
   - Lists the schedules this teammate runs that the thread's starter owns: title, when,
     next run, paused. Never another member's, with their instructions. In a thread several
     people ask in, none, with a `note` saying why.
-- `update_schedule { scheduleId, title?, instructions?, cron?, timezone?, paused?, model?, effort? }`
+- `update_schedule { scheduleId, title?, instructions?, cron?, timezone?, paused?, quiet?, model?, effort? }`
   - `model` or `effort` `"default"` puts back the teammate's own model or the default effort.
   - Changes a schedule this teammate runs. Only from a thread whose starter owns it,
     working for them alone. Another member's schedule is refused with the message of an

@@ -2353,6 +2353,11 @@ export function wakeupTools(call: ScheduleCaller): Record<string, Tool> {
  * schedule, on the thread starter's accounts. The API checks the thread (a
  * member's, not a trigger's or a schedule's) and whose schedules they are.
  */
+const QUIET =
+  'Silent: true keeps runs of their own out of the sidebar, Today and notifications, shown only once a ' +
+  'person takes part or a run needs one (a ticket); its failures still reach the person. false: back in ' +
+  'the sidebar.'
+
 export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
   return {
     create_schedule: tool({
@@ -2365,13 +2370,16 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
         'open a ticket instead. By default each run is a child thread of this one: it reports here and wakes you ' +
         'only when it has something to say, so follow-ups of this conversation (watch a fix, a release, a reply) ' +
         'come back here. attachToThread false makes runs stand alone in the sidebar, for reports of their own ' +
-        '(a weekly digest). Do not ask first; create it, then tell the person in one line when it runs.',
+        '(a weekly digest); with quiet true too, they stay out of the sidebar (upkeep such as sorting an inbox), ' +
+        'shown only once a person takes part or a run needs one. Do not ask first; create it, then tell the ' +
+        'person in one line when it runs.',
       inputSchema: jsonSchema<{
         title: string
         instructions: string
         cron: string
         timezone?: string
         attachToThread?: boolean
+        quiet?: boolean
         model?: string
         effort?: Effort
       }>({
@@ -2386,6 +2394,7 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
             description:
               'true (default): each run reports to this thread as its child. false: runs are threads of their own.',
           },
+          quiet: { type: 'boolean', description: QUIET },
           model: { type: 'string', description: SCHEDULE_MODEL },
           effort: { type: 'string', enum: EFFORT_IDS, description: SCHEDULE_EFFORT },
         },
@@ -2400,6 +2409,7 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
             cron: input.cron,
             ...(input.timezone ? { timezone: input.timezone } : {}),
             ...(input.attachToThread !== undefined ? { attachToThread: input.attachToThread } : {}),
+            ...(input.quiet !== undefined ? { quiet: input.quiet } : {}),
             ...(input.model ? { model: input.model } : {}),
             ...(input.effort ? { effort: input.effort } : {}),
           },
@@ -2418,8 +2428,8 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
     }),
     update_schedule: tool({
       description:
-        'Change one of your schedules when the person asks: its title, instructions, timing, model or effort, or ' +
-        'pause and resume it (paused). Only schedules that run on the accounts of the person in this thread. ' +
+        'Change one of your schedules when the person asks: its title, instructions, timing, model or effort, ' +
+        'make its runs silent (quiet), or pause and resume it (paused). Only schedules that run on the accounts of the person in this thread. ' +
         'Deleting is done by people, on the Routines page.',
       inputSchema: jsonSchema<{
         scheduleId: string
@@ -2428,6 +2438,7 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
         cron?: string
         timezone?: string
         paused?: boolean
+        quiet?: boolean
         model?: string
         effort?: Effort | 'default'
       }>({
@@ -2439,6 +2450,7 @@ export function scheduleTools(call: ScheduleCaller): Record<string, Tool> {
           cron: { type: 'string', description: CRON },
           timezone: { type: 'string', description: TIMEZONE },
           paused: { type: 'boolean', description: 'true pauses it, false resumes it' },
+          quiet: { type: 'boolean', description: `${QUIET} Applies to its next runs.` },
           model: {
             type: 'string',
             description: `${SCHEDULE_MODEL} "default": back to your own model.`,

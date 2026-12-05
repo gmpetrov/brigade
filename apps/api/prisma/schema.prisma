@@ -861,8 +861,9 @@ model Session {
   /// A run's thread stays out of the sidebar's Threads until a person first takes part in it
   /// (a message, a takeover, a pin): then this is set, and it stays there.
   surfacedAt           DateTime?
-  /// Started by a rule on a mailbox (an email trigger): out of the sidebar's Threads, like a
-  /// playbook's run, until a person takes part in it or it needs one (surfacedAt).
+  /// Started by a rule on a mailbox (an email trigger), or a silent routine's run (Schedule.quiet):
+  /// out of the sidebar's Threads, like a playbook's run, until a person takes part in it or it
+  /// needs one (surfacedAt).
   quiet                Boolean            @default(false)
   /// Emails it received or sent through Brigade's own addresses (the Email App).
   mailMessages         MailMessage[]
@@ -1022,6 +1023,9 @@ model Schedule {
   model                  String?
   /// How hard its runs think (Session.effort). Null: the harness's default.
   effort                 String?
+  /// Silent: its runs start quiet (Session.quiet), out of the sidebar, Today and notifications
+  /// until a person takes part or one needs a person. Its failures still reach its owner.
+  quiet                  Boolean               @default(false)
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
   sessions               Session[]             @relation("ScheduleRuns")

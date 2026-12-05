@@ -544,6 +544,9 @@ export async function pinnedListThreads(db: ScopedDb, memberId: string) {
     where: {
       archivedAt: null,
       parentId: null,
+      // Quiet ones (a playbook's run, a mailbox rule's, a silent routine's) once a person took
+      // part or one needs them, as in the sidebar's list: linking an item is neither.
+      OR: [{ playbookRunId: null, quiet: false }, { surfacedAt: { not: null } }],
       listItems: {
         some: { item: { document: { ...LIST_FILE, listPins: { some: { memberId } } } } },
       },

@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, harnessLabel, teammateModelLabel, type Schedule } from '@/lib/api'
 import { pickableModels, useEndpointModels } from '@/lib/endpoint-models'
@@ -189,6 +190,7 @@ export function ScheduleDialog({
   const [timezone, setTimezone] = useState('UTC')
   const [run, setRun] = useState<string>(DEFAULT)
   const [effort, setEffort] = useState<string>(DEFAULT)
+  const [quiet, setQuiet] = useState(false)
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const zones = useMemo(() => Intl.supportedValuesOf('timeZone'), [])
@@ -203,6 +205,7 @@ export function ScheduleDialog({
     setProjectId(schedule ? (schedule.projectId ?? 'none') : (initialProject ?? 'none'))
     setRun(runKey(savedRun(schedule)))
     setEffort(schedule?.effort ?? DEFAULT)
+    setQuiet(schedule?.quiet ?? false)
     setError(undefined)
   }, [open, schedule, initialProject, initialCron])
 
@@ -237,6 +240,7 @@ export function ScheduleDialog({
         ...(effort !== initialEffort
           ? { effort: effort === DEFAULT ? null : (effort as Effort) }
           : {}),
+        ...(quiet !== (schedule?.quiet ?? false) ? { quiet } : {}),
         // Reporting to a thread, it stays in that thread's project.
         ...(reports ? {} : { projectId: projectId === 'none' ? null : projectId }),
       }
@@ -471,6 +475,18 @@ export function ScheduleDialog({
               ))}
             </datalist>
           </Field>
+          {/* Reporting to a thread, its runs are out of the sidebar already, under that thread. */}
+          {!reports && (
+            <div className="flex flex-col gap-1">
+              <label className="flex items-center gap-2.5 text-sm">
+                <Switch checked={quiet} onCheckedChange={setQuiet} />
+                Silent
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Runs stay out of the sidebar and notifications unless they need you.
+              </p>
+            </div>
+          )}
 
           <div className="rounded-lg bg-secondary/60 px-3 py-2.5 text-sm" aria-live="polite">
             {problem ? (
