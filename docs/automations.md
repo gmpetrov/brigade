@@ -52,8 +52,8 @@ docs/hand-offs.md).
   Today's thread feed, the Board's cards and notifications until a person takes part in it (a
   message, a takeover, a pin) or it needs one (a ticket opens in it), which sets
   `surfacedAt`. The sidebar's Pinned lists leave its runs out too (`pinnedListThreads`): a run
-  linking a line of a pinned list needs nobody. Its run dots on Routines (the latest eight),
-  Today's routines and search still find them.
+  linking a line of a pinned list needs nobody. Its run dots on Routines (the latest eight)
+  and search still find them, and Today's routines still shows its status.
   Failures are never silent: a run that fails or cannot start reaches its owner under Needs
   you as for any routine (`apps/api/src/failed.ts`). For upkeep such as sorting an inbox each
   morning, where a run with nothing to say should take nobody's attention. A schedule that
