@@ -149,6 +149,27 @@ describe('silent routines', { skip: !database && 'no database answers' }, () => 
     assert.ok(list.includes(shown.id), "a routine's run is in the sidebar")
     assert.ok(!list.includes(hidden.id), "a silent routine's run is not")
 
+    // On a list Ada pinned, linked to one of its lines: still out of the sidebar, as linking an
+    // item needs no person.
+    const file = await db.document.create({
+      data: {
+        kind: 'library',
+        path: `Projects/Upkeep/inbox-${suffix}.md`,
+        contentType: 'text/markdown',
+        text: '* [ ] Sort the inbox\n',
+        size: 21,
+      },
+    } as never)
+    await db.listPin.create({ data: { memberId: ids.member, documentId: file.id } } as never)
+    const item = await db.listItem.create({
+      data: { id: `item-${suffix}`, documentId: file.id, text: 'Sort the inbox' },
+    } as never)
+    for (const run of [shown, hidden])
+      await db.listItemThread.create({ data: { itemId: item.id, sessionId: run.id } } as never)
+    list = await listed()
+    assert.ok(list.includes(shown.id), "a routine's run on a pinned list is in the sidebar")
+    assert.ok(!list.includes(hidden.id), 'a silent run on a pinned list is not')
+
     // It opens a ticket: it needs a person, so it is in the sidebar from now on.
     await db.ticket.create({
       data: { sessionId: hidden.id, type: 'question', title: 'Is this invoice urgent?' },
@@ -170,6 +191,11 @@ describe('silent routines', { skip: !database && 'no database answers' }, () => 
     const again = await fireOnce(silent.id)
     assert.equal(again.quiet, true)
     assert.ok(!(await listed()).includes(again.id))
+    // Pinned by Ada herself, it is in the sidebar.
+    await db.threadPin.create({
+      data: { memberId: ids.member, sessionId: again.id, position: 0 },
+    } as never)
+    assert.ok((await listed()).includes(again.id), 'a silent run Ada pinned is in the sidebar')
     // An edit that leaves it out keeps it.
     assert.equal((await send('PATCH', `/${silent.id}`, { title: 'Inbox' })).quiet, true)
   })
