@@ -20,6 +20,9 @@ hands out. It replaced the Tasks board (below).
 - **Where it came from stays.** `Session.startedFromId` names the thread that started it: its
   details link back there (From …), and that thread may write in it later.
 - **message_thread writes in a thread it started, a thread its teammate works in, or a child.**
+  A thread it started is one this thread started, or one its teammate started (start_thread) from
+  another of its threads for the same person: a setup that went on in a second thread still reaches
+  the threads the first one handed out.
   Headed with who wrote it and from where (`threadComment`, the words the Tasks board's comments
   used, so old ones read the same), under the starter's rights to write there; it reopens the
   thread if it was done. A thread its teammate works in is one at the top (not a child, not a

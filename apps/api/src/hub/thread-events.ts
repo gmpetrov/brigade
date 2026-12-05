@@ -13,6 +13,8 @@ import { currentHub } from './context.js'
 
 /** What a run of events opens or closes, tried again this long after it failed. */
 export const NOTE_RETRY_MS = 15_000
+/** How long an answer holds the ticket it is answering (decide.ts claimTicket). */
+export const TICKET_CLAIM_MS = 2 * 60_000
 /** How long it keeps failing before the thread goes on without it. */
 const NOTE_GIVE_UP_MS = 2 * 60_000
 /** When it first failed, by thread and the run's first event: the running hub's. */
@@ -318,7 +320,8 @@ async function preferWorkingDefault(
 }
 
 /**
- * An access ask for another teammate (`app.teammate`, by id or name, as the teammate wrote it)
+ * An access ask for another teammate (`app.teammate`, `library.teammate`, or the teammates a
+ * credential is for, `credential.teammates`: by id or name, as the teammate wrote it)
  * names it by id from the start, so the card and the grant always mean the same teammate, even
  * if one is renamed or two share a name: by its id, else the only one of that name. One no
  * teammate matches, or several do, stays as written, and granting it is refused.
@@ -352,7 +355,15 @@ export async function withTeammateIds(
           ? { ...ask, app: { ...ask.app, teammate: await resolve(ask.app.teammate) } }
           : ask.type === 'access' && ask.library?.teammate
             ? { ...ask, library: { ...ask.library, teammate: await resolve(ask.library.teammate) } }
-            : ask,
+            : ask.type === 'access' && ask.credential?.teammates?.length
+              ? {
+                  ...ask,
+                  credential: {
+                    ...ask.credential,
+                    teammates: await Promise.all(ask.credential.teammates.map(resolve)),
+                  },
+                }
+              : ask,
       )
     out.push({ ...e, event: { ...e.event, asks } })
   }
@@ -446,11 +457,16 @@ async function noteTickets(
         },
       })
     } else if (event.type === 'ticket.answered') {
+      // One an answer is closing in the API (decide.ts claimTicket) is that answer's to close:
+      // this may tell of another, older one, and closing it here would let the two mix. Only one
+      // with no claim, or a claim left so long its answer is gone, closes here.
+      const now = Date.now()
       await db.ticket.updateMany({
         where: {
           sessionId: session.id,
           status: 'open',
           payload: { path: ['requestId'], equals: event.requestId },
+          OR: [{ resolvedAt: null }, { resolvedAt: { lt: new Date(now - TICKET_CLAIM_MS) } }],
         },
         data: {
           status: event.answer.action === 'declined' ? 'denied' : 'resolved',

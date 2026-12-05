@@ -368,7 +368,9 @@ export const MemberScalarFieldEnum = {
   chiefPass: 'chiefPass',
   chiefRules: 'chiefRules',
   chiefRulesRefused: 'chiefRulesRefused',
-  timezone: 'timezone'
+  timezone: 'timezone',
+  computerReminderAt: 'computerReminderAt',
+  computerRemindedAt: 'computerRemindedAt'
 } as const
 
 export type MemberScalarFieldEnum = (typeof MemberScalarFieldEnum)[keyof typeof MemberScalarFieldEnum]

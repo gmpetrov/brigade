@@ -5,6 +5,8 @@ import {
   Cloud,
   ExternalLink,
   Laptop,
+  LoaderCircle,
+  Mail,
   Moon,
   Timer,
   Wallet,
@@ -553,7 +555,7 @@ function ConnectAI({
     return () => clearInterval(timer)
   }, [reloadAccounts, reloadComputers, check])
 
-  useEffect(() => setDevice(detectDevice(navigator.userAgent)), [])
+  useEffect(() => setDevice(detectDevice(navigator.userAgent, navigator.maxTouchPoints)), [])
   // Windows gets Brigade.app's download once the latest release runs teammates there.
   const windowsReady = useWindowsAppReady()
 
@@ -627,6 +629,30 @@ function ConnectAI({
     linuxLink.current = true
     void getLink()
   }, [device, computers.data, machine, getLink])
+
+  // On a phone, where no teammate runs: the link to finish on a computer, mailed on request, and
+  // one reminder a day later unless they are set up by then (the API's finish-on-computer.ts).
+  const [mailed, setMailed] = useState<string>()
+  const [mailing, setMailing] = useState(false)
+  const remindLater = useRef(false)
+  useEffect(() => {
+    if (device !== 'phone' || guest || remindLater.current) return
+    remindLater.current = true
+    void api('/me/finish-on-computer', { body: { send: false } }).catch(() => undefined)
+  }, [device, guest])
+  async function mailLink() {
+    setMailing(true)
+    setError(undefined)
+    try {
+      const { email } = await api<{ email: string }>('/me/finish-on-computer', {
+        body: { send: true },
+      })
+      setMailed(email)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setMailing(false)
+  }
 
   async function signIn(computerId: string, provider: Account['provider']) {
     setBusy(true)
@@ -1029,7 +1055,44 @@ function ConnectAI({
         )}
       </CardContent>
     </Card>
-  ) : device === 'other' || (device === 'windows' && windowsReady === false) ? (
+  ) : device === 'phone' && !guest ? (
+    <Card className="bg-transparent shadow-none">
+      <CardContent className="flex flex-col gap-4">
+        <CardHead
+          icon={<Laptop />}
+          title="Finish on your computer"
+          meta="Your teammates run there for free, on its Claude or Codex login"
+          aside={free}
+        />
+        {mailed ? (
+          <p className="text-sm text-muted-foreground">
+            Sent to {mailed}. Open the link on your Mac, Windows or Linux computer.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              A phone can&apos;t run teammates. Get a link by email and open it on your computer.
+            </p>
+            <Button
+              variant="outline"
+              className="self-start"
+              disabled={mailing}
+              onClick={() => void mailLink()}
+            >
+              {mailing ? (
+                <LoaderCircle aria-hidden className="animate-spin" />
+              ) : (
+                <Mail aria-hidden />
+              )}
+              Email me the link
+            </Button>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  ) : device === 'other' ||
+    device === 'phone' ||
+    (device === 'windows' && windowsReady === false) ? (
     <Card className="bg-transparent shadow-none">
       <CardContent className="flex flex-col gap-4">
         <CardHead

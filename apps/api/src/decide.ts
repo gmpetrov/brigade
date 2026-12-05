@@ -25,6 +25,7 @@ import type { ConnectorKind } from './connectors/types.js'
 import { mayManage, type CredentialAction } from './credentials.js'
 import { scoped, type ScopedDb } from './db.js'
 import { hubs, threadUpdated } from './hub.js'
+import { TICKET_CLAIM_MS } from './hub/thread-events.js'
 import { folderRules } from './library-folders.js'
 import { accountReaching } from './repository-grant.js'
 import type { WorkspaceScope } from './scope.js'
@@ -137,6 +138,57 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     throw new HTTPException(403, {
       message: 'Only who may write in the thread, or an admin, can answer',
     })
+  // One answer at a time: two at once (an approval and a decline from two windows) would both
+  // give what theirs gives, whichever closes the ticket. The ticket is taken first, and let go
+  // if the answer does not go.
+  const claimedAt = await claimTicket(db, ticket.id, scope.memberId)
+  try {
+    return await answerClaimed(
+      scope,
+      db,
+      { ...ticket, sessionId: ticket.sessionId },
+      { ...payload, requestId: payload.requestId },
+      answer,
+      claimedAt,
+    )
+  } catch (error) {
+    await db.ticket.updateMany({
+      where: { id: ticket.id, status: 'open', resolvedAt: claimedAt },
+      data: { resolvedAt: null, resolvedByMemberId: null },
+    })
+    throw error
+  }
+}
+
+/**
+ * Take an open ticket to answer it (resolvedAt set while it is still open), or refuse while
+ * another answer holds it. Returns the time it was taken at, which lets it go.
+ */
+export async function claimTicket(db: ScopedDb, ticketId: string, memberId: string) {
+  const now = new Date()
+  const { count } = await db.ticket.updateMany({
+    where: {
+      id: ticketId,
+      status: 'open',
+      OR: [{ resolvedAt: null }, { resolvedAt: { lt: new Date(now.getTime() - TICKET_CLAIM_MS) } }],
+    },
+    data: { resolvedAt: now, resolvedByMemberId: memberId },
+  })
+  if (count === 0)
+    throw new HTTPException(409, {
+      message: 'This ticket is being answered, or was just answered. Reload to see it.',
+    })
+  return now
+}
+
+async function answerClaimed(
+  scope: WorkspaceScope,
+  db: ScopedDb,
+  ticket: { id: string; sessionId: string; session: { computer: { kind: string } | null } | null },
+  payload: TicketPayload & { requestId: string },
+  answer: TicketAnswer,
+  claimedAt: Date,
+) {
   const thread = await loadThread(db, ticket.sessionId)
   const asker = teammateIn(thread, payload.teammateId)
   // Changes sent on to another teammate: [teammate id, what to tell it].
@@ -154,6 +206,9 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     teammate?: string
     libraryScope?: 'folder' | 'library'
   }[] = []
+  // Credentials a person gave from the ticket (an access ask of kind credential): each id, and the
+  // teammates it is for, besides the one asking.
+  const credentialGrants: { ids: string[]; teammates: string[] }[] = []
   if (answer.action === 'answered') {
     const asks = payload.asks ?? []
     for (const id of Object.keys(answer.replies))
@@ -219,6 +274,12 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
           (await db.credential.count({ where: { id: { in: ids } } })) !== new Set(ids).size
         )
           throw new HTTPException(400, { message: 'Pick a saved secret' })
+        // Only when the card said so: one from before it promised this thread only.
+        if (reply.lasting)
+          credentialGrants.push({
+            ids: [...new Set(ids)],
+            teammates: ask.credential?.teammates ?? [],
+          })
       }
       if (ask.type === 'approval' && reply.type === 'approval' && !reply.approved) {
         if (!reply.changes?.trim())
@@ -266,6 +327,22 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     )
       throw new HTTPException(409, { message: 'That is a file, not a folder' })
   }
+  // A credential given to the one asking and the teammates its ask names. One named that is no
+  // teammate (anymore) gets nothing: the person already saved the credential, and their answer
+  // stands for the others.
+  const credentialHolders: { credentialId: string; teammateId: string }[] = []
+  for (const grant of credentialGrants) {
+    const named = grant.teammates.length
+      ? await db.teammate.findMany({
+          where: { id: { in: grant.teammates }, archivedAt: null },
+          select: { id: true },
+        })
+      : []
+    const teammates = [asker.id, ...named.map((t) => t.id)]
+    for (const credentialId of grant.ids)
+      for (const teammateId of new Set(teammates))
+        credentialHolders.push({ credentialId, teammateId })
+  }
   for (const [i, account] of accounts.entries())
     await grantAccount(db, scope, holders[i]!.id, account, grants[i]!.app.scope)
   for (const [i, grant] of libraryGrants.entries())
@@ -278,6 +355,11 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
   const currentAsker = libraryGrants.length
     ? teammateIn(await loadThread(db, thread.id), payload.teammateId)
     : asker
+  // Still this answer's to give: one that took too long lost it to another (claimTicket).
+  if (!(await db.ticket.count({ where: { id: ticket.id, status: 'open', resolvedAt: claimedAt } })))
+    throw new HTTPException(409, {
+      message: 'This ticket is being answered, or was just answered. Reload to see it.',
+    })
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
     type: 'thread.ticket',
     commandId: randomUUID(),
@@ -290,14 +372,21 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     throw new HTTPException(409, {
       message: 'That computer is offline. Start its runner and try again.',
     })
-  await db.ticket.updateMany({
-    where: { id: ticket.id, status: 'open' },
+  const closed = await db.ticket.updateMany({
+    where: { id: ticket.id, status: 'open', resolvedAt: claimedAt },
     data: {
       status: answer.action === 'declined' ? 'denied' : 'resolved',
       resolvedByMemberId: scope.memberId,
       resolvedAt: new Date(),
     },
   })
+  // Another answer took the ticket over (this one held it too long): it closes it, and this one
+  // gives nothing lasting. The runner never closes one an answer holds (thread-events.ts).
+  if (closed.count === 0) return { ok: true as const }
+  // Lasting use of a credential only from the answer that closed the ticket, once it went: an
+  // answer the computer never got, or one another answer overtook, gives none.
+  for (const { credentialId, teammateId } of credentialHolders)
+    await grantCredentialFromTicket(db, scope, credentialId, teammateId, ticket.id)
   await audit({
     ...scope,
     actor: { type: 'member', id: scope.memberId },
@@ -432,6 +521,37 @@ async function accessHolder<T extends { id: string; libraryAccess: LibraryAccess
       message: `This access is for "${ref}", which is not one of the workspace's teammates (or is archived). Decline it, and the teammate asks again.`,
     })
   return teammate
+}
+
+/**
+ * A credential a person gave from a ticket: the teammate it is for may use it from then on, in any
+ * thread, without asking again, as access to an App given from a ticket reaches all its threads.
+ * Only when they may decide who uses it (its creator, as who just saved it, or an admin): one
+ * they picked but may not share goes for this thread only, by its mention (threadMentions).
+ */
+async function grantCredentialFromTicket(
+  db: ScopedDb,
+  scope: WorkspaceScope,
+  credentialId: string,
+  teammateId: string,
+  ticketId: string,
+) {
+  const credential = await db.credential.findFirst({ where: { id: credentialId } })
+  if (!credential || !mayManage(scope, credential)) return
+  const existing = await db.credentialGrant.findFirst({ where: { credentialId, teammateId } })
+  if (existing?.withoutAsking) return
+  await db.credentialGrant.upsert({
+    where: { credentialId_teammateId: { credentialId, teammateId } },
+    create: { credentialId, teammateId, withoutAsking: true } as never,
+    update: { withoutAsking: true },
+  })
+  await audit({
+    ...scope,
+    actor: { type: 'member', id: scope.memberId },
+    action: 'credential.granted',
+    target: { type: 'credential', id: credentialId },
+    data: { teammateId, level: 'without_asking', ticketId },
+  })
 }
 
 /** Give the teammate folder access; an existing read_write grant stays. */

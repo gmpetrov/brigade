@@ -232,8 +232,8 @@ function ownThread(db: ScopedDb, teammateId: string, threadId: string) {
 
 const NOWHERE =
   'message_thread writes only in the threads of your own tree (your parent, your sub-threads and ' +
-  'theirs, your siblings), the threads you started (start_thread) and the other threads at the top ' +
-  'you are a teammate of.'
+  "theirs, your siblings), the threads you started (start_thread, from any of your threads for this thread's person) " +
+  'and the other threads at the top you are a teammate of.'
 
 /** The thread at the top of a thread's tree: itself at the top (two levels at most, SUBTHREAD_DEPTH). */
 async function treeRoot(
@@ -275,13 +275,13 @@ export async function treeRelation(
 
 /**
  * A thread this one may write in with message_thread (and follow, follow_thread), and how: one it
- * started (start_thread), its own child (messageChild), another thread of its tree, or a thread at
+ * started (start_thread), or its teammate started from another thread of the same person, its own child (messageChild), another thread of its tree, or a thread at
  * the top its teammate works in. A playbook's run, only within its own tree. Null for any other.
  * Who may write there is checked when it is written in.
  */
 export async function writableThread(
   db: ScopedDb,
-  session: Pick<Caller, 'id' | 'playbookRunId' | 'parentId' | 'rootId'>,
+  session: Pick<Caller, 'id' | 'startedByMemberId' | 'playbookRunId' | 'parentId' | 'rootId'>,
   teammate: { id: string },
   threadId: string,
 ): Promise<
@@ -298,6 +298,35 @@ export async function writableThread(
         select: { id: true },
       })
   if (started) return { kind: 'started', id: started.id }
+  // One this teammate started (start_thread) from another thread for the same person: a setup
+  // that went on in a second thread still reaches the threads the first one handed out. Who
+  // started it is the teammate that called start_thread (its thread.started entry), not the
+  // first teammate of the thread it was called from, which may hold several.
+  const startedElsewhere = session.playbookRunId
+    ? null
+    : await db.session.findFirst({
+        where: {
+          id: threadId,
+          parentId: null,
+          playbookRunId: null,
+          startedFrom: { startedByMemberId: session.startedByMemberId },
+        },
+        select: { id: true },
+      })
+  if (
+    startedElsewhere &&
+    (await db.auditEntry.findFirst({
+      where: {
+        action: 'thread.started',
+        targetType: 'thread',
+        targetId: startedElsewhere.id,
+        actorType: 'teammate',
+        actorId: teammate.id,
+      },
+      select: { id: true },
+    }))
+  )
+    return { kind: 'started', id: startedElsewhere.id }
   const relation = await treeRelation(db, session, threadId)
   // A child of this thread is told more as a child (messageChild).
   if (relation === 'parent') return { kind: 'child', id: threadId }

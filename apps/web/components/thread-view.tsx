@@ -3806,7 +3806,19 @@ function CredentialAccess({
 }) {
   const [mode, setMode] = useState<'choose' | 'new' | 'saved' | 'else'>('choose')
   const [picked, setPicked] = useState('')
-  const grant = (mention: string) => onReply({ type: 'access', granted: true, credential: mention })
+  const { teammates } = useDashboard()
+  // Who gets it: the one asking, and the others its ask names (by id, else as written).
+  const users = new Intl.ListFormat('en', { type: 'conjunction' }).format([
+    ...new Set([
+      askerName,
+      ...(ask.credential?.teammates ?? []).map(
+        (ref) => teammates.find((t) => t.id === ref)?.name ?? ref,
+      ),
+    ]),
+  ])
+  // Lasting: the card says they use it from now on, in any thread (the API's decide.ts).
+  const grant = (mention: string) =>
+    onReply({ type: 'access', granted: true, credential: mention, lasting: true })
   const back = () => setMode('choose')
   if (mode === 'new')
     return (
@@ -3825,7 +3837,7 @@ function CredentialAccess({
           value={picked}
           onChange={setPicked}
           disabled={false}
-          intro={`Pick a saved secret: ${askerName} can then use it in this thread without ever seeing it.`}
+          intro={`Pick a saved secret: ${users} can then use it from now on without asking you again. One you may not share stays in this thread.`}
           onNew={() => setMode('new')}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -3843,8 +3855,8 @@ function CredentialAccess({
   return (
     <div className="flex flex-col gap-2.5">
       <p className="text-sm text-muted-foreground">
-        {askerName} uses it in this thread right away and never sees it: it is encrypted the moment
-        you save it.
+        {users} can use it from now on without asking you again, and never see it: it is encrypted
+        the moment you save it.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={() => setMode('new')}>

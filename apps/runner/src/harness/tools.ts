@@ -662,7 +662,8 @@ export const openTicketTool = tool({
     'in words. For values a preview needs that only a person has (a third-party API key), use a variables ask: the ' +
     "person sets them for the repository's preview, and each start_preview gives them to the app; you learn which " +
     'were set, never their values. For a login or key the vault lacks, ' +
-    'use an access ask of kind credential and fill in `credential` with what you know: the person saves it to the ' +
+    'use an access ask of kind credential and fill in `credential` with what you know (one field per value the ' +
+    'service needs, and the other teammates that will use it): the person saves it to the ' +
     'vault right in the ticket, and its mention comes back for you to use at once. When you lack write or folder ' +
     'access to the document library, use an access ask of kind library (with `library: { scope: "read_write" }` for ' +
     'the whole library, or add `path` for one folder): an admin grants it right from the ticket. Write it to be read at a glance: ' +
@@ -772,6 +773,42 @@ export const openTicketTool = tool({
                 username: {
                   type: 'string',
                   description: 'website: the username or email, if known',
+                },
+                secretLabel: {
+                  type: 'string',
+                  description:
+                    'What the main secret field is called, when "API key" or "Value" would leave the person unsure which value goes there, e.g. "API key (X-API-Key header)"',
+                },
+                secretHint: {
+                  type: 'string',
+                  description:
+                    'Where the person finds the main value, e.g. "Settings → Integrations → API keys, in the service’s dashboard"',
+                },
+                fields: {
+                  type: 'array',
+                  maxItems: 5,
+                  description:
+                    'api_key, database or other: each more value the service needs besides the main one (a second key, a client secret), as a labelled field of its own, given to you as its own variable. Only for values only the person has: a fixed value the docs give, find and use yourself',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: {
+                        type: 'string',
+                        description:
+                          'Its environment variable, e.g. CLIENT_SECRET; not API_KEY, API_URL, SECRET or a database one',
+                      },
+                      label: { type: 'string', description: 'What the person reads above it' },
+                      hint: { type: 'string', description: 'Where to find it' },
+                    },
+                    required: ['name', 'label'],
+                  },
+                },
+                teammates: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  maxItems: 10,
+                  description:
+                    'The other teammates that will use it too, by name: given it, each may use it in any thread without asking again, as you may',
                 },
               },
             },

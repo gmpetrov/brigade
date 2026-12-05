@@ -39,7 +39,9 @@ const TITLE_CHARS = 60
 export function titlePrompt(text: string) {
   const message = mentionsToText(text).trim()
   return [
-    'Write a title for a conversation that starts with the message below: 2 to 6 words saying what it is about, in the language of the message.',
+    // A misspelled word is no sign of another language: "clasify" in an English message once
+    // got a Spanish title.
+    'Write a title for a conversation that starts with the message below: 2 to 6 words saying what it is about, in the language most of the message is written in. A misspelled word does not make it another language.',
     'Reply with only the title: no quotes, no trailing period, no tools, no questions.',
     `Message:\n${message.length > MESSAGE_CHARS ? `${message.slice(0, MESSAGE_CHARS)}…` : message}`,
   ].join('\n\n')
