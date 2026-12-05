@@ -73,3 +73,65 @@ test("a pool only in a process's arguments is a warning, and says it was left ru
   assert.equal(alert.severity, 'warning')
   assert.match(alert.detail, /left running/)
 })
+
+test('a report names the threads that called tools on the computer then', () => {
+  const alert = abuseAlert(
+    { type: 'abuse', blocked: { ...quiet, scan: 33443 }, miners: [], cpu: [] },
+    'cmcomputer',
+    'Acme',
+    {
+      at: new Date('2026-12-03T14:54:35Z'),
+      threads: [
+        { id: 'cmscan', title: 'Check the site for flaws', teammate: 'Ada', tools: 6 },
+        { id: 'cmother', title: 'Write a post', teammate: 'Bob', tools: 2 },
+      ],
+    },
+  )
+  assert.equal(alert.severity, 'critical')
+  assert.match(alert.detail, /Report at 2026-12-03 14:54 UTC:\nStopped by the egress limits/)
+  assert.match(alert.detail, /network scan makes: 33443 packet/)
+  assert.match(
+    alert.detail,
+    /- "Check the site for flaws" \(cmscan\), Ada: 6 tool call\(s\)\n- "Write a post"/,
+  )
+})
+
+test('a report with no thread at work says so', () => {
+  const alert = abuseAlert(
+    { type: 'abuse', blocked: { ...quiet, smtp: 1 }, miners: [], cpu: [] },
+    'cmcomputer',
+    'Acme',
+  )
+  assert.match(alert.detail, /No thread called tools on the computer/)
+})
+
+test("a report keeps the open alert's earlier ones, by its history", () => {
+  const alert = abuseAlert(
+    { type: 'abuse', blocked: { ...quiet, smtp: 1 }, miners: [], cpu: [] },
+    'cmcomputer',
+    'Acme',
+    {
+      at: new Date('2026-12-03T15:04:37Z'),
+    },
+  )
+  assert.equal(alert.history, '\n\nReport at ')
+  // The header comes before it, once: raise keeps only what follows it in the earlier detail.
+  assert.equal(
+    alert.detail.indexOf(alert.history),
+    alert.detail.indexOf('\n\nReport at 2026-12-03 15:04 UTC'),
+  )
+  assert.ok(alert.detail.indexOf('Workspace: Acme') < alert.detail.indexOf(alert.history))
+})
+
+test('threads that could not be read are said so, and the alert is still raised', () => {
+  const alert = abuseAlert(
+    { type: 'abuse', blocked: { ...quiet, scan: 5 }, miners: [], cpu: [] },
+    'cmcomputer',
+    'Acme',
+    {
+      threads: null,
+    },
+  )
+  assert.equal(alert.severity, 'critical')
+  assert.match(alert.detail, /could not be read/)
+})
