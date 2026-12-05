@@ -25,6 +25,7 @@ import type { ConnectorKind } from './connectors/types.js'
 import { mayManage, type CredentialAction } from './credentials.js'
 import { scoped, type ScopedDb } from './db.js'
 import { hubs, threadUpdated } from './hub.js'
+import { TICKET_CLAIM_MS } from './hub/thread-events.js'
 import { folderRules } from './library-folders.js'
 import { accountReaching } from './repository-grant.js'
 import type { WorkspaceScope } from './scope.js'
@@ -159,9 +160,6 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
   }
 }
 
-/** How long an answer holds its ticket: one that never finished (a restart) frees it then. */
-const CLAIM_MS = 2 * 60_000
-
 /**
  * Take an open ticket to answer it (resolvedAt set while it is still open), or refuse while
  * another answer holds it. Returns the time it was taken at, which lets it go.
@@ -172,7 +170,7 @@ export async function claimTicket(db: ScopedDb, ticketId: string, memberId: stri
     where: {
       id: ticketId,
       status: 'open',
-      OR: [{ resolvedAt: null }, { resolvedAt: { lt: new Date(now.getTime() - CLAIM_MS) } }],
+      OR: [{ resolvedAt: null }, { resolvedAt: { lt: new Date(now.getTime() - TICKET_CLAIM_MS) } }],
     },
     data: { resolvedAt: now, resolvedByMemberId: memberId },
   })
@@ -382,21 +380,9 @@ async function answerClaimed(
       resolvedAt: new Date(),
     },
   })
-  // Closed already: by the runner, which tells of this very answer as soon as it has it (a
-  // ticket.answered event, src/hub/thread-events.ts, which keeps the claim's time), or by another
-  // answer that took the ticket over, with a claim of its own. Only this one's own goes on.
-  if (
-    closed.count === 0 &&
-    !(await db.ticket.count({
-      where: {
-        id: ticket.id,
-        status: answer.action === 'declined' ? 'denied' : 'resolved',
-        resolvedByMemberId: scope.memberId,
-        resolvedAt: claimedAt,
-      },
-    }))
-  )
-    return { ok: true as const }
+  // Another answer took the ticket over (this one held it too long): it closes it, and this one
+  // gives nothing lasting. The runner never closes one an answer holds (thread-events.ts).
+  if (closed.count === 0) return { ok: true as const }
   // Lasting use of a credential only from the answer that closed the ticket, once it went: an
   // answer the computer never got, or one another answer overtook, gives none.
   for (const { credentialId, teammateId } of credentialHolders)

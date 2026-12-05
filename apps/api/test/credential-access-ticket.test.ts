@@ -169,10 +169,10 @@ describe(
         offline?: boolean
         /**
          * What happens once the answer reached the runner, before the request closes the ticket:
-         * the runner tells of it (ticket.answered), or another answer of the same person took the
-         * ticket over and its runner told of that one.
+         * the runner tells of it (ticket.answered); or of an older answer, a decline, that this
+         * one took the ticket over from; or another answer took the ticket over from this one.
          */
-        sent?: 'told' | 'overtaken'
+        sent?: 'told' | 'told-older' | 'overtaken'
       } = {},
     ) {
       // Offline: on Carol's laptop, its runner not connected (a cloud one would keep the answer).
@@ -232,7 +232,8 @@ describe(
                 type: 'ticket.answered',
                 at: new Date().toISOString(),
                 requestId: command.requestId,
-                answer: command.answer,
+                answer:
+                  sent === 'told-older' ? { action: 'declined', note: 'Not now' } : command.answer,
                 memberId: member.id,
               },
             },
@@ -360,6 +361,23 @@ describe(
     test('a runner that closes the ticket first, telling of this answer, still gets its grants', async () => {
       const saved = await credential('Service echoed', ids.carol)
       await give(saved.id, [ids.pace], { id: ids.carol, role: 'member' }, { sent: 'told' })
+      assert.equal(
+        await db.credentialGrant.count({ where: { credentialId: saved.id, withoutAsking: true } }),
+        2,
+      )
+    })
+
+    test('an older answer the runner tells of late does not close the ticket over this one', async () => {
+      const saved = await credential('Service late', ids.carol)
+      const id = await give(
+        saved.id,
+        [ids.pace],
+        { id: ids.carol, role: 'member' },
+        {
+          sent: 'told-older',
+        },
+      )
+      assert.equal((await db.ticket.findUniqueOrThrow({ where: { id } })).status, 'resolved')
       assert.equal(
         await db.credentialGrant.count({ where: { credentialId: saved.id, withoutAsking: true } }),
         2,

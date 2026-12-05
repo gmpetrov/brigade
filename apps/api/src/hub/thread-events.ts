@@ -13,6 +13,8 @@ import { currentHub } from './context.js'
 
 /** What a run of events opens or closes, tried again this long after it failed. */
 export const NOTE_RETRY_MS = 15_000
+/** How long an answer holds the ticket it is answering (decide.ts claimTicket). */
+export const TICKET_CLAIM_MS = 2 * 60_000
 /** How long it keeps failing before the thread goes on without it. */
 const NOTE_GIVE_UP_MS = 2 * 60_000
 /** When it first failed, by thread and the run's first event: the running hub's. */
@@ -455,21 +457,22 @@ async function noteTickets(
         },
       })
     } else if (event.type === 'ticket.answered') {
-      const where = {
-        sessionId: session.id,
-        status: 'open' as const,
-        payload: { path: ['requestId'], equals: event.requestId },
-      }
-      const data = {
-        status: event.answer.action === 'declined' ? ('denied' as const) : ('resolved' as const),
-        resolvedByMemberId: event.memberId,
-      }
-      // One being answered holds the time its answer took it at (decide.ts claimTicket): kept, it
-      // tells that answer the ticket closed with it, and not with one that took it over.
-      await db.ticket.updateMany({ where: { ...where, resolvedAt: { not: null } }, data })
+      // One an answer is closing in the API (decide.ts claimTicket) is that answer's to close:
+      // this may tell of another, older one, and closing it here would let the two mix. Only one
+      // with no claim, or a claim left so long its answer is gone, closes here.
+      const now = Date.now()
       await db.ticket.updateMany({
-        where: { ...where, resolvedAt: null },
-        data: { ...data, resolvedAt: new Date(event.at) },
+        where: {
+          sessionId: session.id,
+          status: 'open',
+          payload: { path: ['requestId'], equals: event.requestId },
+          OR: [{ resolvedAt: null }, { resolvedAt: { lt: new Date(now - TICKET_CLAIM_MS) } }],
+        },
+        data: {
+          status: event.answer.action === 'declined' ? 'denied' : 'resolved',
+          resolvedByMemberId: event.memberId,
+          resolvedAt: new Date(event.at),
+        },
       })
     } else if (event.type === 'question.answered') {
       await db.ticket.updateMany({
