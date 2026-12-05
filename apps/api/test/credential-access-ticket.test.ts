@@ -22,6 +22,8 @@ const { answerTicket } = await import('../src/decide.js')
 const { handleCredentialRequest } = await import('../src/credentials.js')
 const { sealSecret } = await import('../src/vault.js')
 const { ticketAsks } = await import('../../runner/src/harness/events.js')
+const { localHub } = await import('../src/hub/memory-host.js')
+type TicketAnswer = Parameters<typeof answerTicket>[2]
 
 const database = await prisma.$queryRaw`SELECT 1`.then(
   () => true,
@@ -159,7 +161,8 @@ describe(
         lasting = true,
         claimedAt,
         offline = false,
-      }: { lasting?: boolean; claimedAt?: Date; offline?: boolean } = {},
+        echo = false,
+      }: { lasting?: boolean; claimedAt?: Date; offline?: boolean; echo?: boolean } = {},
     ) {
       // Offline: on Carol's laptop, its runner not connected (a cloud one would keep the answer).
       const computerId = offline ? await laptop() : ids.computer
@@ -197,6 +200,29 @@ describe(
         } as never,
       })
       const runner = await fakeRunner(scope, ids.computer)
+      // A runner that tells of the answer at once (ticket.answered), which closes the ticket
+      // before the request that sent it does (src/hub/thread-events.ts).
+      const hub = localHub(scope.workspaceId)
+      const dispatch = hub.dispatch
+      if (echo)
+        hub.dispatch = async function (this: typeof hub, ...args: Parameters<typeof dispatch>) {
+          const sent = await dispatch.apply(this, args)
+          const command = args[1] as { type: string; requestId?: string; answer?: TicketAnswer }
+          if (command.type === 'thread.ticket')
+            await db.ticket.updateMany({
+              where: {
+                sessionId,
+                status: 'open',
+                payload: { path: ['requestId'], equals: command.requestId },
+              },
+              data: {
+                status: command.answer?.action === 'declined' ? 'denied' : 'resolved',
+                resolvedByMemberId: member.id,
+                resolvedAt: new Date(),
+              },
+            })
+          return sent
+        }
       try {
         await runner.run(() =>
           answerTicket(
@@ -216,6 +242,7 @@ describe(
           ),
         )
       } finally {
+        hub.dispatch = dispatch
         runner.close()
       }
       return ticket.id
@@ -312,6 +339,15 @@ describe(
           error.status === 409 && /offline/.test(error.message ?? ''),
       )
       assert.equal(await db.credentialGrant.count({ where: { credentialId: saved.id } }), 0)
+    })
+
+    test('a runner that closes the ticket first, telling of this answer, still gets its grants', async () => {
+      const saved = await credential('Service echoed', ids.carol)
+      await give(saved.id, [ids.pace], { id: ids.carol, role: 'member' }, { echo: true })
+      assert.equal(
+        await db.credentialGrant.count({ where: { credentialId: saved.id, withoutAsking: true } }),
+        2,
+      )
     })
   },
 )

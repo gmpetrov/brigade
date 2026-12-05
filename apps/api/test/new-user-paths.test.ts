@@ -321,7 +321,16 @@ test(
       await held
     })
     await holding
-    const wait = () => new Promise((resolve) => setTimeout(resolve, 300))
+    // Until this many edits wait on the credential's lock: each comes to it in the order sent.
+    const waiting = async (n: number) => {
+      for (const deadline = Date.now() + 4_000; Date.now() < deadline;) {
+        const [row] = await prisma.$queryRaw<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`
+        if (row!.n >= n) return
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+      throw new Error(`${n} edits never waited on the lock`)
+    }
     const tenant = call('ada', `/api/credentials/${id}`, {
       method: 'PATCH',
       body: {
@@ -332,12 +341,12 @@ test(
         secret: { fields: { TENANT: 't' } },
       },
     })
-    await wait()
+    await waiting(1)
     const url = call('ada', `/api/credentials/${id}`, {
       method: 'PATCH',
       body: { details: { url: 'https://b.example.com' } },
     })
-    await wait()
+    await waiting(2)
     release()
     await lock
     assert.equal((await tenant).status, 200)

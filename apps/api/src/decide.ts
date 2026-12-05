@@ -382,8 +382,20 @@ async function answerClaimed(
       resolvedAt: new Date(),
     },
   })
-  // Another answer closed it in the meantime: it stands, and this one gives nothing lasting.
-  if (closed.count === 0) return { ok: true as const }
+  // Closed already: by the runner, which tells of this very answer as soon as it has it (a
+  // ticket.answered event, src/hub/thread-events.ts), or by another answer that took the ticket
+  // over. Only this one's own goes on: closed as it answers, by this person.
+  if (
+    closed.count === 0 &&
+    !(await db.ticket.count({
+      where: {
+        id: ticket.id,
+        status: answer.action === 'declined' ? 'denied' : 'resolved',
+        resolvedByMemberId: scope.memberId,
+      },
+    }))
+  )
+    return { ok: true as const }
   // Lasting use of a credential only from the answer that closed the ticket, once it went: an
   // answer the computer never got, or one another answer overtook, gives none.
   for (const { credentialId, teammateId } of credentialHolders)
