@@ -383,8 +383,8 @@ async function answerClaimed(
     },
   })
   // Closed already: by the runner, which tells of this very answer as soon as it has it (a
-  // ticket.answered event, src/hub/thread-events.ts), or by another answer that took the ticket
-  // over. Only this one's own goes on: closed as it answers, by this person.
+  // ticket.answered event, src/hub/thread-events.ts, which keeps the claim's time), or by another
+  // answer that took the ticket over, with a claim of its own. Only this one's own goes on.
   if (
     closed.count === 0 &&
     !(await db.ticket.count({
@@ -392,6 +392,7 @@ async function answerClaimed(
         id: ticket.id,
         status: answer.action === 'declined' ? 'denied' : 'resolved',
         resolvedByMemberId: scope.memberId,
+        resolvedAt: claimedAt,
       },
     }))
   )

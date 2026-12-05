@@ -23,6 +23,7 @@ const { handleCredentialRequest } = await import('../src/credentials.js')
 const { sealSecret } = await import('../src/vault.js')
 const { ticketAsks } = await import('../../runner/src/harness/events.js')
 const { localHub } = await import('../src/hub/memory-host.js')
+const { noteEvents } = await import('../src/hub/thread-events.js')
 type TicketAnswer = Parameters<typeof answerTicket>[2]
 
 const database = await prisma.$queryRaw`SELECT 1`.then(
@@ -161,8 +162,18 @@ describe(
         lasting = true,
         claimedAt,
         offline = false,
-        echo = false,
-      }: { lasting?: boolean; claimedAt?: Date; offline?: boolean; echo?: boolean } = {},
+        sent,
+      }: {
+        lasting?: boolean
+        claimedAt?: Date
+        offline?: boolean
+        /**
+         * What happens once the answer reached the runner, before the request closes the ticket:
+         * the runner tells of it (ticket.answered), or another answer of the same person took the
+         * ticket over and its runner told of that one.
+         */
+        sent?: 'told' | 'overtaken'
+      } = {},
     ) {
       // Offline: on Carol's laptop, its runner not connected (a cloud one would keep the answer).
       const computerId = offline ? await laptop() : ids.computer
@@ -200,28 +211,33 @@ describe(
         } as never,
       })
       const runner = await fakeRunner(scope, ids.computer)
-      // A runner that tells of the answer at once (ticket.answered), which closes the ticket
-      // before the request that sent it does (src/hub/thread-events.ts).
       const hub = localHub(scope.workspaceId)
       const dispatch = hub.dispatch
-      if (echo)
+      if (sent)
         hub.dispatch = async function (this: typeof hub, ...args: Parameters<typeof dispatch>) {
-          const sent = await dispatch.apply(this, args)
-          const command = args[1] as { type: string; requestId?: string; answer?: TicketAnswer }
-          if (command.type === 'thread.ticket')
+          const result = await dispatch.apply(this, args)
+          const command = args[1] as { type: string; requestId: string; answer: TicketAnswer }
+          if (command.type !== 'thread.ticket') return result
+          if (sent === 'overtaken')
             await db.ticket.updateMany({
-              where: {
-                sessionId,
-                status: 'open',
-                payload: { path: ['requestId'], equals: command.requestId },
-              },
-              data: {
-                status: command.answer?.action === 'declined' ? 'denied' : 'resolved',
-                resolvedByMemberId: member.id,
-                resolvedAt: new Date(),
-              },
+              where: { id: ticket.id, status: 'open' },
+              data: { resolvedAt: new Date(Date.now() + 1_000) },
             })
-          return sent
+          const session = await db.session.findFirstOrThrow({ where: { id: sessionId } })
+          await noteEvents(session as never, [
+            {
+              sessionId,
+              seq: 1,
+              event: {
+                type: 'ticket.answered',
+                at: new Date().toISOString(),
+                requestId: command.requestId,
+                answer: command.answer,
+                memberId: member.id,
+              },
+            },
+          ])
+          return result
         }
       try {
         await runner.run(() =>
@@ -343,11 +359,17 @@ describe(
 
     test('a runner that closes the ticket first, telling of this answer, still gets its grants', async () => {
       const saved = await credential('Service echoed', ids.carol)
-      await give(saved.id, [ids.pace], { id: ids.carol, role: 'member' }, { echo: true })
+      await give(saved.id, [ids.pace], { id: ids.carol, role: 'member' }, { sent: 'told' })
       assert.equal(
         await db.credentialGrant.count({ where: { credentialId: saved.id, withoutAsking: true } }),
         2,
       )
+    })
+
+    test('an answer another of the same person overtook gives nothing lasting', async () => {
+      const saved = await credential('Service overtaken', ids.carol)
+      await give(saved.id, [ids.pace], { id: ids.carol, role: 'member' }, { sent: 'overtaken' })
+      assert.equal(await db.credentialGrant.count({ where: { credentialId: saved.id } }), 0)
     })
   },
 )

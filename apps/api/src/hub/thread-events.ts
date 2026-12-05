@@ -455,17 +455,21 @@ async function noteTickets(
         },
       })
     } else if (event.type === 'ticket.answered') {
+      const where = {
+        sessionId: session.id,
+        status: 'open' as const,
+        payload: { path: ['requestId'], equals: event.requestId },
+      }
+      const data = {
+        status: event.answer.action === 'declined' ? ('denied' as const) : ('resolved' as const),
+        resolvedByMemberId: event.memberId,
+      }
+      // One being answered holds the time its answer took it at (decide.ts claimTicket): kept, it
+      // tells that answer the ticket closed with it, and not with one that took it over.
+      await db.ticket.updateMany({ where: { ...where, resolvedAt: { not: null } }, data })
       await db.ticket.updateMany({
-        where: {
-          sessionId: session.id,
-          status: 'open',
-          payload: { path: ['requestId'], equals: event.requestId },
-        },
-        data: {
-          status: event.answer.action === 'declined' ? 'denied' : 'resolved',
-          resolvedByMemberId: event.memberId,
-          resolvedAt: new Date(event.at),
-        },
+        where: { ...where, resolvedAt: null },
+        data: { ...data, resolvedAt: new Date(event.at) },
       })
     } else if (event.type === 'question.answered') {
       await db.ticket.updateMany({
