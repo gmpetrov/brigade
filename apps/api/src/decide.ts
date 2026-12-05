@@ -148,6 +148,7 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
       { ...ticket, sessionId: ticket.sessionId },
       { ...payload, requestId: payload.requestId },
       answer,
+      claimedAt,
     )
   } catch (error) {
     await db.ticket.updateMany({
@@ -188,6 +189,7 @@ async function answerClaimed(
   ticket: { id: string; sessionId: string; session: { computer: { kind: string } | null } | null },
   payload: TicketPayload & { requestId: string },
   answer: TicketAnswer,
+  claimedAt: Date,
 ) {
   const thread = await loadThread(db, ticket.sessionId)
   const asker = teammateIn(thread, payload.teammateId)
@@ -345,8 +347,6 @@ async function answerClaimed(
   }
   for (const [i, account] of accounts.entries())
     await grantAccount(db, scope, holders[i]!.id, account, grants[i]!.app.scope)
-  for (const { credentialId, teammateId } of credentialHolders)
-    await grantCredentialFromTicket(db, scope, credentialId, teammateId, ticket.id)
   for (const [i, grant] of libraryGrants.entries())
     await grantLibraryAccess(db, scope, libraryHolders[i]!, grant)
   if (libraryGrants.length > 0) void hubs.get(scope.workspaceId).notifyLibraryChanged()
@@ -357,6 +357,11 @@ async function answerClaimed(
   const currentAsker = libraryGrants.length
     ? teammateIn(await loadThread(db, thread.id), payload.teammateId)
     : asker
+  // Still this answer's to give: one that took too long lost it to another (claimTicket).
+  if (!(await db.ticket.count({ where: { id: ticket.id, status: 'open', resolvedAt: claimedAt } })))
+    throw new HTTPException(409, {
+      message: 'This ticket is being answered, or was just answered. Reload to see it.',
+    })
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
     type: 'thread.ticket',
     commandId: randomUUID(),
@@ -369,14 +374,20 @@ async function answerClaimed(
     throw new HTTPException(409, {
       message: 'That computer is offline. Start its runner and try again.',
     })
-  await db.ticket.updateMany({
-    where: { id: ticket.id, status: 'open' },
+  const closed = await db.ticket.updateMany({
+    where: { id: ticket.id, status: 'open', resolvedAt: claimedAt },
     data: {
       status: answer.action === 'declined' ? 'denied' : 'resolved',
       resolvedByMemberId: scope.memberId,
       resolvedAt: new Date(),
     },
   })
+  // Another answer closed it in the meantime: it stands, and this one gives nothing lasting.
+  if (closed.count === 0) return { ok: true as const }
+  // Lasting use of a credential only from the answer that closed the ticket, once it went: an
+  // answer the computer never got, or one another answer overtook, gives none.
+  for (const { credentialId, teammateId } of credentialHolders)
+    await grantCredentialFromTicket(db, scope, credentialId, teammateId, ticket.id)
   await audit({
     ...scope,
     actor: { type: 'member', id: scope.memberId },

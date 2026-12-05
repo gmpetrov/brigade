@@ -106,11 +106,11 @@ describe(
     })
 
     /** A thread of Carol's with this teammate. */
-    async function thread(teammateId: string) {
+    async function thread(teammateId: string, computerId = ids.computer) {
       const session = await db.session.create({
         data: {
           teammateId,
-          computerId: ids.computer,
+          computerId,
           startedByMemberId: ids.carol,
           title: 'Weekly forecast',
         } as never,
@@ -133,14 +133,37 @@ describe(
       })
     }
 
+    /** Carol's laptop, with her Claude on it, its runner not connected. */
+    async function laptop() {
+      const computer = await db.computer.create({
+        data: { name: 'Laptop', kind: 'member_machine', memberId: ids.carol, status: 'running' },
+      } as never)
+      await db.account.create({
+        data: {
+          memberId: ids.carol,
+          computerId: computer.id,
+          provider: 'claude_code',
+          label: 'Claude',
+          status: 'ready',
+        } as never,
+      })
+      return computer.id
+    }
+
     /** Chief's ticket asking for a credential for the teammates named, answered by `member`. */
     async function give(
       credentialId: string,
       teammates: string[],
       member: { id: string; role: 'owner' | 'member' },
-      { lasting = true, claimedAt }: { lasting?: boolean; claimedAt?: Date } = {},
+      {
+        lasting = true,
+        claimedAt,
+        offline = false,
+      }: { lasting?: boolean; claimedAt?: Date; offline?: boolean } = {},
     ) {
-      const sessionId = await thread(ids.chief)
+      // Offline: on Carol's laptop, its runner not connected (a cloud one would keep the answer).
+      const computerId = offline ? await laptop() : ids.computer
+      const sessionId = await thread(ids.chief, computerId)
       const opened = ticketAsks({
         title: 'Service API key',
         asks: [
@@ -279,6 +302,16 @@ describe(
       })
       assert.equal(await db.credentialGrant.count({ where: { credentialId: saved.id } }), 2)
       assert.equal((await db.ticket.findUniqueOrThrow({ where: { id } })).status, 'resolved')
+    })
+
+    test('an answer its computer never got gives no lasting use', async () => {
+      const saved = await credential('Service offline', ids.carol)
+      await assert.rejects(
+        give(saved.id, [ids.pace], { id: ids.carol, role: 'member' }, { offline: true }),
+        (error: { status?: number; message?: string }) =>
+          error.status === 409 && /offline/.test(error.message ?? ''),
+      )
+      assert.equal(await db.credentialGrant.count({ where: { credentialId: saved.id } }), 0)
     })
   },
 )

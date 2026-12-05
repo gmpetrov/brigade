@@ -81,32 +81,35 @@ export const credentials = new Hono<AppEnv>()
     const row = await editable(c.var, c.req.param('id'))
     const input = await parseBody(c.req.raw, UpdateCredential)
     const field = SECRET_FIELD[row.kind]
-    // Its more fields, as they will be: those sent, else those it has (details sent without them,
-    // as from a page older than them, keep them). A value only for one of them.
-    const had = CredentialDetails.catch({}).parse(row.details).fields ?? []
-    const fields = input.details?.fields ?? had
-    if (fields.length && row.kind === 'website')
-      throw new HTTPException(400, { message: 'A website login has no more fields' })
-    const sent = Object.fromEntries(
-      Object.entries(input.secret?.fields ?? {}).filter(([name]) =>
-        fields.some((f) => f.name === name),
-      ),
-    )
-    if (input.details?.fields) {
-      // A field new to it needs its value now: the thread would get no variable for it.
-      const added = fields.find((f) => !had.some((h) => h.name === f.name) && !sent[f.name])
-      if (added) throw new HTTPException(400, { message: `${added.label} is required` })
-    }
-    // Its main secret, or one of its more fields, sent again: unsent ones stay.
-    const main = input.secret?.[field]
-    const replacing = main !== undefined || Object.keys(sent).length > 0
-    if (input.secret && !replacing)
-      throw new HTTPException(400, { message: `A ${field} is required` })
-    // Keeps the one before, to restore. Its secret and its fields change together, one change to
-    // a credential at a time.
-    const updated = await withCredentialLock(db, row.id, async (tx) => {
+    // One change to a credential at a time, each from what it is then: its fields read before
+    // another change went would put back what that one changed.
+    const { updated, replacing } = await withCredentialLock(db, row.id, async (tx) => {
+      const fresh = await tx.credential.findFirst({ where: { id: row.id } })
+      if (!fresh) throw new HTTPException(404, { message: 'Credential not found' })
+      // Its more fields, as they will be: those sent, else those it has (details sent without
+      // them, as from a page older than them, keep them). A value only for one of them.
+      const had = CredentialDetails.catch({}).parse(fresh.details).fields ?? []
+      const fields = input.details?.fields ?? had
+      if (fields.length && fresh.kind === 'website')
+        throw new HTTPException(400, { message: 'A website login has no more fields' })
+      const sent = Object.fromEntries(
+        Object.entries(input.secret?.fields ?? {}).filter(([name]) =>
+          fields.some((f) => f.name === name),
+        ),
+      )
+      if (input.details?.fields) {
+        // A field new to it needs its value now: the thread would get no variable for it.
+        const added = fields.find((f) => !had.some((h) => h.name === f.name) && !sent[f.name])
+        if (added) throw new HTTPException(400, { message: `${added.label} is required` })
+      }
+      // Its main secret, or one of its more fields, sent again: unsent ones stay.
+      const main = input.secret?.[field]
+      const replacing = main !== undefined || Object.keys(sent).length > 0
+      if (input.secret && !replacing)
+        throw new HTTPException(400, { message: `A ${field} is required` })
+      // Keeps the one before, to restore. Its secret and its fields change together.
       if (replacing) await replaceLocked(tx, scope, row.id, main, sent)
-      return tx.credential.update({
+      const updated = await tx.credential.update({
         where: { id: row.id },
         data: {
           ...(input.name ? { name: input.name } : {}),
@@ -120,6 +123,7 @@ export const credentials = new Hono<AppEnv>()
             : {}),
         },
       })
+      return { updated, replacing }
     })
     await audit({
       ...scope,

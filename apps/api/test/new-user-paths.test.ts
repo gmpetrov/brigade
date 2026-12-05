@@ -51,6 +51,7 @@ const { prisma, scoped } = await import('../src/db.js')
 const { workspaces } = await import('../src/routes/workspaces.js')
 const { credentials } = await import('../src/routes/credentials.js')
 const { openSecret } = await import('../src/vault.js')
+const { withCredentialLock } = await import('../src/credentials.js')
 const { sendComputerReminders, REMINDER_HOURS } = await import('../src/finish-on-computer.js')
 
 const run = randomUUID().slice(0, 8)
@@ -292,5 +293,61 @@ test(
       },
     })
     assert.equal(builtIn.status, 400)
+  },
+)
+
+test(
+  'an edit from an older page, at the same time as a field is added, keeps that field',
+  { skip },
+  async () => {
+    const auth = [{ name: 'AUTH_VALUE', label: 'Authorization value' }]
+    const created = await call('ada', '/api/credentials', {
+      body: {
+        kind: 'api_key',
+        name: 'Racy',
+        details: { url: 'https://a.example.com', fields: auth },
+        secret: { apiKey: 'k', fields: { AUTH_VALUE: 'v' } },
+      },
+    })
+    const { id } = (await created.json()) as { id: string }
+    const db = scoped({ organizationId: org('ada'), workspaceId: workspace.ada! })
+    // Another change holds the credential while both edits come in, the field added first.
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let taken!: () => void
+    const holding = new Promise<void>((resolve) => (taken = resolve))
+    const lock = withCredentialLock(db, id, async () => {
+      taken()
+      await held
+    })
+    await holding
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 300))
+    const tenant = call('ada', `/api/credentials/${id}`, {
+      method: 'PATCH',
+      body: {
+        details: {
+          url: 'https://a.example.com',
+          fields: [...auth, { name: 'TENANT', label: 'Tenant' }],
+        },
+        secret: { fields: { TENANT: 't' } },
+      },
+    })
+    await wait()
+    const url = call('ada', `/api/credentials/${id}`, {
+      method: 'PATCH',
+      body: { details: { url: 'https://b.example.com' } },
+    })
+    await wait()
+    release()
+    await lock
+    assert.equal((await tenant).status, 200)
+    assert.equal((await url).status, 200)
+    const row = await db.credential.findFirstOrThrow({ where: { id } })
+    const details = row.details as { url?: string; fields?: { name: string }[] }
+    assert.equal(details.url, 'https://b.example.com')
+    assert.deepEqual(
+      details.fields?.map((f) => f.name),
+      ['AUTH_VALUE', 'TENANT'],
+    )
   },
 )
