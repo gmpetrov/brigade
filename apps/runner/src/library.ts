@@ -120,7 +120,8 @@ export class Library {
     await writeFile(this.memoryFile, JSON.stringify(manifest.memory), { mode: 0o600 })
 
     const views = await this.readViews()
-    for (const id of this.added) views[id] ??= {}
+    // A teammate asked for (its first thread here) takes back a mirror left on disk, as below.
+    for (const id of this.added) views[id] ??= (await leftOnDisk(libraryDirFor(id))) ?? {}
     this.added.clear()
     try {
       await mkdir(LIBRARY_DIR, { recursive: true })
@@ -176,19 +177,14 @@ export class Library {
       })
       if (!root) continue
       const index = views[teammateId]!
-      const keep = new Set<string>()
+      const placing: { file: LibraryManifest['files'][number]; target: string }[] = []
       for (const file of files) {
         const target = inside(root, file.path)
-        if (!target || !(await exists(join(STORE, file.sha256)))) continue
-        keep.add(file.path)
-        const placed = await place(join(STORE, file.sha256), target, root, {
-          current: index[file.path] === file.sha256,
-        })
-        if (placed === 'relinked') relinked++
-        if (placed !== 'written') continue
-        index[file.path] = file.sha256
-        changed++
+        if (target && (await exists(join(STORE, file.sha256)))) placing.push({ file, target })
       }
+      // What left the mirror goes first: a folder it emptied may now be a file's name, and on a
+      // case-insensitive disk an old spelling must not remove the file just placed under the new one.
+      const keep = new Set(placing.map(({ file }) => file.path))
       for (const path of Object.keys(index)) {
         if (keep.has(path)) continue
         const target = inside(root, path)
@@ -197,6 +193,20 @@ export class Library {
           await pruneEmpty(dirname(target), root)
         }
         delete index[path]
+        changed++
+      }
+      for (const { file, target } of placing) {
+        // One file that cannot be placed (a folder in its way) is skipped, not the whole sync:
+        // the index of every mirror is still written, so later changes, removals included, reach them.
+        const placed = await place(join(STORE, file.sha256), target, root, {
+          current: index[file.path] === file.sha256,
+        }).catch((error) => {
+          console.warn(`library: could not place ${file.path} for ${teammateId}: ${String(error)}`)
+          return 'kept' as const
+        })
+        if (placed === 'relinked') relinked++
+        if (placed !== 'written') continue
+        index[file.path] = file.sha256
         changed++
       }
     }
@@ -339,7 +349,10 @@ export async function place(
   await mkdir(dirname(target), { recursive: true, mode: 0o750 })
   const tmp = join(root, `.tmp-${randomUUID()}`)
   await link(source, tmp).catch(() => copyFile(source, tmp))
-  await rename(tmp, target)
+  await rename(tmp, target).catch(async (error: unknown) => {
+    await rm(tmp, { force: true }).catch(() => undefined)
+    throw error
+  })
   return 'written'
 }
 
