@@ -20,7 +20,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as WebReadableStream } from 'node:stream/web'
@@ -133,6 +133,16 @@ export class Library {
 
     // What each teammate may read. An API without access rules gives everyone everything.
     const access = manifest.access
+    // A mirror on disk that the index lacks (a disk put back with mirrors the runner's state no
+    // longer lists, as on Dec 4) is taken back: otherwise no sync reaches it until its teammate
+    // runs here again, and it keeps its own copy of every file (5.6 GB for two teammates).
+    // Its files enter the index with no known bytes, so each is linked to the store again, and
+    // those the teammate may no longer read are removed.
+    for (const teammate of access?.teammates ?? []) {
+      if (views[teammate.id]) continue
+      const found = await leftOnDisk(libraryDirFor(teammate.id))
+      if (found) views[teammate.id] = found
+    }
     const wanted = new Map<string, LibraryManifest['files']>()
     for (const teammateId of Object.keys(views)) {
       const teammate = access?.teammates.find((t) => t.id === teammateId)
@@ -338,6 +348,25 @@ function inside(root: string, path: string) {
   const target = resolve(root, path)
   const rel = relative(root, target)
   return rel && !rel.startsWith('..') && !rel.startsWith('/') ? target : undefined
+}
+
+/**
+ * The files of a mirror folder, by library path, each with no known bytes (''), so the next sync
+ * places them again; undefined when there is no such folder. Left-over temporary files are not
+ * library files.
+ */
+export async function leftOnDisk(root: string): Promise<Index | undefined> {
+  const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(
+    () => undefined,
+  )
+  if (!entries) return undefined
+  const index: Index = {}
+  for (const entry of entries) {
+    if (!entry.isFile() || entry.name.startsWith('.tmp-')) continue
+    const path = relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')
+    index[path] = ''
+  }
+  return index
 }
 
 const exists = (path: string) =>
