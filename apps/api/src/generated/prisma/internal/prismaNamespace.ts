@@ -10351,6 +10351,7 @@ export const ScheduleScalarFieldEnum = {
   harness: 'harness',
   model: 'model',
   effort: 'effort',
+  quiet: 'quiet',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   playbookInstallationId: 'playbookInstallationId',

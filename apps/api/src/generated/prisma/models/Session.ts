@@ -26258,8 +26258,9 @@ export type $SessionPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
      */
     surfacedAt: Date | null
     /**
-     * Started by a rule on a mailbox (an email trigger): out of the sidebar's Threads, like a
-     * playbook's run, until a person takes part in it or it needs one (surfacedAt).
+     * Started by a rule on a mailbox (an email trigger), or a silent routine's run (Schedule.quiet):
+     * out of the sidebar's Threads, like a playbook's run, until a person takes part in it or it
+     * needs one (surfacedAt).
      */
     quiet: boolean
     /**

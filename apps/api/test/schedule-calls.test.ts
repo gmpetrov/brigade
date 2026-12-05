@@ -330,6 +330,30 @@ describe("a teammate's schedules", { skip: !database && 'no database answers' },
     await db.account.deleteMany({ where: { memberId: ids.bob } })
   })
 
+  test('silent: made and changed with quiet, said in its brief', async () => {
+    const sessionId = await thread(ids.bob, ids.bob)
+    const made = await call(sessionId, { ...digest, attachToThread: false, quiet: true })
+    assert.equal(made.ok, true, made.error)
+    const id = (made.output as { scheduleId: string; quiet: boolean }).scheduleId
+    assert.equal((made.output as { quiet: boolean }).quiet, true)
+    let row = await db.schedule.findFirstOrThrow({ where: { id } })
+    assert.deepEqual([row.quiet, row.parentSessionId], [true, null])
+
+    // Left out, it stays; false and true turn it off and on.
+    await call(sessionId, { name: 'update', scheduleId: id, title: 'Inbox' })
+    assert.equal((await db.schedule.findFirstOrThrow({ where: { id } })).quiet, true)
+    const off = await call(sessionId, { name: 'update', scheduleId: id, quiet: false })
+    assert.equal(off.ok, true, off.error)
+    assert.equal((off.output as { quiet: boolean }).quiet, false)
+    row = await db.schedule.findFirstOrThrow({ where: { id } })
+    assert.equal(row.quiet, false)
+
+    // Not asked for, a routine is not silent.
+    const loud = await call(sessionId, { ...digest, title: 'Loud' })
+    const loudId = (loud.output as { scheduleId: string }).scheduleId
+    assert.equal((await db.schedule.findFirstOrThrow({ where: { id: loudId } })).quiet, false)
+  })
+
   test('a thread several people ask in: makes none, lists none, changes none', async () => {
     const bobs = await scheduleOf(ids.bob, 'Bob standup')
     const { noteAsker } = await import('../src/thread-spec.js')

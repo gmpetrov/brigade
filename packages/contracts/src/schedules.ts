@@ -128,6 +128,8 @@ export const CreateSchedule = z
     run: ScheduleRun.nullish(),
     /** How hard its runs think; omit for the harness's default. */
     effort: RunEffort.nullish(),
+    /** Silent: its runs stay out of the sidebar until a person takes part or one needs a person. */
+    quiet: z.boolean().optional(),
   })
   .superRefine(valid)
 
@@ -144,6 +146,7 @@ export const UpdateSchedule = z
     run: ScheduleRun.nullable().optional(),
     /** null: back to the harness's default. */
     effort: RunEffort.nullable().optional(),
+    quiet: z.boolean().optional(),
   })
   .refine((v) => (v.cron === undefined) === (v.timezone === undefined), {
     message: 'Send cron and timezone together',
@@ -163,6 +166,8 @@ export const ScheduleOperation = z.discriminatedUnion('name', [
     /** A model's id its runs start on (scheduleRunOf); omit for the teammate's own. */
     model: ModelId.optional(),
     effort: RunEffort.optional(),
+    /** Silent: its runs stay out of the sidebar until a person takes part or one needs a person. */
+    quiet: z.boolean().optional(),
   }),
   z.object({ name: z.literal('list') }),
   z.object({
@@ -177,6 +182,7 @@ export const ScheduleOperation = z.discriminatedUnion('name', [
     model: ModelId.nullable().optional(),
     /** null: back to the harness's default. */
     effort: RunEffort.nullable().optional(),
+    quiet: z.boolean().optional(),
   }),
   ...WakeupOperations,
   ...ChildOperations,

@@ -1,6 +1,8 @@
 'use client'
 import { effortLabel, isHarnessModel, modelLabel } from '@brigade/contracts'
 import {
+  Bell,
+  BellOff,
   ChevronRight,
   History,
   MessageSquare,
@@ -134,6 +136,7 @@ function ScheduleRow({
   if (schedule.harness && schedule.model && isHarnessModel(schedule.harness, schedule.model))
     meta.push(<span key="model">{modelLabel(schedule.harness, schedule.model)}</span>)
   if (schedule.effort) meta.push(<span key="effort">{effortLabel(schedule.effort)} effort</span>)
+  if (schedule.quiet && !schedule.parentSession) meta.push(<span key="quiet">Silent</span>)
   if (showProject && schedule.project) meta.push(<span key="project">{schedule.project.name}</span>)
   if (!owner) meta.push(<span key="owner">on {schedule.owner.user.name}&apos;s accounts</span>)
 
@@ -224,6 +227,17 @@ function ScheduleRow({
                     <Pencil aria-hidden />
                     Edit
                   </DropdownMenuItem>
+                  {/* Reporting to a thread, its runs are out of the sidebar already. */}
+                  {owner && !schedule.parentSession && (
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void act('', { method: 'PATCH', body: { quiet: !schedule.quiet } })
+                      }
+                    >
+                      {schedule.quiet ? <Bell aria-hidden /> : <BellOff aria-hidden />}
+                      {schedule.quiet ? 'Show runs in sidebar' : 'Make silent'}
+                    </DropdownMenuItem>
+                  )}
                   {schedule.lastRun && (
                     <DropdownMenuItem asChild>
                       <Link href={`/app/threads/${schedule.lastRun.id}`}>

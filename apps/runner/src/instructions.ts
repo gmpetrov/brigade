@@ -1195,7 +1195,7 @@ const SCHEDULES =
   'When the person asks for something to happen repeatedly or at set times, set it up with `create_schedule`: ' +
   'each run prompts you in a fresh thread with no memory of this one, so the instructions must stand alone ' +
   '(inputs by name, steps, where the result goes). By default each run is a child thread of this one, which ' +
-  'wakes you here only when it has something to say; `attachToThread: false` makes runs threads of their own. ' +
+  'wakes you here only when it has something to say; `attachToThread: false` makes runs threads of their own, and `quiet: true` keeps those out of the sidebar until one needs a person. ' +
   'When the person names a model or an effort for it, pass `model` and `effort`; otherwise leave them out, and runs use your own. ' +
   "`list_schedules` and `update_schedule` show and change the person's. " +
   'A thread that starts with "Scheduled run of" is one of those runs: nobody is watching it live, so do the work ' +

@@ -900,6 +900,8 @@ export type Schedule = {
   model: string | null
   /** How hard its runs think; null: the harness's default. */
   effort: Effort | null
+  /** Silent: its runs stay out of the sidebar until a person takes part or one needs a person. */
+  quiet: boolean
 }
 
 export type AccountLogin = {
