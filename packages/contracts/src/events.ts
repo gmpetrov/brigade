@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { MessageAttachment } from './attachments.js'
 import { PROPOSE_TEAM_TOOL } from './chief.js'
-import { CredentialKind } from './credentials.js'
+import { CredentialFields, CredentialKind } from './credentials.js'
 import { DeviceInfo } from './devices.js'
 import { LibraryAccess, LibraryPath } from './library.js'
 import { EnvName, PreviewInfo } from './previews.js'
@@ -355,6 +355,20 @@ export const Ask = z.discriminatedUnion('type', [
         name: z.string().max(80).optional(),
         url: z.string().max(2000).optional(),
         username: z.string().max(500).optional(),
+        /**
+         * What the main secret field is called, and where to find it, when its kind's own label
+         * ("API key") would leave a person unsure which value goes there.
+         */
+        secretLabel: z.string().max(80).optional(),
+        secretHint: z.string().max(300).optional(),
+        /** More values the service needs besides the main one: each a labelled field of its own. */
+        fields: CredentialFields.optional(),
+        /**
+         * The other teammates that use it too, by id or name (Brigade puts their ids here when the
+         * ticket is stored). Given the credential, each may use it, as the one asking does, in any
+         * thread without asking again.
+         */
+        teammates: z.array(z.string().max(100)).max(10).optional(),
       })
       .optional(),
     /**

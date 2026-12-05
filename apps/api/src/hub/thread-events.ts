@@ -318,7 +318,8 @@ async function preferWorkingDefault(
 }
 
 /**
- * An access ask for another teammate (`app.teammate`, by id or name, as the teammate wrote it)
+ * An access ask for another teammate (`app.teammate`, `library.teammate`, or the teammates a
+ * credential is for, `credential.teammates`: by id or name, as the teammate wrote it)
  * names it by id from the start, so the card and the grant always mean the same teammate, even
  * if one is renamed or two share a name: by its id, else the only one of that name. One no
  * teammate matches, or several do, stays as written, and granting it is refused.
@@ -352,7 +353,15 @@ export async function withTeammateIds(
           ? { ...ask, app: { ...ask.app, teammate: await resolve(ask.app.teammate) } }
           : ask.type === 'access' && ask.library?.teammate
             ? { ...ask, library: { ...ask.library, teammate: await resolve(ask.library.teammate) } }
-            : ask,
+            : ask.type === 'access' && ask.credential?.teammates?.length
+              ? {
+                  ...ask,
+                  credential: {
+                    ...ask.credential,
+                    teammates: await Promise.all(ask.credential.teammates.map(resolve)),
+                  },
+                }
+              : ask,
       )
     out.push({ ...e, event: { ...e.event, asks } })
   }

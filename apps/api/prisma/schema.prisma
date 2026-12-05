@@ -279,6 +279,12 @@ model Member {
   chiefRulesRefused     String[]               @default([])
   /// Their timezone (IANA), as their browser said it: their pass runs in their morning.
   timezone              String?
+  /// They reached onboarding's computer step on a phone (src/finish-on-computer.ts): when the one
+  /// reminder to finish on a computer is due, unless their teammates can run by then. Cleared once
+  /// sent or no longer needed.
+  computerReminderAt    DateTime?
+  /// When that reminder went (or was no longer needed): never another.
+  computerRemindedAt    DateTime?
   chiefDecisions        ChiefDecision[]
   chiefPasses           ChiefPass[]
   pushNotices           PushNotice[]
@@ -290,6 +296,7 @@ model Member {
 
   @@unique([organizationId, userId])
   @@index([userId])
+  @@index([computerReminderAt])
 }
 
 model Invitation {

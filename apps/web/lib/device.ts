@@ -4,10 +4,11 @@
  * but its own terminal (crosh) runs no command: the runner goes in its Linux development
  * environment, which it shows how to turn on.
  */
-export type Device = 'mac' | 'linux' | 'chromeos' | 'windows' | 'other'
+export type Device = 'mac' | 'linux' | 'chromeos' | 'windows' | 'phone' | 'other'
 
 export function detectDevice(ua: string): Device {
-  if (/iPhone|iPad|Android/.test(ua)) return 'other'
+  // A phone or tablet runs no teammates: onboarding offers to finish on a computer.
+  if (/iPhone|iPad|Android/.test(ua)) return 'phone'
   if (/Mac/.test(ua)) return 'mac'
   if (/Windows/.test(ua)) return 'windows'
   if (/CrOS/.test(ua)) return 'chromeos'

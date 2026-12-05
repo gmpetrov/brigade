@@ -160,9 +160,16 @@ async function approvedInThread(
 
 /**
  * Replace a credential's secret, keeping the one before so it can be restored.
- * `value` is the kind's secret field; any other stored field stays.
+ * `value` is the kind's secret field, `fields` those of its more fields sent again (the others
+ * stay); unsent, each stays as stored.
  */
-export async function replaceCredentialSecret(db: ScopedDb, scope: Scope, row: Row, value: string) {
+export async function replaceCredentialSecret(
+  db: ScopedDb,
+  scope: Scope,
+  row: Row,
+  value: string | undefined,
+  fields?: Record<string, string>,
+) {
   const stored = await openSecret<CredentialSecret>(db, scope, row.vaultSecretId)
   if (row.previousVaultSecretId) await replaceSecret(db, scope, row.previousVaultSecretId, stored)
   else {
@@ -171,7 +178,8 @@ export async function replaceCredentialSecret(db: ScopedDb, scope: Scope, row: R
   }
   await replaceSecret(db, scope, row.vaultSecretId, {
     ...stored,
-    [SECRET_FIELD[row.kind]]: value,
+    ...(value !== undefined ? { [SECRET_FIELD[row.kind]]: value } : {}),
+    ...(fields && Object.keys(fields).length ? { fields: { ...stored.fields, ...fields } } : {}),
   })
 }
 
@@ -391,7 +399,8 @@ export async function handleCredentialRequest(
             reason: `${teammate.name} asks to ${what}. ${
               chiefsWord && access.withoutAsking
                 ? "It acts on Chief's answer in your name: what it uses waits for you."
-                : 'Nobody mentioned it in this thread.'
+                : // A teammate's word (Chief passing it on from another thread) is no person's.
+                  'No person has given it in this thread yet.'
             }${request.purpose ? ` ${request.purpose}` : ''}`,
             always: true,
             payload: {

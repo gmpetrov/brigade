@@ -2,6 +2,7 @@
 // shown again: every response carries only the non-secret details.
 import {
   CreateCredential,
+  CredentialDetails,
   CredentialSecret,
   SECRET_FIELD,
   SetCredentialAccess,
@@ -15,6 +16,8 @@ import { mayManage, replaceCredentialSecret, summarize } from '../credentials.js
 import type { ScopedDb } from '../db.js'
 import { parseBody, requireUser, requireWorkspace, type AppEnv } from '../scope.js'
 import { openSecret, replaceSecret, sealSecret } from '../vault.js'
+
+const withoutFields = ({ fields: _fields, ...details }: CredentialDetails) => details
 
 export const credentials = new Hono<AppEnv>()
   .use(requireUser)
@@ -33,8 +36,14 @@ export const credentials = new Hono<AppEnv>()
   .post('/', async (c) => {
     const { scope, db } = c.var
     const input = await parseBody(c.req.raw, CreateCredential)
+    // Its more fields' values, only those its details name.
+    const names = (input.details.fields ?? []).map((f) => f.name)
+    const fields = Object.fromEntries(
+      Object.entries(input.secret.fields ?? {}).filter(([name]) => names.includes(name)),
+    )
     const vaultSecretId = await sealSecret(db, scope, {
       [SECRET_FIELD[input.kind]]: input.secret[SECRET_FIELD[input.kind]],
+      ...(names.length ? { fields } : {}),
     })
     const grants = input.access ? await checkGrants(db, input.access.grants) : []
     const row = await db.credential.create({
@@ -72,17 +81,36 @@ export const credentials = new Hono<AppEnv>()
     const row = await editable(c.var, c.req.param('id'))
     const input = await parseBody(c.req.raw, UpdateCredential)
     const field = SECRET_FIELD[row.kind]
-    if (input.secret) {
-      const value = input.secret[field]
-      if (!value) throw new HTTPException(400, { message: `A ${field} is required` })
-      // Keeps the one before, to restore.
-      await replaceCredentialSecret(db, scope, row, value)
+    // Its more fields, as they will be: those sent, else those it has (details sent without them,
+    // as from a page older than them, keep them). A value only for one of them.
+    const had = CredentialDetails.catch({}).parse(row.details).fields ?? []
+    const fields = input.details?.fields ?? had
+    if (fields.length && row.kind === 'website')
+      throw new HTTPException(400, { message: 'A website login has no more fields' })
+    const sent = Object.fromEntries(
+      Object.entries(input.secret?.fields ?? {}).filter(([name]) =>
+        fields.some((f) => f.name === name),
+      ),
+    )
+    if (input.details?.fields) {
+      // A field new to it needs its value now: the thread would get no variable for it.
+      const added = fields.find((f) => !had.some((h) => h.name === f.name) && !sent[f.name])
+      if (added) throw new HTTPException(400, { message: `${added.label} is required` })
     }
+    // Its main secret, or one of its more fields, sent again: unsent ones stay.
+    const main = input.secret?.[field]
+    const replacing = main !== undefined || Object.keys(sent).length > 0
+    if (input.secret && !replacing)
+      throw new HTTPException(400, { message: `A ${field} is required` })
+    // Keeps the one before, to restore.
+    if (replacing) await replaceCredentialSecret(db, scope, row, main, sent)
     const updated = await db.credential.update({
       where: { id: row.id },
       data: {
         ...(input.name ? { name: input.name } : {}),
-        ...(input.details ? { details: input.details } : {}),
+        ...(input.details
+          ? { details: { ...withoutFields(input.details), ...(fields.length ? { fields } : {}) } }
+          : {}),
       },
     })
     await audit({
@@ -90,7 +118,10 @@ export const credentials = new Hono<AppEnv>()
       actor: { type: 'member', id: scope.memberId },
       action: 'credential.updated',
       target: { type: 'credential', id: row.id },
-      data: { secretReplaced: Boolean(input.secret), fields: Object.keys(input) },
+      data: {
+        secretReplaced: replacing,
+        fields: Object.keys(input),
+      },
     })
     return c.json(summarize(updated))
   })

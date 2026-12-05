@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { BUILT_IN_ENV } from '@brigade/contracts'
 import type {
   CredentialSecret,
   CredentialSummary,
@@ -87,6 +88,14 @@ export function envFor(
   } else if (credential.kind === 'other') {
     env.SECRET = secret.value
   }
+  // Its more values (CredentialField), each its own variable: only those its details still name,
+  // and never one of the names above.
+  if (credential.kind !== 'website')
+    for (const field of d.fields ?? []) {
+      const value = secret.fields?.[field.name]
+      if (value && !BUILT_IN_ENV.includes(field.name.toUpperCase()) && !(field.name in env))
+        env[field.name] = value
+    }
   return Object.fromEntries(
     Object.entries(env).filter((e): e is [string, string] => typeof e[1] === 'string'),
   )

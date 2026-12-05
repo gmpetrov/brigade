@@ -10,6 +10,15 @@ test('Windows is told apart from the other devices', () => {
   assert.equal(detectDevice(chrome('X11; Linux x86_64')), 'linux')
   // A Chromebook says X11 too: its terminal runs no command until Linux is turned on.
   assert.equal(detectDevice(chrome('X11; CrOS x86_64 14541.0.0')), 'chromeos')
-  assert.equal(detectDevice(chrome('Linux; Android 14; Pixel 8')), 'other')
-  assert.equal(detectDevice(chrome('iPhone; CPU iPhone OS 18_0 like Mac OS X')), 'other')
+  assert.equal(detectDevice(chrome('Linux; Android 14; Pixel 8')), 'phone')
+  assert.equal(detectDevice(chrome('iPhone; CPU iPhone OS 18_0 like Mac OS X')), 'phone')
+})
+
+test("Windows gets Brigade.app's download unless the latest release is older than its runner", async () => {
+  const { windowsReadyFrom } = await import('../lib/windows-app')
+  assert.equal(windowsReadyFrom('desktop-v0.4.12'), true)
+  assert.equal(windowsReadyFrom('desktop-v0.4.5'), false)
+  // GitHub did not say (its API refused, or another kind of release): ready, as every desktop
+  // release since 0.4.6 runs teammates on Windows.
+  assert.equal(windowsReadyFrom(undefined), true)
 })

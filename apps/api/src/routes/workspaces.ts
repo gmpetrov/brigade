@@ -45,6 +45,7 @@ import {
 } from '../scope.js'
 import { readAvatar, shownImage, updateProfile } from '../profile.js'
 import { deleteWorkspace } from '../workspace-delete.js'
+import { finishOnComputer } from '../finish-on-computer.js'
 import { updateWorkspace } from '../workspace-settings.js'
 import { featuresOf, featuresOfMember, requireFeature } from '../features.js'
 import { z } from 'zod'
@@ -257,6 +258,31 @@ export const workspaces = new Hono<AppEnv>()
     })
     if (count > 0) recordOnboardingAnswers(c.var.userId, answers)
     return c.body(null, 204)
+  })
+
+  /**
+   * Onboarding's computer step, open on a phone (src/finish-on-computer.ts): one reminder to finish
+   * on a computer goes in a day, unless their teammates can run by then; with `send`, they asked
+   * for the link by mail now.
+   */
+  .post('/me/finish-on-computer', requireWorkspace, async (c) => {
+    const { send } = await parseBody(c.req.raw, z.object({ send: z.boolean().default(false) }))
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: c.var.userId },
+      select: { email: true, guest: true },
+    })
+    // A guest's address is a placeholder (src/guests.ts): nothing to mail.
+    if (user.guest)
+      throw new HTTPException(409, { message: 'Save your account with an email first' })
+    await finishOnComputer(
+      {
+        id: c.var.scope.memberId,
+        organizationId: c.var.scope.organizationId,
+        email: user.email,
+      },
+      { send },
+    )
+    return c.json({ email: user.email })
   })
 
   /** The person changes their own name or picture (Settings › Profile, src/profile.ts). */

@@ -154,6 +154,9 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     teammate?: string
     libraryScope?: 'folder' | 'library'
   }[] = []
+  // Credentials a person gave from the ticket (an access ask of kind credential): each id, and the
+  // teammates it is for, besides the one asking.
+  const credentialGrants: { ids: string[]; teammates: string[] }[] = []
   if (answer.action === 'answered') {
     const asks = payload.asks ?? []
     for (const id of Object.keys(answer.replies))
@@ -219,6 +222,10 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
           (await db.credential.count({ where: { id: { in: ids } } })) !== new Set(ids).size
         )
           throw new HTTPException(400, { message: 'Pick a saved secret' })
+        credentialGrants.push({
+          ids: [...new Set(ids)],
+          teammates: ask.credential?.teammates ?? [],
+        })
       }
       if (ask.type === 'approval' && reply.type === 'approval' && !reply.approved) {
         if (!reply.changes?.trim())
@@ -266,8 +273,26 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     )
       throw new HTTPException(409, { message: 'That is a file, not a folder' })
   }
+  // A credential given to the one asking and the teammates its ask names. One named that is no
+  // teammate (anymore) gets nothing: the person already saved the credential, and their answer
+  // stands for the others.
+  const credentialHolders: { credentialId: string; teammateId: string }[] = []
+  for (const grant of credentialGrants) {
+    const named = grant.teammates.length
+      ? await db.teammate.findMany({
+          where: { id: { in: grant.teammates }, archivedAt: null },
+          select: { id: true },
+        })
+      : []
+    const teammates = [asker.id, ...named.map((t) => t.id)]
+    for (const credentialId of grant.ids)
+      for (const teammateId of new Set(teammates))
+        credentialHolders.push({ credentialId, teammateId })
+  }
   for (const [i, account] of accounts.entries())
     await grantAccount(db, scope, holders[i]!.id, account, grants[i]!.app.scope)
+  for (const { credentialId, teammateId } of credentialHolders)
+    await grantCredentialFromTicket(db, scope, credentialId, teammateId, ticket.id)
   for (const [i, grant] of libraryGrants.entries())
     await grantLibraryAccess(db, scope, libraryHolders[i]!, grant)
   if (libraryGrants.length > 0) void hubs.get(scope.workspaceId).notifyLibraryChanged()
@@ -432,6 +457,37 @@ async function accessHolder<T extends { id: string; libraryAccess: LibraryAccess
       message: `This access is for "${ref}", which is not one of the workspace's teammates (or is archived). Decline it, and the teammate asks again.`,
     })
   return teammate
+}
+
+/**
+ * A credential a person gave from a ticket: the teammate it is for may use it from then on, in any
+ * thread, without asking again, as access to an App given from a ticket reaches all its threads.
+ * Only when they may decide who uses it (its creator, as who just saved it, or an admin): one
+ * they picked but may not share goes for this thread only, by its mention (threadMentions).
+ */
+async function grantCredentialFromTicket(
+  db: ScopedDb,
+  scope: WorkspaceScope,
+  credentialId: string,
+  teammateId: string,
+  ticketId: string,
+) {
+  const credential = await db.credential.findFirst({ where: { id: credentialId } })
+  if (!credential || !mayManage(scope, credential)) return
+  const existing = await db.credentialGrant.findFirst({ where: { credentialId, teammateId } })
+  if (existing?.withoutAsking) return
+  await db.credentialGrant.upsert({
+    where: { credentialId_teammateId: { credentialId, teammateId } },
+    create: { credentialId, teammateId, withoutAsking: true } as never,
+    update: { withoutAsking: true },
+  })
+  await audit({
+    ...scope,
+    actor: { type: 'member', id: scope.memberId },
+    action: 'credential.granted',
+    target: { type: 'credential', id: credentialId },
+    data: { teammateId, level: 'without_asking', ticketId },
+  })
 }
 
 /** Give the teammate folder access; an existing read_write grant stays. */
