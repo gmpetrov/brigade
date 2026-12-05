@@ -2,7 +2,7 @@
 // next sync takes it back, links its copies to the store and removes what is gone.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -157,3 +157,41 @@ test('a file that cannot be placed is skipped, and the other mirrors are still i
     'no temporary file left',
   )
 })
+
+test(
+  'a file that cannot be removed is kept for the next sync, and the other mirrors are still indexed',
+  // POSIX permissions: Windows ignores a read-only folder, and root writes in one anyway.
+  { skip: process.platform === 'win32' || process.getuid?.() === 0 },
+  async () => {
+    const orphan = libraryDirFor('rose2')
+    const locked = join(orphan, 'Old')
+    await mkdir(locked, { recursive: true })
+    await writeFile(join(locked, 'gone.md'), 'deleted since')
+    await chmod(locked, 0o550)
+    try {
+      const served: Manifest = {
+        files: [file('Secret/note.md')],
+        memory: { workspace: '', teammates: {} },
+        access: {
+          teammates: [
+            { id: 'kim', library: 'read' },
+            { id: 'rose2', library: 'read' },
+          ],
+          folders: [],
+        },
+      }
+      const library = newLibrary()
+      await withApi(served, () => library.view('kim'))
+      const index = await views()
+      assert.deepEqual(index.kim, { 'Secret/note.md': sha })
+      assert.equal(index.rose2?.['Old/gone.md'], '', 'still to remove')
+
+      // Revoked later: the healthy mirror, indexed in that same sync, loses the file.
+      served.access.folders = [secret('rose2')]
+      await withApi(served, () => library.sync())
+      await assert.rejects(stat(join(libraryDirFor('kim'), 'Secret', 'note.md')))
+    } finally {
+      await chmod(locked, 0o750)
+    }
+  },
+)

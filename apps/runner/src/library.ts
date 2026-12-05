@@ -189,7 +189,16 @@ export class Library {
         if (keep.has(path)) continue
         const target = inside(root, path)
         if (target) {
-          await rm(target, { force: true })
+          // One that cannot be removed (a folder it may not write in) stays in the index, to be
+          // tried again next sync, rather than stopping this one before any index is written.
+          const removed = await rm(target, { force: true }).then(
+            () => true,
+            (error: unknown) => {
+              console.warn(`library: could not remove ${path} for ${teammateId}: ${String(error)}`)
+              return false
+            },
+          )
+          if (!removed) continue
           await pruneEmpty(dirname(target), root)
         }
         delete index[path]
@@ -390,7 +399,7 @@ const exists = (path: string) =>
 
 /** Remove empty folders up to `root`. */
 async function pruneEmpty(dir: string, root: string) {
-  while (dir.startsWith(`${root}/`)) {
+  while (dir.startsWith(`${root}${sep}`)) {
     if ((await readdir(dir).catch(() => ['?'])).length > 0) return
     await rmdir(dir).catch(() => undefined)
     dir = dirname(dir)
