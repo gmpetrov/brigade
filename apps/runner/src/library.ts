@@ -20,7 +20,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as WebReadableStream } from 'node:stream/web'
@@ -120,7 +120,8 @@ export class Library {
     await writeFile(this.memoryFile, JSON.stringify(manifest.memory), { mode: 0o600 })
 
     const views = await this.readViews()
-    for (const id of this.added) views[id] ??= {}
+    // A teammate asked for (its first thread here) takes back a mirror left on disk, as below.
+    for (const id of this.added) views[id] ??= (await leftOnDisk(libraryDirFor(id))) ?? {}
     this.added.clear()
     try {
       await mkdir(LIBRARY_DIR, { recursive: true })
@@ -133,6 +134,16 @@ export class Library {
 
     // What each teammate may read. An API without access rules gives everyone everything.
     const access = manifest.access
+    // A mirror on disk that the index lacks (a disk put back with mirrors the runner's state no
+    // longer lists, as on Dec 4) is taken back: otherwise no sync reaches it until its teammate
+    // runs here again, and it keeps its own copy of every file (5.6 GB for two teammates).
+    // Its files enter the index with no known bytes, so each is linked to the store again, and
+    // those the teammate may no longer read are removed.
+    for (const teammate of access?.teammates ?? []) {
+      if (views[teammate.id]) continue
+      const found = await leftOnDisk(libraryDirFor(teammate.id))
+      if (found) views[teammate.id] = found
+    }
     const wanted = new Map<string, LibraryManifest['files']>()
     for (const teammateId of Object.keys(views)) {
       const teammate = access?.teammates.find((t) => t.id === teammateId)
@@ -166,27 +177,45 @@ export class Library {
       })
       if (!root) continue
       const index = views[teammateId]!
-      const keep = new Set<string>()
+      const placing: { file: LibraryManifest['files'][number]; target: string }[] = []
       for (const file of files) {
         const target = inside(root, file.path)
-        if (!target || !(await exists(join(STORE, file.sha256)))) continue
-        keep.add(file.path)
-        const placed = await place(join(STORE, file.sha256), target, root, {
-          current: index[file.path] === file.sha256,
-        })
-        if (placed === 'relinked') relinked++
-        if (placed !== 'written') continue
-        index[file.path] = file.sha256
-        changed++
+        if (target && (await exists(join(STORE, file.sha256)))) placing.push({ file, target })
       }
+      // What left the mirror goes first: a folder it emptied may now be a file's name, and on a
+      // case-insensitive disk an old spelling must not remove the file just placed under the new one.
+      const keep = new Set(placing.map(({ file }) => file.path))
       for (const path of Object.keys(index)) {
         if (keep.has(path)) continue
         const target = inside(root, path)
         if (target) {
-          await rm(target, { force: true })
+          // One that cannot be removed (a folder it may not write in) stays in the index, to be
+          // tried again next sync, rather than stopping this one before any index is written.
+          const removed = await rm(target, { force: true }).then(
+            () => true,
+            (error: unknown) => {
+              console.warn(`library: could not remove ${path} for ${teammateId}: ${String(error)}`)
+              return false
+            },
+          )
+          if (!removed) continue
           await pruneEmpty(dirname(target), root)
         }
         delete index[path]
+        changed++
+      }
+      for (const { file, target } of placing) {
+        // One file that cannot be placed (a folder in its way) is skipped, not the whole sync:
+        // the index of every mirror is still written, so later changes, removals included, reach them.
+        const placed = await place(join(STORE, file.sha256), target, root, {
+          current: index[file.path] === file.sha256,
+        }).catch((error) => {
+          console.warn(`library: could not place ${file.path} for ${teammateId}: ${String(error)}`)
+          return 'kept' as const
+        })
+        if (placed === 'relinked') relinked++
+        if (placed !== 'written') continue
+        index[file.path] = file.sha256
         changed++
       }
     }
@@ -329,7 +358,10 @@ export async function place(
   await mkdir(dirname(target), { recursive: true, mode: 0o750 })
   const tmp = join(root, `.tmp-${randomUUID()}`)
   await link(source, tmp).catch(() => copyFile(source, tmp))
-  await rename(tmp, target)
+  await rename(tmp, target).catch(async (error: unknown) => {
+    await rm(tmp, { force: true }).catch(() => undefined)
+    throw error
+  })
   return 'written'
 }
 
@@ -340,6 +372,25 @@ function inside(root: string, path: string) {
   return rel && !rel.startsWith('..') && !rel.startsWith('/') ? target : undefined
 }
 
+/**
+ * The files of a mirror folder, by library path, each with no known bytes (''), so the next sync
+ * places them again; undefined when there is no such folder. Left-over temporary files are not
+ * library files.
+ */
+export async function leftOnDisk(root: string): Promise<Index | undefined> {
+  const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(
+    () => undefined,
+  )
+  if (!entries) return undefined
+  const index: Index = {}
+  for (const entry of entries) {
+    if (!entry.isFile() || entry.name.startsWith('.tmp-')) continue
+    const path = relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')
+    index[path] = ''
+  }
+  return index
+}
+
 const exists = (path: string) =>
   stat(path).then(
     () => true,
@@ -348,7 +399,7 @@ const exists = (path: string) =>
 
 /** Remove empty folders up to `root`. */
 async function pruneEmpty(dir: string, root: string) {
-  while (dir.startsWith(`${root}/`)) {
+  while (dir.startsWith(`${root}${sep}`)) {
     if ((await readdir(dir).catch(() => ['?'])).length > 0) return
     await rmdir(dir).catch(() => undefined)
     dir = dirname(dir)
