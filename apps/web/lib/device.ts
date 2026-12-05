@@ -6,9 +6,11 @@
  */
 export type Device = 'mac' | 'linux' | 'chromeos' | 'windows' | 'phone' | 'other'
 
-export function detectDevice(ua: string): Device {
-  // A phone or tablet runs no teammates: onboarding offers to finish on a computer.
+export function detectDevice(ua: string, touchPoints = 0): Device {
+  // A phone or tablet runs no teammates: onboarding offers to finish on a computer. An iPad in
+  // Safari's desktop mode says it is a Mac: no Mac has a touch screen (navigator.maxTouchPoints).
   if (/iPhone|iPad|Android/.test(ua)) return 'phone'
+  if (/Macintosh/.test(ua) && touchPoints > 1) return 'phone'
   if (/Mac/.test(ua)) return 'mac'
   if (/Windows/.test(ua)) return 'windows'
   if (/CrOS/.test(ua)) return 'chromeos'

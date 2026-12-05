@@ -166,10 +166,41 @@ async function approvedInThread(
 export async function replaceCredentialSecret(
   db: ScopedDb,
   scope: Scope,
-  row: Row,
+  credential: Pick<Row, 'id'>,
   value: string | undefined,
   fields?: Record<string, string>,
 ) {
+  await withCredentialLock(db, credential.id, (tx) =>
+    replaceLocked(tx, scope, credential.id, value, fields),
+  )
+}
+
+/**
+ * One change to a credential's secret at a time: each reads, merges and writes it (and the one
+ * kept to restore) whole, so two at once would put back what the other changed.
+ */
+export function withCredentialLock<T>(
+  db: ScopedDb,
+  credentialId: string,
+  work: (tx: ScopedDb) => Promise<T>,
+): Promise<T> {
+  return db.$transaction(async (raw) => {
+    const tx = raw as unknown as ScopedDb
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`credential:${credentialId}`}, 0))`
+    return work(tx)
+  })
+}
+
+/** replaceCredentialSecret, under the credential's lock: its row read again there. */
+export async function replaceLocked(
+  db: ScopedDb,
+  scope: Scope,
+  credentialId: string,
+  value: string | undefined,
+  fields?: Record<string, string>,
+) {
+  const row = await db.credential.findFirst({ where: { id: credentialId } })
+  if (!row) throw new Error('Credential not found')
   const stored = await openSecret<CredentialSecret>(db, scope, row.vaultSecretId)
   if (row.previousVaultSecretId) await replaceSecret(db, scope, row.previousVaultSecretId, stored)
   else {

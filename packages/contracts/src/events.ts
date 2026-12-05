@@ -457,6 +457,12 @@ export const AskReply = z.discriminatedUnion('type', [
     connectionId: z.string().max(100).optional(),
     /** A credential granted from the vault, as its mention: the teammate may use it in this thread. */
     credential: z.string().max(1000).optional(),
+    /**
+     * With a credential: the person chose to let the teammate that asked, and those the ask names,
+     * use it from then on in any thread without asking (a card that says so sends it). Unsent, as
+     * from a card before it: this thread only.
+     */
+    lasting: z.boolean().optional(),
     /** For kind library: whether access was granted on the asked folder or the whole library. */
     libraryScope: z.enum(['folder', 'library']).optional(),
   }),

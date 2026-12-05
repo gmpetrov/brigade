@@ -12,6 +12,11 @@ test('Windows is told apart from the other devices', () => {
   assert.equal(detectDevice(chrome('X11; CrOS x86_64 14541.0.0')), 'chromeos')
   assert.equal(detectDevice(chrome('Linux; Android 14; Pixel 8')), 'phone')
   assert.equal(detectDevice(chrome('iPhone; CPU iPhone OS 18_0 like Mac OS X')), 'phone')
+  // Safari on an iPad in desktop mode says Macintosh: its touch screen tells it apart.
+  const safari =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
+  assert.equal(detectDevice(safari, 5), 'phone')
+  assert.equal(detectDevice(safari, 0), 'mac')
 })
 
 test("Windows gets Brigade.app's download unless the latest release is older than its runner", async () => {

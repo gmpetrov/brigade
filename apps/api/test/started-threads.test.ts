@@ -359,6 +359,30 @@ describe('threads a teammate starts', { skip: !database && 'no database answers'
     assert.match(refused.error ?? '', /are not a teammate of that thread/)
     await new Promise((resolve) => setTimeout(resolve, 100))
     assert.equal(prompts(riley).length, before)
+
+    // Cody, called in a thread of Riley's, starts one from there: Cody started it, so Cody writes
+    // there from its own other thread, and Riley, whose thread it was started from, does not.
+    await db.threadTeammate.create({ data: { sessionId: ids.from, teammateId: ids.cody } as never })
+    const codys = await op(
+      ids.from,
+      { name: 'start_thread', title: 'Check the invoices', brief: 'March first.', project: null },
+      ids.cody,
+    )
+    const invoices = codys.output!.threadId as string
+    assert.ok(invoices, codys.error)
+    const fromCody = await op(
+      elsewhere.id,
+      { name: 'message_thread', threadId: invoices, text: 'April too.' },
+      ids.cody,
+    )
+    assert.equal(fromCody.ok, true, fromCody.error)
+    const fromRiley = await op(ids.other, {
+      name: 'message_thread',
+      threadId: invoices,
+      text: 'Skip March.',
+    })
+    assert.equal(fromRiley.ok, false)
+    await db.threadTeammate.deleteMany({ where: { sessionId: ids.from, teammateId: ids.cody } })
   })
 
   test('message_thread writes in another thread its teammate is in, until nobody answers', async () => {

@@ -12,7 +12,7 @@ import {
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { audit } from '../audit.js'
-import { mayManage, replaceCredentialSecret, summarize } from '../credentials.js'
+import { mayManage, replaceLocked, summarize, withCredentialLock } from '../credentials.js'
 import type { ScopedDb } from '../db.js'
 import { parseBody, requireUser, requireWorkspace, type AppEnv } from '../scope.js'
 import { openSecret, replaceSecret, sealSecret } from '../vault.js'
@@ -102,16 +102,24 @@ export const credentials = new Hono<AppEnv>()
     const replacing = main !== undefined || Object.keys(sent).length > 0
     if (input.secret && !replacing)
       throw new HTTPException(400, { message: `A ${field} is required` })
-    // Keeps the one before, to restore.
-    if (replacing) await replaceCredentialSecret(db, scope, row, main, sent)
-    const updated = await db.credential.update({
-      where: { id: row.id },
-      data: {
-        ...(input.name ? { name: input.name } : {}),
-        ...(input.details
-          ? { details: { ...withoutFields(input.details), ...(fields.length ? { fields } : {}) } }
-          : {}),
-      },
+    // Keeps the one before, to restore. Its secret and its fields change together, one change to
+    // a credential at a time.
+    const updated = await withCredentialLock(db, row.id, async (tx) => {
+      if (replacing) await replaceLocked(tx, scope, row.id, main, sent)
+      return tx.credential.update({
+        where: { id: row.id },
+        data: {
+          ...(input.name ? { name: input.name } : {}),
+          ...(input.details
+            ? {
+                details: {
+                  ...withoutFields(input.details),
+                  ...(fields.length ? { fields } : {}),
+                },
+              }
+            : {}),
+        },
+      })
     })
     await audit({
       ...scope,
@@ -202,10 +210,28 @@ export const credentials = new Hono<AppEnv>()
     const row = await editable(c.var, c.req.param('id'))
     if (!row.previousVaultSecretId)
       throw new HTTPException(409, { message: 'There is no earlier value to restore' })
-    const current = await openSecret<CredentialSecret>(db, scope, row.vaultSecretId)
-    const previous = await openSecret<CredentialSecret>(db, scope, row.previousVaultSecretId)
-    await replaceSecret(db, scope, row.vaultSecretId, previous)
-    await replaceSecret(db, scope, row.previousVaultSecretId, current)
+    await withCredentialLock(db, row.id, async (tx) => {
+      const fresh = await tx.credential.findFirst({ where: { id: row.id } })
+      if (!fresh?.previousVaultSecretId)
+        throw new HTTPException(409, { message: 'There is no earlier value to restore' })
+      const current = await openSecret<CredentialSecret>(tx, scope, fresh.vaultSecretId)
+      const previous = await openSecret<CredentialSecret>(tx, scope, fresh.previousVaultSecretId)
+      // A field it has now that the one before lacked (added since) keeps its value: the thread
+      // gets every variable its details name.
+      const declared = CredentialDetails.catch({}).parse(fresh.details).fields ?? []
+      const kept = Object.fromEntries(
+        declared.flatMap((f) =>
+          !previous.fields?.[f.name] && current.fields?.[f.name]
+            ? [[f.name, current.fields[f.name]!]]
+            : [],
+        ),
+      )
+      const restored = Object.keys(kept).length
+        ? { ...previous, fields: { ...previous.fields, ...kept } }
+        : previous
+      await replaceSecret(tx, scope, fresh.vaultSecretId, restored)
+      await replaceSecret(tx, scope, fresh.previousVaultSecretId, current)
+    })
     const updated = await db.credential.update({
       where: { id: row.id },
       data: { updatedAt: new Date() },

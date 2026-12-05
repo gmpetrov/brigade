@@ -3816,7 +3816,9 @@ function CredentialAccess({
       ),
     ]),
   ])
-  const grant = (mention: string) => onReply({ type: 'access', granted: true, credential: mention })
+  // Lasting: the card says they use it from now on, in any thread (the API's decide.ts).
+  const grant = (mention: string) =>
+    onReply({ type: 'access', granted: true, credential: mention, lasting: true })
   const back = () => setMode('choose')
   if (mode === 'new')
     return (
@@ -3835,7 +3837,7 @@ function CredentialAccess({
           value={picked}
           onChange={setPicked}
           disabled={false}
-          intro={`Pick a saved secret: ${users} can then use it without ever seeing it.`}
+          intro={`Pick a saved secret: ${users} can then use it from now on without asking you again. One you may not share stays in this thread.`}
           onNew={() => setMode('new')}
         />
         <div className="flex flex-wrap items-center gap-2">

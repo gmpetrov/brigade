@@ -138,6 +138,7 @@ describe(
       credentialId: string,
       teammates: string[],
       member: { id: string; role: 'owner' | 'member' },
+      { lasting = true, claimedAt }: { lasting?: boolean; claimedAt?: Date } = {},
     ) {
       const sessionId = await thread(ids.chief)
       const opened = ticketAsks({
@@ -168,6 +169,8 @@ describe(
             teammateId: ids.chief,
             asks: opened.asks,
           },
+          // Another answer under way (or one that stopped mid-way, when long ago).
+          ...(claimedAt && { resolvedAt: claimedAt }),
         } as never,
       })
       const runner = await fakeRunner(scope, ids.computer)
@@ -183,6 +186,7 @@ describe(
                   type: 'access',
                   granted: true,
                   credential: `@[Service](credential:${credentialId})`,
+                  ...(lasting && { lasting: true }),
                 } as never,
               },
             },
@@ -191,6 +195,7 @@ describe(
       } finally {
         runner.close()
       }
+      return ticket.id
     }
 
     /** A teammate asks for the credential in a thread of its own; what it was answered. */
@@ -252,6 +257,28 @@ describe(
         await db.credentialGrant.count({ where: { credentialId: adas.id, withoutAsking: true } }),
         2,
       )
+    })
+
+    test('given for this thread only (no lasting reply, as from an older page): no grant', async () => {
+      const saved = await credential('Service once', ids.carol)
+      await give(saved.id, [ids.pace], { id: ids.carol, role: 'member' }, { lasting: false })
+      assert.equal(await db.credentialGrant.count({ where: { credentialId: saved.id } }), 0)
+      assert.equal((await use(ids.pace, saved.id)).released, false)
+    })
+
+    test('a ticket another answer is taking is refused; one left mid-way long ago is not', async () => {
+      const saved = await credential('Service twice', ids.carol)
+      const carol = { id: ids.carol, role: 'member' as const }
+      await assert.rejects(
+        give(saved.id, [ids.pace], carol, { claimedAt: new Date() }),
+        (error: { status?: number }) => error.status === 409,
+      )
+      assert.equal(await db.credentialGrant.count({ where: { credentialId: saved.id } }), 0)
+      const id = await give(saved.id, [ids.pace], carol, {
+        claimedAt: new Date(Date.now() - 10 * 60_000),
+      })
+      assert.equal(await db.credentialGrant.count({ where: { credentialId: saved.id } }), 2)
+      assert.equal((await db.ticket.findUniqueOrThrow({ where: { id } })).status, 'resolved')
     })
   },
 )

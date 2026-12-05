@@ -298,9 +298,10 @@ export async function writableThread(
         select: { id: true },
       })
   if (started) return { kind: 'started', id: started.id }
-  // One this teammate started (start_thread) from another of its threads for the same person: a
-  // setup that went on in a second thread still reaches the threads the first one started, even
-  // those of other teammates.
+  // One this teammate started (start_thread) from another thread for the same person: a setup
+  // that went on in a second thread still reaches the threads the first one handed out. Who
+  // started it is the teammate that called start_thread (its thread.started entry), not the
+  // first teammate of the thread it was called from, which may hold several.
   const startedElsewhere = session.playbookRunId
     ? null
     : await db.session.findFirst({
@@ -308,11 +309,24 @@ export async function writableThread(
           id: threadId,
           parentId: null,
           playbookRunId: null,
-          startedFrom: { teammateId: teammate.id, startedByMemberId: session.startedByMemberId },
+          startedFrom: { startedByMemberId: session.startedByMemberId },
         },
         select: { id: true },
       })
-  if (startedElsewhere) return { kind: 'started', id: startedElsewhere.id }
+  if (
+    startedElsewhere &&
+    (await db.auditEntry.findFirst({
+      where: {
+        action: 'thread.started',
+        targetType: 'thread',
+        targetId: startedElsewhere.id,
+        actorType: 'teammate',
+        actorId: teammate.id,
+      },
+      select: { id: true },
+    }))
+  )
+    return { kind: 'started', id: startedElsewhere.id }
   const relation = await treeRelation(db, session, threadId)
   // A child of this thread is told more as a child (messageChild).
   if (relation === 'parent') return { kind: 'child', id: threadId }

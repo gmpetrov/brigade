@@ -54,7 +54,7 @@ const { openSecret } = await import('../src/vault.js')
 const { sendComputerReminders, REMINDER_HOURS } = await import('../src/finish-on-computer.js')
 
 const run = randomUUID().slice(0, 8)
-const people = ['ada', 'bob'] as const
+const people = ['ada', 'bob', 'cid'] as const
 type Person = (typeof people)[number]
 const org = (p: Person) => `org-newuser-${p}-${run}`
 const member = (p: Person) => `m-newuser-${p}-${run}`
@@ -67,6 +67,8 @@ const getSession = auth.api.getSession
 const realFetch = globalThis.fetch
 /** What was sent to Resend: each mail's recipients and subject. */
 let mailed: { to: string[]; subject: string; text: string }[] = []
+/** While set, Resend cannot be reached. */
+let offline = false
 const app = new Hono()
 app.route('/api', workspaces)
 app.route('/api/credentials', credentials)
@@ -106,6 +108,7 @@ before(async () => {
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input)
     if (!url.startsWith('https://api.resend.com/')) return realFetch(input, init)
+    if (offline) throw new TypeError('fetch failed')
     mailed.push(JSON.parse(String(init?.body)))
     return Response.json({ id: randomUUID() })
   }) as typeof fetch
@@ -174,7 +177,7 @@ test(
       mailed.map((m) => m.to[0]),
       [email('ada')],
     )
-    for (const p of people) {
+    for (const p of ['ada', 'bob'] as const) {
       const r = await reminderOf(p)
       assert.equal(r.computerReminderAt, null)
       assert.ok(r.computerRemindedAt)
@@ -185,6 +188,34 @@ test(
     assert.equal(mailed.length, 1)
   },
 )
+
+test('a reminder Resend could not take goes on a later run, once', { skip }, async () => {
+  mailed = []
+  await call('cid', '/api/me/finish-on-computer', { body: {} })
+  const due = new Date(Date.now() + (REMINDER_HOURS + 1) * 3_600_000)
+  offline = true
+  try {
+    await sendComputerReminders(due)
+  } finally {
+    offline = false
+  }
+  assert.equal(mailed.length, 0)
+  // Still due, held a while by the run that took it: the next run leaves it.
+  const held = await reminderOf('cid')
+  assert.ok(held.computerReminderAt && held.computerReminderAt > due)
+  assert.equal(held.computerRemindedAt, null)
+  await sendComputerReminders(new Date(due.getTime() + 60_000))
+  assert.equal(mailed.length, 0)
+  // Once the hold is over, it goes, then never again.
+  const retry = new Date(held.computerReminderAt.getTime() + 1_000)
+  await sendComputerReminders(retry)
+  assert.deepEqual(mailed.filter((m) => m.to[0] === email('cid')).length, 1)
+  const r = await reminderOf('cid')
+  assert.equal(r.computerReminderAt, null)
+  assert.ok(r.computerRemindedAt)
+  await sendComputerReminders(new Date(retry.getTime() + 3_600_000))
+  assert.equal(mailed.filter((m) => m.to[0] === email('cid')).length, 1)
+})
 
 test(
   "a credential's more values go to the vault, and an edit that does not send them keeps them",
@@ -231,6 +262,20 @@ test(
     })
     assert.equal(replaced.status, 200)
     assert.deepEqual((await secretOf()).secret, { apiKey: 'k1', fields: { AUTH_VALUE: 'v2' } })
+    // A field added since, with a new value for the other: restoring the secret before brings v2
+    // back and keeps the field added since.
+    const more = [...fields, { name: 'TENANT', label: 'Tenant' }]
+    const withTenant = await call('ada', `/api/credentials/${id}`, {
+      method: 'PATCH',
+      body: { details: { fields: more }, secret: { fields: { AUTH_VALUE: 'v3', TENANT: 't1' } } },
+    })
+    assert.equal(withTenant.status, 200)
+    const restored = await call('ada', `/api/credentials/${id}/restore`, { method: 'POST' })
+    assert.equal(restored.status, 200)
+    assert.deepEqual((await secretOf()).secret, {
+      apiKey: 'k1',
+      fields: { AUTH_VALUE: 'v2', TENANT: 't1' },
+    })
     // A field added later needs its value then.
     const added = await call('ada', `/api/credentials/${id}`, {
       method: 'PATCH',

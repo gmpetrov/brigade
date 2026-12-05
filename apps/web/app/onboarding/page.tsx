@@ -555,7 +555,7 @@ function ConnectAI({
     return () => clearInterval(timer)
   }, [reloadAccounts, reloadComputers, check])
 
-  useEffect(() => setDevice(detectDevice(navigator.userAgent)), [])
+  useEffect(() => setDevice(detectDevice(navigator.userAgent, navigator.maxTouchPoints)), [])
   // Windows gets Brigade.app's download once the latest release runs teammates there.
   const windowsReady = useWindowsAppReady()
 

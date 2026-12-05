@@ -137,6 +137,58 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     throw new HTTPException(403, {
       message: 'Only who may write in the thread, or an admin, can answer',
     })
+  // One answer at a time: two at once (an approval and a decline from two windows) would both
+  // give what theirs gives, whichever closes the ticket. The ticket is taken first, and let go
+  // if the answer does not go.
+  const claimedAt = await claimTicket(db, ticket.id, scope.memberId)
+  try {
+    return await answerClaimed(
+      scope,
+      db,
+      { ...ticket, sessionId: ticket.sessionId },
+      { ...payload, requestId: payload.requestId },
+      answer,
+    )
+  } catch (error) {
+    await db.ticket.updateMany({
+      where: { id: ticket.id, status: 'open', resolvedAt: claimedAt },
+      data: { resolvedAt: null, resolvedByMemberId: null },
+    })
+    throw error
+  }
+}
+
+/** How long an answer holds its ticket: one that never finished (a restart) frees it then. */
+const CLAIM_MS = 2 * 60_000
+
+/**
+ * Take an open ticket to answer it (resolvedAt set while it is still open), or refuse while
+ * another answer holds it. Returns the time it was taken at, which lets it go.
+ */
+export async function claimTicket(db: ScopedDb, ticketId: string, memberId: string) {
+  const now = new Date()
+  const { count } = await db.ticket.updateMany({
+    where: {
+      id: ticketId,
+      status: 'open',
+      OR: [{ resolvedAt: null }, { resolvedAt: { lt: new Date(now.getTime() - CLAIM_MS) } }],
+    },
+    data: { resolvedAt: now, resolvedByMemberId: memberId },
+  })
+  if (count === 0)
+    throw new HTTPException(409, {
+      message: 'This ticket is being answered, or was just answered. Reload to see it.',
+    })
+  return now
+}
+
+async function answerClaimed(
+  scope: WorkspaceScope,
+  db: ScopedDb,
+  ticket: { id: string; sessionId: string; session: { computer: { kind: string } | null } | null },
+  payload: TicketPayload & { requestId: string },
+  answer: TicketAnswer,
+) {
   const thread = await loadThread(db, ticket.sessionId)
   const asker = teammateIn(thread, payload.teammateId)
   // Changes sent on to another teammate: [teammate id, what to tell it].
@@ -222,10 +274,12 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
           (await db.credential.count({ where: { id: { in: ids } } })) !== new Set(ids).size
         )
           throw new HTTPException(400, { message: 'Pick a saved secret' })
-        credentialGrants.push({
-          ids: [...new Set(ids)],
-          teammates: ask.credential?.teammates ?? [],
-        })
+        // Only when the card said so: one from before it promised this thread only.
+        if (reply.lasting)
+          credentialGrants.push({
+            ids: [...new Set(ids)],
+            teammates: ask.credential?.teammates ?? [],
+          })
       }
       if (ask.type === 'approval' && reply.type === 'approval' && !reply.approved) {
         if (!reply.changes?.trim())
