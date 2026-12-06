@@ -1632,3 +1632,90 @@ test('a preview that stops while its simulator boots leaves the device out of th
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('a preview that stops while its device is being taken for the thread gives back what it took', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-preview-lock-'))
+  const stubHost = {
+    listDevices: async () => ({
+      platforms: [{ platform: 'ios' as const, available: true }],
+      devices: [
+        {
+          id: 'SIM-1',
+          name: 'iPhone 17 Pro',
+          platform: 'ios' as const,
+          version: 'iOS 26.3',
+          booted: true,
+          physical: false,
+        },
+      ],
+    }),
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    releaseAgentSession: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+  // The sleep lock, slow to take (its first PID record on a Mac): the preview stops meanwhile.
+  const held = new Set<string>()
+  let locked: (() => void) | undefined
+  const caffeinate = {
+    acquire: (key: string) =>
+      new Promise<void>(
+        (done) =>
+          (locked = () => {
+            held.add(key)
+            done()
+          }),
+      ),
+    release: async (key: string) => void held.delete(key),
+    stop: async () => {},
+    reapOrphan: async () => false,
+  } as unknown as CaffeinateLock
+  const events: DeviceInfo[] = []
+  const manager = new DeviceManager({
+    stateRoot: root,
+    cloud: false,
+    host: stubHost,
+    caffeinate,
+    emitChanged: (_sessionId, info) => events.push(info),
+    onScreen: () => {},
+    onInputClosed: () => {},
+  })
+  try {
+    await manager.start()
+    const abort = new AbortController()
+    const opening = manager.openForPreview({
+      sessionId: 's1',
+      teammateId: 't1',
+      platform: 'ios',
+      signal: abort.signal,
+    })
+    for (let i = 0; i < 100 && !locked; i++) await new Promise((done) => setTimeout(done, 10))
+    abort.abort()
+    locked!()
+    await assert.rejects(opening)
+    assert.equal(manager.isOpen('s1', 'SIM-1'), false)
+    assert.deepEqual(manager.openForThread('s1'), [])
+    assert.deepEqual([...held], [])
+    assert.deepEqual(
+      events.map((e) => e.status),
+      ['starting', 'stopped'],
+    )
+    // Not kept for a runner after this one either.
+    await manager.stopAll()
+    const next = new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: new CaffeinateLock(join(root, 'caffeinate-next.json'), 'linux'),
+      emitChanged: () => {},
+      onScreen: () => {},
+      onInputClosed: () => {},
+    })
+    await next.start()
+    assert.equal(next.has('s1'), false)
+    await next.stopAll()
+  } finally {
+    await manager.stopAll()
+    await rm(root, { recursive: true, force: true })
+  }
+})

@@ -429,8 +429,8 @@ export class DeviceManager {
     }
     this.options.emitChanged(input.sessionId, starting, input.teammateId)
 
+    let resolvedId = target.id
     try {
-      let resolvedId = target.id
       if (!target.booted && input.boot !== false) {
         resolvedId = await this.host.bootDevice(target, input.turn)
       } else {
@@ -457,8 +457,20 @@ export class DeviceManager {
       if (input.teammateId) this.openedBy.set(`${input.sessionId}:${resolvedId}`, input.teammateId)
       // Opening a device the thread has open already (after a restart, to get a launcher back)
       // keeps its one sleep lock.
-      if (!alreadyOpen) await this.caffeinate.acquire(`${input.sessionId}:${resolvedId}`)
+      const key = `${input.sessionId}:${resolvedId}`
+      if (!alreadyOpen) await this.caffeinate.acquire(key)
       await this.persist()
+      // Given up on while the lock or the write took their time: what this open took is given
+      // back, unless the thread had the device open before, or opened it again since.
+      if (input.signal?.aborted) {
+        if (!alreadyOpen && map.get(resolvedId) === running) {
+          map.delete(resolvedId)
+          if (this.openedBy.get(key) === input.teammateId) this.openedBy.delete(key)
+          await this.caffeinate.release(key)
+          await this.persist()
+        }
+        input.signal.throwIfAborted()
+      }
       this.options.emitChanged(input.sessionId, running, input.teammateId)
 
       if (!input.forAgent) return { device: running }
@@ -470,12 +482,13 @@ export class DeviceManager {
         quickStart: buildAgentQuickStart(running, command),
       }
     } catch (error) {
-      // Given up on: not the thread's, and not a failure of the device. Its Device view does not
-      // stay on "starting" either.
+      // Given up on: not a failure of the device. Its Device view does not stay on "starting":
+      // the device as the thread has it, open by another or not at all.
       if (input.signal?.aborted) {
+        const kept = this.openByThread.get(input.sessionId)?.get(resolvedId)
         this.options.emitChanged(
           input.sessionId,
-          { ...starting, status: 'stopped' },
+          kept ?? { ...starting, deviceId: resolvedId, status: 'stopped' },
           input.teammateId,
         )
         throw error
