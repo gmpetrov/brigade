@@ -1331,6 +1331,11 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     sessionId: z.string(),
     teammateIds: z.array(z.string()).min(1).max(10),
     repository: z.string().max(200).optional(),
+    /**
+     * Whoever starts it has Device simulators (the devices feature): a mobile app's preview
+     * opens on one (PreviewRecipe.device). Unset from APIs before it: it does not.
+     */
+    devices: z.boolean().optional(),
   }),
   /** A thread's preview output, for a person viewing it. */
   z.object({ type: z.literal('preview.logs'), requestId: z.string(), sessionId: z.string() }),

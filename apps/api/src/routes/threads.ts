@@ -2009,7 +2009,9 @@ export const threads = new Hono<AppEnv>()
     const thread = await loadThread(db, c.req.param('id'))
     mayPrompt(thread, scope)
     const { repository } = await parseBody(c.req.raw, StartPreview)
-    const result = await startPreview(db, thread, repository)
+    // A mobile app's preview opens on a simulator for whoever has them (docs/devices.md).
+    const devices = (await featuresOfMember(scope.memberId, scope.workspaceId)).has('devices')
+    const result = await startPreview(db, thread, repository, { devices })
     if (result.outcome === 'started')
       await audit({
         ...scope,

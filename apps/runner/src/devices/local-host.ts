@@ -1083,6 +1083,74 @@ export class LocalDeviceHost {
     }
   }
 
+  /**
+   * The environment commands about devices run with: `base` (the runner's own by default) with
+   * the Android SDK's tools on PATH, as the hub has them.
+   */
+  commandEnv(base: NodeJS.ProcessEnv = this.env): NodeJS.ProcessEnv {
+    return buildHostEnv(base, detectAndroidSdk(this.env, this.os).root, this.os)
+  }
+
+  /** Whether an app is on a device, by its bundle identifier (iOS) or package name (Android). */
+  async appInstalled(device: { id: string; platform: DevicePlatform }, app: string) {
+    if (device.platform === 'ios')
+      // Fails for an app the simulator does not have.
+      return run('xcrun', ['simctl', 'get_app_container', device.id, app], {
+        env: this.hostEnv(),
+        timeout: 30_000,
+      }).then(
+        () => true,
+        () => false,
+      )
+    const { stdout } = await run('adb', ['-s', device.id, 'shell', 'pm', 'path', app], {
+      env: this.hostEnv(),
+      timeout: 30_000,
+    }).catch(() => ({ stdout: '' }))
+    return stdout.includes('package:')
+  }
+
+  /** An Android device reaches these ports of this computer at its own localhost (adb reverse). */
+  async reversePorts(device: { id: string; platform: DevicePlatform }, ports: number[]) {
+    if (device.platform !== 'android') return
+    for (const port of ports)
+      await run('adb', ['-s', device.id, 'reverse', `tcp:${port}`, `tcp:${port}`], {
+        env: this.hostEnv(),
+        timeout: 30_000,
+      })
+  }
+
+  /** Open a link on a device, as tapping it would: the app of its scheme opens it. */
+  async openLink(device: { id: string; platform: DevicePlatform }, url: string) {
+    if (device.platform === 'ios') {
+      // On iOS 27 it waits until "Open in “App”?" is answered, which agent-device's first use
+      // on a Mac takes minutes to do (preview-device.ts).
+      await run('xcrun', ['simctl', 'openurl', device.id, url], {
+        env: this.hostEnv(),
+        timeout: 6 * 60_000,
+      })
+      return
+    }
+    // adb shell runs its words as one line in the device's shell: the link is quoted for it.
+    const { stdout } = await run(
+      'adb',
+      [
+        '-s',
+        device.id,
+        'shell',
+        'am',
+        'start',
+        '-a',
+        'android.intent.action.VIEW',
+        '-d',
+        `'${url.replaceAll("'", "'\\''")}'`,
+      ],
+      { env: this.hostEnv(), timeout: 60_000 },
+    )
+    // am says why it could not, on its output, and still exits 0.
+    const error = /^Error:.*$/m.exec(stdout)?.[0]
+    if (error) throw new Error(`Android could not open the link: ${error}`)
+  }
+
   async screenshot(device: { id: string; platform: DevicePlatform }): Promise<Buffer> {
     const hub = await this.ensureHub()
     const prefix = device.platform === 'ios' ? '/vendor/serve-sim' : '/vendor/serve-emu'

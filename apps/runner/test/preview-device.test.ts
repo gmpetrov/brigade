@@ -1,0 +1,252 @@
+// A mobile app's preview (preview-device.ts): once its server answers, the app opens on a device
+// in the thread's Device view, installed first when the device does not have it.
+import assert from 'node:assert/strict'
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import type { DeviceInfo, PreviewDevice, PreviewDeviceState } from '@brigade/contracts'
+import { deviceLink, openOnDevice, type PreviewDevices } from '../src/preview-device.js'
+import { onVersion } from '../src/devices/index.js'
+
+const dir = await mkdtemp(join(tmpdir(), 'brigade-preview-device-'))
+test.after(() => rm(dir, { recursive: true, force: true }))
+
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  )
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+const IOS: PreviewDevice = {
+  platform: 'ios',
+  app: 'com.example.app',
+  url: 'exp+example://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A${PORT}',
+}
+
+/** Devices as a member's computer has them, which say what was done to them. */
+function fakeDevices(
+  options: {
+    platform?: 'ios' | 'android'
+    /** Whether the app is there, asked each time. */
+    installed?: () => boolean | Promise<boolean>
+    openLink?: (url: string) => Promise<void>
+    launcher?: string
+  } = {},
+) {
+  const platform = options.platform ?? 'ios'
+  const device: DeviceInfo = {
+    deviceId: platform === 'ios' ? 'SIM-1' : 'emulator-5554',
+    platform,
+    name: platform === 'ios' ? 'iPhone 17 Pro' : 'Pixel_9_Pro',
+    version: platform === 'ios' ? 'iOS 26.3' : 'Android 15',
+    physical: false,
+    status: 'running',
+  }
+  const calls: string[] = []
+  const devices: PreviewDevices = {
+    open: async (input) => {
+      calls.push(`open ${input.platform} ${input.name ?? ''} ${input.os ?? ''}`.trimEnd())
+      return device
+    },
+    installed: async () => (await options.installed?.()) ?? true,
+    reverse: async (_device, ports) => void calls.push(`reverse ${ports.join(',')}`),
+    openLink: async (_device, url) => {
+      calls.push(`link ${url}`)
+      await options.openLink?.(url)
+    },
+    ...(options.launcher ? { launcher: async () => options.launcher! } : {}),
+    env: (base) => ({ ...process.env, ...base }),
+  }
+  return { devices, device, calls }
+}
+
+function step(
+  devices: PreviewDevices,
+  device: PreviewDevice,
+  extra: { signal?: AbortSignal; env?: NodeJS.ProcessEnv } = {},
+) {
+  const lines: string[] = []
+  const states: PreviewDeviceState[] = []
+  return {
+    lines,
+    states,
+    input: {
+      devices,
+      device,
+      sessionId: 'thread-1',
+      teammateId: 'teammate-1',
+      port: 8082,
+      ports: [9000],
+      dir,
+      env: extra.env ?? {},
+      signal: extra.signal ?? new AbortController().signal,
+      log: (line: string) => lines.push(line),
+      state: (state: PreviewDeviceState) => states.push(state),
+      pollMs: 50,
+    },
+  }
+}
+
+test("the link names the preview's port", () => {
+  assert.equal(
+    deviceLink(IOS, 8082),
+    'exp+example://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8082',
+  )
+})
+
+test('an app the device has opens on the server at once, nothing built', async () => {
+  const { devices, calls } = fakeDevices()
+  const run = step(devices, { ...IOS, install: 'touch never', os: '26' })
+  const final = await openOnDevice(run.input)
+  assert.deepEqual(final, { platform: 'ios', name: 'iPhone 17 Pro', status: 'open' })
+  assert.deepEqual(
+    run.states.map((s) => s.status),
+    ['opening', 'opening', 'open'],
+  )
+  assert.deepEqual(calls, [
+    'open ios  26',
+    'link exp+example://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8082',
+  ])
+  assert.equal(await exists(join(dir, 'never')), false)
+})
+
+test("an Android device reaches the preview's ports at its own localhost before the link opens", async () => {
+  const { devices, calls } = fakeDevices({ platform: 'android' })
+  const final = await openOnDevice(step(devices, { ...IOS, platform: 'android' }).input)
+  assert.equal(final.status, 'open')
+  assert.deepEqual(calls.slice(1), [
+    'reverse 8082,9000',
+    'link exp+example://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8082',
+  ])
+})
+
+test('an app the device lacks is installed first, and an install that goes on after is stopped', async () => {
+  const marker = join(dir, 'installed')
+  const after = join(dir, 'went-on')
+  // As expo run:ios with Xcode 27: installs, then waits on the device for good.
+  const install =
+    'printf "%s %s %s %s\\n" "$BRIGADE_DEVICE_ID" "$BRIGADE_DEVICE_PLATFORM" "$MINE" "$PWD" > installed; ' +
+    `echo built; sleep 3; touch "${after}"`
+  const { devices, calls } = fakeDevices({ installed: () => exists(marker) })
+  const run = step(devices, { ...IOS, install }, { env: { MINE: 'from-the-preview' } })
+  const started = Date.now()
+  const final = await openOnDevice(run.input)
+  assert.equal(final.status, 'open')
+  assert.ok(Date.now() - started < 2500, 'not waiting for the command to end')
+  assert.equal((await readFile(marker, 'utf8')).trim(), `SIM-1 ios from-the-preview ${dir}`)
+  assert.deepEqual(
+    run.states.map((s) => s.status),
+    ['opening', 'opening', 'installing', 'open'],
+  )
+  assert.ok(run.lines.includes('built'), 'its output is the preview’s')
+  assert.ok(run.lines.some((l) => /install command is stopped/.test(l)))
+  assert.ok(calls.some((c) => c.startsWith('link ')))
+  // Stopped: it never got that far.
+  await sleep(3500)
+  assert.equal(await exists(after), false)
+  await rm(marker)
+})
+
+test('an install that fails, or installs nothing, says why and opens nothing', async () => {
+  const cases: [Partial<PreviewDevice>, RegExp][] = [
+    [{ install: 'echo nope >&2; exit 3' }, /failed \(exit code 3\)/],
+    [{ install: 'true' }, /still not on iPhone 17 Pro: check the app's id/],
+    [{}, /not installed on iPhone 17 Pro, and the preview has no install command/],
+  ]
+  for (const [spec, reason] of cases) {
+    const { devices, calls } = fakeDevices({ installed: () => false })
+    const run = step(devices, { ...IOS, ...spec })
+    const final = await openOnDevice(run.input)
+    assert.equal(final.status, 'failed')
+    assert.match(final.reason ?? '', reason)
+    assert.equal(final.name, 'iPhone 17 Pro')
+    assert.deepEqual(run.states.at(-1), final)
+    assert.ok(!calls.some((c) => c.startsWith('link ')))
+    assert.ok(run.lines.some((l) => l.startsWith('[preview] The app could not be opened')))
+  }
+})
+
+test('a device that cannot be opened says why', async () => {
+  const { devices } = fakeDevices()
+  devices.open = async () => {
+    throw new Error('No iOS Simulator on version 26 on this computer. It has iPhone 17 (iOS 27.0).')
+  }
+  const final = await openOnDevice(step(devices, IOS).input)
+  assert.equal(final.status, 'failed')
+  assert.match(final.reason ?? '', /on version 26/)
+})
+
+test('a preview that stops while the app installs stops its install and says nothing more', async () => {
+  const after = join(dir, 'stopped-install')
+  const { devices, calls } = fakeDevices({ installed: () => false })
+  const abort = new AbortController()
+  const run = step(
+    devices,
+    { ...IOS, install: `sleep 2; touch "${after}"` },
+    { signal: abort.signal },
+  )
+  const done = openOnDevice(run.input)
+  await sleep(300)
+  const said = run.states.length
+  abort.abort()
+  const final = await done
+  assert.equal(final.status, 'installing')
+  assert.equal(run.states.length, said)
+  assert.ok(!calls.some((c) => c.startsWith('link ')))
+  await sleep(2500)
+  assert.equal(await exists(after), false)
+})
+
+test('iOS asking whether to open the app is answered while the link waits for it', async () => {
+  const log = join(dir, 'launcher.log')
+  const launcher = join(dir, 'agent-device')
+  await writeFile(launcher, `#!/bin/sh\necho "$@" >> "${log}"\n`)
+  await chmod(launcher, 0o755)
+  // As simctl openurl on iOS 27: it returns once "Open in “App”?" is answered.
+  const answered = async () => {
+    for (let i = 0; i < 100; i++) {
+      if ((await readFile(log, 'utf8').catch(() => '')).includes('alert accept')) return
+      await sleep(50)
+    }
+    throw new Error('Nobody answered')
+  }
+  const { devices } = fakeDevices({ launcher, openLink: answered })
+  const final = await openOnDevice(step(devices, IOS).input)
+  assert.equal(final.status, 'open')
+  assert.deepEqual((await readFile(log, 'utf8')).trim().split('\n'), [
+    'open com.apple.springboard',
+    'alert accept',
+  ])
+})
+
+test('a link the device cannot open fails the step, without waiting on the answer', async () => {
+  const launcher = join(dir, 'slow-agent-device')
+  await writeFile(launcher, '#!/bin/sh\nsleep 5\n')
+  await chmod(launcher, 0o755)
+  const { devices } = fakeDevices({
+    launcher,
+    openLink: async () => {
+      throw new Error('Simulator device failed to open exp+example://')
+    },
+  })
+  const run = step(devices, IOS)
+  const started = Date.now()
+  const final = await openOnDevice(run.input)
+  assert.equal(final.status, 'failed')
+  assert.match(final.reason ?? '', /failed to open/)
+  assert.ok(Date.now() - started < 3000)
+  assert.ok(!run.lines.some((l) => /tap Open/.test(l)))
+})
+
+test("a device's version is the one asked, or under it", () => {
+  assert.ok(onVersion('iOS 26.3', '26'))
+  assert.ok(onVersion('iOS 26.3', '26.3'))
+  assert.ok(onVersion('26.3.1', '26.3'))
+  assert.ok(!onVersion('iOS 27.0', '26'))
+  assert.ok(!onVersion('iOS 260.1', '26'))
+  assert.ok(!onVersion('iOS 26.31', '26.3'))
+  assert.ok(onVersion('Android 15', '15'))
+  assert.ok(!onVersion('', '15'))
+})

@@ -1654,11 +1654,13 @@ export function ThreadConversation({
       disabled={previewStart.busy}
       onClick={() => {
         if (previewing) return setPreviewing(false)
-        if (live) return openPreview('web')
+        // A mobile app's preview runs on its device: shown there.
+        if (live) return openPreview(devicesEnabled && preview?.device ? 'device' : 'web')
         if (hasLiveDevice) return openPreview('device')
-        if (!preview && devicesEnabled) return openPreview('device')
+        // Nothing to start (no code checked out): the Device view, to stream a simulator.
+        if (!preview && devicesEnabled && repositories.length === 0) return openPreview('device')
         // Stopped: the panel says what happens while it starts again.
-        if (preview) openPreview('web')
+        if (preview) openPreview(devicesEnabled && preview.device ? 'device' : 'web')
         void previewStart.start()
       }}
       tooltip={
