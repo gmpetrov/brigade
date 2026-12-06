@@ -199,45 +199,112 @@ test('a preview that stops while the app installs stops its install and says not
   assert.equal(await exists(after), false)
 })
 
-test('iOS asking whether to open the app is answered while the link waits for it', async () => {
-  const log = join(dir, 'launcher.log')
-  const launcher = join(dir, 'agent-device')
-  await writeFile(launcher, `#!/bin/sh\necho "$@" >> "${log}"\n`)
+/** An agent-device launcher that notes how it was called, and answers with `script`. */
+async function fakeLauncher(name: string, script: string) {
+  const log = join(dir, `${name}.log`)
+  const launcher = join(dir, name)
+  await writeFile(launcher, `#!/bin/sh\necho "$@" >> "${log}"\n${script}\n`)
   await chmod(launcher, 0o755)
-  // As simctl openurl on iOS 27: it returns once "Open in “App”?" is answered.
-  const answered = async () => {
-    for (let i = 0; i < 100; i++) {
-      if ((await readFile(log, 'utf8').catch(() => '')).includes('alert accept')) return
-      await sleep(50)
-    }
-    throw new Error('Nobody answered')
-  }
-  const { devices } = fakeDevices({ launcher, openLink: answered })
-  const final = await openOnDevice(step(devices, IOS).input)
+  return { launcher, calls: async () => (await readFile(log, 'utf8')).trim().split('\n') }
+}
+
+test("on iOS, agent-device opens the link in the app, answering only that app's confirmation", async () => {
+  const { launcher, calls } = await fakeLauncher(
+    'agent-device',
+    `echo '{"success":true,"data":{"appBundleId":"com.example.app","launchConfirmation":"accepted"}}'`,
+  )
+  const fake = fakeDevices({ launcher })
+  const run = step(fake.devices, IOS)
+  const final = await openOnDevice(run.input)
   assert.equal(final.status, 'open')
-  assert.deepEqual((await readFile(log, 'utf8')).trim().split('\n'), [
-    'open com.apple.springboard',
-    'alert accept',
-  ])
+  const link = deviceLink(IOS, 8082)
+  assert.deepEqual(await calls(), [`open com.example.app ${link} --json`])
+  // Not opened a second time as is, nor anything left to the person.
+  assert.ok(!fake.calls.some((c) => c.startsWith('link ')))
+  assert.ok(!run.lines.some((l) => /tap Open/.test(l)))
 })
 
-test('a link the device cannot open fails the step, without waiting on the answer', async () => {
-  const launcher = join(dir, 'slow-agent-device')
-  await writeFile(launcher, '#!/bin/sh\nsleep 5\n')
-  await chmod(launcher, 0o755)
+test('on iOS, a confirmation agent-device did not answer is left to the person', async () => {
+  const { launcher } = await fakeLauncher(
+    'agent-device-unanswered',
+    `echo '{"success":true,"data":{"launchConfirmation":"unanswered","launchConfirmationReason":"alert-unrecognized"}}'`,
+  )
+  const fake = fakeDevices({ launcher })
+  const run = step(fake.devices, IOS)
+  assert.equal((await openOnDevice(run.input)).status, 'open')
+  assert.ok(
+    run.lines.some((l) => /tap Open \(alert-unrecognized\)/.test(l)),
+    run.lines.join('\n'),
+  )
+  assert.ok(!fake.calls.some((c) => c.startsWith('link ')))
+})
+
+test("on iOS, a link of another app's scheme fails; agent-device failing otherwise opens it as is", async () => {
+  const foreign = await fakeLauncher(
+    'agent-device-foreign',
+    `echo '{"success":false,"error":{"code":"COMMAND_FAILED","message":"The launch URL asks to open com.other instead.","details":{"foreignAppBundleId":"com.other"}}}'; exit 1`,
+  )
+  const one = fakeDevices({ launcher: foreign.launcher })
+  const failed = await openOnDevice(step(one.devices, IOS).input)
+  assert.equal(failed.status, 'failed')
+  assert.match(failed.reason ?? '', /opens com\.other, not com\.example\.app/)
+  assert.ok(!one.calls.some((c) => c.startsWith('link ')))
+
+  const broken = await fakeLauncher(
+    'agent-device-broken',
+    `echo '{"success":false,"error":{"code":"COMMAND_FAILED","message":"The XCTest runner did not start"}}'; exit 1`,
+  )
+  const two = fakeDevices({ launcher: broken.launcher })
+  const run = step(two.devices, IOS)
+  assert.equal((await openOnDevice(run.input)).status, 'open')
+  assert.ok(
+    run.lines.some((l) => /could not open the link \(The XCTest runner did not start\)/.test(l)),
+  )
+  assert.ok(run.lines.some((l) => /tap Open$/.test(l)))
+  assert.ok(two.calls.some((c) => c.startsWith('link ')))
+})
+
+test('a link the device cannot open fails the step', async () => {
   const { devices } = fakeDevices({
-    launcher,
+    platform: 'android',
     openLink: async () => {
-      throw new Error('Simulator device failed to open exp+example://')
+      throw new Error('Android could not open the link: Error: Activity not started')
     },
   })
-  const run = step(devices, IOS)
-  const started = Date.now()
-  const final = await openOnDevice(run.input)
+  const final = await openOnDevice(step(devices, { ...IOS, platform: 'android' }).input)
   assert.equal(final.status, 'failed')
-  assert.match(final.reason ?? '', /failed to open/)
-  assert.ok(Date.now() - started < 3000)
-  assert.ok(!run.lines.some((l) => /tap Open/.test(l)))
+  assert.match(final.reason ?? '', /Activity not started/)
+})
+
+test('a preview that stops while its ports are being mapped opens nothing after', async () => {
+  const fake = fakeDevices({ platform: 'android' })
+  let mapped!: () => void
+  let given: AbortSignal | undefined
+  fake.devices.reverse = (_device, _ports, signal) => {
+    given = signal
+    // adb reverse already under way: it ends after the stop.
+    return new Promise<void>((done) => (mapped = done))
+  }
+  const abort = new AbortController()
+  const run = step(fake.devices, { ...IOS, platform: 'android' }, { signal: abort.signal })
+  const done = openOnDevice(run.input)
+  await sleep(50)
+  abort.abort()
+  assert.equal(given?.aborted, true, 'the command is told')
+  mapped()
+  await done
+  assert.ok(!fake.calls.some((c) => c.startsWith('link ')))
+})
+
+test('the install command gets the preview credentials, as its command does', async () => {
+  const marker = join(dir, 'with-credentials')
+  const credentials = join(dir, 'credentials.env')
+  await writeFile(credentials, "NPM_TOKEN='from the vault'\n")
+  const { devices } = fakeDevices({ installed: () => exists(marker) })
+  const run = step(devices, { ...IOS, install: 'printf "%s" "$NPM_TOKEN" > with-credentials' })
+  const final = await openOnDevice({ ...run.input, envFiles: [credentials] })
+  assert.equal(final.status, 'open')
+  assert.equal(await readFile(marker, 'utf8'), 'from the vault')
 })
 
 test("a device's version is the one asked, or under it", () => {

@@ -785,7 +785,7 @@ async function start() {
         if (message.action === 'stop')
           return void previews.stop(message.sessionId, message.reason ?? 'Stopped by a person')
         return previews
-          .restart(message.sessionId)
+          .restart(message.sessionId, { devices: message.devices === true })
           .catch((error) => console.warn(`preview restart failed: ${String(error)}`))
       case 'preview.start':
         return folderReady(message.sessionId, message.teammateIds)

@@ -12,6 +12,9 @@ import type { PreviewDevices } from '../src/preview-device.js'
 const home = await mkdtemp(join(tmpdir(), 'brigade-preview-mobile-'))
 process.env.BRIGADE_HOME = home
 delete process.env.BRIGADE_CLOUD
+// start_preview waits this long for the app on its device, then leaves it going.
+process.env.BRIGADE_PREVIEW_DEVICE_WAIT_MS = '1000'
+
 const { Previews } = await import('../src/previews.js')
 
 test.after(() => rm(home, { recursive: true, force: true, maxRetries: 20 }))
@@ -47,18 +50,22 @@ const app: PreviewDevice = {
 }
 
 const events: AgentEvent[] = []
-async function previewsFor(sessionId: string) {
+const eventsOf = new Map<string, AgentEvent[]>()
+async function previewsFor(sessionId: string, on: PreviewDevices = devices) {
   const workDir = join(home, 'teammates', 'tm1', 'threads', sessionId)
   await mkdir(workDir, { recursive: true })
   const seat = { sessionId, teammateId: 'tm1', workDir }
   const previews = new Previews({
-    emit: (_sessionId, event) => void events.push(event),
+    emit: (sessionId, event) => {
+      events.push(event)
+      eventsOf.set(sessionId, [...(eventsOf.get(sessionId) ?? []), event])
+    },
     expose: null,
     viewUrl: null,
     recipes: async () => ({ recipe: null }),
     seat: () => seat,
     stateFile: join(home, 'state', `${sessionId}.json`),
-    devices,
+    devices: on,
   })
   return previews
 }
@@ -115,4 +122,72 @@ test('a thread whose starter has no simulators runs the server alone, and says w
     String(result.notes),
   )
   assert.deepEqual(links, [])
+})
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+async function until(what: string, ok: () => boolean, ms = 20_000) {
+  for (const end = Date.now() + ms; !ok(); await sleep(50))
+    if (Date.now() > end) throw new Error(`Never: ${what}`)
+}
+
+test("a person's restart opens the app again only for whoever may drive the simulators, once the step before is over", async (t) => {
+  const said: string[] = []
+  let links = 0
+  const slow: PreviewDevices = {
+    ...devices,
+    open: async () => {
+      said.push(`open ${links + 1}`)
+      return device
+    },
+    openLink: (_device, _url, signal) => {
+      const n = ++links
+      said.push(`link ${n}`)
+      // The first: a command still under way when the preview restarts, ending after its
+      // replacement answers.
+      if (n > 1) return Promise.resolve()
+      return new Promise<void>((done) =>
+        signal?.addEventListener('abort', () =>
+          setTimeout(() => {
+            said.push('link 1 over')
+            done()
+          }, 2500),
+        ),
+      )
+    },
+  }
+  const previews = await previewsFor('s3', slow)
+  const seat = {
+    sessionId: 's3',
+    teammateId: 'tm1',
+    workDir: join(home, 'teammates', 'tm1', 'threads', 's3'),
+  }
+  const control = previews.forSeat(seat, { devices: true })
+  t.after(() => control.stop())
+  const port = await freePort()
+  const started = await control.start({ command: metro(port), port, paths: [], device: app })
+  assert.equal(started.status, 'running', started.logs)
+  // Still opening: start_preview leaves it going.
+  assert.equal(started.device?.status, 'opening')
+
+  const last = () =>
+    eventsOf
+      .get('s3')
+      ?.filter((e) => e.type === 'preview.changed')
+      .at(-1) as Extract<AgentEvent, { type: 'preview.changed' }> | undefined
+  await previews.restart('s3', { devices: true })
+  await until(
+    'opened again',
+    () => last()?.status === 'running' && last()?.device?.status === 'open',
+  )
+  // The new step opened the device only once the old one's link was over.
+  assert.deepEqual(said, ['open 1', 'link 1', 'link 1 over', 'open 2', 'link 2'])
+
+  // Restarted by someone who may not drive them: the server alone.
+  await previews.restart('s3')
+  await until(
+    'running again',
+    () => last()?.status === 'running' && last()?.startedAt !== undefined && !last()?.device,
+  )
+  await sleep(300)
+  assert.deepEqual(said, ['open 1', 'link 1', 'link 1 over', 'open 2', 'link 2'])
 })

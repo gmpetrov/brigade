@@ -496,7 +496,10 @@ export class DeviceManager {
   /**
    * A device for a mobile app's preview (preview-device.ts): one the thread has open that fits,
    * else the first that fits on this computer (a booted one first), opened in the thread's
-   * Device view. `name` and `os` narrow it down: its name as listed, its OS version's start.
+   * Device view, which shows it. `name` and `os` narrow it down: its name as listed, its OS
+   * version's start (a version the computer does not know yet, as an AVD never booted, does not
+   * fit). A physical device (a phone on USB) is taken only by its name: a development build and
+   * port mappings go on it only when the recipe names it.
    */
   async openForPreview(input: {
     sessionId: string
@@ -507,12 +510,21 @@ export class DeviceManager {
   }): Promise<DeviceInfo> {
     if (this.options.cloud) throw new Error(CLOUD_PHASE1_NOTICE)
     await this.ready
-    const fits = (d: { platform: DevicePlatform; name: string; version: string }) =>
+    const fits = (d: {
+      platform: DevicePlatform
+      name: string
+      version: string
+      physical: boolean
+    }) =>
       d.platform === input.platform &&
-      (!input.name || d.name.toLowerCase() === input.name.toLowerCase()) &&
+      (input.name ? d.name.toLowerCase() === input.name.toLowerCase() : !d.physical) &&
       (!input.os || onVersion(d.version, input.os))
     const open = this.openForThread(input.sessionId).find((d) => d.status === 'running' && fits(d))
-    if (open) return open
+    if (open) {
+      // The one the Device view shows, though the thread opened another since.
+      this.options.emitChanged(input.sessionId, open, input.teammateId)
+      return open
+    }
     const { platforms, devices } = await this.list(input.sessionId)
     const platform = platforms.find((p) => p.platform === input.platform)
     const kind = input.platform === 'ios' ? 'iOS Simulator' : 'Android device or emulator'
@@ -527,7 +539,7 @@ export class DeviceManager {
         .filter(Boolean)
         .join(' ')
       const others = devices
-        .filter((d) => d.platform === input.platform)
+        .filter((d) => d.platform === input.platform && (input.name || !d.physical))
         .slice(0, 8)
         .map((d) => `${d.name} (${d.version})`)
       throw new Error(
@@ -551,12 +563,12 @@ export class DeviceManager {
   forPreviews(): PreviewDevices {
     return {
       open: (input) => this.openForPreview(input),
-      installed: (device, app) =>
-        this.host.appInstalled({ id: device.deviceId, platform: device.platform }, app),
-      reverse: (device, ports) =>
-        this.host.reversePorts({ id: device.deviceId, platform: device.platform }, ports),
-      openLink: (device, url) =>
-        this.host.openLink({ id: device.deviceId, platform: device.platform }, url),
+      installed: (device, app, signal) =>
+        this.host.appInstalled({ id: device.deviceId, platform: device.platform }, app, signal),
+      reverse: (device, ports, signal) =>
+        this.host.reversePorts({ id: device.deviceId, platform: device.platform }, ports, signal),
+      openLink: (device, url, signal) =>
+        this.host.openLink({ id: device.deviceId, platform: device.platform }, url, signal),
       launcher: (sessionId, device) => this.agentLauncher(sessionId, device),
       env: (base) => this.host.commandEnv(base),
     }

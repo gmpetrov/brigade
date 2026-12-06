@@ -1318,6 +1318,11 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     action: z.union([PreviewAction, z.literal('touch')]),
     /** Why it stops, for a person (a pull request merged); else "Stopped by a person". */
     reason: z.string().max(200).optional(),
+    /**
+     * restart: whoever restarts it may drive the computer's simulators (as preview.start's
+     * `devices`): a mobile app opens on one again. Unset: it does not.
+     */
+    devices: z.boolean().optional(),
   }),
   /**
    * A person starts a thread's preview without a turn: again as it last

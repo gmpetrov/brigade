@@ -624,6 +624,8 @@ export class Previews {
   }
 
   private lastStarts = new Map<string, LastStart>()
+  /** Each thread's latest mobile app step on its device (toDevice), until it is over. */
+  private deviceSteps = new Map<string, Promise<unknown>>()
   /** The runner is handing its previews over to the next one (handOver): nothing more starts or stops. */
   private handedOver = false
   /** Handed over by the runner before this one, until adopt() takes them up. */
@@ -942,10 +944,18 @@ export class Previews {
   }
 
   /** Start the preview again, as it was started. */
-  async restart(sessionId: string) {
+  /**
+   * A person starts the thread's preview again. `devices`: they may drive the computer's
+   * simulators, where a mobile app opens; not carried over from whoever started it before.
+   */
+  async restart(sessionId: string, { devices = false }: { devices?: boolean } = {}) {
     const preview = this.previews.get(sessionId)
     if (!preview) throw new Error('This thread has no preview running')
-    await this.startInBackground(preview.seat, { ...preview.input, envFiles: preview.envFiles })
+    await this.startInBackground(preview.seat, {
+      ...preview.input,
+      envFiles: preview.envFiles,
+      devices,
+    })
   }
 
   /** Stop a thread's preview, reported as stopped or failed. Returns whether one was running. */
@@ -1833,7 +1843,9 @@ export class Previews {
 
   /**
    * The app answers: a mobile app opens on its device (again, after a restart, which points it
-   * at the server once more). One at a time: an app that starts again meanwhile does not start another.
+   * at the server once more). One at a time: an app that starts again meanwhile does not start
+   * another, and a preview that takes the place of one waits for its step to be over (stopped
+   * with it) before its own acts on the device.
    */
   private toDevice(preview: Preview) {
     const { devices } = this.options
@@ -1841,31 +1853,40 @@ export class Previews {
     if (!devices || !device || !preview.info.device) return
     if (preview.deviceStep && !preview.deviceStep.over) return
     const { sessionId, teammateId } = preview.seat
+    const before = this.deviceSteps.get(sessionId)
     const abort = new AbortController()
     const step: NonNullable<Preview['deviceStep']> = {
       abort,
       over: false,
-      done: openOnDevice({
-        devices,
-        device,
-        sessionId,
-        teammateId,
-        port: preview.info.port,
-        ports: preview.info.ports,
-        dir: preview.dir,
-        env: preview.env ?? process.env,
-        signal: abort.signal,
-        log: (line) => this.append(preview, `${line}\n`),
-        state: (state) => {
-          if (this.previews.get(sessionId) !== preview) return
-          preview.info = { ...preview.info, device: state }
-          this.report(preview)
-        },
-      }).finally(() => {
-        step.over = true
-      }),
+      done: (before ?? Promise.resolve())
+        .catch(() => undefined)
+        .then(() =>
+          openOnDevice({
+            devices,
+            device,
+            sessionId,
+            teammateId,
+            port: preview.info.port,
+            ports: preview.info.ports,
+            dir: preview.dir,
+            env: preview.env ?? process.env,
+            envFiles: preview.envFiles,
+            signal: abort.signal,
+            log: (line) => this.append(preview, `${line}\n`),
+            state: (state) => {
+              if (this.previews.get(sessionId) !== preview) return
+              preview.info = { ...preview.info, device: state }
+              this.report(preview)
+            },
+          }),
+        )
+        .finally(() => {
+          step.over = true
+          if (this.deviceSteps.get(sessionId) === step.done) this.deviceSteps.delete(sessionId)
+        }),
     }
     preview.deviceStep = step
+    this.deviceSteps.set(sessionId, step.done)
   }
 
   /** What a preview's proxy does, for the preview `current()` gives once there is one. */

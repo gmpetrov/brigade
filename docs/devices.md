@@ -172,9 +172,14 @@ Once the server answers, the runner (`Previews.toDevice`, then `openOnDevice`):
 
 1. opens a device in the thread's Device view (`DeviceManager.openForPreview`): one the thread
    has open that fits `name` and `os`, else the first that fits on the computer, a booted one
-   first (booted when it is not). `device.changed` opens the Device view as `device_open` does;
+   first (booted when it is not). `device.changed` opens the Device view as `device_open` does,
+   and is sent again for a device the thread had open, which the view then shows. A physical
+   device (a phone on USB) is taken only when `name` names it: a development build and port
+   mappings go on a phone only when asked. `os` needs the device's version known: an Android
+   emulator never booted lists as `Android`, with no version, and fits no `os`;
 2. installs the app when the device does not have it (`xcrun simctl get_app_container`,
    `adb shell pm path`), with `install`, run in the preview's `cwd` with its environment and
+   the preview's credentials (its vault env files, sourced first as for its command),
    `BRIGADE_DEVICE_ID`, `BRIGADE_DEVICE_NAME`, `BRIGADE_DEVICE_PLATFORM`, and `LANG` set to
    `en_US.UTF-8` when unset (CocoaPods fails without a UTF-8 locale, which an app started from
    the Dock may lack). The step ends once the device has the app: `expo run:*` goes on to open
@@ -182,23 +187,31 @@ Once the server answers, the runner (`Previews.toDevice`, then `openOnDevice`):
    It may take 30 minutes (`BRIGADE_PREVIEW_INSTALL_MS`);
 3. on Android, has the device reach the preview's ports at its own `localhost` (`adb reverse`):
    the app does not depend on the computer's LAN address, which `expo run:android` would use;
-4. opens `url`, `${PORT}` being the preview's port (`simctl openurl`, `am start -a VIEW`). iOS
-   asks "Open in “App”?" of a link opened from outside the app: the runner accepts it with the
-   thread's `agent-device` launcher (whose first use on a Mac builds its XCTest runner, about
-   2 minutes, once), while `simctl openurl` runs, since on iOS 27 it waits for that answer (up
-   to 6 minutes); when it cannot, the preview's output says to tap Open. Not answered yet:
-   what an app asks on its first launch (App Tracking Transparency, the Expo dev menu's
-   introduction), which the person closes in the Device view.
+4. opens `url`, `${PORT}` being the preview's port. On Android with `am start -a VIEW`. iOS
+   asks "Open in “App”?" of a link opened from outside the app, and on iOS 27 `simctl openurl`
+   waits for the answer: the runner opens it with the thread's `agent-device` launcher
+   (`open <app> <url> --json`; its first use on a Mac builds its XCTest runner, about
+   2 minutes, once), which answers that confirmation only once it read it as the one for this
+   app's link, never an alert of the app's own (a permission prompt). A link of another app's
+   scheme fails the step. When agent-device cannot open it, or leaves the confirmation
+   unanswered, the preview's output says to tap Open (with `simctl openurl` then). Not
+   answered: what an app asks on its first launch (App Tracking Transparency, the Expo dev
+   menu's introduction), which the person closes in the Device view.
 
 Where it stands is `PreviewInfo.device` (`waiting`, `opening`, `installing`, `open`, `failed`
 with its `reason`), shown above the device in the Preview panel, which opens on **Device** for
 such a preview. The step runs again each time the server answers after a restart, which points
-the app at it again, and one at a time; it stops with the preview (`ended` aborts it, and its
-install command with it).
+the app at it again, and one at a time; it stops with the preview (`ended` aborts it, and the
+device command under way with it: the install, `adb reverse`, the link), and a preview that
+takes its place waits for it to be over before acting on the device, so an old step never
+opens its stopped server's link after the new one.
 
 - **One click for a person.** Preview starts the saved recipe without a turn (`preview.start`):
-  the API says whether whoever starts it has the `devices` feature (`devices` in the message,
-  on a member's own computer only), and only then does the app open on a device. A teammate's
+  the API says whether whoever starts it may drive the computer's simulators (`devices` in the
+  message): they have the `devices` feature and the computer is their own, as for
+  `/device/open`; only then does the app open on a device. Someone else who may write in a
+  shared thread starts its server alone. Restart says it again (`preview.control`'s
+  `devices`), for whoever restarts it: it is not carried over from the start. A teammate's
   `start_preview` takes `device` too (for a thread whose starter has the feature), waits up to
   10 minutes for the app to open (`BRIGADE_PREVIEW_DEVICE_WAIT_MS`), and leaves a longer first
   build going on.

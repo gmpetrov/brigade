@@ -1091,13 +1091,21 @@ export class LocalDeviceHost {
     return buildHostEnv(base, detectAndroidSdk(this.env, this.os).root, this.os)
   }
 
-  /** Whether an app is on a device, by its bundle identifier (iOS) or package name (Android). */
-  async appInstalled(device: { id: string; platform: DevicePlatform }, app: string) {
+  /**
+   * Whether an app is on a device, by its bundle identifier (iOS) or package name (Android).
+   * `signal` stops the command, as the commands below.
+   */
+  async appInstalled(
+    device: { id: string; platform: DevicePlatform },
+    app: string,
+    signal?: AbortSignal,
+  ) {
     if (device.platform === 'ios')
       // Fails for an app the simulator does not have.
       return run('xcrun', ['simctl', 'get_app_container', device.id, app], {
         env: this.hostEnv(),
         timeout: 30_000,
+        ...(signal ? { signal } : {}),
       }).then(
         () => true,
         () => false,
@@ -1105,28 +1113,40 @@ export class LocalDeviceHost {
     const { stdout } = await run('adb', ['-s', device.id, 'shell', 'pm', 'path', app], {
       env: this.hostEnv(),
       timeout: 30_000,
+      ...(signal ? { signal } : {}),
     }).catch(() => ({ stdout: '' }))
     return stdout.includes('package:')
   }
 
   /** An Android device reaches these ports of this computer at its own localhost (adb reverse). */
-  async reversePorts(device: { id: string; platform: DevicePlatform }, ports: number[]) {
+  async reversePorts(
+    device: { id: string; platform: DevicePlatform },
+    ports: number[],
+    signal?: AbortSignal,
+  ) {
     if (device.platform !== 'android') return
-    for (const port of ports)
+    for (const port of ports) {
+      signal?.throwIfAborted()
       await run('adb', ['-s', device.id, 'reverse', `tcp:${port}`, `tcp:${port}`], {
         env: this.hostEnv(),
         timeout: 30_000,
+        ...(signal ? { signal } : {}),
       })
+    }
   }
 
   /** Open a link on a device, as tapping it would: the app of its scheme opens it. */
-  async openLink(device: { id: string; platform: DevicePlatform }, url: string) {
+  async openLink(
+    device: { id: string; platform: DevicePlatform },
+    url: string,
+    signal?: AbortSignal,
+  ) {
     if (device.platform === 'ios') {
-      // On iOS 27 it waits until "Open in “App”?" is answered, which agent-device's first use
-      // on a Mac takes minutes to do (preview-device.ts).
+      // On iOS 27 it waits until the person answers "Open in “App”?" (preview-device.ts).
       await run('xcrun', ['simctl', 'openurl', device.id, url], {
         env: this.hostEnv(),
         timeout: 6 * 60_000,
+        ...(signal ? { signal } : {}),
       })
       return
     }
@@ -1144,7 +1164,7 @@ export class LocalDeviceHost {
         '-d',
         `'${url.replaceAll("'", "'\\''")}'`,
       ],
-      { env: this.hostEnv(), timeout: 60_000 },
+      { env: this.hostEnv(), timeout: 60_000, ...(signal ? { signal } : {}) },
     )
     // am says why it could not, on its output, and still exits 0.
     const error = /^Error:.*$/m.exec(stdout)?.[0]

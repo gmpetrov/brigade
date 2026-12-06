@@ -26,7 +26,6 @@ const INSTALL_POLL_MS = 5_000
 const STOP_GRACE_MS = 5_000
 /** The first use of agent-device on a Mac builds its XCTest runner: a couple of minutes, once. */
 const LAUNCHER_FIRST_MS = 5 * 60_000
-const LAUNCHER_MS = 60_000
 
 /** What a preview's device step reaches: the thread's devices (DeviceManager.forPreviews). */
 export type PreviewDevices = {
@@ -38,13 +37,13 @@ export type PreviewDevices = {
     name?: string
     os?: string
   }): Promise<DeviceInfo>
-  /** Whether the app is on the device. */
-  installed(device: DeviceInfo, app: string): Promise<boolean>
+  /** Whether the app is on the device. `signal`: the step gave up, and the command is stopped. */
+  installed(device: DeviceInfo, app: string, signal?: AbortSignal): Promise<boolean>
   /** An Android device reaches these ports of the computer at its own localhost. */
-  reverse(device: DeviceInfo, ports: number[]): Promise<void>
-  /** Open a link on the device: its app opens it. */
-  openLink(device: DeviceInfo, url: string): Promise<void>
-  /** The thread's `agent-device` launcher for the device, to answer what the system asks. */
+  reverse(device: DeviceInfo, ports: number[], signal?: AbortSignal): Promise<void>
+  /** Open a link on the device as is (`simctl openurl`, `am start`): its app opens it. */
+  openLink(device: DeviceInfo, url: string, signal?: AbortSignal): Promise<void>
+  /** The thread's `agent-device` launcher for the device, which opens an app's link on iOS. */
   launcher?(sessionId: string, device: DeviceInfo): Promise<string>
   /** The environment for commands about devices: `base` with the Android SDK on PATH. */
   env(base?: NodeJS.ProcessEnv): NodeJS.ProcessEnv
@@ -61,6 +60,8 @@ export type DeviceStep = {
   /** Where the install command runs, and the preview's environment it gets. */
   dir: string
   env: NodeJS.ProcessEnv
+  /** The preview's credentials, as the files the vault released them as: sourced first. */
+  envFiles?: string[]
   /** Aborted when the preview stops or another takes its place: the step gives up. */
   signal: AbortSignal
   /** A line in the preview's output. */
@@ -91,6 +92,7 @@ export async function openOnDevice(step: DeviceStep): Promise<PreviewDeviceState
   const log = (line: string) => {
     if (!signal.aborted) step.log(line)
   }
+  if (signal.aborted) return state
   set(state)
   try {
     log(`[preview] Opening ${spec.name ?? DEVICE_KIND[spec.platform]} for ${spec.app}`)
@@ -103,7 +105,7 @@ export async function openOnDevice(step: DeviceStep): Promise<PreviewDeviceState
     })
     signal.throwIfAborted()
     set({ ...state, name: device.name })
-    if (!(await devices.installed(device, spec.app))) {
+    if (!(await devices.installed(device, spec.app, signal))) {
       signal.throwIfAborted()
       if (!spec.install?.trim())
         throw new Error(
@@ -115,18 +117,14 @@ export async function openOnDevice(step: DeviceStep): Promise<PreviewDeviceState
       log(`[preview] ${spec.app} is installed on ${device.name}`)
     }
     signal.throwIfAborted()
-    if (spec.platform === 'android') await devices.reverse(device, [step.port, ...step.ports])
+    if (spec.platform === 'android') {
+      await devices.reverse(device, [step.port, ...step.ports], signal)
+      signal.throwIfAborted()
+    }
     const link = deviceLink(spec, step.port)
     log(`[preview] Opening ${link} on ${device.name}`)
-    const opening = devices.openLink(device, link)
-    if (spec.platform === 'ios') {
-      // iOS asks first, and on iOS 27 the link waits for the answer: answered meanwhile, until
-      // the link fails.
-      const failed = new AbortController()
-      opening.catch(() => failed.abort())
-      await acceptOpening(step, device, AbortSignal.any([signal, failed.signal]))
-    }
-    await opening
+    if (spec.platform === 'ios') await openOnIos(step, device, link)
+    else await devices.openLink(device, link, signal)
     signal.throwIfAborted()
     set({ platform: spec.platform, name: device.name, status: 'open' })
     log(`[preview] ${spec.app} runs on ${device.name}: what you save shows there`)
@@ -153,7 +151,12 @@ async function install(step: DeviceStep, device: DeviceInfo) {
     BRIGADE_DEVICE_NAME: device.name,
     BRIGADE_DEVICE_PLATFORM: device.platform,
   })
-  const child = spawn(posixShell(), ['-c', spec.install!], {
+  // The preview's credentials first, as its command has them (a private package's token).
+  const script = [
+    ...(step.envFiles ?? []).map((file) => `set -a; . ${quote(file)}; set +a`),
+    spec.install!,
+  ].join('\n')
+  const child = spawn(posixShell(), ['-c', script], {
     cwd: step.dir,
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -202,7 +205,7 @@ async function install(step: DeviceStep, device: DeviceInfo) {
       ])
       signal.throwIfAborted()
       if (code !== 'poll') {
-        if (await devices.installed(device, spec.app)) return
+        if (await devices.installed(device, spec.app, signal)) return
         throw new Error(
           code === null
             ? 'The install command could not start'
@@ -211,7 +214,7 @@ async function install(step: DeviceStep, device: DeviceInfo) {
               : `The install command failed (exit code ${code})`,
         )
       }
-      if (await devices.installed(device, spec.app)) {
+      if (await devices.installed(device, spec.app, signal)) {
         if (!ended) step.log('[preview] The app is on the device: the install command is stopped')
         return
       }
@@ -224,37 +227,67 @@ async function install(step: DeviceStep, device: DeviceInfo) {
 }
 
 /**
- * iOS asks "Open in “App”?" of a link opened from outside the app: answered as a person would,
- * with the thread's agent-device launcher. When it cannot be, the person taps Open.
+ * iOS asks "Open in “App”?" of a link opened from outside its app. agent-device opens the link
+ * in the app and answers that confirmation only: once it read the prompt as the one for this
+ * app's link, never an alert of the app's own (a permission prompt), and it gives up on a link
+ * iOS never answers (iOS 27's `simctl openurl` waits for the answer). Without it, the link is
+ * opened as is, and the person taps Open.
  */
-async function acceptOpening(step: DeviceStep, device: DeviceInfo, signal: AbortSignal) {
-  const { devices } = step
-  if (!devices.launcher) return
-  try {
-    const launcher = await devices.launcher(step.sessionId, device)
-    const env = devices.env()
-    await run(launcher, ['open', 'com.apple.springboard'], {
-      env,
-      timeout: LAUNCHER_FIRST_MS,
-      signal,
-    })
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await run(launcher, ['alert', 'accept'], { env, timeout: LAUNCHER_MS, signal })
-        return
-      } catch (error) {
-        if (attempt >= 3 || signal.aborted) throw error
-        await sleep(1500)
-      }
+async function openOnIos(step: DeviceStep, device: DeviceInfo, link: string) {
+  const { devices, device: spec, signal } = step
+  const tapOpen = `[preview] If ${device.name} asks whether to open ${spec.app}, tap Open`
+  if (devices.launcher) {
+    try {
+      const launcher = await devices.launcher(step.sessionId, device)
+      signal.throwIfAborted()
+      const { stdout } = await run(launcher, ['open', spec.app, link, '--json'], {
+        env: devices.env(),
+        // Its first use on a Mac builds its XCTest runner, once.
+        timeout: LAUNCHER_FIRST_MS,
+        signal,
+      })
+      const unanswered =
+        field(stdout, 'launchConfirmationReason') ??
+        field(stdout, 'launchConfirmationProbeFailure') ??
+        (field(stdout, 'launchConfirmation') === 'unanswered' ? 'not answered' : undefined)
+      if (unanswered && !signal.aborted) step.log(`${tapOpen} (${unanswered})`)
+      return
+    } catch (error) {
+      signal.throwIfAborted()
+      const { stdout, stderr } = error as { stdout?: string; stderr?: string }
+      // A link of another app's scheme: the recipe's link is wrong, and opening it as is would too.
+      const other = field(stdout, 'foreignAppBundleId')
+      if (other)
+        throw new Error(`The link opens ${other}, not ${spec.app}: check the preview's device url`)
+      const said = field(stdout, 'message') ?? (stderr?.trim() || message(error))
+      step.log(`[preview] agent-device could not open the link (${said.slice(0, 300)})`)
     }
-  } catch (error) {
-    if (signal.aborted) return
-    const said = (error as { stderr?: string }).stderr?.trim() || message(error)
-    step.log(
-      `[preview] If ${device.name} asks whether to open the app, tap Open (${said.slice(0, 300)})`,
-    )
   }
+  step.log(tapOpen)
+  await devices.openLink(device, link, signal)
 }
+
+/** A string field anywhere in agent-device's JSON answer. */
+function field(json: string | undefined, key: string): string | undefined {
+  let value: unknown
+  try {
+    value = JSON.parse(json ?? '')
+  } catch {
+    return undefined
+  }
+  const seen: unknown[] = [value]
+  while (seen.length) {
+    const next = seen.pop()
+    if (!next || typeof next !== 'object') continue
+    for (const [name, inner] of Object.entries(next)) {
+      if (name === key && typeof inner === 'string') return inner
+      seen.push(inner)
+    }
+  }
+  return undefined
+}
+
+const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 

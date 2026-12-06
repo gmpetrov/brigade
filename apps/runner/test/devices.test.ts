@@ -1481,3 +1481,92 @@ test('Android is offered only with the SDK command-line tools and an emulator th
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test("a mobile app's preview picks a simulator, never a phone it was not told of, and shows the one it reuses", async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-preview-pick-'))
+  const devices = [
+    // A phone on USB, booted, listed first.
+    {
+      id: 'PHONE',
+      name: 'Pixel 8',
+      platform: 'android' as const,
+      version: 'Android 15',
+      booted: true,
+      physical: true,
+    },
+    {
+      id: 'AVD',
+      name: 'Pixel_9_Pro',
+      platform: 'android' as const,
+      version: 'Android 15',
+      booted: false,
+      physical: false,
+    },
+    {
+      id: 'SIM-27',
+      name: 'iPhone 17',
+      platform: 'ios' as const,
+      version: 'iOS 27.0',
+      booted: true,
+      physical: false,
+    },
+    {
+      id: 'SIM-26',
+      name: 'iPhone 17 Pro',
+      platform: 'ios' as const,
+      version: 'iOS 26.3',
+      booted: false,
+      physical: false,
+    },
+  ]
+  const stubHost = {
+    listDevices: async () => ({
+      platforms: [
+        { platform: 'ios' as const, available: true },
+        { platform: 'android' as const, available: true },
+      ],
+      devices,
+    }),
+    bootDevice: async (target: { id: string }) => target.id,
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    releaseAgentSession: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+  const events: Array<{ sessionId: string; info: DeviceInfo }> = []
+  const manager = new DeviceManager({
+    stateRoot: root,
+    cloud: false,
+    host: stubHost,
+    caffeinate: new CaffeinateLock(join(root, 'caffeinate.json'), 'linux'),
+    emitChanged: (sessionId, info) => events.push({ sessionId, info }),
+    onScreen: () => {},
+    onInputClosed: () => {},
+  })
+  try {
+    await manager.start()
+    const open = (platform: 'ios' | 'android', more: { name?: string; os?: string } = {}) =>
+      manager.openForPreview({ sessionId: 's1', teammateId: 't1', platform, ...more })
+
+    // Android: the emulator, though the phone is booted; the phone only by its name.
+    assert.equal((await open('android')).deviceId, 'AVD')
+    assert.equal((await open('android', { name: 'pixel 8' })).deviceId, 'PHONE')
+    // iOS on version 26: not the booted iOS 27 one.
+    assert.equal((await open('ios', { os: '26' })).deviceId, 'SIM-26')
+    await assert.rejects(
+      open('ios', { os: '25' }),
+      /No iOS Simulator on version 25 on this computer\. It has iPhone 17 \(iOS 27\.0\), iPhone 17 Pro \(iOS 26\.3\)\./,
+    )
+
+    // The thread opened another device since: reusing SIM-26 makes it the one its Device view shows.
+    events.length = 0
+    assert.equal((await open('ios', { os: '26' })).deviceId, 'SIM-26')
+    assert.deepEqual(
+      events.map((e) => [e.sessionId, e.info.deviceId, e.info.status]),
+      [['s1', 'SIM-26', 'running']],
+    )
+  } finally {
+    await manager.stopAll()
+    await rm(root, { recursive: true, force: true })
+  }
+})
