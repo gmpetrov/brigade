@@ -392,11 +392,17 @@ export class DeviceManager {
     turn?: DeviceTurnConfig
     forAgent?: boolean
     teammateId?: string
+    /**
+     * Who asked gave up (a mobile app's preview that stopped): a boot under way goes on, but the
+     * device is not taken for the thread once it is up, nor said to be running there.
+     */
+    signal?: AbortSignal
   }): Promise<{ device: DeviceInfo; command?: string; quickStart?: string }> {
     if (this.options.cloud) {
       throw new Error(CLOUD_PHASE1_NOTICE)
     }
     await this.ready
+    input.signal?.throwIfAborted()
     if (
       this.lastDevices.length === 0 ||
       (input.deviceId && !this.lastDevices.some((d) => d.id === input.deviceId))
@@ -412,6 +418,7 @@ export class DeviceManager {
         platform.reason ?? `${target.platform} devices cannot be opened on this computer.`,
       )
     }
+    input.signal?.throwIfAborted()
     const starting: DeviceInfo = {
       deviceId: target.id,
       platform: target.platform,
@@ -429,6 +436,8 @@ export class DeviceManager {
       } else {
         await this.host.attachDevice({ id: target.id, platform: target.platform }, input.turn)
       }
+      // Given up on while it booted: not taken for the thread (below).
+      input.signal?.throwIfAborted()
       const running: DeviceInfo = {
         deviceId: resolvedId,
         platform: target.platform,
@@ -461,6 +470,16 @@ export class DeviceManager {
         quickStart: buildAgentQuickStart(running, command),
       }
     } catch (error) {
+      // Given up on: not the thread's, and not a failure of the device. Its Device view does not
+      // stay on "starting" either.
+      if (input.signal?.aborted) {
+        this.options.emitChanged(
+          input.sessionId,
+          { ...starting, status: 'stopped' },
+          input.teammateId,
+        )
+        throw error
+      }
       const message = error instanceof Error ? error.message : String(error)
       this.options.emitChanged(
         input.sessionId,
@@ -507,6 +526,8 @@ export class DeviceManager {
     platform: DevicePlatform
     name?: string
     os?: string
+    /** The preview stopped: nothing is opened for the thread, nor announced, after. */
+    signal?: AbortSignal
   }): Promise<DeviceInfo> {
     if (this.options.cloud) throw new Error(CLOUD_PHASE1_NOTICE)
     await this.ready
@@ -519,6 +540,7 @@ export class DeviceManager {
       d.platform === input.platform &&
       (input.name ? d.name.toLowerCase() === input.name.toLowerCase() : !d.physical) &&
       (!input.os || onVersion(d.version, input.os))
+    input.signal?.throwIfAborted()
     const open = this.openForThread(input.sessionId).find((d) => d.status === 'running' && fits(d))
     if (open) {
       // The one the Device view shows, though the thread opened another since.
@@ -552,6 +574,7 @@ export class DeviceManager {
       teammateId: input.teammateId,
       deviceId: target.id,
       platform: target.platform,
+      ...(input.signal ? { signal: input.signal } : {}),
     })
     return device
   }

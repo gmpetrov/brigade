@@ -36,6 +36,8 @@ export type PreviewDevices = {
     platform: DevicePlatform
     name?: string
     os?: string
+    /** The step gave up: nothing is opened for the thread, nor announced, after. */
+    signal?: AbortSignal
   }): Promise<DeviceInfo>
   /** Whether the app is on the device. `signal`: the step gave up, and the command is stopped. */
   installed(device: DeviceInfo, app: string, signal?: AbortSignal): Promise<boolean>
@@ -102,6 +104,7 @@ export async function openOnDevice(step: DeviceStep): Promise<PreviewDeviceState
       platform: spec.platform,
       ...(spec.name ? { name: spec.name } : {}),
       ...(spec.os ? { os: spec.os } : {}),
+      signal,
     })
     signal.throwIfAborted()
     set({ ...state, name: device.name })

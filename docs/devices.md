@@ -202,7 +202,8 @@ Where it stands is `PreviewInfo.device` (`waiting`, `opening`, `installing`, `op
 with its `reason`), shown above the device in the Preview panel, which opens on **Device** for
 such a preview. The step runs again each time the server answers after a restart, which points
 the app at it again, and one at a time; it stops with the preview (`ended` aborts it, and the
-device command under way with it: the install, `adb reverse`, the link), and a preview that
+device command under way with it: the install, `adb reverse`, the link; a simulator still
+booting comes up but is not taken for the thread, nor said to run there), and a preview that
 takes its place waits for it to be over before acting on the device, so an old step never
 opens its stopped server's link after the new one.
 

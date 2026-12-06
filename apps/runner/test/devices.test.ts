@@ -1570,3 +1570,65 @@ test("a mobile app's preview picks a simulator, never a phone it was not told of
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('a preview that stops while its simulator boots leaves the device out of the thread', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-preview-boot-'))
+  let booted!: (id: string) => void
+  const stubHost = {
+    listDevices: async () => ({
+      platforms: [{ platform: 'ios' as const, available: true }],
+      devices: [
+        {
+          id: 'SIM-1',
+          name: 'iPhone 17 Pro',
+          platform: 'ios' as const,
+          version: 'iOS 26.3',
+          booted: false,
+          physical: false,
+        },
+      ],
+    }),
+    // A cold boot, which ends after the preview stopped.
+    bootDevice: () => new Promise<string>((done) => (booted = done)),
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    releaseAgentSession: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+  const events: DeviceInfo[] = []
+  const manager = new DeviceManager({
+    stateRoot: root,
+    cloud: false,
+    host: stubHost,
+    caffeinate: new CaffeinateLock(join(root, 'caffeinate.json'), 'linux'),
+    emitChanged: (_sessionId, info) => events.push(info),
+    onScreen: () => {},
+    onInputClosed: () => {},
+  })
+  try {
+    await manager.start()
+    const abort = new AbortController()
+    const opening = manager.openForPreview({
+      sessionId: 's1',
+      teammateId: 't1',
+      platform: 'ios',
+      signal: abort.signal,
+    })
+    for (let i = 0; i < 100 && !booted; i++) await new Promise((done) => setTimeout(done, 10))
+    abort.abort()
+    booted('SIM-1')
+    await assert.rejects(opening)
+    assert.equal(manager.isOpen('s1', 'SIM-1'), false)
+    assert.deepEqual(manager.openForThread('s1'), [])
+    // Its Device view was told it started, then that it is not there: never that it runs.
+    assert.deepEqual(
+      events.map((e) => e.status),
+      ['starting', 'stopped'],
+    )
+    // Nothing kept for the thread across a restart either.
+    assert.equal(manager.has('s1'), false)
+  } finally {
+    await manager.stopAll()
+    await rm(root, { recursive: true, force: true })
+  }
+})
