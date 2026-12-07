@@ -32,6 +32,7 @@ import { credentials } from './routes/credentials.js'
 import { designs, designSystems } from './routes/designs.js'
 import { tools } from './routes/tools.js'
 import { toolPages } from './tools.js'
+import { widgetFiles } from './widgets.js'
 import { sharedAppFiles } from './public-tools.js'
 import { security } from './routes/security.js'
 import { skills } from './routes/skills.js'
@@ -299,6 +300,8 @@ app.route('/desktop', desktopProxy)
 app.route('/v', designFiles)
 // Tools' pages, on the sandbox origin (DESIGN_URL), as designs': signed, short-lived addresses.
 app.route('/t', toolPages)
+// Widget pages a teammate showed in a thread, on the sandbox origin: signed, short-lived addresses.
+app.route('/w', widgetFiles)
 // Shared designs' pages, on the sandbox origin, for as long as their public link is on.
 app.route('/s', sharedAppFiles)
 app.route('/s', sharedDesignFiles)

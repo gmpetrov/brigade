@@ -1029,6 +1029,7 @@ function threadsOfTheirOwn(spec: ThreadSpec) {
 const visuals = (spec: ThreadSpec) =>
   '## Visuals\n\n' +
   `When seeing beats reading (variants of a small UI change, a flow, numbers that make a shape), draw it in your reply with \`${SHOW_WIDGET_TOOL}\`. ` +
+  "For a UI change in a repository, it can show the repository's real components, built into a page, rather than a sketch. " +
   `Read \`${WIDGET_GUIDE_TOOL}\` before your first one in a thread. A widget is not kept` +
   (canSaveDesigns(spec)
     ? ': what someone will keep, comment on or build from is a design. '

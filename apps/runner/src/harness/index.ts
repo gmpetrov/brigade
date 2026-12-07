@@ -1,7 +1,7 @@
 // The harness layer. This directory is the only place in Brigade that imports
 // the experimental AI SDK harness packages (spec: "keep every import inside
 // one module of the runner package").
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
@@ -38,6 +38,7 @@ import {
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { ShotResult } from '../design-shot.js'
+import type { WidgetCheckInput, WidgetCheckResult } from '../widget-check.js'
 import { accountDir, accountEnv, accountToken } from '../accounts.js'
 import { codexHomeEnv, machineCodexEnv } from '../codex-home.js'
 import { readAntigravityLimits } from '../antigravity-usage.js'
@@ -190,7 +191,6 @@ import {
   chiefTools,
   playbookTools,
   playbookInstallTools,
-  showWidgetTool,
   startedThreadTools,
   type ComputerUse,
   type ConnectorCaller,
@@ -200,8 +200,8 @@ import {
   type MachineRunTools,
   type PreviewTools,
   type ScheduleCaller,
-  widgetGuideTool,
 } from './tools.js'
+import { widgetTools, type WidgetToolOptions } from './widget-tools.js'
 import { desktopTools, macAppInput, macDesktopExec, type Desktop } from './desktop-tools.js'
 import { localDesktopExec, windowsComputer } from './windows-computer.js'
 
@@ -460,7 +460,7 @@ function createAgent(
   callConnector: ConnectorCaller,
   credentials: ThreadCredentials,
   mcpServers: Record<string, unknown>,
-  library: Parameters<typeof libraryTools>[0],
+  library: Parameters<typeof libraryTools>[0] & { widgets: WidgetToolOptions },
   checkoutRepo: (input: CheckoutInput) => Promise<unknown>,
   callSchedule: ScheduleCaller,
   preview: PreviewTools,
@@ -646,8 +646,8 @@ function createAgent(
         // bridge it ran under), so it never waits on one. On Claude Code, questions do too
         // (asksOpenAtOnce); its tickets wait.
         ...asksAtOnce(spec.teammate.harness, openAsk, closedApps),
-        [SHOW_WIDGET_TOOL]: showWidgetTool,
-        [WIDGET_GUIDE_TOOL]: widgetGuideTool,
+        // show_widget, preview_widget and widget_guide (widget-tools.ts).
+        ...widgetTools(library.widgets),
         // A person's message given to the running turn, answered at once (steeredText in threads.ts).
         [ANSWER_MESSAGE_TOOL]: answerMessageTool,
         // Replies and choices are blocks in the reply (replyCard); the team, with its long instructions, a tool.
@@ -2975,6 +2975,26 @@ export class HarnessThread {
         renderDesign: (folder, options) =>
           renderDesign(resolvePath(this.workDir, folder), this.runAs, options),
         tools: this.spec.tools,
+        widgets: {
+          check: (input) =>
+            checkWidget(
+              {
+                ...input,
+                ...(input.file ? { file: resolvePath(this.workDir, input.file) } : {}),
+                out: join(this.workDir, '.widget-shots'),
+                name: `widget-${randomBytes(4).toString('hex')}`,
+              },
+              this.runAs,
+            ),
+          readFile: (file, max, what) => this.readFile(file, max, what),
+          upload: (name, bytes) =>
+            this.context.uploadFile({
+              sessionId: this.spec.sessionId,
+              teammateId: this.spec.teammate.id,
+              name,
+              bytes,
+            }),
+        },
       },
       async (request) => {
         const result = await checkout({
@@ -3538,6 +3558,27 @@ async function renderDesign(
     )
   })
   return JSON.parse(stdout) as ShotResult
+}
+
+const WIDGET_CHECK = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  `widget-check${extname(fileURLToPath(import.meta.url))}`,
+)
+
+/** Check a widget with the computer's Chrome, as the teammate (widget-check.ts). */
+async function checkWidget(input: WidgetCheckInput, runAs?: string): Promise<WidgetCheckResult> {
+  const args = [WIDGET_CHECK, JSON.stringify(input)]
+  const { stdout } = await execFileAsync(
+    runAs ? 'sudo' : process.execPath,
+    runAs ? ['-n', '-u', runAs, process.execPath, ...args] : args,
+    { cwd: '/', timeout: 120_000, maxBuffer: 1024 * 1024 },
+  ).catch((error: { stderr?: string } & Error) => {
+    throw new Error(
+      `Could not check the widget: ${(error.stderr || errorMessage(error)).trim().slice(0, 1000)}`,
+    )
+  })
+  return JSON.parse(stdout) as WidgetCheckResult
 }
 
 /** The files under a folder, as the teammate on a cloud computer: paths relative to it. */

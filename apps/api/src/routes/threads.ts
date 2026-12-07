@@ -79,6 +79,7 @@ import { Hono, type Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { toInfo } from '../attachments.js'
+import { openWidget } from '../widgets.js'
 import { isKept } from '../runner-commands.js'
 import { audit } from '../audit.js'
 import {
@@ -1360,6 +1361,18 @@ export const threads = new Hono<AppEnv>()
       'content-security-policy': 'sandbox',
       'cache-control': 'private, max-age=31536000, immutable',
     })
+  })
+
+  /**
+   * Short-lived addresses for a widget page a teammate showed (show_widget with a path) and
+   * its screenshot, on the sandbox origin (src/widgets.ts): `ids`, the page first.
+   */
+  .post('/:id/widgets/view', async (c) => {
+    const { ids } = await parseBody(
+      c.req.raw,
+      z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(2) }),
+    )
+    return c.json(await openWidget(c.var.db, c.var.scope, c.req.param('id'), ids))
   })
 
   /** The thread end to end: events, connector calls, tickets and who did what. */

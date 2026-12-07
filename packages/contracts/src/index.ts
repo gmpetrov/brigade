@@ -62,6 +62,7 @@ export * from './triggers.js'
 export * from './turn-retries.js'
 export * from './uploads.js'
 export * from './usage.js'
+export * from './widgets.js'
 
 /**
  * Bump when the runner protocol changes. 2: threads with several teammates.

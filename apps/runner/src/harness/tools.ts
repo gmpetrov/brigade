@@ -44,9 +44,6 @@ import {
   SkillContent,
   TeamProposal,
   TRASH_DAYS,
-  Widget,
-  WIDGET_GUIDE_TOOL,
-  WIDGET_HTML_MAX,
   WAKEUP_MAX_DAYS,
   WAKEUP_MIN_MINUTES,
   WAKEUPS_IN_A_ROW,
@@ -68,7 +65,6 @@ import type { AppInput } from './desktop-tools.js'
 import type { LibraryOperation, StagedFile } from '../uploads.js'
 import type { Arrivals, Cut } from './arrivals.js'
 import { answerText, errorMessage } from './events.js'
-import { WIDGET_GUIDE } from './widget-guide.js'
 import { isPage, isPin, pinScripts, PINNED_FOLDER } from '../pin-scripts.js'
 
 export type ConnectorCaller = (call: {
@@ -895,44 +891,6 @@ const SHOWN =
   'your turn is over: write nothing more.'
 
 /**
- * A visual drawn in the thread: throwaway HTML the dashboard shows in a
- * sandboxed frame. It does not pause the turn.
- */
-export const showWidgetTool = tool({
-  description:
-    'Draw a visual in the thread: options side by side, a diagram, a chart of data you have. For seeing ' +
-    `something now, not for keeping (that is a design). Call ${WIDGET_GUIDE_TOOL} once before your first widget ` +
-    'in a thread. To let the person pick among options it shows, end your reply with a choices block. ' +
-    "Write its title and text in the language of the person's latest message; only the product's own interface " +
-    'drawn in it stays as the product has it.',
-  inputSchema: jsonSchema<Widget>({
-    type: 'object',
-    properties: {
-      title: {
-        type: 'string',
-        description: `What it shows, a few words in the person's language, e.g. "Six ways to show the shortcut"`,
-      },
-      html: {
-        type: 'string',
-        maxLength: WIDGET_HTML_MAX,
-        description: `The body's HTML: inline <style>, <script> and SVG, following ${WIDGET_GUIDE_TOOL}`,
-      },
-    },
-    required: ['title', 'html'],
-  }),
-  execute: async (input) => {
-    const parsed = Widget.safeParse(input)
-    if (!parsed.success) throw new Error(`Invalid widget: ${parsed.error.message}`)
-    return {
-      shown: true,
-      next:
-        'If it shows options, end your reply with a choices block, labels numbered and named as in the widget ("3 · Small square caps"): ' +
-        'other teammates see the pick, never the widget.',
-    }
-  },
-})
-
-/**
  * A teammate's answer, at once, to a person's message given to its running turn: a question it
  * can answer now. Brigade shows it as the teammate's message under theirs, word for word, and
  * keeps it in sight once the turn ends, where text written between steps can fold away with them
@@ -955,13 +913,6 @@ export const answerMessageTool = tool({
     if (!answerText(input)) throw new Error('Give your answer as text')
     return { shown: true, next: 'Shown under their message. Go on with the work.' }
   },
-})
-
-/** The rules for show_widget, read on demand so they cost nothing in turns without one. */
-export const widgetGuideTool = tool({
-  description: `How to draw a widget with show_widget: when, layout, theme, what is blocked, examples. Read it before your first widget in a thread.`,
-  inputSchema: jsonSchema<Record<string, never>>({ type: 'object', properties: {} }),
-  execute: async () => WIDGET_GUIDE,
 })
 
 /** The chief's proposal of teammates, shown as a card a person edits and accepts. */

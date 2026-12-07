@@ -1,0 +1,196 @@
+// Check a widget before it is shown (show_widget, preview_widget; docs/widgets.md), with the
+// computer's Chrome, as the teammate who made it: run as its own process so it reads the page
+// and writes screenshots with the teammate's rights, as design-shot.ts does.
+//   node widget-check.js '<json: Input>'
+// Prints the result as JSON. The page runs under the rules it will have in the thread (its CSP),
+// so what they block shows here.
+import { existsSync } from 'node:fs'
+import { mkdir, readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
+import {
+  WIDGET_HEIGHT_MAX,
+  WIDGET_PAGE_CSP,
+  WIDGET_PAGE_MAX,
+  looksLikeHtml,
+  widgetPageDocument,
+  widgetSketchDocument,
+} from '@brigade/contracts'
+import { chromium } from 'playwright-core'
+import { CHROMES } from './chromes.js'
+
+export type WidgetCheckInput = {
+  /** A page: its HTML file. */
+  file?: string
+  /** A sketch: its HTML, the body of its document. */
+  html?: string
+  /** Where screenshots go, and what they are named after. */
+  out: string
+  name: string
+  /** A screenshot at each; the page's own width when it has one. */
+  widths: number[]
+  /** The page's height, when it fills the window. */
+  height?: number
+  /** JPEG for the thread's placeholder, PNG for the teammate's own look. */
+  format?: 'jpeg' | 'png'
+}
+
+export type WidgetShot = { width: number; height: number; file: string }
+
+export type WidgetCheckResult = {
+  /** What stops it: script errors, what its rules blocked, an empty page. */
+  errors: string[]
+  /** Worth a look, but shown anyway: console errors, files that failed to load. */
+  warnings: string[]
+  shots: WidgetShot[]
+}
+
+/** The page's height as its frame measures it (the bridge's measure): margins and overflow in. */
+const MEASURE = `(() => {
+  const body = document.body
+  if (!body) return 0
+  const style = getComputedStyle(body)
+  const box = body.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom)
+  return Math.ceil(Math.max(box, body.scrollHeight))
+})()`
+
+/** Whether anything shows: text, or an image, a drawing or a control. */
+const DRAWN = `(() => {
+  const body = document.body
+  if (!body) return false
+  if (body.innerText.trim()) return true
+  return [...body.querySelectorAll('img,svg,canvas,video,picture,input,button,textarea,select')]
+    .some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
+})()`
+
+/** The window a page is first measured in, when it has no height of its own. */
+const TALL_HEIGHT = 800
+/** A page as tall as a window this short too is one that fills any window. */
+const PROBE_HEIGHT = 120
+
+async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
+  let document: string
+  let page = false
+  if (input.file) {
+    const bytes = await readFile(input.file)
+    if (bytes.length > WIDGET_PAGE_MAX)
+      throw new Error(`A widget page can be up to ${WIDGET_PAGE_MAX / 1024 / 1024} MB`)
+    const html = bytes.toString('utf8')
+    if (!looksLikeHtml(html)) throw new Error(`${input.file} is not an HTML page`)
+    document = widgetPageDocument(html)
+    page = true
+  } else if (input.html !== undefined) {
+    document = widgetSketchDocument(input.html, { vars: {}, scheme: 'light' })
+  } else throw new Error('Give a file or HTML')
+
+  const executablePath = CHROMES.find((p) => p && existsSync(p))
+  if (!executablePath) throw new Error('No Chrome on this computer to check the widget')
+  await mkdir(input.out, { recursive: true })
+
+  // Served over HTTP on a private port, under the page's rules: as the thread will serve it.
+  const server = createServer((req, res) => {
+    if (req.url !== '/') return res.writeHead(404).end()
+    res
+      .writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+        ...(page ? { 'content-security-policy': WIDGET_PAGE_CSP } : {}),
+      })
+      .end(document)
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const browser = await chromium.launch({
+    executablePath,
+    headless: true,
+    // Cloud computers run Chrome without its user-namespace sandbox; the page is the teammate's own.
+    ...(process.platform === 'linux' ? { chromiumSandbox: false } : {}),
+  })
+  const errors = new Set<string>()
+  const warnings = new Set<string>()
+  const shots: WidgetShot[] = []
+  try {
+    for (const width of input.widths) {
+      const tab = await browser.newPage({
+        viewport: { width, height: input.height ?? TALL_HEIGHT },
+      })
+      tab.on('pageerror', (e) => errors.add(`script error: ${e.message}`))
+      tab.on('console', (m) => {
+        if (m.type() !== 'error') return
+        const text = m.text()
+        // What the rules blocked works here only as it will in the thread: not at all.
+        if (/Content Security Policy|Refused to/i.test(text))
+          errors.add(`blocked in the thread: ${text.slice(0, 300)}`)
+        else warnings.add(`console: ${text.slice(0, 300)}`)
+      })
+      tab.on('requestfailed', (r) => {
+        if (r.url() === `${origin}/favicon.ico`) return
+        warnings.add(`failed to load ${r.url().slice(0, 200)}: ${r.failure()?.errorText}`)
+      })
+      await tab.goto(`${origin}/#theme=${encodeURIComponent('{"scheme":"light","vars":{}}')}`, {
+        waitUntil: 'load',
+        timeout: 30_000,
+      })
+      await tab.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
+      await tab.evaluate('document.fonts && document.fonts.ready').catch(() => undefined)
+      if (!((await tab.evaluate(DRAWN)) as boolean)) {
+        errors.add('the page is empty: nothing shows in it')
+        await tab.close()
+        break
+      }
+      let height = input.height
+      if (!height) {
+        height = (await tab.evaluate(MEASURE)) as number
+        // As tall as the window: either it grows to fill it (min-h-screen), and is as tall as
+        // its content in a short one, or it is the window's height whatever the window (100vh,
+        // h-screen, height: 100%), and its frame would only ever be as tall as it starts.
+        const fills = height >= TALL_HEIGHT - 2
+        if (fills) {
+          await tab.setViewportSize({ width, height: PROBE_HEIGHT })
+          await tab.waitForTimeout(150)
+          height = (await tab.evaluate(MEASURE)) as number
+        }
+        if (page && fills && height <= PROBE_HEIGHT + 2) {
+          errors.add(
+            "the page is as tall as the window it is in (100vh, h-screen or height: 100% on its root), so its frame can't size to it: pass height, the height it is made for, e.g. 800",
+          )
+          await tab.close()
+          break
+        }
+        height = Math.max(height, 1)
+      }
+      const shown = Math.min(height, input.height ? height : WIDGET_HEIGHT_MAX)
+      await tab.setViewportSize({ width, height: shown })
+      await tab.waitForTimeout(150)
+      const format = input.format ?? 'png'
+      const file = join(input.out, `${input.name}-${width}.${format === 'jpeg' ? 'jpg' : 'png'}`)
+      await tab.screenshot({
+        path: file,
+        type: format,
+        ...(format === 'jpeg' ? { quality: 80 } : {}),
+      })
+      shots.push({ width, height, file })
+      await tab.close()
+    }
+  } finally {
+    await browser.close()
+    server.close()
+  }
+  return {
+    errors: [...errors].slice(0, 20),
+    warnings: [...warnings].slice(0, 20),
+    shots,
+  }
+}
+
+const raw = process.argv[2]
+if (raw) {
+  main(JSON.parse(raw) as WidgetCheckInput).then(
+    (result) => process.stdout.write(JSON.stringify(result)),
+    (error: unknown) => {
+      process.stderr.write(error instanceof Error ? error.message : String(error))
+      process.exit(1)
+    },
+  )
+}

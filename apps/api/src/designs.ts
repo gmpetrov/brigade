@@ -608,13 +608,14 @@ if (!separateHost)
     `Designs are served from the API's own host (${designHost}). Set DESIGN_URL to another host that points at this API, ideally on another domain.`,
   )
 
-/** On the sandbox host, only designs and tools answer: nothing else of the API is reachable there. */
+/** On the sandbox host, only designs, tools and widgets answer: nothing else of the API is reachable there. */
 export const sandboxHostOnlyDesigns: MiddlewareHandler = async (c, next) => {
   if (
     separateHost &&
     c.req.header('host') === designHost &&
     !c.req.path.startsWith('/v/') &&
     !c.req.path.startsWith('/t/') &&
+    !c.req.path.startsWith('/w/') &&
     !c.req.path.startsWith('/s/')
   )
     return c.text('Not found', 404)
