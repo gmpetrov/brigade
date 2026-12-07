@@ -24,6 +24,12 @@ export const DeviceSummary = z.object({
   version: z.string().max(100),
   booted: z.boolean(),
   physical: z.boolean(),
+  /**
+   * Whether the member has used this device: running now, booted before, or made by them (an
+   * Android AVD). False for the simulators Xcode creates for every model of every installed
+   * runtime and nobody has started. Missing from older runners, which cannot tell.
+   */
+  recent: z.boolean().optional(),
 })
 export type DeviceSummary = z.infer<typeof DeviceSummary>
 

@@ -20,13 +20,22 @@ import {
   LoaderCircle,
   Power,
   RefreshCw,
+  ChevronRight,
   RotateCw,
   Smartphone,
+  Tablet,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTouchScreen } from '@/components/desktop-touch'
 import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Hint } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
 import {
@@ -37,6 +46,7 @@ import {
   type DeviceInputChannel,
   type DeviceStreamStatus,
 } from '@/lib/device-stream'
+import { type DeviceModel, groupDevices, isTablet } from '@/lib/device-groups'
 import { deviceOsLabel } from '@/lib/device-label'
 import { cn } from '@/lib/utils'
 
@@ -716,154 +726,223 @@ export function DeviceView({
     )
   }
 
-  // Device picker view.
-  const iosDevices = (catalog?.devices ?? []).filter((d) => d.platform === 'ios')
-  const androidDevices = (catalog?.devices ?? []).filter((d) => d.platform === 'android')
-  const iosAvailability = catalog?.platforms.find((p) => p.platform === 'ios')
-  const androidAvailability = catalog?.platforms.find((p) => p.platform === 'android')
+  // Device picker view: what runs, what was used before, then every other simulator folded.
+  const groups = groupDevices(catalog?.devices ?? [])
+  const unavailable = (catalog?.platforms ?? []).filter(
+    (p) => !p.available && p.reason && !catalog?.devices.some((d) => d.platform === p.platform),
+  )
+  const rowProps = { openingId, mayControl, onOpen: openDevice }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-medium text-foreground">
-            Devices on {computerName}
-          </h3>
-          <p className="truncate text-xs text-muted-foreground">
-            Stream an iOS Simulator or Android Emulator live over WebRTC
-          </p>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5">
+      <div className="mx-auto w-full max-w-xl">
+        <div className="mb-5 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-medium text-foreground">Devices</h3>
+            <p className="truncate text-xs text-muted-foreground">
+              Simulators and emulators on {computerName}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={loadingList}
+            aria-label="Refresh devices"
+            tooltip="Refresh devices"
+            onClick={() => void loadList()}
+          >
+            <RefreshCw aria-hidden className={cn('size-4', loadingList && 'animate-spin')} />
+          </Button>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={loadingList}
-          aria-label="Refresh devices"
-          tooltip="Refresh devices"
-          onClick={() => void loadList()}
-        >
-          <RefreshCw aria-hidden className={cn('size-4', loadingList && 'animate-spin')} />
-        </Button>
+
+        {device?.status === 'failed' && device.reason && (
+          <div className="mb-4 flex items-start gap-2 rounded-lg bg-destructive/10 p-2.5 text-xs text-destructive-text">
+            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span>{device.reason}</span>
+          </div>
+        )}
+
+        {(listError || actionError) && (
+          <div className="mb-4 flex items-start gap-2 rounded-lg bg-destructive/10 p-2.5 text-xs text-destructive-text">
+            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span>{listError ?? actionError}</span>
+          </div>
+        )}
+
+        {loadingList && !catalog ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
+            <LoaderCircle aria-hidden className="size-5 animate-spin" />
+            <span>Checking simulators on {computerName}…</span>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {groups.running.length > 0 && (
+              <DeviceGroup title="Running">
+                {groups.running.map((item) => (
+                  <DeviceRow key={item.id} device={item} {...rowProps} />
+                ))}
+              </DeviceGroup>
+            )}
+            {groups.recent.length > 0 && (
+              <DeviceGroup title={groups.running.length > 0 ? 'Recently used' : 'Devices'}>
+                {groups.recent.map((item) => (
+                  <DeviceRow key={item.id} device={item} {...rowProps} />
+                ))}
+              </DeviceGroup>
+            )}
+            {groups.more.length > 0 && (
+              <MoreDevices models={groups.more} count={groups.moreCount} {...rowProps} />
+            )}
+            {catalog && catalog.devices.length === 0 && unavailable.length === 0 && (
+              <p className="py-8 text-center text-xs text-muted-foreground">
+                No simulators or emulators found on {computerName}.
+              </p>
+            )}
+            {unavailable.map((p) => (
+              <p key={p.platform} className="px-1 text-xs text-muted-foreground">
+                {p.reason}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
-
-      {device?.status === 'failed' && device.reason && (
-        <div className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive-text">
-          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>{device.reason}</span>
-        </div>
-      )}
-
-      {(listError || actionError) && (
-        <div className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive-text">
-          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>{listError ?? actionError}</span>
-        </div>
-      )}
-
-      {loadingList && !catalog ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
-          <LoaderCircle aria-hidden className="size-5 animate-spin" />
-          <span>Checking simulators on {computerName}…</span>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <DeviceSection
-            title="iOS Simulators"
-            devices={iosDevices}
-            availability={iosAvailability}
-            openingId={openingId}
-            mayControl={mayControl}
-            onOpen={openDevice}
-          />
-          <DeviceSection
-            title="Android Emulators"
-            devices={androidDevices}
-            availability={androidAvailability}
-            openingId={openingId}
-            mayControl={mayControl}
-            onOpen={openDevice}
-          />
-        </div>
-      )}
     </div>
   )
 }
 
-function DeviceSection({
-  title,
-  devices,
-  availability,
-  openingId,
-  mayControl,
-  onOpen,
-}: {
-  title: string
-  devices: DeviceSummary[]
-  availability?: { available: boolean; reason?: string }
+type RowProps = {
   openingId?: string
   mayControl: boolean
   onOpen: (device: DeviceSummary) => void
-}) {
+}
+
+function DeviceGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <h4 className="text-xs font-medium text-muted-foreground">{title}</h4>
-        {devices.length > 0 && (
-          <span className="text-[0.6875rem] text-muted-foreground">{devices.length}</span>
-        )}
-      </div>
-      {devices.length === 0 ? (
-        <p className="rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-          {availability?.reason ?? `No ${title.toLowerCase()} found on this computer.`}
+    <section>
+      <h4 className="mb-1.5 px-1 text-xs font-medium text-muted-foreground">{title}</h4>
+      <div className="rounded-xl bg-muted/40 p-1">{children}</div>
+    </section>
+  )
+}
+
+function DeviceIcon({ device }: { device: Pick<DeviceSummary, 'name' | 'booted'> }) {
+  const Icon = isTablet(device.name) ? Tablet : Smartphone
+  return (
+    <span className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-background">
+      <Icon aria-hidden className="size-4 text-muted-foreground" />
+      {device.booted && (
+        <span
+          aria-hidden
+          className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-background bg-success"
+        />
+      )}
+    </span>
+  )
+}
+
+function OpenButton({
+  device,
+  openingId,
+  mayControl,
+  onOpen,
+}: RowProps & { device: DeviceSummary }) {
+  const busy = openingId === device.id
+  return (
+    <Button
+      type="button"
+      size="xs"
+      variant={device.booted ? 'default' : 'secondary'}
+      className="min-w-14"
+      disabled={!mayControl || openingId !== undefined}
+      onClick={() => onOpen(device)}
+    >
+      {busy && <LoaderCircle aria-hidden className="animate-spin" />}
+      {device.booted ? 'Open' : 'Start'}
+    </Button>
+  )
+}
+
+function DeviceRow({ device, ...props }: RowProps & { device: DeviceSummary }) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
+      <DeviceIcon device={device} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm text-foreground">{device.name}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {deviceOsLabel(device.platform, device.version)}
+          {device.physical ? ' · USB' : ''}
         </p>
-      ) : (
-        <div className="space-y-1">
-          {devices.map((item) => {
-            const busy = openingId === item.id
-            return (
-              <div
-                key={item.id}
-                className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2"
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    'size-2 shrink-0 rounded-full',
-                    item.booted ? 'bg-success' : 'bg-muted-foreground/40',
-                  )}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-foreground">{item.name}</p>
-                  <p className="truncate text-[0.6875rem] text-muted-foreground">
-                    {item.version}
-                    {item.booted ? ' · Booted' : ' · Shut down'}
-                    {item.physical ? ' · USB' : ''}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={item.booted ? 'default' : 'outline'}
-                  disabled={!mayControl || openingId !== undefined}
-                  onClick={() => onOpen(item)}
-                >
-                  {busy ? (
-                    <>
-                      <LoaderCircle aria-hidden className="mr-1.5 size-3.5 animate-spin" />
-                      Opening…
-                    </>
-                  ) : item.booted ? (
-                    'Open'
-                  ) : (
-                    'Boot & open'
-                  )}
-                </Button>
-              </div>
-            )
-          })}
+      </div>
+      <OpenButton device={device} {...props} />
+    </div>
+  )
+}
+
+/** Every other simulator, folded behind one grey line, one row per model with its runtimes. */
+function MoreDevices({
+  models,
+  count,
+  ...props
+}: RowProps & { models: DeviceModel[]; count: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-1 px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+      >
+        <ChevronRight
+          aria-hidden
+          className={cn('size-3.5 transition-transform', open && 'rotate-90')}
+        />
+        All simulators
+        <span className="ml-auto font-normal">{count}</span>
+      </button>
+      {open && (
+        <div className="mt-1.5 rounded-xl bg-muted/40 p-1">
+          {models.map((model) => (
+            <ModelRow key={model.key} model={model} {...props} />
+          ))}
         </div>
       )}
     </section>
+  )
+}
+
+function ModelRow({ model, ...props }: RowProps & { model: DeviceModel }) {
+  const [selectedId, setSelectedId] = useState(model.versions[0]!.id)
+  const device = model.versions.find((v) => v.id === selectedId) ?? model.versions[0]!
+  return (
+    <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
+      <DeviceIcon device={device} />
+      <p className="min-w-0 flex-1 truncate text-sm text-foreground">{model.name}</p>
+      {model.versions.length > 1 ? (
+        <Select value={device.id} onValueChange={setSelectedId}>
+          <SelectTrigger
+            size="sm"
+            aria-label={`${model.name} version`}
+            className="h-6 gap-1 border-0 bg-transparent px-1.5 text-xs text-muted-foreground shadow-none dark:bg-transparent"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {model.versions.map((v) => (
+              <SelectItem key={v.id} value={v.id} className="text-xs">
+                {deviceOsLabel(v.platform, v.version)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <span className="px-1.5 text-xs text-muted-foreground">
+          {deviceOsLabel(device.platform, device.version)}
+        </span>
+      )}
+      <OpenButton device={device} {...props} />
+    </div>
   )
 }
 
