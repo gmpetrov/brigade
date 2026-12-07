@@ -196,14 +196,13 @@ Once the server answers, the runner (`Previews.toDevice`, then `openOnDevice`):
    waits for the answer: the runner opens it with the thread's `agent-device` launcher (its
    first use on a Mac builds its XCTest runner, about 2 minutes, once), which answers that
    confirmation only once it read it as the one for this app's link, never an alert of the
-   app's own (a permission prompt). It does so only for a link it makes itself: an Expo
-   development build's link (`exp+<slug>://expo-development-client/?url=http://<host>:<port>`)
-   is given as Metro's address, `open <app> --metro-host <host> --metro-port <port> --json`
-   (`expoMetro`), from which agent-device makes the link with the app's own `exp+` scheme;
-   it launches the app first, so iOS usually asks nothing. Another link goes as is,
-   `open <app> <url> --json`, which agent-device 0.21.41 opens without looking for the
-   prompt: on a Mac's iOS 26.3 Simulator it said the app opened while "Open in “NoCo AI”?"
-   stayed up, so the preview's output then says to tap Open. A link of another app's scheme
+   app's own (a permission prompt). The link goes as is, as the launch URL:
+   `open <app> --launch-url <url> --json`, the one form in which agent-device 0.21.41 both
+   opens a given link and looks for that prompt. As a positional argument (`open <app> <url>`)
+   it opens the link and never looks: on a Mac's iOS 26.3 Simulator it said the app opened
+   while "Open in “NoCo AI”?" stayed up. From Metro's address (`--metro-host`) it makes the
+   link itself, but only from an app's single `exp+` scheme: an app declaring two (an old and a
+   new slug) opens on no server. A link of another app's scheme
    fails the step. When agent-device cannot open it, or leaves the confirmation unanswered,
    the preview's output says to tap Open (with `simctl openurl` then). Not
    answered: what an app asks on its first launch (App Tracking Transparency, the Expo dev

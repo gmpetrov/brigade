@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { DeviceInfo, PreviewDevice, PreviewDeviceState } from '@brigade/contracts'
-import { deviceLink, expoMetro, openOnDevice, type PreviewDevices } from '../src/preview-device.js'
+import { deviceLink, openOnDevice, type PreviewDevices } from '../src/preview-device.js'
 import { onVersion } from '../src/devices/index.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'brigade-preview-device-'))
@@ -247,9 +247,9 @@ test(
     const run = step(fake.devices, IOS)
     const final = await openOnDevice(run.input)
     assert.equal(final.status, 'open')
-    // From Metro's address: agent-device answers the prompt only for a link it makes so.
+    // The recipe's link, as is, as the launch URL: agent-device looks for the prompt only then.
     assert.deepEqual(await calls(), [
-      'open com.example.app --metro-host 127.0.0.1 --metro-port 8082 --json',
+      `open com.example.app --launch-url ${deviceLink(IOS, 8082)} --json`,
     ])
     // Not opened a second time as is, nor anything left to the person.
     assert.ok(!fake.calls.some((c) => c.startsWith('link ')))
@@ -257,53 +257,34 @@ test(
   },
 )
 
-test("an Expo development build's link gives Metro's address; any other link stays as is", () => {
-  assert.deepEqual(expoMetro(deviceLink(IOS, 8089)), { host: '127.0.0.1', port: '8089' })
-  assert.deepEqual(
-    expoMetro('exp+my-app://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081%2F'),
-    { host: 'localhost', port: '8081' },
-  )
-  for (const link of [
-    'myapp://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081',
-    'exp+my-app://somewhere/?url=http%3A%2F%2F127.0.0.1%3A8081',
-    'exp+my-app://expo-development-client/',
-    'exp+my-app://expo-development-client/?url=http%3A%2F%2F127.0.0.1',
-    'exp+my-app://expo-development-client/?url=https%3A%2F%2Fexample.com%3A443',
-    'exp+my-app://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081%2Findex.bundle',
-    'exp+my-app://expo-development-client/?url=http%3A%2F%2F%5B%3A%3A1%5D%3A8081',
-    'not a link',
-  ])
-    assert.equal(expoMetro(link), undefined, link)
-})
-
 test(
-  'on iOS, another link is opened as is, and the person is told to tap Open: agent-device does not look for the prompt then',
+  'on iOS, any link goes as is, an Expo one of an app with two schemes too, and a launch iOS asked nothing of is left to nobody',
   POSIX_ONLY,
   async () => {
-    // As agent-device 0.21.41 answers `open <app> <url>`: opened, with no word of the prompt.
+    // agent-device 0.21.41 makes an Expo link itself from Metro's address only from an app's one
+    // exp+ scheme: the recipe's own link (here, the newer of two slugs) is given, as is.
     const { launcher, calls } = await fakeLauncher(
-      'agent-device-as-is',
+      'agent-device-none',
       `echo '{"success":true,"data":{"appBundleId":"com.example.app","message":"Opened: com.example.app"}}'`,
     )
     const fake = fakeDevices({ launcher })
-    const other: PreviewDevice = { ...IOS, url: 'example://open?port=${PORT}' }
-    const run = step(fake.devices, other)
-    assert.equal((await openOnDevice(run.input)).status, 'open')
-    assert.deepEqual(await calls(), ['open com.example.app example://open?port=8082 --json'])
-    assert.ok(
-      run.lines.some((l) => /tap Open \(not looked for\)/.test(l)),
-      run.lines.join('\n'),
+    const links = [
+      'exp+new-slug://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A${PORT}',
+      'example://open?port=${PORT}',
+    ]
+    for (const url of links) {
+      const run = step(fake.devices, { ...IOS, url })
+      assert.equal((await openOnDevice(run.input)).status, 'open')
+      // Launched first, the app had no prompt to answer: nothing for the person to tap.
+      assert.ok(!run.lines.some((l) => /tap Open/.test(l)), run.lines.join('\n'))
+    }
+    assert.deepEqual(
+      await calls(),
+      links.map(
+        (url) => `open com.example.app --launch-url ${url.replace('${PORT}', '8082')} --json`,
+      ),
     )
     assert.ok(!fake.calls.some((c) => c.startsWith('link ')))
-
-    // An Expo link whose prompt agent-device saw none of: nothing left to the person.
-    const { launcher: quiet } = await fakeLauncher(
-      'agent-device-none',
-      `echo '{"success":true,"data":{"appBundleId":"com.example.app"}}'`,
-    )
-    const none = step(fakeDevices({ launcher: quiet }).devices, IOS)
-    assert.equal((await openOnDevice(none.input)).status, 'open')
-    assert.ok(!none.lines.some((l) => /tap Open/.test(l)), none.lines.join('\n'))
   },
 )
 

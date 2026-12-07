@@ -240,38 +240,15 @@ async function install(step: DeviceStep, device: DeviceInfo) {
 }
 
 /**
- * Metro's address in an Expo development build's link
- * (`exp+<slug>://expo-development-client/?url=http%3A%2F%2F<host>%3A<port>`), which agent-device
- * opens from `--metro-host` and `--metro-port`. Only for a link it makes so does it look for iOS's
- * "Open in “App”?" and answer it: given a link as is (`open <app> <url>`), agent-device 0.21.41
- * opens it and never looks, leaving the prompt up while it says the app opened.
- */
-export function expoMetro(link: string): { host: string; port: string } | undefined {
-  let url: URL
-  let metro: URL
-  try {
-    url = new URL(link)
-    metro = new URL(url.searchParams.get('url') ?? '')
-  } catch {
-    return undefined
-  }
-  if (!/^exp\+[^:]+:$/.test(url.protocol) || url.hostname !== 'expo-development-client')
-    return undefined
-  // A bundle's own path, or a host agent-device would not write back as is (IPv6), stays a link.
-  if (metro.protocol !== 'http:' || !metro.port || metro.hostname.startsWith('[')) return undefined
-  if ((metro.pathname !== '/' && metro.pathname !== '') || metro.search || metro.hash)
-    return undefined
-  return { host: metro.hostname, port: metro.port }
-}
-
-/**
  * iOS asks "Open in “App”?" of a link opened from outside its app. agent-device opens the link
  * in the app and answers that confirmation only: once it read the prompt as the one for this
  * app's link, never an alert of the app's own (a permission prompt), and it gives up on a link
- * iOS never answers (iOS 27's `simctl openurl` waits for the answer). It does so for an Expo
- * development build's link, which it makes from Metro's address (expoMetro); another link it
- * opens as is without looking for the prompt, so the person is told to tap Open. Without
- * agent-device, the link is opened as is, and the person taps Open.
+ * iOS never answers (iOS 27's `simctl openurl` waits for the answer). The link goes as
+ * `--launch-url`, the one way agent-device 0.21.41 both opens a given link and looks for that
+ * prompt: as a positional argument (`open <app> <url>`) it opens it and never looks, and from
+ * Metro's address (`--metro-host`) it makes the link itself, from the app's one `exp+` scheme,
+ * opening the app on no server at all when the app declares two. Without agent-device, the link
+ * is opened as is, and the person taps Open.
  */
 async function openOnIos(step: DeviceStep, device: DeviceInfo, link: string) {
   const { devices, device: spec, signal } = step
@@ -280,23 +257,16 @@ async function openOnIos(step: DeviceStep, device: DeviceInfo, link: string) {
     try {
       const launcher = await devices.launcher(step.sessionId, device)
       signal.throwIfAborted()
-      const metro = expoMetro(link)
-      const args = metro
-        ? ['open', spec.app, '--metro-host', metro.host, '--metro-port', metro.port, '--json']
-        : ['open', spec.app, link, '--json']
-      const { stdout } = await run(launcher, args, {
+      const { stdout } = await run(launcher, ['open', spec.app, '--launch-url', link, '--json'], {
         env: devices.env(),
         // Its first use on a Mac builds its XCTest runner, once.
         timeout: LAUNCHER_FIRST_MS,
         signal,
       })
-      const confirmation = field(stdout, 'launchConfirmation')
       const unanswered =
         field(stdout, 'launchConfirmationReason') ??
         field(stdout, 'launchConfirmationProbeFailure') ??
-        (confirmation === 'unanswered' ? 'not answered' : undefined) ??
-        // A link given as is: agent-device did not look for the prompt.
-        (!metro && confirmation === undefined ? 'not looked for' : undefined)
+        (field(stdout, 'launchConfirmation') === 'unanswered' ? 'not answered' : undefined)
       if (unanswered && !signal.aborted) step.log(`${tapOpen} (${unanswered})`)
       return
     } catch (error) {
