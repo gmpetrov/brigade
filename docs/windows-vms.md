@@ -103,6 +103,10 @@ customers needs, beyond this:
 
 On boat, December 2026, Windows 11 Pro (`windows-11`, no profile), large VMs (8 vCPU, 16 GB):
 
-- **Building**: TODO
-- **A copy**: TODO
-- **A reset**: TODO
+- **Building** (`winvm build` on the VM): 15 minutes. Downloading Windows 30 seconds, installing it 12 minutes,
+  sealing 3 (cleaning and TRIM 2, compacting the disk 0.5). The template disk is 14 GB (13.5 GB used on C:); the
+  named snapshot, with the Linux VM and Docker's image, 21.3 GiB. Stopping the VM took 5 seconds, saving it 10.
+- **A copy** (`windows try`): made in seconds, ready (boat) after 4 seconds, its disk copied in after 2.0 minutes,
+  Windows answering over SSH after 2.3 minutes. Windows itself boots in about 20 seconds.
+- **A reset**: back to the template and booted again in 0.6 minutes.
+- **The `dev` profile**: 39 seconds (Git 2.56 and Node.js 24 installed and on the PATH).
