@@ -136,6 +136,7 @@ export function widgetTools(options: WidgetToolOptions): Record<string, Tool> {
             widths: [widget.width ?? WIDGET_COLUMN_WIDTH],
             ...(widget.height ? { height: widget.height } : {}),
             format: 'jpeg',
+            darkShot: true,
           })
         } catch (error) {
           // Without Chrome it shows unchecked, with no screenshot; anything else stops it.
@@ -149,18 +150,21 @@ export function widgetTools(options: WidgetToolOptions): Record<string, Tool> {
           Buffer.from(widgetPageDocument(html.toString('utf8'))),
         )
         const shot = checked?.shots[0]
-        const shotId = shot
-          ? await options
-              .upload(
-                `${name}.jpg`,
-                await options.readFile(shot.file, WIDGET_PAGE_MAX, 'A screenshot'),
-              )
-              .catch(() => undefined)
-          : undefined
+        // Best effort: without them, the thread shows a blank box until the page loads.
+        const uploadShot = (file: string | undefined, name: string) =>
+          file
+            ? options
+                .readFile(file, WIDGET_PAGE_MAX, 'A screenshot')
+                .then((bytes) => options.upload(name, bytes))
+                .catch(() => undefined)
+            : Promise.resolve(undefined)
+        const shotId = await uploadShot(shot?.file, `${name}.jpg`)
+        const darkId = shotId ? await uploadShot(shot?.dark, `${name}-dark.jpg`) : undefined
         return {
           shown: true,
           widgetPage: page,
           ...(shotId ? { widgetShot: shotId } : {}),
+          ...(darkId ? { widgetShotDark: darkId } : {}),
           ...(widget.width ? { widgetWidth: widget.width } : {}),
           ...(shot
             ? { widgetHeight: shot.height }

@@ -40,6 +40,8 @@ export type WidgetPageRef = {
   page: string
   /** Its screenshot, shown until the page is in view. */
   shot?: string
+  /** Its screenshot in dark mode, when it looks different in it. */
+  shotDark?: string
   width?: number
   /** Its height at its width, as checked. */
   height?: number
@@ -56,11 +58,13 @@ export function widgetPageRef(output: string): WidgetPageRef | null {
   const page = id('widgetPage')
   if (!page) return null
   const shot = id('widgetShot')
+  const shotDark = id('widgetShotDark')
   const width = size('widgetWidth')
   const height = size('widgetHeight')
   return {
     page,
     ...(shot ? { shot } : {}),
+    ...(shotDark ? { shotDark } : {}),
     ...(width ? { width } : {}),
     ...(height ? { height } : {}),
   }

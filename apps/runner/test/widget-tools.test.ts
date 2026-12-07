@@ -28,16 +28,25 @@ function setup(result: WidgetCheckResult | Error) {
   return { tools, checks, uploads, show }
 }
 
-const ok = (height = 420): WidgetCheckResult => ({
+const ok = (height = 420, dark = false): WidgetCheckResult => ({
   errors: [],
   warnings: [],
-  shots: [{ width: 1280, height, file: '/w/.widget-shots/x-1280.jpg' }],
+  shots: [
+    {
+      width: 1280,
+      height,
+      file: '/w/.widget-shots/x-1280.jpg',
+      ...(dark ? { dark: '/w/.widget-shots/x-1280-dark.jpg' } : {}),
+    },
+  ],
 })
 
 test('a page is checked, then sent with its bridge and screenshot, named in the result', async () => {
   const { checks, uploads, show } = setup(ok())
   const output = await show({ title: 'Billing card', path: 'story/out.html', width: 1280 })
-  assert.deepEqual(checks, [{ file: 'story/out.html', widths: [1280], format: 'jpeg' }])
+  assert.deepEqual(checks, [
+    { file: 'story/out.html', widths: [1280], format: 'jpeg', darkShot: true },
+  ])
   assert.equal(
     uploads.get('billing-card.html'),
     PAGE.replace('<head>', `<head><script>${WIDGET_PAGE_BRIDGE}</script>`),
@@ -48,6 +57,18 @@ test('a page is checked, then sent with its bridge and screenshot, named in the 
     page: 'id-1',
     shot: 'id-2',
     width: 1280,
+    height: 420,
+  })
+})
+
+test('a page that looks different in dark mode is sent with a dark screenshot too', async () => {
+  const { uploads, show } = setup(ok(420, true))
+  const output = await show({ title: 'Billing card', path: 'story/out.html' })
+  assert.equal(uploads.get('billing-card-dark.jpg'), 'jpeg')
+  assert.deepEqual(widgetPageRef(JSON.stringify(output)), {
+    page: 'id-1',
+    shot: 'id-2',
+    shotDark: 'id-3',
     height: 420,
   })
 })

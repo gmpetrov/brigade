@@ -1365,12 +1365,12 @@ export const threads = new Hono<AppEnv>()
 
   /**
    * Short-lived addresses for a widget page a teammate showed (show_widget with a path) and
-   * its screenshot, on the sandbox origin (src/widgets.ts): `ids`, the page first.
+   * its screenshots (light, dark), on the sandbox origin (src/widgets.ts): `ids`, the page first.
    */
   .post('/:id/widgets/view', async (c) => {
     const { ids } = await parseBody(
       c.req.raw,
-      z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(2) }),
+      z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(3) }),
     )
     return c.json(await openWidget(c.var.db, c.var.scope, c.req.param('id'), ids))
   })

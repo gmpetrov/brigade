@@ -32,10 +32,10 @@ check and returns screenshots and errors, without showing anything (`scheme: "da
 ## Where a page lives
 
 The runner puts the page's bridge first in its `<head>` (`widgetPageDocument`). It uploads the page and a JPEG
-screenshot as the thread's own files: attachments of source `teammate` with the thread's `sessionId`, through
+screenshot as the thread's own files, plus a second one in dark mode when the page looks different in it: attachments of source `teammate` with the thread's `sessionId`, through
 the usual runner upload routes. They are linked to no message, so they never reach teammates' folders, and
 they go with the thread (`thread-delete.ts`). The call's result names them (`widgetPage`, `widgetShot`,
-`widgetWidth`, `widgetHeight`); the event keeps only that, and `widgetPageRef` reads it back.
+`widgetShotDark`, `widgetWidth`, `widgetHeight`); the event keeps only that, and `widgetPageRef` reads it back.
 
 ## How the dashboard shows a page
 
@@ -49,10 +49,15 @@ they go with the thread (`thread-delete.ts`). The call's result names them (`wid
   fonts from Google Fonts, Fontshare and jsDelivr, and use images only as `data:` and `blob:` URLs. It can call
   no one: `connect-src` is limited to `data:` and `blob:`, and `form-action 'none'`. A form's submit handler
   still runs.
-- `WidgetPageFrame` (`apps/web/components/widget-frame.tsx`) shows the screenshot until the widget comes
-  within about a screen of the view. It then mounts the page live, and unmounts it again far from the view.
-  A page with a `width` wider than the column is scaled down with a CSS transform and stays usable. Full
-  screen shows it in a dialog at the window's size. Sketches get the same full-screen button.
+- `WidgetPageFrame` (`apps/web/components/widget-frame.tsx`) shows the screenshot (the dark one in a dark
+  dashboard) until the widget comes within about a screen of the thread's view (an IntersectionObserver
+  rooted on the thread's scroller: margins around the window would not count inside it). It then mounts the
+  page live, hidden over its screenshot until it has loaded and painted, then swaps them in one frame, so a
+  blank frame never shows. It unmounts it only once it is several screens away: the gap keeps a frame scrolled back and
+  forth from loading again. A frame mounted again opens at the height its page last reported, and keeps one
+  address while mounted, so a new address does not reload it. A page with a `width` wider than the column is
+  scaled down with a CSS transform and stays usable. Full screen shows it in a dialog at the window's size.
+  Sketches get the same full-screen button.
 
 ## The bridge
 

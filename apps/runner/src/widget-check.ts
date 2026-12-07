@@ -5,7 +5,7 @@
 // Prints the result as JSON. The page runs under the rules it will have in the thread (its CSP),
 // so what they block shows here.
 import { existsSync } from 'node:fs'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -17,7 +17,7 @@ import {
   widgetPageDocument,
   widgetSketchDocument,
 } from '@brigade/contracts'
-import { chromium } from 'playwright-core'
+import { chromium, type Page } from 'playwright-core'
 import { CHROMES } from './chromes.js'
 
 export type WidgetCheckInput = {
@@ -36,9 +36,17 @@ export type WidgetCheckInput = {
   scheme?: 'light' | 'dark'
   /** JPEG for the thread's placeholder, PNG for the teammate's own look. */
   format?: 'jpeg' | 'png'
+  /** A second screenshot in dark mode, for a thread seen dark (show_widget's placeholder). */
+  darkShot?: boolean
 }
 
-export type WidgetShot = { width: number; height: number; file: string }
+export type WidgetShot = {
+  width: number
+  height: number
+  file: string
+  /** The dark mode one, when asked and the page looks different in it. */
+  dark?: string
+}
 
 export type WidgetCheckResult = {
   /** What stops it: script errors, what its rules blocked, an empty page. */
@@ -92,7 +100,7 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
 
   // Served over HTTP on a private port, under the page's rules: as the thread will serve it.
   const server = createServer((req, res) => {
-    if (req.url !== '/') return res.writeHead(404).end()
+    if (new URL(req.url ?? '/', 'http://x').pathname !== '/') return res.writeHead(404).end()
     res
       .writeHead(200, {
         'content-type': 'text/html; charset=utf-8',
@@ -103,6 +111,14 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  // The theme as the thread gives it, in the address; `?dark` makes it a new load.
+  const address = (scheme: 'light' | 'dark') =>
+    `${origin}/${scheme === 'dark' ? '?dark' : ''}#theme=${encodeURIComponent(JSON.stringify({ scheme, vars: {} }))}`
+  const settle = async (tab: Page) => {
+    await tab.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
+    await tab.evaluate('document.fonts && document.fonts.ready').catch(() => undefined)
+  }
+  const scheme = input.scheme ?? 'light'
   const browser = await chromium.launch({
     executablePath,
     headless: true,
@@ -116,6 +132,7 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
     for (const width of input.widths) {
       const tab = await browser.newPage({
         viewport: { width, height: input.height ?? TALL_HEIGHT },
+        colorScheme: scheme,
       })
       tab.on('pageerror', (e) => errors.add(`script error: ${e.message}`))
       tab.on('console', (m) => {
@@ -130,15 +147,8 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
         if (r.url() === `${origin}/favicon.ico`) return
         warnings.add(`failed to load ${r.url().slice(0, 200)}: ${r.failure()?.errorText}`)
       })
-      await tab.goto(
-        `${origin}/#theme=${encodeURIComponent(JSON.stringify({ scheme: input.scheme ?? 'light', vars: {} }))}`,
-        {
-          waitUntil: 'load',
-          timeout: 30_000,
-        },
-      )
-      await tab.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
-      await tab.evaluate('document.fonts && document.fonts.ready').catch(() => undefined)
+      await tab.goto(address(scheme), { waitUntil: 'load', timeout: 30_000 })
+      await settle(tab)
       if (!((await tab.evaluate(DRAWN)) as boolean)) {
         errors.add('the page is empty: nothing shows in it')
         await tab.close()
@@ -175,7 +185,23 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
         type: format,
         ...(format === 'jpeg' ? { quality: 80 } : {}),
       })
-      shots.push({ width, height, file })
+      let dark: string | undefined
+      if (input.darkShot && scheme === 'light') {
+        // Loaded anew in dark mode, at the same size; kept only when it looks different.
+        await tab.emulateMedia({ colorScheme: 'dark' })
+        await tab.goto(address('dark'), { waitUntil: 'load', timeout: 30_000 })
+        await settle(tab)
+        await tab.waitForTimeout(150)
+        const darkFile = file.replace(/(\.\w+)$/, '-dark$1')
+        const bytes = await tab.screenshot({
+          path: darkFile,
+          type: format,
+          ...(format === 'jpeg' ? { quality: 80 } : {}),
+        })
+        if (!bytes.equals(await readFile(file))) dark = darkFile
+        else await rm(darkFile, { force: true })
+      }
+      shots.push({ width, height, file, ...(dark ? { dark } : {}) })
       await tab.close()
     }
   } finally {

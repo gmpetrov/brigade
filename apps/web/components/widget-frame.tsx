@@ -7,9 +7,10 @@
 // - A sketch (HTML in the call) is framed from the event itself (srcdoc). A srcdoc frame also
 //   inherits the dashboard's CSP, should the dashboard ever set one.
 // - A page (an HTML file the runner checked and kept with the thread) is framed live from the
-//   sandbox origin under a short-lived address. Until it comes near the view, its screenshot
-//   stands in; far from the view, it is unmounted again. A page made for a wider screen is
-//   scaled down to the column, and stays usable.
+//   sandbox origin under a short-lived address. Until it comes near the view, and until it has
+//   loaded, its screenshot stands in (the dark one in a dark dashboard); several screens away,
+//   it is unmounted again, and comes back at the height it last had. A page made for a wider
+//   screen is scaled down to the column, and stays usable.
 //
 // Frames talk to the dashboard by postMessage: their height, their first script error and the
 // links they open (another site's, in a new tab), and get the dashboard's theme when it changes.
@@ -28,6 +29,7 @@ import { themeFontHrefs } from '@/app/theme-fonts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 /** The dashboard's current theme, as a frame needs it. */
 function currentTheme(): WidgetTheme {
@@ -159,6 +161,8 @@ export type WidgetPageInfo = {
   title: string
   page: string
   shot?: string
+  /** Its screenshot in dark mode, when it looks different in it. */
+  shotDark?: string
   /** The width it is made for: scaled down to the column when wider. */
   width?: number
   /** Its height when it fills the window: the frame is that tall. */
@@ -169,24 +173,43 @@ export type WidgetPageInfo = {
 
 type Addresses = { urls: Record<string, string>; expiresAt: string }
 
-/** The page's and its screenshot's addresses, asked again once they expired. */
-function useAddresses(info: WidgetPageInfo, wanted: boolean) {
-  const [addresses, setAddresses] = useState<Addresses>()
+/**
+ * Addresses already signed, by page: a widget mounted again (a thread opened again, earlier
+ * turns loaded) shows its screenshot at once instead of an empty box while it asks.
+ */
+const signed = new Map<string, Addresses>()
+const SIGNED_MAX = 200
+
+const usable = (addresses: Addresses | undefined) =>
+  !!addresses && Date.parse(addresses.expiresAt) - 60_000 > Date.now()
+
+/** The page's and its screenshots' addresses, asked again once they expired. */
+function useAddresses(info: WidgetPageInfo) {
+  const key = [info.threadId, info.page, info.shot, info.shotDark].join(':')
+  const [addresses, setAddresses] = useState(() => signed.get(key))
   const [failed, setFailed] = useState(false)
-  const expired = !!addresses && Date.parse(addresses.expiresAt) - 60_000 < Date.now()
+  const expired = !usable(addresses)
   useEffect(() => {
-    if (!wanted || (addresses && !expired) || failed) return
+    if (!expired || failed) return
+    const known = signed.get(key)
+    if (usable(known)) return setAddresses(known)
     let current = true
+    const ids = [info.page, info.shot, info.shotDark].filter((id): id is string => !!id)
     api<Addresses>(`/threads/${encodeURIComponent(info.threadId)}/widgets/view`, {
-      body: { ids: info.shot ? [info.page, info.shot] : [info.page] },
+      body: { ids },
     }).then(
-      (answer) => current && setAddresses(answer),
+      (answer) => {
+        signed.delete(key)
+        signed.set(key, answer)
+        if (signed.size > SIGNED_MAX) signed.delete(signed.keys().next().value!)
+        if (current) setAddresses(answer)
+      },
       () => current && setFailed(true),
     )
     return () => {
       current = false
     }
-  }, [info.threadId, info.page, info.shot, wanted, addresses, expired, failed])
+  }, [key, info.threadId, info.page, info.shot, info.shotDark, expired, failed])
   return { addresses: expired ? undefined : addresses, failed }
 }
 
@@ -205,25 +228,82 @@ function useWidth(element: RefObject<HTMLElement | null>) {
   return width
 }
 
-/** Whether an element is within a screen or so of the view: a page frame lives only then. */
+/** Whether the dashboard is dark, as it changes. */
+function useDark() {
+  const [dark, setDark] = useState(false)
+  useEffect(() => {
+    const read = () => setDark(currentTheme().scheme === 'dark')
+    read()
+    const observer = new MutationObserver(read)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    })
+    return () => observer.disconnect()
+  }, [])
+  return dark
+}
+
+/** The element that scrolls the thread: the view it is near or far from. */
+function scroller(node: HTMLElement): Element | null {
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+    if (/auto|scroll|overlay/.test(getComputedStyle(parent).overflowY)) return parent
+  }
+  return null
+}
+
+/** How near the view a page goes live, and how far it must go to be unmounted again. */
+const LIVE_MARGIN = '1000px 0px'
+const UNMOUNT_MARGIN = '4000px 0px'
+
+/**
+ * Whether a page frame should live: from about a screen before it reaches the view, until it is
+ * several screens away. The gap between the two keeps a frame scrolled back and forth from
+ * loading again and again.
+ */
 function useNearView(element: RefObject<HTMLElement | null>, always: boolean) {
   const [near, setNear] = useState(always)
   useEffect(() => {
     if (always) return setNear(true)
     const node = element.current
     if (!node) return
-    const observer = new IntersectionObserver(([entry]) => setNear(!!entry?.isIntersecting), {
-      rootMargin: '800px 0px',
+    // Margins count only around the observer's root: the thread's own scroller, not the window.
+    const root = scroller(node)
+    const enter = new IntersectionObserver(([entry]) => entry?.isIntersecting && setNear(true), {
+      root,
+      rootMargin: LIVE_MARGIN,
     })
-    observer.observe(node)
-    return () => observer.disconnect()
+    const leave = new IntersectionObserver(
+      ([entry]) => entry && !entry.isIntersecting && setNear(false),
+      { root, rootMargin: UNMOUNT_MARGIN },
+    )
+    enter.observe(node)
+    leave.observe(node)
+    return () => {
+      enter.disconnect()
+      leave.disconnect()
+    }
   }, [element, always])
   return near
 }
 
+/** The height each page last reported, so a frame mounted again opens at it. */
+const knownHeights = new Map<string, number>()
+const KNOWN_HEIGHTS_MAX = 200
+
+function rememberHeight(page: string, height: number) {
+  knownHeights.delete(page)
+  knownHeights.set(page, height)
+  if (knownHeights.size > KNOWN_HEIGHTS_MAX) {
+    const oldest = knownHeights.keys().next().value
+    if (oldest !== undefined) knownHeights.delete(oldest)
+  }
+}
+
 /**
  * A page, live: its screenshot until it comes near the view, then the page itself from the
- * sandbox origin. `full`: in the full-screen view, live at once.
+ * sandbox origin, shown over its screenshot once loaded and drawn. `full`: in the full-screen
+ * view, live at once.
  */
 export function WidgetPageFrame({
   info,
@@ -238,22 +318,37 @@ export function WidgetPageFrame({
   const frame = useRef<HTMLIFrameElement>(null)
   const column = useWidth(box)
   const near = useNearView(box, full)
-  const { addresses, failed } = useAddresses(info, true)
+  const dark = useDark()
+  const { addresses, failed } = useAddresses(info)
   const { height: reported, navigated, error, reset, onLoad } = useFrame(frame)
   const pageUrl = addresses?.urls[info.page]
-  const shotUrl = info.shot ? addresses?.urls[info.shot] : undefined
-  const live = near && !!pageUrl
+  const shotId = dark && info.shotDark ? info.shotDark : info.shot
+  const shotUrl = shotId ? addresses?.urls[shotId] : undefined
 
-  // The theme at load, in the address's fragment; changes come by message.
+  // One address per mount, with the theme at load in its fragment (changes come by message):
+  // a new address for the same page, once the old one expires, must not load it again.
   const [src, setSrc] = useState<string>()
+  const [drawn, setDrawn] = useState(false)
   useEffect(() => {
-    if (pageUrl) setSrc(`${pageUrl}#theme=${encodeURIComponent(JSON.stringify(currentTheme()))}`)
-  }, [pageUrl])
+    if (!near) {
+      setSrc(undefined)
+      setDrawn(false)
+    } else if (pageUrl && !src) {
+      reset()
+      setSrc(`${pageUrl}#theme=${encodeURIComponent(JSON.stringify(currentTheme()))}`)
+    }
+  }, [near, pageUrl, src, reset])
 
-  // Each mount, and each new address, is a new load of the page.
+  // Shown once loaded and painted, in the same frame as its screenshot goes: no fade, which
+  // would show the thread through both, nor a blank frame before it has drawn.
+  const loaded = useCallback(() => {
+    onLoad()
+    requestAnimationFrame(() => requestAnimationFrame(() => setDrawn(true)))
+  }, [onLoad])
+
   useEffect(() => {
-    if (live) reset()
-  }, [live, src, reset])
+    if (reported !== undefined && reported > 0) rememberHeight(info.page, reported)
+  }, [info.page, reported])
 
   if (navigated) return <Navigated />
   if (failed)
@@ -261,46 +356,57 @@ export function WidgetPageFrame({
   const width = info.width ?? column ?? 0
   const scale = info.width && column ? Math.min(1, column / info.width) : 1
   const height = Math.min(
-    info.fixedHeight ?? (live && reported !== undefined ? reported : (info.height ?? 160)),
+    info.fixedHeight ?? reported ?? knownHeights.get(info.page) ?? info.height ?? 160,
     maxHeight,
   )
   const empty = error !== undefined && reported === 0
+  const shown = !!src && drawn
   return (
     <div className="flex flex-col gap-2">
       {error !== undefined && <ErrorNotice error={error} empty={empty} />}
       <div
         ref={box}
-        className="relative w-full overflow-hidden"
+        className={cn(
+          'relative w-full overflow-hidden',
+          !shown && !shotUrl && 'rounded-md bg-muted/40',
+        )}
         style={{ height: Math.ceil(height * scale) }}
         hidden={empty}
       >
-        {live && src ? (
+        {shotUrl && (
+          // Kept while the page shows, hidden: decoded, it is back at once when the page goes.
+          // eslint-disable-next-line @next/next/no-img-element -- a signed address on the sandbox origin
+          <img
+            src={shotUrl}
+            alt=""
+            aria-hidden
+            decoding="sync"
+            className={cn(
+              'absolute top-0 left-0 block w-full object-cover object-top',
+              shown && 'invisible',
+            )}
+            style={{ height: Math.ceil(height * scale) }}
+          />
+        )}
+        {src && (
           <iframe
-            key={src}
             ref={frame}
             title={info.title}
             // Forms: a component's own submit handler runs; its rules stop any from leaving.
             sandbox="allow-scripts allow-forms"
             referrerPolicy="no-referrer"
             src={src}
-            onLoad={onLoad}
+            onLoad={loaded}
             className="absolute top-0 left-0 block border-0 bg-transparent"
             style={{
               width,
               height,
+              opacity: shown ? 1 : 0,
               transform: scale < 1 ? `scale(${scale})` : undefined,
               transformOrigin: 'top left',
             }}
           />
-        ) : shotUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a signed address on the sandbox origin
-          <img
-            src={shotUrl}
-            alt={info.title}
-            className="absolute top-0 left-0 block w-full object-cover object-top"
-            style={{ height: Math.ceil(height * scale) }}
-          />
-        ) : null}
+        )}
       </div>
     </div>
   )
