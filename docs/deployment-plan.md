@@ -79,8 +79,11 @@ Cloudflare shipped first, more simply than the phases below:
   (`src/platform/jsdom.workers.ts`). On six documents, linkedom gave the same Markdown
   conversions as jsdom.
 - **Hosts.**
-  - `www.brigade.lol`: the dashboard, on OpenNext, with a patch for Next 16.4's
-    `preview-props.json`. `brigade.lol` redirects to it.
+  - `www.brigade.lol`: the dashboard, on OpenNext (`@opennextjs/cloudflare`).
+    `brigade.lol` redirects to it. A Next upgrade can need a newer OpenNext: Next 16.5's
+    compact client reference manifests broke every request on OpenNext 1.20.7 (#1099), and
+    its build still passed. CI's Dashboard Worker job builds the Worker and runs it in
+    workerd (`scripts/ci/worker-smoke.sh`), so such a break fails before the merge.
   - `api.brigade.lol` and `designs.brigade.lol`: the API, through `brigade-api-front`.
   - `collab.brigade.lol`: live document sync.
   - Files go to the R2 bucket `brigade`.
