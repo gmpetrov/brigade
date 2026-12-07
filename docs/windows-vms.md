@@ -1,8 +1,9 @@
 # Windows VMs
 
 A Windows to test on, ready in minutes: a boat VM made from a **Windows template**, a snapshot of a VM where
-Windows was installed once. Installing Windows in a nested VM takes an hour or more (and Windows' own OpenSSH 40
-minutes more); a copy of a template boots the Windows already installed. Built for testing Brigade.app and the
+Windows was installed once. Installing Windows takes a quarter of an hour at best (and took over an hour, plus 40
+minutes for Windows' own OpenSSH, on a smaller nested VM in November); a copy of a template boots the Windows
+already installed. Built for testing Brigade.app and the
 runner on Windows by hand, and generic: nothing in a template is Brigade's, and another boat account can make VMs
 from a template shared with it.
 
@@ -30,8 +31,10 @@ unattended.
   key: none is a secret from whoever has the VM, and nothing else reaches them.
 - **What the base install does** (`windows/oem/setup.ps1`, run once at the end of Windows' setup): OpenSSH from its
   pinned MSI (seconds, against 40 minutes for Windows' optional feature), no sleep or hibernation, no automatic
-  updates (a test VM must not restart in the middle of a test: rebuild the template to move to a newer Windows), no
-  real-time scanning, long paths, no reserved storage. Nothing else: a template looks like a fresh PC.
+  updates by policy (a test VM must not restart in the middle of a test: rebuild the template to move to a newer
+  Windows), long paths, no reserved storage. Nothing else: a template looks like a fresh PC. Defender stays on, as
+  on people's PCs: tamper protection ignores turning its scanning off, and Windows blocks excluding C:\ as
+  malicious.
 - **Profiles** (`windows/profiles/<name>.ps1`) add to a template, run over SSH once Windows is installed, before
   sealing: `dev` puts Git and Node.js on the PATH. Leave it out to test Brigade.app's installer, which brings its own
   and must work without them.

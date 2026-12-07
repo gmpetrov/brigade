@@ -1,6 +1,6 @@
 # The base every Windows template gets, run once at the end of the unattended install (install.bat):
 # an SSH server the Linux host reaches with its key, and a Windows that stays still while tests run
-# (no sleep, no updates, no background scans). Anything more is a profile (../profiles), run over
+# (no sleep, no updates). Anything more is a profile (../profiles), run over
 # SSH once this is done, so the base stays a plain Windows like the one people have.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -64,20 +64,16 @@ Step 'Never sleep' {
 } -optional
 
 Step 'No automatic updates' {
-  # A test VM must not install updates or restart in the middle of a test. Rebuild the
-  # template to move to a newer Windows.
+  # A test VM must not install updates or restart in the middle of a test: the policy holds (the
+  # service itself is put back by Windows' own repair service). Rebuild the template to move to
+  # a newer Windows.
   $au = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
   New-Item -Path $au -Force | Out-Null
   New-ItemProperty -Path $au -Name NoAutoUpdate -PropertyType DWord -Value 1 -Force | Out-Null
-  Stop-Service wuauserv -Force -ErrorAction SilentlyContinue
-  Set-Service wuauserv -StartupType Disabled
 } -optional
 
-Step 'No real-time scanning' {
-  # Defender's scans slow every install and file copy a test makes; tamper protection may refuse.
-  Set-MpPreference -DisableRealtimeMonitoring $true -DisableScanningNetworkFiles $true `
-    -SubmitSamplesConsent NeverSend -MAPSReporting Disabled
-} -optional
+# Defender stays on, as on the PCs people have: tamper protection ignores turning real-time
+# scanning off, and Windows blocks excluding C:\ as malicious (both tried, December 2026).
 
 Step 'Long paths' {
   New-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem -Name LongPathsEnabled `
