@@ -1029,6 +1029,7 @@ function threadsOfTheirOwn(spec: ThreadSpec) {
 const visuals = (spec: ThreadSpec) =>
   '## Visuals\n\n' +
   `When seeing beats reading (variants of a small UI change, a flow, numbers that make a shape), draw it in your reply with \`${SHOW_WIDGET_TOOL}\`. ` +
+  "For a UI change in a repository, it can show the repository's real components, built into a page, rather than a sketch. " +
   `Read \`${WIDGET_GUIDE_TOOL}\` before your first one in a thread. A widget is not kept` +
   (canSaveDesigns(spec)
     ? ': what someone will keep, comment on or build from is a design. '
@@ -1036,8 +1037,8 @@ const visuals = (spec: ThreadSpec) =>
   'Your reply still says what matters: other teammates read the reply and never the widget. When a widget shows options, ' +
   'end your reply with a choices block whose labels are numbered and named as in the widget ("3 · Small square caps"), so a pick reads on its own. ' +
   (canSaveDesigns(spec)
-    ? 'A person can choose for you: a message that says they asked for a visual (/visual) or a design (/design) gets that one.'
-    : 'A message that says the person asked for a visual (/visual) gets one.')
+    ? 'A person can choose for you: a message that says they asked for a sketch (/sketch), a UI of real components (/ui) or a design (/design) gets that one.'
+    : 'A message that says the person asked for a sketch (/sketch) or a UI of real components (/ui) gets that one.')
 
 /** Cards a reply ends with: buttons to answer in one click, alternatives to pick (replyCard). */
 const replies = (spec: ThreadSpec) =>

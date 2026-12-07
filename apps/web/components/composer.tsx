@@ -30,7 +30,15 @@ import {
 import { Plugin, PluginKey, Selection, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { Suggestion, type SuggestionProps } from '@tiptap/suggestion'
-import { BookOpenText, GraduationCap, ImageIcon, Palette, Shapes, Target } from 'lucide-react'
+import {
+  AppWindow,
+  BookOpenText,
+  GraduationCap,
+  ImageIcon,
+  Palette,
+  Shapes,
+  Target,
+} from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useDashboard } from '@/components/dashboard'
 import { libraryDocument, useOptionalDocumentPanel } from '@/components/document-panel'
@@ -381,13 +389,15 @@ function renderMenu<T, P extends object>(
   }
 }
 
-// -- Commands: `/design`, `/visual`, or a skill, at the start of a message ----
+// -- Commands: `/design`, `/sketch`, `/ui`, or a skill, at the start of a message ----
 
 const COMMAND_ICON: Record<MessageCommand, ComponentType<{ className?: string }>> = {
-  visual: Shapes,
+  sketch: Shapes,
+  ui: AppWindow,
   design: Palette,
   image: ImageIcon,
   goal: Target,
+  visual: Shapes,
   teach: GraduationCap,
 }
 /** A command to pick: what to make, or a workspace skill to follow. */
@@ -399,7 +409,8 @@ type CommandOption = {
   skill?: boolean
 }
 const COMMAND_OPTIONS: CommandOption[] = Object.entries(MESSAGE_COMMANDS)
-  // `/teach` comes with a recording, from Teach a task: not a command to type.
+  // `/teach` comes with a recording, from Teach a task: not a command to type; `/visual` is
+  // `/sketch`'s old name.
   .filter(([, c]) => !('hidden' in c))
   .map(([name, c]) => ({
     name,

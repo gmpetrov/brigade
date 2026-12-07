@@ -43,6 +43,8 @@ import {
   turnAnswer,
   visibleChars,
   Widget,
+  WidgetPage,
+  widgetPageRef,
   withoutCard,
   type LibraryFile,
   type AgentEvent,
@@ -169,7 +171,13 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Hint } from '@/components/ui/tooltip'
-import { WidgetFrame } from '@/components/widget-frame'
+import {
+  FullScreenButton,
+  WidgetFrame,
+  WidgetFullScreen,
+  WidgetPageFrame,
+  type WidgetPageInfo,
+} from '@/components/widget-frame'
 import {
   ChildrenWorking,
   isChildWorking,
@@ -1389,11 +1397,22 @@ function suggestedReplies(item: Extract<Item, { kind: 'tool' }>) {
   return safeReplies(item.input)
 }
 
-/** The visual a show_widget call drew, once it went through. */
+/** The visual a show_widget call drew, once it went through: a sketch, or a page. */
 function shownWidget(item: Extract<Item, { kind: 'tool' }>) {
   if (bareToolName(item.toolName) !== SHOW_WIDGET_TOOL) return null
   if (!item.finished || item.isError) return null
-  return Widget.safeParse(item.input).data ?? null
+  const sketch = Widget.safeParse(item.input).data
+  if (sketch) return { sketch }
+  const page = WidgetPage.safeParse(item.input).data
+  const ref = page && widgetPageRef(json(item.output ?? ''))
+  if (!page || !ref) return null
+  return {
+    page: {
+      title: page.title,
+      ...ref,
+      ...(page.height ? { fixedHeight: page.height } : {}),
+    },
+  }
 }
 
 /** A small uppercase label heading a card in the thread. */
@@ -2000,13 +2019,38 @@ const ToolCode = ({ code, language }: { code: string; language: string }) => (
   </div>
 )
 
+/**
+ * A widget's card: its border, and the full-screen button in its top right corner, shown on
+ * hover or focus (always on touch screens, which have no hover).
+ */
+function WidgetBox({
+  onFullScreen,
+  className,
+  children,
+}: {
+  onFullScreen: () => void
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className={cn('group/widget relative overflow-hidden rounded-xl border', className)}>
+      {children}
+      <FullScreenButton
+        onClick={onFullScreen}
+        className="absolute top-2 right-2 border bg-background/85 opacity-0 shadow-xs backdrop-blur-sm transition-opacity group-focus-within/widget:opacity-100 group-hover/widget:opacity-100 hover:bg-background [@media(pointer:coarse)]:opacity-100"
+      />
+    </div>
+  )
+}
+
 /** A visual a teammate drew, under its messages, with its HTML to read beneath. */
 function WidgetCard({ widget }: { widget: Widget }) {
+  const [full, setFull] = useState(false)
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded-xl border p-4">
+      <WidgetBox onFullScreen={() => setFull(true)} className="p-4">
         <WidgetFrame html={widget.html} title={widget.title} />
-      </div>
+      </WidgetBox>
       <Collapsible className="flex min-w-0 flex-col">
         <CollapsibleTrigger className="group flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground">
           {widget.title}
@@ -2019,6 +2063,30 @@ function WidgetCard({ widget }: { widget: Widget }) {
           <ToolCode code={widget.html} language="html" />
         </CollapsibleContent>
       </Collapsible>
+      <WidgetFullScreen title={widget.title} open={full} onOpenChange={setFull}>
+        <WidgetFrame html={widget.html} title={widget.title} maxHeight={100_000} />
+      </WidgetFullScreen>
+    </div>
+  )
+}
+
+/** A page a teammate showed (show_widget with a path): live in the thread, full screen on demand. */
+function WidgetPageCard({ info }: { info: WidgetPageInfo }) {
+  const [full, setFull] = useState(false)
+  return (
+    <div className="flex flex-col gap-2">
+      <WidgetBox onFullScreen={() => setFull(true)}>
+        <WidgetPageFrame info={info} />
+      </WidgetBox>
+      <span className="min-w-0 truncate text-xs text-muted-foreground">{info.title}</span>
+      <WidgetFullScreen
+        title={info.title}
+        open={full}
+        onOpenChange={setFull}
+        {...(info.width ? { width: info.width } : {})}
+      >
+        <WidgetPageFrame info={info} full maxHeight={100_000} />
+      </WidgetFullScreen>
     </div>
   )
 }
@@ -3240,7 +3308,9 @@ export function ThreadItems({
           )
         }
         const widget = shownWidget(item)
-        if (widget) return <WidgetCard key={item.key} widget={widget} />
+        if (widget?.sketch) return <WidgetCard key={item.key} widget={widget.sketch} />
+        if (widget?.page)
+          return <WidgetPageCard key={item.key} info={{ threadId, ...widget.page }} />
         const child = item.finished && !item.isError ? startedChild(item) : null
         if (child)
           return (
