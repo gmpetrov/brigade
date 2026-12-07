@@ -1318,6 +1318,11 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     action: z.union([PreviewAction, z.literal('touch')]),
     /** Why it stops, for a person (a pull request merged); else "Stopped by a person". */
     reason: z.string().max(200).optional(),
+    /**
+     * restart: whoever restarts it may drive the computer's simulators (as preview.start's
+     * `devices`): a mobile app opens on one again. Unset: it does not.
+     */
+    devices: z.boolean().optional(),
   }),
   /**
    * A person starts a thread's preview without a turn: again as it last
@@ -1331,6 +1336,11 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     sessionId: z.string(),
     teammateIds: z.array(z.string()).min(1).max(10),
     repository: z.string().max(200).optional(),
+    /**
+     * Whoever starts it has Device simulators (the devices feature): a mobile app's preview
+     * opens on one (PreviewRecipe.device). Unset from APIs before it: it does not.
+     */
+    devices: z.boolean().optional(),
   }),
   /** A thread's preview output, for a person viewing it. */
   z.object({ type: z.literal('preview.logs'), requestId: z.string(), sessionId: z.string() }),

@@ -1083,6 +1083,114 @@ export class LocalDeviceHost {
     }
   }
 
+  /**
+   * The environment commands about devices run with: `base` (the runner's own by default) with
+   * the Android SDK's tools on PATH, as the hub has them.
+   */
+  commandEnv(base: NodeJS.ProcessEnv = this.env): NodeJS.ProcessEnv {
+    return buildHostEnv(base, detectAndroidSdk(this.env, this.os).root, this.os)
+  }
+
+  /**
+   * Whether an app is on a device, by its bundle identifier (iOS) or package name (Android).
+   * `signal` stops the command, as the commands below.
+   */
+  async appInstalled(
+    device: { id: string; platform: DevicePlatform },
+    app: string,
+    signal?: AbortSignal,
+  ) {
+    if (device.platform === 'ios')
+      // Fails for an app the simulator does not have.
+      return run('xcrun', ['simctl', 'get_app_container', device.id, app], {
+        env: this.hostEnv(),
+        timeout: 30_000,
+        ...(signal ? { signal } : {}),
+      }).then(
+        () => true,
+        () => false,
+      )
+    const { stdout } = await run('adb', ['-s', device.id, 'shell', 'pm', 'path', app], {
+      env: this.hostEnv(),
+      timeout: 30_000,
+      ...(signal ? { signal } : {}),
+    }).catch(() => ({ stdout: '' }))
+    return stdout.includes('package:')
+  }
+
+  /** Close an app on the device, when it runs (`simctl terminate`, `am force-stop`). */
+  async stopApp(
+    device: { id: string; platform: DevicePlatform },
+    app: string,
+    signal?: AbortSignal,
+  ) {
+    const [command, args] =
+      device.platform === 'ios'
+        ? ['xcrun', ['simctl', 'terminate', device.id, app]]
+        : ['adb', ['-s', device.id, 'shell', 'am', 'force-stop', app]]
+    // simctl fails for an app that does not run: it is closed all the same.
+    await run(command, args, {
+      env: this.hostEnv(),
+      timeout: 30_000,
+      ...(signal ? { signal } : {}),
+    }).catch((error: unknown) => {
+      if (signal?.aborted) throw error
+    })
+  }
+
+  /** An Android device reaches these ports of this computer at its own localhost (adb reverse). */
+  async reversePorts(
+    device: { id: string; platform: DevicePlatform },
+    ports: number[],
+    signal?: AbortSignal,
+  ) {
+    if (device.platform !== 'android') return
+    for (const port of ports) {
+      signal?.throwIfAborted()
+      await run('adb', ['-s', device.id, 'reverse', `tcp:${port}`, `tcp:${port}`], {
+        env: this.hostEnv(),
+        timeout: 30_000,
+        ...(signal ? { signal } : {}),
+      })
+    }
+  }
+
+  /** Open a link on a device, as tapping it would: the app of its scheme opens it. */
+  async openLink(
+    device: { id: string; platform: DevicePlatform },
+    url: string,
+    signal?: AbortSignal,
+  ) {
+    if (device.platform === 'ios') {
+      // On iOS 27 it waits until the person answers "Open in “App”?" (preview-device.ts).
+      await run('xcrun', ['simctl', 'openurl', device.id, url], {
+        env: this.hostEnv(),
+        timeout: 6 * 60_000,
+        ...(signal ? { signal } : {}),
+      })
+      return
+    }
+    // adb shell runs its words as one line in the device's shell: the link is quoted for it.
+    const { stdout } = await run(
+      'adb',
+      [
+        '-s',
+        device.id,
+        'shell',
+        'am',
+        'start',
+        '-a',
+        'android.intent.action.VIEW',
+        '-d',
+        `'${url.replaceAll("'", "'\\''")}'`,
+      ],
+      { env: this.hostEnv(), timeout: 60_000, ...(signal ? { signal } : {}) },
+    )
+    // am says why it could not, on its output, and still exits 0.
+    const error = /^Error:.*$/m.exec(stdout)?.[0]
+    if (error) throw new Error(`Android could not open the link: ${error}`)
+  }
+
   async screenshot(device: { id: string; platform: DevicePlatform }): Promise<Buffer> {
     const hub = await this.ensureHub()
     const prefix = device.platform === 'ios' ? '/vendor/serve-sim' : '/vendor/serve-emu'

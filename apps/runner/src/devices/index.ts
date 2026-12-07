@@ -23,9 +23,16 @@ import {
 import { CaffeinateLock } from './caffeinate.js'
 import { DeviceInputBridge } from './input-bridge.js'
 import { LocalDeviceHost } from './local-host.js'
+import type { PreviewDevices } from '../preview-device.js'
 
 export const CLOUD_PHASE1_NOTICE =
   'No local device simulators are available on a cloud computer in Phase 1. Cloud simulators (Expo Simulators) arrive in Phase 2; to use your Mac iOS Simulator now, run this thread (or a sub-thread with computer: "mine") on your Mac.'
+
+/** Whether a device's version ("iOS 26.3", "Android 15") is `os` or under it: "26" takes 26.x. */
+export function onVersion(version: string, os: string) {
+  const number = /\d+(?:\.\d+)*/.exec(version)?.[0]
+  return !!number && (number === os || number.startsWith(`${os}.`))
+}
 
 export function pngDimensions(png: Buffer): { width: number; height: number } {
   if (png.length < 24) return { width: 0, height: 0 }
@@ -319,6 +326,13 @@ export class DeviceManager {
     return this.openByThread.get(sessionId)?.has(deviceId) ?? false
   }
 
+  /** Whether someone watches one of the thread's devices now: a stream live in its Device view. */
+  watched(sessionId: string): boolean {
+    for (const [key, peers] of this.peersByDevice)
+      if (key.startsWith(`${sessionId}:`) && peers.size > 0) return true
+    return false
+  }
+
   openForThread(sessionId: string): DeviceInfo[] {
     return [...(this.openByThread.get(sessionId)?.values() ?? [])]
   }
@@ -378,11 +392,17 @@ export class DeviceManager {
     turn?: DeviceTurnConfig
     forAgent?: boolean
     teammateId?: string
+    /**
+     * Who asked gave up (a mobile app's preview that stopped): a boot under way goes on, but the
+     * device is not taken for the thread once it is up, nor said to be running there.
+     */
+    signal?: AbortSignal
   }): Promise<{ device: DeviceInfo; command?: string; quickStart?: string }> {
     if (this.options.cloud) {
       throw new Error(CLOUD_PHASE1_NOTICE)
     }
     await this.ready
+    input.signal?.throwIfAborted()
     if (
       this.lastDevices.length === 0 ||
       (input.deviceId && !this.lastDevices.some((d) => d.id === input.deviceId))
@@ -398,6 +418,7 @@ export class DeviceManager {
         platform.reason ?? `${target.platform} devices cannot be opened on this computer.`,
       )
     }
+    input.signal?.throwIfAborted()
     const starting: DeviceInfo = {
       deviceId: target.id,
       platform: target.platform,
@@ -408,13 +429,15 @@ export class DeviceManager {
     }
     this.options.emitChanged(input.sessionId, starting, input.teammateId)
 
+    let resolvedId = target.id
     try {
-      let resolvedId = target.id
       if (!target.booted && input.boot !== false) {
         resolvedId = await this.host.bootDevice(target, input.turn)
       } else {
         await this.host.attachDevice({ id: target.id, platform: target.platform }, input.turn)
       }
+      // Given up on while it booted: not taken for the thread (below).
+      input.signal?.throwIfAborted()
       const running: DeviceInfo = {
         deviceId: resolvedId,
         platform: target.platform,
@@ -434,36 +457,42 @@ export class DeviceManager {
       if (input.teammateId) this.openedBy.set(`${input.sessionId}:${resolvedId}`, input.teammateId)
       // Opening a device the thread has open already (after a restart, to get a launcher back)
       // keeps its one sleep lock.
-      if (!alreadyOpen) await this.caffeinate.acquire(`${input.sessionId}:${resolvedId}`)
+      const key = `${input.sessionId}:${resolvedId}`
+      if (!alreadyOpen) await this.caffeinate.acquire(key)
       await this.persist()
+      // Given up on while the lock or the write took their time: what this open took is given
+      // back, unless the thread had the device open before, or opened it again since.
+      if (input.signal?.aborted) {
+        if (!alreadyOpen && map.get(resolvedId) === running) {
+          map.delete(resolvedId)
+          if (this.openedBy.get(key) === input.teammateId) this.openedBy.delete(key)
+          await this.caffeinate.release(key)
+          await this.persist()
+        }
+        input.signal.throwIfAborted()
+      }
       this.options.emitChanged(input.sessionId, running, input.teammateId)
 
       if (!input.forAgent) return { device: running }
 
-      // Release any previous thread's stale agent-device claim on this same device.
-      for (const [otherThread, devices] of this.openByThread) {
-        if (otherThread !== input.sessionId && devices.has(resolvedId)) {
-          await this.host.releaseAgentSession(agentDeviceSessionName(otherThread, resolvedId))
-        }
-      }
-      const toolchain = await this.host.ensureToolchain()
-      const endpoint = await this.host.ensureAgentDaemon()
-      const session = agentDeviceSessionName(input.sessionId, resolvedId)
-      const configPath = await writeAgentDeviceConfig(this.options.stateRoot, session, endpoint)
-      const command = await bindAgentDeviceLauncher({
-        stateRoot: this.options.stateRoot,
-        session,
-        entryPath: toolchain.agentDeviceEntryPath,
-        configPath,
-        platform: target.platform,
-        deviceId: resolvedId,
-      })
+      const command = await this.agentLauncher(input.sessionId, running)
       return {
         device: running,
         command,
         quickStart: buildAgentQuickStart(running, command),
       }
     } catch (error) {
+      // Given up on: not a failure of the device. Its Device view does not stay on "starting":
+      // the device as the thread has it, open by another or not at all.
+      if (input.signal?.aborted) {
+        const kept = this.openByThread.get(input.sessionId)?.get(resolvedId)
+        this.options.emitChanged(
+          input.sessionId,
+          kept ?? { ...starting, deviceId: resolvedId, status: 'stopped' },
+          input.teammateId,
+        )
+        throw error
+      }
       const message = error instanceof Error ? error.message : String(error)
       this.options.emitChanged(
         input.sessionId,
@@ -471,6 +500,115 @@ export class DeviceManager {
         input.teammateId,
       )
       throw error
+    }
+  }
+
+  /** The `agent-device` launcher bound to a device the thread has open, for this thread's session. */
+  private async agentLauncher(sessionId: string, device: DeviceInfo): Promise<string> {
+    // Release any previous thread's stale agent-device claim on this same device.
+    for (const [otherThread, devices] of this.openByThread) {
+      if (otherThread !== sessionId && devices.has(device.deviceId)) {
+        await this.host.releaseAgentSession(agentDeviceSessionName(otherThread, device.deviceId))
+      }
+    }
+    const toolchain = await this.host.ensureToolchain()
+    const endpoint = await this.host.ensureAgentDaemon()
+    const session = agentDeviceSessionName(sessionId, device.deviceId)
+    const configPath = await writeAgentDeviceConfig(this.options.stateRoot, session, endpoint)
+    return bindAgentDeviceLauncher({
+      stateRoot: this.options.stateRoot,
+      session,
+      entryPath: toolchain.agentDeviceEntryPath,
+      configPath,
+      platform: device.platform,
+      deviceId: device.deviceId,
+    })
+  }
+
+  /**
+   * A device for a mobile app's preview (preview-device.ts): one the thread has open that fits,
+   * else the first that fits on this computer (a booted one first), opened in the thread's
+   * Device view, which shows it. `name` and `os` narrow it down: its name as listed, its OS
+   * version's start (a version the computer does not know yet, as an AVD never booted, does not
+   * fit). A physical device (a phone on USB) is taken only by its name: a development build and
+   * port mappings go on it only when the recipe names it.
+   */
+  async openForPreview(input: {
+    sessionId: string
+    teammateId: string
+    platform: DevicePlatform
+    name?: string
+    os?: string
+    /** The preview stopped: nothing is opened for the thread, nor announced, after. */
+    signal?: AbortSignal
+  }): Promise<DeviceInfo> {
+    if (this.options.cloud) throw new Error(CLOUD_PHASE1_NOTICE)
+    await this.ready
+    const fits = (d: {
+      platform: DevicePlatform
+      name: string
+      version: string
+      physical: boolean
+    }) =>
+      d.platform === input.platform &&
+      (input.name ? d.name.toLowerCase() === input.name.toLowerCase() : !d.physical) &&
+      (!input.os || onVersion(d.version, input.os))
+    input.signal?.throwIfAborted()
+    const open = this.openForThread(input.sessionId).find((d) => d.status === 'running' && fits(d))
+    if (open) {
+      // The one the Device view shows, though the thread opened another since.
+      this.options.emitChanged(input.sessionId, open, input.teammateId)
+      return open
+    }
+    const { platforms, devices } = await this.list(input.sessionId)
+    const platform = platforms.find((p) => p.platform === input.platform)
+    const kind = input.platform === 'ios' ? 'iOS Simulator' : 'Android device or emulator'
+    if (platform && !platform.available)
+      throw new Error(platform.reason ?? `No ${kind} can be opened on this computer.`)
+    const target = devices.find(fits)
+    if (!target) {
+      const named = [
+        input.name ? `named "${input.name}"` : '',
+        input.os ? `on version ${input.os}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+      const others = devices
+        .filter((d) => d.platform === input.platform && (input.name || !d.physical))
+        .slice(0, 8)
+        .map((d) => `${d.name} (${d.version})`)
+      throw new Error(
+        `No ${kind}${named ? ` ${named}` : ''} on this computer` +
+          (others.length ? `. It has ${others.join(', ')}.` : '.'),
+      )
+    }
+    const { device } = await this.open({
+      sessionId: input.sessionId,
+      teammateId: input.teammateId,
+      deviceId: target.id,
+      platform: target.platform,
+      ...(input.signal ? { signal: input.signal } : {}),
+    })
+    return device
+  }
+
+  /**
+   * What a mobile app's preview reaches (preview-device.ts): devices open in the thread's Device
+   * view, and the commands that install and open the app on them.
+   */
+  forPreviews(): PreviewDevices {
+    return {
+      open: (input) => this.openForPreview(input),
+      installed: (device, app, signal) =>
+        this.host.appInstalled({ id: device.deviceId, platform: device.platform }, app, signal),
+      stopApp: (device, app, signal) =>
+        this.host.stopApp({ id: device.deviceId, platform: device.platform }, app, signal),
+      reverse: (device, ports, signal) =>
+        this.host.reversePorts({ id: device.deviceId, platform: device.platform }, ports, signal),
+      openLink: (device, url, signal) =>
+        this.host.openLink({ id: device.deviceId, platform: device.platform }, url, signal),
+      launcher: (sessionId, device) => this.agentLauncher(sessionId, device),
+      env: (base) => this.host.commandEnv(base),
     }
   }
 

@@ -56,6 +56,7 @@ import {
   type DeviceInfo,
   type DeviceListResponse,
   type DevicePlatform,
+  PreviewDevice,
   type ScheduleOperation,
   GoalContractInput,
   EFFORTS,
@@ -3491,6 +3492,7 @@ export type PreviewTools = {
       repository?: string
       passed?: boolean
       archive?: string
+      device?: PreviewDevice
     },
     signal?: AbortSignal,
   ): Promise<{
@@ -3500,6 +3502,7 @@ export type PreviewTools = {
     reason?: string
     logs?: string
     variables?: string[]
+    device?: { status: string; name?: string; reason?: string }
   }>
   check(
     paths: string[],
@@ -3541,6 +3544,7 @@ export type PreviewTools = {
       passed?: boolean
       archive?: string
       inRepository?: boolean
+      device?: PreviewDevice
     }
     checkout: string
     /** The checkout's settings files it came from, or Brigade, where it was saved. */
@@ -3570,6 +3574,7 @@ type PreviewInput = {
   paths?: string[]
   repository?: string
   archive?: string
+  device?: PreviewDevice
 }
 
 const NOT_READY =
@@ -3627,7 +3632,13 @@ export function previewTools(
         'and starts it again if it stops. Dev servers that check the Host header need the preview host (the one in ' +
         'BRIGADE_PREVIEW_URL) allowed ' +
         '(Vite: server.allowedHosts; Next.js: allowedDevOrigins). Use this instead of starting a server in the ' +
-        'background yourself: those stop when your turn ends.',
+        'background yourself: those stop when your turn ends. ' +
+        'A mobile app (React Native, Expo): run its dev server (Metro) as the preview with `device`, e.g. command ' +
+        '"npx expo start --dev-client --localhost --port $PORT", port 8081, paths ["/status"], env ' +
+        '{"NODE_OPTIONS": "--dns-result-order=ipv4first"} (Metro on 127.0.0.1): once it answers, the app ' +
+        "opens on a simulator in the thread's Device view, in dev mode on it (installed first, with `device.install`, " +
+        'when the simulator does not have it), so what is saved shows there at once; Preview does all of it again ' +
+        "for a person in one click. Only on a member's own computer, for a thread whose starter has Device simulators.",
       inputSchema: jsonSchema<PreviewInput>({
         type: 'object',
         properties: {
@@ -3697,6 +3708,44 @@ export function previewTools(
               'Shell commands run in cwd once the thread goes quiet, to free what setup made outside the ' +
               'checkout: e.g. "docker compose down -v", or dropping a database it created elsewhere',
           },
+          device: {
+            type: 'object',
+            description:
+              'A mobile app: opened on a simulator once the server answers, in dev mode on it. Saved with it by save_preview.',
+            properties: {
+              platform: { type: 'string', enum: ['ios', 'android'] },
+              app: {
+                type: 'string',
+                description:
+                  'Its iOS bundle identifier or Android package name (app.json ios.bundleIdentifier / android.package)',
+              },
+              url: {
+                type: 'string',
+                description:
+                  'The link that opens the development build on the server, ${PORT} being its port, e.g. ' +
+                  '"exp+<slug>://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A${PORT}" (slug from app.json). ' +
+                  "Android reaches the computer's localhost (adb reverse)",
+              },
+              install: {
+                type: 'string',
+                description:
+                  'Run in cwd when the simulator does not have the app: builds and installs a development build, ' +
+                  'e.g. "npx expo run:ios --no-bundler --device $BRIGADE_DEVICE_ID" or ' +
+                  '"npx expo run:android --no-bundler --device $BRIGADE_DEVICE_NAME". Stopped once the app is installed',
+              },
+              name: {
+                type: 'string',
+                description:
+                  'A device by its name in device_list, e.g. "iPhone 17 Pro" (default: one booted, else the first)',
+              },
+              os: {
+                type: 'string',
+                description:
+                  'Only devices on this OS version, e.g. "26" for iOS 26.x, when the app does not run on a newer one',
+              },
+            },
+            required: ['platform', 'app', 'url'],
+          },
         },
       }),
       execute: async (args, { abortSignal, toolCallId }) => {
@@ -3732,6 +3781,11 @@ export function previewTools(
         }
         if (!input.command || !input.port)
           throw new Error('Give the command and port, or a repository with a saved preview')
+        const device = input.device ? PreviewDevice.safeParse(input.device) : undefined
+        if (device && !device.success)
+          throw new Error(
+            `device: ${device.error.issues.map((i) => `${i.path.join('.') || 'it'}: ${i.message}`).join('; ')}`,
+          )
         const envFiles: string[] = []
         for (const credentialId of input.credentials ?? []) {
           const released = await credentials.env(credentialId, {
@@ -3757,10 +3811,28 @@ export function previewTools(
             ...(input.repository ? { repository: input.repository } : {}),
             ...(passed ? { passed } : {}),
             ...(input.archive?.trim() ? { archive: input.archive } : {}),
+            ...(device?.data ? { device: device.data } : {}),
           },
           abortSignal,
         )
-        const started = { ...result, ...(from ? { from } : {}) }
+        const onDevice = result.device
+        const started = {
+          ...result,
+          ...(from ? { from } : {}),
+          ...(onDevice?.status === 'failed'
+            ? {
+                deviceNote:
+                  'The app did not open on the device: fix what `device.reason` and preview_logs say (its install ' +
+                  'command, its id, its link), then start the preview again.',
+              }
+            : onDevice && onDevice.status !== 'open'
+              ? {
+                  deviceNote:
+                    'The app is still being built or opened on the device; it goes on without you. Read preview_logs ' +
+                    'later to see how it went.',
+                }
+              : {}),
+        }
         if (result.status !== 'running') return started
         const check = await checked(previews, paths, abortSignal)
         return {
@@ -3800,7 +3872,7 @@ export function previewTools(
     }),
     save_preview: tool({
       description:
-        "Save how this thread's preview starts (setup, env, credentials, command, ports, pages to check, archive) as its " +
+        "Save how this thread's preview starts (setup, env, credentials, command, ports, pages to check, archive, device) as its " +
         "repository's preview, so a later thread starts it in one step with start_preview({ repository }). " +
         'Only once its check passes, unless what it found is expected: then look at the screenshots and give the ' +
         '`reason` (e.g. "/admin redirects to sign-in"). Saving again replaces it. Secrets only a person has go in ' +

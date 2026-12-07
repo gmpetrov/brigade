@@ -871,6 +871,12 @@ Partitioned`, no `Domain`, path `/`: this host only, kept for the
     find it all on the machine's disk. Images wait until that first start proves
     too slow in use.
 
+- **A mobile app opens on a simulator** (`device` in the recipe, `apps/runner/src/preview-device.ts`):
+  its dev server is the preview, and once it answers the app opens on a device in the thread's
+  Device view, installed first when missing. See [devices.md](devices.md#a-mobile-apps-preview-run-on-device-appsrunnersrcpreview-devicets).
+  The probe and the proxy reach an app on the computer's loopback at `127.0.0.1` or `::1`,
+  whichever answers: a server listening on `localhost` may take only `::1` (Node from 17 on).
+
 ## Known limits
 
 - **Safari on a member's Mac** cannot show the preview in the pane at all (above):

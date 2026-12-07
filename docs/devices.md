@@ -140,6 +140,106 @@ Codex):
   paste forwarding, mobile/tablet on-screen keyboard toggle, Home, Back (Android), Rotate,
   PNG Screenshot download, Close (keep simulator running) and Shut down controls.
 
+## A mobile app's preview: Run on device (`apps/runner/src/preview-device.ts`)
+
+A React Native or Expo app is tried on a simulator, in dev mode: its dev server (Metro) runs as
+the thread's preview, kept by the runner across turns, and the app's development build on the
+device loads its JavaScript from it, so a saved change shows there at once (Fast Refresh). The
+preview's recipe (`PreviewRecipe.device`, `[preview.device]` in `.brigade/settings.toml`) says
+which app and how to open it:
+
+```toml
+[preview]
+cwd = "apps/mobile"
+command = "npx expo start --dev-client --localhost --port $PORT"
+port = 8081
+pages = ["/status"]
+
+[preview.device]
+platform = "ios"                      # or "android"
+app = "com.example.app"               # bundle identifier / package name
+url = "exp+example://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A${PORT}"
+install = "npx expo run:ios --no-bundler --device $BRIGADE_DEVICE_ID"
+os = "26"                             # optional: only iOS 26.x simulators
+# name = "iPhone 17 Pro"              # optional: this device
+
+[preview.env]
+# Metro on 127.0.0.1, which an Android device reaches through adb reverse (else ::1 only).
+NODE_OPTIONS = "--dns-result-order=ipv4first"
+```
+
+Once the server answers, the runner (`Previews.toDevice`, then `openOnDevice`):
+
+1. opens a device in the thread's Device view (`DeviceManager.openForPreview`): one the thread
+   has open that fits `name` and `os`, else the first that fits on the computer, a booted one
+   first (booted when it is not). `device.changed` opens the Device view as `device_open` does,
+   and is sent again for a device the thread had open, which the view then shows. A physical
+   device (a phone on USB) is taken only when `name` names it: a development build and port
+   mappings go on a phone only when asked. `os` needs the device's version known: an Android
+   emulator never booted lists as `Android`, with no version, and fits no `os`;
+2. installs the app when the device does not have it (`xcrun simctl get_app_container`,
+   `adb shell pm path`), with `install`, run in the preview's `cwd` with its environment and
+   the preview's credentials (its vault env files, sourced first as for its command),
+   `BRIGADE_DEVICE_ID`, `BRIGADE_DEVICE_NAME`, `BRIGADE_DEVICE_PLATFORM`, and `LANG` set to
+   `en_US.UTF-8` when unset (CocoaPods fails without a UTF-8 locale, which an app started from
+   the Dock may lack). The step ends once the device has the app: `expo run:*` goes on to open
+   it, and with Xcode 27 hangs there (`Connecting to: <sim>`), so the command is stopped then.
+   It may take 30 minutes (`BRIGADE_PREVIEW_INSTALL_MS`). An app it installed is then closed
+   (`simctl terminate`, `am force-stop`) before its link opens: `expo run:android` opens it on
+   the computer's LAN address and port 8081 before it ends, and the app, starting with that
+   link, dropped the preview's opened 360 ms after (tested on a Pixel 9 Pro emulator,
+   Android 16): it stayed on "There was a problem loading the project";
+3. on Android, has the device reach the preview's ports at its own `localhost` (`adb reverse`):
+   the app does not depend on the computer's LAN address, which `expo run:android` would use;
+4. opens `url`, `${PORT}` being the preview's port. On Android with `am start -a VIEW`. iOS
+   asks "Open in “App”?" of a link opened from outside the app, and on iOS 27 `simctl openurl`
+   waits for the answer: the runner opens it with the thread's `agent-device` launcher (its
+   first use on a Mac builds its XCTest runner, about 2 minutes, once), which answers that
+   confirmation only once it read it as the one for this app's link, never an alert of the
+   app's own (a permission prompt). The link goes as is, as the launch URL:
+   `open <app> --launch-url <url> --json`, the one form in which agent-device 0.21.41 both
+   opens a given link and looks for that prompt. As a positional argument (`open <app> <url>`)
+   it opens the link and never looks: on a Mac's iOS 26.3 Simulator it said the app opened
+   while "Open in “NoCo AI”?" stayed up. From Metro's address (`--metro-host`) it makes the
+   link itself, but only from an app's single `exp+` scheme: an app declaring two (an old and a
+   new slug) opens on no server. A link of another app's scheme
+   fails the step. When agent-device cannot open it, or leaves the confirmation unanswered,
+   the preview's output says to tap Open (with `simctl openurl` then). Not
+   answered: what an app asks on its first launch (App Tracking Transparency, the Expo dev
+   menu's introduction), which the person closes in the Device view.
+
+Where it stands is `PreviewInfo.device` (`waiting`, `opening`, `installing`, `open`, `failed`
+with its `reason`), shown above the device in the Preview panel, which opens on **Device** for
+such a preview. The step runs again each time the server answers after a restart, which points
+the app at it again, and one at a time; it stops with the preview (`ended` aborts it, and the
+device command under way with it: the install, `adb reverse`, the link; a simulator still
+booting comes up but is not taken for the thread, nor said to run there), and a preview that
+takes its place waits for it to be over before acting on the device, so an old step never
+opens its stopped server's link after the new one.
+
+- **One click for a person.** Preview starts the saved recipe without a turn (`preview.start`):
+  the API says whether whoever starts it may drive the computer's simulators (`devices` in the
+  message): they have the `devices` feature and the computer is their own, as for
+  `/device/open`; only then does the app open on a device. Someone else who may write in a
+  shared thread starts its server alone. Restart says it again (`preview.control`'s
+  `devices`), for whoever restarts it: it is not carried over from the start. A teammate's
+  `start_preview` takes `device` too (for a thread whose starter has the feature), waits up to
+  10 minutes for the app to open (`BRIGADE_PREVIEW_DEVICE_WAIT_MS`), and leaves a longer first
+  build going on.
+- **Kept while watched.** The app talks to its server directly, not through the preview's
+  proxy, so a preview counts as used while someone watches the thread's device
+  (`DeviceManager.watched`), and does not stop after 30 minutes meanwhile.
+- **IPv4 or IPv6 loopback.** With `--localhost`, Metro on Node 17 and later listens on
+  `localhost`, which may be `::1` only. The runner's probe and proxy reach the computer's
+  loopback at `127.0.0.1` or `::1`, whichever answers (`LOOPBACK` in `preview-proxy.ts`;
+  before, such a preview never showed as running: "Nothing answered on port 8081"). The app on
+  the device needs the address it listens on, so the example has Metro on `127.0.0.1`
+  (`NODE_OPTIONS=--dns-result-order=ipv4first`) and the link name it: tested so on an iOS 26
+  Simulator and an Android emulator (through `adb reverse`).
+- **Not done**: reusing a build across threads and checkouts (Expo's fingerprint build cache),
+  so a new checkout of an app already built does not build it again; Expo Go, which needs no
+  build but cannot run apps with their own native code.
+
 ## Protocol & endpoints
 
 - `PROTOCOL_VERSION = 59` (`DEVICE_PROTOCOL = 59`).

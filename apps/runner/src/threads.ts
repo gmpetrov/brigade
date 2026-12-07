@@ -2590,12 +2590,16 @@ export class Threads {
           ...this.options.context,
           callLibrary: (call) => this.options.callLibrary(spec.sessionId, teammateId, call),
           callSchedule: (call) => this.options.callSchedule(spec.sessionId, teammateId, call),
-          preview: this.options.previews.forSeat({
-            sessionId: spec.sessionId,
-            teammateId,
-            workDir: folder.workDir,
-            ...(user ? { runAs: user } : {}),
-          }),
+          preview: this.options.previews.forSeat(
+            {
+              sessionId: spec.sessionId,
+              teammateId,
+              workDir: folder.workDir,
+              ...(user ? { runAs: user } : {}),
+            },
+            // A mobile app's preview opens on a simulator where its starter has them.
+            { devices: spec.devices },
+          ),
           ...(this.options.devices
             ? {
                 devices: this.options.devices.forSeat({

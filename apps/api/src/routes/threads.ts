@@ -244,6 +244,22 @@ function mayPrompt(
     throw new HTTPException(403, { message: 'Only who may write in this thread can do that' })
 }
 
+/**
+ * Whether a preview this person starts may open a mobile app on the thread's computer's
+ * simulators (docs/devices.md): they have the devices feature, and the computer is their own, as
+ * for `/device/open`. Someone else who may write in a shared thread runs only its server.
+ */
+async function mayDriveDevices(
+  thread: { computer: { kind: string; memberId: string | null } },
+  scope: WorkspaceScope,
+) {
+  return (
+    thread.computer.kind === 'member_machine' &&
+    thread.computer.memberId === scope.memberId &&
+    (await featuresOfMember(scope.memberId, scope.workspaceId)).has('devices')
+  )
+}
+
 const isAdmin = (scope: WorkspaceScope) => scope.role === 'owner' || scope.role === 'admin'
 
 /** Editing code needs the computer on, with a runner that writes files (CODE_EDIT_PROTOCOL). */
@@ -2009,7 +2025,8 @@ export const threads = new Hono<AppEnv>()
     const thread = await loadThread(db, c.req.param('id'))
     mayPrompt(thread, scope)
     const { repository } = await parseBody(c.req.raw, StartPreview)
-    const result = await startPreview(db, thread, repository)
+    const devices = await mayDriveDevices(thread, scope)
+    const result = await startPreview(db, thread, repository, { devices })
     if (result.outcome === 'started')
       await audit({
         ...scope,
@@ -2054,6 +2071,10 @@ export const threads = new Hono<AppEnv>()
         type: 'preview.control',
         sessionId: thread.id,
         action,
+        // Started again, a mobile app opens on a simulator only for whoever may drive them.
+        ...(action === 'restart' && (await mayDriveDevices(thread, scope))
+          ? { devices: true }
+          : {}),
       }))
     )
       throw new HTTPException(409, { message: 'The computer is offline' })

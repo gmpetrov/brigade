@@ -12,6 +12,7 @@
 //   itself, instead of a blank frame.
 // - Its pages get the script that lets people pick elements in them from the
 //   dashboard (preview-select.ts).
+import type { LookupFunction } from 'node:net'
 import http from 'node:http'
 import net from 'node:net'
 import { pipeline } from 'node:stream'
@@ -29,7 +30,7 @@ export const PORTS_PREFIX = '/__ports/'
 export type ProxyState = 'starting' | 'restarting' | 'running' | 'down'
 
 export type PreviewProxyOptions = {
-  /** Where the app listens: the computer's loopback, or its thread's own (its address). */
+  /** Where the app listens: its thread's own address; unset for the computer's loopback (LOOPBACK). */
   host?: string
   /** Where people reach the proxy: all the computer's addresses (default), or its loopback only. */
   bind?: string
@@ -159,6 +160,30 @@ function withoutHopHeaders(headers: http.IncomingHttpHeaders) {
   return rest
 }
 
+/** The computer's loopback addresses, IPv4 first. */
+const loopbackLookup: LookupFunction = (_hostname, options, callback) => {
+  const all = [
+    { address: '127.0.0.1', family: 4 },
+    { address: '::1', family: 6 },
+  ]
+  if (options.all) callback(null, all)
+  else callback(null, all[0]!.address, all[0]!.family)
+}
+
+/**
+ * Where an app on the computer's loopback is reached, at 127.0.0.1 or ::1, whichever answers
+ * (Node's autoSelectFamily tries one, then the other): a dev server listening on "localhost"
+ * may take only ::1 (Node from 17 on; Metro started with --localhost).
+ */
+export const LOOPBACK = {
+  host: 'localhost',
+  lookup: loopbackLookup,
+  autoSelectFamily: true,
+} as const
+
+/** Where to reach an app: its own address when it has one (a thread's own network), else the loopback. */
+export const appAddress = (host: string | undefined) => (host ? { host } : LOOPBACK)
+
 /** A browser loading a page, as opposed to a script fetching data. */
 const isNavigation = (req: http.IncomingMessage) =>
   req.headers['sec-fetch-mode'] === 'navigate' ||
@@ -262,7 +287,7 @@ export class PreviewProxy {
     const page = req.method === 'GET' && isNavigation(req)
     const upstream = http.request(
       {
-        host: this.options.host ?? '127.0.0.1',
+        ...appAddress(this.options.host),
         port: this.portOf(target.port),
         path: target.path,
         method: req.method,
@@ -325,28 +350,31 @@ export class PreviewProxy {
     this.used()
     const target = route(req.url ?? '/', this.options)
     if (!target) return void socket.destroy()
-    const upstream = net.connect(this.portOf(target.port), this.options.host ?? '127.0.0.1', () => {
-      const lines = [`${req.method} ${target.path} HTTP/${req.httpVersion}`]
-      const publicHost = this.options.publicHost
-      for (let i = 0; i < req.rawHeaders.length; i += 2) {
-        const name = req.rawHeaders[i]!
-        let value = req.rawHeaders[i + 1]!
-        if (publicHost && /^(host|x-forwarded-host)$/i.test(name)) value = publicHost
-        // The page's origin, at the public host, is what the app checks (Next's dev origins).
-        else if (publicHost && /^origin$/i.test(name))
-          value = appOrigin(value, req.headers.host, publicHost)
-        lines.push(`${name}: ${value}`)
-      }
-      upstream.write(`${lines.join('\r\n')}\r\n\r\n`)
-      if (head.length) upstream.write(head)
-      upstream.pipe(socket).pipe(upstream)
-      // What the person sends on it is use, and wakes a frozen app; what the app sends
-      // (a dev server's pings) is not, so a tab left open lets it freeze.
-      socket.on('data', () => {
-        this.used()
-        void this.options.wake?.()
-      })
-    })
+    const upstream = net.connect(
+      { ...appAddress(this.options.host), port: this.portOf(target.port) },
+      () => {
+        const lines = [`${req.method} ${target.path} HTTP/${req.httpVersion}`]
+        const publicHost = this.options.publicHost
+        for (let i = 0; i < req.rawHeaders.length; i += 2) {
+          const name = req.rawHeaders[i]!
+          let value = req.rawHeaders[i + 1]!
+          if (publicHost && /^(host|x-forwarded-host)$/i.test(name)) value = publicHost
+          // The page's origin, at the public host, is what the app checks (Next's dev origins).
+          else if (publicHost && /^origin$/i.test(name))
+            value = appOrigin(value, req.headers.host, publicHost)
+          lines.push(`${name}: ${value}`)
+        }
+        upstream.write(`${lines.join('\r\n')}\r\n\r\n`)
+        if (head.length) upstream.write(head)
+        upstream.pipe(socket).pipe(upstream)
+        // What the person sends on it is use, and wakes a frozen app; what the app sends
+        // (a dev server's pings) is not, so a tab left open lets it freeze.
+        socket.on('data', () => {
+          this.used()
+          void this.options.wake?.()
+        })
+      },
+    )
     upstream.on('error', () => socket.destroy())
     socket.on('error', () => upstream.destroy())
   }

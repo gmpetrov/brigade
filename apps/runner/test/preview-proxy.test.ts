@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import http from 'node:http'
+import type { Duplex } from 'node:stream'
 import { test } from 'node:test'
 import {
   PreviewProxy,
@@ -353,4 +354,53 @@ test('through the proxy on this computer, each cookie comes after the removal of
     `b=; Path=${other}/auth; Max-Age=0; Secure; HttpOnly`,
     'b=2; HttpOnly; Secure; SameSite=None; Partitioned',
   ])
+})
+
+test("an app listening on the loopback's IPv6 address only is reached, its pages and its sockets", async (t) => {
+  // As Metro started with --localhost on Node 17 and later: "localhost" is ::1 there.
+  const app = http.createServer((_req, res) => res.end('on ::1'))
+  const sockets: Duplex[] = []
+  app.on('upgrade', (_req, socket: Duplex) => {
+    sockets.push(socket)
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n',
+    )
+    socket.on('data', (data: Buffer) => socket.write(`echo ${data.toString()}`))
+  })
+  await new Promise<void>((done) => app.listen(0, '::1', done))
+  t.after(() => {
+    for (const socket of sockets) socket.destroy()
+    app.close()
+  })
+  const { port } = app.address() as { port: number }
+  const proxy = new PreviewProxy({
+    port,
+    ports: [],
+    crossSiteCookies: false,
+    state: () => 'running',
+    onUse: () => undefined,
+  })
+  t.after(() => proxy.close())
+  const at = await proxy.listen(20_000 + Math.floor(Math.random() * 20_000), [])
+
+  assert.deepEqual(await get(at), { status: 200, body: 'on ::1' })
+
+  const echoed = await new Promise<string>((done, fail) => {
+    const request = http.request({
+      host: '127.0.0.1',
+      port: at,
+      path: '/hot',
+      headers: { connection: 'Upgrade', upgrade: 'websocket' },
+    })
+    request.on('upgrade', (_res, socket) => {
+      socket.once('data', (data: Buffer) => {
+        socket.destroy()
+        done(data.toString())
+      })
+      socket.write('reload')
+    })
+    request.on('error', fail)
+    request.end()
+  })
+  assert.equal(echoed, 'echo reload')
 })

@@ -426,7 +426,11 @@ async function start() {
       ...threadFolder(teammateId, sessionId),
     }),
     stateFile: join(paths.state, 'previews.json'),
-    busy: (sessionId) => threads.inUse(sessionId),
+    // Someone watching the thread's device uses its preview too: a mobile app there talks to its
+    // server directly, not through the preview's proxy.
+    busy: (sessionId) => threads.inUse(sessionId) || devices.watched(sessionId),
+    // Where a mobile app's preview opens: simulators on a member's own computer.
+    ...(CLOUD ? {} : { devices: devices.forPreviews() }),
     // Previews on a machine of their own, for threads whose starter chose them (preview_machines).
     ...(holds
       ? {
@@ -781,11 +785,15 @@ async function start() {
         if (message.action === 'stop')
           return void previews.stop(message.sessionId, message.reason ?? 'Stopped by a person')
         return previews
-          .restart(message.sessionId)
+          .restart(message.sessionId, { devices: message.devices === true })
           .catch((error) => console.warn(`preview restart failed: ${String(error)}`))
       case 'preview.start':
         return folderReady(message.sessionId, message.teammateIds)
-          .then(() => previews.startFor(message.sessionId, message.teammateIds, message.repository))
+          .then(() =>
+            previews.startFor(message.sessionId, message.teammateIds, message.repository, {
+              devices: message.devices === true,
+            }),
+          )
           .then(
             (result) =>
               connection.send({

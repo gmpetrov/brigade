@@ -153,6 +153,39 @@ export const PHASE: Record<PreviewPhase, { label: string; dot: string; text: str
   stopped: { label: 'Stopped', dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
 }
 
+/**
+ * Where a mobile app's preview stands, for people (PreviewInfo.device): its server first, then
+ * the app on its device. `busy` while something is under way.
+ */
+export function devicePhase(preview: ThreadPreview): {
+  label: string
+  dot: string
+  text: string
+  busy: boolean
+} {
+  const phase = previewPhase(preview)
+  const device = preview.device
+  if (phase === 'setup' || phase === 'starting')
+    return {
+      ...PHASE[phase],
+      label: phase === 'setup' ? 'Setting up' : 'Starting the server',
+      busy: true,
+    }
+  if (!device || (preview.status !== 'running' && preview.status !== 'starting'))
+    return { ...PHASE[phase], busy: false }
+  const busy = { dot: 'bg-warning animate-pulse', text: 'text-warning', busy: true }
+  if (device.status === 'installing') return { ...busy, label: 'Installing the app' }
+  if (device.status === 'waiting' || device.status === 'opening')
+    return { ...busy, label: 'Opening the app' }
+  if (device.status === 'failed')
+    return { ...PHASE.attention, label: 'Not open on the device', busy: false }
+  return {
+    ...PHASE.ready,
+    label: device.name ? `Running on ${device.name}` : 'Running',
+    busy: false,
+  }
+}
+
 /** 12m 05s since it started. */
 function useElapsed(since: string | undefined, live: boolean) {
   const [now, setNow] = useState(() => Date.now())
@@ -353,8 +386,11 @@ function LivePreviewPanel({
     if (showLogs && live) void loadLogs()
   }, [showLogs, live, preview.status, loadLogs])
 
-  // While it starts, its latest line of output: what the setup or the app is doing.
-  const waiting = preview.status === 'starting' && !hidden
+  // A mobile app's preview, shown on its device: where it stands there.
+  const onDevice = showDevice && preview.device ? devicePhase(preview) : undefined
+  // While it starts, its latest line of output: what the setup or the app is doing (or the
+  // build installing a mobile app).
+  const waiting = (preview.status === 'starting' || !!onDevice?.busy) && !hidden
   useEffect(() => {
     if (!waiting) return setLastLine(undefined)
     let live = true
@@ -390,6 +426,45 @@ function LivePreviewPanel({
     }
   }
 
+  // The app's output, under the page or the device.
+  const outputPane = (
+    <div className="flex max-h-[40%] min-h-32 flex-col border-t">
+      <div className="flex items-center gap-2 px-3 py-1.5">
+        <span className="flex-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          Output
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          tooltip="Refresh"
+          aria-label="Refresh output"
+          onClick={() => void loadLogs()}
+        >
+          <RotateCw aria-hidden />
+        </Button>
+      </div>
+      <pre className="min-h-0 flex-1 overflow-auto px-3 pb-3 font-mono text-xs whitespace-pre-wrap">
+        {logs ?? 'Loading…'}
+      </pre>
+    </div>
+  )
+  // Restart or stop it.
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
+      {running && error && <p className="text-xs text-destructive-text">{error}</p>}
+      <span className="flex-1" />
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => void control('restart')}>
+        <Power aria-hidden />
+        Restart
+      </Button>
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => void control('stop')}>
+        <Square aria-hidden />
+        Stop
+      </Button>
+    </div>
+  )
+
   const status = PHASE[phase]
   // What the frame opens: the proxy in front of the app.
   const address = view ? new URL(view.url).host : `localhost:${preview.publicPort ?? preview.port}`
@@ -410,7 +485,31 @@ function LivePreviewPanel({
     >
       <div className="flex flex-nowrap items-center gap-1 border-b px-3 py-2.5">
         {modeSwitch}
-        {showDevice ? (
+        {showDevice && onDevice ? (
+          <div className="flex h-8 min-w-0 flex-1 items-center gap-0.5 rounded-lg border bg-card pr-0.5 pl-2.5">
+            <span
+              role="img"
+              aria-label={`Preview: ${onDevice.label}`}
+              className={cn('mr-1 size-2 shrink-0 rounded-full', onDevice.dot)}
+            />
+            <Hint
+              label={`${preview.cwd ? `${preview.cwd}$ ` : ''}${preview.command} (port ${preview.port})`}
+            >
+              <span className={cn('min-w-0 flex-1 truncate px-1 text-xs', onDevice.text)}>
+                {onDevice.label}
+              </span>
+            </Hint>
+            <BarButton
+              label={showLogs ? 'Hide output' : 'Show output'}
+              title={showLogs ? 'Hide output' : "Show the app's output"}
+              pressed={showLogs}
+              disabled={!live}
+              onClick={() => setShowLogs(!showLogs)}
+            >
+              <ScrollText aria-hidden />
+            </BarButton>
+          </div>
+        ) : showDevice ? (
           <div className="min-w-0 flex-1" />
         ) : (
           /* One bar for the page: where it stands, its address and commit, and its tools. */
@@ -546,7 +645,23 @@ function LivePreviewPanel({
         </Button>
       </div>
 
-      {showDevice ? (
+      {showDevice && onDevice ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <DeviceNotice
+            preview={preview}
+            phase={onDevice}
+            lastLine={lastLine}
+            elapsed={elapsed}
+            teammateName={teammateName}
+            onAsk={onAsk}
+            onStart={mayControl ? onStart : undefined}
+            starting={starting}
+          />
+          {deviceContent}
+          {showLogs && outputPane}
+          {mayControl && live && controls}
+        </div>
+      ) : showDevice ? (
         deviceContent
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -753,53 +868,9 @@ function LivePreviewPanel({
             )}
           </PreviewSplit>
 
-          {showLogs && (
-            <div className="flex max-h-[40%] min-h-32 flex-col border-t">
-              <div className="flex items-center gap-2 px-3 py-1.5">
-                <span className="flex-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  Output
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  tooltip="Refresh"
-                  aria-label="Refresh output"
-                  onClick={() => void loadLogs()}
-                >
-                  <RotateCw aria-hidden />
-                </Button>
-              </div>
-              <pre className="min-h-0 flex-1 overflow-auto px-3 pb-3 font-mono text-xs whitespace-pre-wrap">
-                {logs ?? 'Loading…'}
-              </pre>
-            </div>
-          )}
+          {showLogs && outputPane}
 
-          {mayControl && live && (
-            <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
-              {running && error && <p className="text-xs text-destructive-text">{error}</p>}
-              <span className="flex-1" />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => void control('restart')}
-              >
-                <Power aria-hidden />
-                Restart
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => void control('stop')}
-              >
-                <Square aria-hidden />
-                Stop
-              </Button>
-            </div>
-          )}
+          {mayControl && live && controls}
         </div>
       )}
     </SidePanel>
@@ -1357,6 +1428,91 @@ function Notice({
   )
 }
 
+/**
+ * Above a mobile app's device: what its preview does until the app runs there (its server
+ * starting, the app building and installing), why it is not there, or that the preview ended.
+ */
+function DeviceNotice({
+  preview,
+  phase,
+  lastLine,
+  elapsed,
+  teammateName,
+  onAsk,
+  onStart,
+  starting,
+}: {
+  preview: ThreadPreview
+  phase: ReturnType<typeof devicePhase>
+  lastLine?: string
+  elapsed?: string
+  teammateName: string
+  onAsk?: (text: string) => void
+  onStart?: () => void
+  starting?: boolean
+}) {
+  const device = preview.device
+  if (preview.status === 'failed' || preview.status === 'stopped')
+    return (
+      <Notice
+        tone={preview.status === 'failed' ? 'destructive' : undefined}
+        icon={<CircleAlert aria-hidden className="size-4 shrink-0" />}
+      >
+        {endedText(preview.status, preview.reason)}
+        {onStart && !starting && <NoticeAction onClick={onStart}>Start again</NoticeAction>}
+        {preview.status === 'failed' && onAsk && (
+          <NoticeAction
+            onClick={() =>
+              onAsk(
+                `The preview failed${preview.reason ? `: ${preview.reason}` : ''}. Please fix it and start it again.`,
+              )
+            }
+          >
+            Ask {teammateName} to fix it
+          </NoticeAction>
+        )}
+      </Notice>
+    )
+  if (device?.status === 'failed')
+    return (
+      <Notice tone="destructive" icon={<CircleAlert aria-hidden className="size-4 shrink-0" />}>
+        The app could not open on {device.name ?? 'the device'}
+        {device.reason ? `: ${device.reason}` : '.'}
+        {onAsk && (
+          <NoticeAction
+            onClick={() =>
+              onAsk(
+                `The app could not open on the device${device.reason ? `: ${device.reason}` : ''}. Please fix it and start the preview again.`,
+              )
+            }
+          >
+            Ask {teammateName} to fix it
+          </NoticeAction>
+        )}
+      </Notice>
+    )
+  if (!phase.busy) return null
+  const what =
+    preview.status === 'starting'
+      ? `${phase.label}: the app opens on a simulator once it answers`
+      : device?.status === 'installing'
+        ? `Building and installing the app on ${device.name ?? 'the device'}. The first build takes a few minutes`
+        : `Opening the app on ${device?.name ?? 'a simulator'}`
+  return (
+    <Notice icon={<LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin" />}>
+      <span className="block">
+        {what}
+        {elapsed && <span className="text-muted-foreground"> · {elapsed}</span>}
+      </span>
+      {lastLine && (
+        <span className="block truncate font-mono" title={lastLine}>
+          {lastLine}
+        </span>
+      )}
+    </Notice>
+  )
+}
+
 function NoticeAction({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
     <button
@@ -1440,10 +1596,12 @@ function ModeSwitch({
 /** In the demo, what it would show: there is no computer behind it (components/demo-machine.tsx). */
 export function PreviewPanel({ preview, devices, ...rest }: PreviewPanelProps) {
   const devicesEnabled = !!devices?.enabled
+  // A mobile app's preview runs on its device: shown there, not as a page.
+  const onDevice = devicesEnabled && !!preview?.device
   const [mode, setMode] = useState<'web' | 'device'>(() => {
     if (!devicesEnabled) return 'web'
     if (devices.request) return devices.request.mode
-    if (!preview) return 'device'
+    if (!preview || onDevice) return 'device'
     return deviceLive(devices.device) && !previewLive(preview) ? 'device' : 'web'
   })
 
@@ -1454,6 +1612,14 @@ export function PreviewPanel({ preview, devices, ...rest }: PreviewPanelProps) {
     lastRequestKey.current = devices.request.key
     setMode(devices.request.mode)
   }, [devicesEnabled, devices?.request])
+  // Each new run of a mobile app's preview shows its device.
+  const previewId = preview?.previewId
+  const shownRun = useRef(onDevice ? previewId : undefined)
+  useEffect(() => {
+    if (!onDevice || !previewId || shownRun.current === previewId) return
+    shownRun.current = previewId
+    setMode('device')
+  }, [onDevice, previewId])
 
   if (DEMO && rest.hidden) return null
   if (DEMO) return <DemoMachine what="preview" onClose={rest.onClose} />
