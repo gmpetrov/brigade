@@ -27,7 +27,7 @@ like `design-shot.ts`), under the rules it will have in the thread. A widget is 
 A page that has no `height` and is as tall as any window it is in (`100vh`, `h-screen`) is refused too: its
 frame could never size to it. Console errors and failed loads come back as warnings. Without Chrome, a sketch
 shows unchecked, as before, and a page shows unchecked with no screenshot. `preview_widget` runs the same
-check and returns screenshots and errors, without showing anything.
+check and returns screenshots and errors, without showing anything (`scheme: "dark"` opens it in dark mode).
 
 ## Where a page lives
 

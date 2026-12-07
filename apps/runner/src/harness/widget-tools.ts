@@ -43,6 +43,7 @@ type Input = {
   width?: number
   height?: number
   widths?: number[]
+  scheme?: 'light' | 'dark'
 }
 
 const properties = {
@@ -78,7 +79,7 @@ const properties = {
 
 /** The call's input, checked: a sketch or a page. */
 function parse(input: Input) {
-  const { widths: _, ...rest } = input
+  const { widths: _, scheme: __, ...rest } = input
   const parsed = ShowWidget.safeParse(rest)
   if (parsed.success) return parsed.data
   if (input.html !== undefined && input.path !== undefined)
@@ -187,15 +188,23 @@ export function widgetTools(options: WidgetToolOptions): Record<string, Tool> {
             maxItems: 4,
             description: 'Screenshot widths, for a page with no width of its own',
           },
+          scheme: {
+            type: 'string',
+            enum: ['light', 'dark'],
+            description:
+              "The thread's theme to open it with (a page reads it as window.brigadeTheme): light by default",
+          },
         },
         required: ['title'],
       }),
       execute: async (input) => {
         const widget = parse(input)
+        const scheme = input.scheme === 'dark' ? { scheme: 'dark' as const } : {}
         const result = await options.check(
           'html' in widget
-            ? { html: widget.html, widths: [WIDGET_COLUMN_WIDTH] }
+            ? { html: widget.html, widths: [WIDGET_COLUMN_WIDTH], ...scheme }
             : {
+                ...scheme,
                 file: widget.path,
                 widths: widget.width
                   ? [widget.width]

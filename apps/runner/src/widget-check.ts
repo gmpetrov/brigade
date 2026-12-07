@@ -32,6 +32,8 @@ export type WidgetCheckInput = {
   widths: number[]
   /** The page's height, when it fills the window. */
   height?: number
+  /** The thread's theme it is opened with: light unless asked. */
+  scheme?: 'light' | 'dark'
   /** JPEG for the thread's placeholder, PNG for the teammate's own look. */
   format?: 'jpeg' | 'png'
 }
@@ -81,7 +83,7 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
     document = widgetPageDocument(html)
     page = true
   } else if (input.html !== undefined) {
-    document = widgetSketchDocument(input.html, { vars: {}, scheme: 'light' })
+    document = widgetSketchDocument(input.html, { vars: {}, scheme: input.scheme ?? 'light' })
   } else throw new Error('Give a file or HTML')
 
   const executablePath = CHROMES.find((p) => p && existsSync(p))
@@ -128,10 +130,13 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
         if (r.url() === `${origin}/favicon.ico`) return
         warnings.add(`failed to load ${r.url().slice(0, 200)}: ${r.failure()?.errorText}`)
       })
-      await tab.goto(`${origin}/#theme=${encodeURIComponent('{"scheme":"light","vars":{}}')}`, {
-        waitUntil: 'load',
-        timeout: 30_000,
-      })
+      await tab.goto(
+        `${origin}/#theme=${encodeURIComponent(JSON.stringify({ scheme: input.scheme ?? 'light', vars: {} }))}`,
+        {
+          waitUntil: 'load',
+          timeout: 30_000,
+        },
+      )
       await tab.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
       await tab.evaluate('document.fonts && document.fonts.ready').catch(() => undefined)
       if (!((await tab.evaluate(DRAWN)) as boolean)) {
