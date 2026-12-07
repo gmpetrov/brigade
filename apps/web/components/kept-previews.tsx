@@ -10,6 +10,7 @@
 import { useLayoutEffect, useSyncExternalStore, type ComponentType } from 'react'
 import { DesignFolderPanel } from '@/components/file-panel'
 import { PreviewPanel } from '@/components/preview-panel'
+import { ThreadWorkspacePanel } from '@/components/thread-workspace-panel'
 import { ToolPanel } from '@/components/tool-view'
 
 /** Hidden ones kept at most, of each kind: the latest left. */
@@ -99,15 +100,20 @@ function keeper<P extends { threadId: string }>(
 type PreviewProps = Omit<Parameters<typeof PreviewPanel>[0], 'hidden'>
 const previews = keeper<PreviewProps>(PreviewPanel, (p) => p.threadId)
 
+type WorkspaceProps = Omit<Parameters<typeof ThreadWorkspacePanel>[0], 'hidden'>
+const workspaces = keeper<WorkspaceProps>(ThreadWorkspacePanel, (p) => p.threadId)
+
 type ToolProps = { threadId: string; folder: string; onClose: () => void }
 const tools = keeper<ToolProps>(ToolPanel, (p) => `${p.threadId}:${p.folder}`)
 
 export const KeepPreview = previews.Keep
 export const dropKeptPreview = previews.drop
+export const KeepWorkspace = workspaces.Keep
+export const dropKeptWorkspace = workspaces.drop
 export const KeepTool = tools.Keep
 export const dropKeptTool = tools.drop
 
-type DesignProps = { threadId: string; folder: string; onClose: () => void }
+type DesignProps = { threadId: string; folder: string; board?: string; onClose: () => void }
 const designs = keeper<DesignProps>(DesignFolderPanel, (p) => `${p.threadId}:${p.folder}`)
 
 export const KeepDesign = designs.Keep
@@ -117,7 +123,7 @@ export const dropKeptDesign = designs.drop
 export function useKeptPanelShown() {
   return useSyncExternalStore(
     subscribe,
-    () => previews.anyShown() || tools.anyShown() || designs.anyShown(),
+    () => previews.anyShown() || workspaces.anyShown() || tools.anyShown() || designs.anyShown(),
     () => false,
   )
 }
@@ -127,6 +133,7 @@ export function KeptPreviews() {
   return (
     <>
       <previews.Kept />
+      <workspaces.Kept />
       <tools.Kept />
       <designs.Kept />
     </>
