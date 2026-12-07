@@ -624,6 +624,16 @@ export const RunnerToApi = z.discriminatedUnion('type', [
     terminalId: z.string(),
     code: z.number().int().nullable(),
   }),
+  /**
+   * A sign-in waits for its vendor's CLI to install on the computer first (a minute or two, once:
+   * vendor-cli.ts), before its prompt. An older API drops it as unknown: the page goes on saying
+   * the sign-in is starting, as before.
+   */
+  z.object({
+    type: z.literal('account.login.progress'),
+    loginId: z.string(),
+    step: z.enum(['installing']),
+  }),
   /** The vendor's sign-in page to open, and for device flows the code to enter there. */
   z.object({
     type: z.literal('account.login.prompt'),

@@ -26,8 +26,10 @@ async function signIn(
   const done = new Promise<{ ok: boolean; error?: string }>((resolve) => {
     const accounts = new Accounts(
       { prompt: () => undefined, done: (_id, result) => resolve(result) },
-      (async (vendor: string, options: object) => {
-        asked.push(options)
+      (async (vendor: string, options: { onInstall?: unknown }) => {
+        const { onInstall, ...rest } = options
+        assert.equal(typeof onInstall, 'function')
+        asked.push(rest)
         return cli(vendor, options)
       }) as never,
     )
@@ -44,6 +46,58 @@ test("a member's machine signs in to Codex with the harnesses' own CLI, installe
   assert.deepEqual((await signIn(fail)).asked, [{ install: true, own: true }])
   // Claude's sign-in, status and sign-out (a Mac's keychain) stay with the machine's own CLI.
   assert.deepEqual((await signIn(fail, claude)).asked, [{ install: true, own: false }])
+})
+
+test('a sign-in that waits for its CLI to install says so before its link, and only then', async () => {
+  const run = async (install: boolean) => {
+    const said: string[] = []
+    const done = new Promise<void>((resolve) => {
+      const accounts = new Accounts(
+        {
+          prompt: () => said.push('prompt'),
+          done: () => {
+            said.push('done')
+            resolve()
+          },
+          progress: (loginId, step) => said.push(`${loginId}:${step}`),
+        },
+        (async (_vendor: string, options: { onInstall?: () => void }) => {
+          // The install itself (vendor-cli.ts): its wait, then the installed copy.
+          if (install) options.onInstall?.()
+          return [
+            process.execPath,
+            [
+              '-e',
+              'console.log("https://auth.openai.com/codex/device ABCD-12345"); process.exit(1)',
+            ],
+          ]
+        }) as never,
+      )
+      void accounts.start('login-install', codex)
+    })
+    await done
+    return said
+  }
+  assert.deepEqual(await run(true), ['login-install:installing', 'prompt', 'done'])
+  // Already installed (or on the PATH): straight to its link.
+  assert.deepEqual(await run(false), ['prompt', 'done'])
+})
+
+test('vendorCli waits on an install only when it must install', async () => {
+  if (process.platform === 'win32') return
+  const bin = join(home, 'path-bin-install')
+  await mkdir(bin, { recursive: true })
+  await writeFile(join(bin, 'claude'), '#!/bin/sh\n', { mode: 0o755 })
+  let waited = 0
+  const onInstall = () => waited++
+  // On the PATH: no install.
+  assert.deepEqual(await vendorCli('claude', { path: bin, install: true, onInstall }), [
+    'claude',
+    [],
+  ])
+  // Not installed, not asked to install: none, and no wait.
+  assert.equal(await vendorCli('codex', { own: true, path: bin, onInstall }), undefined)
+  assert.equal(waited, 0)
 })
 
 test("a CLI that refuses the sign-in's flags says why, not its usage's last line", async () => {

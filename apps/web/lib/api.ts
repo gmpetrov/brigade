@@ -905,7 +905,8 @@ export type Schedule = {
 }
 
 export type AccountLogin = {
-  state: 'starting' | 'open_url' | 'verifying' | 'done' | 'failed'
+  /** installing: its computer installs the vendor's CLI first, once, before the link. */
+  state: 'starting' | 'installing' | 'open_url' | 'verifying' | 'done' | 'failed'
   url?: string
   userCode?: string
   flow?: 'paste' | 'device'

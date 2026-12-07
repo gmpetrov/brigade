@@ -688,11 +688,14 @@ export const ApiToBrowser = z.discriminatedUnion('type', [
     peerSessionId: z.uuid(),
     reason: z.string().optional(),
   }),
-  /** Sign-in progress, sent only to the member who owns the account. */
+  /**
+   * Sign-in progress, sent only to the member who owns the account. installing: its computer
+   * installs the vendor's CLI first, once.
+   */
   z.object({
     type: z.literal('account.login'),
     accountId: z.string(),
-    state: z.enum(['starting', 'open_url', 'verifying', 'done', 'failed']),
+    state: z.enum(['starting', 'installing', 'open_url', 'verifying', 'done', 'failed']),
     url: z.string().optional(),
     userCode: z.string().optional(),
     flow: z.enum(['paste', 'device']).optional(),

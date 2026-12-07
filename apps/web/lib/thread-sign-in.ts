@@ -1,7 +1,12 @@
 import type { Account, AccountLogin } from './api'
 
 /** A sign-in that still waits on the computer or on the member. */
-const UNDER_WAY = new Set<AccountLogin['state']>(['starting', 'open_url', 'verifying'])
+const UNDER_WAY = new Set<AccountLogin['state']>([
+  'starting',
+  'installing',
+  'open_url',
+  'verifying',
+])
 export const underWay = (login: AccountLogin | null) => !!login && UNDER_WAY.has(login.state)
 
 /**
