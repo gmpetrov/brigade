@@ -28,6 +28,7 @@ import {
 import { Maximize2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { themeFontHrefs } from '@/app/theme-fonts'
+import { ActivityIndicator } from '@/components/ui/activity-indicator'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
@@ -379,7 +380,6 @@ export function WidgetPageFrame({
   if (navigated) return <Navigated />
   if (failed)
     return <div className="text-sm text-muted-foreground">This visual could not be loaded.</div>
-  const width = info.width ?? column ?? 0
   const scale = info.width && column ? Math.min(1, column / info.width) : 1
   const height = Math.min(
     info.fixedHeight ?? reported ?? knownHeights.get(info.page) ?? info.height ?? 160,
@@ -394,12 +394,18 @@ export function WidgetPageFrame({
         ref={box}
         className={cn(
           'relative w-full overflow-hidden',
-          !shown && !shotUrl && 'rounded-md bg-muted/40',
+          !shown && !full && !shotUrl && 'rounded-md bg-muted/40',
         )}
         style={{ height: Math.ceil(height * scale) }}
         hidden={empty}
       >
-        {shotUrl && (
+        {full && !shown && (
+          // Full screen: a spinner while it loads, in a box already its size.
+          <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+            <ActivityIndicator className="scale-150" />
+          </div>
+        )}
+        {!full && shotUrl && (
           // Kept while the page shows, hidden: decoded, it is back at once when the page goes.
           // eslint-disable-next-line @next/next/no-img-element -- a signed address on the sandbox origin
           <img
@@ -426,7 +432,8 @@ export function WidgetPageFrame({
             onLoad={onShellLoad}
             className="absolute top-0 left-0 block border-0 bg-transparent"
             style={{
-              width,
+              // A page that fits the column fills it exactly: no sliver of the card beside it.
+              width: info.width ?? '100%',
               height,
               opacity: shown ? 1 : 0,
               transform: scale < 1 ? `scale(${scale})` : undefined,
@@ -444,18 +451,23 @@ export function WidgetFullScreen({
   title,
   open,
   onOpenChange,
+  width,
   children,
 }: {
   title: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The width a page is made for: the dialog is no wider. */
+  width?: number
   children: React.ReactNode
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* As tall as the widget, up to most of the window, where it scrolls. */}
       <DialogContent
         showCloseButton={false}
-        className="flex h-[92vh] w-[96vw] max-w-none flex-col gap-3 p-4 sm:max-w-none"
+        className="flex max-h-[92vh] w-[96vw] max-w-none flex-col gap-3 p-4 sm:max-w-none"
+        style={width ? { width: `min(96vw, ${width + 34}px)` } : undefined}
       >
         <div className="flex items-center justify-between gap-2">
           <DialogTitle className="truncate text-sm font-medium">{title}</DialogTitle>
@@ -465,7 +477,7 @@ export function WidgetFullScreen({
             </Button>
           </DialogClose>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">{open && children}</div>
+        <div className="min-h-0 overflow-auto rounded-lg">{open && children}</div>
       </DialogContent>
     </Dialog>
   )
