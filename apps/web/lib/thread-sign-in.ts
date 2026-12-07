@@ -57,6 +57,20 @@ export async function catchUpAfterReconnect(
 }
 
 /**
+ * The sign-ins heard on the socket, by account, as Accounts and onboarding keep them: each
+ * outranks the account list's (`heard[a.id] ?? a.login`). Once the socket is back after it
+ * dropped, what it said meanwhile is lost (a link after its install, an end), so none outranks the
+ * list any more: they start again from it.
+ */
+export function heardLogins(
+  current: Record<string, AccountLogin>,
+  heard: (AccountLogin & { accountId: string }) | 'reconnected',
+): Record<string, AccountLogin> {
+  if (heard === 'reconnected') return {}
+  return { ...current, [heard.accountId]: heard }
+}
+
+/**
  * Where each signed-out account signs in: its latest failed turn's error, by account. An
  * earlier one (tried again, and failed again) would show the same sign-in a second time.
  */

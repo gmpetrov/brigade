@@ -51,6 +51,7 @@ import { LINUX_APPIMAGE_URL, LINUX_DEB_URL } from '@/lib/linux-app'
 import { MAC_APP_URL } from '@/lib/mac-app'
 import { useWindowsAppReady, WINDOWS_APP_URL, WINDOWS_UNSIGNED_HINT } from '@/lib/windows-app'
 import { markSignedIn, markSignedOut } from '@/lib/signed-in'
+import { heardLogins } from '@/lib/thread-sign-in'
 import { useLive } from '@/lib/use-live'
 import { cn } from '@/lib/utils'
 import { Questions } from './questions'
@@ -530,16 +531,26 @@ function ConnectAI({
     if (me?.aiReady) await finish(me)
   }, [onReady, finish])
 
-  useLive((message) => {
-    if (message.type === 'account.login') {
-      setLogins((current) => ({ ...current, [message.accountId]: message }))
-      if (message.state === 'done' || message.state === 'failed') {
-        void accounts.reload()
-        void check()
+  useLive(
+    (message) => {
+      if (message.type === 'account.login') {
+        setLogins((current) => heardLogins(current, message))
+        if (message.state === 'done' || message.state === 'failed') {
+          void accounts.reload()
+          void check()
+        }
       }
-    }
-    if (message.type === 'computer.updated') void computers.reload()
-  })
+      if (message.type === 'computer.updated') void computers.reload()
+    },
+    () => {
+      // What the socket said while it was down is lost (a sign-in's link after its install, its
+      // end): the lists say where things stand, so nothing heard before outranks them.
+      setLogins((current) => heardLogins(current, 'reconnected'))
+      void accounts.reload()
+      void computers.reload()
+      void check()
+    },
+  )
 
   // A linked machine's own login shows up when its runner connects.
   const reloadAccounts = accounts.reload
