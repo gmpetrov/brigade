@@ -7,7 +7,8 @@
 // - A sketch (HTML in the call) is framed from the event itself (srcdoc). A srcdoc frame also
 //   inherits the dashboard's CSP, should the dashboard ever set one.
 // - A page (an HTML file the runner checked and kept with the thread) is framed live from the
-//   sandbox origin under a short-lived address. Until it comes near the view, and until it has
+//   sandbox origin under a short-lived address, inside a shell that lets its frame hold that
+//   address only. Until it comes near the view, and until it has
 //   loaded, its screenshot stands in (the dark one in a dark dashboard); several screens away,
 //   it is unmounted again, and comes back at the height it last had. A page made for a wider
 //   screen is scaled down to the column, and stays usable.
@@ -20,6 +21,7 @@ import {
   WIDGET_HEIGHT_MAX,
   WIDGET_THEME_VARS,
   widgetMessage,
+  widgetShellDocument,
   widgetSketchDocument,
   type WidgetTheme,
 } from '@brigade/contracts'
@@ -56,7 +58,8 @@ function useFrame(frame: RefObject<HTMLIFrameElement | null>) {
         return
       const message = widgetMessage(event.data)
       if (!message) return
-      if (message.type === 'error') setError(message.message)
+      if (message.type === 'navigated') setNavigated(true)
+      else if (message.type === 'error') setError(message.message)
       else if (message.type === 'open') window.open(message.url, '_blank', 'noopener,noreferrer')
       else setHeight(message.height <= 0 ? 0 : Math.max(Math.ceil(message.height), 24))
     }
@@ -327,24 +330,39 @@ export function WidgetPageFrame({
 
   // One address per mount, with the theme at load in its fragment (changes come by message):
   // a new address for the same page, once the old one expires, must not load it again.
-  const [src, setSrc] = useState<string>()
+  // The page goes in a shell of the dashboard's own (contracts' widgetShellDocument): its
+  // rules let the page's frame hold that address only, so a page that sends itself elsewhere
+  // is stopped before any request leaves, and the shell says so.
+  const [shell, setShell] = useState<string>()
+  const [loaded, setLoaded] = useState(false)
   const [drawn, setDrawn] = useState(false)
   useEffect(() => {
     if (!near) {
-      setSrc(undefined)
+      setShell(undefined)
+      setLoaded(false)
       setDrawn(false)
-    } else if (pageUrl && !src) {
+    } else if (pageUrl && !shell) {
       reset()
-      setSrc(`${pageUrl}#theme=${encodeURIComponent(JSON.stringify(currentTheme()))}`)
+      const src = `${pageUrl}#theme=${encodeURIComponent(JSON.stringify(currentTheme()))}`
+      setShell(widgetShellDocument(src, info.title))
     }
-  }, [near, pageUrl, src, reset])
+  }, [near, pageUrl, shell, reset, info.title])
 
-  // Shown once loaded and painted, in the same frame as its screenshot goes: no fade, which
-  // would show the thread through both, nor a blank frame before it has drawn.
-  const loaded = useCallback(() => {
+  const onShellLoad = useCallback(() => {
     onLoad()
-    requestAnimationFrame(() => requestAnimationFrame(() => setDrawn(true)))
+    setLoaded(true)
   }, [onLoad])
+
+  // Shown once loaded and its page has said its height (its bridge ran: the page's own
+  // document, not an error page), then painted, in the same frame as its screenshot goes: no
+  // fade, which would show the thread through both, nor a blank frame before it has drawn.
+  useEffect(() => {
+    if (!loaded || reported === undefined || drawn) return
+    let next = requestAnimationFrame(() => {
+      next = requestAnimationFrame(() => setDrawn(true))
+    })
+    return () => cancelAnimationFrame(next)
+  }, [loaded, reported, drawn])
 
   useEffect(() => {
     if (reported !== undefined && reported > 0) rememberHeight(info.page, reported)
@@ -360,7 +378,7 @@ export function WidgetPageFrame({
     maxHeight,
   )
   const empty = error !== undefined && reported === 0
-  const shown = !!src && drawn
+  const shown = !!shell && drawn
   return (
     <div className="flex flex-col gap-2">
       {error !== undefined && <ErrorNotice error={error} empty={empty} />}
@@ -388,15 +406,16 @@ export function WidgetPageFrame({
             style={{ height: Math.ceil(height * scale) }}
           />
         )}
-        {src && (
+        {shell && (
           <iframe
             ref={frame}
             title={info.title}
-            // Forms: a component's own submit handler runs; its rules stop any from leaving.
-            sandbox="allow-scripts allow-forms"
-            referrerPolicy="no-referrer"
-            src={src}
-            onLoad={loaded}
+            // Not sandboxed: the shell is the dashboard's own document, with its own rules, so
+            // the sandbox host's frame-ancestors still sees the dashboard. The page inside is
+            // sandboxed (scripts and forms: a component's own submit handler runs; its rules
+            // stop any from leaving), on the sandbox origin, and cannot reach it.
+            srcDoc={shell}
+            onLoad={onShellLoad}
             className="absolute top-0 left-0 block border-0 bg-transparent"
             style={{
               width,

@@ -20,13 +20,15 @@ people keep. `widget_guide` (`apps/runner/src/harness/widget-guide.ts`) holds th
 The runner opens every widget in the computer's Chrome, as the teammate (`apps/runner/src/widget-check.ts`,
 like `design-shot.ts`), under the rules it will have in the thread. A widget is refused, with the errors, on:
 
-- a script error;
+- a script error, under the same sandbox as in the thread (an opaque origin: no storage, no cookies);
 - something its rules blocked (a request, an image from another site);
-- an empty page.
+- a page that sends itself to another address;
+- an empty page: nothing drawn, no text, image, control or box CSS paints.
 
 A page that has no `height` and is as tall as any window it is in (`100vh`, `h-screen`) is refused too: its
 frame could never size to it. Console errors and failed loads come back as warnings. Without Chrome, a sketch
-shows unchecked, as before, and a page shows unchecked with no screenshot. `preview_widget` runs the same
+shows unchecked, as before, and a page shows unchecked with no screenshot. The 25 MB limit is on what the
+thread keeps, the page with its bridge (`WIDGET_PAGE_INPUT_MAX` for the file itself). `preview_widget` runs the same
 check and returns screenshots and errors, without showing anything (`scheme: "dark"` opens it in dark mode).
 
 ## Where a page lives
@@ -58,6 +60,17 @@ they go with the thread (`thread-delete.ts`). The call's result names them (`wid
   address while mounted, so a new address does not reload it. A page with a `width` wider than the column is
   scaled down with a CSS transform and stays usable. Full screen shows it in a dialog at the window's size.
   Sketches get the same full-screen button.
+
+## The shell
+
+A page is framed inside a shell, a document of the dashboard's own (`widgetShellDocument`), not sandboxed so
+the sandbox host's `frame-ancestors` still sees the dashboard. Its rules (`frame-src` the page's exact
+address) let its one child frame, the sandboxed page, hold that address and nothing else: a page that sends
+itself elsewhere, during its first load or later, is stopped before any request leaves, and the shell tells
+the dashboard (`navigated`), which replaces the widget with a notice. The shell passes the page's messages
+up and the dashboard's down. The page is shown only once it has loaded and its bridge has said its height.
+Sketches are framed from `srcdoc` as before, without a shell: their rules cannot stop a navigation of their
+own frame.
 
 ## The bridge
 

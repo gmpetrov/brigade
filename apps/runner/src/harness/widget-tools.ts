@@ -9,8 +9,10 @@ import {
   WIDGET_COLUMN_WIDTH,
   WIDGET_GUIDE_TOOL,
   WIDGET_HTML_MAX,
+  WIDGET_PAGE_INPUT_MAX,
   WIDGET_PAGE_MAX,
   widgetPageDocument,
+  widgetPageTooLarge,
 } from '@brigade/contracts'
 import { jsonSchema, tool, type Tool } from 'ai'
 import type { WidgetCheckInput, WidgetCheckResult } from '../widget-check.js'
@@ -58,8 +60,7 @@ const properties = {
   },
   path: {
     type: 'string',
-    description:
-      'A page instead of html: one self-contained HTML file in your working folder (scripts, styles, images and fonts inlined), up to 25 MB, such as a bundle of real components',
+    description: `A page instead of html: one self-contained HTML file in your working folder (scripts, styles, images and fonts inlined), up to ${WIDGET_PAGE_INPUT_MAX} bytes (just under 25 MB), such as a bundle of real components`,
   },
   width: {
     type: 'integer',
@@ -144,11 +145,11 @@ export function widgetTools(options: WidgetToolOptions): Record<string, Tool> {
         }
         if (checked?.errors.length) throw refused(checked.errors)
         const html = await options.readFile(widget.path, WIDGET_PAGE_MAX, 'A widget page')
+        const document = Buffer.from(widgetPageDocument(html.toString('utf8')))
+        // The limit is on what the thread keeps: the page with its bridge.
+        if (document.length > WIDGET_PAGE_MAX) throw new Error(widgetPageTooLarge())
         const name = slug(widget.title)
-        const page = await options.upload(
-          `${name}.html`,
-          Buffer.from(widgetPageDocument(html.toString('utf8'))),
-        )
+        const page = await options.upload(`${name}.html`, document)
         const shot = checked?.shots[0]
         // Best effort: without them, the thread shows a blank box until the page loads.
         const uploadShot = (file: string | undefined, name: string) =>

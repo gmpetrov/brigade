@@ -15,6 +15,7 @@ import {
   WIDGET_PAGE_MAX,
   looksLikeHtml,
   widgetPageDocument,
+  widgetPageTooLarge,
   widgetSketchDocument,
 } from '@brigade/contracts'
 import { chromium, type Page } from 'playwright-core'
@@ -65,13 +66,29 @@ const MEASURE = `(() => {
   return Math.ceil(Math.max(box, body.scrollHeight))
 })()`
 
-/** Whether anything shows: text, or an image, a drawing or a control. */
+/**
+ * Whether anything shows: text, an image, a drawing or a control, or a box CSS paints (a
+ * background, a border, a shadow), such as a sketch of colored blocks.
+ */
 const DRAWN = `(() => {
   const body = document.body
   if (!body) return false
   if (body.innerText.trim()) return true
-  return [...body.querySelectorAll('img,svg,canvas,video,picture,input,button,textarea,select')]
-    .some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
+  const media = 'img,svg,canvas,video,picture,input,button,textarea,select,iframe,object,embed'
+  const painted = (e) => {
+    const s = getComputedStyle(e)
+    if (s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false
+    if (e.matches(media)) return true
+    const clear = (c) => !c || c === 'transparent' || /rgba?\\([^)]*,\\s*0\\)$/.test(c)
+    return !clear(s.backgroundColor) || s.backgroundImage !== 'none' || s.boxShadow !== 'none' ||
+      ['Top', 'Right', 'Bottom', 'Left'].some((side) =>
+        parseFloat(s['border' + side + 'Width']) > 0 && s['border' + side + 'Style'] !== 'none' &&
+        !clear(s['border' + side + 'Color']))
+  }
+  return [body, ...body.querySelectorAll('*')].some((e) => {
+    const r = e.getBoundingClientRect()
+    return r.width > 0 && r.height > 0 && painted(e)
+  })
 })()`
 
 /** The window a page is first measured in, when it has no height of its own. */
@@ -84,11 +101,11 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
   let page = false
   if (input.file) {
     const bytes = await readFile(input.file)
-    if (bytes.length > WIDGET_PAGE_MAX)
-      throw new Error(`A widget page can be up to ${WIDGET_PAGE_MAX / 1024 / 1024} MB`)
     const html = bytes.toString('utf8')
     if (!looksLikeHtml(html)) throw new Error(`${input.file} is not an HTML page`)
     document = widgetPageDocument(html)
+    // The thread keeps the page with its bridge: the limit is on that.
+    if (Buffer.byteLength(document) > WIDGET_PAGE_MAX) throw new Error(widgetPageTooLarge())
     page = true
   } else if (input.html !== undefined) {
     document = widgetSketchDocument(input.html, { vars: {}, scheme: input.scheme ?? 'light' })
@@ -105,7 +122,11 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
       .writeHead(200, {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',
-        ...(page ? { 'content-security-policy': WIDGET_PAGE_CSP } : {}),
+        // As sandboxed as in the thread: an opaque origin (no storage, no cookies), scripts
+        // and, for a page, forms; a page under its rules too (a sketch's are in its document).
+        'content-security-policy': page
+          ? `sandbox allow-scripts allow-forms; ${WIDGET_PAGE_CSP}`
+          : 'sandbox allow-scripts',
       })
       .end(document)
   })
@@ -147,8 +168,28 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
         if (r.url() === `${origin}/favicon.ico`) return
         warnings.add(`failed to load ${r.url().slice(0, 200)}: ${r.failure()?.errorText}`)
       })
+      // A page that sends itself elsewhere: stopped in the thread (its shell), and here.
+      let away: string | undefined
+      await tab.route(
+        (url) => url.origin !== origin,
+        (route) => {
+          const request = route.request()
+          // Scripts, styles and fonts from public CDNs still load, as in the thread.
+          if (!request.isNavigationRequest() || request.frame() !== tab.mainFrame())
+            return route.continue()
+          away ??= request.url()
+          return route.abort('blockedbyclient')
+        },
+      )
       await tab.goto(address(scheme), { waitUntil: 'load', timeout: 30_000 })
       await settle(tab)
+      if (away) {
+        errors.add(
+          `the page sends itself to another address (${away.slice(0, 200)}): in the thread that is stopped, and the visual replaced with a notice`,
+        )
+        await tab.close()
+        break
+      }
       if (!((await tab.evaluate(DRAWN)) as boolean)) {
         errors.add('the page is empty: nothing shows in it')
         await tab.close()

@@ -62,3 +62,17 @@ test('a page gets its bridge first in its head', () => {
   assert.ok(looksLikeHtml('\n<html lang="en">'))
   assert.ok(!looksLikeHtml('{"a":1}'))
 })
+
+test("a page's shell lets its frame hold that page only", async () => {
+  const { widgetShellDocument, widgetMessage } = await import('../dist/widgets.js')
+  const doc = widgetShellDocument('https://sandbox.test/w/abc.def#theme=%7B%7D', 'A </script> card')
+  // Its rules: that address (without its fragment), no other frame.
+  assert.match(doc, /frame-src https:\/\/sandbox\.test\/w\/abc\.def">/)
+  assert.match(doc, /frame\.src = "https:\/\/sandbox\.test\/w\/abc\.def#theme=%7B%7D"/)
+  assert.equal(doc.match(/<\/script>/g).length, 1)
+  assert.throws(() => widgetShellDocument('javascript:alert(1)', 'x'))
+  assert.throws(() => widgetShellDocument("https://sandbox.test/w/a';b", 'x'))
+  assert.deepEqual(widgetMessage({ source: 'brigade-widget', type: 'navigated' }), {
+    type: 'navigated',
+  })
+})

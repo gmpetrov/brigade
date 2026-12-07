@@ -247,11 +247,64 @@ export const looksLikeHtml = (head: string) =>
 export const widgetPageDocument = (html: string) =>
   addToHead(html, `<script>${WIDGET_PAGE_BRIDGE}</script>`, { first: true })
 
+/** The bridge's size: a page's file holds it besides the page. */
+export const WIDGET_PAGE_BRIDGE_SIZE =
+  new TextEncoder().encode(widgetPageDocument('<head></head>')).length - '<head></head>'.length
+
+/** The largest page file a teammate can show: the thread keeps it with its bridge. */
+export const WIDGET_PAGE_INPUT_MAX = WIDGET_PAGE_MAX - WIDGET_PAGE_BRIDGE_SIZE
+
+/** Why a page is refused for its size. */
+export const widgetPageTooLarge = () =>
+  `A widget page can be up to ${WIDGET_PAGE_INPUT_MAX} bytes (about ${Math.floor((WIDGET_PAGE_INPUT_MAX / 1024 / 1024) * 100) / 100} MB): ` +
+  `the thread keeps it with its ${WIDGET_PAGE_BRIDGE_SIZE}-byte bridge, up to ${WIDGET_PAGE_MAX} bytes in all. Inline less (smaller images, fewer fonts)`
+
+/**
+ * The document a page is framed in on the dashboard (WidgetPageFrame): a frame of the
+ * dashboard's own, whose rules let its one child frame hold the page's address and nothing
+ * else. A page that sends itself elsewhere (\`location.href = …\`, early or late) is stopped
+ * before any request leaves, and its frame tells the dashboard (\`navigated\`). It passes the
+ * page's messages up, and the dashboard's down. \`src\` is the page's signed address.
+ */
+export function widgetShellDocument(src: string, title: string) {
+  const url = new URL(src)
+  if (!/^https?:$/.test(url.protocol)) throw new Error('A widget page is framed from http(s)')
+  // A source expression: the address without its fragment, nothing CSP would read as syntax.
+  const allowed = url.origin + url.pathname + url.search
+  if (/[\s;,'"<>]/.test(allowed)) throw new Error('A widget page address must be a plain URL')
+  const script = `(function () {
+  var frame = document.createElement('iframe')
+  frame.setAttribute('sandbox', 'allow-scripts allow-forms')
+  frame.setAttribute('referrerpolicy', 'no-referrer')
+  frame.title = ${JSON.stringify(title).replace(/</g, '\\u003c')}
+  frame.src = ${JSON.stringify(url.href).replace(/</g, '\\u003c')}
+  var loads = 0
+  frame.addEventListener('load', function () {
+    loads += 1
+    if (loads > 1) parent.postMessage({ source: 'brigade-widget', type: 'navigated' }, '*')
+  })
+  addEventListener('message', function (event) {
+    var data = event.data
+    if (event.source === frame.contentWindow) {
+      if (loads > 1 || !data || data.source !== 'brigade-widget') return
+      if (data.type !== 'height' && data.type !== 'error' && data.type !== 'open') return
+      parent.postMessage(data, '*')
+    } else if (event.source === parent && frame.contentWindow) {
+      frame.contentWindow.postMessage(data, '*')
+    }
+  })
+  document.body.appendChild(frame)
+})()`
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src ${allowed}"><style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{display:block;border:0;width:100%;height:100%;background:transparent}</style></head><body><script>${script}</script></body></html>`
+}
+
 /** A message a widget's frame sends the dashboard. */
 export type WidgetMessage =
   | { type: 'height'; height: number }
   | { type: 'error'; message: string }
   | { type: 'open'; url: string }
+  /** A page's shell: the page tried to go elsewhere, and was stopped. */
+  | { type: 'navigated' }
 
 /** A widget frame's message, checked; null when it is not one. */
 export function widgetMessage(data: unknown): WidgetMessage | null {
@@ -261,6 +314,7 @@ export function widgetMessage(data: unknown): WidgetMessage | null {
     return { type: 'height', height: d.height }
   if (d.type === 'error' && typeof d.message === 'string')
     return { type: 'error', message: d.message }
+  if (d.type === 'navigated') return { type: 'navigated' }
   if (d.type === 'open' && typeof d.url === 'string') {
     try {
       const url = new URL(d.url)
