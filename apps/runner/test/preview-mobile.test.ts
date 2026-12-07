@@ -101,6 +101,14 @@ test('once its server answers, even on ::1 only, the app opens on a device on it
   assert.ok(states.includes('opening'))
   const { logs } = await control.logs()
   assert.match(logs, /\[preview\] com\.example\.app runs on iPhone 17 Pro/)
+  // Stopped, it no longer says the app is open on the device.
+  await control.stop()
+  const ended = eventsOf
+    .get('s1')
+    ?.filter((e) => e.type === 'preview.changed')
+    .at(-1) as Extract<AgentEvent, { type: 'preview.changed' }> | undefined
+  assert.equal(ended?.status, 'stopped')
+  assert.equal(ended?.device, undefined)
 })
 
 test('a thread whose starter has no simulators runs the server alone, and says why', async (t) => {

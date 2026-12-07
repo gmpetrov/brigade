@@ -2918,8 +2918,8 @@ export class Previews {
     this.previews.delete(preview.seat.sessionId)
     preview.proxy.close()
     preview.deviceStep?.abort.abort()
-    // A check it was in the middle of says nothing now.
-    const { step: _step, check, ...info } = preview.info
+    // A check it was in the middle of says nothing now, nor where its app stood on a device.
+    const { step: _step, check, device: _device, ...info } = preview.info
     preview.info = {
       ...info,
       ...(check?.status === 'checking' ? {} : check ? { check } : {}),
