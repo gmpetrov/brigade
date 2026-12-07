@@ -2019,33 +2019,49 @@ const ToolCode = ({ code, language }: { code: string; language: string }) => (
   </div>
 )
 
-/** A visual a teammate drew, under its messages, with its HTML to read beneath. */
+/** A widget's header, inside its card: what it shows, and full screen. */
+function WidgetHeader({
+  title,
+  onFullScreen,
+}: {
+  title: React.ReactNode
+  onFullScreen: () => void
+}) {
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-2 border-b py-1 pr-1.5 pl-3">
+      {title}
+      <FullScreenButton onClick={onFullScreen} />
+    </div>
+  )
+}
+
+/** A visual a teammate drew, under its messages, with its HTML to read from its header. */
 function WidgetCard({ widget }: { widget: Widget }) {
   const [full, setFull] = useState(false)
   return (
-    <div className="flex flex-col gap-2">
-      <div className="rounded-xl border p-4">
-        <WidgetFrame html={widget.html} title={widget.title} />
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <Collapsible className="flex min-w-0 flex-col">
-          <CollapsibleTrigger className="group flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground">
-            {widget.title}
+    <Collapsible className="overflow-hidden rounded-xl border">
+      <WidgetHeader
+        title={
+          <CollapsibleTrigger className="group flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+            <span className="truncate">{widget.title}</span>
             <ChevronRight
-              className="size-3.5 transition-transform group-data-[state=open]:rotate-90"
+              className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90"
               aria-hidden
             />
           </CollapsibleTrigger>
-          <CollapsibleContent className="mt-2">
-            <ToolCode code={widget.html} language="html" />
-          </CollapsibleContent>
-        </Collapsible>
-        <FullScreenButton onClick={() => setFull(true)} />
+        }
+        onFullScreen={() => setFull(true)}
+      />
+      <CollapsibleContent className="border-b p-3">
+        <ToolCode code={widget.html} language="html" />
+      </CollapsibleContent>
+      <div className="p-4">
+        <WidgetFrame html={widget.html} title={widget.title} />
       </div>
       <WidgetFullScreen title={widget.title} open={full} onOpenChange={setFull}>
         <WidgetFrame html={widget.html} title={widget.title} maxHeight={100_000} />
       </WidgetFullScreen>
-    </div>
+    </Collapsible>
   )
 }
 
@@ -2053,14 +2069,12 @@ function WidgetCard({ widget }: { widget: Widget }) {
 function WidgetPageCard({ info }: { info: WidgetPageInfo }) {
   const [full, setFull] = useState(false)
   return (
-    <div className="flex flex-col gap-2">
-      <div className="overflow-hidden rounded-xl border">
-        <WidgetPageFrame info={info} />
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-xs text-muted-foreground">{info.title}</span>
-        <FullScreenButton onClick={() => setFull(true)} />
-      </div>
+    <div className="overflow-hidden rounded-xl border">
+      <WidgetHeader
+        title={<span className="min-w-0 truncate text-xs text-muted-foreground">{info.title}</span>}
+        onFullScreen={() => setFull(true)}
+      />
+      <WidgetPageFrame info={info} />
       <WidgetFullScreen title={info.title} open={full} onOpenChange={setFull}>
         <WidgetPageFrame info={info} full maxHeight={100_000} />
       </WidgetFullScreen>
