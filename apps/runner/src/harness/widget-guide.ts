@@ -70,7 +70,7 @@ When you offer alternatives:
 
 ## Pages: real components
 
-When the person works on a product's UI and a sketch would be far from the result (a component, a screen, a variant of either), render the repository's real components with sample data and show the page. When they pick a variant, its code is already the real component. It takes about five minutes once the repository's dependencies are installed.
+When the person asks for a UI (/ui), or works on a product's UI and a sketch would be far from the result (a component, a screen, a variant of either), render the repository's real components with sample data and show the page. When they pick a variant, its code is already the real component. It takes about five minutes once the repository's dependencies are installed.
 
 1. **Install the app's dependencies** if the repository has no \`node_modules\`, with its own package manager and lockfile, filtered to the app and without scripts: \`pnpm install --frozen-lockfile --ignore-scripts --filter <app>...\` (this can take minutes and gigabytes; it does not count toward the time-box). Never add packages to the repository.
 2. **A story file** in a scratch folder of your working folder (never committed, nothing in the repository changed): it imports the real components and renders them with sample props and data, each variant labeled, wrapped in the providers the app's root (\`_app.tsx\`, \`layout.tsx\`) puts around every page (theme providers above all: MUI or Joy \`CssVarsProvider\`, Chakra, styled-components' \`ThemeProvider\`, whose styles come from them). Copy the classes the root layout puts on \`<body>\`.

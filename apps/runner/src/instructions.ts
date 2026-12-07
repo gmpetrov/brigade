@@ -1037,8 +1037,8 @@ const visuals = (spec: ThreadSpec) =>
   'Your reply still says what matters: other teammates read the reply and never the widget. When a widget shows options, ' +
   'end your reply with a choices block whose labels are numbered and named as in the widget ("3 · Small square caps"), so a pick reads on its own. ' +
   (canSaveDesigns(spec)
-    ? 'A person can choose for you: a message that says they asked for a visual (/visual) or a design (/design) gets that one.'
-    : 'A message that says the person asked for a visual (/visual) gets one.')
+    ? 'A person can choose for you: a message that says they asked for a sketch (/sketch), a UI of real components (/ui) or a design (/design) gets that one.'
+    : 'A message that says the person asked for a sketch (/sketch) or a UI of real components (/ui) gets that one.')
 
 /** Cards a reply ends with: buttons to answer in one click, alternatives to pick (replyCard). */
 const replies = (spec: ThreadSpec) =>
