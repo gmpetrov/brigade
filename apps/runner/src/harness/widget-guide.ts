@@ -24,7 +24,7 @@ Both are checked in Chrome first: a script error, a request the rules block or a
 ## The frame (sketches)
 
 - Your HTML is the body of a page as wide as the thread: about 640px, down to 320px on a phone. Lay it out to fit both (\`display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr))\`).
-- The page has no margin and a transparent background, and the thread draws a rounded border around it with its title beneath. Do not set a background on \`body\`, add outer margins, or wrap the whole widget in another card or a heading that repeats the title.
+- The page has no margin and a transparent background, and the thread draws a border around it, with its title in a bar at the top. Do not set a background on \`body\`, add outer margins, or wrap the whole widget in another card or a heading that repeats the title.
 - Everything fits its box at the narrowest width: a variant in a 240px card must not overflow it. Shorten a label rather than let it spill or clip.
 - Its height follows its content. Never use \`vh\`, \`height: 100%\` on the page, or anything that grows to fill: give charts and canvases a fixed height.
 - Keep it under ${Math.round(WIDGET_HTML_MAX / 2000)} KB (the limit is ${WIDGET_HTML_MAX / 1000} KB): it is written in one go and shows only when done.
