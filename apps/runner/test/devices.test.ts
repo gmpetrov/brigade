@@ -583,12 +583,27 @@ test('sortDevices puts booted first, preserves hub last-used order, and orders i
   )
 })
 
-test('parseSimctlDevices includes never-booted iOS simulators and excludes unavailable/non-iOS ones', () => {
+test('parseSimctlDevices includes never-booted iOS simulators, marks used ones recent, and excludes unavailable/non-iOS ones', () => {
   const sample = JSON.stringify({
     devices: {
       'com.apple.CoreSimulator.SimRuntime.iOS-18-2': [
         { udid: 'U1', name: 'iPhone 16 Pro', state: 'Shutdown', isAvailable: true },
         { udid: 'U2', name: 'iPhone 16', state: 'Booted', isAvailable: true },
+        // A template Xcode made and nobody started, and one used before.
+        {
+          udid: 'U5',
+          name: 'iPad Air',
+          state: 'Shutdown',
+          isAvailable: true,
+          dataPathSize: 18_337_792,
+        },
+        {
+          udid: 'U6',
+          name: 'iPhone 11',
+          state: 'Shutdown',
+          isAvailable: true,
+          dataPathSize: 9_901_154_304,
+        },
         { udid: 'U3', name: 'Broken Sim', state: 'Shutdown', isAvailable: false },
       ],
       'com.apple.CoreSimulator.SimRuntime.iOS-17-5-1': [
@@ -615,6 +630,25 @@ test('parseSimctlDevices includes never-booted iOS simulators and excludes unava
       version: 'iOS 18.2',
       booted: true,
       physical: false,
+      recent: true,
+    },
+    {
+      id: 'U5',
+      name: 'iPad Air',
+      platform: 'ios',
+      version: 'iOS 18.2',
+      booted: false,
+      physical: false,
+      recent: false,
+    },
+    {
+      id: 'U6',
+      name: 'iPhone 11',
+      platform: 'ios',
+      version: 'iOS 18.2',
+      booted: false,
+      physical: false,
+      recent: true,
     },
     {
       id: 'U4',

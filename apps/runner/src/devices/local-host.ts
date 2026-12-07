@@ -308,12 +308,27 @@ async function writeJsonAtomically(file: string, value: unknown): Promise<void> 
   await rename(tmp, file)
 }
 
-/** Parses `xcrun simctl list devices available --json` into available iOS simulators (booted & shut down). */
+/**
+ * A simulator nobody has started is a template of about 17 MB on disk (18,337,792 bytes on Xcode
+ * 26); one that has booted once holds its own system data, hundreds of MB to several GB.
+ */
+const USED_SIMULATOR_MIN_BYTES = 100 * 1024 * 1024
+
+/**
+ * Parses `xcrun simctl list devices available --json` into available iOS simulators (booted &
+ * shut down), marking as recent those that run or have run (see USED_SIMULATOR_MIN_BYTES).
+ */
 export function parseSimctlDevices(stdout: string): DeviceSummary[] {
   let parsed: {
     devices?: Record<
       string,
-      Array<{ udid?: unknown; name?: unknown; state?: unknown; isAvailable?: unknown }>
+      Array<{
+        udid?: unknown
+        name?: unknown
+        state?: unknown
+        isAvailable?: unknown
+        dataPathSize?: unknown
+      }>
     >
   }
   try {
@@ -338,13 +353,19 @@ export function parseSimctlDevices(stdout: string): DeviceSummary[] {
       ) {
         continue
       }
+      const booted = entry.state === 'Booted'
+      const size = typeof entry.dataPathSize === 'number' ? entry.dataPathSize : undefined
       results.push({
         id: entry.udid,
         name: entry.name,
         platform: 'ios',
         version,
-        booted: entry.state === 'Booted',
+        booted,
         physical: false,
+        // Unknown when this Xcode does not report sizes.
+        ...(booted || size !== undefined
+          ? { recent: booted || (size ?? 0) >= USED_SIMULATOR_MIN_BYTES }
+          : {}),
       })
     }
   }
@@ -953,7 +974,11 @@ export class LocalDeviceHost {
     for (const sim of body.simulators ?? []) {
       if (!hubOrder.has(sim.id)) hubOrder.set(sim.id, hubOrder.size)
     }
-    const devices: DeviceSummary[] = [...(body.simulators ?? []), ...(body.emulators ?? [])]
+    // The hub lists the simulators used before (in last-used order) and the Android devices,
+    // which the member made: all of them count as recent.
+    const devices: DeviceSummary[] = [...(body.simulators ?? []), ...(body.emulators ?? [])].map(
+      (d) => ({ ...d, recent: true }),
+    )
     // Merge all available iOS simulators (including never-booted ones that serve-sim omits).
     if (this.os === 'darwin' && platforms.some((p) => p.platform === 'ios' && p.available)) {
       const simctl = await run('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
@@ -962,9 +987,10 @@ export class LocalDeviceHost {
         maxBuffer: 8 * 1024 * 1024,
       }).catch(() => ({ stdout: '' }))
       for (const sim of parseSimctlDevices(simctl.stdout)) {
-        if (!devices.some((d) => d.platform === 'ios' && d.id === sim.id)) {
-          devices.push(sim)
-        }
+        const listed = devices.find((d) => d.platform === 'ios' && d.id === sim.id)
+        if (!listed) devices.push(sim)
+        // simctl's disk usage tells a used simulator apart better than the hub's list does.
+        else if (sim.recent === false && !listed.booted) listed.recent = false
       }
     }
     // Append stopped Android AVDs if the SDK emulator binary is present and the hub skipped them.
@@ -987,6 +1013,7 @@ export class LocalDeviceHost {
             version: 'Android',
             booted: false,
             physical: false,
+            recent: true,
           })
         }
       }

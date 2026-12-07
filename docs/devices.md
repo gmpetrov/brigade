@@ -139,6 +139,12 @@ Codex):
 - Clean 2D viewport with letterbox-aware normalized pointer/touch capture, desktop keyboard and
   paste forwarding, mobile/tablet on-screen keyboard toggle, Home, Back (Android), Rotate,
   PNG Screenshot download, Close (keep simulator running) and Shut down controls.
+- The device picker lists **Running** devices, then **Recently used** ones, then folds every
+  other simulator under **All simulators**, one row per model with a runtime picker. Xcode makes
+  a simulator for every model of every installed runtime (65 on a Mac with five runtimes); the
+  runner marks as `recent` the ones running, listed by the hub, or holding more than 100 MB of
+  data (a never-started simulator is a ~17 MB template), and every Android AVD. A runner too old
+  to send `recent` gets the whole list unfolded, as before.
 
 ## A mobile app's preview: Run on device (`apps/runner/src/preview-device.ts`)
 
