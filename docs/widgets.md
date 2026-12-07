@@ -58,7 +58,9 @@ they go with the thread (`thread-delete.ts`). The call's result names them (`wid
   blank frame never shows. It unmounts it only once it is several screens away: the gap keeps a frame scrolled back and
   forth from loading again. A frame mounted again opens at the height its page last reported, and keeps one
   address while mounted, so a new address does not reload it. A page with a `width` wider than the column is
-  scaled down with a CSS transform and stays usable. Full screen shows it in a dialog at the window's size.
+  scaled down with a CSS transform and stays usable. Its full-screen button sits in the card's top right corner,
+  shown on hover or focus (always on touch screens); the title is under the card. Full screen opens a dialog
+  that fits the page (its `width`, its height, at most the window's), with a spinner until the page shows.
   Sketches get the same full-screen button.
 
 ## The shell
