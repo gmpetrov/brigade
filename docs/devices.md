@@ -189,12 +189,19 @@ Once the server answers, the runner (`Previews.toDevice`, then `openOnDevice`):
    the app does not depend on the computer's LAN address, which `expo run:android` would use;
 4. opens `url`, `${PORT}` being the preview's port. On Android with `am start -a VIEW`. iOS
    asks "Open in “App”?" of a link opened from outside the app, and on iOS 27 `simctl openurl`
-   waits for the answer: the runner opens it with the thread's `agent-device` launcher
-   (`open <app> <url> --json`; its first use on a Mac builds its XCTest runner, about
-   2 minutes, once), which answers that confirmation only once it read it as the one for this
-   app's link, never an alert of the app's own (a permission prompt). A link of another app's
-   scheme fails the step. When agent-device cannot open it, or leaves the confirmation
-   unanswered, the preview's output says to tap Open (with `simctl openurl` then). Not
+   waits for the answer: the runner opens it with the thread's `agent-device` launcher (its
+   first use on a Mac builds its XCTest runner, about 2 minutes, once), which answers that
+   confirmation only once it read it as the one for this app's link, never an alert of the
+   app's own (a permission prompt). It does so only for a link it makes itself: an Expo
+   development build's link (`exp+<slug>://expo-development-client/?url=http://<host>:<port>`)
+   is given as Metro's address, `open <app> --metro-host <host> --metro-port <port> --json`
+   (`expoMetro`), from which agent-device makes the link with the app's own `exp+` scheme;
+   it launches the app first, so iOS usually asks nothing. Another link goes as is,
+   `open <app> <url> --json`, which agent-device 0.21.41 opens without looking for the
+   prompt: on a Mac's iOS 26.3 Simulator it said the app opened while "Open in “NoCo AI”?"
+   stayed up, so the preview's output then says to tap Open. A link of another app's scheme
+   fails the step. When agent-device cannot open it, or leaves the confirmation unanswered,
+   the preview's output says to tap Open (with `simctl openurl` then). Not
    answered: what an app asks on its first launch (App Tracking Transparency, the Expo dev
    menu's introduction), which the person closes in the Device view.
 
