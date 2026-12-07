@@ -1118,6 +1118,26 @@ export class LocalDeviceHost {
     return stdout.includes('package:')
   }
 
+  /** Close an app on the device, when it runs (`simctl terminate`, `am force-stop`). */
+  async stopApp(
+    device: { id: string; platform: DevicePlatform },
+    app: string,
+    signal?: AbortSignal,
+  ) {
+    const [command, args] =
+      device.platform === 'ios'
+        ? ['xcrun', ['simctl', 'terminate', device.id, app]]
+        : ['adb', ['-s', device.id, 'shell', 'am', 'force-stop', app]]
+    // simctl fails for an app that does not run: it is closed all the same.
+    await run(command, args, {
+      env: this.hostEnv(),
+      timeout: 30_000,
+      ...(signal ? { signal } : {}),
+    }).catch((error: unknown) => {
+      if (signal?.aborted) throw error
+    })
+  }
+
   /** An Android device reaches these ports of this computer at its own localhost (adb reverse). */
   async reversePorts(
     device: { id: string; platform: DevicePlatform },

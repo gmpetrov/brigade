@@ -51,6 +51,7 @@ function fakeDevices(
       return device
     },
     installed: async () => (await options.installed?.()) ?? true,
+    stopApp: async (_device, app) => void calls.push(`stop ${app}`),
     reverse: async (_device, ports) => void calls.push(`reverse ${ports.join(',')}`),
     openLink: async (_device, url) => {
       calls.push(`link ${url}`)
@@ -148,6 +149,25 @@ test('an app the device lacks is installed first, and an install that goes on af
   await sleep(3500)
   assert.equal(await exists(after), false)
   await rm(marker)
+})
+
+test('an app the install command opened on an address of its own is closed before the link opens it', async () => {
+  // As expo run:android: installs, opens the app on the computer's LAN address (port 8081),
+  // and ends. The app, starting, drops a link opened right after.
+  const marker = join(dir, 'installed-android')
+  const { devices, calls } = fakeDevices({ platform: 'android', installed: () => exists(marker) })
+  const run = step(devices, { ...IOS, platform: 'android', install: `touch "${marker}"` })
+  assert.equal((await openOnDevice(run.input)).status, 'open')
+  assert.deepEqual(calls.slice(1), [
+    'stop com.example.app',
+    'reverse 8082,9000',
+    'link exp+example://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8082',
+  ])
+  await rm(marker)
+  // An app the device had is left as it runs: the link points it at the server.
+  const had = fakeDevices({ platform: 'android' })
+  await openOnDevice(step(had.devices, { ...IOS, platform: 'android' }).input)
+  assert.ok(!had.calls.some((c) => c.startsWith('stop ')), had.calls.join('\n'))
 })
 
 test('an install that fails, or installs nothing, says why and opens nothing', async () => {

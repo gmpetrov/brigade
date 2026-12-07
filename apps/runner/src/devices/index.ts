@@ -601,6 +601,8 @@ export class DeviceManager {
       open: (input) => this.openForPreview(input),
       installed: (device, app, signal) =>
         this.host.appInstalled({ id: device.deviceId, platform: device.platform }, app, signal),
+      stopApp: (device, app, signal) =>
+        this.host.stopApp({ id: device.deviceId, platform: device.platform }, app, signal),
       reverse: (device, ports, signal) =>
         this.host.reversePorts({ id: device.deviceId, platform: device.platform }, ports, signal),
       openLink: (device, url, signal) =>

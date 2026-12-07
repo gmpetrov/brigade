@@ -41,6 +41,8 @@ export type PreviewDevices = {
   }): Promise<DeviceInfo>
   /** Whether the app is on the device. `signal`: the step gave up, and the command is stopped. */
   installed(device: DeviceInfo, app: string, signal?: AbortSignal): Promise<boolean>
+  /** Close the app on the device, when it runs. */
+  stopApp?(device: DeviceInfo, app: string, signal?: AbortSignal): Promise<void>
   /** An Android device reaches these ports of the computer at its own localhost. */
   reverse(device: DeviceInfo, ports: number[], signal?: AbortSignal): Promise<void>
   /** Open a link on the device as is (`simctl openurl`, `am start`): its app opens it. */
@@ -118,6 +120,14 @@ export async function openOnDevice(step: DeviceStep): Promise<PreviewDeviceState
       log(`[preview] Installing ${spec.app} on ${device.name}: the first build takes a while`)
       await install(step, device)
       log(`[preview] ${spec.app} is installed on ${device.name}`)
+      // The install command may have opened it on an address of its own (`expo run:android`:
+      // the computer's LAN address and port 8081, which Metro does not serve). The app, starting,
+      // takes that link and drops the preview's, opened right after: it is closed first, so the
+      // preview's link starts it.
+      if (devices.stopApp) {
+        await devices.stopApp(device, spec.app, signal)
+        signal.throwIfAborted()
+      }
     }
     signal.throwIfAborted()
     if (spec.platform === 'android') {

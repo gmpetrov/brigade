@@ -184,7 +184,11 @@ Once the server answers, the runner (`Previews.toDevice`, then `openOnDevice`):
    `en_US.UTF-8` when unset (CocoaPods fails without a UTF-8 locale, which an app started from
    the Dock may lack). The step ends once the device has the app: `expo run:*` goes on to open
    it, and with Xcode 27 hangs there (`Connecting to: <sim>`), so the command is stopped then.
-   It may take 30 minutes (`BRIGADE_PREVIEW_INSTALL_MS`);
+   It may take 30 minutes (`BRIGADE_PREVIEW_INSTALL_MS`). An app it installed is then closed
+   (`simctl terminate`, `am force-stop`) before its link opens: `expo run:android` opens it on
+   the computer's LAN address and port 8081 before it ends, and the app, starting with that
+   link, dropped the preview's opened 360 ms after (tested on a Pixel 9 Pro emulator,
+   Android 16): it stayed on "There was a problem loading the project";
 3. on Android, has the device reach the preview's ports at its own `localhost` (`adb reverse`):
    the app does not depend on the computer's LAN address, which `expo run:android` would use;
 4. opens `url`, `${PORT}` being the preview's port. On Android with `am start -a VIEW`. iOS
