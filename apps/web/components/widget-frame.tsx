@@ -290,6 +290,9 @@ function useNearView(element: RefObject<HTMLElement | null>, always: boolean) {
   return near
 }
 
+/** How long a loaded page that never says its height waits behind its screenshot. */
+const SHOW_ANYWAY_MS = 5000
+
 /** The height each page last reported, so a frame mounted again opens at it. */
 const knownHeights = new Map<string, number>()
 const KNOWN_HEIGHTS_MAX = 200
@@ -357,7 +360,12 @@ export function WidgetPageFrame({
   // document, not an error page), then painted, in the same frame as its screenshot goes: no
   // fade, which would show the thread through both, nor a blank frame before it has drawn.
   useEffect(() => {
-    if (!loaded || reported === undefined || drawn) return
+    if (!loaded || drawn) return
+    // A page whose bridge never says its height shows anyway, after a while.
+    if (reported === undefined) {
+      const late = setTimeout(() => setDrawn(true), SHOW_ANYWAY_MS)
+      return () => clearTimeout(late)
+    }
     let next = requestAnimationFrame(() => {
       next = requestAnimationFrame(() => setDrawn(true))
     })
@@ -464,7 +472,13 @@ export function WidgetFullScreen({
 }
 
 /** The button that opens a widget full screen. */
-export function FullScreenButton({ onClick }: { onClick: () => void }) {
+export function FullScreenButton({
+  onClick,
+  className,
+}: {
+  onClick: () => void
+  className?: string
+}) {
   return (
     <Button
       variant="ghost"
@@ -472,7 +486,7 @@ export function FullScreenButton({ onClick }: { onClick: () => void }) {
       aria-label="Full screen"
       tooltip="Full screen"
       onClick={onClick}
-      className="text-muted-foreground"
+      className={cn('text-muted-foreground', className)}
     >
       <Maximize2 />
     </Button>

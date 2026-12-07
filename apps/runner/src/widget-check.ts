@@ -75,19 +75,25 @@ const DRAWN = `(() => {
   if (!body) return false
   if (body.innerText.trim()) return true
   const media = 'img,svg,canvas,video,picture,input,button,textarea,select,iframe,object,embed'
-  const painted = (e) => {
-    const s = getComputedStyle(e)
-    if (s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false
-    if (e.matches(media)) return true
+  const paints = (s) => {
     const clear = (c) => !c || c === 'transparent' || /rgba?\\([^)]*,\\s*0\\)$/.test(c)
     return !clear(s.backgroundColor) || s.backgroundImage !== 'none' || s.boxShadow !== 'none' ||
       ['Top', 'Right', 'Bottom', 'Left'].some((side) =>
         parseFloat(s['border' + side + 'Width']) > 0 && s['border' + side + 'Style'] !== 'none' &&
         !clear(s['border' + side + 'Color']))
   }
+  // Its own box, or one its ::before or ::after draws (text, or a painted box).
+  const pseudo = (e, which) => {
+    const s = getComputedStyle(e, which)
+    if (s.display === 'none' || s.content === 'none' || s.content === 'normal') return false
+    return paints(s) || s.content.replace(/^["']|["']$/g, '').trim() !== ''
+  }
   return [body, ...body.querySelectorAll('*')].some((e) => {
     const r = e.getBoundingClientRect()
-    return r.width > 0 && r.height > 0 && painted(e)
+    if (!(r.width > 0 && r.height > 0)) return false
+    const s = getComputedStyle(e)
+    if (s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false
+    return e.matches(media) || paints(s) || pseudo(e, '::before') || pseudo(e, '::after')
   })
 })()`
 
@@ -191,9 +197,14 @@ async function main(input: WidgetCheckInput): Promise<WidgetCheckResult> {
         break
       }
       if (!((await tab.evaluate(DRAWN)) as boolean)) {
-        errors.add('the page is empty: nothing shows in it')
-        await tab.close()
-        break
+        // A page that draws nothing is refused; for a sketch, which may draw in ways this
+        // cannot see, it is only a warning.
+        if (!page) warnings.add('nothing seems to show in it: look at the screenshot')
+        else {
+          errors.add('the page is empty: nothing shows in it')
+          await tab.close()
+          break
+        }
       }
       let height = input.height
       if (!height) {

@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { WIDGET_PAGE_INPUT_MAX } from '@brigade/contracts'
 import { CHROMES } from '../src/chromes.js'
@@ -13,7 +14,7 @@ import type { WidgetCheckInput, WidgetCheckResult } from '../src/widget-check.js
 // own process. Skipped without Chrome.
 const chrome = CHROMES.some((p) => p && existsSync(p))
 const dir = mkdtempSync(join(tmpdir(), 'widget-check-'))
-const script = new URL('../src/widget-check.ts', import.meta.url).pathname
+const script = fileURLToPath(new URL('../src/widget-check.ts', import.meta.url))
 
 async function check(input: Omit<WidgetCheckInput, 'out' | 'name' | 'widths'>) {
   const { stdout } = await promisify(execFile)(
@@ -37,6 +38,28 @@ test('a sketch drawn with CSS alone shows', { skip: !chrome && 'no Chrome' }, as
   assert.deepEqual(result.errors, [])
   assert.equal(result.shots.length, 1)
 })
+
+test(
+  'a sketch drawn by CSS generated content shows',
+  { skip: !chrome && 'no Chrome' },
+  async () => {
+    const result = await check({
+      html: '<style>.swatch::before{content:\'\';display:block;width:200px;height:80px;background:linear-gradient(90deg,red,blue)}</style><div class="swatch"></div>',
+    })
+    assert.deepEqual(result.errors, [])
+    assert.deepEqual(result.warnings, [])
+  },
+)
+
+test(
+  'an empty sketch is only a warning: it may draw in ways the check cannot see',
+  { skip: !chrome && 'no Chrome' },
+  async () => {
+    const result = await check({ html: '<div></div>' })
+    assert.deepEqual(result.errors, [])
+    assert.match(result.warnings.join(), /nothing seems to show/)
+  },
+)
 
 test('an empty page is still refused', { skip: !chrome && 'no Chrome' }, async () => {
   const result = await check({

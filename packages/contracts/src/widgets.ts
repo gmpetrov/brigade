@@ -279,14 +279,25 @@ export function widgetShellDocument(src: string, title: string) {
   frame.title = ${JSON.stringify(title).replace(/</g, '\\u003c')}
   frame.src = ${JSON.stringify(url.href).replace(/</g, '\\u003c')}
   var loads = 0
+  var away = false
+  var navigated = function () {
+    if (away) return
+    away = true
+    parent.postMessage({ source: 'brigade-widget', type: 'navigated' }, '*')
+  }
   frame.addEventListener('load', function () {
     loads += 1
-    if (loads > 1) parent.postMessage({ source: 'brigade-widget', type: 'navigated' }, '*')
+    if (loads > 1) navigated()
+  })
+  // A page that sends itself elsewhere while it loads: its navigation is stopped by these rules
+  // (a violation here), and the frame may load only once.
+  document.addEventListener('securitypolicyviolation', function (event) {
+    if (event.effectiveDirective === 'frame-src') navigated()
   })
   addEventListener('message', function (event) {
     var data = event.data
     if (event.source === frame.contentWindow) {
-      if (loads > 1 || !data || data.source !== 'brigade-widget') return
+      if (away || loads > 1 || !data || data.source !== 'brigade-widget') return
       if (data.type !== 'height' && data.type !== 'error' && data.type !== 'open') return
       parent.postMessage(data, '*')
     } else if (event.source === parent && frame.contentWindow) {
