@@ -476,10 +476,15 @@ test('the pinned CLI is downloaded once, checked against its SHA-512', async () 
   const sum = createHash('sha512').update(archive).digest('hex')
   ;(agy.AGY_RELEASE.builds[build] as { sha512: string }).sha512 = sum
   try {
-    const bin = await agy.installAgy({ root: dir, fetchImpl, build })
+    // A sign-in waiting on the download says so (account.login.progress); once there, it does not.
+    let waited = 0
+    const onInstall = () => waited++
+    const bin = await agy.installAgy({ root: dir, fetchImpl, build, onInstall })
     assert.equal(execFileSync(bin).toString(), 'agy\n')
-    await agy.installAgy({ root: dir, fetchImpl, build })
+    assert.equal(waited, 1)
+    await agy.installAgy({ root: dir, fetchImpl, build, onInstall })
     assert.equal(fetched, 2)
+    assert.equal(waited, 1)
   } finally {
     ;(agy.AGY_RELEASE.builds[build] as { sha512: string }).sha512 = original
   }

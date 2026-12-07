@@ -581,6 +581,7 @@ async function start() {
     prompt: (loginId, prompt) =>
       connection.send({ type: 'account.login.prompt', loginId, ...prompt }),
     done: (loginId, done) => connection.send({ type: 'account.login.done', loginId, ...done }),
+    progress: (loginId, step) => connection.send({ type: 'account.login.progress', loginId, step }),
   })
   const loginFailed = (loginId: string, error: unknown) =>
     connection.send({ type: 'account.login.done', loginId, ok: false, error: String(error) })

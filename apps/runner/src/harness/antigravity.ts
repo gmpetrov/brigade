@@ -124,11 +124,18 @@ let installing: Promise<string> | undefined
  * a failed one is tried again at the next call.
  */
 export function installAgy(
-  options: { root?: string; fetchImpl?: typeof fetch; build?: Build } = {},
+  options: {
+    root?: string
+    fetchImpl?: typeof fetch
+    build?: Build
+    /** Called when it has to wait for the download (its own, or one already under way). */
+    onInstall?: () => void
+  } = {},
 ): Promise<string> {
   const root = options.root ?? AGY_INSTALL_ROOT
   const target = agyPath(root)
   if (existsSync(target)) return Promise.resolve(target)
+  options.onInstall?.()
   const custom = options.root !== undefined
   if (installing && !custom) return installing
   const work = (async () => {

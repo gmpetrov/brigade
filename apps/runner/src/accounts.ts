@@ -492,6 +492,8 @@ export class Accounts {
     private readonly send: {
       prompt: (loginId: string, prompt: Prompt) => void
       done: (loginId: string, done: Done) => void
+      /** It waits for its CLI to install first, before any prompt (account.login.progress). */
+      progress?: (loginId: string, step: 'installing') => void
     },
     /** The vendor CLI for a sign-in, installed if need be (vendor-cli.ts); tests give their own. */
     private readonly cliFor: typeof vendorCli = vendorCli,
@@ -550,12 +552,16 @@ export class Accounts {
       // Windows, when it has one; without (only the Claude app), the harnesses' copy, installed
       // too; a cloud computer's are Brigade's own already. Antigravity's is the runner's own
       // pinned copy, downloaded on first use.
+      // Its page says so while it installs, which looked stuck otherwise (people removed the
+      // sign-in within a minute, before its link came).
+      const onInstall = () => this.send.progress?.(loginId, 'installing')
       cli =
         account.provider === 'antigravity'
-          ? [await installAgy(), []]
+          ? [await installAgy({ onInstall }), []]
           : await this.cliFor(account.provider === 'codex' ? 'codex' : 'claude', {
               install: true,
               own: account.provider === 'codex' && !CLOUD,
+              onInstall,
             })
     } finally {
       this.installing.delete(loginId)

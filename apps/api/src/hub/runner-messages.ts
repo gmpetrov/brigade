@@ -175,7 +175,11 @@ async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
       console.error(`goal measurement from ${runner.computerId} failed`, error),
     )
 
-  if (message.type === 'account.login.prompt' || message.type === 'account.login.done')
+  if (
+    message.type === 'account.login.progress' ||
+    message.type === 'account.login.prompt' ||
+    message.type === 'account.login.done'
+  )
     return noteLogin(hub, conn, message)
 
   // A call held for a person hears its result on this connection while it is still the computer's.
@@ -481,13 +485,30 @@ async function hello(
 }
 
 /** A sign-in the runner runs said where it stands: its member hears it. */
-async function noteLogin(
+/** Exported for its tests. */
+export async function noteLogin(
   hub: WorkspaceHub,
   conn: RunnerConn,
-  message: Extract<RunnerToApi, { type: 'account.login.prompt' | 'account.login.done' }>,
+  message: Extract<
+    RunnerToApi,
+    { type: 'account.login.progress' | 'account.login.prompt' | 'account.login.done' }
+  >,
 ) {
   const login = loginById(message.loginId)
   if (!login || login.computerId !== conn.computerId) return
+  // Its CLI installs first: said only while nothing came of it yet, so a late one never hides
+  // the sign-in's link or outcome.
+  if (message.type === 'account.login.progress') {
+    if (login.finishing || login.last.state !== 'starting') return
+    const last = {
+      type: 'account.login' as const,
+      accountId: login.accountId,
+      state: message.step,
+    }
+    updateLogin(login.loginId, { last })
+    hub.sendToMember(login.memberId, last)
+    return
+  }
   if (message.type === 'account.login.prompt') {
     const last = {
       type: 'account.login' as const,

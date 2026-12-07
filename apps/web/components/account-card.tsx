@@ -365,6 +365,13 @@ export function AccountLoginSteps({
           Starting {harnessLabel(a.provider)} sign-in on the computer…
         </p>
       )}
+      {login.state === 'installing' && (
+        <p className="text-muted-foreground">
+          Installing {a.provider === 'claude_code' ? 'Claude Code' : harnessLabel(a.provider)} on{' '}
+          {machineName(a.computer)}… This takes about a minute, the first time only. The sign-in
+          link shows here once it is done.
+        </p>
+      )}
       {login.state === 'open_url' && login.flow === 'device' && (
         <>
           <p>

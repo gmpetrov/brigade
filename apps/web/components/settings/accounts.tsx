@@ -27,6 +27,7 @@ import {
   type AccountLogin,
   type ComputersResponse,
 } from '@/lib/api'
+import { heardLogins } from '@/lib/thread-sign-in'
 import { useLive } from '@/lib/use-live'
 
 export default function Accounts() {
@@ -46,11 +47,19 @@ export default function Accounts() {
     return () => clearInterval(timer)
   }, [reloadAccounts])
 
-  useLive((message) => {
-    if (message.type !== 'account.login') return
-    setLogins((current) => ({ ...current, [message.accountId]: message }))
-    if (message.state === 'done' || message.state === 'failed') void accounts.reload()
-  })
+  useLive(
+    (message) => {
+      if (message.type !== 'account.login') return
+      setLogins((current) => heardLogins(current, message))
+      if (message.state === 'done' || message.state === 'failed') void accounts.reload()
+    },
+    () => {
+      // What the socket said while it was down is lost: a sign-in heard installing may have its
+      // link by now. The list says where each stands, so nothing heard before outranks it.
+      setLogins((current) => heardLogins(current, 'reconnected'))
+      void accounts.reload()
+    },
+  )
 
   async function resumeProvider(provider: Account['provider']) {
     setError(undefined)
