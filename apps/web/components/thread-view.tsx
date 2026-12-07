@@ -2028,7 +2028,7 @@ function WidgetHeader({
   onFullScreen: () => void
 }) {
   return (
-    <div className="flex min-h-9 items-center justify-between gap-2 border-b py-1 pr-1.5 pl-3">
+    <div className="flex h-8 items-center justify-between gap-2 bg-muted pr-1 pl-3">
       {title}
       <FullScreenButton onClick={onFullScreen} />
     </div>
@@ -2039,10 +2039,10 @@ function WidgetHeader({
 function WidgetCard({ widget }: { widget: Widget }) {
   const [full, setFull] = useState(false)
   return (
-    <Collapsible className="overflow-hidden rounded-xl border">
+    <Collapsible className="overflow-hidden rounded-md border">
       <WidgetHeader
         title={
-          <CollapsibleTrigger className="group flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+          <CollapsibleTrigger className="group flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground/90 hover:text-foreground">
             <span className="truncate">{widget.title}</span>
             <ChevronRight
               className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90"
@@ -2052,7 +2052,7 @@ function WidgetCard({ widget }: { widget: Widget }) {
         }
         onFullScreen={() => setFull(true)}
       />
-      <CollapsibleContent className="border-b p-3">
+      <CollapsibleContent className="bg-muted px-3 pb-3">
         <ToolCode code={widget.html} language="html" />
       </CollapsibleContent>
       <div className="p-4">
@@ -2069,9 +2069,13 @@ function WidgetCard({ widget }: { widget: Widget }) {
 function WidgetPageCard({ info }: { info: WidgetPageInfo }) {
   const [full, setFull] = useState(false)
   return (
-    <div className="overflow-hidden rounded-xl border">
+    <div className="overflow-hidden rounded-md border">
       <WidgetHeader
-        title={<span className="min-w-0 truncate text-xs text-muted-foreground">{info.title}</span>}
+        title={
+          <span className="min-w-0 truncate text-xs font-medium text-foreground/90">
+            {info.title}
+          </span>
+        }
         onFullScreen={() => setFull(true)}
       />
       <WidgetPageFrame info={info} />
