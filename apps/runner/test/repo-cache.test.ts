@@ -311,6 +311,16 @@ test('rebuilding a cache preserves surviving objects of branches deleted upstrea
     join(packDir, 'pack-0000000000000000000000000000000000000000.idx'),
     await readFile(join(packDir, realIdx)),
   )
+  // Also plant a truncated 10-byte .idx + .pack pair (git show-index exits 128): rescue must skip
+  // it as corrupt rather than aborting the rebuild.
+  await writeFile(
+    join(packDir, 'pack-1111111111111111111111111111111111111111.idx'),
+    Buffer.alloc(10),
+  )
+  await writeFile(
+    join(packDir, 'pack-1111111111111111111111111111111111111111.pack'),
+    Buffer.alloc(32),
+  )
   // Also plant a corrupt loose object not in staging to prove rescue skips damaged loose objects.
   const badSha = 'deadbeef'.repeat(5)
   await mkdir(join(cache, 'objects', badSha.slice(0, 2)), { recursive: true })

@@ -334,7 +334,8 @@ const missingInStaging = (shas) => {
 const OS_ERR = /input\\/output error|permission denied|too many open files|out of memory|cannot allocate memory|no space left|resource temporarily unavailable/i
 const isGitContentFailure = (err) => {
   if (!err || typeof err.code === 'string' || err.signal) return false
-  if (typeof err.status !== 'number' || err.status <= 0 || err.status >= 128) return false
+  // git die() exits with 128 on corrupt pack/idx content; > 128 indicates a signal exit.
+  if (typeof err.status !== 'number' || err.status <= 0 || err.status > 128) return false
   return !OS_ERR.test(String(err.stderr || ''))
 }
 // 1. Intact packfiles that hold at least one object absent from the fresh clone.
