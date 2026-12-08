@@ -295,10 +295,15 @@ const HEX2 = /^[0-9a-f]{2}$/
 const HEX38 = /^[0-9a-f]{38}$/
 const MAX_BUF = 256 * 1024 * 1024
 
-const statOrNull = (p) => { try { return statSync(p) } catch { return null } }
+const statOrNull = (p) => {
+  try { return statSync(p) } catch (err) {
+    if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) return null
+    throw err
+  }
+}
 const readdirOrEmpty = (p) => {
   try { return readdirSync(p) } catch (err) {
-    if (err && err.code === 'ENOENT') return []
+    if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) return []
     throw err
   }
 }
@@ -326,7 +331,12 @@ const missingInStaging = (shas) => {
   return missing
 }
 
-const OS_ERR = /input\\/output error|permission denied|too many open files|out of memory/i
+const OS_ERR = /input\\/output error|permission denied|too many open files|out of memory|cannot allocate memory|no space left|resource temporarily unavailable/i
+const isGitContentFailure = (err) => {
+  if (!err || typeof err.code === 'string' || err.signal) return false
+  if (typeof err.status !== 'number' || err.status <= 0 || err.status >= 128) return false
+  return !OS_ERR.test(String(err.stderr || ''))
+}
 // 1. Intact packfiles that hold at least one object absent from the fresh clone.
 const oldPackDir = join(oldObjects, 'pack')
 const stagingPackDir = join(stagingObjects, 'pack')
@@ -353,8 +363,7 @@ for (const name of readdirOrEmpty(oldPackDir)) {
       maxBuffer: MAX_BUF,
     })
   } catch (err) {
-    if (err && typeof err.code === 'string') throw err
-    if (OS_ERR.test(String(err && err.stderr ? err.stderr : ''))) throw err
+    if (!isGitContentFailure(err)) throw err
     continue
   }
   const shas = []
@@ -366,8 +375,7 @@ for (const name of readdirOrEmpty(oldPackDir)) {
   try {
     execFileSync('git', ['verify-pack', oldIdx], { stdio: 'pipe', maxBuffer: MAX_BUF })
   } catch (err) {
-    if (err && typeof err.code === 'string') throw err
-    if (OS_ERR.test(String(err && err.stderr ? err.stderr : ''))) throw err
+    if (!isGitContentFailure(err)) throw err
     continue
   }
   mkdirSync(stagingPackDir, { recursive: true })
@@ -410,7 +418,10 @@ for (const sha of missingInStaging(loose)) {
   try {
     const inflated = inflateSync(raw)
     if (createHash('sha1').update(inflated).digest('hex') !== sha) continue
-  } catch { continue }
+  } catch (err) {
+    if (!err || typeof err.code !== 'string' || !err.code.startsWith('Z_')) throw err
+    continue
+  }
   mkdirSync(dstDir, { recursive: true })
   try {
     try {
