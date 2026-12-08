@@ -47,7 +47,7 @@ export type BrowserBridge = {
   /** Shows the view at rect (CSS px in the page), creating it on url when missing or discarded. */
   show(id: string, rect: BrowserRect, url?: string): void
   hide(id: string): void
-  /** A picture of the view (PNG data URL) taken just before hiding it: shown in its place while a menu is open over it. */
+  /** A picture of the view (PNG data URL), shown in its place while a menu is open over it: the page hides the view once it shows. */
   freeze(id: string): Promise<string | undefined>
   navigate(id: string, url: string): void
   back(id: string): void

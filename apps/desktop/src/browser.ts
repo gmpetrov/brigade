@@ -687,10 +687,9 @@ export function registerBrowser(allowed: (event: IpcMainEvent | IpcMainInvokeEve
   answer('freeze', async (id) => {
     const found = tab(id)
     if (!found?.shown) return undefined
-    const picture = await capture(found)
-    // Unless closed meanwhile.
-    if (tabs.get(found.id) === found && found.shown) hide(found)
-    return picture
+    // The dashboard hides the view itself once the picture is on screen in its place: hidden
+    // here, the place was empty for a frame or two, and the page flickered on each menu.
+    return capture(found)
   })
   answer('capture', async (id) => {
     const found = tab(id)
