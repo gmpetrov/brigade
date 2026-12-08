@@ -176,18 +176,38 @@ export function BrowserPanel({
     const check = () => {
       const box = area.current?.getBoundingClientRect()
       if (!box) return
-      // A tooltip is left under it: freezing the page on each hover would flicker.
-      const over = [...document.querySelectorAll<HTMLElement>(COVERS)].some(
-        (el) =>
-          !el.querySelector('[data-slot="tooltip-content"], [role="tooltip"]') &&
-          overlaps(el.getBoundingClientRect(), box),
-      )
+      const over = [...document.querySelectorAll<HTMLElement>(COVERS)].some((el) => {
+        // A tooltip is left under it: freezing the page on each hover would flicker.
+        if (el.querySelector('[data-slot="tooltip-content"], [role="tooltip"]')) return false
+        const rect = el.getBoundingClientRect()
+        // A menu not placed yet waits above the window (Radix's popper): it may come over the
+        // view, so the view goes from its first frame, and comes back once it is placed away.
+        return rect.bottom <= 0 || overlaps(rect, box)
+      })
       setCovered(over)
     }
     check()
-    const observer = new MutationObserver(check)
-    observer.observe(document.body, { childList: true })
-    return () => observer.disconnect()
+    // Menus come in the page, then move into place by their style: both are watched, checked
+    // once a frame at most.
+    let frame = 0
+    const later = () => {
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          check()
+        })
+    }
+    const observer = new MutationObserver(later)
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'data-state'],
+    })
+    return () => {
+      observer.disconnect()
+      if (frame) cancelAnimationFrame(frame)
+    }
   }, [shown, nav.url])
 
   // Laid where the panel leaves room for it, as it moves; hidden while not shown or covered.
