@@ -77,6 +77,8 @@ type FilePanelProps = {
   previewCopy?: { teammateId: string; name: string; open: (path: string) => void }
   onOpen: OpenFile
   onClose: () => void
+  /** A library document renamed or moved from its menu, in a tab: its new path. */
+  onMoved?: (path: string) => void
 }
 
 /**
@@ -196,6 +198,7 @@ function ThreadFilePanel({
   previewCopy,
   onOpen,
   onClose: close,
+  onMoved,
 }: FilePanelProps) {
   const [file, setFile] = useState<ThreadFile>()
   /** A file of a library design: the design shows instead, on that page's board when it is one. */
@@ -413,7 +416,11 @@ function ThreadFilePanel({
         <DocumentView
           key={JSON.stringify(doc.target)}
           current={doc}
-          inTab={{ onClose, onOpen: (path) => onOpen({ path }) }}
+          inTab={{
+            onClose,
+            onOpen: (path) => onOpen({ path }),
+            onMoved: (path) => onMoved?.(path),
+          }}
         />
       </SidePanel>
     )

@@ -11,6 +11,7 @@ import {
   sideMove,
   sideOpen,
   sideOpenDevice,
+  sideRetarget,
   sideSelect,
   sideUpdate,
   tabKey,
@@ -214,4 +215,24 @@ test('a side chat deleted elsewhere loses its tab, once the side chats are known
   assert.deepEqual(keys(kept), ['side-chat:a'])
   assert.equal(kept.active, 'side-chat:a')
   assert.equal(sideChatsKept(side, ['a', 'b']), side)
+})
+
+test('a file tab renamed from its menu follows its file, in its place', () => {
+  let side = sideOpen(EMPTY_SIDE, { kind: 'file', path: 'Projects/a.md' })
+  side = sideOpen(side, { kind: 'preview' })
+  side = sideSelect(side, 'file::Projects/a.md')
+  const moved = sideRetarget(side, 'file::Projects/a.md', { kind: 'file', path: 'Projects/b.md' })
+  assert.deepEqual(keys(moved), ['file::Projects/b.md', 'preview'])
+  assert.equal(moved.active, 'file::Projects/b.md')
+  // Its old path opens anew, as any other file.
+  const again = sideOpen(moved, { kind: 'file', path: 'Projects/a.md' })
+  assert.deepEqual(keys(again), ['file::Projects/b.md', 'file::Projects/a.md', 'preview'])
+  // Onto a path a tab shows already: that tab takes over.
+  const both = sideOpen(moved, { kind: 'file', path: 'Projects/c.md' })
+  const merged = sideRetarget(sideSelect(both, 'file::Projects/b.md'), 'file::Projects/b.md', {
+    kind: 'file',
+    path: 'Projects/c.md',
+  })
+  assert.deepEqual(keys(merged), ['file::Projects/c.md', 'preview'])
+  assert.equal(merged.active, 'file::Projects/c.md')
 })

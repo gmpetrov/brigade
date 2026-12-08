@@ -108,6 +108,23 @@ export function sideUpdate(side: ThreadSide, key: string, change: Partial<SideTa
   return changed ? { ...side, tabs } : side
 }
 
+/**
+ * A tab whose file moved (a library document renamed from its menu): it shows it at its new
+ * path, in its place and in front if it was. One already open on that path takes over instead.
+ */
+export function sideRetarget(side: ThreadSide, key: string, tab: SideTab): ThreadSide {
+  const at = side.tabs.findIndex((t) => tabKey(t) === key)
+  if (at < 0) return side
+  const next = tabKey(tab)
+  if (next === key) return side
+  if (side.tabs.some((t) => tabKey(t) === next)) {
+    const closed = sideClose(side, key)
+    return side.active === key ? { ...closed, active: next } : closed
+  }
+  const tabs = side.tabs.map((t, i) => (i === at ? tab : t))
+  return { ...side, tabs, ...(side.active === key ? { active: next } : {}) }
+}
+
 /** Removes tabs whose surface can no longer show here (no device, no changes…). */
 export function sideKeep(side: ThreadSide, keep: (tab: SideTab) => boolean): ThreadSide {
   let next = side

@@ -209,6 +209,7 @@ import {
   deviceShown,
   sideOpen,
   sideOpenDevice,
+  sideRetarget,
   sideSelect,
   sideUpdate,
   tabKey,
@@ -2070,6 +2071,9 @@ export function ThreadConversation({
                       : undefined
                   }
                   onOpen={openFile}
+                  onMoved={(path) =>
+                    changeSide((s) => sideRetarget(s, tabKey(file), { ...file, path }))
+                  }
                   onClose={() => closeTab(tabKey(file))}
                 />
               )}

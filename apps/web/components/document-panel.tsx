@@ -478,6 +478,8 @@ export function DocumentPanel() {
  */
 export type DocumentInTab = {
   onClose: () => void
+  /** Renamed or moved from its menu: the tab follows it to its new path. */
+  onMoved: (path: string) => void
   /** A file to open beside it (a copy made of it), by its library path. */
   onOpen: (path: string) => void
 }
@@ -504,7 +506,9 @@ export function DocumentView({
   const open = inTab
     ? (d: OpenDocument) => inTab.onOpen(d.subtitle ? `${d.subtitle}/${d.title}` : d.title)
     : panel.open
-  const replace = inTab ? () => {} : panel.replace
+  const replace = inTab
+    ? (d: OpenDocument) => inTab.onMoved(d.subtitle ? `${d.subtitle}/${d.title}` : d.title)
+    : panel.replace
   const shown = !hidden
   const { me, teammates } = useDashboard()
   const swipe = useSwipeDown(minimize)
@@ -520,7 +524,9 @@ export function DocumentView({
   // Each Rename or Move dialog opened, numbered: a late answer closes only its own.
   const dialogs = useRef(0)
   // Each tab opens on the file, unless it was opened on its History.
-  useEffect(() => setHistory(!inTab && historyFor === key), [key, historyFor, inTab])
+  // By whether it is in a tab, not by its callbacks: a render of the thread keeps History open.
+  const tabbedIn = Boolean(inTab)
+  useEffect(() => setHistory(!tabbedIn && historyFor === key), [key, historyFor, tabbedIn])
   const libraryId = current?.target.kind === 'library' ? current.target.id : null
   const looked = useLibraryFile(libraryId)
   // Where it is now (moved since it opened, it says so), else where it was opened from.
