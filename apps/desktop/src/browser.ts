@@ -287,14 +287,19 @@ function create(id: string, url: string): Tab | undefined {
   tabs.set(id, tab)
   discarded.delete(id)
   follow(tab)
-  void asChrome(tab.contents).finally(() => tab.contents.loadURL(url).catch(() => {}))
+  // Its hints set before the load starts, without waiting on them: the command reaches the
+  // page's renderer only once a load has started one, so awaiting it first never loaded.
+  void asChrome(tab.contents)
+  void tab.contents.loadURL(url).catch(() => {})
   return tab
 }
 
 /**
  * The tab says it is Chrome in client hints too, as in its user agent (browserSession): set
  * through the page's DevTools protocol, the one way to set them, before its first page. Not
- * when another debugger holds it already: it then says what Chromium says.
+ * when another debugger holds it already: it then says what Chromium says. The command is sent
+ * before the first await, so a load started right after already goes out with them; its answer
+ * waits on the page's renderer, which only that load makes.
  */
 async function asChrome(contents: Electron.WebContents) {
   try {
