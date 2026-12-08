@@ -45,6 +45,7 @@ const { closeSideChat, openSideChat, sideChatRefusal, sideChatsOf, sideOf, sideC
   await import('../src/side-chats.js')
 const { requestMove, sideChatsAtWork } = await import('../src/move.js')
 const { retryThread } = await import('../src/work.js')
+const { asOfNow, commandExpired } = await import('../src/runner-commands.js')
 const { loadThread } = await import('../src/thread-spec.js')
 const { sidesFor } = await import('../src/hub/workspace-hub.js')
 const { handleChildCall, noteChildEvents, settleStrandedChildren } =
@@ -317,6 +318,11 @@ test(
       data: { move: Prisma.DbNull, computerId: elsewhere.id },
     })
     assert.match((await sideChatRefusal(chat as never)) ?? '', /moved to another computer/)
+    // Never used, it is not opened again there: a new one is, beside the thread where it is now.
+    const there = await openSideChat(db, as(ids.member), parent.id)
+    assert.notEqual(there.id, opened.id)
+    assert.equal((await loadThread(db, there.id)).computer.id, elsewhere.id)
+    assert.equal((await openSideChat(db, as(ids.member), parent.id)).id, there.id)
     // Any other thread: nothing to refuse.
     assert.equal(await sideChatRefusal((await loadThread(db, parent.id)) as never), undefined)
     // Nor is a failed turn of it tried again on the old computer.
@@ -355,6 +361,42 @@ test(
     await prisma.session.update({ where: { id: chat.id }, data: { status: 'running' } })
     assert.equal(await sideChatsAtWork(db, parent.id), true)
     await prisma.session.update({ where: { id: chat.id }, data: { status: 'idle' } })
+    assert.equal(await sideChatsAtWork(db, parent.id), false)
+  },
+)
+
+test(
+  'a side chat message kept as its thread began moving is not sent to the old computer',
+  { skip },
+  async () => {
+    const parent = await parentThread({ status: 'idle' })
+    const db = scoped(scope)
+    const chat = await openSideChat(db, as(ids.member), parent.id)
+    const kept = {
+      type: 'thread.prompt',
+      commandId: `cmd-race-${chat.id}`,
+      thread: { sessionId: chat.id },
+      then: [],
+    }
+    await prisma.runnerCommand.create({
+      data: {
+        id: kept.commandId,
+        ...scope,
+        computerId,
+        sessionId: chat.id,
+        type: 'thread.prompt',
+        message: kept,
+      } as never,
+    })
+    // Kept before the move: it goes, and the move waits for it.
+    assert.ok(await asOfNow(computerId, kept as never))
+    // The move began between its check and its keeping: not sent, and the move goes on.
+    await prisma.session.update({
+      where: { id: parent.id },
+      data: { move: { to: 'elsewhere', phase: 'waiting' } },
+    })
+    assert.equal(await asOfNow(computerId, kept as never), null)
+    assert.equal(await commandExpired(kept.commandId), true)
     assert.equal(await sideChatsAtWork(db, parent.id), false)
   },
 )

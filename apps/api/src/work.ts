@@ -23,7 +23,7 @@ import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
 import { scoped, type Scope, type ScopedDb } from './db.js'
 import { refuseWhileDeleting } from './deletion-fence.js'
 import { describeError, hubs, threadUpdated } from './hub.js'
-import { isKept } from './runner-commands.js'
+import { commandExpired, isKept } from './runner-commands.js'
 import { goalCommandRefusal } from './goals.js'
 import { deleteThread } from './thread-delete.js'
 import { sideChatRefusal } from './side-chats.js'
@@ -212,8 +212,9 @@ export async function promptThread(
   )
   const [first, ...then] = specs
   const commandId = options.commandId ?? randomUUID()
+  let sent: Awaited<ReturnType<typeof promptThread>>
   try {
-    return await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
+    sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
       type: 'thread.prompt',
       commandId,
       thread: first!,
@@ -236,6 +237,16 @@ export async function promptThread(
     )
     return 'queued'
   }
+  // A side chat whose thread began moving while this was on its way: not sent (asOfNow).
+  if ((thread as { side?: boolean }).side && (await commandExpired(commandId))) {
+    const refused = await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])
+    throw new HTTPException(409, {
+      message:
+        refused ??
+        'This side chat’s thread moved to another computer. Open a new side chat beside it there.',
+    })
+  }
+  return sent
 }
 
 /**

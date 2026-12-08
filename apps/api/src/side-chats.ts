@@ -54,7 +54,12 @@ export async function openSideChat(db: ScopedDb, scope: WorkspaceScope, parentId
   // tab deletes nothing (closeSideChat), so none piles up, and none is lost to a race between a
   // close and its first message.
   const fresh = await db.session.findFirst({
-    where: { parentId: parent.id, startedByMemberId: scope.memberId, ...UNUSED },
+    where: {
+      parentId: parent.id,
+      startedByMemberId: scope.memberId,
+      computerId: parent.computer.id,
+      ...UNUSED,
+    },
     orderBy: { createdAt: 'asc' },
     select: { id: true, title: true, status: true, createdAt: true },
   })

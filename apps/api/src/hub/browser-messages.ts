@@ -206,17 +206,25 @@ async function openTerminal(
   ])
   if (!spec) return fail('This thread has no account on this computer')
   // Closed, or its dashboard gone, while its spec was made: it never goes to the computer.
-  if (!hub.browsers.has(conn)) return hub.removeTerminal(conn, message.terminalId)
-  if (!conn.terminals.some((t) => t.terminalId === message.terminalId)) return
-  const sent = await hub.dispatch(thread.computer, {
-    type: 'terminal.open',
-    terminalId: message.terminalId,
-    thread: spec,
-    memberId: scope.memberId,
-    ...(user?.name ? { memberName: user.name.slice(0, 200) } : {}),
-    cols: message.cols,
-    rows: message.rows,
-  })
+  const relayed = () =>
+    hub.browsers.has(conn) && conn.terminals.some((t) => t.terminalId === message.terminalId)
+  if (!relayed()) return hub.removeTerminal(conn, message.terminalId)
+  // Checked again once packed, as it is sent or queued: the dashboard may leave meanwhile, and
+  // then nothing would close the shell it opens.
+  const sent = await hub.dispatch(
+    thread.computer,
+    {
+      type: 'terminal.open',
+      terminalId: message.terminalId,
+      thread: spec,
+      memberId: scope.memberId,
+      ...(user?.name ? { memberName: user.name.slice(0, 200) } : {}),
+      cols: message.cols,
+      rows: message.rows,
+    },
+    relayed,
+  )
+  if (!relayed()) return
   // A member's own computer that is not connected: said at once, not left loading.
   if (sent === 'offline')
     return fail('The computer is offline. Open Brigade on it, then try again.')

@@ -504,11 +504,14 @@ export class WorkspaceHub {
    * runner connects; the same, without starting it, while its runner restarts into an update. A
    * member's machine that is offline returns 'offline'. A command with a commandId is kept until
    * its runner acknowledges it, and sent again when it reconnects (src/runner-commands.ts):
-   * queued, it survives a restart of the API or of this hub.
+   * queued, it survives a restart of the API or of this hub. One that is not kept goes only while
+   * `wanted` still holds once it is packed (a terminal whose dashboard left meanwhile): otherwise
+   * it is neither sent nor queued, and 'queued' is returned.
    */
   async dispatch(
     computer: { id: string; kind: string; organizationId?: string; workspaceId?: string },
     message: ApiToRunner,
+    wanted?: () => boolean,
   ): Promise<'sent' | 'queued' | 'offline'> {
     const updating = this.isRestarting(computer.id)
     const conn = this.runners.get(computer.id)
@@ -536,6 +539,8 @@ export class WorkspaceHub {
       }
       const done = thread ? await this.inThreadOrder(thread, go) : await go()
       if (done) return done
+    } else if (wanted && !wanted()) {
+      return 'queued'
     } else if (
       this.sendToRunner(computer.id, this.runners.get(computer.id) === conn ? message : whole)
     ) {

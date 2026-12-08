@@ -60,3 +60,12 @@ test("a dashboard that leaves: its terminals' queued opens go", () => {
   hub.browserClosed(browser)
   assert.deepEqual(queuedOpens(), ['terminal.close x'])
 })
+
+test('an open whose dashboard left while it was packed is neither sent nor queued', async () => {
+  const { hub, queuedOpens } = setup()
+  const message = { type: 'terminal.open', terminalId: 't-3', cols: 80, rows: 24 }
+  const sent = await hub.dispatch({ id: 'comp-2', kind: 'cloud' }, message as never, () => false)
+  assert.equal(sent, 'queued')
+  assert.ok(!queuedOpens().includes('terminal.open t-3'))
+  assert.ok(!(hub as unknown as { queued: Map<string, unknown[]> }).queued.get('comp-2')?.length)
+})
