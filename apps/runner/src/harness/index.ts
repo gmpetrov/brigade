@@ -218,6 +218,8 @@ export type {
 export type ThreadContext = {
   /** A teammate's own mirror of the library, filled before its first thread here. */
   libraryDir: (teammateId: string) => Promise<string>
+  /** Downloads a library file kept off this computer into the teammate's mirror (library.ts fetch). */
+  fetchLibrary?: (teammateId: string, path: string) => Promise<string>
   memoryFor: (teammateId: string) => MemorySnapshot
   callLibrary: LibraryCaller
   /** Create, list or change the teammate's schedules. */
@@ -544,8 +546,12 @@ function createAgent(
   const passing = !!spec.pass && chief
   const tools = passing
     ? {
-        search_workspace: libraryTools({ ...library, access: 'read', folders: [] })
-          .search_workspace!,
+        search_workspace: libraryTools({
+          ...library,
+          access: 'read',
+          folders: [],
+          fetchFile: undefined,
+        }).search_workspace!,
         list_items: listTools(callSchedule).list_items!,
         ...chiefTools(callSchedule, { pass: true, acts: spec.pass?.acts === true }),
       }
@@ -2975,6 +2981,11 @@ export class HarnessThread {
         renderDesign: (folder, options) =>
           renderDesign(resolvePath(this.workDir, folder), this.runAs, options),
         tools: this.spec.tools,
+        ...(this.context.fetchLibrary
+          ? {
+              fetchFile: (path: string) => this.context.fetchLibrary!(this.spec.teammate.id, path),
+            }
+          : {}),
         widgets: {
           check: (input) =>
             checkWidget(

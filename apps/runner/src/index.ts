@@ -508,6 +508,7 @@ async function start() {
       connection.send({ type: 'thread.handoff', sessionId, fromTeammateId, teammateIds }),
     context: {
       libraryDir: (teammateId) => library.view(teammateId),
+      fetchLibrary: (teammateId, path) => library.fetch(teammateId, path),
       memoryFor: (teammateId) => library.memoryFor(teammateId),
       bundles,
       uploadFile: (input) => attachments.upload(input),

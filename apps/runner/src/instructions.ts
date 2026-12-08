@@ -34,6 +34,7 @@ import {
 } from '@brigade/contracts'
 import { CLOUD } from './config.js'
 import { WINDOWS } from './windows.js'
+import { STAND_IN } from './library.js'
 import {
   memorySection,
   MEMORY_DIR,
@@ -132,6 +133,8 @@ export function instructions(
       `\`${DESIGN_MANIFEST}\`, \`${DESIGN_KNOBS}\` and assets); and a design system as \`@[name](design-system:path)\`: ` +
       `the one named, its folder at ${libraryDir}/path. A file put in a document, written \`asset:<id>\` in its ` +
       `text, is at ${libraryDir}/<the document's path>.files/<id>/<its name>. ` +
+      'Videos, audio and files over 100 MB are downloaded only when needed: where only ' +
+      `\`<name>${STAND_IN}\` is there, call \`library_fetch\` with its path to get the file. ` +
       'Asked to build a design in a product, match it at ' +
       "each of its viewports with the product's own components and conventions, and use the values in its " +
       `\`${DESIGN_KNOBS}\`. ` +

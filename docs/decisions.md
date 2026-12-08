@@ -725,7 +725,14 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   files put in a library file's documents are in the manifest too, beside it at `<document>.files/<id>/<name>`
   (`mirroredAssets`): those read back after their upload, whose SHA-256 the runner checks, fetched by their id
   from the same route; a library file of the same path wins. An upload that lands tells the runners at once
-  (`library.changed`), so a line handed over right after finds its file (docs/lists.md).
+  (`library.changed`), so a line handed over right after finds its file (docs/lists.md). Videos, audio and files
+  over 100 MB (`onDemand`) are downloaded only when a teammate asks: until then the mirror holds
+  `<name>.not-downloaded`, a note saying to call `library_fetch`, which syncs at once with that file asked for and
+  gives its path. A fetched file is linked into every mirror that may read it and stays while its bytes were
+  fetched or read in the last 7 days (`library-fetched.json`, and the store file's access time); then it goes back
+  to its note and its bytes leave the store. Files in a `.design` or `.webapp` folder are always mirrored, since
+  their page loads them by path. Dec 8: media were 5.8 of the library's 5.9 GB, copied to every computer, while
+  teammates read text and images; search, the API and R2 are unchanged.
 - **Designs** (`apps/api/src/designs.ts`, `@brigade/contracts` `design.ts`). A design is a library folder named
   `<name>.design` with `index.html` and `design.json` (title, description, design system, viewports, `boards`; a
   deck sets `kind: "slides"` and marks slides with `data-slide` and `data-notes`) at its top, and optionally

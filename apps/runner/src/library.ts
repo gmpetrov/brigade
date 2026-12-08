@@ -25,7 +25,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import { promisify } from 'node:util'
-import { libraryAccessFor, LibraryManifest } from '@brigade/contracts'
+import { DESIGN_SUFFIX, libraryAccessFor, LibraryManifest, TOOL_SUFFIX } from '@brigade/contracts'
 import { CLOUD, HOME, paths, type RunnerConfig } from './config.js'
 import type { MemorySnapshot } from './memory-layers.js'
 import { teammateUser } from './teammates.js'
@@ -42,8 +42,34 @@ const run = promisify(execFile)
 /** A teammate's own mirror of the library. */
 export const libraryDirFor = (teammateId: string) => join(LIBRARY_DIR, teammateUser(teammateId))
 
-type Index = Record<string, string> // path -> sha256 of the mirrored copy
+type Index = Record<string, string> // path -> sha256 of the mirrored copy, or REMOTE
 type Views = Record<string, Index> // teammate id -> its mirror
+
+/**
+ * Videos, audio and files over 100 MB are kept on a computer only once a teammate fetches one
+ * (library_fetch): 128 of them were 97% of a workspace's library (5.8 GB of 6), read by few turns,
+ * while its 700 text files were 10 MB. A design's or an app's own folder is mirrored whole, since
+ * its page loads its files by path.
+ */
+const ON_DEMAND_TYPES = /\.(mp4|m4v|mov|webm|mkv|avi|mp3|m4a|wav|aac|ogg|oga|opus|flac)$/i
+const ON_DEMAND_SIZE = 100 * 1024 * 1024
+export function onDemand(file: { path: string; size: number }) {
+  const whole = (part: string, suffix: string) =>
+    part.endsWith(suffix) && part.length > suffix.length
+  if (file.path.split('/').some((p) => whole(p, DESIGN_SUFFIX) || whole(p, TOOL_SUFFIX)))
+    return false
+  return ON_DEMAND_TYPES.test(file.path) || file.size > ON_DEMAND_SIZE
+}
+/** Beside a file kept off this computer, in its mirror: says so, and how to fetch it. */
+export const STAND_IN = '.not-downloaded'
+/** The index's mark for a file kept off this computer, its stand-in in its place. */
+const REMOTE = 'remote'
+/** A fetched file stays this long after it was last fetched or read, then goes until fetched again. */
+export const KEEP_FETCHED_MS = 7 * 24 * 60 * 60_000
+const standIn = (path: string) =>
+  `This file is in the workspace library but not on this computer: ${path}\n` +
+  'Videos, audio and files over 100 MB are downloaded only when needed. ' +
+  `Call the library_fetch tool with path "${path}" to download it here, in place of this note.\n`
 
 export class Library {
   private memory: LibraryManifest['memory'] = { workspace: '', teammates: {} }
@@ -55,6 +81,13 @@ export class Library {
   private readonly legacyIndexFile = join(paths.state, 'library.json')
   /** Teammates asked for since the last sync wrote the views file. */
   private readonly added = new Set<string>()
+  /** When each file kept on demand was last fetched, by its bytes' SHA-256. */
+  private readonly fetchedFile = join(paths.state, 'library-fetched.json')
+  /** Files kept on demand a teammate asked for since the last sync began: teammate id -> paths. */
+  private asked = new Map<string, Set<string>>()
+  /** Syncs begun, and the last that ended: a fetch waits for one begun after its ask. */
+  private begun = 0
+  private ended = 0
 
   constructor(private readonly config: RunnerConfig) {
     // Memory from the last sync, until the first one of this process.
@@ -94,9 +127,11 @@ export class Library {
       this.again = true
       return this.running
     }
+    const run = ++this.begun
     this.running = this.syncOnce()
       .catch((error) => console.warn(`library sync failed: ${String(error)}`))
       .finally(() => {
+        this.ended = run
         this.running = undefined
         if (this.again) {
           this.again = false
@@ -106,11 +141,35 @@ export class Library {
     return this.running
   }
 
-  private async readViews(): Promise<Views> {
-    return readFile(this.viewsFile, 'utf8').then(
-      (text) => JSON.parse(text) as Views,
-      () => ({}),
+  /**
+   * Download a file kept off this computer (a video, audio, a file over 100 MB) into the teammate's
+   * mirror, if it may read it: its path there. It stays KEEP_FETCHED_MS after its last use.
+   */
+  async fetch(teammateId: string, path: string): Promise<string> {
+    const asked = this.asked.get(teammateId) ?? new Set<string>()
+    asked.add(path)
+    this.asked.set(teammateId, asked)
+    const after = this.begun
+    for (let tries = 0; tries < 3 && this.ended <= after; tries++) await this.sync()
+    const target = inside(libraryDirFor(teammateId), path)
+    if (target && (await exists(target))) return target
+    throw new Error(
+      (await exists(`${target}${STAND_IN}`))
+        ? `Could not download ${path} now; try again shortly`
+        : `No library file you may read at ${path}`,
     )
+  }
+
+  /** When each file kept on demand was fetched; none from a file cut short (a write interrupted). */
+  private async readFetched(): Promise<Record<string, number>> {
+    const read = await readJson(this.fetchedFile)
+    return Object.fromEntries(
+      Object.entries(read ?? {}).filter(([, at]) => typeof at === 'number'),
+    ) as Record<string, number>
+  }
+
+  private async readViews(): Promise<Views> {
+    return ((await readJson(this.viewsFile)) as Views | undefined) ?? {}
   }
 
   private async syncOnce() {
@@ -162,11 +221,50 @@ export class Library {
       )
     }
 
+    // Files kept on demand that are here: asked for now, or fetched or read within KEEP_FETCHED_MS
+    // (the store file's access time, shared by its links, tells a read). Kept for every mirror
+    // that may read them, since a link costs nothing.
+    const asked = this.asked
+    this.asked = new Map()
+    const now = Date.now()
+    const fetchedAt = await this.readFetched()
+    for (const [teammateId, files] of wanted)
+      for (const f of files) if (asked.get(teammateId)?.has(f.path)) fetchedAt[f.sha256] = now
+    const here = new Set<string>()
+    for (const files of wanted.values())
+      for (const f of files) {
+        if (!onDemand(f) || here.has(f.sha256)) continue
+        const read = await stat(join(STORE, f.sha256)).then(
+          (s) => s.atimeMs,
+          () => 0,
+        )
+        if (Math.max(fetchedAt[f.sha256] ?? 0, read) > now - KEEP_FETCHED_MS) here.add(f.sha256)
+      }
+    const local = (f: LibraryManifest['files'][number]) => !onDemand(f) || here.has(f.sha256)
+
     // The bytes every mirror needs, fetched once each.
     const needed = new Map<string, string>() // sha256 -> a file id to fetch it by
-    for (const files of wanted.values()) for (const f of files) needed.set(f.sha256, f.id)
+    for (const files of wanted.values())
+      for (const f of files) if (local(f)) needed.set(f.sha256, f.id)
     let fetched = 0
-    for (const [sha, id] of needed) if (await this.store(sha, id)) fetched++
+    for (const [sha, id] of needed) {
+      if (!this.onDemandSha(wanted, sha)) {
+        // Any other file that cannot be fetched stops the sync, to be tried again whole, as before.
+        if (await this.store(sha, id)) fetched++
+        continue
+      }
+      // One kept on demand that cannot be fetched now stays a stand-in, and is not tried again
+      // until a teammate asks for it again: a download failing late would hold up every sync.
+      const stored = await this.store(sha, id).catch((error: unknown) => {
+        console.warn(`library: could not fetch ${id}: ${String(error)}`)
+        return undefined
+      })
+      if (stored === undefined) {
+        here.delete(sha)
+        needed.delete(sha)
+      } else if (stored) fetched++
+    }
+    for (const sha of Object.keys(fetchedAt)) if (!here.has(sha)) delete fetchedAt[sha]
 
     let changed = 0
     let relinked = 0
@@ -178,20 +276,57 @@ export class Library {
       if (!root) continue
       const index = views[teammateId]!
       const placing: { file: LibraryManifest['files'][number]; target: string }[] = []
+      const away: { file: LibraryManifest['files'][number]; target: string }[] = []
+      // Every path the library has, files and the folders above them, in any case: a stand-in takes
+      // none of them, since on a case-insensitive disk (a Mac, Windows) writing one under another
+      // spelling would reach that file, a link to the store's bytes.
+      const paths = new Set<string>()
+      for (const f of files)
+        for (
+          let at = fold(f.path);
+          at && !paths.has(at);
+          at = at.slice(0, Math.max(0, at.lastIndexOf('/')))
+        )
+          paths.add(at)
+      // Removes the stand-in this runner wrote for a path, if it is still there: on a
+      // case-insensitive disk a library file of the same name in another spelling may have taken
+      // its place, and stays.
+      const dropStandIn = async (path: string, target: string) => {
+        if (index[path] !== REMOTE) return
+        const note = `${target}${STAND_IN}`
+        const text = standIn(path)
+        const ours = await stat(note).then(
+          async (s) =>
+            s.isFile() &&
+            s.size === Buffer.byteLength(text) &&
+            (await readFile(note, 'utf8')) === text,
+          () => false,
+        )
+        if (ours) await rm(note, { force: true })
+      }
       for (const file of files) {
         const target = inside(root, file.path)
-        if (target && (await exists(join(STORE, file.sha256)))) placing.push({ file, target })
+        if (!target) continue
+        if (local(file) && (await exists(join(STORE, file.sha256)))) placing.push({ file, target })
+        // Kept off this computer (or not fetched yet): a stand-in, unless a library file has its name.
+        else if (onDemand(file) && !paths.has(fold(`${file.path}${STAND_IN}`)))
+          away.push({ file, target })
       }
       // What left the mirror goes first: a folder it emptied may now be a file's name, and on a
       // case-insensitive disk an old spelling must not remove the file just placed under the new one.
+      // A file now kept off this computer goes too, its stand-in written below.
       const keep = new Set(placing.map(({ file }) => file.path))
+      const remote = new Set(away.map(({ file }) => file.path))
       for (const path of Object.keys(index)) {
-        if (keep.has(path)) continue
+        if (keep.has(path) || (remote.has(path) && index[path] === REMOTE)) continue
         const target = inside(root, path)
         if (target) {
           // One that cannot be removed (a folder it may not write in) stays in the index, to be
           // tried again next sync, rather than stopping this one before any index is written.
-          const removed = await rm(target, { force: true }).then(
+          const removed = await Promise.all([
+            rm(target, { force: true }),
+            dropStandIn(path, target),
+          ]).then(
             () => true,
             (error: unknown) => {
               console.warn(`library: could not remove ${path} for ${teammateId}: ${String(error)}`)
@@ -202,6 +337,24 @@ export class Library {
           await pruneEmpty(dirname(target), root)
         }
         delete index[path]
+        changed++
+      }
+      for (const { file, target } of away) {
+        if (index[file.path] === REMOTE) continue
+        const written = await mkdir(dirname(target), { recursive: true, mode: 0o750 })
+          // A new file put in place, never written into one there (which may be a link).
+          .then(() => writeAtomic(`${target}${STAND_IN}`, standIn(file.path), 0o644))
+          .then(
+            () => true,
+            (error: unknown) => {
+              console.warn(
+                `library: could not note ${file.path} for ${teammateId}: ${String(error)}`,
+              )
+              return false
+            },
+          )
+        if (!written) continue
+        index[file.path] = REMOTE
         changed++
       }
       for (const { file, target } of placing) {
@@ -215,6 +368,8 @@ export class Library {
         })
         if (placed === 'relinked') relinked++
         if (placed !== 'written') continue
+        // Fetched: its stand-in goes, only if this runner wrote one.
+        await dropStandIn(file.path, target).catch(() => undefined)
         index[file.path] = file.sha256
         changed++
       }
@@ -224,13 +379,21 @@ export class Library {
     for (const name of await readdir(STORE).catch(() => [])) {
       if (!needed.has(name)) await rm(join(STORE, name), { force: true })
     }
-    await writeFile(this.viewsFile, JSON.stringify(views), { mode: 0o600 })
+    await writeAtomic(this.viewsFile, JSON.stringify(views))
+    await writeAtomic(this.fetchedFile, JSON.stringify(fetchedAt))
     if (changed > 0 || fetched > 0)
       console.log(
         `library: ${fetched} file(s) fetched, ${changed} change(s) across ${wanted.size} teammate mirror(s)`,
       )
     if (relinked > 0)
       console.log(`library: ${relinked} copied file(s) linked to the store again, kept once`)
+  }
+
+  /** Whether bytes the mirrors want are a file kept on demand. */
+  private onDemandSha(wanted: Map<string, LibraryManifest['files']>, sha: string) {
+    for (const files of wanted.values())
+      for (const f of files) if (f.sha256 === sha) return onDemand(f)
+    return false
   }
 
   /** Put a file's bytes in the store, unless they are there. True when fetched. */
@@ -389,6 +552,33 @@ export async function leftOnDisk(root: string): Promise<Index | undefined> {
     index[path] = ''
   }
   return index
+}
+
+/** A path as a case-insensitive disk compares it. */
+const fold = (path: string) => path.normalize('NFC').toLowerCase()
+
+/** A JSON object from a file; none when it is missing or cut short. */
+const readJson = (file: string) =>
+  readFile(file, 'utf8')
+    .then((text) => JSON.parse(text) as unknown)
+    .then(
+      (value) =>
+        value && typeof value === 'object' && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : undefined,
+      () => undefined,
+    )
+
+/** Written whole or not at all: a file cut short by a crash never replaces the last one. */
+async function writeAtomic(file: string, text: string, mode = 0o600) {
+  const tmp = join(dirname(file), `.tmp-${randomUUID()}`)
+  try {
+    await writeFile(tmp, text, { mode })
+    await rename(tmp, file)
+  } catch (error) {
+    await rm(tmp, { force: true })
+    throw error
+  }
 }
 
 const exists = (path: string) =>
