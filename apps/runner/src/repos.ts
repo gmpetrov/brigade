@@ -326,6 +326,7 @@ const missingInStaging = (shas) => {
   return missing
 }
 
+const OS_ERR = /input\\/output error|permission denied|too many open files|out of memory/i
 // 1. Intact packfiles that hold at least one object absent from the fresh clone.
 const oldPackDir = join(oldObjects, 'pack')
 const stagingPackDir = join(stagingObjects, 'pack')
@@ -337,14 +338,25 @@ for (const name of readdirOrEmpty(oldPackDir)) {
   const info = statOrNull(oldPack)
   if (!info || !info.isFile() || info.size === 0) continue
   if (statOrNull(join(stagingPackDir, base + '.pack'))) continue
+  let idxBytes
+  try {
+    idxBytes = readFileSync(oldIdx)
+  } catch (err) {
+    if (err && err.code === 'ENOENT') continue
+    throw err
+  }
   let indexOut = ''
   try {
     indexOut = execFileSync('git', ['show-index'], {
-      input: readFileSync(oldIdx),
+      input: idxBytes,
       encoding: 'utf8',
       maxBuffer: MAX_BUF,
     })
-  } catch { continue }
+  } catch (err) {
+    if (err && typeof err.code === 'string') throw err
+    if (OS_ERR.test(String(err && err.stderr ? err.stderr : ''))) throw err
+    continue
+  }
   const shas = []
   for (const line of indexOut.split(/\\r?\\n/)) {
     const sha = line.split(' ')[1]
@@ -352,8 +364,12 @@ for (const name of readdirOrEmpty(oldPackDir)) {
   }
   if (shas.length === 0 || missingInStaging(shas).length === 0) continue
   try {
-    execFileSync('git', ['verify-pack', oldIdx], { stdio: 'ignore', maxBuffer: MAX_BUF })
-  } catch { continue }
+    execFileSync('git', ['verify-pack', oldIdx], { stdio: 'pipe', maxBuffer: MAX_BUF })
+  } catch (err) {
+    if (err && typeof err.code === 'string') throw err
+    if (OS_ERR.test(String(err && err.stderr ? err.stderr : ''))) throw err
+    continue
+  }
   mkdirSync(stagingPackDir, { recursive: true })
   const dstPack = join(stagingPackDir, base + '.pack')
   const dstIdx = join(stagingPackDir, name)
@@ -387,6 +403,11 @@ for (const sha of missingInStaging(loose)) {
   let raw
   try {
     raw = readFileSync(src)
+  } catch (err) {
+    if (err && err.code === 'ENOENT') continue
+    throw err
+  }
+  try {
     const inflated = inflateSync(raw)
     if (createHash('sha1').update(inflated).digest('hex') !== sha) continue
   } catch { continue }

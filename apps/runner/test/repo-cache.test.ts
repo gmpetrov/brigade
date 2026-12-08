@@ -419,24 +419,33 @@ test('rescueObjects propagates operational write failures for both packs and loo
   git(origin, 'branch', '-D', 'ephemeral-pack')
   git(origin, 'gc', '-q', '--prune=now')
 
-  // Fresh staging clone lacking ephemeral-pack, with read-only objects/pack to force write failure.
-  const stagingPackRO = join(home, 'staging-pack-ro.git')
-  execFileSync('git', ['clone', '-q', '--bare', origin, stagingPackRO])
-  const packDirRO = join(stagingPackRO, 'objects', 'pack')
-  await chmod(packDirRO, 0o555)
-  try {
-    await assert.rejects(rescueObjects(cache, stagingPackRO), /EACCES|EPERM/)
-  } finally {
-    await chmod(packDirRO, 0o755)
-  }
+  // Fresh staging clone lacking ephemeral-pack: block the rescued pack's destination .idx with a
+  // directory so linking/copying fails operationally on every OS (including Windows and root),
+  // and verify the partially copied .pack is cleaned up.
+  const stagingPackBlocked = join(home, 'staging-pack-blocked.git')
+  execFileSync('git', ['clone', '-q', '--bare', origin, stagingPackBlocked])
+  const cacheIdx = (await readdir(join(cache, 'objects', 'pack'))).find((f) => f.endsWith('.idx'))!
+  const blockedIdx = join(stagingPackBlocked, 'objects', 'pack', cacheIdx)
+  const partialPack = join(stagingPackBlocked, 'objects', 'pack', `${cacheIdx.slice(0, -4)}.pack`)
+  await mkdir(blockedIdx, { recursive: true })
+  await assert.rejects(rescueObjects(cache, stagingPackBlocked), /EEXIST|EISDIR|EPERM|EACCES/)
+  assert.equal(
+    await stat(partialPack).then(
+      () => true,
+      () => false,
+    ),
+    false,
+    'partial .pack cleaned up when .idx write fails',
+  )
 
-  // Same for loose objects: create a loose object on a deleted branch, lock staging/objects.
+  // Same for loose objects: block the loose object's fanout directory with a regular file.
   git(seed, 'checkout', '-q', 'main')
   git(seed, 'checkout', '-q', '-b', 'ephemeral-loose-ro')
   await writeFile(join(seed, 'loose-ro.txt'), 'loose branch data\n')
   git(seed, 'add', '.')
   git(seed, 'commit', '-qm', 'ephemeral loose ro')
   git(seed, 'push', '-q', 'origin', 'ephemeral-loose-ro')
+  const looseCommit = git(seed, 'rev-parse', 'HEAD')
   const work2 = join(home, 'rescue-fail-2')
   await mkdir(work2, { recursive: true })
   await checkout({
@@ -451,13 +460,10 @@ test('rescueObjects propagates operational write failures for both packs and loo
   for (const f of await readdir(join(cache, 'objects', 'pack')))
     await rm(join(cache, 'objects', 'pack', f))
 
-  const stagingLooseRO = join(home, 'staging-loose-ro.git')
-  execFileSync('git', ['clone', '-q', '--bare', origin, stagingLooseRO])
-  const objectsRO = join(stagingLooseRO, 'objects')
-  await chmod(objectsRO, 0o555)
-  try {
-    await assert.rejects(rescueObjects(cache, stagingLooseRO), /EACCES|EPERM/)
-  } finally {
-    await chmod(objectsRO, 0o755)
-  }
+  const stagingLooseBlocked = join(home, 'staging-loose-blocked.git')
+  execFileSync('git', ['clone', '-q', '--bare', origin, stagingLooseBlocked])
+  const fanoutBlocked = join(stagingLooseBlocked, 'objects', looseCommit.slice(0, 2))
+  await rm(fanoutBlocked, { recursive: true, force: true })
+  await writeFile(fanoutBlocked, 'not-a-dir')
+  await assert.rejects(rescueObjects(cache, stagingLooseBlocked), /EEXIST|ENOTDIR|EPERM|EACCES/)
 })
