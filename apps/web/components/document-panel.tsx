@@ -1228,7 +1228,7 @@ export function DocumentsCorner() {
       data-documents-corner
       className="pointer-events-none relative z-30 h-12 shrink-0 md:sticky md:top-0 md:h-0"
     >
-      <DocumentsButton className="pointer-events-auto absolute top-0 right-4 md:top-2.5 md:right-2" />
+      <DocumentsButton className="pointer-events-auto absolute top-0 right-4 md:top-3.5 md:right-2" />
     </div>
   )
 }

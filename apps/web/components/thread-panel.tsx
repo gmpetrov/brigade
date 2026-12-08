@@ -714,11 +714,11 @@ function PillBar({ children, documents }: { children: ReactNode; documents: bool
   return (
     <div
       data-look="thread-header"
-      className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center justify-center px-12"
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center justify-center px-12 md:h-16"
     >
-      <SidebarToggle className="pill-toggle pointer-events-auto absolute top-3 left-2 ml-0 max-md:top-2.5" />
+      <SidebarToggle className="pill-toggle pointer-events-auto absolute top-4 left-2 ml-0 max-md:top-2.5" />
       {children}
-      {documents && <DocumentsButton className="pointer-events-auto absolute top-2.5 right-2" />}
+      {documents && <DocumentsButton className="pointer-events-auto absolute top-2.5 right-2 md:top-3.5" />}
     </div>
   )
 }
@@ -760,9 +760,6 @@ function DetailsPill({
   const shown = open && !covered && !documents.current
   const Label = heading ? 'h1' : 'span'
   const pill = useSlideAcross<HTMLButtonElement>()
-  // A thread's lead teammate, and how many others: a small badge under the avatars.
-  const lead = threadId ? teammates[0] : undefined
-  const others = teammates.length - 1
   return (
     <Hint label={shown ? 'Hide details' : `Details: ${details}`}>
       <button
@@ -786,9 +783,10 @@ function DetailsPill({
               </span>
             )}
             {/* Each on the circle before it, in a ring of the pill's colour that cuts it, as on
-              a board card. Past a few, a count of the others, named on hover. The teammates in
-              a stack of their own, for the badge to center under. */}
+              a board card. Past a few, a count of the others; all the names on hover. Nothing
+              under them, so the pill stays on the line of the window's other controls. */}
             <span
+              title={teammates.map((p) => p.name).join(', ') || undefined}
               className={cn(
                 'relative flex items-center',
                 project && teammates.length > 0 && '-ml-2',
@@ -825,18 +823,6 @@ function DetailsPill({
                   {avatar}
                 </span>
               ))}
-              {/* Centered under the teammates' avatars, laid over their foot so nothing moves; all
-              the names on hover. */}
-              {lead && (
-                <span
-                  title={teammates.map((p) => p.name).join(', ')}
-                  className="absolute -bottom-1.5 left-1/2 z-10 flex -translate-x-1/2 rounded-full bg-background/70 px-1.5 backdrop-blur-[3px] text-[0.5625rem] leading-3 font-medium whitespace-nowrap text-secondary-foreground"
-                >
-                  {/* A long name fades out rather than spilling past the avatars; the count stays. */}
-                  <span className="max-w-12 min-w-0 truncate">{lead.name}</span>
-                  {others > 0 && <span className="ml-0.5 shrink-0">+{others}</span>}
-                </span>
-              )}
             </span>
           </span>
         )}
