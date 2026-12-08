@@ -28,7 +28,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { PanelExpandButton } from '@/components/side-panel'
+import { PanelExpandButton, useSideAway } from '@/components/side-panel'
 import { cn } from '@/lib/utils'
 
 /** What a tab can show. A file tab is one of the thread's files, a design or an app. */
@@ -259,7 +259,10 @@ export function SurfacePicker({
   onOpen: (kind: SurfaceKind) => void
 }) {
   const shown = SURFACES.filter((s) => surfaces.includes(s.kind))
+  // Kept while another thread shows: its letters are not for that page.
+  const away = useSideAway()
   useEffect(() => {
+    if (away) return
     // The letters open them here too, while nothing else has the keyboard.
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return
@@ -273,7 +276,7 @@ export function SurfacePicker({
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [shown, onOpen])
+  }, [shown, onOpen, away])
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-6">
       <div className="w-full max-w-72">

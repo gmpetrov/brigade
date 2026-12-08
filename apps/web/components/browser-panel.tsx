@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BrowserBar, RecentPages, type BrowserNav, type RecentPage } from '@/components/browser-bar'
 import type { PickHandlers } from '@/components/preview-panel'
-import { SidePanel } from '@/components/side-panel'
+import { SidePanel, useSideAway } from '@/components/side-panel'
 import { desktopBridge, type BrowserState } from '@/lib/desktop-bridge'
 
 /** The panel's name among those beside a page. */
@@ -92,7 +92,7 @@ export function BrowserPanel({
   threadId,
   id,
   url,
-  shown,
+  shown: shownHere,
   onChange,
   onOpenTab,
   onClose,
@@ -100,6 +100,9 @@ export function BrowserPanel({
   onAttach,
 }: BrowserTabProps) {
   const area = useRef<HTMLDivElement>(null)
+  // Its thread away (kept while another shows): the app's view hidden, the page as it was.
+  const away = useSideAway()
+  const shown = shownHere && !away
   const [nav, setNav] = useState<BrowserNav>({
     ...(url && { url }),
     canGoBack: false,

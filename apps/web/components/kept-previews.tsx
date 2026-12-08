@@ -10,7 +10,7 @@
 import { useLayoutEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import { DesignFolderPanel } from '@/components/file-panel'
 import { PreviewPanel } from '@/components/preview-panel'
-import { SideTabsSlot } from '@/components/side-panel'
+import { SideAway, SideTabsSlot } from '@/components/side-panel'
 import { ToolPanel } from '@/components/tool-view'
 
 /** Hidden ones kept at most, of each kind: the latest left. */
@@ -33,6 +33,8 @@ function keeper<P extends { threadId: string }>(
   Panel: ComponentType<P & { hidden: boolean }>,
   /** Its key in the page: a new one is a new panel, its frame loaded anew. */
   keyOf: (props: P) => string,
+  /** Hidden ones kept at most: the latest left. */
+  max = MAX_HIDDEN,
 ) {
   // In the order they came, never moved: a frame moved in the page loads again too. Which
   // one is in front is the panels' stack (components/side-panel.tsx), not this order.
@@ -61,7 +63,7 @@ function keeper<P extends { threadId: string }>(
   /** The hidden ones over MAX_HIDDEN go, those shown longest ago first. */
   function trim() {
     const hidden = kept.filter((k) => !k.shown).sort((a, b) => a.seen - b.seen)
-    const over = new Set(hidden.slice(0, Math.max(0, hidden.length - MAX_HIDDEN)))
+    const over = new Set(hidden.slice(0, Math.max(0, hidden.length - max)))
     if (over.size) set(kept.filter((k) => !over.has(k)))
   }
 
@@ -123,6 +125,19 @@ const designs = keeper<DesignProps>(DesignFolderPanel, (p) => `${p.threadId}:${p
 export const KeepDesign = designs.Keep
 export const dropKeptDesign = designs.drop
 
+/**
+ * The rest of a thread's panel (its other tabs: terminals, browser pages, changes, details…),
+ * as the conversation rendered it: kept in the page while another thread shows, so its shells
+ * go on and coming back shows it at once, as it was left.
+ */
+type SideProps = { threadId: string; content: ReactNode }
+function KeptSide({ content, hidden }: SideProps & { hidden: boolean }) {
+  return <SideAway away={hidden}>{content}</SideAway>
+}
+const sides = keeper<SideProps>(KeptSide, (p) => p.threadId, 6)
+
+export const KeepSide = sides.Keep
+
 /** Whether a kept panel shows: changes as one opens or closes beside the page. */
 export function useKeptPanelShown() {
   return useSyncExternalStore(
@@ -139,6 +154,7 @@ export function KeptPreviews() {
       <previews.Kept />
       <tools.Kept />
       <designs.Kept />
+      <sides.Kept />
     </>
   )
 }

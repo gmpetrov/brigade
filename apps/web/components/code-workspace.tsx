@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CodeChanges } from '@/components/code-changes'
 import { CodeFile } from '@/components/code-file'
 import { CodeTree } from '@/components/code-tree'
-import { useInSideTabs } from '@/components/side-panel'
+import { useInSideTabs, useSideAway } from '@/components/side-panel'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import {
@@ -75,7 +75,9 @@ export function CodeWorkspace({
   const tabbed = useInSideTabs()
   const root = useRef<HTMLDivElement>(null)
   const [wide, setWide] = useState(true)
-  const changes = useCodeChanges(threadId, teammateId, shown)
+  // Its thread's panel kept while another shows: not watched meanwhile.
+  const away = useSideAway()
+  const changes = useCodeChanges(threadId, teammateId, shown && !away)
   const statuses = statusByPath(changes.data)
   const bases = baseByPath(changes.data)
   const changed = changes.data?.changes.length ?? 0

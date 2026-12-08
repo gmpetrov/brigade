@@ -258,6 +258,21 @@ export function SideTabsSlot({ bar, children }: { bar: ReactNode; children: Reac
 /** Inside a thread's tabs: the panel's own expand and close are the bar's. */
 export const useInSideTabs = () => useContext(SideTabsContext) !== null
 
+/**
+ * A thread's panel kept while another thread shows (components/kept-previews.tsx): every
+ * panel inside stays in the page, hidden, as it was left.
+ */
+const AwayContext = createContext(false)
+
+export function SideAway({ away, children }: { away: boolean; children: ReactNode }) {
+  // Inside a panel away, all of it is.
+  const outer = useContext(AwayContext)
+  return <AwayContext.Provider value={away || outer}>{children}</AwayContext.Provider>
+}
+
+/** Its thread is away: kept, not shown. */
+export const useSideAway = () => useContext(AwayContext)
+
 /** The bar of tabs, for a panel that is not a SidePanel (the thread's details). */
 export function SideTabsBarSlot() {
   const bar = useContext(SideTabsContext)
@@ -366,7 +381,7 @@ export function SidePanel({
   name,
   raiseKey,
   rememberFull,
-  hidden = false,
+  hidden: hiddenHere = false,
   besideSidebar = false,
   onPageChange,
   style,
@@ -401,6 +416,8 @@ export function SidePanel({
   onPageChange?: () => void
 }) {
   const panel = useRef<HTMLElement>(null)
+  const away = useSideAway()
+  const hidden = hiddenHere || away
   const stack = usePanelStack(!expanded && !hidden, name, raiseKey)
   const [own, setOwn] = useState(false)
   const remembered = useSyncExternalStore(

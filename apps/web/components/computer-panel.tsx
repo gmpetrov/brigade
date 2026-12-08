@@ -36,6 +36,7 @@ import {
   useEscapeToClose,
   useInSideTabs,
   usePanelStack,
+  useSideAway,
 } from '@/components/side-panel'
 import { ChildrenList } from '@/components/thread-children'
 import { TreeList, treeTitle, useThreadTree } from '@/components/thread-tree'
@@ -116,16 +117,21 @@ function Frame({
   children: ReactNode
 }) {
   const panel = useRef<HTMLElement>(null)
-  const stack = usePanelStack()
+  // Its thread away (kept in the page while another shows): hidden, as it was left.
+  const away = useSideAway()
+  const stack = usePanelStack(!away)
   const tabbed = useInSideTabs()
-  useEscapeToClose(panel, stack.front && !tabbed ? onEscape : undefined)
+  useEscapeToClose(panel, stack.front && !tabbed && !away ? onEscape : undefined)
   return (
     <aside
       ref={panel}
-      data-desktop-panel
-      data-details-panel
+      data-desktop-panel={away ? undefined : ''}
+      data-details-panel={away ? undefined : ''}
       style={stack.style}
-      className="fixed inset-0 z-(--sheet-z) flex flex-col overflow-hidden bg-card md:left-auto md:w-(--desktop-w) md:border-l md:shadow-lg lg:shadow-none xl:z-(--panel-z) xl:overflow-visible"
+      className={cn(
+        'fixed inset-0 z-(--sheet-z) flex flex-col overflow-hidden bg-card md:left-auto md:w-(--desktop-w) md:border-l md:shadow-lg lg:shadow-none xl:z-(--panel-z) xl:overflow-visible',
+        away && 'hidden',
+      )}
       aria-label={`About ${teammate.name}`}
     >
       <PanelResizeHandle />

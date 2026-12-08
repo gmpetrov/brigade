@@ -98,6 +98,7 @@ import {
   dropKeptTool,
   KeepDesign,
   KeepPreview,
+  KeepSide,
   KeepTool,
 } from '@/components/kept-previews'
 import {
@@ -199,7 +200,7 @@ import {
   type ThreadSide,
 } from '@/lib/thread-side'
 import { BrowserPanel, browserAvailable, closeBrowserTab } from '@/components/browser-panel'
-import { SidePanel, SideTabsSlot } from '@/components/side-panel'
+import { SideAway, SidePanel, SideTabsSlot } from '@/components/side-panel'
 import {
   SURFACES,
   SideTabsBar,
@@ -629,10 +630,23 @@ export function ThreadConversation({
     [expanded, onExpand, documents],
   )
   const hidePanel = useCallback(() => setSide((s) => ({ ...s, open: false })), [])
-  const closeTab = useCallback((key: string) => {
-    if (key.startsWith('browser:')) closeBrowserTab(key.slice('browser:'.length))
-    setSide((s) => sideClose(s, key))
+  // Its panel is kept while another thread shows (KeepSide): a shell that ends meanwhile
+  // closes its tab in what is remembered, as this thread is gone.
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
   }, [])
+  const closeTab = useCallback(
+    (key: string) => {
+      if (key.startsWith('browser:')) closeBrowserTab(key.slice('browser:'.length))
+      if (here.current) setSide((s) => sideClose(s, key))
+      else rememberThreadSide(id, sideClose(readThreadSide(id) ?? EMPTY_SIDE, key))
+    },
+    [id],
+  )
   // A file a message names, in front.
   const file = front?.kind === 'file' ? front : undefined
   const appsOn = me.features?.includes('apps') ?? false
@@ -1709,6 +1723,7 @@ export function ThreadConversation({
   const tabs = side.tabs.filter((tab) => offers(tab.kind))
   const shownTab = tabs.find((tab) => tabKey(tab) === frontKey)
   const shownKind = sideShown ? (shownTab?.kind ?? 'none') : undefined
+  const has = (kind: SideTab['kind']) => tabs.some((tab) => tab.kind === kind)
   const previewDot =
     preview && live
       ? PHASE[previewPhase(preview)].dot
@@ -1876,113 +1891,133 @@ export function ThreadConversation({
           onClose={() => closeTab(tabKey(designTab))}
         />
       )}
-      <SideTabsSlot bar={bar}>
-        {shownKind === 'file' && file && !toolOf(file) && !designOf(file) && (
-          <FilePanel
-            key={`${file.teammateId ?? ''}:${file.path}`}
-            threadId={t.id}
-            path={file.path}
-            teammateId={file.teammateId}
-            teammateName={(teammateId) =>
-              people.find((p) => p.id === teammateId)?.name ?? t.teammate.name
-            }
-            mayEdit={t.mayPrompt}
-            previewCopy={
-              live && preview?.teammateId
-                ? {
-                    teammateId: preview.teammateId,
-                    name: people.find((p) => p.id === preview.teammateId)?.name ?? answering.name,
-                    // In the code beside the preview, the file of the copy it runs.
-                    open: (path) => {
-                      openCodeTab(t.id, { teammateId: preview.teammateId!, path })
-                      openPreview()
-                    },
-                  }
-                : undefined
-            }
-            onOpen={openFile}
-            onClose={() => closeTab(tabKey(file))}
-          />
-        )}
-        {shownKind === 'changes' && changesTeammate && (
-          <ChangesPanel
-            threadId={t.id}
-            teammateId={changesTeammate}
-            teammateName={(teammateId) =>
-              people.find((p) => p.id === teammateId)?.name ?? t.teammate.name
-            }
-            mayEdit={t.mayPrompt}
-            onClose={hidePanel}
-          />
-        )}
-        {shownKind === 'files' && (
-          <FilesSurface
-            threadId={t.id}
-            outputs={outputs}
-            onOpen={openFile}
-            changes={changes}
-            onClose={hidePanel}
-          />
-        )}
-        {shownKind === 'computer' && t.computer.kind === 'cloud' && (
-          <ComputerSurface
-            thread={t}
-            memberId={me.memberId ?? ''}
-            onChange={() => void thread.reload()}
-            {...(t.mayTerminal && { onTerminal: () => openSurface('terminal') })}
-            onClose={hidePanel}
-          />
-        )}
-        {shownKind === 'browser' && front?.kind === 'browser' && (
-          <BrowserPanel
-            key={front.id}
-            threadId={t.id}
-            id={front.id}
-            {...(front.url && { url: front.url })}
-            shown
-            onChange={(change) => setSide((s) => sideUpdate(s, tabKey(front), change))}
-            onOpenTab={(url) => openTab({ kind: 'browser', id: newTabId(), url })}
-            onClose={hidePanel}
-            {...(t.mayPrompt && {
-              onPick: pickElement,
-              onAttach: (picture: File) => void files.add([picture]),
-            })}
-          />
-        )}
-        {t.mayTerminal && (
-          // Kept in the page while the thread shows, so each shell goes on behind other tabs.
-          <TerminalsSurface
-            thread={t}
-            terminals={side.tabs.flatMap((tab) =>
-              tab.kind === 'terminal' ? [{ id: tab.id, n: tab.n }] : [],
+      {/* Handed to the dashboard, which keeps it while another thread shows: its shells go on,
+          and coming back shows it at once, as it was left. Each tab open stays in the page,
+          hidden unless in front, but the computer's screen, which streams. */}
+      <KeepSide
+        shown
+        threadId={t.id}
+        content={
+          <SideTabsSlot bar={bar}>
+            {shownKind === 'file' && file && !toolOf(file) && !designOf(file) && (
+              <FilePanel
+                key={`${file.teammateId ?? ''}:${file.path}`}
+                threadId={t.id}
+                path={file.path}
+                teammateId={file.teammateId}
+                teammateName={(teammateId) =>
+                  people.find((p) => p.id === teammateId)?.name ?? t.teammate.name
+                }
+                mayEdit={t.mayPrompt}
+                previewCopy={
+                  live && preview?.teammateId
+                    ? {
+                        teammateId: preview.teammateId,
+                        name:
+                          people.find((p) => p.id === preview.teammateId)?.name ?? answering.name,
+                        // In the code beside the preview, the file of the copy it runs.
+                        open: (path) => {
+                          openCodeTab(t.id, { teammateId: preview.teammateId!, path })
+                          openPreview()
+                        },
+                      }
+                    : undefined
+                }
+                onOpen={openFile}
+                onClose={() => closeTab(tabKey(file))}
+              />
             )}
-            {...(front?.kind === 'terminal' && { active: front.id })}
-            shown={shownKind === 'terminal'}
-            onNew={() => openSurface('terminal')}
-            onExit={(terminalId) => closeTab(`terminal:${terminalId}`)}
-            onClose={hidePanel}
-          />
-        )}
-        {shownKind === 'none' && (
-          <SidePanel aria-label="Panel" onClose={hidePanel}>
-            <SurfacePicker surfaces={surfaces} onOpen={openSurface} />
-          </SidePanel>
-        )}
-        {shownKind === 'details' && !computerOpen && (
-          <ComputerPanel
-            thread={t}
-            memberId={me.memberId ?? ''}
-            // Expanded where it is: the thread stays the page.
-            onOpenComputer={() => setComputerOpen(true)}
-            onClose={hidePanel}
-            outputs={outputs}
-            onOpenFile={openFile}
-            changes={changes}
-            details={details}
-            onChange={() => void thread.reload()}
-          />
-        )}
-      </SideTabsSlot>
+            {has('changes') && changesTeammate && (
+              <SideAway away={shownKind !== 'changes'}>
+                <ChangesPanel
+                  threadId={t.id}
+                  teammateId={changesTeammate}
+                  teammateName={(teammateId) =>
+                    people.find((p) => p.id === teammateId)?.name ?? t.teammate.name
+                  }
+                  mayEdit={t.mayPrompt}
+                  onClose={hidePanel}
+                />
+              </SideAway>
+            )}
+            {has('files') && (
+              <SideAway away={shownKind !== 'files'}>
+                <FilesSurface
+                  threadId={t.id}
+                  outputs={outputs}
+                  onOpen={openFile}
+                  changes={changes}
+                  onClose={hidePanel}
+                />
+              </SideAway>
+            )}
+            {shownKind === 'computer' && t.computer.kind === 'cloud' && (
+              <ComputerSurface
+                thread={t}
+                memberId={me.memberId ?? ''}
+                onChange={() => void thread.reload()}
+                {...(t.mayTerminal && { onTerminal: () => openSurface('terminal') })}
+                onClose={hidePanel}
+              />
+            )}
+            {/* Every page stays in the page, each its own app view, shown when in front. */}
+            {tabs.map(
+              (tab) =>
+                tab.kind === 'browser' && (
+                  <BrowserPanel
+                    key={tab.id}
+                    threadId={t.id}
+                    id={tab.id}
+                    {...(tab.url && { url: tab.url })}
+                    shown={shownKind === 'browser' && frontKey === tabKey(tab)}
+                    onChange={(change) => setSide((s) => sideUpdate(s, tabKey(tab), change))}
+                    onOpenTab={(url) => openTab({ kind: 'browser', id: newTabId(), url })}
+                    onClose={hidePanel}
+                    {...(t.mayPrompt && {
+                      onPick: pickElement,
+                      onAttach: (picture: File) => void files.add([picture]),
+                    })}
+                  />
+                ),
+            )}
+            {t.mayTerminal && (
+              // Kept in the page while the thread shows, so each shell goes on behind other tabs.
+              <TerminalsSurface
+                thread={t}
+                terminals={side.tabs.flatMap((tab) =>
+                  tab.kind === 'terminal' ? [{ id: tab.id, n: tab.n }] : [],
+                )}
+                {...(front?.kind === 'terminal' && { active: front.id })}
+                shown={shownKind === 'terminal'}
+                onNew={() => openSurface('terminal')}
+                onExit={(terminalId) => closeTab(`terminal:${terminalId}`)}
+                onClose={hidePanel}
+              />
+            )}
+            {shownKind === 'none' && (
+              <SidePanel aria-label="Panel" onClose={hidePanel}>
+                <SurfacePicker surfaces={surfaces} onOpen={openSurface} />
+              </SidePanel>
+            )}
+            {has('details') && !computerOpen && (
+              <SideAway away={shownKind !== 'details'}>
+                <ComputerPanel
+                  thread={t}
+                  memberId={me.memberId ?? ''}
+                  // Expanded where it is: the thread stays the page.
+                  onOpenComputer={() => setComputerOpen(true)}
+                  onClose={hidePanel}
+                  outputs={outputs}
+                  onOpenFile={openFile}
+                  changes={changes}
+                  details={details}
+                  onChange={() => void thread.reload()}
+                />
+              </SideAway>
+            )}
+          </SideTabsSlot>
+        }
+      />
 
       {/* Rendered by the dashboard, so its frame stays as it was while another thread shows. */}
       {previewing && (preview || devicesEnabled || offers('preview')) && (
