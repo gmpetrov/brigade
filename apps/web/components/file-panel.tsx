@@ -4,8 +4,8 @@
 // Text shows as text, images and PDFs as themselves. A library file opens in the
 // file panel instead (components/document-panel.tsx), and a design as the design.
 // A Markdown file opens in the file panel too, as a document (lib/thread-files.ts); in a
-// thread's side tab, a Markdown file (the library's too) stays in the tab, in the same editor
-// (docs/side-panel.md). Another
+// thread's side tab, a Markdown file (the library's too) stays in the tab, shown as Documents
+// shows it (DocumentView, docs/side-panel.md). Another
 // text file of the working folder opens in the code editor (components/code-file.tsx), to edit
 // for whoever may write to the thread.
 // While the thread's preview runs, it opens beside it too; when the preview runs
@@ -24,7 +24,6 @@ import {
   Download,
   FileText,
   Library,
-  PanelRight,
   Palette,
   Pencil,
   TriangleAlert,
@@ -42,12 +41,12 @@ import { Markdown } from '@/components/markdown'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import {
+  DocumentView,
   libraryDocument,
   threadFileDocument,
   useDocumentPanel,
   type OpenDocument,
 } from '@/components/document-panel'
-import { DocumentEditor, type DocumentHandle } from '@/components/document-editor'
 import { PanelExpandButton, SidePanel, useInSideTabs } from '@/components/side-panel'
 import { Button } from '@/components/ui/button'
 import { api, attachmentUrl, threadImageUrl } from '@/lib/api'
@@ -214,8 +213,6 @@ function ThreadFilePanel({
   const documents = useDocumentPanel()
   /** A Markdown file in a tab: the document it is, in the editor here rather than in Documents. */
   const [doc, setDoc] = useState<OpenDocument>()
-  /** What its editor offers: unsaved changes and Save, a checklist's progress. */
-  const [docHandle, setDocHandle] = useState<DocumentHandle | null>(null)
   const name = path
     .replace(/:\d+(:\d+)?$/, '')
     .split('/')
@@ -359,7 +356,7 @@ function ThreadFilePanel({
       >
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
       </Button>
-      {editable && !editing && !doc && (
+      {editable && !editing && (
         <Button
           type="button"
           variant="ghost"
@@ -371,7 +368,7 @@ function ThreadFilePanel({
           <Pencil aria-hidden />
         </Button>
       )}
-      {previewCopy && !otherCopy && code && file && !doc && (
+      {previewCopy && !otherCopy && code && file && (
         <Button
           type="button"
           variant="ghost"
@@ -405,21 +402,21 @@ function ThreadFilePanel({
           </Link>
         </Button>
       )}
-      {doc && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label="Open in Documents"
-          tooltip="Open in Documents: history, sharing, Ask"
-          onClick={() => documents.open(doc)}
-        >
-          <PanelRight aria-hidden />
-        </Button>
-      )}
     </>
   )
   const oneRow = inTabs && editing && !!file?.teammateId && file.text !== undefined
+
+  // In a tab, a document shows as Documents shows it, nothing of its own around it.
+  if (doc)
+    return (
+      <SidePanel aria-label={`File ${shown}`} onClose={onClose} raiseKey={shown}>
+        <DocumentView
+          key={JSON.stringify(doc.target)}
+          current={doc}
+          inTab={{ onClose, onOpen: (path) => onOpen({ path }) }}
+        />
+      </SidePanel>
+    )
 
   return (
     <SidePanel aria-label={`File ${shown}`} onClose={onClose} raiseKey={shown}>
@@ -436,28 +433,6 @@ function ThreadFilePanel({
             <span className="min-w-0 flex-1 truncate text-muted-foreground" title={shown}>
               {folder}
             </span>
-            {doc && docHandle?.progress && (
-              <span className="shrink-0 px-1 text-muted-foreground">
-                {docHandle.progress.done} of {docHandle.progress.total} done
-              </span>
-            )}
-            {doc && docHandle?.saving && (
-              <>
-                <span className="shrink-0 px-1 text-muted-foreground">
-                  {docHandle.saving.dirty ? 'Unsaved changes' : 'Saved'}
-                </span>
-                {docHandle.saving.dirty && (
-                  <Button
-                    size="xs"
-                    className="rounded-full"
-                    disabled={docHandle.saving.busy}
-                    onClick={docHandle.saving.save}
-                  >
-                    Save
-                  </Button>
-                )}
-              </>
-            )}
           </>
         ) : (
           <>
@@ -504,16 +479,6 @@ function ThreadFilePanel({
       >
         {error ? (
           <p className="p-4 text-sm text-destructive-text">{error}</p>
-        ) : doc ? (
-          <div className="px-2 pt-4 pb-8">
-            <DocumentEditor
-              key={JSON.stringify(doc.target)}
-              target={doc.target}
-              label={doc.title}
-              className="min-h-full"
-              onHandle={setDocHandle}
-            />
-          </div>
         ) : !file ? (
           <p className="p-4 text-sm text-muted-foreground">Opening {path}…</p>
         ) : pdf ? (

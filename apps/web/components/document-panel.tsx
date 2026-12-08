@@ -465,24 +465,48 @@ function iconOf(document: OpenDocument) {
 
 /** The open document, beside the page. Rendered once, by the dashboard. */
 export function DocumentPanel() {
-  const {
-    current: shown,
-    minimized,
-    tabs,
-    historyFor,
-    close,
-    closeAll,
-    minimize,
-    restore,
-    setAsked,
-    remove,
-    open,
-    replace,
-  } = useDocumentPanel()
-  const { me, teammates } = useDashboard()
+  const { current: shown, minimized, minimize, restore } = useDocumentPanel()
   // Minimized, it stays mounted, hidden: an edit not saved yet is still there when it is back.
   const current = shown ?? minimized
   useMinimizeShortcut(Boolean(shown), Boolean(minimized), minimize, restore)
+  return current ? <DocumentView current={current} hidden={!shown} /> : null
+}
+
+/**
+ * A document in a thread's side tab (components/file-panel.tsx): the same view as in Documents,
+ * under the tab bar, which closes it and takes what Documents' own tabs would.
+ */
+export type DocumentInTab = {
+  onClose: () => void
+  /** A file to open beside it (a copy made of it), by its library path. */
+  onOpen: (path: string) => void
+}
+
+/**
+ * A document as Documents shows it: its header (name, menu, saving, sharing), the editor or the
+ * file, and the bar under it (undo, redo, Ask). In Documents' own panel, or in a thread's tab.
+ */
+export function DocumentView({
+  current,
+  hidden = false,
+  inTab,
+}: {
+  current: OpenDocument
+  hidden?: boolean
+  inTab?: DocumentInTab
+}) {
+  const panel = useDocumentPanel()
+  const { tabs, historyFor, minimize, setAsked } = panel
+  // In a tab, what would close or replace a Documents tab closes or opens one beside the thread.
+  const close = inTab ? inTab.onClose : panel.close
+  const closeAll = inTab ? inTab.onClose : panel.closeAll
+  const remove = inTab ? () => inTab.onClose() : panel.remove
+  const open = inTab
+    ? (d: OpenDocument) => inTab.onOpen(d.subtitle ? `${d.subtitle}/${d.title}` : d.title)
+    : panel.open
+  const replace = inTab ? () => {} : panel.replace
+  const shown = !hidden
+  const { me, teammates } = useDashboard()
   const swipe = useSwipeDown(minimize)
   const [history, setHistory] = useState(false)
   // The editor again after a restore, with what was restored.
@@ -496,7 +520,7 @@ export function DocumentPanel() {
   // Each Rename or Move dialog opened, numbered: a late answer closes only its own.
   const dialogs = useRef(0)
   // Each tab opens on the file, unless it was opened on its History.
-  useEffect(() => setHistory(historyFor === key), [key, historyFor])
+  useEffect(() => setHistory(!inTab && historyFor === key), [key, historyFor, inTab])
   const libraryId = current?.target.kind === 'library' ? current.target.id : null
   const looked = useLibraryFile(libraryId)
   // Where it is now (moved since it opened, it says so), else where it was opened from.
@@ -524,11 +548,12 @@ export function DocumentPanel() {
       current &&
       (async (passage?: string) => {
         await discuss(passage)
-        if (window.matchMedia('(min-width: 1280px)').matches) return
+        // Beside the thread, a tab leaves it in view already.
+        if (inTab || window.matchMedia('(min-width: 1280px)').matches) return
         setAsked(current)
         close()
       }),
-    [discuss, current, close, setAsked],
+    [discuss, current, close, setAsked, inTab],
   )
   // Checklist lines picked in it go to a teammate (docs/lists.md).
   const handOff = useHandOff(file, discussion?.teammate ?? null)
@@ -581,7 +606,6 @@ export function DocumentPanel() {
     () => (askName && onAsk ? { teammate: askName, onAsk, onHandOff: handOff.start } : undefined),
     [askName, onAsk, handOff.start],
   )
-  if (!current) return null
   const target = current.target
   /** Pins it in the sidebar or unpins it, there at once (components/sidebar-pinned-files.tsx). */
   async function togglePin(file: LibraryFile) {
@@ -640,7 +664,7 @@ export function DocumentPanel() {
         key={tool}
         folder={tool}
         onClose={() => remove(target)}
-        inDocuments
+        inDocuments={!inTab}
         hidden={!shown}
         onMinimize={minimize}
       />
@@ -658,7 +682,7 @@ export function DocumentPanel() {
           ? fileIcon(contentType)
           : FileText
   const name = path ? path.slice(path.lastIndexOf('/') + 1) : current.title
-  const tabbed = tabs.length > 1
+  const tabbed = !inTab && tabs.length > 1
   const folder = path ? parentOf(path) : (current.subtitle ?? '')
   const inEditorNow = !history && (target.kind !== 'library' || view === 'editor')
   // The tools of what shows instead of the editor: an image's zoom, a PDF's pages.
@@ -775,325 +799,327 @@ export function DocumentPanel() {
           ? 'file'
           : fileKind({ contentType: contentType ?? 'text/markdown', path: path ?? current.title })
   const pinned = target.kind === 'library' && !!pins.data?.some((f) => f.id === target.id)
-  return (
+  const body = (
     <>
-      <SidePanel
-        aria-label={current.title}
-        onClose={close}
-        onPageChange={minimize}
-        raiseKey={current}
-        besideSidebar
-        hidden={!shown}
-        data-document-panel
-      >
-        {/* On a phone, where it fills the screen: swiped down, it goes to its pill. */}
-        <div {...swipe} className="shrink-0">
-          <div
-            aria-hidden
-            className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/40 md:hidden"
-          />
-          {tabbed && <DocumentTabs />}
-          <FileHeader>
-            <FileTitleMenu
-              kind={kind}
-              icon={Icon}
-              name={name}
-              tooltip={
-                target.kind === 'library'
-                  ? 'Where it is, history, download'
+      {/* On a phone, where it fills the screen: swiped down, it goes to its pill. */}
+      <div {...(inTab ? {} : swipe)} className="shrink-0">
+        <div
+          aria-hidden
+          className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/40 md:hidden"
+        />
+        {tabbed && <DocumentTabs />}
+        <FileHeader>
+          <FileTitleMenu
+            kind={kind}
+            icon={Icon}
+            name={name}
+            tooltip={
+              target.kind === 'library'
+                ? 'Where it is, history, download'
+                : target.kind === 'thread_file'
+                  ? 'Where it is'
+                  : undefined
+            }
+          >
+            <DropdownMenuLabel className="flex flex-col gap-1 font-normal">
+              <span className="text-xs break-words text-muted-foreground">
+                {target.kind === 'library'
+                  ? ['Library', ...(folder ? folder.split('/') : [])].join(' › ')
                   : target.kind === 'thread_file'
-                    ? 'Where it is'
-                    : undefined
-              }
-            >
-              <DropdownMenuLabel className="flex flex-col gap-1 font-normal">
-                <span className="text-xs break-words text-muted-foreground">
-                  {target.kind === 'library'
-                    ? ['Library', ...(folder ? folder.split('/') : [])].join(' › ')
-                    : target.kind === 'thread_file'
-                      ? [
-                          target.teammateId
-                            ? `${teammates.find((t) => t.id === target.teammateId)?.name ?? 'Teammate'}’s folder`
-                            : 'Given to the thread',
-                          ...(folder ? folder.split('/') : []),
-                        ].join(' › ')
-                      : (current.subtitle ?? current.title)}
-                </span>
-                {share && <span className="text-xs text-muted-foreground">{PUBLIC_LINK}</span>}
-              </DropdownMenuLabel>
-              {target.kind === 'thread_file' && (
-                <>
-                  <DropdownMenuItem
-                    onSelect={() => void navigator.clipboard.writeText(target.path)}
-                  >
-                    <Copy aria-hidden />
-                    Copy path
-                  </DropdownMenuItem>
-                  {target.attachmentId && (
-                    <DropdownMenuItem asChild>
-                      <a href={attachmentUrl(target.attachmentId, true)}>
-                        <Download aria-hidden />
-                        Download
-                      </a>
-                    </DropdownMenuItem>
-                  )}
-                </>
-              )}
-              {target.kind === 'library' && (
-                <>
-                  <FilesBesideMenu fileId={target.id} path={path ?? current.title} />
-                  <DropdownMenuItem asChild>
-                    <Link href={`/app/library?file=${target.id}`}>
-                      <Library aria-hidden />
-                      Show in Library
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  {view !== 'missing' && (
-                    <>
-                      <DropdownMenuItem
-                        onSelect={() => setRenaming({ mode: 'rename', key, id: ++dialogs.current })}
-                      >
-                        <Pencil aria-hidden />
-                        Rename
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() => setRenaming({ mode: 'move', key, id: ++dialogs.current })}
-                      >
-                        <FolderInput aria-hidden />
-                        Move to…
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() => void duplicate(target.id, path ?? current.title)}
-                      >
-                        <Copy aria-hidden />
-                        Duplicate
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                    </>
-                  )}
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      void navigator.clipboard.writeText(
-                        `${location.origin}/app/library?file=${target.id}`,
-                      )
-                    }
-                  >
-                    <Link2 aria-hidden />
-                    Copy link
-                  </DropdownMenuItem>
-                  {looked.file && (
-                    <DropdownMenuItem onSelect={() => void togglePin(looked.file!)}>
-                      {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
-                      {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
-                    </DropdownMenuItem>
-                  )}
-                  {view !== 'missing' && (
-                    <DropdownMenuItem onSelect={() => setHistory((h) => !h)}>
-                      <History aria-hidden />
-                      {history ? 'Back to the file' : 'Version history'}
-                    </DropdownMenuItem>
-                  )}
-                  {downloadable(view) && (
-                    <DropdownMenuItem asChild>
-                      <a href={contentUrl(target.id, true)}>
-                        <Download aria-hidden />
-                        Download
-                      </a>
-                    </DropdownMenuItem>
-                  )}
-                  {view !== 'missing' && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onSelect={() => void trash(target.id)}
-                      >
-                        <Trash2 aria-hidden />
-                        Move to trash
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </>
-              )}
-            </FileTitleMenu>
-            <span className="flex-1" />
-            {inEditorNow && editing?.saving && (
+                    ? [
+                        target.teammateId
+                          ? `${teammates.find((t) => t.id === target.teammateId)?.name ?? 'Teammate'}’s folder`
+                          : 'Given to the thread',
+                        ...(folder ? folder.split('/') : []),
+                      ].join(' › ')
+                    : (current.subtitle ?? current.title)}
+              </span>
+              {share && <span className="text-xs text-muted-foreground">{PUBLIC_LINK}</span>}
+            </DropdownMenuLabel>
+            {target.kind === 'thread_file' && (
               <>
-                <span className="px-1.5 text-xs whitespace-nowrap text-muted-foreground">
-                  {editing.saving.dirty ? 'Unsaved changes' : 'Saved'}
-                </span>
-                {editing.saving.dirty && (
-                  <Button
-                    size="sm"
-                    className="rounded-full"
-                    disabled={editing.saving.busy}
-                    onClick={editing.saving.save}
-                  >
-                    Save
-                  </Button>
+                <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(target.path)}>
+                  <Copy aria-hidden />
+                  Copy path
+                </DropdownMenuItem>
+                {target.attachmentId && (
+                  <DropdownMenuItem asChild>
+                    <a href={attachmentUrl(target.attachmentId, true)}>
+                      <Download aria-hidden />
+                      Download
+                    </a>
+                  </DropdownMenuItem>
                 )}
               </>
             )}
-            {target.kind === 'library' &&
-              view === 'preview' &&
-              contentType?.startsWith('image/') && (
-                <ImageHeaderActions src={contentUrl(target.id)} name={name} />
-              )}
             {target.kind === 'library' && (
-              <ShareButton key={target.id} name={name} link={link} label />
+              <>
+                <FilesBesideMenu fileId={target.id} path={path ?? current.title} />
+                <DropdownMenuItem asChild>
+                  <Link href={`/app/library?file=${target.id}`}>
+                    <Library aria-hidden />
+                    Show in Library
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {view !== 'missing' && (
+                  <>
+                    <DropdownMenuItem
+                      onSelect={() => setRenaming({ mode: 'rename', key, id: ++dialogs.current })}
+                    >
+                      <Pencil aria-hidden />
+                      Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => setRenaming({ mode: 'move', key, id: ++dialogs.current })}
+                    >
+                      <FolderInput aria-hidden />
+                      Move to…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => void duplicate(target.id, path ?? current.title)}
+                    >
+                      <Copy aria-hidden />
+                      Duplicate
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem
+                  onSelect={() =>
+                    void navigator.clipboard.writeText(
+                      `${location.origin}/app/library?file=${target.id}`,
+                    )
+                  }
+                >
+                  <Link2 aria-hidden />
+                  Copy link
+                </DropdownMenuItem>
+                {looked.file && (
+                  <DropdownMenuItem onSelect={() => void togglePin(looked.file!)}>
+                    {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
+                    {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
+                  </DropdownMenuItem>
+                )}
+                {view !== 'missing' && (
+                  <DropdownMenuItem onSelect={() => setHistory((h) => !h)}>
+                    <History aria-hidden />
+                    {history ? 'Back to the file' : 'Version history'}
+                  </DropdownMenuItem>
+                )}
+                {downloadable(view) && (
+                  <DropdownMenuItem asChild>
+                    <a href={contentUrl(target.id, true)}>
+                      <Download aria-hidden />
+                      Download
+                    </a>
+                  </DropdownMenuItem>
+                )}
+                {view !== 'missing' && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="destructive" onSelect={() => void trash(target.id)}>
+                      <Trash2 aria-hidden />
+                      Move to trash
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </>
             )}
-            <HeaderDivider />
-            <MinimizeButton onMinimize={minimize} />
-            <PanelExpandButton />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={closeAll}
-              aria-label={tabbed ? 'Close all documents' : 'Close document'}
-              tooltip={tabbed ? 'Close all' : 'Close'}
-            >
-              <X aria-hidden />
-            </Button>
-          </FileHeader>
-        </div>
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          {history && target.kind === 'library' && view !== 'missing' ? (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <FileHistory
-                file={{ id: target.id, path: path ?? current.title }}
-                onRestored={() => {
-                  setHistory(false)
-                  setOpened((n) => n + 1)
-                  looked.reload()
-                }}
-              />
-            </div>
-          ) : target.kind !== 'library' || view === 'editor' ? (
-            <div className={cn('min-h-0 flex-1 overflow-y-auto px-2 pt-4', FLOATING_BAR_ROOM)}>
-              <DocumentEditor
+          </FileTitleMenu>
+          <span className="flex-1" />
+          {inEditorNow && editing?.saving && (
+            <>
+              <span className="px-1.5 text-xs whitespace-nowrap text-muted-foreground">
+                {editing.saving.dirty ? 'Unsaved changes' : 'Saved'}
+              </span>
+              {editing.saving.dirty && (
+                <Button
+                  size="sm"
+                  className="rounded-full"
+                  disabled={editing.saving.busy}
+                  onClick={editing.saving.save}
+                >
+                  Save
+                </Button>
+              )}
+            </>
+          )}
+          {target.kind === 'library' && view === 'preview' && contentType?.startsWith('image/') && (
+            <ImageHeaderActions src={contentUrl(target.id)} name={name} />
+          )}
+          {target.kind === 'library' && (
+            <ShareButton key={target.id} name={name} link={link} label />
+          )}
+          {/* In a tab, the tab bar expands and closes it. */}
+          {!inTab && (
+            <>
+              <HeaderDivider />
+              <MinimizeButton onMinimize={minimize} />
+              <PanelExpandButton />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={closeAll}
+                aria-label={tabbed ? 'Close all documents' : 'Close document'}
+                tooltip={tabbed ? 'Close all' : 'Close'}
+              >
+                <X aria-hidden />
+              </Button>
+            </>
+          )}
+        </FileHeader>
+      </div>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {history && target.kind === 'library' && view !== 'missing' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <FileHistory
+              file={{ id: target.id, path: path ?? current.title }}
+              onRestored={() => {
+                setHistory(false)
+                setOpened((n) => n + 1)
+                looked.reload()
+              }}
+            />
+          </div>
+        ) : target.kind !== 'library' || view === 'editor' ? (
+          <div className={cn('min-h-0 flex-1 overflow-y-auto px-2 pt-4', FLOATING_BAR_ROOM)}>
+            <DocumentEditor
+              key={`${key}:${opened}`}
+              target={current.target}
+              label={current.title}
+              className="min-h-full"
+              ask={ask}
+              onHandle={setEditing}
+            />
+          </div>
+        ) : (
+          <div className={cn('min-h-0 flex-1 overflow-auto', FLOATING_BAR_ROOM)}>
+            {view === 'missing' ? (
+              <p className="p-4 text-sm text-muted-foreground">
+                {name} is no longer in the library.
+              </p>
+            ) : view === 'loading' ? (
+              <p className="p-4 text-sm text-muted-foreground">
+                {looked.error ?? `Opening ${name}…`}
+              </p>
+            ) : view === 'text' && contentType ? (
+              <TextFile
                 key={`${key}:${opened}`}
-                target={current.target}
-                label={current.title}
-                className="min-h-full"
-                ask={ask}
-                onHandle={setEditing}
+                file={{
+                  id: target.id,
+                  path: path ?? current.title,
+                  contentType,
+                  updatedAt: looked.file?.updatedAt ?? '',
+                }}
+                onSaved={looked.reload}
               />
-            </div>
-          ) : (
-            <div className={cn('min-h-0 flex-1 overflow-auto', FLOATING_BAR_ROOM)}>
-              {view === 'missing' ? (
-                <p className="p-4 text-sm text-muted-foreground">
-                  {name} is no longer in the library.
-                </p>
-              ) : view === 'loading' ? (
-                <p className="p-4 text-sm text-muted-foreground">
-                  {looked.error ?? `Opening ${name}…`}
-                </p>
-              ) : view === 'text' && contentType ? (
-                <TextFile
-                  key={`${key}:${opened}`}
-                  file={{
-                    id: target.id,
-                    path: path ?? current.title,
-                    contentType,
-                    updatedAt: looked.file?.updatedAt ?? '',
-                  }}
-                  onSaved={looked.reload}
-                />
-              ) : (
-                <FilePreview
-                  key={`${target.id}:${looked.file?.updatedAt ?? ''}`}
-                  url={contentUrl(target.id, false, looked.file?.updatedAt)}
-                  previewUrl={`/library/${target.id}/preview`}
-                  name={name}
-                  contentType={contentType ?? ''}
-                  download={contentUrl(target.id, true)}
-                  {...(zoom !== 1 ? { zoom } : {})}
-                  pdf={{ scale: zoom, onPage: onPdfPage }}
-                  video={setVideoEl}
-                />
-              )}
-            </div>
-          )}
-          {!history && (
-            <FloatingBar
-              ask={
-                discussion?.teammate &&
-                onAsk && (
-                  <AskButton
-                    label={`Ask ${discussion.teammate.name}`}
-                    icon={
-                      <TeammateAvatar
-                        teammate={discussion.teammate}
-                        className="size-4 text-[0.5rem]"
-                      />
-                    }
-                    tooltip={`Talk about this file with ${discussion.teammate.name}`}
-                    onClick={() => void onAsk()}
-                  />
-                )
-              }
-            >
-              {inEditorNow && editing && (
-                <>
-                  {editing.undo && editing.redo && (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="rounded-full"
-                        tooltip={`Undo (${mac ? '⌘' : 'Ctrl+'}Z)`}
-                        aria-label="Undo"
-                        onClick={editing.undo}
-                      >
-                        <Undo2 aria-hidden />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="rounded-full"
-                        tooltip={`Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`}
-                        aria-label="Redo"
-                        onClick={editing.redo}
-                      >
-                        <Redo2 aria-hidden />
-                      </Button>
-                    </>
-                  )}
-                  {editing.progress && (
-                    <BarNote>
-                      {editing.progress.done} of {editing.progress.total} done
-                    </BarNote>
-                  )}
-                </>
-              )}
-              {fileTools}
-            </FloatingBar>
-          )}
-        </div>
-        {handOff.dialog}
-        {renaming?.key === key && target.kind === 'library' && (
-          <FileRenameDialog
-            file={{ id: target.id, path: path ?? current.title }}
-            mode={renaming.mode}
-            onClose={() => setRenaming(null)}
-            onDone={(moved) => {
-              // Saved after its dialog was dismissed, maybe with another file in front by then:
-              // only this dialog closes, and only its own file's tab takes the new name.
-              const id = renaming.id
-              setRenaming((r) => (r?.id === id ? null : r))
-              if (frontKey.current !== key) return
-              replace(libraryDocument(moved))
-              looked.reload()
-            }}
-          />
+            ) : (
+              <FilePreview
+                key={`${target.id}:${looked.file?.updatedAt ?? ''}`}
+                url={contentUrl(target.id, false, looked.file?.updatedAt)}
+                previewUrl={`/library/${target.id}/preview`}
+                name={name}
+                contentType={contentType ?? ''}
+                download={contentUrl(target.id, true)}
+                {...(zoom !== 1 ? { zoom } : {})}
+                pdf={{ scale: zoom, onPage: onPdfPage }}
+                video={setVideoEl}
+              />
+            )}
+          </div>
         )}
-      </SidePanel>
+        {!history && (
+          <FloatingBar
+            ask={
+              discussion?.teammate &&
+              onAsk && (
+                <AskButton
+                  label={`Ask ${discussion.teammate.name}`}
+                  icon={
+                    <TeammateAvatar
+                      teammate={discussion.teammate}
+                      className="size-4 text-[0.5rem]"
+                    />
+                  }
+                  tooltip={`Talk about this file with ${discussion.teammate.name}`}
+                  onClick={() => void onAsk()}
+                />
+              )
+            }
+          >
+            {inEditorNow && editing && (
+              <>
+                {editing.undo && editing.redo && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="rounded-full"
+                      tooltip={`Undo (${mac ? '⌘' : 'Ctrl+'}Z)`}
+                      aria-label="Undo"
+                      onClick={editing.undo}
+                    >
+                      <Undo2 aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="rounded-full"
+                      tooltip={`Redo (${mac ? '⇧⌘Z' : 'Ctrl+Y'})`}
+                      aria-label="Redo"
+                      onClick={editing.redo}
+                    >
+                      <Redo2 aria-hidden />
+                    </Button>
+                  </>
+                )}
+                {editing.progress && (
+                  <BarNote>
+                    {editing.progress.done} of {editing.progress.total} done
+                  </BarNote>
+                )}
+              </>
+            )}
+            {fileTools}
+          </FloatingBar>
+        )}
+      </div>
+      {handOff.dialog}
+      {renaming?.key === key && target.kind === 'library' && (
+        <FileRenameDialog
+          file={{ id: target.id, path: path ?? current.title }}
+          mode={renaming.mode}
+          onClose={() => setRenaming(null)}
+          onDone={(moved) => {
+            // Saved after its dialog was dismissed, maybe with another file in front by then:
+            // only this dialog closes, and only its own file's tab takes the new name.
+            const id = renaming.id
+            setRenaming((r) => (r?.id === id ? null : r))
+            if (frontKey.current !== key) return
+            replace(libraryDocument(moved))
+            looked.reload()
+          }}
+        />
+      )}
     </>
+  )
+  if (inTab) return body
+  return (
+    <SidePanel
+      aria-label={current.title}
+      onClose={close}
+      onPageChange={minimize}
+      raiseKey={current}
+      besideSidebar
+      hidden={!shown}
+      data-document-panel
+    >
+      {body}
+    </SidePanel>
   )
 }
 

@@ -25,10 +25,10 @@ details panel that each took the place of the other.
   shows brings that tab in front instead (`deviceShown`). A new tab takes up a device the
   thread has open that no other tab shows. Closing a tab leaves its device running.
 - **Files a thread names** (a design, an app, a file) open as tabs of their
-  own. A Markdown file, the library's included, stays in its tab, in the same
-  editor as the documents panel (`ThreadFilePanel` in `components/file-panel.tsx`);
-  its row has Save while it has unsaved changes, and Open in Documents for what only
-  that panel has (history, sharing, Ask). Other library files still open in the
+  own. A Markdown file, the library's included, stays in its tab, shown exactly as the
+  documents panel shows it: the same `DocumentView` (`components/document-panel.tsx`),
+  with its menu, Save, sharing, history, undo, redo and Ask, less what the tab bar does
+  (minimize, expand, close). Other library files still open in the
   documents panel, in front of the tabs, which stay as they were behind it.
 - **Remembered per thread, in this browser** (`lib/thread-side.ts`): the tabs,
   the one in front and whether the panel is open, under one localStorage key for
