@@ -6,8 +6,8 @@ details panel that each took the place of the other.
 
 ## Tabs
 
-- **Surfaces** (`components/side-tabs.tsx`, `SURFACES`): Side chat, Preview, Browser,
-  Device, Changes, Files, Terminal, Computer, Details. The + menu lists those
+- **Surfaces** (`components/side-tabs.tsx`, `SURFACES`): Preview, Browser, Device,
+  Changes, Files, Terminal, Computer, Side chat, Thread details (the Details tab). The + menu lists those
   that can work here, each with a letter that opens it while the menu is open
   (no bare-letter shortcut outside it). A surface that cannot work is never
   offered: Browser outside Brigade.app, Device on a cloud computer or without
