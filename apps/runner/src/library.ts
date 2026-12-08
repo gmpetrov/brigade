@@ -277,11 +277,13 @@ export class Library {
       const index = views[teammateId]!
       const placing: { file: LibraryManifest['files'][number]; target: string }[] = []
       const away: { file: LibraryManifest['files'][number]; target: string }[] = []
-      // Every path the library has, files and the folders above them: a stand-in takes none of them.
+      // Every path the library has, files and the folders above them, in any case: a stand-in takes
+      // none of them, since on a case-insensitive disk (a Mac, Windows) writing one under another
+      // spelling would reach that file, a link to the store's bytes.
       const paths = new Set<string>()
       for (const f of files)
         for (
-          let at = f.path;
+          let at = fold(f.path);
           at && !paths.has(at);
           at = at.slice(0, Math.max(0, at.lastIndexOf('/')))
         )
@@ -291,7 +293,7 @@ export class Library {
         if (!target) continue
         if (local(file) && (await exists(join(STORE, file.sha256)))) placing.push({ file, target })
         // Kept off this computer (or not fetched yet): a stand-in, unless a library file has its name.
-        else if (onDemand(file) && !paths.has(`${file.path}${STAND_IN}`))
+        else if (onDemand(file) && !paths.has(fold(`${file.path}${STAND_IN}`)))
           away.push({ file, target })
       }
       // What left the mirror goes first: a folder it emptied may now be a file's name, and on a
@@ -324,7 +326,8 @@ export class Library {
       for (const { file, target } of away) {
         if (index[file.path] === REMOTE) continue
         const written = await mkdir(dirname(target), { recursive: true, mode: 0o750 })
-          .then(() => writeFile(`${target}${STAND_IN}`, standIn(file.path), { mode: 0o644 }))
+          // A new file put in place, never written into one there (which may be a link).
+          .then(() => writeAtomic(`${target}${STAND_IN}`, standIn(file.path), 0o644))
           .then(
             () => true,
             (error: unknown) => {
@@ -349,8 +352,9 @@ export class Library {
         })
         if (placed === 'relinked') relinked++
         if (placed !== 'written') continue
-        // Fetched: its stand-in goes.
-        if (onDemand(file)) await rm(`${target}${STAND_IN}`, { force: true }).catch(() => undefined)
+        // Fetched: its stand-in goes, only if this runner wrote one.
+        if (index[file.path] === REMOTE)
+          await rm(`${target}${STAND_IN}`, { force: true }).catch(() => undefined)
         index[file.path] = file.sha256
         changed++
       }
@@ -535,6 +539,9 @@ export async function leftOnDisk(root: string): Promise<Index | undefined> {
   return index
 }
 
+/** A path as a case-insensitive disk compares it. */
+const fold = (path: string) => path.normalize('NFC').toLowerCase()
+
 /** A JSON object from a file; none when it is missing or cut short. */
 const readJson = (file: string) =>
   readFile(file, 'utf8')
@@ -548,10 +555,10 @@ const readJson = (file: string) =>
     )
 
 /** Written whole or not at all: a file cut short by a crash never replaces the last one. */
-async function writeAtomic(file: string, text: string) {
-  const tmp = `${file}.${randomUUID()}.tmp`
+async function writeAtomic(file: string, text: string, mode = 0o600) {
+  const tmp = join(dirname(file), `.tmp-${randomUUID()}`)
   try {
-    await writeFile(tmp, text, { mode: 0o600 })
+    await writeFile(tmp, text, { mode })
     await rename(tmp, file)
   } catch (error) {
     await rm(tmp, { force: true })

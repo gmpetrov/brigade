@@ -2,7 +2,17 @@
 // (library_fetch): a stand-in says so in the mirror. A fetched one stays a week after its last use.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import {
+  link,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, beforeEach, test } from 'node:test'
@@ -259,7 +269,7 @@ test('an index cut short by a crash does not stop the syncs', async () => {
   )
   assert.equal((await views()).riley?.['Projects/more.md'], more.sha256)
   assert.deepEqual(
-    (await readdir(join(home, 'state'))).filter((n) => n.endsWith('.tmp')),
+    (await readdir(join(home, 'state'))).filter((n) => n.startsWith('.tmp-')),
     [],
   )
 })
@@ -288,4 +298,33 @@ test('a download that failed is not tried again until asked again', async () => 
   } finally {
     globalThis.fetch = fetchBefore
   }
+})
+
+test('a stand-in is never written under another spelling of a library file', async () => {
+  const real = file(`Projects/Launch.mp4${STAND_IN}`, 'real notes')
+  const video = file('Projects/launch.mp4', 'video bytes')
+  served = manifestOf([real, video])
+  const library = newLibrary()
+  const root = await library.view('riley')
+  assert.equal(await readFile(join(root, `Projects/Launch.mp4${STAND_IN}`), 'utf8'), 'real notes')
+  assert.ok(await missing(join(root, `Projects/launch.mp4${STAND_IN}`)))
+  assert.equal(await readFile(join(STORE, real.sha256), 'utf8'), 'real notes')
+})
+
+test("a stand-in replaces what is in its way, never writes into it: the store's bytes stay", async () => {
+  const shared = file('Projects/other.md', 'shared bytes')
+  const video = file('Projects/launch.mp4', 'video bytes')
+  served = manifestOf([shared])
+  const library = newLibrary()
+  const root = await library.view('riley')
+  // A link to the store's bytes where the stand-in goes (what a case-insensitive disk shows).
+  await link(join(STORE, shared.sha256), join(root, `Projects/launch.mp4${STAND_IN}`))
+  served = manifestOf([shared, video])
+  await library.sync()
+  assert.match(
+    await readFile(join(root, `Projects/launch.mp4${STAND_IN}`), 'utf8'),
+    /library_fetch/,
+  )
+  assert.equal(await readFile(join(STORE, shared.sha256), 'utf8'), 'shared bytes')
+  assert.equal(await readFile(join(root, 'Projects/other.md'), 'utf8'), 'shared bytes')
 })
