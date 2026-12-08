@@ -3,6 +3,7 @@
 // site; the draft's captures only from the new thread window.
 import { app, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { setBadge } from './badge.js'
+import { registerBrowser } from './browser.js'
 import * as capture from './capture.js'
 import { closeFind, findAgain, openFind } from './find.js'
 import * as notifications from './notifications.js'
@@ -15,7 +16,7 @@ import { linkInProgress } from './links.js'
 import { dashboardFrame, kindOf, setFrameColors, setNarrow, type WindowKind } from './windows.js'
 
 /** The bridge's version: the dashboard checks it before using what came later. */
-export const BRIDGE_VERSION = 3
+export const BRIDGE_VERSION = 4
 
 /** The kind of Brigade window a request comes from, from its top frame on the dashboard's site. */
 function senderKind(event: IpcMainEvent | IpcMainInvokeEvent): WindowKind | undefined {
@@ -148,6 +149,9 @@ export function registerBridge() {
     else if (what === 'next' || what === 'previous') void findAgain(what === 'next')
     else if (what === 'close') closeFind()
   })
+
+  // Browser tabs laid over the dashboard's page (browser.ts), for the dashboard window alone.
+  registerBrowser((event) => from(event) === 'main')
 
   // macOS: the page has no room for the traffic lights (too narrow for its sidebar).
   ipcMain.on('brigade:narrow', (event, value: unknown) => {

@@ -751,6 +751,10 @@ model Session {
   rootId               String?
   /// Every report of it wakes its parent (start_child's wake `each`), not only with the others.
   wakeEach             Boolean            @default(false)
+  /// A side chat (docs/side-panel.md): a member's conversation beside its parent (parentId), in a tab
+  /// of the parent's panel, on its teammate and computer, in its folder. Out of the sidebar and of
+  /// the sub-thread tree; it never reports.
+  side                 Boolean            @default(false)
   /// The parent's teammate that started it, the one its report wakes.
   parentTeammateId     String?
   /// Its parent waits for its report, with the others it waits for; false for a schedule's run.

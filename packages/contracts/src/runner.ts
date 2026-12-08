@@ -1,5 +1,6 @@
 // Messages on the one WebSocket between a runner and the API.
 import { z } from 'zod'
+import { TerminalCols, TerminalRows } from './terminals.js'
 import { ThreadAttachmentRef } from './attachments.js'
 import { ThreadBrowserProfile } from './browser-profiles.js'
 import { CredentialUse, TeammateCredentialSave } from './credentials.js'
@@ -280,6 +281,22 @@ export const ThreadSpec = z.object({
    * start_child's new fields, needs_parent and follow_thread on any thread; an older one, none.
    */
   tree: z.object({ level: z.number().int().min(0), rootId: z.string() }).nullish(),
+  /**
+   * SIDE_CHAT_PROTOCOL: a side chat (docs/side-panel.md, Side chat): a conversation beside the
+   * thread `parentId`, on the same teammate, computer and folder. It works in that thread's
+   * folder; its first turn starts from a copy of that thread's conversation (`starter`: the
+   * teammate is that thread's starting one, whose saved state is named by the thread alone), and
+   * is told `note` and `digest` first. Older runners ignore it: the API opens none on them.
+   */
+  side: z
+    .object({
+      parentId: z.string(),
+      parentTitle: z.string(),
+      starter: z.boolean(),
+      /** What the parent did since its last finished turn, built by code (sideDigest). */
+      digest: z.string().default(''),
+    })
+    .nullish(),
   /**
    * The person of the thread has Chief's daily pass on, and Chief acts on their rules (the
    * chief_acts feature, docs/chief-answers.md): Chief may answer their teammates' questions in their
@@ -1512,14 +1529,26 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     memberId: z.string(),
     note: z.string(),
   }),
-  /** A terminal in the thread's directory, as the teammate's user. Output streams back. */
+  /**
+   * A terminal in the thread's directory: on a cloud computer as the teammate's user, on a member's
+   * own computer (TERMINAL_PROTOCOL) as that member, in their login shell. Output streams back.
+   */
   z.object({
     type: z.literal('terminal.open'),
     terminalId: z.string(),
     thread: ThreadSpec,
     memberId: z.string(),
-    cols: z.number().int().min(20).max(400),
-    rows: z.number().int().min(5).max(200),
+    /** Who opened it, for the note the thread gets of what they ran (TERMINAL_PROTOCOL). */
+    memberName: z.string().max(200).optional(),
+    cols: TerminalCols,
+    rows: TerminalRows,
+  }),
+  /** The terminal's new size (TERMINAL_PROTOCOL): set on its shell's terminal, which redraws. */
+  z.object({
+    type: z.literal('terminal.resize'),
+    terminalId: z.string(),
+    cols: TerminalCols,
+    rows: TerminalRows,
   }),
   z.object({
     type: z.literal('terminal.input'),

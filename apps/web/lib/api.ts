@@ -746,6 +746,15 @@ export type ThreadChild = {
   tickets: { id: string; type: string; title: string; createdAt: string }[]
 }
 
+/** A side chat beside a thread (docs/side-panel.md): `used` once a message was sent in it. */
+export type SideChatSummary = {
+  id: string
+  title: string
+  status: string
+  createdAt: string
+  used: boolean
+}
+
 export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'> & {
   /** Its latest goal (docs/goals.md), for its banner; null when it never had one. */
   goal?: GoalView | null
@@ -765,6 +774,12 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   browserProfile?: { id: string; name: string; oneThreadAtATime: boolean } | null
   controlledByMemberId: string | null
   mayPrompt: boolean
+  /**
+   * Whether this member may open a terminal in it now: on the cloud computer when they may take
+   * control (with or without it), on a member's own computer when it is theirs. Unset from an
+   * older API.
+   */
+  mayTerminal?: boolean
   lastSeq: number
   /** In a child a person talked with: when its last message goes to the parent, unless sent sooner. */
   reportDueAt: string | null
@@ -811,6 +826,13 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   followers: { id: string; title: string }[]
   /** Its child threads, newest first. */
   children: ThreadChild[]
+  /**
+   * A side chat (docs/side-panel.md): a conversation beside its parent (`parent`), in a tab of
+   * the parent's panel. An older API says nothing: none.
+   */
+  side?: boolean
+  /** Its side chats, oldest first, each a tab of its panel. An older API sends none. */
+  sideChats?: SideChatSummary[]
   /** Chief's answers in the person's name here (docs/chief-answers.md), each beside its note. */
   chiefDecisions?: ChiefDecisionView[]
   /** Schedules whose runs report here, as its children. */

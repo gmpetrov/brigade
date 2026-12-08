@@ -922,9 +922,24 @@ const bigGoals = (spec: ThreadSpec) =>
   'result for them to try at the end (for code, one pull request). Do not cut it into steps for them to review or ' +
   'ask them to approve a plan; ask only for what you cannot go on without, such as a decision only they can make, ' +
   'when you reach it.\n\n' +
-  'If this thread is about that goal, do it here. If the goal came up while talking about something else, give ' +
-  'it a thread of its own: `start_thread` with a brief that stands alone (the goal, what done looks like, links ' +
-  'to the specs), then say here in a line that it goes on in its own thread, by its title.\n\n' +
+  'If this thread is about that goal, do it here. If the goal came up while talking about something else, ' +
+  'choose by what it builds on. When it builds on work of this thread not yet delivered (' +
+  (spec.git ? 'a branch or pull request of this thread not yet merged, ' : '') +
+  'a draft not yet approved) or changes the same ' +
+  (spec.git ? 'code' : 'documents') +
+  ', make it a child thread (`start_child`' +
+  (spec.git ? ", with this thread's branch in `repos`" : '') +
+  '): this thread keeps the two in step (' +
+  (spec.git
+    ? 'brings its later changes to the child, decides which merges first'
+    : 'passes on its later changes') +
+  ') and is done only once the child has reported. When it stands on its own' +
+  (spec.git ? ' (for code, it starts from the default branch)' : '') +
+  ', give it a thread of its own: `start_thread` with a brief that stands alone (the goal, what done looks ' +
+  'like, links to the specs), then say here in a line that it goes on in its own thread, by its title. Neither ' +
+  'sees this conversation: what they share with it is the brief' +
+  (spec.git ? ' and the branch' : '') +
+  ', so choose by that dependency, never to keep a context.\n\n' +
   'Its parts get no thread of their own: do them yourself, and start a child thread only as Child threads says.\n\n' +
   'Check it before you hand it over: for code, tests and typecheck pass' +
   (spec.git && reviewPolicy(spec) === 'teammate'
@@ -1323,7 +1338,8 @@ const children = (spec: ThreadSpec) =>
     : '## Child threads\n\n' +
       'A child thread (`start_child`) is work in a fresh context beside this thread, shown here and not in the ' +
       'sidebar. Start one when the work must outlive your turn (hours of work, or waiting on something), is for ' +
-      'another teammate and its result comes back here (a review, other skills or access), or may need a person. ' +
+      'another teammate and its result comes back here (a review, other skills or access), may need a person, ' +
+      "or is a new goal that builds on this thread's work not yet delivered (see Big goals). " +
       'Otherwise do it yourself' +
       (spec.teammate.harness === 'claude_code'
         ? ', with your sub-agents (the Agent tool) for parallel or side work: they share your folder and your turn'
@@ -1706,22 +1722,31 @@ export const instructionsFileName = (spec: ThreadSpec) =>
     ? 'AGENTS.md'
     : 'CLAUDE.md'
 
-/** Write the file into the working directory, as the teammate's user on a cloud computer. */
+/**
+ * Write the file into the working directory, as the teammate's user on a cloud computer. With
+ * `keep` (a side chat, in its parent's folder), only where there is none yet. Resolves to whether
+ * it wrote it.
+ */
 export async function writeInstructions(
   workDir: string,
   spec: ThreadSpec,
   text: string,
   runAs?: string,
-) {
+  keep = false,
+): Promise<boolean> {
   const file = join(workDir, instructionsFileName(spec))
   if (!runAs) {
     const current = await readFile(file, 'utf8').catch(() => null)
-    if (current !== null && !current.startsWith(MARK)) return
-    return writeFile(file, text)
+    if (current !== null && (keep || !current.startsWith(MARK))) return false
+    await writeFile(file, text)
+    return true
   }
-  // Same check, run as the teammate (its home is private to it).
-  const script = `f="$1"; if [ -e "$f" ] && [ "$(head -c ${MARK.length} "$f")" != '${MARK}' ]; then cat >/dev/null; exit 0; fi; cat >"$f"`
-  await new Promise<void>((resolve, reject) => {
+  // Same check, run as the teammate (its home is private to it): exit 3 when it kept the file.
+  const kept = keep
+    ? `[ -e "$f" ]`
+    : `[ -e "$f" ] && [ "$(head -c ${MARK.length} "$f")" != '${MARK}' ]`
+  const script = `f="$1"; if ${kept}; then cat >/dev/null; exit 3; fi; cat >"$f"`
+  return new Promise<boolean>((resolve, reject) => {
     const child = spawn('sudo', ['-n', '-u', runAs, 'sh', '-c', script, 'sh', file], {
       cwd: '/',
       stdio: ['pipe', 'ignore', 'pipe'],
@@ -1730,7 +1755,9 @@ export async function writeInstructions(
     child.stderr.on('data', (d) => (stderr += d))
     child.on('error', reject)
     child.on('exit', (code) =>
-      code === 0 ? resolve() : reject(new Error(stderr.trim() || `exit ${code}`)),
+      code === 0 || code === 3
+        ? resolve(code === 0)
+        : reject(new Error(stderr.trim() || `exit ${code}`)),
     )
     // A command that exits without reading its input closes the pipe: its exit says why.
     child.stdin.on('error', () => undefined)

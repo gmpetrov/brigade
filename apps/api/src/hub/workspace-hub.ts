@@ -8,6 +8,7 @@ import {
   HEARTBEAT_PROTOCOL,
   OUTBOX_PROTOCOL,
   SETTLE_PROTOCOL,
+  SIDE_CHAT_PROTOCOL,
   type ApiToBrowser,
   type ApiToRunner,
   type RunnerToApi,
@@ -503,11 +504,14 @@ export class WorkspaceHub {
    * runner connects; the same, without starting it, while its runner restarts into an update. A
    * member's machine that is offline returns 'offline'. A command with a commandId is kept until
    * its runner acknowledges it, and sent again when it reconnects (src/runner-commands.ts):
-   * queued, it survives a restart of the API or of this hub.
+   * queued, it survives a restart of the API or of this hub. One that is not kept goes only while
+   * `wanted` still holds once it is packed (a terminal whose dashboard left meanwhile): otherwise
+   * it is neither sent nor queued, and 'queued' is returned.
    */
   async dispatch(
     computer: { id: string; kind: string; organizationId?: string; workspaceId?: string },
     message: ApiToRunner,
+    wanted?: () => boolean,
   ): Promise<'sent' | 'queued' | 'offline'> {
     const updating = this.isRestarting(computer.id)
     const conn = this.runners.get(computer.id)
@@ -535,6 +539,8 @@ export class WorkspaceHub {
       }
       const done = thread ? await this.inThreadOrder(thread, go) : await go()
       if (done) return done
+    } else if (wanted && !wanted()) {
+      return 'queued'
     } else if (
       this.sendToRunner(computer.id, this.runners.get(computer.id) === conn ? message : whole)
     ) {
@@ -621,6 +627,10 @@ export class WorkspaceHub {
     if (kept.type === 'thread.prompt' && (await beingDeleted(this.workspaceId))) return
     // A runner too old to take it: it stays pending for one that is updated (MOOT_AFTER_MS).
     if (kept.type === 'thread.settle' && protocol < SETTLE_PROTOCOL) return
+    // A side chat's (ThreadSpec.side), queued while its computer was away, for a runner too old
+    // to run it in its parent's folder from its conversation: it would start afresh elsewhere.
+    // It stays pending for one that is updated, as a settle does.
+    if (sidesFor(kept) && protocol < SIDE_CHAT_PROTOCOL) return
     // Not where its thread is now: not sent.
     if (!(await asOfNow(computerId, kept))) return
     // Claimed, as it is now (runner-commands.ts).
@@ -923,6 +933,15 @@ export class WorkspaceHub {
     return undefined
   }
 
+  /** How many terminals a member has open in a thread, on all their dashboards. */
+  terminalsOf(memberId: string, sessionId: string) {
+    let open = 0
+    for (const b of this.browsers)
+      if (b.scope.memberId === memberId)
+        open += b.terminals.filter((t) => t.sessionId === sessionId).length
+    return open
+  }
+
   addTerminal(
     conn: BrowserConn,
     terminal: { terminalId: string; computerId: string; sessionId: string },
@@ -935,8 +954,26 @@ export class WorkspaceHub {
   }
 
   removeTerminal(conn: BrowserConn, terminalId: string) {
+    const terminal = conn.terminals.find((t) => t.terminalId === terminalId)
     conn.terminals = conn.terminals.filter((t) => t.terminalId !== terminalId)
     this.host.persist(conn)
+    if (terminal) this.dropQueuedTerminal(terminal.computerId, terminalId)
+  }
+
+  /**
+   * A terminal gone before its computer took it (asleep, waking): its open, queued meanwhile,
+   * never goes, so no shell starts with no tab left to close it.
+   */
+  private dropQueuedTerminal(computerId: string, terminalId: string) {
+    const list = this.queued.get(computerId)
+    if (!list) return
+    const kept = list.filter(
+      ({ message }) => !(message.type === 'terminal.open' && message.terminalId === terminalId),
+    )
+    if (kept.length === list.length) return
+    if (kept.length) this.queued.set(computerId, kept)
+    else this.queued.delete(computerId)
+    this.saveQueued()
   }
 
   // -------------------------------------------------------------------------
@@ -1082,8 +1119,10 @@ export class WorkspaceHub {
   browserClosed(conn: BrowserConn) {
     this.browsers.delete(conn)
     this.leftView(conn)
-    for (const t of conn.terminals)
+    for (const t of conn.terminals) {
+      this.dropQueuedTerminal(t.computerId, t.terminalId)
       this.sendToRunner(t.computerId, { type: 'terminal.close', terminalId: t.terminalId })
+    }
     conn.terminals = []
     for (const s of conn.deviceStreams ?? [])
       this.sendToRunner(s.computerId, { type: 'device.input.close', streamId: s.streamId })
@@ -1254,3 +1293,10 @@ export class DurableMap<V> {
 
 /** A connection's id. */
 export const connectionId = () => randomUUID()
+
+/** A command for a side chat (ThreadSpec.side): its thread's spec, or a later responder's, says so. */
+export const sidesFor = (message: DurableCommand) =>
+  'thread' in message &&
+  [message.thread, ...(message.type === 'thread.prompt' ? message.then : [])].some(
+    (spec) => !!spec.side,
+  )

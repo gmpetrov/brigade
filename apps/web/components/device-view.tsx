@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTouchScreen } from '@/components/desktop-touch'
+import { ActivityIndicator } from '@/components/ui/activity-indicator'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -59,6 +60,19 @@ export function useThreadDevice(events: SequencedEvent[]): ThreadDevice | undefi
     if (event?.type !== 'device.changed') return undefined
     const { at: _at, type: _type, ...device } = event
     return device
+  }, [events])
+}
+
+/** Each device the thread's `device.changed` events name, as the latest of them reports it. */
+export function useThreadDevices(events: SequencedEvent[]): Map<string, ThreadDevice> {
+  return useMemo(() => {
+    const devices = new Map<string, ThreadDevice>()
+    for (const e of events) {
+      if (e.event.type !== 'device.changed') continue
+      const { at: _at, type: _type, ...device } = e.event
+      devices.set(device.deviceId, device)
+    }
+    return devices
   }, [events])
 }
 
@@ -94,6 +108,8 @@ export function DeviceView({
   computerOnline = true,
   mayControl,
   hidden = false,
+  taken,
+  onShown,
 }: {
   threadId: string
   device?: ThreadDevice
@@ -101,6 +117,10 @@ export function DeviceView({
   computerOnline?: boolean
   mayControl: boolean
   hidden?: boolean
+  /** Devices other tabs show (one tab per device): a tab showing none yet does not take them up. */
+  taken?: string[]
+  /** The device this view shows now, once opened or taken up; undefined once closed. */
+  onShown?: (deviceId: string | undefined) => void
 }) {
   const [catalog, setCatalog] = useState<DeviceListResponse>()
   const [loadingList, setLoadingList] = useState(false)
@@ -162,14 +182,18 @@ export function DeviceView({
     try {
       const res = await api<DeviceListResponse>(`/threads/${threadId}/device/list`)
       setCatalog(res)
-      if (!activeDevice && res.open.length > 0) {
-        setLocalDevice(res.open.at(-1))
+      // One the thread has open and no other tab shows: taken up here.
+      const free = res.open.filter((d) => !taken?.includes(d.deviceId))
+      if (!activeDevice && free.length > 0) {
+        setLocalDevice(free.at(-1))
+        onShown?.(free.at(-1)!.deviceId)
       }
     } catch (error) {
       setListError(error instanceof Error ? error.message : String(error))
     } finally {
       setLoadingList(false)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `taken` and `onShown` as they are when it loads
   }, [threadId, computerOnline, activeDevice])
 
   useEffect(() => {
@@ -179,6 +203,9 @@ export function DeviceView({
   }, [hidden, activeDevice, loadList])
 
   const openDevice = async (item: DeviceSummary) => {
+    // Another tab shows it already: that tab comes in front, its stream as it is, rather than
+    // opening it again, which would restart that stream.
+    if (taken?.includes(item.id) && onShown) return onShown(item.id)
     setOpeningId(item.id)
     setActionError(undefined)
     try {
@@ -191,6 +218,7 @@ export function DeviceView({
       )
       setIceServers(res.iceServers)
       setLocalDevice(res.device)
+      onShown?.(res.device.deviceId)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error))
     } finally {
@@ -209,6 +237,7 @@ export function DeviceView({
       })
       setLocalDevice(undefined)
       setScreen(undefined)
+      onShown?.(undefined)
       void loadList()
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error))
@@ -772,8 +801,8 @@ export function DeviceView({
 
         {loadingList && !catalog ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-5 animate-spin" />
-            <span>Checking simulators on {computerName}…</span>
+            <ActivityIndicator label="Checking simulators" className="scale-150" />
+            <span className="mt-2">Checking simulators on {computerName}…</span>
           </div>
         ) : (
           <div className="space-y-5">

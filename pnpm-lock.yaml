@@ -15,10 +15,10 @@ overrides:
 
 patchedDependencies:
   '@ai-sdk/harness-claude-code@1.0.206':
-    hash: 48cf48721c3f92c823f587ea5b08f5e5385308ff7f835d7816a1b311f89fd1e4
+    hash: a52b57adaa4082828508682c63bdaf6039486d0b70d0004395cbe3cac6533b99
     path: patches/@ai-sdk__harness-claude-code@1.0.206.patch
   '@ai-sdk/harness-codex@1.0.204':
-    hash: 031b769000befc294d131ab6523de50d30cfca31cfc9913bb83bae3b38162783
+    hash: ca768102e47d53b0a61cadeb08ff7cca730c0f8960fc2a8cde809c8e64d16768
     path: patches/@ai-sdk__harness-codex@1.0.204.patch
   '@ai-sdk/harness@1.0.202':
     hash: e85bfe7410081f7035e33999ddc9f506863a058b5f4bae828e8c57b762b52925
@@ -240,10 +240,10 @@ importers:
         version: 1.0.142(zod@4.6.7)
       '@ai-sdk/harness-claude-code':
         specifier: 1.0.206
-        version: 1.0.206(patch_hash=48cf48721c3f92c823f587ea5b08f5e5385308ff7f835d7816a1b311f89fd1e4)(zod@4.6.7)
+        version: 1.0.206(patch_hash=a52b57adaa4082828508682c63bdaf6039486d0b70d0004395cbe3cac6533b99)(zod@4.6.7)
       '@ai-sdk/harness-codex':
         specifier: 1.0.204
-        version: 1.0.204(patch_hash=031b769000befc294d131ab6523de50d30cfca31cfc9913bb83bae3b38162783)(zod@4.6.7)
+        version: 1.0.204(patch_hash=ca768102e47d53b0a61cadeb08ff7cca730c0f8960fc2a8cde809c8e64d16768)(zod@4.6.7)
       '@brigade/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -392,6 +392,9 @@ importers:
       '@tiptap/suggestion':
         specifier: 3.32.0
         version: 3.32.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)
+      '@xterm/addon-fit':
+        specifier: 0.11.0
+        version: 0.11.0
       '@xterm/xterm':
         specifier: 6.0.0
         version: 6.0.0
@@ -3992,6 +3995,9 @@ packages:
     resolution: {integrity: sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA==}
     engines: {node: '>=10.0.0'}
 
+  '@xterm/addon-fit@0.11.0':
+    resolution: {integrity: sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==}
+
   '@xterm/headless@6.0.0':
     resolution: {integrity: sha512-5Yj1QINYCyzrZtf8OFIHi47iQtI+0qYFPHmouEfG8dHNxbZ9Tb9YGSuLcsEwj9Z+OL75GJqPyJbyoFer80a2Hw==}
 
@@ -7437,7 +7443,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@ai-sdk/harness-claude-code@1.0.206(patch_hash=48cf48721c3f92c823f587ea5b08f5e5385308ff7f835d7816a1b311f89fd1e4)(zod@4.6.7)':
+  '@ai-sdk/harness-claude-code@1.0.206(patch_hash=a52b57adaa4082828508682c63bdaf6039486d0b70d0004395cbe3cac6533b99)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/harness': 1.0.202(patch_hash=e85bfe7410081f7035e33999ddc9f506863a058b5f4bae828e8c57b762b52925)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/provider': 4.0.40
@@ -7448,7 +7454,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@ai-sdk/harness-codex@1.0.204(patch_hash=031b769000befc294d131ab6523de50d30cfca31cfc9913bb83bae3b38162783)(zod@4.6.7)':
+  '@ai-sdk/harness-codex@1.0.204(patch_hash=ca768102e47d53b0a61cadeb08ff7cca730c0f8960fc2a8cde809c8e64d16768)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/harness': 1.0.202(patch_hash=e85bfe7410081f7035e33999ddc9f506863a058b5f4bae828e8c57b762b52925)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/provider': 4.0.40
@@ -11386,6 +11392,8 @@ snapshots:
   '@workflow/serde@4.1.0': {}
 
   '@xmldom/xmldom@0.8.15': {}
+
+  '@xterm/addon-fit@0.11.0': {}
 
   '@xterm/headless@6.0.0': {}
 

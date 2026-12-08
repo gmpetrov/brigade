@@ -50,7 +50,7 @@ import {
 } from '@/components/file-frame'
 import { ProviderTile, providerKind } from '@/components/provider-logo'
 import { ShareButton, useShare } from '@/components/share-button'
-import { SidePanel } from '@/components/side-panel'
+import { SidePanel, useInSideTabs } from '@/components/side-panel'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -281,6 +281,7 @@ export function ToolPanel({
     threadId,
   })
   const [expanded, setExpanded] = useState(false)
+  const tabbed = useInSideTabs()
   const [accountsOpen, setAccountsOpen] = useState(false)
   const installed = useInstalledApps()
   const install = installed && view ? installed.find((a) => a.appId === view.toolId) : undefined
@@ -441,27 +442,32 @@ export function ToolPanel({
           {view && <ShareButton key={view.toolId} name={title} link={shareLink} app />}
           {view && <AccountsButton view={view} onClick={() => setAccountsOpen(true)} />}
           <HeaderDivider />
-          {onMinimize && !expanded && <MinimizeButton onMinimize={onMinimize} />}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            tooltip={expanded ? 'Back to the panel' : 'Expand'}
-            aria-label={expanded ? 'Back to the panel' : 'Expand'}
-            className="max-xl:hidden"
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onClose}
-            aria-label="Close app"
-          >
-            <X aria-hidden />
-          </Button>
+          {onMinimize && !expanded && !tabbed && <MinimizeButton onMinimize={onMinimize} />}
+          {/* In the thread's tabs, their bar expands and closes it. */}
+          {!tabbed && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                tooltip={expanded ? 'Back to the panel' : 'Expand'}
+                aria-label={expanded ? 'Back to the panel' : 'Expand'}
+                className="max-xl:hidden"
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onClose}
+                aria-label="Close app"
+              >
+                <X aria-hidden />
+              </Button>
+            </>
+          )}
         </FileHeader>
         {select.on && (
           <p className="flex items-center gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">

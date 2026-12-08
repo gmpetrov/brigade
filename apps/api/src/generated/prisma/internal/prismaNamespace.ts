@@ -10261,6 +10261,7 @@ export const SessionScalarFieldEnum = {
   parentId: 'parentId',
   rootId: 'rootId',
   wakeEach: 'wakeEach',
+  side: 'side',
   parentTeammateId: 'parentTeammateId',
   awaited: 'awaited',
   awaitUntil: 'awaitUntil',

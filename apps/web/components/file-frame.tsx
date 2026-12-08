@@ -3,7 +3,7 @@
 // other files; the design: Projects/Brigade/designs/file-viewers.design): the same header (the
 // kind, the name with its menu, then Share and what acts on the panel) and one floating bar at
 // the bottom, with the kind's own tools and Ask, always in the same place.
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, EllipsisVertical } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import { kindStyle, type CardKind } from '@/components/library-cards'
 import { Button } from '@/components/ui/button'
@@ -46,7 +46,10 @@ export function FileHeader({ children, className }: { children: ReactNode; class
   )
 }
 
-/** The file's kind and name, as the button that opens its menu (`children`). */
+/**
+ * The file's kind and name, as the button that opens its menu (`children`). `compact`, in a tab
+ * whose own label names the file: the menu behind a ⋮ instead, at the header's end.
+ */
 export function FileTitleMenu({
   kind,
   icon,
@@ -54,6 +57,7 @@ export function FileTitleMenu({
   tooltip,
   children,
   menuClassName,
+  compact,
 }: {
   kind: CardKind
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -61,22 +65,35 @@ export function FileTitleMenu({
   tooltip?: string
   children: ReactNode
   menuClassName?: string
+  compact?: boolean
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-9 min-w-0 shrink justify-start gap-2 rounded-lg px-1.5"
-          {...(tooltip ? { tooltip } : {})}
-        >
-          <FileKindTile kind={kind} icon={icon} />
-          <span className="truncate text-[0.9375rem] font-semibold">{name}</span>
-          <ChevronDown aria-hidden className="shrink-0 text-muted-foreground" />
-        </Button>
+        {compact ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`${name}: more`}
+            tooltip={tooltip ?? 'More'}
+          >
+            <EllipsisVertical aria-hidden />
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-9 min-w-0 shrink justify-start gap-2 rounded-lg px-1.5"
+            {...(tooltip ? { tooltip } : {})}
+          >
+            <FileKindTile kind={kind} icon={icon} />
+            <span className="truncate text-[0.9375rem] font-semibold">{name}</span>
+            <ChevronDown aria-hidden className="shrink-0 text-muted-foreground" />
+          </Button>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className={cn('w-72', menuClassName)}>
+      <DropdownMenuContent align={compact ? 'end' : 'start'} className={cn('w-72', menuClassName)}>
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

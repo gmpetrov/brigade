@@ -82,6 +82,8 @@ type Session = {
   private: boolean
   othersMayPrompt: boolean
   parentId: string | null
+  /** A side chat (src/side-chats.ts): it has a parent, but never reports to it. */
+  side?: boolean
   /** The thread at the top of its tree (null at the top, and on sub-threads from before it). */
   rootId?: string | null
   /** A playbook run's thread: its children are part of the run. */
@@ -933,13 +935,20 @@ export async function reportHeld(scope: Scope, childId: string) {
     where: { id: childId },
     select: {
       parentId: true,
+      side: true,
       status: true,
       report: true,
       reportDeliveredAt: true,
       reportDueAt: true,
     },
   })
-  if (!child?.parentId || child.reportDeliveredAt || child.reportDueAt || reportOf(child.report))
+  if (
+    !child?.parentId ||
+    child.side ||
+    child.reportDeliveredAt ||
+    child.reportDueAt ||
+    reportOf(child.report)
+  )
     return
   if (
     !['idle', 'done'].includes(child.status) ||
@@ -983,6 +992,8 @@ export async function noteChildEvents(
     parentId: string | null
     /** Chief's thread deciding a question (#724): no report, nothing wakes its parent. */
     chiefDecisionId?: string | null
+    /** A side chat (src/side-chats.ts): no report, nothing wakes its parent. */
+    side?: boolean
   },
   events: {
     event: { type: string; at: string; message?: string; retrying?: boolean; waiting?: boolean }
@@ -994,7 +1005,7 @@ export async function noteChildEvents(
    */
   options: { fence?: TurnFence } = {},
 ) {
-  if (!session.parentId) return
+  if (!session.parentId || session.side) return
   const scope: Scope = { organizationId: session.organizationId, workspaceId: session.workspaceId }
   const db = scoped(scope)
   const { fence } = options
@@ -1173,6 +1184,8 @@ export const STRANDED_WITHIN_MS = 60 * 60_000
 function strandedWhere(now: Date) {
   return {
     parentId: { not: null },
+    // A side chat never reports (src/side-chats.ts).
+    side: false,
     reportDeliveredAt: null,
     reportDueAt: null,
     status: { notIn: ['starting', 'running', 'waiting'] },
@@ -1647,7 +1660,7 @@ export async function handleChildCall(
   const actor: Actor = { type: 'teammate', id: teammate.id }
 
   if (op.name === 'report') {
-    if (!session.parentId)
+    if (!session.parentId || session.side)
       return {
         error:
           'This thread has no parent: report is only for a child thread. Just reply to the person.',

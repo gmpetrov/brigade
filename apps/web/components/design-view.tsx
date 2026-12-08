@@ -85,7 +85,7 @@ import { DesignEdits, type DesignChange } from '@/components/design-edits'
 import { FitFill, ScreenNav, stepScreen, stepsScreens } from '@/components/design-screen-nav'
 import { DesignProperties, hex } from '@/components/design-properties'
 import { NewThread, useLastTeammate, useThreadDraft } from '@/components/new-thread'
-import { SidePanel } from '@/components/side-panel'
+import { SidePanel, useInSideTabs } from '@/components/side-panel'
 import { ShareButton, useShare } from '@/components/share-button'
 import { FileHeader, FileKindTile, HeaderDivider } from '@/components/file-frame'
 import { Button } from '@/components/ui/button'
@@ -116,7 +116,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { api, blobOfDataUrl, uploadFile } from '@/lib/api'
 import { useStartThread } from '@/lib/start-thread'
 import { useMediaQuery } from '@/lib/use-media-query'
-import { rememberThreadSide } from '@/lib/thread-side'
+import { openBesideThread } from '@/lib/thread-side'
 import { movedTranslate } from '@/lib/design-move'
 import { stepOption } from '@/lib/design-options'
 import {
@@ -1302,7 +1302,7 @@ function DesignFrame({
             onClick: () => {
               // On a wide screen the thread opens with this design beside it, as left here.
               if (window.matchMedia('(min-width: 1280px)').matches)
-                rememberThreadSide(commentThread, { kind: 'file', path: folder })
+                openBesideThread(commentThread, { kind: 'file', path: folder })
               router.push(`/app/threads/${commentThread}`)
             },
           }
@@ -2559,6 +2559,7 @@ export function DesignPanel({
 }) {
   const [info, setInfo] = useState<DesignViewInfo>()
   const [expanded, setExpanded] = useState(expand)
+  const tabbed = useInSideTabs()
   /** Put away to its button, on a phone: the thread behind shows. */
   const [minimized, setMinimized] = useState(false)
   const [start, setStart] = useState<Starting>()
@@ -2718,30 +2719,33 @@ export function DesignPanel({
             ? { libraryHref: `/app/library?design=${encodeURIComponent(current)}` }
             : {})}
           controls={
-            <>
-              <MinimizeButton onMinimize={() => setMinimized(true)} />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                tooltip={expanded ? 'Back to the panel' : 'Expand'}
-                aria-label={expanded ? 'Back to the panel' : 'Expand'}
-                // Below xl the panel is the whole screen already.
-                className="max-xl:hidden"
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={onClose}
-                aria-label="Close design"
-              >
-                <X aria-hidden />
-              </Button>
-            </>
+            // In the thread's tabs, their bar expands and closes it.
+            tabbed ? undefined : (
+              <>
+                <MinimizeButton onMinimize={() => setMinimized(true)} />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  tooltip={expanded ? 'Back to the panel' : 'Expand'}
+                  aria-label={expanded ? 'Back to the panel' : 'Expand'}
+                  // Below xl the panel is the whole screen already.
+                  className="max-xl:hidden"
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={onClose}
+                  aria-label="Close design"
+                >
+                  <X aria-hidden />
+                </Button>
+              </>
+            )
           }
         />
         {start && !hidden && (

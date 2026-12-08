@@ -1,4 +1,5 @@
 import { addressOf } from '../mail/names.js'
+import { closeSideChat, openSideChat, sideChatsOf } from '../side-chats.js'
 import { mayWrite, openToOthers } from '../account-sharing.js'
 import {
   approveGoal,
@@ -43,6 +44,7 @@ import {
   DeviceWebRtcOfferRequest,
   HandBack,
   InterruptThread,
+  OpenSideChat,
   inParallel,
   MarkThreadDone,
   DismissChoices,
@@ -80,7 +82,7 @@ import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { toInfo } from '../attachments.js'
 import { openWidget } from '../widgets.js'
-import { isKept } from '../runner-commands.js'
+import { commandExpired, isKept } from '../runner-commands.js'
 import { audit } from '../audit.js'
 import {
   requireProfileForTeammate,
@@ -168,6 +170,7 @@ import {
 } from '../scope.js'
 import { headOf } from '../serve-object.js'
 import { threadTree } from '../thread-tree.js'
+import { controlRefusal, mayOpenTerminal } from '../terminal-access.js'
 
 /** The ids of a thread's teammates, the one asked for first (whose folder is tried first). */
 function teammatesFirst(
@@ -741,6 +744,19 @@ export const threads = new Hono<AppEnv>()
     return c.json(await threadTree(c.var.db, c.var.scope.workspaceId, thread))
   })
 
+  /**
+   * A side chat beside it (docs/side-panel.md): a new tab of its panel, with no message yet. `open`:
+   * the side chats in a tab already, never taken up (dashboards before it send no body).
+   */
+  .post('/:id/side-chats', async (c) => {
+    const body = OpenSideChat.safeParse(await c.req.json().catch(() => ({})))
+    const open = body.success ? (body.data.open ?? []) : []
+    return c.json(await openSideChat(c.var.db, c.var.scope, c.req.param('id'), open), 201)
+  })
+
+  /** Its tab closed (×), from dashboards before 38beb41: nothing goes (src/side-chats.ts). */
+  .post('/:id/side-chats/:chatId/close', async (c) => c.json(await closeSideChat()))
+
   .get('/:id', async (c) => {
     const thread = await c.var.db.session.findFirst({
       where: { id: c.req.param('id') },
@@ -767,7 +783,17 @@ export const threads = new Hono<AppEnv>()
           },
           orderBy: { joinedAt: 'asc' },
         },
-        computer: { select: { id: true, name: true, kind: true, status: true } },
+        computer: {
+          select: {
+            id: true,
+            name: true,
+            kind: true,
+            status: true,
+            // For mayTerminal only: not sent.
+            memberId: true,
+            runner: { select: { platform: true, protocolVersion: true } },
+          },
+        },
         account: { select: { id: true, label: true, status: true, defaultModel: true } },
         startedBy: { select: { id: true, user: { select: { name: true } } } },
         trigger: { select: { id: true, label: true, event: true } },
@@ -776,7 +802,8 @@ export const threads = new Hono<AppEnv>()
         // Shown in it, newest first: each a line that opens it. Not Chief's decision threads of
         // #724, which were never meant to show.
         children: {
-          where: { chiefDecisionId: null },
+          // Its side chats are its panel's tabs, listed apart (sideChats).
+          where: { chiefDecisionId: null, side: false },
           select: {
             id: true,
             title: true,
@@ -863,7 +890,7 @@ export const threads = new Hono<AppEnv>()
     // This member's pin and later, for the thread's menu in its details.
     const mine = { memberId_sessionId: { memberId: c.var.scope.memberId, sessionId: thread.id } }
     const hub = hubs.get(c.var.scope.workspaceId)
-    const [pin, later, presence, waitingSince, names, chiefDecisions, ticketsBelow, goal] =
+    const [pin, later, presence, waitingSince, names, chiefDecisions, ticketsBelow, goal, sides] =
       await Promise.all([
         c.var.db.threadPin.findUnique({ where: mine, select: { pinnedAt: true } }),
         c.var.db.threadLater.findFirst({
@@ -900,16 +927,24 @@ export const threads = new Hono<AppEnv>()
           act: mayWrite(thread, c.var.scope) || isAdmin(c.var.scope),
           approve: mayWrite(thread, c.var.scope),
         }),
+        // Its side chats, for its panel's tabs and its details.
+        sideChatsOf(c.var.db, thread.id),
       ])
+    const { memberId: _owner, runner, ...computer } = thread.computer
     return c.json({
       ...thread,
       goal,
       // Whether it is there, for everyone in the thread: /computers lists only the member's own.
       computer: {
-        ...thread.computer,
+        ...computer,
         online: presence[thread.computer.id]?.online ?? false,
         restarting: presence[thread.computer.id]?.restarting ?? false,
       },
+      // Whether this member may open a terminal in it now (src/terminal-access.ts).
+      mayTerminal: mayOpenTerminal(c.var.scope, thread, {
+        platform: runner?.platform,
+        protocolVersion: presence[thread.computer.id]?.protocolVersion ?? runner?.protocolVersion,
+      }),
       pinnedAt: pin?.pinnedAt.toISOString() ?? null,
       laterAt: later?.laterAt.toISOString() ?? null,
       snoozedUntil: later?.until.toISOString() ?? null,
@@ -939,6 +974,7 @@ export const threads = new Hono<AppEnv>()
       ),
       othersMayPrompt: openToOthers(thread),
       mayPrompt: mayWrite(thread, c.var.scope),
+      sideChats: sides,
       eventsWaitingSince: waitingSince[thread.id] ?? null,
       mailAliases: thread.mailAliases.map((a) => ({ ...a, address: addressOf(a.local) })),
     })
@@ -1550,8 +1586,15 @@ export const threads = new Hono<AppEnv>()
     // The sender's id names its command, so the same message sent again (Retry after a reply
     // that never came back) reaches the computer once: kept already, it went.
     const commandId = messageId && !moveTo ? `message:${thread.id}:${messageId}` : undefined
-    if (commandId && (await isKept(commandId)))
+    if (commandId && (await isKept(commandId))) {
+      // Dropped as its side chat's thread began moving (asOfNow): refused again, never "sent".
+      if ((thread as { side?: boolean }).side && (await commandExpired(commandId)))
+        throw new HTTPException(409, {
+          message:
+            'This side chat’s thread moved to another computer. Open a new side chat beside it there.',
+        })
       return c.json({ ok: true, paused: false, delivery: 'sent' })
+    }
     // A playbook's run a member writes in joins their Threads, and counts as stepping in.
     await surface(db, thread, true)
     // A design picked from the thread's options: checked first, copied once the message is sent.
@@ -2434,14 +2477,9 @@ export const threads = new Hono<AppEnv>()
   .post('/:id/takeover', async (c) => {
     const { scope, db } = c.var
     const thread = await loadThread(db, c.req.param('id'))
-    if (thread.computer.kind !== 'cloud') {
-      throw new HTTPException(409, {
-        message: 'On your own machine, just use your machine. Takeover is for the cloud computer.',
-      })
-    }
-    if (thread.controlledByMemberId && thread.controlledByMemberId !== scope.memberId) {
-      throw new HTTPException(409, { message: 'Another member has control of this thread' })
-    }
+    // The same check opens a terminal on the cloud computer (src/terminal-access.ts).
+    const refused = controlRefusal(scope, thread)
+    if (refused) throw new HTTPException(409, { message: refused })
     const { interrupt } = await parseBody(c.req.raw, TakeOver)
     await db.session.updateMany({
       where: { id: thread.id },

@@ -1,5 +1,6 @@
 // HTTP payloads and the browser WebSocket protocol.
 import { z } from 'zod'
+import { TerminalCols, TerminalRows } from './terminals.js'
 import { AttachmentIds } from './attachments.js'
 import { DeviceInputEvent, DevicePlatform, DeviceScreenState } from './devices.js'
 import { AskReply, QuestionAnswer, ReplyTo, SequencedEvent, TicketAnswer } from './events.js'
@@ -517,6 +518,8 @@ export type QueuedMessageAction = z.infer<typeof QueuedMessageAction>
 export const mayChangeQueued = (memberId: string | null, action: QueuedMessageAction['action']) =>
   action === 'steer' || memberId !== null
 export const InterruptThread = z.object({ turnId: z.string().max(64).optional() })
+/** A new side chat: `open`, those the member has in a tab already, which it never takes up. */
+export const OpenSideChat = z.object({ open: z.array(z.string().max(64)).max(50).optional() })
 export const ResolveApproval = z.object({
   approvalId: z.string(),
   approved: z.boolean(),
@@ -562,13 +565,23 @@ export const BrowserToApi = z.discriminatedUnion('type', [
     tail: z.boolean().optional(),
   }),
   z.object({ type: z.literal('unsubscribe'), sessionId: z.string() }),
-  /** Takeover terminal on a thread's computer. Only while the member holds control of the thread. */
+  /**
+   * A terminal on a thread's computer (docs/decisions.md, Takeover): on the cloud computer for a member who
+   * may take control, with or without control; on a member's own computer for its owner only.
+   */
   z.object({
     type: z.literal('terminal.open'),
     terminalId: z.string().uuid(),
     sessionId: z.string(),
-    cols: z.number().int().min(20).max(400),
-    rows: z.number().int().min(5).max(200),
+    cols: TerminalCols,
+    rows: TerminalRows,
+  }),
+  /** The terminal's view changed size: its shell's terminal takes the new one. */
+  z.object({
+    type: z.literal('terminal.resize'),
+    terminalId: z.string(),
+    cols: TerminalCols,
+    rows: TerminalRows,
   }),
   z.object({
     type: z.literal('terminal.input'),

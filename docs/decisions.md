@@ -304,6 +304,21 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   desktop comes from the provider. The terminal runs as the teammate in the thread's directory, through `script`, and
   is relayed over the runner's existing socket. Each command run is logged as a `terminal.command` event under the
   member's name. Hand back sends the note and the files changed since takeover as the teammate's next message.
+- **Terminals** (from protocol 65, `TERMINAL_PROTOCOL`; `src/terminal-access.ts` in the API). Several per thread, each
+  its own `terminalId`, at most `TERMINALS_PER_THREAD` (8) open per member and thread. On the cloud computer, a terminal
+  needs no control: exactly the members who may take control (`controlRefusal`: not a viewer, nobody else in control)
+  open one, and the teammate keeps working; with an older runner, only in control, as before. On a member's own
+  computer, only its owner (`Computer.memberId`), never on Windows: the runner starts their login shell as them
+  (`$SHELL`, else their account's, else zsh on a Mac and bash on Linux) under `script` (BSD's on a Mac, util-linux's on
+  Linux) in the thread's folder, with startup files of Brigade's that run theirs and then record each command (zsh's
+  `preexec`, bash's `PROMPT_COMMAND`; other shells record nothing). The thread's `mayTerminal` says whether the
+  dashboard may offer one. `terminal.resize` sets the size the dashboard shows on the shell's own terminal: the shell
+  writes its name (`tty`) as it starts, and the runner runs `stty -F` (`-f` on a Mac) on it, as the shell's user, which
+  makes the kernel send SIGWINCH; the API sends no resize to an older runner. When a terminal ends (exit, close, the
+  dashboard gone) while nobody has control of the thread, its commands (clipped) and the files changed in its folder
+  since it opened go to the thread as Brigade's note (`thread.note`, `terminalNote`), which its teammates read with
+  their next turn; in control, the hand back tells, as before. Opening one is audited as `takeover.terminal_opened`
+  in control, else `thread.terminal_opened`.
 - **Idle stop.** Every minute the API stops cloud computers with no running thread and no activity for
   `IDLE_STOP_MINUTES` (default 30). Commands for a stopped computer start it and wait in memory (10 minutes) until its
   runner reconnects. boat trial accounts also impose a 2-hour auto-stop (`BOAT_AUTO_STOP_SECONDS`).
@@ -1068,3 +1083,13 @@ fingerprint>"`, sending the page `no-store`, and adds a bridge script first in i
   that send only their hash (`toolsHash`), until they change or a turn fails. On a thread with 1,247 tools (6.7 MB),
   this left 504 (0.6 MB): the tool names in each request went from 68k to 26k characters, Claude Code's process from
   about 380 to 260 MB, its bridge from about 230 to 150-180 MB.
+- **Side chats fork on Claude Code and Codex only.** A side chat ([side-panel.md](side-panel.md#side-chat)) starts
+  from a copy of its thread's conversation where the harness can fork one through what Brigade already uses for side
+  replies: Claude Code through the Agent SDK's session fork (unmodified binary), Codex through `thread/fork`, both
+  behind the bridge patches (`BRIGADE_FORK_SESSION`, and `BRIGADE_FORK_KEEP` to keep the fork). Pi and Antigravity,
+  and a thread whose saved conversation is on another account or harness, get a side chat anyway, told the thread's
+  conversation as written (its transcript) rather than none: the side question is still answerable, with less of the
+  thread's tool output. Every side chat's first turn also gets the framing note and the digest of what the thread did
+  since its last finished turn, both built by code, no model. It works in the thread's folder (not read-only, as in
+  t3code), so a side chat is a thread of its own (`Session.side`) under the thread rather than a sub-thread: no
+  report, out of the sidebar and the Tree.

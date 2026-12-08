@@ -170,6 +170,11 @@ export async function isKept(id: string) {
   return (await prisma.runnerCommand.count({ where: { id } })) > 0
 }
 
+/** Whether a kept command was dropped as its thread left its computer (asOfNow). */
+export async function commandExpired(id: string) {
+  return (await prisma.runnerCommand.count({ where: { id, status: 'expired' } })) > 0
+}
+
 /**
  * The command is on its way to a runner of this protocol: from OUTBOX_PROTOCOL on it stays
  * pending until acknowledged; an older runner never acknowledges, so it is done once sent.
@@ -212,14 +217,31 @@ export async function asOfNow(computerId: string, message: DurableCommand) {
       movedFrom: true,
       movedSeq: true,
       computer: { select: { kind: true, name: true } },
+      side: true,
+      parentId: true,
+      parent: { select: { computerId: true, move: true } },
     },
   })
-  if (session?.computerId !== computerId) {
+  // A side chat works in its thread's folder (docs/side-panel.md): no new turn goes once that
+  // thread is moving or gone elsewhere. Kept before this check, so a move that began meanwhile
+  // saw it pending and waits for it (sideChatsAtWork): once expired, it goes on (movesOn). A
+  // retry starts a turn as a message does. What
+  // a turn taken in before needs to end (an answer, a decision, a stop) still goes: the move
+  // waits for that turn, and the runner hands the folder over once it ended (Threads.handOver).
+  const sideAway =
+    (message.type === 'thread.prompt' || message.type === 'thread.retry') &&
+    session?.side &&
+    (!session.parent || session.parent.computerId !== computerId || session.parent.move)
+  if (session?.computerId !== computerId || sideAway) {
     await prisma.runnerCommand.updateMany({
       where: { id: message.commandId, status: 'pending' },
       data: { status: 'expired' },
     })
     console.warn(`command ${message.commandId}: its thread left ${computerId}, not sent there`)
+    if (sideAway && session?.parentId) {
+      const { movesOn } = await import('./move.js')
+      await movesOn(computerId, session.parentId).catch(console.error)
+    }
     return null
   }
   const moved = movedOf(session)

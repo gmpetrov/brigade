@@ -14,6 +14,7 @@ import {
 } from 'electron'
 import * as appWindows from './app-windows.js'
 import * as autostart from './autostart.js'
+import { focusedBrowser } from './browser.js'
 import * as capture from './capture.js'
 import { ctx } from './context.js'
 import { confirm } from './dialogs.js'
@@ -287,11 +288,12 @@ export function setAppMenu() {
   const it = items()
   const front = () => BrowserWindow.getFocusedWindow()
   // The page in front: the dashboard's page when its window is in front, even with the keyboard in
-  // the find bar over it (find.ts), else the focused page, else the window's own.
+  // the find bar over it (find.ts), or the browser tab over it that has the keyboard (browser.ts);
+  // else the focused page, else the window's own.
   const page = () => {
     const window = front()
     const shown = dashboardContents()
-    if (window && window === dashboardWindow() && shown) return shown
+    if (window && window === dashboardWindow() && shown) return focusedBrowser() ?? shown
     return webContents.getFocusedWebContents() ?? window?.webContents
   }
   const runner: MenuItemConstructorOptions[] = it.runs
@@ -346,19 +348,19 @@ export function setAppMenu() {
             label: 'Find…',
             accelerator: 'Command+F',
             registerAccelerator: false,
-            click: () => void openFind(),
+            click: () => void openFind(focusedBrowser()),
           },
           {
             label: 'Find Next',
             accelerator: 'Command+G',
             registerAccelerator: false,
-            click: () => void findAgain(true),
+            click: () => void findAgain(true, focusedBrowser()),
           },
           {
             label: 'Find Previous',
             accelerator: 'Shift+Command+G',
             registerAccelerator: false,
-            click: () => void findAgain(false),
+            click: () => void findAgain(false, focusedBrowser()),
           },
         ],
       },
@@ -396,7 +398,25 @@ export function setAppMenu() {
           },
         ],
       },
-      { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] },
+      {
+        label: 'Window',
+        submenu: [
+          { role: 'minimize' },
+          // ⌘W closes the tab in front beside a thread, not the dashboard's window (the page
+          // knows which, if any: apps/web, thread-conversation.tsx); other windows close.
+          {
+            label: 'Close Tab',
+            accelerator: 'Command+W',
+            click: () => {
+              const window = front()
+              if (window && window === dashboardWindow())
+                dashboardContents()?.send('brigade:close-tab')
+              else window?.close()
+            },
+          },
+          { label: 'Close Window', accelerator: 'Shift+Command+W', click: () => front()?.close() },
+        ],
+      },
     ]),
   )
 }

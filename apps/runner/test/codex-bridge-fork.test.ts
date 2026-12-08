@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
+import { SIDE_CHAT_ENV } from '../src/harness/side-reply-env.js'
 import { codexBridgeTurn } from './fixtures/codex-bridge.js'
 
 // The Codex bridge (patched) for a side reply (side-replies.ts): it forks the thread its folder's
@@ -82,4 +83,28 @@ test('Brigade’s Codex home keeps its state database there, over the person’s
     started(machine.requests).some((arg) => arg.startsWith('sqlite_home=')),
     false,
   )
+})
+
+// A side chat (docs/side-panel.md): its first session forks its parent's Codex thread into one
+// that is kept, and its turn runs with the thread's own sandbox, not a side reply's read-only one.
+test("a side chat forks its parent's thread into one that is kept, and may write", async () => {
+  const { requests } = await codexBridgeTurn({
+    env: { ...SIDE_CHAT_ENV, FAKE_CODEX_REPLY: 'Done.' },
+    resumeFrom: {
+      type: 'resume-session',
+      specificationVersion: 'harness-v1',
+      harnessId: 'codex',
+      data: { threadId: 'parent-thread' },
+    },
+  })
+  const fork = requests.find((r) => r.method === 'thread/fork')!
+  assert.equal(fork.params.threadId, 'parent-thread')
+  assert.equal(fork.params.ephemeral, false)
+  assert.equal(
+    requests.some((r) => r.method === 'thread/resume' || r.method === 'thread/start'),
+    false,
+  )
+  const turn = requests.find((r) => r.method === 'turn/start')!
+  assert.equal(turn.params.threadId, 'forked-thread')
+  assert.equal(turn.params.sandboxPolicy.type, 'externalSandbox')
 })

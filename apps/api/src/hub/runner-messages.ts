@@ -6,6 +6,7 @@ import {
   DIRECT_UPLOAD_PROTOCOL,
   MIN_PROTOCOL_VERSION,
   RESUME_PROTOCOL,
+  SIDE_CHAT_PROTOCOL,
   RunnerToApi,
   type AgentEvent,
   type ApiToRunner,
@@ -422,10 +423,27 @@ async function hello(
   }
   const inProgress = await prisma.session.findMany({
     where: { computerId: runner.computerId, status: { in: ['running', 'waiting'] } },
-    select: { id: true, status: true },
+    select: { id: true, status: true, side: true },
   })
   const runningThreads = inProgress.filter((s) => s.status === 'running').map((s) => s.id)
-  const queuedMessages = await queuedMessagesOn(runner.computerId)
+  // A runner too old for side chats (ThreadSpec.side) resumes none and is handed none of their
+  // queued messages: it would run one in a folder of its own, without its thread's conversation.
+  // A turn it had is still closed as interrupted (runningThreads), which runs nothing; queued
+  // messages wait for a runner that runs them, as their kept commands do (WorkspaceHub.sendKept).
+  const oldForSides = message.protocolVersion < SIDE_CHAT_PROTOCOL
+  const sides = oldForSides
+    ? new Set(
+        (
+          await prisma.session.findMany({
+            where: { computerId: runner.computerId, side: true },
+            select: { id: true },
+          })
+        ).map((s) => s.id),
+      )
+    : undefined
+  const queuedMessages = (await queuedMessagesOn(runner.computerId)).filter(
+    (q) => !sides?.has(q.sessionId),
+  )
   const resumes = message.protocolVersion >= RESUME_PROTOCOL
   // The new VM of a replacement puts back what the old one had, before anything runs.
   const restore =
@@ -448,7 +466,7 @@ async function hello(
       ? {
           resume: await turnsToResume(
             runner,
-            inProgress.map((s) => s.id),
+            inProgress.filter((s) => !(oldForSides && s.side)).map((s) => s.id),
           ),
           requeue: await messagesToRequeue(runner, queuedMessages),
         }
@@ -783,6 +801,9 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     // A move waiting on the turn goes once it ends.
     if (status !== session.status && session.move)
       void movesOn(conn.computerId, session.id).catch(console.error)
+    // A side chat's turn ended: its thread's move waits for it too (src/move.ts, step).
+    if (status !== session.status && session.side && session.parentId)
+      void movesOn(conn.computerId, session.parentId).catch(console.error)
     // Not awaited: a merge under way may call GitHub and prompt the author.
     void noteTurnsEnded(session, fresh).catch(console.error)
     // A goal under way (src/goals.ts): its turn's end is measured, and the loop moves on. Not awaited.
@@ -819,8 +840,10 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     // way when it was put away. A child's do not, a schedule's quiet runs among them.
     if (!session.parentId && fresh.some((e) => e.event.type === 'message.user'))
       void bringBackFromLater(session, session.id).catch(console.error)
-    // A child's report goes to its parent once its turn ends.
-    if (session.parentId) void noteChildEvents(session, fresh).catch(console.error)
+    // A child's report goes to its parent once its turn ends. A side chat reports to nobody.
+    if (session.parentId) {
+      if (!session.side) void noteChildEvents(session, fresh).catch(console.error)
+    }
     // A thread at the top others follow (follow_thread): the end of its turn tells them.
     else void noteFollowedEvents(session, fresh).catch(console.error)
     // A dry run's event is done once its turn ends: the next one starts.

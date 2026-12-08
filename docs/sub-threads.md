@@ -145,6 +145,14 @@ message is taken in, and only if it is still the same report: a message that doe
 member's machine went off) changes nothing, so overlapping ones that fail lose nothing. One on a
 member's machine that is already off is refused at once.
 
+## Side chats
+
+A side chat ([side-panel.md](side-panel.md#side-chat)) is a thread under another (`parentId`,
+`Session.side`) that is not a sub-thread: a member opens it in a tab of the thread's panel, it works
+in the thread's folder, and it never reports to its parent or wakes it. It is left out of the
+sidebar, of `Thread.children` and of the Tree, and listed in `Thread.sideChats`; its tickets flag the
+thread at the top as a sub-thread's do, and deleting the thread deletes it.
+
 ## The sidebar
 
 - A level-2 sub-thread hangs under its level-1 parent with the same branch line and rounded elbow,

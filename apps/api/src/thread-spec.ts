@@ -52,6 +52,7 @@ import { folderRules } from './library-folders.js'
 import { threadInitiative } from './initiatives.js'
 import { projectCatalog, threadProject } from './projects.js'
 import { accountRef, usableAccounts } from './routes/accounts.js'
+import { sideOf } from './side-chats.js'
 
 /** A teammate of the workspace by id or name, so "Ada" works as well as its id. */
 export async function findTeammate(db: ScopedDb, ref: string) {
@@ -631,7 +632,12 @@ export async function specFor(
     libraryFolders: folderExceptions({ id: teammate.id, library: teammate.libraryAccess }, rules),
     private: thread.private,
     // A child reports to it; older runners ignore it, and its last message stands for its report.
-    parent: thread.parent ? { id: thread.parent.id, title: thread.parent.title } : null,
+    // A side chat reports to nobody: its parent is in `side`.
+    parent:
+      thread.parent && !thread.side ? { id: thread.parent.id, title: thread.parent.title } : null,
+    // A side chat (docs/side-panel.md): its parent's folder and conversation. Older runners ignore
+    // it, and the API opens none on them (SIDE_CHAT_PROTOCOL).
+    side: await sideOf(thread, thread, teammate.id),
     // Where it sits in its tree (docs/sub-threads.md): what the runner offers it of start_child.
     // Older runners ignore it.
     tree: {

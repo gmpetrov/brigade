@@ -23,9 +23,10 @@ import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
 import { scoped, type Scope, type ScopedDb } from './db.js'
 import { refuseWhileDeleting } from './deletion-fence.js'
 import { describeError, hubs, threadUpdated } from './hub.js'
-import { isKept } from './runner-commands.js'
+import { commandExpired, isKept } from './runner-commands.js'
 import { goalCommandRefusal } from './goals.js'
 import { deleteThread } from './thread-delete.js'
+import { sideChatRefusal } from './side-chats.js'
 import { usableAccounts } from './routes/accounts.js'
 import {
   askedBy,
@@ -122,6 +123,9 @@ export async function promptThread(
     throw new HTTPException(409, {
       message: 'This thread is moving to another computer. Send this once it is there.',
     })
+  // A side chat whose thread moved away, or on a runner too old for one (src/side-chats.ts).
+  const sideRefused = await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])
+  if (sideRefused) throw new HTTPException(409, { message: sideRefused })
   // A prompt with a stable id tried again (after a restart): it went already, or a cap holds it.
   if (options.commandId) {
     if (await isKept(options.commandId)) return 'queued'
@@ -208,8 +212,9 @@ export async function promptThread(
   )
   const [first, ...then] = specs
   const commandId = options.commandId ?? randomUUID()
+  let sent: Awaited<ReturnType<typeof promptThread>>
   try {
-    return await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
+    sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
       type: 'thread.prompt',
       commandId,
       thread: first!,
@@ -232,6 +237,16 @@ export async function promptThread(
     )
     return 'queued'
   }
+  // A side chat whose thread began moving while this was on its way: not sent (asOfNow).
+  if ((thread as { side?: boolean }).side && (await commandExpired(commandId))) {
+    const refused = await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])
+    throw new HTTPException(409, {
+      message:
+        refused ??
+        'This side chat’s thread moved to another computer. Open a new side chat beside it there.',
+    })
+  }
+  return sent
 }
 
 /**
@@ -248,6 +263,9 @@ export async function retryThread(
   memberId: string,
   commandId: string = randomUUID(),
 ) {
+  // A side chat whose thread moved away tries nothing again on the old computer.
+  const sideRefused = await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])
+  if (sideRefused) throw new HTTPException(409, { message: sideRefused })
   const protocol = await hubs.get(thread.workspaceId).runnerProtocol(thread.computer.id)
   if (protocol !== undefined && protocol < RETRY_PROTOCOL)
     throw new HTTPException(409, {
@@ -298,6 +316,13 @@ export async function retryThread(
   if (sent === 'offline')
     throw new HTTPException(409, {
       message: 'That computer is offline. Start its runner and try again.',
+    })
+  // A side chat whose thread began moving while this was on its way: not sent (asOfNow).
+  if ((thread as { side?: boolean }).side && (await commandExpired(commandId)))
+    throw new HTTPException(409, {
+      message:
+        (await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])) ??
+        'This side chat’s thread moved to another computer. Open a new side chat beside it there.',
     })
   if (usagePaused) {
     const resolved = await db.ticket.updateMany({
