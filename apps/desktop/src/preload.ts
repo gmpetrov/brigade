@@ -151,6 +151,10 @@ else if (info)
     signInWithBrowser: () => ipcRenderer.invoke('brigade:sign-in'),
     /** Browser tabs over the page: the dashboard window only. */
     ...(info.window === 'main' && { browser }),
+    /** ⌘W, from the app's menu (menu.ts): the tab in front beside the thread closes. */
+    ...(info.window === 'main' && {
+      tabs: { onClose: (handle: () => void) => listen('brigade:close-tab', () => handle()) },
+    }),
     /** The workspace this computer runs now, or `linking` while a link is asked about or installs. */
     computer: () => ipcRenderer.invoke('brigade:computer'),
     setBadge: (count: number) => ipcRenderer.send('brigade:badge', count),

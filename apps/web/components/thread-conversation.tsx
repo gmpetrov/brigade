@@ -220,6 +220,7 @@ import { ComputerSurface, FilesSurface, TerminalsSurface } from '@/components/th
 /** A new tab's own id: a browser page's or a terminal's. */
 const newTabId = () => crypto.randomUUID().slice(0, 8)
 import { MORE_MESSAGES, OPEN_MESSAGES, windowStart } from '@/lib/thread-window'
+import { desktopBridge } from '@/lib/desktop-bridge'
 import { useLive } from '@/lib/use-live'
 import {
   preloadThreadEvents,
@@ -786,6 +787,11 @@ export function ThreadConversation({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [expanded, side.open, documents, hidePanel])
+  // ⌘W in Brigade.app (its menu sends it, apps/desktop/src/menu.ts): the document in front
+  // closes, else the tab in front, else the empty panel. Nothing else: never the window.
+  // Set where the tab in front is known, below.
+  const closeFront = useRef<() => void>(() => {})
+  useEffect(() => desktopBridge()?.tabs?.onClose(() => closeFront.current()), [])
   // A preview a person started, or asked the teammate for: its panel opens once it starts.
   const [awaitingPreview, setAwaitingPreview] = useState(false)
   const live = previewLive(preview)
@@ -1735,6 +1741,13 @@ export function ThreadConversation({
   const surfaces = SURFACES.map((s) => s.kind).filter((kind) => offers(kind))
   const tabs = side.tabs.filter((tab) => offers(tab.kind))
   const shownTab = tabs.find((tab) => tabKey(tab) === frontKey)
+  closeFront.current = () => {
+    if (!expanded) return
+    if (documents.current) return documents.close()
+    if (!sideShown) return
+    if (shownTab) closeTab(tabKey(shownTab))
+    else hidePanel()
+  }
   const shownKind = sideShown ? (shownTab?.kind ?? 'none') : undefined
   const has = (kind: SideTab['kind']) => tabs.some((tab) => tab.kind === kind)
   const previewDot =

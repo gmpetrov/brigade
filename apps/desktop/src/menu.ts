@@ -398,7 +398,25 @@ export function setAppMenu() {
           },
         ],
       },
-      { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] },
+      {
+        label: 'Window',
+        submenu: [
+          { role: 'minimize' },
+          // ⌘W closes the tab in front beside a thread, not the dashboard's window (the page
+          // knows which, if any: apps/web, thread-conversation.tsx); other windows close.
+          {
+            label: 'Close Tab',
+            accelerator: 'Command+W',
+            click: () => {
+              const window = front()
+              if (window && window === dashboardWindow())
+                dashboardContents()?.send('brigade:close-tab')
+              else window?.close()
+            },
+          },
+          { label: 'Close Window', accelerator: 'Shift+Command+W', click: () => front()?.close() },
+        ],
+      },
     ]),
   )
 }

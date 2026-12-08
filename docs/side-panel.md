@@ -40,6 +40,9 @@ details panel that each took the place of the other.
   (Ctrl+Alt+B), shows or hides the panel; its dot says a preview or a device
   runs. The thread's title pill opens the Details tab, and closes the panel when
   Details is in front. With no tab open, the panel lists the surfaces.
+- **⌘W in Brigade.app** closes the tab in front (or the document over it), never the
+  window: the app's menu sends it to the page (`tabs.onClose` on the bridge). ⇧⌘W closes
+  the window. In a web browser ⌘W stays the browser's.
 
 ## Terminal
 

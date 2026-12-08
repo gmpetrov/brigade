@@ -129,6 +129,8 @@ export type DesktopBridge = {
   }
   /** Web pages in the thread's tabs, laid over the page by the app; older apps leave it out. */
   browser?: BrowserBridge
+  /** ⌘W in the app's menu, for the tab in front beside a thread; older apps close the window. */
+  tabs?: { onClose: (handle: () => void) => () => void }
   /** A provider's sign-in, done in the browser: its result comes back to the app. */
   providerSignIn: {
     /** A one-time value for the sign-in's return page, which only this app redeems. */
