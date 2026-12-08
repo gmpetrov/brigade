@@ -288,6 +288,22 @@ export class Library {
           at = at.slice(0, Math.max(0, at.lastIndexOf('/')))
         )
           paths.add(at)
+      // Removes the stand-in this runner wrote for a path, if it is still there: on a
+      // case-insensitive disk a library file of the same name in another spelling may have taken
+      // its place, and stays.
+      const dropStandIn = async (path: string, target: string) => {
+        if (index[path] !== REMOTE) return
+        const note = `${target}${STAND_IN}`
+        const text = standIn(path)
+        const ours = await stat(note).then(
+          async (s) =>
+            s.isFile() &&
+            s.size === Buffer.byteLength(text) &&
+            (await readFile(note, 'utf8')) === text,
+          () => false,
+        )
+        if (ours) await rm(note, { force: true })
+      }
       for (const file of files) {
         const target = inside(root, file.path)
         if (!target) continue
@@ -309,7 +325,7 @@ export class Library {
           // tried again next sync, rather than stopping this one before any index is written.
           const removed = await Promise.all([
             rm(target, { force: true }),
-            index[path] === REMOTE ? rm(`${target}${STAND_IN}`, { force: true }) : undefined,
+            dropStandIn(path, target),
           ]).then(
             () => true,
             (error: unknown) => {
@@ -353,8 +369,7 @@ export class Library {
         if (placed === 'relinked') relinked++
         if (placed !== 'written') continue
         // Fetched: its stand-in goes, only if this runner wrote one.
-        if (index[file.path] === REMOTE)
-          await rm(`${target}${STAND_IN}`, { force: true }).catch(() => undefined)
+        await dropStandIn(file.path, target).catch(() => undefined)
         index[file.path] = file.sha256
         changed++
       }

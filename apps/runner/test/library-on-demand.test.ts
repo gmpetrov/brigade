@@ -306,9 +306,25 @@ test('a stand-in is never written under another spelling of a library file', asy
   served = manifestOf([real, video])
   const library = newLibrary()
   const root = await library.view('riley')
+  // Names as listed, since a case-insensitive disk (Windows CI) finds either spelling.
+  assert.deepEqual(await readdir(join(root, 'Projects')), [`Launch.mp4${STAND_IN}`])
   assert.equal(await readFile(join(root, `Projects/Launch.mp4${STAND_IN}`), 'utf8'), 'real notes')
-  assert.ok(await missing(join(root, `Projects/launch.mp4${STAND_IN}`)))
   assert.equal(await readFile(join(STORE, real.sha256), 'utf8'), 'real notes')
+})
+
+test('a stand-in whose name a library file now has is left to that file when its video is fetched', async () => {
+  const video = file('Projects/launch.mp4', 'video bytes')
+  served = manifestOf([video])
+  const library = newLibrary()
+  const root = await library.view('riley')
+  const real = file(`Projects/Launch.mp4${STAND_IN}`, 'real notes')
+  served = manifestOf([real, video])
+  await library.fetch('riley', 'Projects/launch.mp4')
+  assert.deepEqual((await readdir(join(root, 'Projects'))).sort(), [
+    `Launch.mp4${STAND_IN}`,
+    'launch.mp4',
+  ])
+  assert.equal(await readFile(join(root, `Projects/Launch.mp4${STAND_IN}`), 'utf8'), 'real notes')
 })
 
 test("a stand-in replaces what is in its way, never writes into it: the store's bytes stay", async () => {
