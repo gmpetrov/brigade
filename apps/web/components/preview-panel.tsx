@@ -18,28 +18,27 @@ import {
   type ThreadPreviewState,
 } from '@brigade/contracts'
 import {
+  AppWindow,
   Check,
   CircleAlert,
   CodeXml,
   Copy,
   ExternalLink,
   GitCommitHorizontal,
-  Globe,
   LoaderCircle,
   Play,
   Power,
   RotateCw,
   ScrollText,
   ShieldQuestion,
-  Smartphone,
   Square,
   SquareMousePointer,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CodeWorkspace } from '@/components/code-workspace'
-import { DeviceView, deviceLive, type ThreadDevice } from '@/components/device-view'
-import { PanelExpandButton, SidePanel, usePanelFull } from '@/components/side-panel'
+import { DeviceView, type ThreadDevice } from '@/components/device-view'
+import { PanelExpandButton, SidePanel, useInSideTabs, usePanelFull } from '@/components/side-panel'
 
 /** The preview's name among the panels beside a page. */
 export const PREVIEW_PANEL = 'preview'
@@ -227,7 +226,6 @@ function LivePreviewPanel({
   code: codeOptions,
   expectedCommit,
   hidden = false,
-  modeSwitch,
   showDevice = false,
   deviceContent,
 }: {
@@ -265,12 +263,11 @@ function LivePreviewPanel({
    * frame as it was left, and no longer keeping the preview running.
    */
   hidden?: boolean
-  /** Optional Web | Device segmented switch rendered in the panel header. */
-  modeSwitch?: ReactNode
   /** When true, displays `deviceContent` inside the panel body instead of the web preview. */
   showDevice?: boolean
   deviceContent?: ReactNode
 }) {
+  const tabbed = useInSideTabs()
   const [view, setView] = useState<PreviewView>()
   const [error, setError] = useState<string>()
   const [frame, setFrame] = useState(0)
@@ -474,6 +471,8 @@ function LivePreviewPanel({
     !expectedCommit.startsWith(preview.commit) &&
     !preview.commit.startsWith(expectedCommit)
   const failedPages = preview.check?.failed ?? []
+  // Its bar: a box of its own beside a page; borderless under the thread's tabs.
+  const bar = tabbed ? 'pl-1' : 'rounded-lg border bg-card pl-2.5'
 
   return (
     <SidePanel
@@ -483,167 +482,184 @@ function LivePreviewPanel({
       onClose={onClose}
       rememberFull={`brigade:preview-full:${threadId}`}
     >
-      <div className="flex flex-nowrap items-center gap-1 border-b px-3 py-2.5">
-        {modeSwitch}
-        {showDevice && onDevice ? (
-          <div className="flex h-8 min-w-0 flex-1 items-center gap-0.5 rounded-lg border bg-card pr-0.5 pl-2.5">
-            <span
-              role="img"
-              aria-label={`Preview: ${onDevice.label}`}
-              className={cn('mr-1 size-2 shrink-0 rounded-full', onDevice.dot)}
-            />
-            <Hint
-              label={`${preview.cwd ? `${preview.cwd}$ ` : ''}${preview.command} (port ${preview.port})`}
-            >
-              <span className={cn('min-w-0 flex-1 truncate px-1 text-xs', onDevice.text)}>
-                {onDevice.label}
-              </span>
-            </Hint>
-            <BarButton
-              label={showLogs ? 'Hide output' : 'Show output'}
-              title={showLogs ? 'Hide output' : "Show the app's output"}
-              pressed={showLogs}
-              disabled={!live}
-              onClick={() => setShowLogs(!showLogs)}
-            >
-              <ScrollText aria-hidden />
-            </BarButton>
-          </div>
-        ) : showDevice ? (
-          <div className="min-w-0 flex-1" />
-        ) : (
-          /* One bar for the page: where it stands, its address and commit, and its tools. */
-          <div className="@container/bar flex h-8 min-w-0 flex-1 items-center gap-0.5 rounded-lg border bg-card pr-0.5 pl-2.5">
-            <Hint label={status.label}>
+      {/* The device's own controls are its toolbar: under the tabs, no bar of the page's. */}
+      {!(tabbed && showDevice && !onDevice) && (
+        <div
+          className={cn(
+            'flex flex-nowrap items-center gap-1',
+            // In the thread's tabs: one compact row under them, as the browser's.
+            tabbed ? 'h-10 shrink-0 px-2' : 'border-b px-3 py-2.5',
+          )}
+        >
+          {showDevice && onDevice ? (
+            <div className={cn('flex h-8 min-w-0 flex-1 items-center gap-0.5 pr-0.5', bar)}>
               <span
                 role="img"
-                aria-label={`Preview: ${status.label}`}
-                className={cn('mr-1 size-2 shrink-0 rounded-full', status.dot)}
+                aria-label={`Preview: ${onDevice.label}`}
+                className={cn('mr-1 size-2 shrink-0 rounded-full', onDevice.dot)}
               />
-            </Hint>
-            {view && (
-              <BarButton label="Reload" title="Reload the page" onClick={() => reload()}>
-                <RotateCw aria-hidden />
-              </BarButton>
-            )}
-            {view ? (
-              <PathField
-                key={preview.previewId}
-                page={select.page ?? opened?.path ?? new URL(view.url).pathname}
-                onOpen={(path) => {
-                  if (!select.navigate(path)) reload(path)
-                }}
-              />
-            ) : (
               <Hint
                 label={`${preview.cwd ? `${preview.cwd}$ ` : ''}${preview.command} (port ${preview.port})`}
               >
-                <span className={cn('min-w-0 flex-1 truncate px-1 text-xs', status.text)}>
-                  {status.label}
+                <span className={cn('min-w-0 flex-1 truncate px-1 text-xs', onDevice.text)}>
+                  {onDevice.label}
                 </span>
               </Hint>
-            )}
-            {(preview.repository || preview.commit) && (
-              <Hint label={[preview.repository, preview.commit].filter(Boolean).join(' · ')}>
-                <span className="hidden shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.6875rem] whitespace-nowrap text-muted-foreground @[22rem]/bar:inline">
-                  {[preview.repository?.split('/').pop(), preview.commit && short(preview.commit)]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </Hint>
-            )}
-            {view && (
-              <>
-                <BarButton
-                  label={copied ? 'Copied' : 'Copy link'}
-                  title={
-                    copied
-                      ? 'Copied'
-                      : 'Copy link: whoever opens it in the next 5 minutes can use the preview while it runs'
-                  }
-                  onClick={() =>
-                    void copyAddress(() => fresh(false)).then(
-                      () => {
-                        setCopied(true)
-                        setTimeout(() => setCopied(false), 1500)
-                      },
-                      (e: Error) => setError(e.message),
-                    )
-                  }
-                >
-                  {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                </BarButton>
-                <Button asChild variant="ghost" size="icon-xs" tooltip="Open in a new tab">
-                  <a
-                    href={view.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Open in a new tab"
-                    onClick={(e) => {
-                      e.preventDefault()
-                      void openTab()
-                    }}
-                  >
-                    <ExternalLink aria-hidden className="size-3.5" />
-                  </a>
-                </Button>
-              </>
-            )}
-            <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
-            {view && select.available && onPick && (
               <BarButton
-                label={select.on === 'mention' ? 'Stop selecting' : 'Select an element'}
-                title={
-                  select.on === 'mention'
-                    ? 'Stop selecting (Esc)'
-                    : 'Select elements in the page and say what should change on each, then send them together'
-                }
-                pressed={select.on === 'mention'}
-                onClick={() => select.set(select.on === 'mention' ? false : 'mention')}
+                label={showLogs ? 'Hide output' : 'Show output'}
+                title={showLogs ? 'Hide output' : "Show the app's output"}
+                pressed={showLogs}
+                disabled={!live}
+                onClick={() => setShowLogs(!showLogs)}
               >
-                <SquareMousePointer aria-hidden />
+                <ScrollText aria-hidden />
               </BarButton>
-            )}
-            {coding && (
-              <BarButton
-                label={showCode ? 'Hide the code' : 'Show the code'}
-                title={
-                  showCode
-                    ? 'Hide the code'
-                    : 'Show the code beside the preview: what you save shows in it'
-                }
-                pressed={showCode}
-                onClick={() => {
-                  if (showCode && select.on === 'code') select.set(false)
-                  setCodePanel(threadId, { open: !showCode })
-                }}
-              >
-                <CodeXml aria-hidden />
-              </BarButton>
-            )}
-            <BarButton
-              label={showLogs ? 'Hide output' : 'Show output'}
-              title={showLogs ? 'Hide output' : "Show the app's output"}
-              pressed={showLogs}
-              disabled={!live}
-              onClick={() => setShowLogs(!showLogs)}
+            </div>
+          ) : showDevice ? (
+            <div className="min-w-0 flex-1" />
+          ) : (
+            /* One bar for the page: where it stands, its address and commit, and its tools. */
+            <div
+              className={cn(
+                '@container/bar flex h-8 min-w-0 flex-1 items-center gap-0.5 pr-0.5',
+                bar,
+              )}
             >
-              <ScrollText aria-hidden />
-            </BarButton>
-          </div>
-        )}
-        <PanelExpandButton />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label="Close preview"
-          tooltip="Close"
-        >
-          <X aria-hidden />
-        </Button>
-      </div>
+              <Hint label={status.label}>
+                <span
+                  role="img"
+                  aria-label={`Preview: ${status.label}`}
+                  className={cn('mr-1 size-2 shrink-0 rounded-full', status.dot)}
+                />
+              </Hint>
+              {view && (
+                <BarButton label="Reload" title="Reload the page" onClick={() => reload()}>
+                  <RotateCw aria-hidden />
+                </BarButton>
+              )}
+              {view ? (
+                <PathField
+                  key={preview.previewId}
+                  page={select.page ?? opened?.path ?? new URL(view.url).pathname}
+                  onOpen={(path) => {
+                    if (!select.navigate(path)) reload(path)
+                  }}
+                />
+              ) : (
+                <Hint
+                  label={`${preview.cwd ? `${preview.cwd}$ ` : ''}${preview.command} (port ${preview.port})`}
+                >
+                  <span className={cn('min-w-0 flex-1 truncate px-1 text-xs', status.text)}>
+                    {status.label}
+                  </span>
+                </Hint>
+              )}
+              {(preview.repository || preview.commit) && (
+                <Hint label={[preview.repository, preview.commit].filter(Boolean).join(' · ')}>
+                  <span className="hidden shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.6875rem] whitespace-nowrap text-muted-foreground @[22rem]/bar:inline">
+                    {[preview.repository?.split('/').pop(), preview.commit && short(preview.commit)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </Hint>
+              )}
+              {view && (
+                <>
+                  <BarButton
+                    label={copied ? 'Copied' : 'Copy link'}
+                    title={
+                      copied
+                        ? 'Copied'
+                        : 'Copy link: whoever opens it in the next 5 minutes can use the preview while it runs'
+                    }
+                    onClick={() =>
+                      void copyAddress(() => fresh(false)).then(
+                        () => {
+                          setCopied(true)
+                          setTimeout(() => setCopied(false), 1500)
+                        },
+                        (e: Error) => setError(e.message),
+                      )
+                    }
+                  >
+                    {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+                  </BarButton>
+                  <Button asChild variant="ghost" size="icon-xs" tooltip="Open in a new tab">
+                    <a
+                      href={view.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open in a new tab"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        void openTab()
+                      }}
+                    >
+                      <ExternalLink aria-hidden className="size-3.5" />
+                    </a>
+                  </Button>
+                </>
+              )}
+              <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
+              {view && select.available && onPick && (
+                <BarButton
+                  label={select.on === 'mention' ? 'Stop selecting' : 'Select an element'}
+                  title={
+                    select.on === 'mention'
+                      ? 'Stop selecting (Esc)'
+                      : 'Select elements in the page and say what should change on each, then send them together'
+                  }
+                  pressed={select.on === 'mention'}
+                  onClick={() => select.set(select.on === 'mention' ? false : 'mention')}
+                >
+                  <SquareMousePointer aria-hidden />
+                </BarButton>
+              )}
+              {coding && (
+                <BarButton
+                  label={showCode ? 'Hide the code' : 'Show the code'}
+                  title={
+                    showCode
+                      ? 'Hide the code'
+                      : 'Show the code beside the preview: what you save shows in it'
+                  }
+                  pressed={showCode}
+                  onClick={() => {
+                    if (showCode && select.on === 'code') select.set(false)
+                    setCodePanel(threadId, { open: !showCode })
+                  }}
+                >
+                  <CodeXml aria-hidden />
+                </BarButton>
+              )}
+              <BarButton
+                label={showLogs ? 'Hide output' : 'Show output'}
+                title={showLogs ? 'Hide output' : "Show the app's output"}
+                pressed={showLogs}
+                disabled={!live}
+                onClick={() => setShowLogs(!showLogs)}
+              >
+                <ScrollText aria-hidden />
+              </BarButton>
+            </div>
+          )}
+          {!tabbed && (
+            <>
+              <PanelExpandButton />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onClose}
+                aria-label="Close preview"
+                tooltip="Close"
+              >
+                <X aria-hidden />
+              </Button>
+            </>
+          )}
+        </div>
+      )}
 
       {showDevice && onDevice ? (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -1529,109 +1545,29 @@ export type PreviewPanelDevices = {
   enabled: boolean
   device?: ThreadDevice
   online: boolean
-  request?: { mode: 'web' | 'device'; key: number }
 }
 
 export type PreviewPanelProps = Omit<
   Parameters<typeof LivePreviewPanel>[0],
-  'preview' | 'modeSwitch' | 'showDevice' | 'deviceContent'
+  'preview' | 'showDevice' | 'deviceContent'
 > & {
   preview?: ThreadPreview
   devices?: PreviewPanelDevices
-}
-
-function ModeSwitch({
-  mode,
-  onChange,
-  webLive,
-  hasLiveDevice,
-}: {
-  mode: 'web' | 'device'
-  onChange: (mode: 'web' | 'device') => void
-  webLive: boolean
-  hasLiveDevice: boolean
-}) {
-  return (
-    <div
-      role="tablist"
-      aria-label="Preview view"
-      className="mr-1 inline-flex h-8 shrink-0 items-center rounded-lg border bg-muted/50 p-0.5"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={mode === 'web'}
-        onClick={() => onChange('web')}
-        className={cn(
-          'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors',
-          mode === 'web'
-            ? 'bg-background text-foreground shadow-xs'
-            : 'text-muted-foreground hover:text-foreground',
-        )}
-      >
-        <Globe aria-hidden className="size-3.5" />
-        <span>Web</span>
-        {webLive && <span aria-hidden className="size-1.5 rounded-full bg-success" />}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={mode === 'device'}
-        onClick={() => onChange('device')}
-        className={cn(
-          'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors',
-          mode === 'device'
-            ? 'bg-background text-foreground shadow-xs'
-            : 'text-muted-foreground hover:text-foreground',
-        )}
-      >
-        <Smartphone aria-hidden className="size-3.5" />
-        <span>Device</span>
-        {hasLiveDevice && <span aria-hidden className="size-1.5 rounded-full bg-success" />}
-      </button>
-    </div>
-  )
+  /**
+   * Which tab of the thread's panel it is (components/side-tabs.tsx): the app's page, or the
+   * device it runs on. Both stay in the page while either shows, so neither loads again.
+   */
+  surface?: 'web' | 'device'
 }
 
 /** In the demo, what it would show: there is no computer behind it (components/demo-machine.tsx). */
-export function PreviewPanel({ preview, devices, ...rest }: PreviewPanelProps) {
+export function PreviewPanel({ preview, devices, surface = 'web', ...rest }: PreviewPanelProps) {
   const devicesEnabled = !!devices?.enabled
-  // A mobile app's preview runs on its device: shown there, not as a page.
-  const onDevice = devicesEnabled && !!preview?.device
-  const [mode, setMode] = useState<'web' | 'device'>(() => {
-    if (!devicesEnabled) return 'web'
-    if (devices.request) return devices.request.mode
-    if (!preview || onDevice) return 'device'
-    return deviceLive(devices.device) && !previewLive(preview) ? 'device' : 'web'
-  })
-
-  const lastRequestKey = useRef(devices?.request?.key)
-  useEffect(() => {
-    if (!devicesEnabled || !devices?.request) return
-    if (devices.request.key === lastRequestKey.current) return
-    lastRequestKey.current = devices.request.key
-    setMode(devices.request.mode)
-  }, [devicesEnabled, devices?.request])
-  // Each new run of a mobile app's preview shows its device.
-  const previewId = preview?.previewId
-  const shownRun = useRef(onDevice ? previewId : undefined)
-  useEffect(() => {
-    if (!onDevice || !previewId || shownRun.current === previewId) return
-    shownRun.current = previewId
-    setMode('device')
-  }, [onDevice, previewId])
+  const mode = devicesEnabled ? surface : 'web'
+  const tabbed = useInSideTabs()
 
   if (DEMO && rest.hidden) return null
   if (DEMO) return <DemoMachine what="preview" onClose={rest.onClose} />
-
-  const modeSwitch = devicesEnabled ? (
-    <ModeSwitch
-      mode={mode}
-      onChange={setMode}
-      webLive={previewLive(preview)}
-      hasLiveDevice={deviceLive(devices?.device)}
-    />
-  ) : undefined
 
   const deviceContent = devicesEnabled ? (
     <DeviceView
@@ -1649,47 +1585,31 @@ export function PreviewPanel({ preview, devices, ...rest }: PreviewPanelProps) {
       <LivePreviewPanel
         {...rest}
         preview={preview}
-        modeSwitch={modeSwitch}
         showDevice={devicesEnabled && mode === 'device'}
         deviceContent={deviceContent}
       />
     )
   }
 
-  if (!devicesEnabled) return null
+  if (!devicesEnabled && !tabbed) return null
 
   return (
     <SidePanel
-      aria-label="Preview"
+      aria-label={mode === 'device' ? 'Device' : 'Preview'}
       name={PREVIEW_PANEL}
       hidden={rest.hidden}
       onClose={rest.onClose}
       rememberFull={`brigade:preview-full:${rest.threadId}`}
     >
-      <div className="flex flex-nowrap items-center gap-1 border-b px-3 py-2.5">
-        {modeSwitch}
-        <div className="min-w-0 flex-1" />
-        <PanelExpandButton />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={rest.onClose}
-          aria-label="Close preview"
-          tooltip="Close"
-        >
-          <X aria-hidden />
-        </Button>
-      </div>
       {mode === 'device' ? (
         deviceContent
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-          <Globe aria-hidden className="size-8 text-muted-foreground" />
+          <AppWindow aria-hidden className="size-8 text-muted-foreground" />
           <div className="max-w-sm space-y-1">
-            <p className="text-sm font-medium text-foreground">No web preview running</p>
+            <p className="text-sm font-medium text-foreground">No preview running</p>
             <p className="text-xs text-muted-foreground">
-              Start a web preview for this thread or switch to Device to stream a simulator.
+              Start the app this thread builds, to try it here.
             </p>
           </div>
           {rest.mayControl && rest.onStart && (
@@ -1702,7 +1622,7 @@ export function PreviewPanel({ preview, devices, ...rest }: PreviewPanelProps) {
               ) : (
                 <>
                   <Play aria-hidden className="mr-1.5 size-3.5" />
-                  Start web preview
+                  Start the preview
                 </>
               )}
             </Button>

@@ -14,6 +14,7 @@ import {
   type WebContents,
   type WebPreferences,
 } from 'electron'
+import { attachBrowsers, keyboardTarget, placeBrowsers } from './browser.js'
 import { ctx } from './context.js'
 import { confirm } from './dialogs.js'
 import { attachFind, placeFind, setFindTheme } from './find.js'
@@ -225,6 +226,7 @@ function layout() {
   const top = band()
   const bounds = { x: 0, y: top, width, height: Math.max(0, height - top) }
   view.setBounds(bounds)
+  placeBrowsers()
   placeFind(bounds)
   markBand(window)
 }
@@ -401,6 +403,8 @@ export function showDashboard(url = dashboard()) {
   window.contentView.addChildView(page)
   // Over the dashboard: the find bar (⌘F), hidden until asked.
   attachFind(window, page.webContents)
+  // Between the two: the browser tabs the dashboard shows (browser.ts).
+  attachBrowsers(window, page)
   layout()
   window.on('resize', layout)
   // The window's own page: the band, nothing to follow.
@@ -435,7 +439,8 @@ export function showDashboard(url = dashboard()) {
   // (apps/web/lib/use-live.ts). The window's, not its page's guess.
   const focusChanged = () => contents.send('brigade:window-focus', window.isFocused())
   window.on('focus', () => {
-    contents.focus()
+    // Back to where it was: the dashboard's page, or a browser tab over it.
+    keyboardTarget(contents).focus()
     focusChanged()
   })
   window.on('blur', focusChanged)

@@ -2,6 +2,13 @@
 // (apps/web/lib/brigade-app.ts uses it). Only on the dashboard's site, in Brigade's windows: the
 // main side (ipc.ts) answers `info` with nothing anywhere else, and the bridge stays out.
 import { contextBridge, ipcRenderer } from 'electron'
+import type {
+  BrowserBridge,
+  BrowserOpenTab,
+  BrowserPicked,
+  BrowserRect,
+  BrowserState,
+} from './browser-types.js'
 
 type Info = {
   /** `app`: an installed app's window (app-windows.ts), which gets `info` and its badge only. */
@@ -81,6 +88,34 @@ if (info?.window === 'main') {
   })
 }
 
+/** Browser tabs the app lays over the dashboard's page (browser.ts), in the dashboard window. */
+const browser: BrowserBridge = {
+  show: (id: string, rect: BrowserRect, url?: string) =>
+    ipcRenderer.send('brigade:browser:show', id, rect, url),
+  hide: (id: string) => ipcRenderer.send('brigade:browser:hide', id),
+  freeze: (id: string) =>
+    ipcRenderer.invoke('brigade:browser:freeze', id) as Promise<string | undefined>,
+  navigate: (id: string, url: string) => ipcRenderer.send('brigade:browser:navigate', id, url),
+  back: (id: string) => ipcRenderer.send('brigade:browser:back', id),
+  forward: (id: string) => ipcRenderer.send('brigade:browser:forward', id),
+  reload: (id: string) => ipcRenderer.send('brigade:browser:reload', id),
+  stop: (id: string) => ipcRenderer.send('brigade:browser:stop', id),
+  close: (id: string) => ipcRenderer.send('brigade:browser:close', id),
+  capture: (id: string) =>
+    ipcRenderer.invoke('brigade:browser:capture', id) as Promise<string | undefined>,
+  pick: (id: string) =>
+    ipcRenderer.invoke('brigade:browser:pick', id) as Promise<BrowserPicked | undefined>,
+  cancelPick: (id: string) => ipcRenderer.send('brigade:browser:cancel-pick', id),
+  openExternal: (id: string) => ipcRenderer.send('brigade:browser:open-external', id),
+  clearData: () => ipcRenderer.invoke('brigade:browser:clear-data') as Promise<void>,
+  onState: (handle: (state: BrowserState) => void) =>
+    listen('brigade:browser:state', (state) => handle(state as BrowserState)),
+  onOpenTab: (handle: (request: BrowserOpenTab) => void) =>
+    listen('brigade:browser:open-tab', (request) => handle(request as BrowserOpenTab)),
+  onFocusAddress: (handle: (id: string) => void) =>
+    listen('brigade:browser:focus-address', (id) => handle(String(id))),
+}
+
 /** An installed app as the dashboard sees it (installed-apps.ts). */
 type InstalledApp = {
   appId: string
@@ -114,6 +149,8 @@ else if (info)
       onShown: (handle: () => void) => listen('brigade:capture-shown', () => handle()),
     },
     signInWithBrowser: () => ipcRenderer.invoke('brigade:sign-in'),
+    /** Browser tabs over the page: the dashboard window only. */
+    ...(info.window === 'main' && { browser }),
     /** The workspace this computer runs now, or `linking` while a link is asked about or installs. */
     computer: () => ipcRenderer.invoke('brigade:computer'),
     setBadge: (count: number) => ipcRenderer.send('brigade:badge', count),

@@ -38,7 +38,7 @@ import { FilePreview, PdfView } from '@/components/file-preview'
 import { Markdown } from '@/components/markdown'
 import { Badge } from '@/components/ui/badge'
 import { libraryDocument, threadFileDocument, useDocumentPanel } from '@/components/document-panel'
-import { PanelExpandButton, SidePanel } from '@/components/side-panel'
+import { PanelExpandButton, SidePanel, useInSideTabs } from '@/components/side-panel'
 import { Button } from '@/components/ui/button'
 import { api, attachmentUrl, threadImageUrl } from '@/lib/api'
 import { draftKey, getDraft, setDraft } from '@/lib/code-drafts'
@@ -160,15 +160,7 @@ function OptionPanel({
             {folder.slice(0, slash)}
           </span>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label="Close design"
-        >
-          <X aria-hidden />
-        </Button>
+        <CloseInPanel label="Close design" onClick={onClose} />
       </div>
       {error ? (
         <p className="p-4 text-sm text-destructive-text">{error}</p>
@@ -387,15 +379,7 @@ function ThreadFilePanel({
           </Button>
         )}
         <PanelExpandButton />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={onClose}
-          aria-label="Close file"
-        >
-          <X aria-hidden />
-        </Button>
+        <CloseInPanel label="Close file" onClick={onClose} />
       </div>
       {otherCopy && file && (
         <div
@@ -482,5 +466,15 @@ function ThreadFilePanel({
         )}
       </div>
     </SidePanel>
+  )
+}
+
+/** A panel's own ×: none in the thread's tabs, whose bar closes them. */
+function CloseInPanel({ label, onClick }: { label: string; onClick: () => void }) {
+  if (useInSideTabs()) return null
+  return (
+    <Button type="button" variant="ghost" size="icon-sm" onClick={onClick} aria-label={label}>
+      <X aria-hidden />
+    </Button>
   )
 }

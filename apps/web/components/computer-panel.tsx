@@ -30,7 +30,13 @@ import { ThreadMenu } from '@/components/thread-menu'
 import { ThreadOutputs, type ChangedFiles, type ThreadOutput } from '@/components/thread-outputs'
 import { ProviderLogo } from '@/components/provider-logo'
 import { wakeTime } from '@/components/wakeup-icon'
-import { PanelResizeHandle, useEscapeToClose, usePanelStack } from '@/components/side-panel'
+import {
+  PanelResizeHandle,
+  SideTabsBarSlot,
+  useEscapeToClose,
+  useInSideTabs,
+  usePanelStack,
+} from '@/components/side-panel'
 import { ChildrenList } from '@/components/thread-children'
 import { TreeList, treeTitle, useThreadTree } from '@/components/thread-tree'
 import { Button } from '@/components/ui/button'
@@ -111,7 +117,8 @@ function Frame({
 }) {
   const panel = useRef<HTMLElement>(null)
   const stack = usePanelStack()
-  useEscapeToClose(panel, stack.front ? onEscape : undefined)
+  const tabbed = useInSideTabs()
+  useEscapeToClose(panel, stack.front && !tabbed ? onEscape : undefined)
   return (
     <aside
       ref={panel}
@@ -122,6 +129,7 @@ function Frame({
       aria-label={`About ${teammate.name}`}
     >
       <PanelResizeHandle />
+      <SideTabsBarSlot />
       <div className="flex h-14 shrink-0 flex-nowrap items-center gap-3 px-4">
         <TeammateAvatar teammate={teammate} className="size-7" />
         <div className="min-w-0 flex-1 leading-tight">
@@ -135,7 +143,9 @@ function Frame({
             subtitle
           )}
         </div>
-        <CloseButton label={`Close ${teammate.name}'s panel`} title="Close" onClick={onClose} />
+        {!tabbed && (
+          <CloseButton label={`Close ${teammate.name}'s panel`} title="Close" onClick={onClose} />
+        )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-4">{children}</div>
     </aside>

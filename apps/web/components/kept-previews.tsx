@@ -7,9 +7,10 @@
 // props over (KeepPreview, KeepTool, KeepDesign) and the dashboard renders them (KeptPreviews).
 // The latest few hidden ones of each kind are kept, since each still runs its page in this tab;
 // one closed, or replaced by something else beside its thread, goes.
-import { useLayoutEffect, useSyncExternalStore, type ComponentType } from 'react'
+import { useLayoutEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import { DesignFolderPanel } from '@/components/file-panel'
 import { PreviewPanel } from '@/components/preview-panel'
+import { SideTabsSlot } from '@/components/side-panel'
 import { ToolPanel } from '@/components/tool-view'
 
 /** Hidden ones kept at most, of each kind: the latest left. */
@@ -25,7 +26,7 @@ function notify() {
 }
 
 /** `seen`: when it last showed, for which hidden ones go first. */
-type Kept<P> = { threadId: string; props: P; shown: boolean; seen: number }
+type Kept<P> = { threadId: string; props: P; shown: boolean; seen: number; tabs?: ReactNode }
 
 /** One kind of panel kept per thread, and the component that renders it. */
 function keeper<P extends { threadId: string }>(
@@ -43,10 +44,10 @@ function keeper<P extends { threadId: string }>(
     notify()
   }
 
-  function show(props: P, shown: boolean) {
+  function show(props: P, shown: boolean, tabs?: ReactNode) {
     const was = kept.find((k) => k.threadId === props.threadId)
     // Its thread open, shown or not: the latest, so never the one to go.
-    const entry = { threadId: props.threadId, props, shown, seen: ++clock }
+    const entry = { threadId: props.threadId, props, shown, seen: ++clock, tabs }
     set(was ? kept.map((k) => (k === was ? entry : k)) : [...kept, entry])
     if (!shown) trim()
   }
@@ -73,11 +74,11 @@ function keeper<P extends { threadId: string }>(
    * In the conversation, where its panel would be: hands the panel over to the dashboard,
    * shown or hidden; going (the thread left), the panel stays, hidden.
    */
-  function Keep({ shown, ...props }: P & { shown: boolean }) {
+  function Keep({ shown, tabs, ...props }: P & { shown: boolean; tabs?: ReactNode }) {
     const threadId = props.threadId
     // Each render: its callbacks and what it shows as it stands. Before the browser paints, so
     // the page makes room for it in the same frame (and the thread's pill slides across).
-    useLayoutEffect(() => show(props as unknown as P, shown))
+    useLayoutEffect(() => show(props as unknown as P, shown, tabs))
     useLayoutEffect(() => () => hide(threadId), [threadId])
     return null
   }
@@ -90,7 +91,16 @@ function keeper<P extends { threadId: string }>(
       () => kept,
       () => NONE,
     )
-    return list.map(({ props, shown }) => <Panel key={keyOf(props)} {...props} hidden={!shown} />)
+    // In the thread's tabs, the bar of tabs goes first in it (components/side-tabs.tsx).
+    return list.map(({ props, shown, tabs }) =>
+      tabs ? (
+        <SideTabsSlot key={keyOf(props)} bar={tabs}>
+          <Panel {...props} hidden={!shown} />
+        </SideTabsSlot>
+      ) : (
+        <Panel key={keyOf(props)} {...props} hidden={!shown} />
+      ),
+    )
   }
 
   return { Keep, Kept, drop, anyShown }

@@ -171,7 +171,7 @@ export function SideTabsBar({
         </DropdownMenu>
       )}
       <div className="min-w-2 flex-1" />
-      <PanelExpandButton className="size-7 text-muted-foreground" />
+      <PanelExpandButton inBar className="size-7 text-muted-foreground" />
       <Button
         type="button"
         variant="ghost"
