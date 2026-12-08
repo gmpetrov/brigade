@@ -49,7 +49,7 @@ import {
 } from '@/lib/device-stream'
 import { type DeviceModel, groupDevices, isTablet } from '@/lib/device-groups'
 import { deviceOsLabel } from '@/lib/device-label'
-import { type ThreadDevice, threadDevices } from '@/lib/thread-devices'
+import { openedDeviceGone, type ThreadDevice, threadDevices } from '@/lib/thread-devices'
 import { cn } from '@/lib/utils'
 
 export type { ThreadDevice }
@@ -103,6 +103,7 @@ export function DeviceView({
   hidden = false,
   taken,
   takeUp = true,
+  shown,
   onShown,
 }: {
   threadId: string
@@ -115,6 +116,8 @@ export function DeviceView({
   taken?: string[]
   /** Whether, showing none, it takes up a device the thread has open and no tab shows. */
   takeUp?: boolean
+  /** The device its tab shows (its id), if any. */
+  shown?: string
   /** The device this view shows now, once opened or taken up; undefined once closed. */
   onShown?: (deviceId: string | undefined) => void
 }) {
@@ -170,6 +173,15 @@ export function DeviceView({
       setLocalDevice(undefined)
     }
   }, [device, localDevice])
+
+  // Its tab no longer shows the device this view opened: that device goes from it too.
+  const shownBefore = useRef(shown)
+  useEffect(() => {
+    const before = shownBefore.current
+    shownBefore.current = shown
+    if (openedDeviceGone(before, shown, localDevice?.deviceId)) setLocalDevice(undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when what its tab shows changes
+  }, [shown])
 
   const loadList = useCallback(async () => {
     if (!computerOnline) return

@@ -1611,6 +1611,7 @@ export function PreviewPanel({ preview, devices, surface = 'web', ...rest }: Pre
               )}
               onShown={tab.onShown}
               {...(tab.reserved && { takeUp: false })}
+              {...(tab.deviceId && { shown: tab.deviceId })}
             />
           </div>
         )

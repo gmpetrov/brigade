@@ -45,3 +45,15 @@ export function threadDevices(events: SequencedEvent[]): Map<string, ThreadDevic
   }
   return devices
 }
+
+/**
+ * Whether a device view drops the device it opened itself (its open's answer, shown until the
+ * thread's events name it): its tab stopped showing that device (another emulator took its
+ * serial, its tab was given another device), so its controls would act on whatever now runs
+ * there under that id.
+ */
+export const openedDeviceGone = (
+  shownBefore: string | undefined,
+  shown: string | undefined,
+  opened: string | undefined,
+) => shownBefore !== undefined && shown !== shownBefore && opened === shownBefore

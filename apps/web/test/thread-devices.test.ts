@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SequencedEvent } from '@brigade/contracts'
-import { deviceAvd, deviceLaunchKey, threadDevices } from '../lib/thread-devices'
+import { deviceAvd, deviceLaunchKey, openedDeviceGone, threadDevices } from '../lib/thread-devices'
 
 const changed = (
   seq: number,
@@ -80,4 +80,16 @@ test('another emulator on the same serial is another launch, even with the seria
   assert.notEqual(a, b)
   assert.equal(deviceLaunchKey(after.get('emulator-5554')!), b)
   assert.deepEqual([...after.keys()], ['emulator-5554'])
+})
+
+test('a view drops the device it opened once its tab no longer shows it', () => {
+  // Its tab kept for the emulator, another one now on its serial.
+  assert.equal(openedDeviceGone('emulator-5554', undefined, 'emulator-5554'), true)
+  // Its tab given another device.
+  assert.equal(openedDeviceGone('emulator-5554', 'IPHONE', 'emulator-5554'), true)
+  // Picked in an empty tab: the open answers before the tab shows it.
+  assert.equal(openedDeviceGone(undefined, undefined, 'emulator-5554'), false)
+  assert.equal(openedDeviceGone(undefined, 'emulator-5554', 'emulator-5554'), false)
+  // Its tab moved from the AVD name to the serial the open answered.
+  assert.equal(openedDeviceGone('Pixel_9_Pro', 'emulator-5554', 'emulator-5554'), false)
 })
