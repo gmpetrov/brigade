@@ -58,6 +58,14 @@ hands out. It replaced the Tasks board (below).
   work), and starts a child thread only for what must outlive its turn, is for another teammate or
   may need a person. The rules are in the session instructions (`bigGoals` in
   `apps/runner/src/instructions.ts`).
+- **A new goal that builds on undelivered work is a child.** A goal that comes up in a thread goes
+  to a thread of its own only when it stands alone (for code, from the default branch). When it
+  builds on the thread's work not yet delivered (its unmerged branch, a draft not yet approved) or
+  changes the same code, it is a child thread (`start_child`, with the branch in `repos`): the
+  parent brings its later changes over, decides which pull request merges first, and is done only
+  once the child reported. A side chat started from a side panel's unmerged branch went to a
+  thread of its own: nobody kept the two branches in step, and the panel's thread lost sight of
+  it. Neither kind sees the conversation, so sharing a context is never the reason to choose one.
 
 ## The Tasks board, and why it went
 
