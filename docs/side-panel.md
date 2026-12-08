@@ -17,8 +17,11 @@ details panel that each took the place of the other.
   code of a preview): folders load as they open, its filter finds files by name or, after
   `?`, lines; a file opens as a tab of its own. What the thread made is listed in Details.
 - **Files a thread names** (a design, an app, a file) open as tabs of their
-  own. Library Markdown documents stay in the documents panel, in front of the
-  tabs, which stay as they were behind it.
+  own. A Markdown file, the library's included, stays in its tab, in the same
+  editor as the documents panel (`ThreadFilePanel` in `components/file-panel.tsx`);
+  its row has Save while it has unsaved changes, and Open in Documents for what only
+  that panel has (history, sharing, Ask). Other library files still open in the
+  documents panel, in front of the tabs, which stay as they were behind it.
 - **Remembered per thread, in this browser** (`lib/thread-side.ts`): the tabs,
   the one in front and whether the panel is open, under one localStorage key for
   the latest 200 threads. Tab rules are pure functions there, tested in

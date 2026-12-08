@@ -3,7 +3,9 @@
 // teammate's working folder on its computer. Takes the desktop panel's place.
 // Text shows as text, images and PDFs as themselves. A library file opens in the
 // file panel instead (components/document-panel.tsx), and a design as the design.
-// A Markdown file opens in the file panel too, as a document (lib/thread-files.ts); another
+// A Markdown file opens in the file panel too, as a document (lib/thread-files.ts); in a
+// thread's side tab, a Markdown file (the library's too) stays in the tab, in the same editor
+// (docs/side-panel.md). Another
 // text file of the working folder opens in the code editor (components/code-file.tsx), to edit
 // for whoever may write to the thread.
 // While the thread's preview runs, it opens beside it too; when the preview runs
@@ -22,6 +24,7 @@ import {
   Download,
   FileText,
   Library,
+  PanelRight,
   Palette,
   Pencil,
   TriangleAlert,
@@ -38,7 +41,13 @@ import { FilePreview, PdfView } from '@/components/file-preview'
 import { Markdown } from '@/components/markdown'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { libraryDocument, threadFileDocument, useDocumentPanel } from '@/components/document-panel'
+import {
+  libraryDocument,
+  threadFileDocument,
+  useDocumentPanel,
+  type OpenDocument,
+} from '@/components/document-panel'
+import { DocumentEditor, type DocumentHandle } from '@/components/document-editor'
 import { PanelExpandButton, SidePanel, useInSideTabs } from '@/components/side-panel'
 import { Button } from '@/components/ui/button'
 import { api, attachmentUrl, threadImageUrl } from '@/lib/api'
@@ -203,6 +212,10 @@ function ThreadFilePanel({
   const inTabs = useInSideTabs()
   const [editOpen, setEditOpen] = useState(false)
   const documents = useDocumentPanel()
+  /** A Markdown file in a tab: the document it is, in the editor here rather than in Documents. */
+  const [doc, setDoc] = useState<OpenDocument>()
+  /** What its editor offers: unsaved changes and Save, a checklist's progress. */
+  const [docHandle, setDocHandle] = useState<DocumentHandle | null>(null)
   const name = path
     .replace(/:\d+(:\d+)?$/, '')
     .split('/')
@@ -220,6 +233,7 @@ function ThreadFilePanel({
   useEffect(() => {
     let live = true
     setFile(undefined)
+    setDoc(undefined)
     setError(undefined)
     const query = new URLSearchParams({
       path: path.replace(/:\d+(:\d+)?$/, ''),
@@ -234,6 +248,16 @@ function ThreadFilePanel({
         // A library file opens in the file panel (components/document-panel.tsx), as from the
         // library: a document to edit, a text file, a preview. A design's own files show as the
         // design, but its Markdown as a document, as before.
+        const asDocument = opensAsDocument(f)
+        // In a tab, a Markdown file stays in it, in the same editor, the library's too.
+        if (inTabs && (asDocument || (f.documentId && f.contentType === 'text/markdown'))) {
+          setFile(f)
+          return setDoc(
+            asDocument
+              ? threadFileDocument(threadId, f, path.replace(/:\d+(:\d+)?$/, ''))
+              : libraryDocument({ id: f.documentId!, path: f.path, contentType: f.contentType }),
+          )
+        }
         if (
           f.source === 'library' &&
           f.documentId &&
@@ -247,7 +271,7 @@ function ThreadFilePanel({
         }
         // A Markdown file of a working folder, or given to the thread, opens there too, in the
         // same editor, saved back to the computer (components/thread-file-view.tsx).
-        if (opensAsDocument(f)) {
+        if (asDocument) {
           documents.open(threadFileDocument(threadId, f, path.replace(/:\d+(:\d+)?$/, '')))
           onClose()
           return
@@ -335,7 +359,7 @@ function ThreadFilePanel({
       >
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
       </Button>
-      {editable && !editing && (
+      {editable && !editing && !doc && (
         <Button
           type="button"
           variant="ghost"
@@ -347,7 +371,7 @@ function ThreadFilePanel({
           <Pencil aria-hidden />
         </Button>
       )}
-      {previewCopy && !otherCopy && code && file && (
+      {previewCopy && !otherCopy && code && file && !doc && (
         <Button
           type="button"
           variant="ghost"
@@ -381,6 +405,18 @@ function ThreadFilePanel({
           </Link>
         </Button>
       )}
+      {doc && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Open in Documents"
+          tooltip="Open in Documents: history, sharing, Ask"
+          onClick={() => documents.open(doc)}
+        >
+          <PanelRight aria-hidden />
+        </Button>
+      )}
     </>
   )
   const oneRow = inTabs && editing && !!file?.teammateId && file.text !== undefined
@@ -396,9 +432,33 @@ function ThreadFilePanel({
       >
         {inTabs ? (
           // Its folder only: the tab names it.
-          <span className="min-w-0 flex-1 truncate text-muted-foreground" title={shown}>
-            {folder}
-          </span>
+          <>
+            <span className="min-w-0 flex-1 truncate text-muted-foreground" title={shown}>
+              {folder}
+            </span>
+            {doc && docHandle?.progress && (
+              <span className="shrink-0 px-1 text-muted-foreground">
+                {docHandle.progress.done} of {docHandle.progress.total} done
+              </span>
+            )}
+            {doc && docHandle?.saving && (
+              <>
+                <span className="shrink-0 px-1 text-muted-foreground">
+                  {docHandle.saving.dirty ? 'Unsaved changes' : 'Saved'}
+                </span>
+                {docHandle.saving.dirty && (
+                  <Button
+                    size="xs"
+                    className="rounded-full"
+                    disabled={docHandle.saving.busy}
+                    onClick={docHandle.saving.save}
+                  >
+                    Save
+                  </Button>
+                )}
+              </>
+            )}
+          </>
         ) : (
           <>
             <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -444,6 +504,16 @@ function ThreadFilePanel({
       >
         {error ? (
           <p className="p-4 text-sm text-destructive-text">{error}</p>
+        ) : doc ? (
+          <div className="px-2 pt-4 pb-8">
+            <DocumentEditor
+              key={JSON.stringify(doc.target)}
+              target={doc.target}
+              label={doc.title}
+              className="min-h-full"
+              onHandle={setDocHandle}
+            />
+          </div>
         ) : !file ? (
           <p className="p-4 text-sm text-muted-foreground">Opening {path}…</p>
         ) : pdf ? (
