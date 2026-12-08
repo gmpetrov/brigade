@@ -157,17 +157,17 @@ test(
     assert.equal(row.startedByMemberId, ids.member)
     assert.equal(row.status, 'idle')
     assert.ok(await prisma.threadTeammate.findFirst({ where: { sessionId: row.id } }))
-    // Several per thread, each a tab.
+    // Several per thread, each a tab: once the first was used, the next is another.
+    await event(row.id, 'message.user', { text: 'First' })
     const second = await openSideChat(db, as(ids.member), parent.id)
     assert.equal(second.title, 'Side chat 2')
     // Listed for its panel, oldest first; used once a message was sent in it.
-    await event(second.id, 'message.user', { text: 'Why?' })
     const listed = await sideChatsOf(db, parent.id)
     assert.deepEqual(
       listed.map((s) => [s.title, s.used]),
       [
-        ['Side chat', false],
-        ['Side chat 2', true],
+        ['Side chat', true],
+        ['Side chat 2', false],
       ],
     )
     // Not a side chat of a side chat.
