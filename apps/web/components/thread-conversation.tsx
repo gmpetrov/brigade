@@ -1976,9 +1976,12 @@ export function ThreadConversation({
               <SideAway away={shownKind !== 'files'}>
                 <FilesSurface
                   threadId={t.id}
-                  outputs={outputs}
+                  teammateId={t.teammate.id}
+                  {...(front?.kind === 'file' &&
+                    (front.teammateId ?? t.teammate.id) === t.teammate.id && {
+                      active: front.path,
+                    })}
                   onOpen={openFile}
-                  changes={changes}
                   onClose={hidePanel}
                 />
               </SideAway>

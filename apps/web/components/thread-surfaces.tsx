@@ -1,46 +1,50 @@
 'use client'
 // The surfaces of a thread's tabs that are panels of their own here (components/side-tabs.tsx):
-// what it made (Files), its computer's screen (Computer) and its shells (Terminal). The others
+// its folder (Files), its computer's screen (Computer) and its shells (Terminal). The others
 // are the panels the thread had before tabs: its preview and device, its changes, a file.
 import { Columns2, Plus, Rows2, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { CodeTree } from '@/components/code-tree'
 import { ComputerScreen } from '@/components/computer-panel'
 import type { OpenFile } from '@/components/file-links'
 import { SidePanel } from '@/components/side-panel'
 import { Terminal } from '@/components/terminal'
-import { ThreadOutputs, type ChangedFiles } from '@/components/thread-outputs'
-import type { ThreadOutput } from '@/components/thread-outputs'
 import { Button } from '@/components/ui/button'
 import type { Thread } from '@/lib/api'
 import { useIsMac } from '@/lib/platform'
 import { MAX_PANES, type TerminalSplit } from '@/lib/thread-side'
 import { cn } from '@/lib/utils'
 
-/** What the thread made, newest first: files, designs, pull requests, its changes. */
+/**
+ * The thread's folder on its computer, as an editor's file tree: folders load as they open, the
+ * filter finds files by name (or lines, with "?"), and a file opens as a tab of its own. What
+ * the thread made is listed in Details.
+ */
 export function FilesSurface({
   threadId,
-  outputs,
+  teammateId,
+  active,
   onOpen,
-  changes,
   onClose,
 }: {
   threadId: string
-  outputs: ThreadOutput[]
+  /** Whose folder for the thread it is. */
+  teammateId: string
+  /** The file in front, if it is one of this folder's: marked, its folders open. */
+  active?: string
   onOpen: OpenFile
-  changes?: ChangedFiles
   onClose: () => void
 }) {
   return (
     <SidePanel aria-label="Files" onClose={onClose} rememberFull={`brigade:files-full:${threadId}`}>
-      <div className="min-h-0 flex-1 overflow-y-auto border-t p-4">
-        {outputs.length > 0 || changes ? (
-          <ThreadOutputs outputs={outputs} onOpen={onOpen} changes={changes} />
-        ) : (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            Files, designs and pull requests the thread makes show here.
-          </p>
-        )}
-      </div>
+      <CodeTree
+        key={teammateId}
+        threadId={threadId}
+        teammateId={teammateId}
+        {...(active && { active })}
+        onOpen={({ path }) => onOpen({ path, teammateId })}
+        className="min-h-0 flex-1 border-t"
+      />
     </SidePanel>
   )
 }

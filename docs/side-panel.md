@@ -13,6 +13,9 @@ details panel that each took the place of the other.
   offered: Browser outside Brigade.app, Device on a cloud computer or without
   the `devices` flag, Changes with no code checked out, Terminal without the
   right to open one (`Thread.mayTerminal`), Computer on a member's machine.
+- **Files** is the thread's folder on its computer as a tree (`CodeTree`, the one beside the
+  code of a preview): folders load as they open, its filter finds files by name or, after
+  `?`, lines; a file opens as a tab of its own. What the thread made is listed in Details.
 - **Files a thread names** (a design, an app, a file) open as tabs of their
   own. Library Markdown documents stay in the documents panel, in front of the
   tabs, which stay as they were behind it.
