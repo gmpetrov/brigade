@@ -49,9 +49,10 @@ import {
 } from '@/lib/device-stream'
 import { type DeviceModel, groupDevices, isTablet } from '@/lib/device-groups'
 import { deviceOsLabel } from '@/lib/device-label'
+import { openedDeviceGone, type ThreadDevice, threadDevices } from '@/lib/thread-devices'
 import { cn } from '@/lib/utils'
 
-export type ThreadDevice = DeviceInfo & { teammateId?: string }
+export type { ThreadDevice }
 
 /** Latest device state reported by the thread's `device.changed` events. */
 export function useThreadDevice(events: SequencedEvent[]): ThreadDevice | undefined {
@@ -65,15 +66,7 @@ export function useThreadDevice(events: SequencedEvent[]): ThreadDevice | undefi
 
 /** Each device the thread's `device.changed` events name, as the latest of them reports it. */
 export function useThreadDevices(events: SequencedEvent[]): Map<string, ThreadDevice> {
-  return useMemo(() => {
-    const devices = new Map<string, ThreadDevice>()
-    for (const e of events) {
-      if (e.event.type !== 'device.changed') continue
-      const { at: _at, type: _type, ...device } = e.event
-      devices.set(device.deviceId, device)
-    }
-    return devices
-  }, [events])
+  return useMemo(() => threadDevices(events), [events])
 }
 
 export const deviceLive = (device: ThreadDevice | undefined) =>
@@ -109,6 +102,8 @@ export function DeviceView({
   mayControl,
   hidden = false,
   taken,
+  takeUp = true,
+  shown,
   onShown,
 }: {
   threadId: string
@@ -119,6 +114,10 @@ export function DeviceView({
   hidden?: boolean
   /** Devices other tabs show (one tab per device): a tab showing none yet does not take them up. */
   taken?: string[]
+  /** Whether, showing none, it takes up a device the thread has open and no tab shows. */
+  takeUp?: boolean
+  /** The device its tab shows (its id), if any. */
+  shown?: string
   /** The device this view shows now, once opened or taken up; undefined once closed. */
   onShown?: (deviceId: string | undefined) => void
 }) {
@@ -177,6 +176,15 @@ export function DeviceView({
     }
   }, [device, localDevice])
 
+  // Its tab no longer shows the device this view opened: that device goes from it too.
+  const shownBefore = useRef(shown)
+  useEffect(() => {
+    const before = shownBefore.current
+    shownBefore.current = shown
+    if (openedDeviceGone(before, shown, localDevice?.deviceId)) setLocalDevice(undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when what its tab shows changes
+  }, [shown])
+
   const loadList = useCallback(async () => {
     if (!computerOnline) return
     setLoadingList(true)
@@ -186,7 +194,7 @@ export function DeviceView({
       setCatalog(res)
       // One the thread has open and no other tab shows: taken up here.
       const free = res.open.filter((d) => !taken?.includes(d.deviceId))
-      if (!activeDevice && free.length > 0) {
+      if (takeUp && !activeDevice && free.length > 0) {
         setLocalDevice(free.at(-1))
         onShown?.(free.at(-1)!.deviceId)
       }
@@ -196,7 +204,7 @@ export function DeviceView({
       setLoadingList(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `taken` and `onShown` as they are when it loads
-  }, [threadId, computerOnline, activeDevice])
+  }, [threadId, computerOnline, activeDevice, takeUp])
 
   useEffect(() => {
     if (!hidden && !activeDevice) {

@@ -7,8 +7,11 @@
 /** One tab. Preview, changes, files, computer and details are one each per thread. */
 export type SideTab =
   | { kind: 'preview' }
-  /** A simulator or emulator: `deviceId` once one is picked or opened there, else its picker. */
-  | { kind: 'device'; id: string; deviceId?: string }
+  /**
+   * A simulator or emulator: `deviceId` once one is picked or opened there, else its picker.
+   * `avd`: an Android emulator's AVD name, which stays when its serial (its id) changes.
+   */
+  | { kind: 'device'; id: string; deviceId?: string; avd?: string }
   | { kind: 'changes' }
   | { kind: 'files' }
   | { kind: 'computer' }
@@ -132,9 +135,31 @@ export function sideKeep(side: ThreadSide, keep: (tab: SideTab) => boolean): Thr
   return next
 }
 
+/** What a device tab shows, all of it: a device (`deviceId`, `avd`), or none (its picker). */
+function tabShows(
+  side: ThreadSide,
+  key: string,
+  shows: { deviceId?: string; avd?: string },
+): ThreadSide {
+  let changed = false
+  const tabs = side.tabs.map((t) => {
+    if (t.kind !== 'device' || tabKey(t) !== key) return t
+    if (t.deviceId === shows.deviceId && t.avd === shows.avd) return t
+    changed = true
+    return {
+      kind: t.kind,
+      id: t.id,
+      ...(shows.deviceId && { deviceId: shows.deviceId }),
+      ...(shows.avd && { avd: shows.avd }),
+    }
+  })
+  return changed ? { ...side, tabs } : side
+}
+
 /**
  * A device opened or picked in a tab (`key`): that tab shows it. Already in another tab, that
- * one comes in front instead, and this one goes if it showed nothing yet.
+ * one comes in front instead, and this one goes if it showed nothing yet. Another device than the
+ * tab showed drops the emulator it was for (`avd`): a launch of that emulator no longer takes it.
  */
 export function deviceShown(side: ThreadSide, key: string, deviceId: string): ThreadSide {
   const other = side.tabs.find(
@@ -145,22 +170,58 @@ export function deviceShown(side: ThreadSide, key: string, deviceId: string): Th
     const next = tab?.kind === 'device' && !tab.deviceId ? sideClose(side, key) : side
     return sideSelect(next, tabKey(other))
   }
-  return sideUpdate(side, key, { deviceId })
+  const tab = side.tabs.find((t) => tabKey(t) === key)
+  if (tab?.kind === 'device' && tab.deviceId === deviceId) return side
+  return tabShows(side, key, { deviceId })
 }
+
+/** A tab whose device was closed from its view: back to its picker, for no device. */
+export const deviceCleared = (side: ThreadSide, key: string) => tabShows(side, key, {})
 
 /**
  * A device the thread runs, in front: in its own tab, else in a tab showing none yet (the one in
  * front first), else in a new one (`id`).
+ *
+ * An Android emulator (`avd`, its AVD name) is listed and starts under its AVD name, then runs
+ * under a serial that may differ from one boot to the next (`emulator-5554`, then
+ * `emulator-5556`), and another emulator may take a serial it had. So its tabs are those of its
+ * AVD: under its AVD name, its own (the tab's `avd`, even with no device left), or a serial the
+ * thread's events give to it (`avdOf`, for tabs saved without `avd`); the one kept shows it and the
+ * others go. A tab on its serial but of another AVD is not its own: it keeps its AVD, and no
+ * longer shows a device.
  */
-export function sideOpenDevice(side: ThreadSide, deviceId: string, id: string): ThreadSide {
-  const devices = side.tabs.filter((t) => t.kind === 'device')
-  const own = devices.find((t) => t.deviceId === deviceId)
-  if (own) return sideSelect(side, tabKey(own))
-  const front = activeTab(side)
-  const empty =
-    front?.kind === 'device' && !front.deviceId ? front : devices.find((t) => !t.deviceId)
-  if (empty) return sideSelect(sideUpdate(side, tabKey(empty), { deviceId }), tabKey(empty))
-  return sideOpen(side, { kind: 'device', id, deviceId })
+export function sideOpenDevice(
+  side: ThreadSide,
+  deviceId: string,
+  id: string,
+  avd?: string,
+  avdOf?: (deviceId: string) => string | undefined,
+): ThreadSide {
+  const shows = { deviceId, ...(avd && { avd }) }
+  // Of another emulator, known by both: never this one's.
+  const another = (t: Extract<SideTab, { kind: 'device' }>) => !!avd && !!t.avd && t.avd !== avd
+  let next = side
+  for (const t of side.tabs)
+    if (t.kind === 'device' && t.deviceId === deviceId && another(t))
+      next = tabShows(next, tabKey(t), { ...(t.avd && { avd: t.avd }) })
+  const devices = next.tabs.filter((t) => t.kind === 'device')
+  const own = devices.filter(
+    (t) =>
+      !another(t) &&
+      (t.deviceId === deviceId ||
+        (!!avd &&
+          (t.avd === avd || t.deviceId === avd || (!!t.deviceId && avdOf?.(t.deviceId) === avd)))),
+  )
+  const front = activeTab(next)
+  if (own.length) {
+    const kept = own.find((t) => t.deviceId === deviceId) ?? own.find((t) => t === front) ?? own[0]!
+    for (const t of own) if (t !== kept) next = sideClose(next, tabKey(t))
+    return sideSelect(tabShows(next, tabKey(kept), shows), tabKey(kept))
+  }
+  const free = (t: SideTab | undefined) => t?.kind === 'device' && !t.deviceId && !t.avd
+  const empty = free(front) ? front : devices.find(free)
+  if (empty) return sideSelect(tabShows(next, tabKey(empty), shows), tabKey(empty))
+  return sideOpen(next, { kind: 'device', id, ...shows })
 }
 
 /**
@@ -271,7 +332,8 @@ function parseTab(value: unknown): SideTab | undefined {
     // Before one tab per device, the one Device tab had no id.
     const id = str(t.id) ?? 'device'
     const deviceId = str(t.deviceId)
-    return { kind, id, ...(deviceId && { deviceId }) }
+    const avd = str(t.avd)
+    return { kind, id, ...(deviceId && { deviceId }), ...(avd && { avd }) }
   }
   if (kind === 'browser') {
     const id = str(t.id)

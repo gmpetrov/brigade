@@ -206,6 +206,7 @@ import {
   sideChatsKept,
   sideClose,
   sideMove,
+  deviceCleared,
   deviceShown,
   sideOpen,
   sideOpenDevice,
@@ -216,6 +217,7 @@ import {
   type SideTab,
   type ThreadSide,
 } from '@/lib/thread-side'
+import { deviceAvd, deviceLaunchKey } from '@/lib/thread-devices'
 import { BrowserPanel, browserAvailable, closeBrowserTab } from '@/components/browser-panel'
 import { SideAway, SidePanel, SideTabsSlot } from '@/components/side-panel'
 import { SideChatContext, SideChatSurface, sideChatMention } from '@/components/side-chat'
@@ -762,25 +764,29 @@ export function ThreadConversation({
     (deviceId: string) => {
       if (!expanded) onExpand()
       documents.close()
-      setSide((s) => sideOpenDevice(s, deviceId, newTabId()))
+      const avdOf = (id: string) => {
+        const known = devices.get(id)
+        return known && deviceAvd(known)
+      }
+      setSide((s) => sideOpenDevice(s, deviceId, newTabId(), avdOf(deviceId), avdOf))
     },
-    [expanded, onExpand, documents],
+    [expanded, onExpand, documents, devices],
   )
   // A device that starts running in the thread (the teammate opened it, or the member in a tab)
   // comes in front in its tab, once per launch: a tab closed meanwhile stays closed.
-  const liveDevices = devicesEnabled
-    ? [...devices.values()].filter(deviceLive).map((d) => d.deviceId)
-    : []
-  const liveDevicesKey = liveDevices.join(' ')
+  const liveDevices = devicesEnabled ? [...devices.values()].filter(deviceLive) : []
+  const liveLaunches = liveDevices.map(deviceLaunchKey)
+  const liveDevicesKey = liveLaunches.join(' ')
   const launchedRef = useRef(new Set<string>())
   useEffect(() => {
     const launched = launchedRef.current
-    for (const deviceId of launched) if (!liveDevices.includes(deviceId)) launched.delete(deviceId)
-    for (const deviceId of liveDevices) {
-      if (launched.has(deviceId)) continue
-      launched.add(deviceId)
-      openDevice(deviceId)
-    }
+    for (const launch of launched) if (!liveLaunches.includes(launch)) launched.delete(launch)
+    liveDevices.forEach((device, i) => {
+      const launch = liveLaunches[i]!
+      if (launched.has(launch)) return
+      launched.add(launch)
+      openDevice(device.deviceId)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per device launch
   }, [liveDevicesKey])
   // The thread's pill opens its details, as a tab: a click since this thread opened, not one
@@ -2238,11 +2244,11 @@ export function ThreadConversation({
                         key,
                         ...(tab.deviceId && { deviceId: tab.deviceId }),
                         ...(shows && { device: shows }),
+                        // Kept for its emulator: it takes up no other device by itself.
+                        ...(!tab.deviceId && tab.avd && { reserved: true }),
                         onShown: (deviceId: string | undefined) =>
                           changeSide((s) =>
-                            deviceId
-                              ? deviceShown(s, key, deviceId)
-                              : sideUpdate(s, key, { deviceId: undefined }),
+                            deviceId ? deviceShown(s, key, deviceId) : deviceCleared(s, key),
                           ),
                       },
                     ]
