@@ -1706,22 +1706,31 @@ export const instructionsFileName = (spec: ThreadSpec) =>
     ? 'AGENTS.md'
     : 'CLAUDE.md'
 
-/** Write the file into the working directory, as the teammate's user on a cloud computer. */
+/**
+ * Write the file into the working directory, as the teammate's user on a cloud computer. With
+ * `keep` (a side chat, in its parent's folder), only where there is none yet. Resolves to whether
+ * it wrote it.
+ */
 export async function writeInstructions(
   workDir: string,
   spec: ThreadSpec,
   text: string,
   runAs?: string,
-) {
+  keep = false,
+): Promise<boolean> {
   const file = join(workDir, instructionsFileName(spec))
   if (!runAs) {
     const current = await readFile(file, 'utf8').catch(() => null)
-    if (current !== null && !current.startsWith(MARK)) return
-    return writeFile(file, text)
+    if (current !== null && (keep || !current.startsWith(MARK))) return false
+    await writeFile(file, text)
+    return true
   }
-  // Same check, run as the teammate (its home is private to it).
-  const script = `f="$1"; if [ -e "$f" ] && [ "$(head -c ${MARK.length} "$f")" != '${MARK}' ]; then cat >/dev/null; exit 0; fi; cat >"$f"`
-  await new Promise<void>((resolve, reject) => {
+  // Same check, run as the teammate (its home is private to it): exit 3 when it kept the file.
+  const kept = keep
+    ? `[ -e "$f" ]`
+    : `[ -e "$f" ] && [ "$(head -c ${MARK.length} "$f")" != '${MARK}' ]`
+  const script = `f="$1"; if ${kept}; then cat >/dev/null; exit 3; fi; cat >"$f"`
+  return new Promise<boolean>((resolve, reject) => {
     const child = spawn('sudo', ['-n', '-u', runAs, 'sh', '-c', script, 'sh', file], {
       cwd: '/',
       stdio: ['pipe', 'ignore', 'pipe'],
@@ -1730,7 +1739,9 @@ export async function writeInstructions(
     child.stderr.on('data', (d) => (stderr += d))
     child.on('error', reject)
     child.on('exit', (code) =>
-      code === 0 ? resolve() : reject(new Error(stderr.trim() || `exit ${code}`)),
+      code === 0 || code === 3
+        ? resolve(code === 0)
+        : reject(new Error(stderr.trim() || `exit ${code}`)),
     )
     // A command that exits without reading its input closes the pipe: its exit says why.
     child.stdin.on('error', () => undefined)

@@ -819,8 +819,10 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     // way when it was put away. A child's do not, a schedule's quiet runs among them.
     if (!session.parentId && fresh.some((e) => e.event.type === 'message.user'))
       void bringBackFromLater(session, session.id).catch(console.error)
-    // A child's report goes to its parent once its turn ends.
-    if (session.parentId) void noteChildEvents(session, fresh).catch(console.error)
+    // A child's report goes to its parent once its turn ends. A side chat reports to nobody.
+    if (session.parentId) {
+      if (!session.side) void noteChildEvents(session, fresh).catch(console.error)
+    }
     // A thread at the top others follow (follow_thread): the end of its turn tells them.
     else void noteFollowedEvents(session, fresh).catch(console.error)
     // A dry run's event is done once its turn ends: the next one starts.

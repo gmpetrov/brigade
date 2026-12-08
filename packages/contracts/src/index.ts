@@ -44,6 +44,7 @@ export * from './repositories.js'
 export * from './reviews.js'
 export * from './runner.js'
 export * from './schedules.js'
+export * from './side-chats.js'
 export * from './side-replies.js'
 export * from './signed-out.js'
 export * from './wakeups.js'
@@ -163,8 +164,16 @@ export * from './widgets.js'
  * 65: terminals that resize and run without control (TERMINAL_PROTOCOL): terminal.resize, a
  *     terminal on a member's own computer (their login shell, as them), and a Brigade note to the
  *     thread for what was run in one while nobody had control.
+ * 66: side chats (SIDE_CHAT_PROTOCOL, docs/side-panel.md): ThreadSpec.side, a thread that works in
+ *     its parent's folder and starts from a copy of its conversation.
  */
-export const PROTOCOL_VERSION = 65
+export const PROTOCOL_VERSION = 66
+/**
+ * Runners from this version on run a side chat (ThreadSpec.side) in its parent's folder, from a
+ * copy of its conversation. The API opens none on a computer whose runner is older: it would start
+ * afresh in a folder of its own.
+ */
+export const SIDE_CHAT_PROTOCOL = 66
 /**
  * Runners from this version on resize a terminal (terminal.resize), open one on a member's own
  * computer, and tell the thread what was run in one while nobody had control (docs/decisions.md, Takeover).

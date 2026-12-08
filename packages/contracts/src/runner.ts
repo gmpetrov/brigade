@@ -282,6 +282,22 @@ export const ThreadSpec = z.object({
    */
   tree: z.object({ level: z.number().int().min(0), rootId: z.string() }).nullish(),
   /**
+   * SIDE_CHAT_PROTOCOL: a side chat (docs/side-panel.md, Side chat): a conversation beside the
+   * thread `parentId`, on the same teammate, computer and folder. It works in that thread's
+   * folder; its first turn starts from a copy of that thread's conversation (`starter`: the
+   * teammate is that thread's starting one, whose saved state is named by the thread alone), and
+   * is told `note` and `digest` first. Older runners ignore it: the API opens none on them.
+   */
+  side: z
+    .object({
+      parentId: z.string(),
+      parentTitle: z.string(),
+      starter: z.boolean(),
+      /** What the parent did since its last finished turn, built by code (sideDigest). */
+      digest: z.string().default(''),
+    })
+    .nullish(),
+  /**
    * The person of the thread has Chief's daily pass on, and Chief acts on their rules (the
    * chief_acts feature, docs/chief-answers.md): Chief may answer their teammates' questions in their
    * name. Teammates are told what such an answer is. Unset: nothing of it, as before.

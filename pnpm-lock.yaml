@@ -15,10 +15,10 @@ overrides:
 
 patchedDependencies:
   '@ai-sdk/harness-claude-code@1.0.206':
-    hash: 48cf48721c3f92c823f587ea5b08f5e5385308ff7f835d7816a1b311f89fd1e4
+    hash: a52b57adaa4082828508682c63bdaf6039486d0b70d0004395cbe3cac6533b99
     path: patches/@ai-sdk__harness-claude-code@1.0.206.patch
   '@ai-sdk/harness-codex@1.0.204':
-    hash: 031b769000befc294d131ab6523de50d30cfca31cfc9913bb83bae3b38162783
+    hash: ca768102e47d53b0a61cadeb08ff7cca730c0f8960fc2a8cde809c8e64d16768
     path: patches/@ai-sdk__harness-codex@1.0.204.patch
   '@ai-sdk/harness@1.0.202':
     hash: e85bfe7410081f7035e33999ddc9f506863a058b5f4bae828e8c57b762b52925
@@ -240,10 +240,10 @@ importers:
         version: 1.0.142(zod@4.6.7)
       '@ai-sdk/harness-claude-code':
         specifier: 1.0.206
-        version: 1.0.206(patch_hash=48cf48721c3f92c823f587ea5b08f5e5385308ff7f835d7816a1b311f89fd1e4)(zod@4.6.7)
+        version: 1.0.206(patch_hash=a52b57adaa4082828508682c63bdaf6039486d0b70d0004395cbe3cac6533b99)(zod@4.6.7)
       '@ai-sdk/harness-codex':
         specifier: 1.0.204
-        version: 1.0.204(patch_hash=031b769000befc294d131ab6523de50d30cfca31cfc9913bb83bae3b38162783)(zod@4.6.7)
+        version: 1.0.204(patch_hash=ca768102e47d53b0a61cadeb08ff7cca730c0f8960fc2a8cde809c8e64d16768)(zod@4.6.7)
       '@brigade/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -7443,7 +7443,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@ai-sdk/harness-claude-code@1.0.206(patch_hash=48cf48721c3f92c823f587ea5b08f5e5385308ff7f835d7816a1b311f89fd1e4)(zod@4.6.7)':
+  '@ai-sdk/harness-claude-code@1.0.206(patch_hash=a52b57adaa4082828508682c63bdaf6039486d0b70d0004395cbe3cac6533b99)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/harness': 1.0.202(patch_hash=e85bfe7410081f7035e33999ddc9f506863a058b5f4bae828e8c57b762b52925)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/provider': 4.0.40
@@ -7454,7 +7454,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@ai-sdk/harness-codex@1.0.204(patch_hash=031b769000befc294d131ab6523de50d30cfca31cfc9913bb83bae3b38162783)(zod@4.6.7)':
+  '@ai-sdk/harness-codex@1.0.204(patch_hash=ca768102e47d53b0a61cadeb08ff7cca730c0f8960fc2a8cde809c8e64d16768)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/harness': 1.0.202(patch_hash=e85bfe7410081f7035e33999ddc9f506863a058b5f4bae828e8c57b762b52925)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/provider': 4.0.40

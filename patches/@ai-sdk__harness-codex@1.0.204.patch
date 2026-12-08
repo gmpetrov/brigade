@@ -1,5 +1,5 @@
 diff --git a/dist/bridge/index.mjs b/dist/bridge/index.mjs
-index 0f84e3c647b5146f16e8dd80528f5b835821fc00..01f3b3482d5e25ff0d0815f0f61d8f50fb0c4e4a 100644
+index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85ff795977 100644
 --- a/dist/bridge/index.mjs
 +++ b/dist/bridge/index.mjs
 @@ -966,6 +966,7 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
@@ -60,7 +60,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..01f3b3482d5e25ff0d0815f0f61d8f50
  					if (client !== created || active == null || params?.threadId !== active.threadId || params?.turnId !== active.turnId || active.turnId == null) return Promise.reject(/* @__PURE__ */ new Error("Codex app-server requested a tool for an inactive turn."));
  					return handleAppServerRequest({
  						request,
-@@ -1631,8 +1668,49 @@ function createCodexAppServerRuntime() {
+@@ -1631,8 +1668,50 @@ function createCodexAppServerRuntime() {
  				}) }),
  				hook: trustedHook
  			});
@@ -86,7 +86,8 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..01f3b3482d5e25ff0d0815f0f61d8f50
 +							codexModel,
 +							codexConfig: nextConfig
 +						}),
-+						ephemeral: true,
++						// Brigade: a side chat's fork is kept, and goes on as a thread of its own.
++						ephemeral: env.BRIGADE_FORK_KEEP !== "1",
 +						excludeTurns: true
 +					}
 +				}) });
@@ -111,7 +112,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..01f3b3482d5e25ff0d0815f0f61d8f50
  				const threadResponse = await raceWithProcess({ operation: runningClient.request({
  					method: threadMethod,
  					params: threadId == null ? {
-@@ -1680,12 +1758,19 @@ function createCodexAppServerRuntime() {
+@@ -1680,12 +1759,19 @@ function createCodexAppServerRuntime() {
  			currentTurn.turnId = readNestedString({
  				value: await raceWithProcess({ operation: runningClient.request({
  					method: "turn/start",
@@ -129,7 +130,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..01f3b3482d5e25ff0d0815f0f61d8f50
 +							disableEnvironments: toolPolicy.disableEnvironments
 +						}),
 +						// Brigade: a side reply only reads (see forking above).
-+						...forking ? { sandboxPolicy: {
++						...forking && env.BRIGADE_FORK_KEEP !== "1" ? { sandboxPolicy: {
 +							type: "readOnly",
 +							networkAccess: false
 +						} } : {}
@@ -137,7 +138,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..01f3b3482d5e25ff0d0815f0f61d8f50
  				}) }),
  				path: ["turn", "id"],
  				method: "turn/start"
-@@ -1693,12 +1778,11 @@ function createCodexAppServerRuntime() {
+@@ -1693,12 +1779,11 @@ function createCodexAppServerRuntime() {
  			handler.setTurnId(currentTurn.turnId);
  			userMessageLoop();
  			const result = await raceWithProcess({ operation: handler.waitForCompletion() });
@@ -154,7 +155,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..01f3b3482d5e25ff0d0815f0f61d8f50
  		} catch (error) {
  			if (turn.abortSignal.aborted && currentTurn.turnId != null) {
  				let timer;
-@@ -1742,9 +1826,13 @@ function createCodexAppServerArgs({ cliOverrides = [] } = {}) {
+@@ -1742,9 +1827,13 @@ function createCodexAppServerArgs({ cliOverrides = [] } = {}) {
  }
  function splitModelProviderConfig(codexConfig) {
  	const { model_provider: modelProvider, model_providers: modelProviders, ...threadConfig } = codexConfig;
@@ -169,7 +170,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..01f3b3482d5e25ff0d0815f0f61d8f50
  	};
  }
  function createThreadParams({ start, workdir, codexModel, codexConfig }) {
-@@ -1785,6 +1873,28 @@ function createTurnParams({ threadId, start, codexModel, disableEnvironments = f
+@@ -1785,6 +1874,28 @@ function createTurnParams({ threadId, start, codexModel, disableEnvironments = f
  		...start.responseFormat?.type === "json" && start.responseFormat.schema != null ? { outputSchema: start.responseFormat.schema } : {}
  	};
  }
@@ -198,7 +199,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..01f3b3482d5e25ff0d0815f0f61d8f50
  function assertCodexThreadPermissions({ response, method }) {
  	const value = asRecord(response);
  	const sandbox = asRecord(value?.sandbox);
-@@ -1794,24 +1904,39 @@ function createDynamicTools(tools) {
+@@ -1794,24 +1905,39 @@ function createDynamicTools(tools) {
  	const validOriginalNames = new Set(tools.map((tool) => tool.name).filter(isValidDynamicToolName));
  	const usedAliases = /* @__PURE__ */ new Set();
  	const originalNameByAlias = /* @__PURE__ */ new Map();

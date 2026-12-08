@@ -34,6 +34,7 @@ import {
   loginOf,
   runModel,
   WIDGET_GUIDE_TOOL,
+  sideChatNote,
 } from '@brigade/contracts'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -136,7 +137,7 @@ import {
 } from './events.js'
 import { createLocalSandboxSession, freePort, stopGroup } from './local-sandbox.js'
 import { toNative, WINDOWS } from '../windows.js'
-import { SIDE_REPLY_ENV } from './side-reply-env.js'
+import { SIDE_CHAT_ENV, SIDE_REPLY_ENV } from './side-reply-env.js'
 import { claimHandOver, type HandedOver } from '../hand-over.js'
 import { asTeammate, bridgeBrowser, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
@@ -900,7 +901,22 @@ function resumable(harness: ThreadSpec['teammate']['harness'], resume: unknown):
     const { bridge: _bridge, ...rest } = data
     return { ...base, harnessId: 'antigravity', data: rest }
   }
-  if (harness !== 'codex') return { ...base, harnessId: 'claude-code', data: {} }
+  // By its session's id when known: a side chat works in the same folder (ThreadSpec.side), whose
+  // newest conversation may be the other's.
+  if (harness !== 'codex') {
+    const state = resume as
+      | {
+          data?: { claudeSessionId?: unknown }
+          continueFrom?: { data?: { claudeSessionId?: unknown } }
+        }
+      | undefined
+    const id = state?.continueFrom?.data?.claudeSessionId ?? state?.data?.claudeSessionId
+    return {
+      ...base,
+      harnessId: 'claude-code',
+      data: typeof id === 'string' && id ? { claudeSessionId: id } : {},
+    }
+  }
   const state = resume as
     { data?: { threadId?: unknown }; continueFrom?: { data?: { threadId?: unknown } } } | undefined
   const threadId = state?.continueFrom?.data?.threadId ?? state?.data?.threadId
@@ -913,6 +929,41 @@ function resumable(harness: ThreadSpec['teammate']['harness'], resume: unknown):
 export function codexThreadId(resume: unknown): string | undefined {
   const state = resumable('codex', resume) as { data: { threadId: string } } | undefined
   return state?.data.threadId
+}
+
+/**
+ * How a side chat's first turn starts (ThreadSpec.side), from its parent's saved state: Claude
+ * Code and Codex fork the parent's conversation (`fork`, the state their session resumes, through
+ * the bridges' patches: SIDE_CHAT_ENV) when it is on the same account and harness and names its
+ * conversation; otherwise, and on Pi and Antigravity, the new session is told the parent's
+ * conversation as written (its transcript). Either way it is told where it is first (sideChatNote).
+ */
+export function sideStart(
+  parent: Pick<SavedState, 'accountId' | 'resume' | 'transcript'> | undefined,
+  spec: Pick<ThreadSpec, 'side' | 'teammate' | 'account'>,
+): { fork?: unknown; text: string } {
+  const side = spec.side!
+  const harness = spec.teammate.harness
+  const same =
+    !!parent?.resume &&
+    parent.accountId === spec.account.id &&
+    resumeHarness(parent.resume) === harness.replace('-', '_')
+  const resume =
+    same && (harness === 'claude_code' || harness === 'codex')
+      ? (resumable(harness, parent.resume) as { data?: Record<string, unknown> } | undefined)
+      : undefined
+  const fork =
+    resume && (resume.data?.claudeSessionId || resume.data?.threadId) ? resume : undefined
+  const note = sideChatNote({ parentTitle: side.parentTitle, digest: side.digest, forked: !!fork })
+  if (fork) return { fork, text: note }
+  const lines = (parent?.transcript ?? [])
+    .map((t) => `${t.role === 'user' ? 'User' : 'You'}: ${t.text}`)
+    .join('\n\n')
+  return {
+    text: [note, lines && `The main thread's conversation so far:\n\n${lines}`]
+      .filter(Boolean)
+      .join('\n\n'),
+  }
 }
 
 /** One thread: one harness session in its own working directory. */
@@ -938,6 +989,11 @@ export class HarnessThread {
   /** The teammate's browser is being started for this thread (browserUsed). */
   private browserStarting = false
   private saved: SavedState | undefined
+  /**
+   * A side chat's first session: the parent's conversation it forks (sideStart), until it has
+   * one of its own. Its session runs with SIDE_CHAT_ENV, which the bridges read.
+   */
+  private forkFrom: unknown
   /** The live session resumed a turn frozen mid-run (see frozenMidRun). */
   private frozen = false
   /** An update stopped the running turn's harness, which could not hand it over (handOver). */
@@ -1030,7 +1086,18 @@ export class HarnessThread {
     let handoff: string | undefined
     // The first turn here since the thread moved: a new session, told the thread so far.
     const from = this.saved?.arrivedFrom
-    if (from !== undefined && (input.kind === 'prompt' || input.kind === 'resume')) {
+    // A side chat with no conversation of its own yet: from a copy of its parent's (sideStart).
+    const side =
+      input.kind === 'prompt' &&
+      spec.side &&
+      !this.live &&
+      !savedResume(this.saved, spec, spec.account)
+        ? sideStart(await this.parentState(spec), spec)
+        : undefined
+    this.forkFrom = side?.fork
+    if (side && input.kind === 'prompt') {
+      handoff = [side.text, input.text].filter(Boolean).join('\n\n')
+    } else if (from !== undefined && (input.kind === 'prompt' || input.kind === 'resume')) {
       handoff = [
         this.handoff(
           `This conversation continues in a new session because the thread moved to this computer from ${from}; the previous session stayed there.`,
@@ -1122,6 +1189,26 @@ export class HarnessThread {
             return (result = { status: 'failed', error: outcome.error })
           }
           anew = true
+          // A side chat's fork that found no conversation: told the parent's as written instead.
+          if (this.forkFrom !== undefined && spec.side && input.kind === 'prompt') {
+            this.forkFrom = undefined
+            if (this.saved) {
+              delete this.saved.resume
+              delete this.saved.handedOver
+              await this.persist()
+            }
+            const written = sideStart(
+              {
+                ...((await this.parentState(spec)) ?? { accountId: '', transcript: [] }),
+                resume: undefined,
+              },
+              spec,
+            )
+            handoff = [written.text, input.text].filter(Boolean).join('\n\n')
+            input = { kind: 'prompt', text: handoff }
+            approved = outcome.approved
+            continue
+          }
           // The person's message is in the conversation the new session is told; anything else
           // the turn said (a restart, an answer and the call it is for) comes after it.
           const said = outcome.said ?? (input.kind === 'resume' ? input.text : undefined)
@@ -2860,10 +2947,14 @@ export class HarnessThread {
   }
 
   private async attachHolding(account: AccountRef, release?: () => void): Promise<Live> {
-    const env = {
-      ...(await prepare(this.workDir, account, this.spec.sessionId, this.runAs, {
-        thread: codexThreadId(savedResume(this.saved, this.spec, account)),
-      })),
+    const prepared = await prepare(this.workDir, account, this.spec.sessionId, this.runAs, {
+      // A side chat's fork: in the home of the parent's Codex thread, which it forks.
+      thread: codexThreadId(this.forkFrom ?? savedResume(this.saved, this.spec, account)),
+    })
+    const env: typeof prepared = {
+      ...prepared,
+      // The bridges' patches fork the parent's conversation into one of its own (sideStart).
+      ...(this.forkFrom !== undefined ? SIDE_CHAT_ENV : {}),
       ...gitEnv(this.spec.git),
     }
     // On a cloud computer the teammate uses either its private browser or the thread's shared
@@ -2923,9 +3014,9 @@ export class HarnessThread {
       this.workDir,
     )
     this.loaded = memoryKeys(memory)
-    await writeMemoryFiles(this.workDir, threadTopicFiles(memory, this.spec), this.runAs).catch(
-      (error) => console.warn(`could not write memory topics: ${errorMessage(error)}`),
-    )
+    // A side chat works in its parent's folder: the instructions, memory and skills there are its
+    // parent's, which it keeps, and writes only where they are missing (writeInstructions' keep).
+    const side = !!this.spec.side
     const text = instructions(
       this.spec,
       memory,
@@ -2934,14 +3025,22 @@ export class HarnessThread {
         ? { ready: true }
         : { ready: false, ...(browserError ? { error: browserError } : {}) },
     )
-    await writeInstructions(this.workDir, this.spec, text, this.runAs).catch((error) =>
-      console.warn(`could not write instructions: ${errorMessage(error)}`),
+    const wrote = await writeInstructions(this.workDir, this.spec, text, this.runAs, side).catch(
+      (error) => {
+        console.warn(`could not write instructions: ${errorMessage(error)}`)
+        return true
+      },
     )
     // Skills through the harness's own skills folder: Brigade's, then the workspace's.
     const skills = [...builtinSkills(this.spec, libraryDir), ...(this.spec.skills ?? [])]
-    await writeSkills(this.workDir, this.spec, skills, this.context.skillFile, this.runAs).catch(
-      (error) => console.warn(`could not write skills: ${errorMessage(error)}`),
-    )
+    if (!side || wrote) {
+      await writeMemoryFiles(this.workDir, threadTopicFiles(memory, this.spec), this.runAs).catch(
+        (error) => console.warn(`could not write memory topics: ${errorMessage(error)}`),
+      )
+      await writeSkills(this.workDir, this.spec, skills, this.context.skillFile, this.runAs).catch(
+        (error) => console.warn(`could not write skills: ${errorMessage(error)}`),
+      )
+    }
     const onPi = this.spec.teammate.harness === 'pi'
     const credentials = new ThreadCredentials({
       sessionId: this.spec.sessionId,
@@ -3112,7 +3211,7 @@ export class HarnessThread {
         }
       }
     }
-    const saved = savedResume(this.saved, this.spec, account)
+    const saved = this.forkFrom ?? savedResume(this.saved, this.spec, account)
     const resume = saved
       ? withTools(
           this.spec.teammate.harness === 'antigravity' ? antigravityResume(saved) : saved,
@@ -3272,6 +3371,23 @@ export class HarnessThread {
         await this.persist()
       }
     })
+  }
+
+  /**
+   * A side chat's parent's saved state on this computer (sideStart): the same teammate's, named as
+   * that thread names it (the thread alone for its starting teammate).
+   */
+  private async parentState(spec: ThreadSpec): Promise<SavedState | undefined> {
+    if (!spec.side) return undefined
+    const { parentId, starter } = spec.side
+    const key = starter ? parentId : `${parentId}-${spec.teammate.id}`
+    return readFile(join(dirname(this.stateFile), `${key}.json`), 'utf8').then(
+      (text) => {
+        const parsed = JSON.parse(text) as SavedState
+        return parsed.accountId ? parsed : undefined
+      },
+      () => undefined,
+    )
   }
 
   private async load() {

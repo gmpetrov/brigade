@@ -1,4 +1,5 @@
 import { addressOf } from '../mail/names.js'
+import { openSideChat, sideChatsOf } from '../side-chats.js'
 import { mayWrite, openToOthers } from '../account-sharing.js'
 import {
   approveGoal,
@@ -742,6 +743,11 @@ export const threads = new Hono<AppEnv>()
     return c.json(await threadTree(c.var.db, c.var.scope.workspaceId, thread))
   })
 
+  /** A side chat beside it (docs/side-panel.md): a new tab of its panel, with no message yet. */
+  .post('/:id/side-chats', async (c) => {
+    return c.json(await openSideChat(c.var.db, c.var.scope, c.req.param('id')), 201)
+  })
+
   .get('/:id', async (c) => {
     const thread = await c.var.db.session.findFirst({
       where: { id: c.req.param('id') },
@@ -787,7 +793,8 @@ export const threads = new Hono<AppEnv>()
         // Shown in it, newest first: each a line that opens it. Not Chief's decision threads of
         // #724, which were never meant to show.
         children: {
-          where: { chiefDecisionId: null },
+          // Its side chats are its panel's tabs, listed apart (sideChats).
+          where: { chiefDecisionId: null, side: false },
           select: {
             id: true,
             title: true,
@@ -874,7 +881,7 @@ export const threads = new Hono<AppEnv>()
     // This member's pin and later, for the thread's menu in its details.
     const mine = { memberId_sessionId: { memberId: c.var.scope.memberId, sessionId: thread.id } }
     const hub = hubs.get(c.var.scope.workspaceId)
-    const [pin, later, presence, waitingSince, names, chiefDecisions, ticketsBelow, goal] =
+    const [pin, later, presence, waitingSince, names, chiefDecisions, ticketsBelow, goal, sides] =
       await Promise.all([
         c.var.db.threadPin.findUnique({ where: mine, select: { pinnedAt: true } }),
         c.var.db.threadLater.findFirst({
@@ -911,6 +918,8 @@ export const threads = new Hono<AppEnv>()
           act: mayWrite(thread, c.var.scope) || isAdmin(c.var.scope),
           approve: mayWrite(thread, c.var.scope),
         }),
+        // Its side chats, for its panel's tabs and its details.
+        sideChatsOf(c.var.db, thread.id),
       ])
     const { memberId: _owner, runner, ...computer } = thread.computer
     return c.json({
@@ -956,6 +965,7 @@ export const threads = new Hono<AppEnv>()
       ),
       othersMayPrompt: openToOthers(thread),
       mayPrompt: mayWrite(thread, c.var.scope),
+      sideChats: sides,
       eventsWaitingSince: waitingSince[thread.id] ?? null,
       mailAliases: thread.mailAliases.map((a) => ({ ...a, address: addressOf(a.local) })),
     })

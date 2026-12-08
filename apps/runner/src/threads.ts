@@ -1221,6 +1221,8 @@ export class Threads {
         thread.sideLog.delete(me)
         seat.waiting = false
         const name = { sessionId: spec.sessionId, teammateId: me }
+        // Where it works: a side chat in its parent's folder (sideFolder), put back if put away.
+        const folderName = { sessionId: sideFolder(spec), teammateId: me }
         // Files to fetch before it starts (a move, a folder put away): the thread says so, once.
         const preparing = () => {
           if (told) return
@@ -1235,7 +1237,7 @@ export class Threads {
         try {
           await this.options.restored?.ready()
           if (spec.moved) await this.options.folders.arrive(name, spec.moved, preparing)
-          await this.options.folders.ready(name, preparing)
+          await this.options.folders.ready(folderName, preparing)
           // A frozen preview, and the containers it paused: the turn may use them.
           await this.options.previews.threadBusy(spec.sessionId)
         } catch (error) {
@@ -1373,7 +1375,7 @@ export class Threads {
             source: TURN_PREPARING_SOURCE,
             value: { teammateId: me, done: true } satisfies TurnPreparing,
           })
-        this.options.folders.touch({ sessionId: spec.sessionId, teammateId: me })
+        this.options.folders.touch({ sessionId: sideFolder(spec), teammateId: me })
         if (thread.running?.turnId === turnId) {
           thread.running = undefined
           thread.controller = undefined
@@ -2508,7 +2510,8 @@ export class Threads {
     const teammateId = spec.teammate.id
     let seat = thread.harnesses.get(teammateId)
     if (!seat) {
-      const where = threadFolder(teammateId, spec.sessionId)
+      // A side chat works in its parent's folder, with the parent's conversation (docs/side-panel.md).
+      const where = threadFolder(teammateId, sideFolder(spec))
       const user = where.runAs
       const folder: Folder = { key: `${spec.sessionId}-${teammateId}`, ...where }
       const harness = new HarnessThread(
@@ -2525,7 +2528,8 @@ export class Threads {
             event.type === 'turn.completed' ||
             event.type === 'error'
           )
-            this.options.streamEnded?.(teammateId, spec.sessionId, folder.workDir)
+            // Its folder's logs are the parent's for a side chat: they count there.
+            this.options.streamEnded?.(teammateId, sideFolder(spec), folder.workDir)
           if (event.type === 'message.done' && event.text.trim()) {
             this.note(spec, teammateId, spec.teammate.name, event.text)
             seat!.turn.push({ kind: 'message', chars: visibleChars(event.text), text: event.text })
@@ -2846,6 +2850,13 @@ export class Threads {
     else this.running--
   }
 }
+
+/**
+ * The thread whose folder a thread works in: its own, but a side chat's is its parent's
+ * (ThreadSpec.side), whose conversation it starts from and whose files it sees.
+ */
+export const sideFolder = (spec: Pick<ThreadSpec, 'sessionId' | 'side'>) =>
+  spec.side?.parentId ?? spec.sessionId
 
 /** Where a teammate works in a thread: on a cloud computer as its own Linux user, in its own home. */
 export function threadFolder(teammateId: string, sessionId: string) {

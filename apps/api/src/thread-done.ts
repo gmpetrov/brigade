@@ -243,13 +243,15 @@ export async function completeThread(
     status: string
     origin: string
     parentId: string | null
+    /** A side chat (src/side-chats.ts) is declared done as a thread at the top is. */
+    side?: boolean
     playbookRunId: string | null
     updatedAt: Date
   },
   teammate: { id: string },
   op: DoneOperation,
 ): Promise<object | { error: string }> {
-  if (session.parentId || session.origin === 'child')
+  if ((session.parentId && !session.side) || session.origin === 'child')
     return {
       error: 'A child thread is not declared done: call `report` with what you found, once.',
     }
