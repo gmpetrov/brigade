@@ -5,6 +5,7 @@ import {
   type Ask,
   asks,
   check,
+  chromeHints,
   chromeUserAgent,
   clip,
   decide,
@@ -283,4 +284,21 @@ test('clips what a picked element carries', () => {
 test('the picker is a script a page can run', () => {
   // It parses as one expression: what executeJavaScriptInIsolatedWorld evaluates.
   assert.doesNotThrow(() => new Function(`return ${PICK_SCRIPT}`))
+})
+
+test('client hints name Google Chrome as Chrome does, with its version and platform', () => {
+  const hints = chromeHints('142.0.7444.59', 'darwin', 'arm64', '26.1.0')
+  assert.deepEqual(hints.brands, [
+    { brand: 'Google Chrome', version: '142' },
+    { brand: 'Chromium', version: '142' },
+    { brand: 'Not_A Brand', version: '24' },
+  ])
+  assert.equal(hints.fullVersionList[0]?.version, '142.0.7444.59')
+  assert.equal(hints.platform, 'macOS')
+  assert.equal(hints.platformVersion, '26.1.0')
+  assert.equal(hints.architecture, 'arm')
+  assert.equal(hints.bitness, '64')
+  assert.equal(hints.mobile, false)
+  assert.equal(chromeHints('142.0.1.2', 'win32', 'x64').platform, 'Windows')
+  assert.equal(chromeHints('142.0.1.2', 'linux', 'x64').architecture, 'x86')
 })

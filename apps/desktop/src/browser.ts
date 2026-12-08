@@ -29,6 +29,7 @@ import {
   type Ask,
   asks,
   check,
+  chromeHints,
   chromeUserAgent,
   clip,
   decide,
@@ -286,8 +287,30 @@ function create(id: string, url: string): Tab | undefined {
   tabs.set(id, tab)
   discarded.delete(id)
   follow(tab)
-  void tab.contents.loadURL(url).catch(() => {})
+  void asChrome(tab.contents).finally(() => tab.contents.loadURL(url).catch(() => {}))
   return tab
+}
+
+/**
+ * The tab says it is Chrome in client hints too, as in its user agent (browserSession): set
+ * through the page's DevTools protocol, the one way to set them, before its first page. Not
+ * when another debugger holds it already: it then says what Chromium says.
+ */
+async function asChrome(contents: Electron.WebContents) {
+  try {
+    if (!contents.debugger.isAttached()) contents.debugger.attach('1.3')
+    await contents.debugger.sendCommand('Emulation.setUserAgentOverride', {
+      userAgent: browserSession().getUserAgent(),
+      userAgentMetadata: chromeHints(
+        process.versions.chrome,
+        process.platform,
+        process.arch,
+        process.platform === 'darwin' ? process.getSystemVersion() : '',
+      ),
+    })
+  } catch {
+    // Attached elsewhere, or the tab went: its own hints.
+  }
 }
 
 /** What a tab's page does: where it goes, what it asks for, the keys it takes. */

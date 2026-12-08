@@ -128,6 +128,42 @@ export function chromeUserAgent(agent: string, appName: string) {
     .replace(/ Brigade\/\S+/gi, '')
 }
 
+/**
+ * What Chrome says of itself to sites in client hints (the Sec-CH-UA headers and
+ * navigator.userAgentData), for Emulation.setUserAgentOverride: Chromium names only itself
+ * there, and some sign-ins (Google's) turn a browser away that does not also say Google Chrome.
+ * Only what Chrome itself sends: nothing about the computer beyond it.
+ */
+export function chromeHints(
+  /** process.versions.chrome */
+  version: string,
+  platform: string,
+  arch: string,
+  /** The system's version, as Chrome gives it (macOS's, say). */
+  platformVersion = '',
+) {
+  const major = version.split('.')[0] ?? version
+  const names = ['Google Chrome', 'Chromium']
+  return {
+    brands: [
+      ...names.map((brand) => ({ brand, version: major })),
+      { brand: 'Not_A Brand', version: '24' },
+    ],
+    fullVersionList: [
+      ...names.map((brand) => ({ brand, version })),
+      { brand: 'Not_A Brand', version: '24.0.0.0' },
+    ],
+    fullVersion: version,
+    platform: platform === 'darwin' ? 'macOS' : platform === 'win32' ? 'Windows' : 'Linux',
+    platformVersion,
+    architecture: arch.startsWith('arm') ? 'arm' : 'x86',
+    bitness: arch === 'ia32' || arch === 'arm' ? '32' : '64',
+    model: '',
+    mobile: false,
+    wow64: false,
+  }
+}
+
 /** The live tabs to let go, the one shown longest ago first: never one in view, nor `keep`. */
 export function toDiscard(
   views: { id: string; visible: boolean; shownAt: number }[],
