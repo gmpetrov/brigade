@@ -83,8 +83,10 @@ test('script is BSD’s on a Mac and util-linux’s on Linux', () => {
   assert.deepEqual(inner.slice(3), ['sh', '/bin/zsh', '-l'])
   assert.match(inner[2]!, /^stty cols 100 rows 30 2>\/dev\/null; tty >"\$BRIGADE_TERMINAL_TTY"/)
   const mac = scriptCommand('darwin', inner)
-  assert.deepEqual(mac.args.slice(0, 2), ['-q', '/dev/null'])
-  assert.deepEqual(mac.args.slice(2), inner)
+  // Through a real pipe: BSD's script quits on Node's socket stdin.
+  assert.equal(mac.file, '/bin/sh')
+  assert.deepEqual(mac.args.slice(0, 3), ['-c', 'cat | exec script -q /dev/null "$@"', 'sh'])
+  assert.deepEqual(mac.args.slice(3), inner)
   const linux = scriptCommand('linux', ['/bin/sh', '-c', "echo 'it''s'", 'sh'])
   assert.deepEqual(linux.args, [
     '-qfc',

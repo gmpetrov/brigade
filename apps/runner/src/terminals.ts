@@ -165,6 +165,9 @@ export class Terminals {
       cwd: dir,
       env,
       stdio: ['pipe', 'pipe', 'pipe'],
+      // A group of its own, so close() hangs up all of it: on a Mac, the sh that feeds script
+      // through cat, script and cat.
+      detached: true,
     })
     return { child, dir, history, ttyFile, rcDir }
   }
@@ -228,8 +231,14 @@ export class Terminals {
         () => undefined,
       )
     } else {
-      // Ours: script hangs up its terminal as it goes, which ends the shell.
-      terminal.child.kill('SIGHUP')
+      // Ours: script hangs up its terminal as it goes, which ends the shell. Its whole group
+      // (memberShell), else what is left of it.
+      try {
+        if (!terminal.child.pid) throw new Error('not started')
+        process.kill(-terminal.child.pid, 'SIGHUP')
+      } catch {
+        terminal.child.kill('SIGHUP')
+      }
     }
     terminal.child.stdin?.end('exit\n')
   }
@@ -366,14 +375,20 @@ export function sizedShell(cols: number, rows: number, shell: string, args: stri
 /**
  * `script` around a command, for a real terminal with no native module: BSD's on a Mac
  * (`script -q /dev/null cmd…`), util-linux's on Linux (`script -qfc "cmd" /dev/null`, which runs
- * the command with $SHELL -c: /bin/sh here, whatever the member's shell).
+ * the command with $SHELL -c: /bin/sh here, whatever the member's shell). On a Mac its input
+ * comes through `cat`: Node's stdin pipe is a socket, on which BSD's script quits at once
+ * ("tcgetattr/ioctl: Operation not supported on socket"); a real pipe it takes.
  */
 export function scriptCommand(
   platform: NodeJS.Platform,
   command: string[],
 ): { file: string; args: string[]; env: Record<string, string> } {
   if (platform === 'darwin')
-    return { file: 'script', args: ['-q', '/dev/null', ...command], env: {} }
+    return {
+      file: '/bin/sh',
+      args: ['-c', 'cat | exec script -q /dev/null "$@"', 'sh', ...command],
+      env: {},
+    }
   return {
     file: 'script',
     args: ['-qfc', command.map(quote).join(' '), '/dev/null'],
