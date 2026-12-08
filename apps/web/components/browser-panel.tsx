@@ -229,19 +229,34 @@ export function BrowserPanel({
     if (!app) return
     if (!shown || !nav.url) return void app.hide(id)
     if (covered) {
+      // The picture on screen first, then the view goes: hidden before it painted, neither
+      // showed for a frame or two, and the page flickered on each menu.
       let gone = false
-      void app.freeze(id).then((picture) => {
-        if (!gone) setFrozen(picture)
+      void (async () => {
+        const picture = await app.freeze(id)
+        if (gone) return
+        if (picture) {
+          const image = new Image()
+          image.src = picture
+          await image.decode().catch(() => undefined)
+          if (gone) return
+          setFrozen(picture)
+          await new Promise((painted) =>
+            requestAnimationFrame(() => requestAnimationFrame(painted)),
+          )
+          if (gone) return
+        }
         app.hide(id)
-      })
+      })()
       return () => {
         gone = true
       }
     }
-    setFrozen(undefined)
+    // The view back first, then the picture under it goes, once the view is surely over it.
     place()
+    const unfreeze = setTimeout(() => setFrozen(undefined), 150)
     const el = area.current
-    if (!el) return
+    if (!el) return () => clearTimeout(unfreeze)
     let frame = 0
     const again = () => {
       if (!frame)
@@ -259,6 +274,7 @@ export function BrowserPanel({
       observer.disconnect()
       window.removeEventListener('resize', again)
       clearTimeout(settle)
+      clearTimeout(unfreeze)
       if (frame) cancelAnimationFrame(frame)
     }
   }, [shown, nav.url, covered, discarded, id, place])
