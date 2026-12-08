@@ -188,7 +188,12 @@ import { useReplyDraft } from '@/lib/reply-drafts'
 import {
   activeTab,
   EMPTY_SIDE,
+  MAX_SHELLS,
   newTerminal,
+  shellCount,
+  terminalClosePane,
+  terminalPanes,
+  terminalSplit,
   readThreadSide,
   rememberThreadSide,
   sideClose,
@@ -640,13 +645,20 @@ export function ThreadConversation({
       here.current = false
     }
   }, [])
+  // A change that may come while the thread is away (a shell ending): to what is remembered then.
+  const changeSide = useCallback(
+    (change: (side: ThreadSide) => ThreadSide) => {
+      if (here.current) setSide(change)
+      else rememberThreadSide(id, change(readThreadSide(id) ?? EMPTY_SIDE))
+    },
+    [id],
+  )
   const closeTab = useCallback(
     (key: string) => {
       if (key.startsWith('browser:')) closeBrowserTab(key.slice('browser:'.length))
-      if (here.current) setSide((s) => sideClose(s, key))
-      else rememberThreadSide(id, sideClose(readThreadSide(id) ?? EMPTY_SIDE, key))
+      changeSide((s) => sideClose(s, key))
     },
-    [id],
+    [changeSide],
   )
   // A file a message names, in front.
   const file = front?.kind === 'file' ? front : undefined
@@ -1778,7 +1790,12 @@ export function ThreadConversation({
   }
   const openSurface = (kind: SurfaceKind) => {
     if (kind === 'browser') return openTab({ kind, id: newTabId() })
-    if (kind === 'terminal') return openTab(newTerminal(side, newTabId()))
+    if (kind === 'terminal') {
+      // As many shells as the computer takes: past that, the terminal there comes in front.
+      const open = side.tabs.find((tab) => tab.kind === 'terminal')
+      if (open && shellCount(side) >= MAX_SHELLS) return openTab(open)
+      return openTab(newTerminal(side, newTabId()))
+    }
     if (kind === 'preview') {
       openTab({ kind })
       // Not running: started, the panel saying what happens meanwhile.
@@ -1987,12 +2004,27 @@ export function ThreadConversation({
               <TerminalsSurface
                 thread={t}
                 terminals={side.tabs.flatMap((tab) =>
-                  tab.kind === 'terminal' ? [{ id: tab.id, n: tab.n }] : [],
+                  tab.kind === 'terminal'
+                    ? [
+                        {
+                          id: tab.id,
+                          n: tab.n,
+                          panes: terminalPanes(tab),
+                          ...(tab.split && { split: tab.split }),
+                        },
+                      ]
+                    : [],
                 )}
                 {...(front?.kind === 'terminal' && { active: front.id })}
                 shown={shownKind === 'terminal'}
+                room={shellCount(side) < MAX_SHELLS}
                 onNew={() => openSurface('terminal')}
-                onExit={(terminalId) => closeTab(`terminal:${terminalId}`)}
+                onSplit={(tab, from, pane, how) =>
+                  setSide((s) => terminalSplit(s, `terminal:${tab}`, from, pane, how))
+                }
+                onClosePane={(tab, pane) =>
+                  changeSide((s) => terminalClosePane(s, `terminal:${tab}`, pane))
+                }
                 onClose={hidePanel}
               />
             )}

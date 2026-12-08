@@ -12,14 +12,25 @@ export type SideTab =
   | { kind: 'files' }
   | { kind: 'computer' }
   | { kind: 'details' }
-  /** A shell; `n` names it (Terminal, Terminal 2…). */
-  | { kind: 'terminal'; id: string; n: number }
+  /**
+   * Shells; `n` names it (Terminal, Terminal 2…). Split, it holds `panes` (the first is `id`)
+   * laid out side by side (`row`) or stacked (`column`).
+   */
+  | { kind: 'terminal'; id: string; n: number; panes?: string[]; split?: TerminalSplit }
   /** A page of the web, in Brigade.app; `url` once it went somewhere. */
   | { kind: 'browser'; id: string; url?: string; title?: string; favicon?: string }
   /** A file the thread names, a library design or app. */
   | { kind: 'file'; path: string; teammateId?: string }
 
 export type SideKind = SideTab['kind']
+
+export type TerminalSplit = 'row' | 'column'
+type TerminalTab = Extract<SideTab, { kind: 'terminal' }>
+
+/** Shells in one terminal tab, at most. */
+export const MAX_PANES = 4
+/** Shells open beside one thread, at most: the API's cap (apps/api/src/terminal-access.ts). */
+export const MAX_SHELLS = 8
 
 export type ThreadSide = { open: boolean; tabs: SideTab[]; active?: string }
 
@@ -98,6 +109,51 @@ export function newTerminal(side: ThreadSide, id: string): SideTab {
   return { kind: 'terminal', id, n }
 }
 
+/** The shells of a terminal tab, in order. */
+export const terminalPanes = (tab: TerminalTab) => tab.panes ?? [tab.id]
+
+/** Shells open in all the thread's terminal tabs. */
+export const shellCount = (side: ThreadSide) =>
+  side.tabs.reduce((n, t) => n + (t.kind === 'terminal' ? terminalPanes(t).length : 0), 0)
+
+/**
+ * Splits a terminal tab: a new shell (`pane`) after the one it is split from (`from`), the
+ * whole tab laid out `split`. Nothing past MAX_PANES in it or MAX_SHELLS in the thread.
+ */
+export function terminalSplit(
+  side: ThreadSide,
+  key: string,
+  from: string,
+  pane: string,
+  split: TerminalSplit,
+): ThreadSide {
+  const tab = side.tabs.find((t) => tabKey(t) === key)
+  if (tab?.kind !== 'terminal' || shellCount(side) >= MAX_SHELLS) return side
+  const panes = terminalPanes(tab)
+  if (panes.length >= MAX_PANES || panes.includes(pane)) return side
+  const at = panes.indexOf(from)
+  const next = [...panes]
+  next.splice(at < 0 ? next.length : at + 1, 0, pane)
+  return {
+    ...side,
+    tabs: side.tabs.map((t) => (t === tab ? { ...tab, panes: next, split } : t)),
+  }
+}
+
+/** Closes one shell of a terminal tab; its last closes the tab. */
+export function terminalClosePane(side: ThreadSide, key: string, pane: string): ThreadSide {
+  const tab = side.tabs.find((t) => tabKey(t) === key)
+  if (tab?.kind !== 'terminal') return side
+  const panes = terminalPanes(tab).filter((p) => p !== pane)
+  if (panes.length === terminalPanes(tab).length) return side
+  if (!panes.length) return sideClose(side, key)
+  // The tab keeps its key (`id`), whichever shell went.
+  const next: TerminalTab = { kind: 'terminal', id: tab.id, n: tab.n }
+  if (panes.length > 1 || panes[0] !== tab.id) next.panes = panes
+  if (panes.length > 1 && tab.split) next.split = tab.split
+  return { ...side, tabs: side.tabs.map((t) => (t === tab ? next : t)) }
+}
+
 // Kept in this browser, all threads under one key, the latest few hundred.
 const STORAGE_KEY = 'brigade:thread-sides'
 const MAX_THREADS = 200
@@ -127,7 +183,18 @@ function parseTab(value: unknown): SideTab | undefined {
   const str = (v: unknown) => (typeof v === 'string' && v.length <= 4000 ? v : undefined)
   if (kind === 'terminal') {
     const id = str(t.id)
-    return id && typeof t.n === 'number' ? { kind, id, n: t.n } : undefined
+    if (!id || typeof t.n !== 'number') return undefined
+    const panes = Array.isArray(t.panes)
+      ? [...new Set(t.panes.map(str).filter((p): p is string => !!p))].slice(0, MAX_PANES)
+      : []
+    const split = t.split === 'row' || t.split === 'column' ? t.split : undefined
+    return {
+      kind,
+      id,
+      n: t.n,
+      ...(panes.length > 0 && { panes }),
+      ...(panes.length > 1 && split && { split }),
+    }
   }
   if (kind === 'browser') {
     const id = str(t.id)

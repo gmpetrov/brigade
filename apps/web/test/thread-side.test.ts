@@ -11,6 +11,9 @@ import {
   sideSelect,
   sideUpdate,
   tabKey,
+  terminalClosePane,
+  terminalPanes,
+  terminalSplit,
   type ThreadSide,
 } from '../lib/thread-side'
 
@@ -119,4 +122,38 @@ test('a dragged tab goes before the one it is dropped on, or last, the one in fr
   assert.deepEqual(keys(side), ['preview', 'changes', 'files'])
   assert.equal(sideMove(side, 'files'), side)
   assert.equal(sideMove(side, 'nope', 'preview'), side)
+})
+
+test('a terminal splits into shells, within the caps, and its last shell closes the tab', () => {
+  let side = sideOpen(EMPTY_SIDE, newTerminal(EMPTY_SIDE, 't'))
+  side = terminalSplit(side, 'terminal:t', 't', 'u', 'row')
+  side = terminalSplit(side, 'terminal:t', 't', 'v', 'column')
+  const panes = () => {
+    const tab = side.tabs[0]
+    return tab?.kind === 'terminal' ? [terminalPanes(tab), tab.split] : []
+  }
+  // After the one it is split from; the whole tab takes the latest layout.
+  assert.deepEqual(panes(), [['t', 'v', 'u'], 'column'])
+  side = terminalSplit(side, 'terminal:t', 'u', 'w', 'column')
+  assert.equal(terminalSplit(side, 'terminal:t', 'u', 'x', 'row'), side)
+  // Its first shell gone, the tab keeps its key.
+  side = terminalClosePane(side, 'terminal:t', 't')
+  assert.deepEqual(keys(side), ['terminal:t'])
+  assert.deepEqual(panes(), [['v', 'u', 'w'], 'column'])
+  side = terminalClosePane(side, 'terminal:t', 'v')
+  side = terminalClosePane(side, 'terminal:t', 'u')
+  assert.deepEqual(side.tabs[0], { kind: 'terminal', id: 't', n: 1, panes: ['w'] })
+  assert.deepEqual(parseSide(side)?.tabs, side.tabs)
+  side = terminalClosePane(side, 'terminal:t', 'w')
+  assert.deepEqual(keys(side), [])
+
+  // No more than eight shells beside a thread.
+  side = EMPTY_SIDE
+  for (const id of ['a', 'b']) {
+    side = sideOpen(side, newTerminal(side, id))
+    for (const pane of ['1', '2', '3'])
+      side = terminalSplit(side, `terminal:${id}`, id, id + pane, 'row')
+  }
+  side = sideOpen(side, newTerminal(side, 'c'))
+  assert.equal(terminalSplit(side, 'terminal:c', 'c', 'c1', 'row'), side)
 })
