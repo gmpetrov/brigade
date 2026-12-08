@@ -146,6 +146,18 @@ function startLinuxComputerUse() {
   }
 }
 
+// `electron .` while developing runs beside the installed Brigade.app: its own data folder (its
+// own single-instance lock, cookies and storage), unless one is given with --user-data-dir. With
+// the installed app's, it lost the lock to it and quit without a word.
+const developing = process.defaultApp
+if (developing && !process.argv.some((arg) => arg.startsWith('--user-data-dir')))
+  app.setPath(
+    'userData',
+    process.env.BRIGADE_HOME
+      ? join(process.env.BRIGADE_HOME, 'electron')
+      : join(app.getPath('appData'), 'Brigade Dev'),
+  )
+
 if (process.argv.includes(INDICATOR_FLAG)) {
   // The computer-use pill's own process (linux/indicator.ts): nothing else of the app.
   runIndicator()
@@ -154,10 +166,13 @@ if (process.argv.includes(INDICATOR_FLAG)) {
   app.quit()
 } else {
   handleQuit()
-  if (process.defaultApp && process.argv[1])
-    // `electron .` while developing: links come back to this app with its path.
-    app.setAsDefaultProtocolClient(SCHEME, process.execPath, [resolve(process.argv[1])])
-  else if (process.platform !== 'darwin') app.setAsDefaultProtocolClient(SCHEME)
+  if (developing) {
+    // `electron .` while developing: brigade:// links stay the installed app's, which taking
+    // them silently broke. BRIGADE_DEV_LINKS=1 brings them to this one, with its path, to try a
+    // sign-in through the browser.
+    if (process.env.BRIGADE_DEV_LINKS === '1' && process.argv[1])
+      app.setAsDefaultProtocolClient(SCHEME, process.execPath, [resolve(process.argv[1])])
+  } else if (process.platform !== 'darwin') app.setAsDefaultProtocolClient(SCHEME)
 
   // macOS hands links over as events, from the first launch on.
   app.on('open-url', (event, url) => {

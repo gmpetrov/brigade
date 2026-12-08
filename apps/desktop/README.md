@@ -55,3 +55,9 @@ pnpm --filter @brigade/desktop smoke     # start the packaged app against a stan
 
 Point it at a local dashboard with `"dashboardUrl": "http://localhost:3000/app"` in
 `~/.brigade/desktop.json`, or `BRIGADE_HOME` for a home of its own. Releases: `release/README.md`.
+
+`dev:app` runs beside an installed Brigade.app: its Electron data (single-instance lock, cookies,
+storage) is in `Brigade Dev` next to the installed app's, or in `$BRIGADE_HOME/electron`, and
+`brigade://` links stay the installed app's. `BRIGADE_DEV_LINKS=1` brings them to the development
+app, to try a sign-in through the browser; on macOS they then stay with it until another app
+takes them (`LSSetDefaultHandlerForURLScheme` with `ai.brigade.desktop` gives them back).
