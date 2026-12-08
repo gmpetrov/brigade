@@ -1903,7 +1903,7 @@ export function ThreadConversation({
       setOpeningSideChat(false)
     }
   }
-  /** "Add to chat": the side chat's mention in this thread's composer, for the next message. */
+  /** "Mention in thread": the side chat's mention in this thread's composer, for the next message. */
   const addSideChat = (chat: SideChatSummary) => {
     const mention = sideChatMention(chat)
     setText((was) =>

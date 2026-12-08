@@ -94,10 +94,10 @@ question while the thread keeps working.
   from the thread's stored events (`ThreadSpec.side.digest`) for the first turn only.
 - **The tab** (`components/side-chat.tsx`) shows the side chat's own conversation and composer
   (`ThreadConversation` with `embedded`: no panel of its own, what it opens goes to the thread's
-  tabs), a "Context from · <thread title>" divider linking to the thread, "Add to chat" and a
+  tabs), a "Context from · <thread title>" divider linking to the thread, "Mention in thread" and a
   trash. Each side chat is its own tab (`side-chat:<id>`), kept in the page while hidden, with a
   dot while it works. Messages run there while the thread keeps working.
-- **Add to chat** puts the side chat's mention in the thread's composer, for the next message: the
+- **Mention in thread** puts the side chat's mention in the thread's composer, for the next message: the
   thread's teammate reads the side chat itself, as any mentioned thread. No summary is made.
 - **Trash** deletes the side chat for good. **×** only closes the tab: the side chat stays,
   listed in Details. Deleting one that looked unused raced its first message (accepted, or held

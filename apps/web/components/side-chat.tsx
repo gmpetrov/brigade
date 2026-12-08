@@ -1,7 +1,7 @@
 'use client'
 // A side chat beside a thread (docs/side-panel.md, Side chat): a thread of its own, forked from
 // this one's conversation, shown in a tab of its panel with its own composer. It runs while the
-// thread does. "Add to chat" puts a mention of it in the thread's composer; the trash deletes it.
+// thread does. "Mention in thread" puts a mention of it in the thread's composer; the trash deletes it.
 import { formatMention } from '@brigade/contracts'
 import { CornerUpLeft, MessageCircle, Trash2 } from 'lucide-react'
 import Link from 'next/link'
@@ -49,7 +49,7 @@ export function SideChatSurface({
             onClick={onAddToChat}
           >
             <MessageCircle aria-hidden className="size-3.5" />
-            Add to chat
+            Mention in thread
           </Button>
         )}
         {onDelete &&
