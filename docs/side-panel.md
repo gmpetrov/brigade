@@ -48,7 +48,7 @@ details panel that each took the place of the other.
 
 - **One with the panel**: no box or bar of its own; its colours are read from the panel
   (`themeOf` in `components/terminal.tsx`) and follow a change of theme. The tab bar names
-  it; buttons in its corner split it, open another and close it, and tell where it runs.
+  it; small buttons in its corner split it, open another and close it.
 - **Split**: a terminal tab holds up to four shells, side by side (⌘D) or stacked (⇧⌘D);
   closing its last closes the tab (`terminalSplit`, `terminalClosePane` in
   `lib/thread-side.ts`). A thread has eight shells at most, the API's cap.

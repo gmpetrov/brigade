@@ -2,7 +2,7 @@
 // The surfaces of a thread's tabs that are panels of their own here (components/side-tabs.tsx):
 // what it made (Files), its computer's screen (Computer) and its shells (Terminal). The others
 // are the panels the thread had before tabs: its preview and device, its changes, a file.
-import { Columns2, Info, Plus, Rows2, Trash2 } from 'lucide-react'
+import { Columns2, Plus, Rows2, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ComputerScreen } from '@/components/computer-panel'
 import type { OpenFile } from '@/components/file-links'
@@ -144,10 +144,6 @@ export function TerminalsSurface({
   }, [shown, front?.id])
 
   if (!terminals.length) return null
-  const where =
-    thread.computer.kind === 'cloud'
-      ? `As ${thread.teammate.name}, in the thread's folder. ${thread.teammate.name} goes on working; what you run is told to it.`
-      : `On ${thread.computer.name}, as you, in the thread's folder.`
   const full = !room || (front?.panes.length ?? 0) >= MAX_PANES
   return (
     <SidePanel
@@ -197,7 +193,7 @@ export function TerminalsSurface({
         {front && (
           <div
             className={cn(
-              'absolute right-2 top-1.5 z-10 flex items-center gap-px rounded-md border bg-card/95 p-0.5 shadow-xs transition-opacity',
+              'absolute right-1.5 top-1 z-10 flex items-center rounded-md bg-card/90 transition-opacity',
               // Split, the shell on the right starts under it: it shows on hover only.
               front.panes.length > 1 &&
                 'opacity-0 group-hover/terminals:opacity-100 focus-within:opacity-100',
@@ -207,16 +203,7 @@ export function TerminalsSurface({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label={where}
-              tooltip={where}
-              className="text-muted-foreground"
-            >
-              <Info aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
+              className="size-5 text-muted-foreground"
               aria-label="Split side by side"
               tooltip={mac ? 'Split side by side (⌘D)' : 'Split side by side'}
               disabled={full}
@@ -228,6 +215,7 @@ export function TerminalsSurface({
               type="button"
               variant="ghost"
               size="icon-xs"
+              className="size-5 text-muted-foreground"
               aria-label="Split stacked"
               tooltip={mac ? 'Split stacked (⇧⌘D)' : 'Split stacked'}
               disabled={full}
@@ -239,6 +227,7 @@ export function TerminalsSurface({
               type="button"
               variant="ghost"
               size="icon-xs"
+              className="size-5 text-muted-foreground"
               aria-label="New terminal"
               tooltip="New terminal"
               disabled={!room}
@@ -250,6 +239,7 @@ export function TerminalsSurface({
               type="button"
               variant="ghost"
               size="icon-xs"
+              className="size-5 text-muted-foreground"
               aria-label="Close terminal"
               tooltip={front.panes.length > 1 ? 'Close this shell' : 'Close terminal'}
               onClick={() => onClosePane(front.id, focusedIn(front))}
