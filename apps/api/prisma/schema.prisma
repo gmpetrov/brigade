@@ -394,6 +394,7 @@ model Workspace {
   chiefDecisions        ChiefDecision[]
   chiefPasses           ChiefPass[]
   goals                 Goal[]
+  connectorLeases       ConnectorLease[]
   replyWatches          ReplyWatch[]
   heldCalls             HeldCall[]
   runnerCommands        RunnerCommand[]
@@ -1293,6 +1294,27 @@ model Wakeup {
   @@index([sessionId, status])
 }
 
+/// A connector's change in progress on one object at a provider (a Google Play app's edit), so
+/// two calls never overlap on it: one holds it until it is done, or until `until` if it died.
+model ConnectorLease {
+  id             String     @id @default(cuid())
+  organizationId String
+  workspaceId    String
+  workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectionId   String
+  connection     Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  /// What it guards at the provider, whichever connection or workspace reaches it, e.g.
+  /// google_play:com.example.app: the same Play app is one lease for every Brigade account.
+  key            String     @unique
+  /// The call holding it.
+  holder         String
+  /// Moved on while its call runs; a lease a dead call left goes after it.
+  until          DateTime
+
+  @@index([workspaceId])
+  @@index([connectionId])
+}
+
 /// An email a teammate sent from a thread: a reply in its conversation wakes that thread, until
 /// `until`. Another email in the conversation moves `until` on; cancelling sets it to now.
 model ReplyWatch {
@@ -1724,6 +1746,8 @@ enum ConnectorKind {
   google_analytics
   /// Google Ads, on Brigade's Google client (no developer token), behind the google_ads feature.
   google_ads
+  /// Google Play (Play Console), on Brigade's Google client, behind the google_play feature.
+  google_play
   /// Brigade's own addresses on its mail domain (mails.brigade.lol), received and sent through
   /// Resend with Brigade's key: an agent's address, or a project's inbox. No credential.
   email
@@ -1826,6 +1850,7 @@ model Connection {
   grants            Grant[]
   calls             ConnectionCall[]
   toolAccounts      ToolAccount[]
+  leases            ConnectorLease[]
   replyWatches      ReplyWatch[]
   triggers          Trigger[]
   subscriptions     Subscription[]

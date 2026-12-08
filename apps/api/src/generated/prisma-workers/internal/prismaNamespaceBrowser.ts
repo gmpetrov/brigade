@@ -82,6 +82,7 @@ export const ModelName = {
   Goal: 'Goal',
   GoalMeasurement: 'GoalMeasurement',
   Wakeup: 'Wakeup',
+  ConnectorLease: 'ConnectorLease',
   ReplyWatch: 'ReplyWatch',
   ThreadTeammate: 'ThreadTeammate',
   SessionEvent: 'SessionEvent',
@@ -768,6 +769,19 @@ export const WakeupScalarFieldEnum = {
 } as const
 
 export type WakeupScalarFieldEnum = (typeof WakeupScalarFieldEnum)[keyof typeof WakeupScalarFieldEnum]
+
+
+export const ConnectorLeaseScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  connectionId: 'connectionId',
+  key: 'key',
+  holder: 'holder',
+  until: 'until'
+} as const
+
+export type ConnectorLeaseScalarFieldEnum = (typeof ConnectorLeaseScalarFieldEnum)[keyof typeof ConnectorLeaseScalarFieldEnum]
 
 
 export const ReplyWatchScalarFieldEnum = {

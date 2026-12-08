@@ -175,6 +175,7 @@ const CONNECTION_KIND: Record<string, string> = {
   google_search_console: 'Google Search Console',
   google_analytics: 'Google Analytics',
   google_ads: 'Google Ads',
+  google_play: 'Google Play',
   meta_ads: 'Meta Ads',
   stripe: 'Stripe',
   github: 'GitHub',

@@ -62,6 +62,13 @@ export const FEATURES = {
       'Google warns at sign-in that the app is unverified.',
     default: false,
   },
+  google_play: {
+    description:
+      'Connect Google Play accounts (Play Console: releases, listings, reviews, vitals). Until ' +
+      'the androidpublisher and playdeveloperreporting scopes pass Google’s verification, Google ' +
+      'warns at sign-in that the app is unverified and caps how many people can sign in.',
+    default: false,
+  },
   meta_ads: {
     description:
       'Connect Meta Ads accounts (Facebook and Instagram ads). Until Brigade’s Meta app passes ' +
@@ -177,6 +184,7 @@ export const APP_FEATURES: Partial<Record<string, Feature>> = {
   gmail: 'gmail',
   google_drive: 'google_drive',
   google_ads: 'google_ads',
+  google_play: 'google_play',
   meta_ads: 'meta_ads',
   google_drive_mcp: 'google_workspace_mcp',
   google_docs_mcp: 'google_workspace_mcp',
