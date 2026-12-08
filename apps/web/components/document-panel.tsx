@@ -805,6 +805,123 @@ export function DocumentView({
           ? 'file'
           : fileKind({ contentType: contentType ?? 'text/markdown', path: path ?? current.title })
   const pinned = target.kind === 'library' && !!pins.data?.some((f) => f.id === target.id)
+  const menu = (
+    <FileTitleMenu
+      compact={Boolean(inTab)}
+      kind={kind}
+      icon={Icon}
+      name={name}
+      tooltip={
+        target.kind === 'library'
+          ? 'Where it is, history, download'
+          : target.kind === 'thread_file'
+            ? 'Where it is'
+            : undefined
+      }
+    >
+      <DropdownMenuLabel className="flex flex-col gap-1 font-normal">
+        <span className="text-xs break-words text-muted-foreground">
+          {target.kind === 'library'
+            ? ['Library', ...(folder ? folder.split('/') : [])].join(' › ')
+            : target.kind === 'thread_file'
+              ? [
+                  target.teammateId
+                    ? `${teammates.find((t) => t.id === target.teammateId)?.name ?? 'Teammate'}’s folder`
+                    : 'Given to the thread',
+                  ...(folder ? folder.split('/') : []),
+                ].join(' › ')
+              : (current.subtitle ?? current.title)}
+        </span>
+        {share && <span className="text-xs text-muted-foreground">{PUBLIC_LINK}</span>}
+      </DropdownMenuLabel>
+      {target.kind === 'thread_file' && (
+        <>
+          <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(target.path)}>
+            <Copy aria-hidden />
+            Copy path
+          </DropdownMenuItem>
+          {target.attachmentId && (
+            <DropdownMenuItem asChild>
+              <a href={attachmentUrl(target.attachmentId, true)}>
+                <Download aria-hidden />
+                Download
+              </a>
+            </DropdownMenuItem>
+          )}
+        </>
+      )}
+      {target.kind === 'library' && (
+        <>
+          <FilesBesideMenu fileId={target.id} path={path ?? current.title} />
+          <DropdownMenuItem asChild>
+            <Link href={`/app/library?file=${target.id}`}>
+              <Library aria-hidden />
+              Show in Library
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {view !== 'missing' && (
+            <>
+              <DropdownMenuItem
+                onSelect={() => setRenaming({ mode: 'rename', key, id: ++dialogs.current })}
+              >
+                <Pencil aria-hidden />
+                Rename
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => setRenaming({ mode: 'move', key, id: ++dialogs.current })}
+              >
+                <FolderInput aria-hidden />
+                Move to…
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void duplicate(target.id, path ?? current.title)}>
+                <Copy aria-hidden />
+                Duplicate
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuItem
+            onSelect={() =>
+              void navigator.clipboard.writeText(`${location.origin}/app/library?file=${target.id}`)
+            }
+          >
+            <Link2 aria-hidden />
+            Copy link
+          </DropdownMenuItem>
+          {looked.file && (
+            <DropdownMenuItem onSelect={() => void togglePin(looked.file!)}>
+              {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
+              {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
+            </DropdownMenuItem>
+          )}
+          {view !== 'missing' && (
+            <DropdownMenuItem onSelect={() => setHistory((h) => !h)}>
+              <History aria-hidden />
+              {history ? 'Back to the file' : 'Version history'}
+            </DropdownMenuItem>
+          )}
+          {downloadable(view) && (
+            <DropdownMenuItem asChild>
+              <a href={contentUrl(target.id, true)}>
+                <Download aria-hidden />
+                Download
+              </a>
+            </DropdownMenuItem>
+          )}
+          {view !== 'missing' && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => void trash(target.id)}>
+                <Trash2 aria-hidden />
+                Move to trash
+              </DropdownMenuItem>
+            </>
+          )}
+        </>
+      )}
+    </FileTitleMenu>
+  )
   const body = (
     <>
       {/* On a phone, where it fills the screen: swiped down, it goes to its pill. */}
@@ -814,125 +931,9 @@ export function DocumentView({
           className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/40 md:hidden"
         />
         {tabbed && <DocumentTabs />}
-        <FileHeader>
-          <FileTitleMenu
-            kind={kind}
-            icon={Icon}
-            name={name}
-            tooltip={
-              target.kind === 'library'
-                ? 'Where it is, history, download'
-                : target.kind === 'thread_file'
-                  ? 'Where it is'
-                  : undefined
-            }
-          >
-            <DropdownMenuLabel className="flex flex-col gap-1 font-normal">
-              <span className="text-xs break-words text-muted-foreground">
-                {target.kind === 'library'
-                  ? ['Library', ...(folder ? folder.split('/') : [])].join(' › ')
-                  : target.kind === 'thread_file'
-                    ? [
-                        target.teammateId
-                          ? `${teammates.find((t) => t.id === target.teammateId)?.name ?? 'Teammate'}’s folder`
-                          : 'Given to the thread',
-                        ...(folder ? folder.split('/') : []),
-                      ].join(' › ')
-                    : (current.subtitle ?? current.title)}
-              </span>
-              {share && <span className="text-xs text-muted-foreground">{PUBLIC_LINK}</span>}
-            </DropdownMenuLabel>
-            {target.kind === 'thread_file' && (
-              <>
-                <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(target.path)}>
-                  <Copy aria-hidden />
-                  Copy path
-                </DropdownMenuItem>
-                {target.attachmentId && (
-                  <DropdownMenuItem asChild>
-                    <a href={attachmentUrl(target.attachmentId, true)}>
-                      <Download aria-hidden />
-                      Download
-                    </a>
-                  </DropdownMenuItem>
-                )}
-              </>
-            )}
-            {target.kind === 'library' && (
-              <>
-                <FilesBesideMenu fileId={target.id} path={path ?? current.title} />
-                <DropdownMenuItem asChild>
-                  <Link href={`/app/library?file=${target.id}`}>
-                    <Library aria-hidden />
-                    Show in Library
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {view !== 'missing' && (
-                  <>
-                    <DropdownMenuItem
-                      onSelect={() => setRenaming({ mode: 'rename', key, id: ++dialogs.current })}
-                    >
-                      <Pencil aria-hidden />
-                      Rename
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() => setRenaming({ mode: 'move', key, id: ++dialogs.current })}
-                    >
-                      <FolderInput aria-hidden />
-                      Move to…
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() => void duplicate(target.id, path ?? current.title)}
-                    >
-                      <Copy aria-hidden />
-                      Duplicate
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-                <DropdownMenuItem
-                  onSelect={() =>
-                    void navigator.clipboard.writeText(
-                      `${location.origin}/app/library?file=${target.id}`,
-                    )
-                  }
-                >
-                  <Link2 aria-hidden />
-                  Copy link
-                </DropdownMenuItem>
-                {looked.file && (
-                  <DropdownMenuItem onSelect={() => void togglePin(looked.file!)}>
-                    {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
-                    {pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
-                  </DropdownMenuItem>
-                )}
-                {view !== 'missing' && (
-                  <DropdownMenuItem onSelect={() => setHistory((h) => !h)}>
-                    <History aria-hidden />
-                    {history ? 'Back to the file' : 'Version history'}
-                  </DropdownMenuItem>
-                )}
-                {downloadable(view) && (
-                  <DropdownMenuItem asChild>
-                    <a href={contentUrl(target.id, true)}>
-                      <Download aria-hidden />
-                      Download
-                    </a>
-                  </DropdownMenuItem>
-                )}
-                {view !== 'missing' && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" onSelect={() => void trash(target.id)}>
-                      <Trash2 aria-hidden />
-                      Move to trash
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </>
-            )}
-          </FileTitleMenu>
+        {/* In a tab, whose label names it: no name here, its menu behind a ⋮ at the end. */}
+        <FileHeader className={inTab ? 'h-10 border-b-0' : undefined}>
+          {!inTab && menu}
           <span className="flex-1" />
           {inEditorNow && editing?.saving && (
             <>
@@ -957,6 +958,7 @@ export function DocumentView({
           {target.kind === 'library' && (
             <ShareButton key={target.id} name={name} link={link} label />
           )}
+          {inTab && menu}
           {/* In a tab, the tab bar expands and closes it. */}
           {!inTab && (
             <>

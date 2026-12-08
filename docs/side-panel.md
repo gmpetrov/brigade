@@ -28,7 +28,8 @@ details panel that each took the place of the other.
   own. A Markdown file, the library's included, stays in its tab, shown exactly as the
   documents panel shows it: the same `DocumentView` (`components/document-panel.tsx`),
   with its menu, Save, sharing, history, undo, redo and Ask, less what the tab bar does
-  (minimize, expand, close). Other library files still open in the
+  (minimize, expand, close) and its name, which the tab's label gives: its menu is a ⋮ at the
+  end of a header with no title. Other library files still open in the
   documents panel, in front of the tabs, which stay as they were behind it.
 - **Remembered per thread, in this browser** (`lib/thread-side.ts`): the tabs,
   the one in front and whether the panel is open, under one localStorage key for
@@ -103,8 +104,9 @@ question while the thread keeps working.
   listed in Details. Deleting one that looked unused raced its first message (accepted, or held
   by a cap, between the check and the delete, and lost with it), so nothing is deleted there.
   Instead, "Side chat" takes up one this member opened and never used (idle, no event, no
-  ticket, no command for its computer) rather than making another (`openSideChat`), so none
-  piles up. `POST /threads/:id/side-chats/:chatId/close` stays for older dashboards and deletes
+  ticket, no command for its computer) and has no tab open on (the dashboard sends those, `open`)
+  rather than making another (`openSideChat`), so none piles up, while "Side chat" beside an
+  empty one still opens a second tab. `POST /threads/:id/side-chats/:chatId/close` stays for older dashboards and deletes
   nothing. A tab whose side chat is gone (deleted elsewhere) goes once the thread's side chats
   are known (`sideChatsKept`).
 - **Where they are listed.** Not in the sidebar, nor in the thread's sub-threads or Tree: in
