@@ -520,7 +520,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     Folded to the rail, the row keeps the lights' room above the icons. Narrower,
                     the app keeps a band above the page instead. */}
                 {frame === 'mac' && (
-                  <div className="flex h-[3.25rem] items-center justify-end gap-2 pl-[4.75rem] group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:pl-0">
+                  <div className="flex h-16 items-center justify-end gap-2 pl-[4.75rem] group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:pl-0">
                     <RoundButton
                       label={`Search (${mac ? '⌘K' : 'Ctrl+K'})`}
                       onClick={() => setSearching(true)}

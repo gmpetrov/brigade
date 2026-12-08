@@ -740,7 +740,14 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   files put in a library file's documents are in the manifest too, beside it at `<document>.files/<id>/<name>`
   (`mirroredAssets`): those read back after their upload, whose SHA-256 the runner checks, fetched by their id
   from the same route; a library file of the same path wins. An upload that lands tells the runners at once
-  (`library.changed`), so a line handed over right after finds its file (docs/lists.md).
+  (`library.changed`), so a line handed over right after finds its file (docs/lists.md). Videos, audio and files
+  over 100 MB (`onDemand`) are downloaded only when a teammate asks: until then the mirror holds
+  `<name>.not-downloaded`, a note saying to call `library_fetch`, which syncs at once with that file asked for and
+  gives its path. A fetched file is linked into every mirror that may read it and stays while its bytes were
+  fetched or read in the last 7 days (`library-fetched.json`, and the store file's access time); then it goes back
+  to its note and its bytes leave the store. Files in a `.design` or `.webapp` folder are always mirrored, since
+  their page loads them by path. Dec 8: media were 5.8 of the library's 5.9 GB, copied to every computer, while
+  teammates read text and images; search, the API and R2 are unchanged.
 - **Designs** (`apps/api/src/designs.ts`, `@brigade/contracts` `design.ts`). A design is a library folder named
   `<name>.design` with `index.html` and `design.json` (title, description, design system, viewports, `boards`; a
   deck sets `kind: "slides"` and marks slides with `data-slide` and `data-notes`) at its top, and optionally
@@ -859,10 +866,12 @@ fingerprint>"`, sending the page `no-store`, and adds a bridge script first in i
   fetch (`git_fetch`) and push (`git_push`) is a `ConnectionCall`. The runner passes git its settings as
   `GIT_CONFIG_*` environment, never a file: the token as an `extraHeader` for the proxy URL only, and on the workspace
   computer `github.com` URLs rewritten to the proxy and the teammate as commit author. Each teammate keeps a bare
-  cache per repository (`~/.repos/<owner>/<name>.git`, never pruned; `~/.brigade/repos` on a member's machine);
-  `checkout_repository` clones into the thread's directory with `--reference` to it, on
-  `brigade/<teammate>-<thread>`. When a thread goes quiet the runner backs up unpushed commits and changes to
-  tracked files (`git stash create`, so the teammate's branch and files are untouched) to
+  cache per repository (`~/.repos/<owner>/<name>.git`, never pruned and `gc.auto=0`; `~/.brigade/repos` on a
+  member's machine), cloned into a hidden sibling folder before moving into place and automatically rebuilt the same
+  way when a packfile goes missing (e.g. an incomplete disk restore) or git reports object corruption, cleaning up
+  leftover `tmp_pack_*` files on failed fetches; `checkout_repository` clones into the thread's directory with
+  `--reference` to it, on `brigade/<teammate>-<thread>`. When a thread goes quiet the runner backs up unpushed commits
+  and changes to tracked files (`git stash create`, so the teammate's branch and files are untouched) to
   `brigade/wip/<thread>/<teammate>/<folder>` (`git_backup`, not counted toward caps). Untracked files are not backed
   up, since they may hold secrets. When GitHub will not take the backup (a read-only grant, say), the runner sends a
   `git bundle` of what GitHub lacks to `PUT /runner/backups/...` (runner token, threads on its computer only), kept in

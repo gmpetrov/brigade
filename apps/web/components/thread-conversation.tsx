@@ -1915,7 +1915,7 @@ export function ThreadConversation({
   )
   // Under it, a minimized document's button (DocumentsButton): in its place with the panel open.
   const corner = top && (
-    <div className="pointer-events-none absolute top-0 right-0 z-20 flex flex-col items-end gap-2 px-2 pt-2.5">
+    <div className="pointer-events-none absolute top-0 right-0 z-20 flex flex-col items-end gap-2 px-2 pt-2.5 md:pt-3.5">
       {!sideShown && panelButton}
       <DocumentsButton className="pointer-events-auto" />
       {/* A design put away to its button (components/design-view.tsx) shows here. */}

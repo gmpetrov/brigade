@@ -1,6 +1,7 @@
 // Connector tools: AI SDK tools whose execute forwards the call to the API,
 // which checks the grant, asks for approval if needed, and makes the request.
-import { resolve } from 'node:path'
+import { stat } from 'node:fs/promises'
+import { posix, resolve, win32 } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { jsonSchema, tool, type JSONSchema7, type Tool } from 'ai'
 import {
@@ -66,6 +67,7 @@ import type { LibraryOperation, StagedFile } from '../uploads.js'
 import type { Arrivals, Cut } from './arrivals.js'
 import { answerText, errorMessage } from './events.js'
 import { isPage, isPin, pinScripts, PINNED_FOLDER } from '../pin-scripts.js'
+import { STAND_IN } from '../library.js'
 
 export type ConnectorCaller = (call: {
   connectionId: string
@@ -1214,6 +1216,25 @@ export type LibraryCaller = (call: {
 }) => Promise<unknown>
 
 /**
+ * The library path library_fetch is given as: itself, its path in the teammate's mirror (on Windows
+ * with backslashes, in any case), or its stand-in's.
+ */
+export function libraryPathOf(
+  given: string,
+  libraryDir: string,
+  path: typeof posix = process.platform === 'win32' ? win32 : posix,
+) {
+  let at = given.trim()
+  if (path.isAbsolute(at)) {
+    const inMirror = path.relative(libraryDir, at)
+    if (inMirror && !inMirror.startsWith('..') && !path.isAbsolute(inMirror)) at = inMirror
+  }
+  if (path === win32) at = at.replaceAll('\\', '/')
+  at = at.replace(/^\/+/, '')
+  return at.endsWith(STAND_IN) ? at.slice(0, -STAND_IN.length) : at
+}
+
+/**
  * The workspace's search (library, memory, past thread summaries) and, with a
  * read-write grant on the library or a folder of it, saving, moving and
  * deleting library files. The API checks the grant.
@@ -1237,6 +1258,11 @@ export function libraryTools(options: {
   ) => Promise<{ screenshots: string[]; errors: string[]; thumbnail?: string }>
   /** Tools (docs/apps.md): the thread's starter has them. */
   tools?: boolean
+  /**
+   * Downloads a library file kept off this computer (a video, audio, a file over 100 MB) into the
+   * teammate's mirror, and gives its path there (library.ts fetch). Without it, no library_fetch.
+   */
+  fetchFile?: (path: string) => Promise<string>
   /** Downloads the CDN scripts save_app pins (pin-scripts.ts); the global fetch unless a test's. */
   fetch?: NonNullable<Parameters<typeof pinScripts>[1]>['fetch']
 }): Record<string, Tool> {
@@ -1335,9 +1361,36 @@ export function libraryTools(options: {
           toolName: 'search_workspace',
           input,
         })) as { kind: string; path: string; sessionId?: string | null; title?: string }[]
+        const away = async (path: string) =>
+          !!options.fetchFile &&
+          !(await stat(`${options.libraryDir}/${path}`).then(
+            () => true,
+            () => false,
+          )) &&
+          (await stat(`${options.libraryDir}/${path}${STAND_IN}`).then(
+            () => true,
+            () => false,
+          ))
+        const kept = new Set(
+          (
+            await Promise.all(
+              hits.map(async (hit) =>
+                hit.kind === 'library' && (await away(hit.path)) ? hit.path : '',
+              ),
+            )
+          ).filter(Boolean),
+        )
         return hits.map((hit) =>
           hit.kind === 'library'
-            ? { ...hit, file: `${options.libraryDir}/${hit.path}` }
+            ? {
+                ...hit,
+                file: `${options.libraryDir}/${hit.path}`,
+                ...(kept.has(hit.path)
+                  ? {
+                      note: 'Not downloaded on this computer: call library_fetch with its path first',
+                    }
+                  : {}),
+              }
             : // A thread named by its mention is a link people open in the dashboard.
               hit.kind === 'thread_summary' && hit.sessionId
               ? {
@@ -1353,6 +1406,28 @@ export function libraryTools(options: {
       },
     }),
   }
+  const fetchFile = options.fetchFile
+  if (fetchFile)
+    tools.library_fetch = tool({
+      description:
+        `Download a library file kept off this computer into your mirror at ${options.libraryDir}. Videos, audio ` +
+        `and files over 100 MB are downloaded only when needed: until then a "<name>${STAND_IN}" note stands in ` +
+        'for each. Once downloaded it stays as long as it is used, and goes back to its note after a week unused. ' +
+        'Gives its path on this computer.',
+      inputSchema: jsonSchema<{ path: string }>({
+        type: 'object',
+        properties: {
+          path: {
+            type: 'string',
+            description: `Its library path (e.g. "Projects/X/videos/launch.mp4"), or its path in your mirror`,
+          },
+        },
+        required: ['path'],
+      }),
+      execute: async (input) => {
+        return { file: await fetchFile(libraryPathOf(input.path, options.libraryDir)) }
+      },
+    })
   // Any teammate may propose; an admin decides in a ticket, so nothing waits on the answer.
   tools[PROPOSE_SKILL_TOOL] = tool({
     description:
