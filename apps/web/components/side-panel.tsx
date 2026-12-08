@@ -247,6 +247,17 @@ export function useEscapeToClose(
   }, [panel, onClose, last])
 }
 
+/** The tabs of the panel beside a thread (components/side-tabs.tsx): SidePanel puts them first. */
+const SideTabsContext = createContext<ReactNode>(null)
+
+/** Panels inside take the bar as their first row, and leave out their own expand and close. */
+export function SideTabsSlot({ bar, children }: { bar: ReactNode; children: ReactNode }) {
+  return <SideTabsContext.Provider value={bar}>{children}</SideTabsContext.Provider>
+}
+
+/** Inside a thread's tabs: the panel's own expand and close are the bar's. */
+export const useInSideTabs = () => useContext(SideTabsContext) !== null
+
 /** A panel laid over the whole window, and the way to toggle it; none outside a SidePanel. */
 const FullContext = createContext<{ full: boolean; setFull: (full: boolean) => void } | null>(null)
 
@@ -379,6 +390,7 @@ export function SidePanel({
   onPageChange?: () => void
 }) {
   const panel = useRef<HTMLElement>(null)
+  const tabs = useContext(SideTabsContext)
   const stack = usePanelStack(!expanded && !hidden, name, raiseKey)
   const [own, setOwn] = useState(false)
   const remembered = useSyncExternalStore(
@@ -452,6 +464,7 @@ export function SidePanel({
         {...props}
       >
         {!expanded && !over && <PanelResizeHandle />}
+        {tabs}
         {children}
       </aside>
     </FullContext.Provider>

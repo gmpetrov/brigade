@@ -1,0 +1,305 @@
+'use client'
+// The tabs of the panel beside a thread: what it has open there (its preview, its device, a
+// browser page, its changes, a file…), one shown at a time, and + to open another. The bar sits
+// at the top of whichever panel shows (SidePanel renders it from SideTabsSlot), so every panel
+// beside a thread shares one row of tabs, its expand and its close; each keeps its own toolbar
+// below it. A tab whose surface cannot work here (the browser outside Brigade.app, a device on a
+// cloud computer) is never offered.
+import {
+  AppWindow,
+  FileDiff,
+  Files,
+  Globe,
+  Info,
+  Monitor,
+  Plus,
+  Smartphone,
+  SquareTerminal,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { PanelExpandButton } from '@/components/side-panel'
+import { cn } from '@/lib/utils'
+
+/** What a tab can show. A file tab is one of the thread's files, a design or an app. */
+export type SurfaceKind =
+  'preview' | 'browser' | 'device' | 'changes' | 'files' | 'terminal' | 'computer' | 'details'
+
+/** In the + menu's order, with the letter that opens each while the menu is open. */
+export const SURFACES: { kind: SurfaceKind; label: string; icon: LucideIcon; key: string }[] = [
+  { kind: 'preview', label: 'Preview', icon: AppWindow, key: 'P' },
+  { kind: 'browser', label: 'Browser', icon: Globe, key: 'B' },
+  { kind: 'device', label: 'Device', icon: Smartphone, key: 'M' },
+  { kind: 'changes', label: 'Changes', icon: FileDiff, key: 'D' },
+  { kind: 'files', label: 'Files', icon: Files, key: 'F' },
+  { kind: 'terminal', label: 'Terminal', icon: SquareTerminal, key: 'T' },
+  { kind: 'computer', label: 'Computer', icon: Monitor, key: 'C' },
+  { kind: 'details', label: 'Details', icon: Info, key: 'I' },
+]
+
+/** A tab as the bar shows it. */
+export type SideTabView = {
+  /** Unique among the thread's tabs. */
+  key: string
+  label: string
+  icon: LucideIcon
+  /** A page's own icon (a browser tab), in place of `icon`. */
+  favicon?: string
+  /** What runs there, as a small dot: its colour class (bg-success, bg-warning…). */
+  dot?: string
+  /** Shown while it loads. */
+  loading?: boolean
+}
+
+export type SideTabsProps = {
+  tabs: SideTabView[]
+  active?: string
+  onSelect: (key: string) => void
+  onCloseTab: (key: string) => void
+  /** The surfaces that can open here, in the + menu. */
+  surfaces: SurfaceKind[]
+  onOpen: (kind: SurfaceKind) => void
+  /** Closes the panel; its tabs stay for next time. */
+  onClosePanel: () => void
+}
+
+function surface(kind: SurfaceKind) {
+  return SURFACES.find((s) => s.kind === kind)!
+}
+
+/** The + menu's items: a letter opens one while the menu is open. */
+function SurfaceItems({
+  surfaces,
+  onOpen,
+}: {
+  surfaces: SurfaceKind[]
+  onOpen: (kind: SurfaceKind) => void
+}) {
+  return SURFACES.filter((s) => surfaces.includes(s.kind)).map(
+    ({ kind, label, icon: Icon, key }) => (
+      <DropdownMenuItem key={kind} onSelect={() => onOpen(kind)}>
+        <Icon aria-hidden />
+        {label}
+        <DropdownMenuShortcut className="tracking-normal">{key}</DropdownMenuShortcut>
+      </DropdownMenuItem>
+    ),
+  )
+}
+
+/** The letter typed while the menu is open: the surface it opens, if any. */
+function surfaceForKey(e: React.KeyboardEvent, surfaces: SurfaceKind[]) {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return undefined
+  const key = e.key.toUpperCase()
+  return SURFACES.find((s) => s.key === key && surfaces.includes(s.kind))?.kind
+}
+
+export function SideTabsBar({
+  tabs,
+  active,
+  onSelect,
+  onCloseTab,
+  surfaces,
+  onOpen,
+  onClosePanel,
+}: SideTabsProps) {
+  const strip = useRef<HTMLDivElement>(null)
+  // The tab shown stays in sight as tabs come and go.
+  useEffect(() => {
+    // By the strip's own scroll: scrollIntoView would move the page around it too.
+    const row = strip.current
+    const tab = row?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!row || !tab) return
+    if (tab.offsetLeft < row.scrollLeft) row.scrollLeft = tab.offsetLeft
+    else if (tab.offsetLeft + tab.offsetWidth > row.scrollLeft + row.clientWidth)
+      row.scrollLeft = tab.offsetLeft + tab.offsetWidth - row.clientWidth
+  }, [active, tabs.length])
+  return (
+    <div className="flex flex-nowrap items-center gap-1 border-b px-2 py-2">
+      <div
+        ref={strip}
+        role="tablist"
+        aria-label="Panel"
+        className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {tabs.map((tab) => (
+          <SideTab
+            key={tab.key}
+            tab={tab}
+            selected={tab.key === active}
+            onSelect={() => onSelect(tab.key)}
+            onClose={() => onCloseTab(tab.key)}
+          />
+        ))}
+      </div>
+      {surfaces.length > 0 && (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0 text-muted-foreground"
+              aria-label="Open a surface"
+              tooltip="Open a surface"
+            >
+              <Plus aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="w-52"
+            onKeyDown={(e) => {
+              const kind = surfaceForKey(e, surfaces)
+              if (!kind) return
+              e.preventDefault()
+              e.stopPropagation()
+              onOpen(kind)
+            }}
+          >
+            <SurfaceItems surfaces={surfaces} onOpen={onOpen} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      <div className="flex-1" />
+      <PanelExpandButton />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        onClick={onClosePanel}
+        aria-label="Close the panel"
+        tooltip="Close (⌥⌘B)"
+      >
+        <X aria-hidden />
+      </Button>
+    </div>
+  )
+}
+
+function SideTab({
+  tab,
+  selected,
+  onSelect,
+  onClose,
+}: {
+  tab: SideTabView
+  selected: boolean
+  onSelect: () => void
+  onClose: () => void
+}) {
+  const Icon = tab.icon
+  return (
+    <div
+      role="tab"
+      aria-selected={selected}
+      tabIndex={selected ? 0 : -1}
+      title={tab.label}
+      onClick={onSelect}
+      onAuxClick={(e) => {
+        // A middle click closes it, as in a browser.
+        if (e.button === 1) onClose()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onSelect()
+        }
+      }}
+      className={cn(
+        'group/tab relative flex h-8 max-w-44 min-w-[6.5rem] shrink cursor-default items-center gap-1.5 rounded-md pr-1 pl-2.5 text-sm transition-colors outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        selected
+          ? 'shrink-0 bg-accent text-foreground'
+          : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+      )}
+    >
+      {tab.favicon ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a page's own icon, from anywhere
+        <img src={tab.favicon} alt="" className="size-3.5 shrink-0 rounded-sm" />
+      ) : (
+        <Icon aria-hidden className={cn('size-3.5 shrink-0', tab.loading && 'animate-pulse')} />
+      )}
+      <span className="min-w-0 truncate">{tab.label}</span>
+      {tab.dot && <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', tab.dot)} />}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={`Close ${tab.label}`}
+        onClick={(e) => {
+          e.stopPropagation()
+          onClose()
+        }}
+        className={cn(
+          'flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-opacity hover:bg-foreground/10 hover:text-foreground',
+          selected ? 'opacity-70' : 'opacity-0 group-hover/tab:opacity-70 focus-visible:opacity-70',
+        )}
+      >
+        <X aria-hidden className="size-3" />
+      </button>
+    </div>
+  )
+}
+
+/** No tab open: what can open, as the + menu lists it, in the middle of the panel. */
+export function SurfacePicker({
+  surfaces,
+  onOpen,
+}: {
+  surfaces: SurfaceKind[]
+  onOpen: (kind: SurfaceKind) => void
+}) {
+  const shown = SURFACES.filter((s) => surfaces.includes(s.kind))
+  useEffect(() => {
+    // The letters open them here too, while nothing else has the keyboard.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('input, textarea, [contenteditable="true"], [role="menu"]')) return
+      const kind = shown.find((s) => s.key === e.key.toUpperCase())?.kind
+      if (!kind) return
+      e.preventDefault()
+      e.stopPropagation()
+      onOpen(kind)
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [shown, onOpen])
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto p-6">
+      <div className="w-full max-w-72">
+        <p className="mb-3 text-center text-sm font-medium">Open a surface</p>
+        <ul className="flex flex-col">
+          {shown.map(({ kind, label, icon: Icon, key }) => (
+            <li key={kind}>
+              <button
+                type="button"
+                onClick={() => onOpen(kind)}
+                className="flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-sm transition-colors outline-none hover:bg-accent focus-visible:bg-accent"
+              >
+                <Icon aria-hidden className="size-4 text-muted-foreground" />
+                <span className="flex-1 text-left">{label}</span>
+                <kbd className="flex size-5 items-center justify-center rounded border bg-muted font-sans text-[0.6875rem] text-muted-foreground">
+                  {key}
+                </kbd>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+/** A surface's icon and label, for its tab. */
+export function surfaceTab(kind: SurfaceKind) {
+  const { label, icon } = surface(kind)
+  return { label, icon }
+}
