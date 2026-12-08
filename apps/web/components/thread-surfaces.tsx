@@ -66,7 +66,7 @@ export function ComputerSurface({
       onClose={onClose}
       rememberFull={`brigade:computer-full:${thread.id}`}
     >
-      <div className="relative min-h-0 flex-1 border-t">
+      <div className="group/terminals relative min-h-0 flex-1 border-t">
         <ComputerScreen
           thread={thread}
           memberId={memberId}
@@ -156,7 +156,7 @@ export function TerminalsSurface({
       onClose={onClose}
       rememberFull={`brigade:terminal-full:${thread.id}`}
     >
-      <div className="relative min-h-0 flex-1 border-t">
+      <div className="group/terminals relative min-h-0 flex-1 border-t">
         {terminals.map((tab) => (
           <div
             key={tab.id}
@@ -195,7 +195,14 @@ export function TerminalsSurface({
           </div>
         ))}
         {front && (
-          <div className="absolute right-2 top-1.5 z-10 flex items-center gap-px rounded-md border bg-card/95 p-0.5 shadow-xs">
+          <div
+            className={cn(
+              'absolute right-2 top-1.5 z-10 flex items-center gap-px rounded-md border bg-card/95 p-0.5 shadow-xs transition-opacity',
+              // Split, the shell on the right starts under it: it shows on hover only.
+              front.panes.length > 1 &&
+                'opacity-0 group-hover/terminals:opacity-100 focus-within:opacity-100',
+            )}
+          >
             <Button
               type="button"
               variant="ghost"

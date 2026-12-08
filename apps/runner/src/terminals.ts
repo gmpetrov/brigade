@@ -377,8 +377,12 @@ export function sizedShell(cols: number, rows: number, shell: string, args: stri
  * (`script -q /dev/null cmd…`), util-linux's on Linux (`script -qfc "cmd" /dev/null`, which runs
  * the command with $SHELL -c: /bin/sh here, whatever the member's shell). On a Mac its input
  * comes through `cat`: Node's stdin pipe is a socket, on which BSD's script quits at once
- * ("tcgetattr/ioctl: Operation not supported on socket"); a real pipe it takes.
+ * ("tcgetattr/ioctl: Operation not supported on socket"); a real pipe it takes. Once script
+ * ends (`exit`), cat would wait for one more key before it saw the pipe closed: it is ended
+ * then, so the shell's end shows at once, with its status.
  */
+const MAC_SCRIPT = 'cat | { script -q /dev/null "$@"; s=$?; pkill -P $$ -x cat; exit $s; }'
+
 export function scriptCommand(
   platform: NodeJS.Platform,
   command: string[],
@@ -386,7 +390,7 @@ export function scriptCommand(
   if (platform === 'darwin')
     return {
       file: '/bin/sh',
-      args: ['-c', 'cat | exec script -q /dev/null "$@"', 'sh', ...command],
+      args: ['-c', MAC_SCRIPT, 'sh', ...command],
       env: {},
     }
   return {

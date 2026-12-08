@@ -3,7 +3,7 @@
 // thread gets of what was run in one while nobody had control. On Linux, a real terminal is
 // opened as this user, as on a member's Linux computer.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -85,7 +85,9 @@ test('script is BSD’s on a Mac and util-linux’s on Linux', () => {
   const mac = scriptCommand('darwin', inner)
   // Through a real pipe: BSD's script quits on Node's socket stdin.
   assert.equal(mac.file, '/bin/sh')
-  assert.deepEqual(mac.args.slice(0, 3), ['-c', 'cat | exec script -q /dev/null "$@"', 'sh'])
+  assert.equal(mac.args[0], '-c')
+  assert.match(mac.args[1]!, /^cat \| \{ script -q \/dev\/null "\$@"; /)
+  assert.equal(mac.args[2], 'sh')
   assert.deepEqual(mac.args.slice(3), inner)
   const linux = scriptCommand('linux', ['/bin/sh', '-c', "echo 'it''s'", 'sh'])
   assert.deepEqual(linux.args, [
@@ -94,6 +96,16 @@ test('script is BSD’s on a Mac and util-linux’s on Linux', () => {
     '/dev/null',
   ])
   assert.deepEqual(linux.env, { SHELL: '/bin/sh' })
+})
+
+test("on a Mac, the shell's end ends the cat feeding script at once, with its status", async () => {
+  // The same wrapper around a command that exits on its own, no key sent after.
+  const args = scriptCommand('darwin', ['x']).args[1]!.replace('script -q /dev/null ', '')
+  const child = spawn('/bin/sh', ['-c', args, 'sh', '/bin/sh', '-c', 'exit 3'], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+  const code = await new Promise((done) => child.on('close', done))
+  assert.equal(code, 3)
 })
 
 test('files changed in a folder since a time, generated folders skipped', async () => {
