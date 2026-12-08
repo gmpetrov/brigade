@@ -47,8 +47,8 @@ Every change except a review reply goes through an **edit**: the connector opens
 change, and commits it; a failure deletes it rather than leave it open. Play keeps one open edit
 per app and Google account: opening one loses another still open under the same account (an
 upload in progress in Play Console or fastlane). Releases are read without an edit for that
-reason; the API reads a store listing only through one, so `play_get_listing` opens one and deletes
-it, and says not to call it while another is under way.
+reason; the API reads a store listing only through one, so `play_get_listing` counts as a write: only a
+read-write grant has it, and a person approves each call.
 
 A commit never cancels a review under way unless asked: it sends
 `changesInReviewBehavior=ERROR_IF_IN_REVIEW` (Google's default is `CANCEL_IN_REVIEW_AND_SUBMIT`),
@@ -58,8 +58,9 @@ by hand (Publishing overview in Play Console), Play refuses a commit unless it s
 says which to use.
 
 `play_update_release` replaces the track's release with the one given, keeping from the track's
-release of the same bundles what the call does not say: its country targeting (a rollout widened
-from 10% to 20% in France stays in France), its in-app update priority, and its name and notes.
+release of the same bundles what the call does not say: its country targeting while the rollout stays
+in progress (a rollout widened from 10% to 20% in France stays in France; Google takes no countries
+on a halt or completion), its in-app update priority, and its name and notes.
 
 A file a teammate sends is limited to 25 MB (`ATTACHMENT_MAX`), as for every App. Bigger bundles
 go through EAS Submit (the Expo App) or Play Console.

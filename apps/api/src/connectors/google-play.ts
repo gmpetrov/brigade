@@ -150,7 +150,8 @@ function release(i: {
 
 /**
  * The release as changed, with what the change does not say kept from the track's release of the
- * same bundles: its countries (a rollout widened from 10% to 20% in France stays in France), its
+ * same bundles: its countries while it stays in progress (a rollout widened from 10% to 20% in
+ * France stays in France), its
  * in-app update priority, and its name and notes when none are given.
  */
 export function kept(next: Release, current: Release[]): Release {
@@ -161,7 +162,10 @@ export function kept(next: Release, current: Release[]): Release {
     ...(same.name && !next.name ? { name: same.name } : {}),
     ...next,
     ...(!next.releaseNotes && same.releaseNotes ? { releaseNotes: same.releaseNotes } : {}),
-    ...(same.countryTargeting ? { countryTargeting: same.countryTargeting } : {}),
+    // Google takes countries only on a rollout in progress: a halt or completion leaves them out.
+    ...(same.countryTargeting && next.status === 'inProgress'
+      ? { countryTargeting: same.countryTargeting }
+      : {}),
     ...(same.inAppUpdatePriority !== undefined
       ? { inAppUpdatePriority: same.inAppUpdatePriority }
       : {}),
@@ -229,8 +233,10 @@ export const googlePlay: ConnectorDefinition = {
     }),
     play_get_listing: op({
       description:
-        'An app’s store listing in each language (title, short and full description, video), with its default language and contact details. The API reads a listing only through an edit: this opens one and deletes it, which loses another edit of the same Google account still open (an upload in progress in another tool), so do not call it while one is under way.',
-      write: false,
+        'An app’s store listing in each language (title, short and full description, video), with its default language and contact details. The API reads a listing only through an edit: this opens one and deletes it, which loses another edit of the same Google account still open (an upload in progress in another tool), so it asks for approval like a change.',
+      // The API reads a listing only through an edit, which loses another open edit of the same
+      // account: a write, so only a read_write grant has it and a person approves it.
+      write: true,
       input: z.object({ packageName, language: language.optional().describe('One language only') }),
       target: (i) => `store listing of ${i.packageName}${i.language ? ` in ${i.language}` : ''}`,
       run: (ctx, i) =>

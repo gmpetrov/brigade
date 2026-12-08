@@ -174,6 +174,28 @@ test('widening a rollout keeps its countries, priority, name and notes', async (
   })
 })
 
+test('halting or completing a country-targeted rollout leaves its countries out', async () => {
+  const { kept } = await import('../src/connectors/google-play.js')
+  const current = [
+    {
+      versionCodes: ['42'],
+      status: 'inProgress',
+      userFraction: 0.1,
+      countryTargeting: { countries: ['FR'] },
+    },
+  ]
+  for (const status of ['halted', 'completed'])
+    assert.equal(
+      'countryTargeting' in kept({ versionCodes: ['42'], status }, current),
+      false,
+      status,
+    )
+})
+
+test('reading a listing opens an edit, so it is a write', () => {
+  assert.equal(googlePlay.operations.play_get_listing!.write, true)
+})
+
 test('a staged rollout without a fraction is refused before any edit is opened', async () => {
   const { ctx, calls } = fake([])
   await assert.rejects(
