@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTouchScreen } from '@/components/desktop-touch'
+import { ActivityIndicator } from '@/components/ui/activity-indicator'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -800,8 +801,8 @@ export function DeviceView({
 
         {loadingList && !catalog ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-5 animate-spin" />
-            <span>Checking simulators on {computerName}…</span>
+            <ActivityIndicator label="Checking simulators" className="scale-150" />
+            <span className="mt-2">Checking simulators on {computerName}…</span>
           </div>
         ) : (
           <div className="space-y-5">
