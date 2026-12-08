@@ -21,7 +21,7 @@ import type { ThreadSpec } from '@brigade/contracts'
 
 const home = await mkdtemp(join(tmpdir(), 'brigade-repo-cache-'))
 process.env.BRIGADE_HOME = home
-const { checkout, isCorruptGitError, prefetch, repairCaches, sweep } =
+const { checkout, isCorruptGitError, prefetch, repairCaches, rescueObjects, sweep } =
   await import('../src/repos.js')
 
 test.after(() => rm(home, { recursive: true, force: true }))
@@ -398,4 +398,66 @@ test('sweep removes stale .brigade-cache-*.tmp staging folders without touching 
     true,
     'legitimate acme/.broken-demo.git cache preserved',
   )
+})
+
+test('rescueObjects propagates operational write failures for both packs and loose objects', async () => {
+  const { seed, origin, spec, cache } = await makeRemote('rescue-fail')
+  // Create a packed object on an ephemeral branch, check out via cache, then delete upstream.
+  git(seed, 'checkout', '-q', '-b', 'ephemeral-pack')
+  await writeFile(join(seed, 'packed.txt'), 'packed branch data\n')
+  git(seed, 'add', '.')
+  git(seed, 'commit', '-qm', 'ephemeral packed')
+  git(seed, 'push', '-q', 'origin', 'ephemeral-pack')
+  const work1 = join(home, 'rescue-fail-1')
+  await mkdir(work1, { recursive: true })
+  await checkout({
+    spec: spec('resfail00001'),
+    workDir: work1,
+    request: { repository: 'acme/rescue-fail', base: 'ephemeral-pack' },
+    bundles: emptyBundles,
+  })
+  git(origin, 'branch', '-D', 'ephemeral-pack')
+  git(origin, 'gc', '-q', '--prune=now')
+
+  // Fresh staging clone lacking ephemeral-pack, with read-only objects/pack to force write failure.
+  const stagingPackRO = join(home, 'staging-pack-ro.git')
+  execFileSync('git', ['clone', '-q', '--bare', origin, stagingPackRO])
+  const packDirRO = join(stagingPackRO, 'objects', 'pack')
+  await chmod(packDirRO, 0o555)
+  try {
+    await assert.rejects(rescueObjects(cache, stagingPackRO), /EACCES|EPERM/)
+  } finally {
+    await chmod(packDirRO, 0o755)
+  }
+
+  // Same for loose objects: create a loose object on a deleted branch, lock staging/objects.
+  git(seed, 'checkout', '-q', 'main')
+  git(seed, 'checkout', '-q', '-b', 'ephemeral-loose-ro')
+  await writeFile(join(seed, 'loose-ro.txt'), 'loose branch data\n')
+  git(seed, 'add', '.')
+  git(seed, 'commit', '-qm', 'ephemeral loose ro')
+  git(seed, 'push', '-q', 'origin', 'ephemeral-loose-ro')
+  const work2 = join(home, 'rescue-fail-2')
+  await mkdir(work2, { recursive: true })
+  await checkout({
+    spec: spec('resfail00002'),
+    workDir: work2,
+    request: { repository: 'acme/rescue-fail', base: 'ephemeral-loose-ro' },
+    bundles: emptyBundles,
+  })
+  git(origin, 'branch', '-D', 'ephemeral-loose-ro')
+  git(origin, 'gc', '-q', '--prune=now')
+  // Remove packs from cache so only loose objects remain to rescue.
+  for (const f of await readdir(join(cache, 'objects', 'pack')))
+    await rm(join(cache, 'objects', 'pack', f))
+
+  const stagingLooseRO = join(home, 'staging-loose-ro.git')
+  execFileSync('git', ['clone', '-q', '--bare', origin, stagingLooseRO])
+  const objectsRO = join(stagingLooseRO, 'objects')
+  await chmod(objectsRO, 0o555)
+  try {
+    await assert.rejects(rescueObjects(cache, stagingLooseRO), /EACCES|EPERM/)
+  } finally {
+    await chmod(objectsRO, 0o755)
+  }
 })

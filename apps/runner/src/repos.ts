@@ -284,7 +284,7 @@ function withCacheLock<T>(dir: string, work: () => Promise<T>): Promise<T> {
 const RESCUE_OBJECTS_SCRIPT = `
 const { execFileSync } = require('node:child_process')
 const { createHash } = require('node:crypto')
-const { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } = require('node:fs')
+const { chmodSync, copyFileSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { inflateSync } = require('node:zlib')
 
@@ -296,6 +296,20 @@ const HEX38 = /^[0-9a-f]{38}$/
 const MAX_BUF = 256 * 1024 * 1024
 
 const statOrNull = (p) => { try { return statSync(p) } catch { return null } }
+const readdirOrEmpty = (p) => {
+  try { return readdirSync(p) } catch (err) {
+    if (err && err.code === 'ENOENT') return []
+    throw err
+  }
+}
+const linkOrCopy = (src, dst) => {
+  try {
+    linkSync(src, dst)
+  } catch (err) {
+    if (!err || (err.code !== 'EXDEV' && err.code !== 'EPERM' && err.code !== 'ENOTSUP')) throw err
+    copyFileSync(src, dst)
+  }
+}
 const missingInStaging = (shas) => {
   const missing = []
   for (let i = 0; i < shas.length; i += 5000) {
@@ -315,9 +329,7 @@ const missingInStaging = (shas) => {
 // 1. Intact packfiles that hold at least one object absent from the fresh clone.
 const oldPackDir = join(oldObjects, 'pack')
 const stagingPackDir = join(stagingObjects, 'pack')
-let packEntries = []
-try { packEntries = readdirSync(oldPackDir) } catch {}
-for (const name of packEntries) {
+for (const name of readdirOrEmpty(oldPackDir)) {
   if (!name.startsWith('pack-') || !name.endsWith('.idx')) continue
   const base = name.slice(0, -4)
   const oldIdx = join(oldPackDir, name)
@@ -346,23 +358,20 @@ for (const name of packEntries) {
   const dstPack = join(stagingPackDir, base + '.pack')
   const dstIdx = join(stagingPackDir, name)
   try {
-    copyFileSync(oldPack, dstPack)
-    copyFileSync(oldIdx, dstIdx)
-  } catch {
+    linkOrCopy(oldPack, dstPack)
+    linkOrCopy(oldIdx, dstIdx)
+  } catch (err) {
     try { rmSync(dstPack, { force: true }) } catch {}
     try { rmSync(dstIdx, { force: true }) } catch {}
+    throw err
   }
 }
 
 // 2. Intact loose objects absent from the fresh clone (and from any rescued pack above).
-let fanout = []
-try { fanout = readdirSync(oldObjects) } catch {}
 const loose = []
-for (const sub of fanout) {
+for (const sub of readdirOrEmpty(oldObjects)) {
   if (!HEX2.test(sub)) continue
-  let files = []
-  try { files = readdirSync(join(oldObjects, sub)) } catch { continue }
-  for (const file of files) {
+  for (const file of readdirOrEmpty(join(oldObjects, sub))) {
     if (!HEX38.test(file)) continue
     const info = statOrNull(join(oldObjects, sub, file))
     if (info && info.isFile() && info.size > 0) loose.push(sub + file)
@@ -375,21 +384,30 @@ for (const sha of missingInStaging(loose)) {
   const dstDir = join(stagingObjects, sub)
   const dst = join(dstDir, file)
   if (statOrNull(dst)) continue
+  let raw
   try {
-    const raw = readFileSync(src)
+    raw = readFileSync(src)
     const inflated = inflateSync(raw)
     if (createHash('sha1').update(inflated).digest('hex') !== sha) continue
-    mkdirSync(dstDir, { recursive: true })
-    writeFileSync(dst, raw)
-    try { chmodSync(dst, 0o444) } catch {}
-  } catch {}
+  } catch { continue }
+  mkdirSync(dstDir, { recursive: true })
+  try {
+    try {
+      linkSync(src, dst)
+    } catch (err) {
+      if (!err || (err.code !== 'EXDEV' && err.code !== 'EPERM' && err.code !== 'ENOTSUP')) throw err
+      writeFileSync(dst, raw)
+      try { chmodSync(dst, 0o444) } catch {}
+    }
+  } catch (err) {
+    try { rmSync(dst, { force: true }) } catch {}
+    throw err
+  }
 }
 `
 
-async function rescueObjects(oldDir: string, stagingDir: string, runAs?: string) {
-  await run(process.execPath, ['-e', RESCUE_OBJECTS_SCRIPT, oldDir, stagingDir], { runAs }).catch(
-    (error) => console.warn(`could not rescue surviving objects from ${oldDir}: ${message(error)}`),
-  )
+export async function rescueObjects(oldDir: string, stagingDir: string, runAs?: string) {
+  await run(process.execPath, ['-e', RESCUE_OBJECTS_SCRIPT, oldDir, stagingDir], { runAs })
 }
 
 /**
@@ -397,12 +415,14 @@ async function rescueObjects(oldDir: string, stagingDir: string, runAs?: string)
  * Leaving `dir` untouched until the clone is whole ensures a failed rebuild (e.g. a network drop)
  * never wipes an existing cache, and a killed clone never leaves a half-configured one at `dir`.
  * When replacing an existing cache, any intact objects it still holds that GitHub no longer has
- * (deleted upstream branches borrowed by existing checkouts) are copied into the fresh clone first.
+ * (deleted upstream branches borrowed by existing checkouts) are copied into the fresh clone first;
+ * if rescuing them fails operationally (e.g. ENOSPC), the swap is aborted so `dir` stays intact.
  */
 async function cloneCache(dir: string, remote: string, access: GitAccess, runAs?: string) {
   const parent = dirname(dir)
   await ensureDir(parent, runAs)
   const staging = join(parent, `.brigade-cache-cloning-${basename(dir)}-${randomUUID()}.tmp`)
+  let replacing = false
   try {
     await git(['clone', '--bare', '--quiet', remote, staging], access, runAs)
     for (const [key, value] of [
@@ -413,12 +433,13 @@ async function cloneCache(dir: string, remote: string, access: GitAccess, runAs?
       ['gc.auto', '0'],
     ] as const)
       await git(['-C', staging, 'config', key, value], access, runAs)
+    replacing = await pathExists(dir, runAs)
+    if (replacing) await rescueObjects(dir, staging, runAs)
   } catch (error) {
     await removeDir(staging, runAs).catch(() => undefined)
     throw error
   }
-  if (await pathExists(dir, runAs)) {
-    await rescueObjects(dir, staging, runAs)
+  if (replacing) {
     const old = join(parent, `.brigade-cache-broken-${basename(dir)}-${randomUUID()}.tmp`)
     await moveDir(dir, old, runAs)
     try {
