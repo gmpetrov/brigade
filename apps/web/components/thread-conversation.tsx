@@ -216,6 +216,7 @@ import {
   type SurfaceKind,
 } from '@/components/side-tabs'
 import { ComputerSurface, FilesSurface, TerminalsSurface } from '@/components/thread-surfaces'
+import { AndroidLogo, AppleLogo } from '@/components/platform-logos'
 
 /** A new tab's own id: a browser page's or a terminal's. */
 const newTabId = () => crypto.randomUUID().slice(0, 8)
@@ -1768,7 +1769,16 @@ export function ThreadConversation({
       case 'preview':
         return { key, ...surfaceTab('preview'), ...(previewDot && { dot: previewDot }) }
       case 'device':
-        return { key, ...surfaceTab('device'), ...(deviceDot && { dot: deviceDot }) }
+        return {
+          key,
+          ...surfaceTab('device'),
+          // Once one is chosen, named after it with its platform's mark, as in t3code.
+          ...(device && {
+            label: device.name,
+            icon: device.platform === 'ios' ? AppleLogo : AndroidLogo,
+          }),
+          ...(deviceDot && { dot: deviceDot }),
+        }
       case 'terminal':
         return {
           key,

@@ -19,7 +19,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -52,7 +52,8 @@ export type SideTabView = {
   /** Unique among the thread's tabs. */
   key: string
   label: string
-  icon: LucideIcon
+  /** A Lucide icon, or a mark of its own (a device's platform: components/platform-logos.tsx). */
+  icon: LucideIcon | ComponentType<SVGProps<SVGSVGElement>>
   /** A page's own icon (a browser tab), in place of `icon`. */
   favicon?: string
   /** What runs there, as a small dot: its colour class (bg-success, bg-warning…). */
