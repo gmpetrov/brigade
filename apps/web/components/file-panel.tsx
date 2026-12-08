@@ -395,18 +395,9 @@ function ThreadFilePanel({
         )}
       >
         {inTabs ? (
-          // Where it is, as the editor's row says it (components/code-file.tsx).
+          // Its folder only: the tab names it.
           <span className="min-w-0 flex-1 truncate text-muted-foreground" title={shown}>
-            {folder.split('/').map(
-              (part, i) =>
-                part && (
-                  <span key={i}>
-                    {part}
-                    <span className="px-1 opacity-60">/</span>
-                  </span>
-                ),
-            )}
-            <span className="text-foreground">{shown.slice(slash + 1)}</span>
+            {folder}
           </span>
         ) : (
           <>
@@ -497,7 +488,7 @@ function ThreadFilePanel({
             mayEdit={editable}
             line={line}
             className="h-full"
-            {...(oneRow && { breadcrumb: true, actions })}
+            {...(oneRow && { actions })}
           />
         ) : file.contentType === 'text/markdown' ? (
           // Its own relative links open next to it, and relative images load from the thread's folder.
