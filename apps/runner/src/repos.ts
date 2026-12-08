@@ -275,14 +275,134 @@ function withCacheLock<T>(dir: string, work: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * Run as the cache's owner (node -e, passed oldDir and stagingDir): copy any still-intact objects
+ * from `oldDir` that `stagingDir` lacks (e.g. commits of branches deleted upstream that an
+ * existing checkout still borrows through alternates). Never copies a corrupt pack or loose
+ * object: every pack with missing objects is verified with `git verify-pack`, and every missing
+ * loose object is inflated and SHA-1 checked before copying.
+ */
+const RESCUE_OBJECTS_SCRIPT = `
+const { execFileSync } = require('node:child_process')
+const { createHash } = require('node:crypto')
+const { chmodSync, copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } = require('node:fs')
+const { join } = require('node:path')
+const { inflateSync } = require('node:zlib')
+
+const [oldDir, stagingDir] = process.argv.slice(1)
+const oldObjects = join(oldDir, 'objects')
+const stagingObjects = join(stagingDir, 'objects')
+const HEX2 = /^[0-9a-f]{2}$/
+const HEX38 = /^[0-9a-f]{38}$/
+const MAX_BUF = 256 * 1024 * 1024
+
+const statOrNull = (p) => { try { return statSync(p) } catch { return null } }
+const missingInStaging = (shas) => {
+  const missing = []
+  for (let i = 0; i < shas.length; i += 5000) {
+    const chunk = shas.slice(i, i + 5000)
+    const out = execFileSync(
+      'git',
+      ['--git-dir', stagingDir, 'cat-file', '--batch-check=%(objectname) %(objecttype)'],
+      { input: chunk.join('\\n') + '\\n', encoding: 'utf8', maxBuffer: MAX_BUF },
+    )
+    for (const line of out.split(/\\r?\\n/)) {
+      if (line.endsWith(' missing')) missing.push(line.slice(0, -8))
+    }
+  }
+  return missing
+}
+
+// 1. Intact packfiles that hold at least one object absent from the fresh clone.
+const oldPackDir = join(oldObjects, 'pack')
+const stagingPackDir = join(stagingObjects, 'pack')
+let packEntries = []
+try { packEntries = readdirSync(oldPackDir) } catch {}
+for (const name of packEntries) {
+  if (!name.startsWith('pack-') || !name.endsWith('.idx')) continue
+  const base = name.slice(0, -4)
+  const oldIdx = join(oldPackDir, name)
+  const oldPack = join(oldPackDir, base + '.pack')
+  const info = statOrNull(oldPack)
+  if (!info || !info.isFile() || info.size === 0) continue
+  if (statOrNull(join(stagingPackDir, base + '.pack'))) continue
+  let indexOut = ''
+  try {
+    indexOut = execFileSync('git', ['show-index'], {
+      input: readFileSync(oldIdx),
+      encoding: 'utf8',
+      maxBuffer: MAX_BUF,
+    })
+  } catch { continue }
+  const shas = []
+  for (const line of indexOut.split(/\\r?\\n/)) {
+    const sha = line.split(' ')[1]
+    if (sha && sha.length >= 40) shas.push(sha)
+  }
+  if (shas.length === 0 || missingInStaging(shas).length === 0) continue
+  try {
+    execFileSync('git', ['verify-pack', oldIdx], { stdio: 'ignore', maxBuffer: MAX_BUF })
+  } catch { continue }
+  mkdirSync(stagingPackDir, { recursive: true })
+  const dstPack = join(stagingPackDir, base + '.pack')
+  const dstIdx = join(stagingPackDir, name)
+  try {
+    copyFileSync(oldPack, dstPack)
+    copyFileSync(oldIdx, dstIdx)
+  } catch {
+    try { rmSync(dstPack, { force: true }) } catch {}
+    try { rmSync(dstIdx, { force: true }) } catch {}
+  }
+}
+
+// 2. Intact loose objects absent from the fresh clone (and from any rescued pack above).
+let fanout = []
+try { fanout = readdirSync(oldObjects) } catch {}
+const loose = []
+for (const sub of fanout) {
+  if (!HEX2.test(sub)) continue
+  let files = []
+  try { files = readdirSync(join(oldObjects, sub)) } catch { continue }
+  for (const file of files) {
+    if (!HEX38.test(file)) continue
+    const info = statOrNull(join(oldObjects, sub, file))
+    if (info && info.isFile() && info.size > 0) loose.push(sub + file)
+  }
+}
+for (const sha of missingInStaging(loose)) {
+  const sub = sha.slice(0, 2)
+  const file = sha.slice(2)
+  const src = join(oldObjects, sub, file)
+  const dstDir = join(stagingObjects, sub)
+  const dst = join(dstDir, file)
+  if (statOrNull(dst)) continue
+  try {
+    const raw = readFileSync(src)
+    const inflated = inflateSync(raw)
+    if (createHash('sha1').update(inflated).digest('hex') !== sha) continue
+    mkdirSync(dstDir, { recursive: true })
+    writeFileSync(dst, raw)
+    try { chmodSync(dst, 0o444) } catch {}
+  } catch {}
+}
+`
+
+async function rescueObjects(oldDir: string, stagingDir: string, runAs?: string) {
+  await run(process.execPath, ['-e', RESCUE_OBJECTS_SCRIPT, oldDir, stagingDir], { runAs }).catch(
+    (error) => console.warn(`could not rescue surviving objects from ${oldDir}: ${message(error)}`),
+  )
+}
+
+/**
  * Clone a fresh bare cache into a hidden sibling folder, configure it, then swap it into `dir`.
  * Leaving `dir` untouched until the clone is whole ensures a failed rebuild (e.g. a network drop)
  * never wipes an existing cache, and a killed clone never leaves a half-configured one at `dir`.
+ * When replacing an existing cache, any intact objects it still holds that GitHub no longer has
+ * (deleted upstream branches borrowed by existing checkouts) are copied into the fresh clone first.
  */
 async function cloneCache(dir: string, remote: string, access: GitAccess, runAs?: string) {
   const parent = dirname(dir)
   await ensureDir(parent, runAs)
-  const staging = join(parent, `.cloning-${basename(dir)}-${randomUUID()}`)
+  const staging = join(parent, `.brigade-cache-cloning-${basename(dir)}-${randomUUID()}.tmp`)
   try {
     await git(['clone', '--bare', '--quiet', remote, staging], access, runAs)
     for (const [key, value] of [
@@ -298,7 +418,8 @@ async function cloneCache(dir: string, remote: string, access: GitAccess, runAs?
     throw error
   }
   if (await pathExists(dir, runAs)) {
-    const old = join(parent, `.broken-${basename(dir)}-${randomUUID()}`)
+    await rescueObjects(dir, staging, runAs)
+    const old = join(parent, `.brigade-cache-broken-${basename(dir)}-${randomUUID()}.tmp`)
     await moveDir(dir, old, runAs)
     try {
       await moveDir(staging, dir, runAs)
@@ -834,24 +955,21 @@ export async function sweep(inUse: (sessionId: string) => boolean) {
       removed.push(cache)
     }
     // Leftover staging folders from a cache creation or rebuild cut off by a crash.
+    // Real caches always end in `.git`, so `.brigade-cache-*.tmp` never matches a repository.
     for (const leftover of await findAs(runAs, [
       root,
       '-mindepth',
       '2',
       '-maxdepth',
       '2',
-      '(',
       '-name',
-      '.cloning-*',
-      '-o',
-      '-name',
-      '.broken-*',
-      ')',
+      '.brigade-cache-*.tmp',
       '-type',
       'd',
       '-mtime',
       '+0',
     ])) {
+      if (borrowed.has(leftover)) continue
       await removeDir(leftover, runAs).catch(() => undefined)
       removed.push(leftover)
     }

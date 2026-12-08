@@ -3,7 +3,17 @@
 // failing every checkout and prefetch forever, while transport/auth errors leave it intact.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -11,7 +21,8 @@ import type { ThreadSpec } from '@brigade/contracts'
 
 const home = await mkdtemp(join(tmpdir(), 'brigade-repo-cache-'))
 process.env.BRIGADE_HOME = home
-const { checkout, isCorruptGitError, prefetch, repairCaches } = await import('../src/repos.js')
+const { checkout, isCorruptGitError, prefetch, repairCaches, sweep } =
+  await import('../src/repos.js')
 
 test.after(() => rm(home, { recursive: true, force: true }))
 
@@ -160,7 +171,7 @@ test('checkout rebuilds a bare cache whose .pack file went missing (with or with
   assert.equal(git(join(work1, 'missing-pack'), 'log', '-1', '--format=%s'), 'initial')
   const siblings = await readdir(join(home, 'repos', 'acme'))
   assert.equal(
-    siblings.some((s) => s.startsWith('.cloning-') || s.startsWith('.broken-')),
+    siblings.some((s) => s.startsWith('.brigade-cache-')),
     false,
     'no staging folders left behind',
   )
@@ -267,4 +278,124 @@ test('checkout replaces a half-created non-git folder at the cache path', async 
   })
   assert.equal(git(out.directory, 'log', '-1', '--format=%s'), 'initial')
   assert.equal(git(cache, 'config', 'gc.auto'), '0')
+})
+
+test('rebuilding a cache preserves surviving objects of branches deleted upstream', async () => {
+  const { seed, origin, spec, cache } = await makeRemote('deleted-branch')
+  // Create a branch on origin, check it out via the cache, then delete the branch on origin.
+  git(seed, 'checkout', '-q', '-b', 'ephemeral')
+  await writeFile(join(seed, 'ephemeral.txt'), 'only on deleted branch\n')
+  git(seed, 'add', '.')
+  git(seed, 'commit', '-qm', 'ephemeral commit')
+  git(seed, 'push', '-q', 'origin', 'ephemeral')
+
+  const work1 = join(home, 'deleted-branch-1')
+  await mkdir(work1, { recursive: true })
+  const out1 = await checkout({
+    spec: spec('delbr0000001'),
+    workDir: work1,
+    request: { repository: 'acme/deleted-branch', base: 'ephemeral' },
+    bundles: emptyBundles,
+  })
+  assert.equal(git(out1.directory, 'log', '-1', '--format=%s'), 'ephemeral commit')
+
+  // Delete the branch on origin and prune it there so a fresh clone from origin lacks it.
+  git(origin, 'branch', '-D', 'ephemeral')
+  git(origin, 'gc', '-q', '--prune=now')
+
+  // Case 1: deleted branch's objects live in a surviving pack while another pack went missing.
+  const packDir = join(cache, 'objects', 'pack')
+  // Create a synthetic orphan .idx (missing .pack) to trigger a rebuild while real packs stay intact.
+  const realIdx = (await readdir(packDir)).find((f) => f.endsWith('.idx'))!
+  await writeFile(
+    join(packDir, 'pack-0000000000000000000000000000000000000000.idx'),
+    await readFile(join(packDir, realIdx)),
+  )
+  // Also plant a corrupt loose object not in staging to prove rescue skips damaged loose objects.
+  const badSha = 'deadbeef'.repeat(5)
+  await mkdir(join(cache, 'objects', badSha.slice(0, 2)), { recursive: true })
+  await writeFile(join(cache, 'objects', badSha.slice(0, 2), badSha.slice(2)), 'not-zlib')
+
+  const work2 = join(home, 'deleted-branch-2')
+  await mkdir(work2, { recursive: true })
+  await checkout({
+    spec: spec('delbr0000002'),
+    workDir: work2,
+    request: { repository: 'acme/deleted-branch' },
+    bundles: emptyBundles,
+  })
+  // Existing checkout borrowing from the rebuilt cache still reads its deleted-branch commit.
+  assert.equal(git(out1.directory, 'log', '-1', '--format=%s'), 'ephemeral commit')
+  assert.equal(git(out1.directory, 'show', 'HEAD:ephemeral.txt'), 'only on deleted branch')
+  // Corrupt loose object was not copied into the rebuilt cache.
+  assert.equal(
+    await stat(join(cache, 'objects', badSha.slice(0, 2), badSha.slice(2))).then(
+      () => true,
+      () => false,
+    ),
+    false,
+  )
+
+  // Case 2: deleted branch's objects live as loose objects in the cache.
+  git(seed, 'checkout', '-q', 'main')
+  git(seed, 'checkout', '-q', '-b', 'ephemeral-loose')
+  await writeFile(join(seed, 'loose.txt'), 'from loose cache object\n')
+  git(seed, 'add', '.')
+  git(seed, 'commit', '-qm', 'ephemeral loose commit')
+  git(seed, 'push', '-q', 'origin', 'ephemeral-loose')
+
+  const work3 = join(home, 'deleted-branch-3')
+  await mkdir(work3, { recursive: true })
+  const out3 = await checkout({
+    spec: spec('delbr0000003'),
+    workDir: work3,
+    request: { repository: 'acme/deleted-branch', base: 'ephemeral-loose' },
+    bundles: emptyBundles,
+  })
+  git(origin, 'branch', '-D', 'ephemeral-loose')
+  git(origin, 'gc', '-q', '--prune=now')
+
+  // Drop the main pack so only loose objects from ephemeral-loose survive in the cache.
+  for (const p of (await readdir(packDir)).filter((f) => f.endsWith('.pack')))
+    await rm(join(packDir, p))
+
+  const work4 = join(home, 'deleted-branch-4')
+  await mkdir(work4, { recursive: true })
+  await checkout({
+    spec: spec('delbr0000004'),
+    workDir: work4,
+    request: { repository: 'acme/deleted-branch' },
+    bundles: emptyBundles,
+  })
+  assert.equal(git(out3.directory, 'log', '-1', '--format=%s'), 'ephemeral loose commit')
+  assert.equal(git(out3.directory, 'show', 'HEAD:loose.txt'), 'from loose cache object')
+})
+
+test('sweep removes stale .brigade-cache-*.tmp staging folders without touching dot-prefixed repos', async () => {
+  const { spec, cache } = await makeRemote('.broken-demo')
+  const threadDir = join(home, 'teammates', 'tm-1', 'threads', 'sess-dot')
+  await mkdir(threadDir, { recursive: true })
+  await checkout({
+    spec: spec('sessdot00001'),
+    workDir: threadDir,
+    request: { repository: 'acme/.broken-demo', directory: 'broken-demo' },
+    bundles: emptyBundles,
+  })
+
+  const staleStaging = join(home, 'repos', 'acme', '.brigade-cache-cloning-demo.git-1234.tmp')
+  await mkdir(staleStaging, { recursive: true })
+  const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60_000)
+  await utimes(cache, twoDaysAgo, twoDaysAgo)
+  await utimes(staleStaging, twoDaysAgo, twoDaysAgo)
+
+  const removed = await sweep(() => false)
+  assert.ok(removed.includes(staleStaging), 'stale staging dir removed')
+  assert.equal(
+    await stat(cache).then(
+      () => true,
+      () => false,
+    ),
+    true,
+    'legitimate acme/.broken-demo.git cache preserved',
+  )
 })
