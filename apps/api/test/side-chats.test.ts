@@ -40,8 +40,12 @@ async function reachable() {
 }
 const skip = (await reachable()) ? false : 'no database to reach (apps/api/.env DATABASE_URL)'
 
-const { prisma, scoped } = await import('../src/db.js')
-const { openSideChat, sideChatsOf, sideOf, sideChatTitle } = await import('../src/side-chats.js')
+const { Prisma, prisma, scoped } = await import('../src/db.js')
+const { closeSideChat, openSideChat, sideChatRefusal, sideChatsOf, sideOf, sideChatTitle } =
+  await import('../src/side-chats.js')
+const { requestMove } = await import('../src/move.js')
+const { loadThread } = await import('../src/thread-spec.js')
+const { sidesFor } = await import('../src/hub/workspace-hub.js')
 const { handleChildCall, noteChildEvents, settleStrandedChildren } =
   await import('../src/children.js')
 
@@ -237,3 +241,105 @@ test(
     assert.equal(await sideOf(scope, { ...parent, parent: null }, riley.id), null)
   },
 )
+
+test(
+  'its tab closed, the server deletes a side chat only when nothing was ever asked in it',
+  { skip },
+  async () => {
+    const parent = await parentThread({ status: 'idle' })
+    const db = scoped(scope)
+    const open = () => openSideChat(db, as(ids.member), parent.id)
+    const gone = async (chatId: string) => !(await prisma.session.count({ where: { id: chatId } }))
+    // Never used: it goes.
+    const unused = await open()
+    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, unused.id), {
+      deleted: true,
+    })
+    assert.ok(await gone(unused.id))
+    // Its first message held by a cap: its ticket holds the message, so it stays, and says so.
+    const capped = await open()
+    await prisma.session.update({ where: { id: capped.id }, data: { status: 'paused' } })
+    await prisma.ticket.create({
+      data: { ...scope, sessionId: capped.id, type: 'cap', title: 'Cap', payload: {} } as never,
+    })
+    assert.equal((await sideChatsOf(db, parent.id)).find((c) => c.id === capped.id)?.used, true)
+    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, capped.id), {
+      deleted: false,
+    })
+    assert.equal(await gone(capped.id), false)
+    // A message on its way to a computer that starts: kept.
+    const queued = await open()
+    await prisma.runnerCommand.create({
+      data: {
+        id: `cmd-${queued.id}`,
+        ...scope,
+        computerId,
+        sessionId: queued.id,
+        type: 'thread.prompt',
+        message: {},
+      } as never,
+    })
+    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, queued.id), {
+      deleted: false,
+    })
+    // A message in it: kept.
+    const used = await open()
+    await event(used.id, 'message.user', { text: 'Why?' })
+    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, used.id), {
+      deleted: false,
+    })
+    // Someone else's: never deleted by another member's tab.
+    const theirs = await open()
+    assert.deepEqual(await closeSideChat(db, as(ids.other), parent.id, theirs.id), {
+      deleted: false,
+    })
+    // Nor a thread that is not one of this thread's side chats.
+    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, parent.id), {
+      deleted: false,
+    })
+    assert.equal(await gone(parent.id), false)
+  },
+)
+
+test(
+  'a side chat takes no message once its thread is on another computer, nor moves alone',
+  { skip },
+  async () => {
+    const parent = await parentThread({ status: 'idle' })
+    const db = scoped(scope)
+    const opened = await openSideChat(db, as(ids.member), parent.id)
+    const chat = await loadThread(db, opened.id)
+    assert.equal(await sideChatRefusal(chat as never), undefined)
+    const elsewhere = await prisma.computer.create({
+      data: { ...scope, kind: 'member_machine', memberId: ids.member, name: 'Desktop' },
+    })
+    // Moving alone would leave it working in another copy of its thread's folder.
+    await assert.rejects(
+      requestMove(db, as(ids.member), chat, elsewhere.id),
+      /runs where its thread does/,
+    )
+    // Its thread moving, then moved: its folder and conversation are there now.
+    await prisma.session.update({
+      where: { id: parent.id },
+      data: { move: { to: elsewhere.id, phase: 'waiting' } },
+    })
+    assert.match((await sideChatRefusal(chat as never)) ?? '', /moved to another computer/)
+    await prisma.session.update({
+      where: { id: parent.id },
+      data: { move: Prisma.DbNull, computerId: elsewhere.id },
+    })
+    assert.match((await sideChatRefusal(chat as never)) ?? '', /moved to another computer/)
+    // Any other thread: nothing to refuse.
+    assert.equal(await sideChatRefusal((await loadThread(db, parent.id)) as never), undefined)
+  },
+)
+
+test('commands for a side chat are known as such, to hold them from an older runner', () => {
+  const spec = (side?: object) => ({ sessionId: 's', ...(side ? { side } : {}) })
+  const prompt = (thread: object, then: object[] = []) =>
+    ({ type: 'thread.prompt', commandId: 'c', thread, then }) as never
+  assert.equal(sidesFor(prompt(spec({ parentId: 'p' }))), true)
+  assert.equal(sidesFor(prompt(spec(), [spec({ parentId: 'p' })])), true)
+  assert.equal(sidesFor(prompt(spec())), false)
+  assert.equal(sidesFor({ type: 'thread.settle', commandId: 'c', sessionId: 's' } as never), false)
+})

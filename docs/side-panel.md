@@ -68,10 +68,17 @@ question while the thread keeps working.
   makes a thread of its own with no message yet: `Session.side`, under the thread (`parentId`), on
   the teammate asked last, the same computer, account (when it is the opener's), harness, model and
   effort, private and shared as the thread is. Titles go "Side chat", "Side chat 2"…; 20 per thread
-  at most. A computer whose runner is older than protocol 66 (`SIDE_CHAT_PROTOCOL`) refuses it.
+  at most. A computer whose runner is older than protocol 66 (`SIDE_CHAT_PROTOCOL`) refuses it, and
+  a message to one there too (`sideChatRefusal`); a command for one queued while its computer was
+  away waits, pending, for a runner that is updated (`sidesFor` in `sendKept`), rather than reach
+  an older one that would start it afresh in a folder of its own.
 - **Where it works.** In the thread's own folder on that computer (`sideFolder` in
   `apps/runner/src/threads.ts`): it sees the thread's files and may edit them; it is not read-only.
-  It keeps the instructions, memory and skills written there.
+  It keeps the instructions, memory and skills written there. While it works, the thread's folder is
+  in use (`Threads.inUse`), so disk tidying never archives it under the side chat's turn.
+- **Where it runs.** On its thread's computer only: it cannot move alone, and once its thread moved
+  (or while it moves) it takes no message (`sideChatRefusal`): its folder and conversation are on
+  the other computer now, and a new side chat opens there.
 - **Where its conversation starts** (`sideStart` in `apps/runner/src/harness/index.ts`): on its first
   turn the runner reads the thread's saved state on that computer. Claude Code and Codex fork the
   thread's saved conversation when it is on the same account and harness (`SIDE_CHAT_ENV`, the
@@ -92,8 +99,11 @@ question while the thread keeps working.
   dot while it works. Messages run there while the thread keeps working.
 - **Add to chat** puts the side chat's mention in the thread's composer, for the next message: the
   thread's teammate reads the side chat itself, as any mentioned thread. No summary is made.
-- **Trash** deletes the side chat for good. **×** closes the tab, and deletes the side chat only
-  when no message was ever sent in it (`sideChatOnClose`). A tab whose side chat is gone (deleted
+- **Trash** deletes the side chat for good. **×** closes the tab, and asks the server to delete the
+  side chat when it looks unused and no message is on its way from the page (`sideChatOnClose`).
+  The server decides (`POST /threads/:id/side-chats/:chatId/close`, `closeSideChat`): only an idle
+  one with no event, no ticket (a cap holding its first message) and no command for its computer
+  goes, and only for its opener or an admin. A tab whose side chat is gone (deleted
   elsewhere) goes once the thread's side chats are known (`sideChatsKept`).
 - **Where they are listed.** Not in the sidebar, nor in the thread's sub-threads or Tree: in
   `Thread.sideChats` and the "Side chats" section of the thread's Details, which opens one as a tab.

@@ -140,6 +140,11 @@ export async function requestMove(
     throw new HTTPException(409, { message: 'Answer the pending request before moving the thread' })
   if (moveOf(thread.move))
     throw new HTTPException(409, { message: 'This thread is already moving' })
+  // A side chat works in its thread's folder (docs/side-panel.md): it goes where its thread is.
+  if ((thread as { side?: boolean }).side)
+    throw new HTTPException(409, {
+      message: 'A side chat runs where its thread does. Move the thread instead.',
+    })
   const computer = await checkTarget(db, thread, computerId)
   let prompt: MovePrompt | undefined
   if (message) {

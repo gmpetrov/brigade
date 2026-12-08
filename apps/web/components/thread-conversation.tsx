@@ -128,7 +128,7 @@ import {
 } from '@/components/queued-messages'
 import type { SideAction } from '@/components/side-reply'
 import { EndFollower } from '@/lib/end-follow'
-import { expireAttempt, inThread, useOutgoing } from '@/lib/outgoing-messages'
+import { expireAttempt, inThread, outgoingOf, useOutgoing } from '@/lib/outgoing-messages'
 import { onRevealSeq, revealSeq } from '@/lib/reveal'
 import { Takeover } from '@/components/takeover'
 import {
@@ -1807,12 +1807,17 @@ export function ThreadConversation({
   // A side chat's ×: one never used goes for good (sideChatOnClose), one used only closes.
   const closeSideTab = (key: string) => {
     const tab = side.tabs.find((x) => tabKey(x) === key)
-    if (tab?.kind === 'side-chat' && sideChatOnClose(sideChat(tab.id)) === 'delete') {
-      closeTab(key)
-      void deleteSideChat(tab.id)
-      return
-    }
     closeTab(key)
+    if (
+      tab?.kind === 'side-chat' &&
+      sideChatOnClose(sideChat(tab.id), outgoingOf(tab.id).length > 0) === 'delete'
+    )
+      // The server deletes it only if nothing was asked in it meanwhile (a message it took).
+      void api<{ deleted: boolean }>(`/threads/${t.id}/side-chats/${tab.id}/close`, {
+        method: 'POST',
+      })
+        .catch((e: Error) => setError(e.message))
+        .finally(() => void thread.reload())
   }
   closeFront.current = () => {
     if (!expanded) return

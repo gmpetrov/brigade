@@ -1,5 +1,5 @@
 import { addressOf } from '../mail/names.js'
-import { openSideChat, sideChatsOf } from '../side-chats.js'
+import { closeSideChat, openSideChat, sideChatsOf } from '../side-chats.js'
 import { mayWrite, openToOthers } from '../account-sharing.js'
 import {
   approveGoal,
@@ -746,6 +746,16 @@ export const threads = new Hono<AppEnv>()
   /** A side chat beside it (docs/side-panel.md): a new tab of its panel, with no message yet. */
   .post('/:id/side-chats', async (c) => {
     return c.json(await openSideChat(c.var.db, c.var.scope, c.req.param('id')), 201)
+  })
+
+  /**
+   * Its tab closed (×): a side chat never used goes for good, one used or with a message on its
+   * way stays (src/side-chats.ts, closeSideChat). The server decides, not the tab.
+   */
+  .post('/:id/side-chats/:chatId/close', async (c) => {
+    return c.json(
+      await closeSideChat(c.var.db, c.var.scope, c.req.param('id'), c.req.param('chatId')),
+    )
   })
 
   .get('/:id', async (c) => {

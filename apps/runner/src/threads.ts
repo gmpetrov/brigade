@@ -957,7 +957,21 @@ export class Threads {
     return [...(this.threads.get(sessionId)?.harnesses.get(teammateId)?.files?.values() ?? [])]
   }
 
-  inUse(sessionId: string) {
+  /**
+   * Whether the thread, or a side chat working in its folder (ThreadSpec.side), is at work: its
+   * folder must stay where it is (Folders' tidying and archiving ask this by the folder's thread).
+   */
+  inUse(sessionId: string): boolean {
+    if (this.ownInUse(sessionId)) return true
+    for (const [chat, parent] of this.sideParents)
+      if (parent === sessionId && this.ownInUse(chat)) return true
+    return false
+  }
+
+  /** Side chats seen here, each with the thread whose folder it works in (sideFolder). */
+  private sideParents = new Map<string, string>()
+
+  private ownInUse(sessionId: string) {
     const thread = this.threads.get(sessionId)
     if (!thread) return false
     return (
@@ -1152,6 +1166,8 @@ export class Threads {
     follows = false,
   ) {
     const thread = this.thread(spec.sessionId)
+    // A side chat's folder is its parent's: while it works there, that folder is in use (inUse).
+    if (spec.side) this.sideParents.set(spec.sessionId, spec.side.parentId)
     const seat = this.harness(thread, spec)
     clearTimeout(seat.parkTimer)
     seat.parkTimer = undefined
