@@ -704,6 +704,8 @@ async function start() {
           changedFilesSince(message.thread, since),
         )
       case 'terminal.open':
+        // Closed while its folder arrives: it never starts (Terminals.opening).
+        terminals.opening(message.terminalId)
         return arriveFolder(message.thread)
           .then(() => folderReady(message.thread.sessionId, [message.thread.teammate.id]))
           .then(() =>
@@ -717,6 +719,7 @@ async function start() {
             ),
           )
           .catch((error) => {
+            terminals.abandon(message.terminalId)
             connection.send({
               type: 'terminal.output',
               terminalId: message.terminalId,

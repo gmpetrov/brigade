@@ -245,8 +245,31 @@ test(
     await ended
     await sleep(300)
     assert.equal(notes.length, 1)
+
+    // Closed while its shell starts (the tab gone meanwhile): it ends as it starts.
+    const third = '11111111-2222-4333-8444-888888888888'
+    const gone = new Promise<void>((resolve) => (exited = () => resolve()))
+    const starting = terminals.start(third, spec, 'mem-1', 90, 20, 'Ada')
+    terminals.close(third)
+    await starting
+    await gone
+    assert.equal(terminals.count, 0)
   },
 )
+
+test('a terminal closed before it starts (its folder still arriving) never starts', async () => {
+  const exits: string[] = []
+  const terminals = new Terminals(
+    { output: () => {}, exit: (id) => void exits.push(id), event: () => {} },
+    'linux',
+  )
+  const id = '11111111-2222-4333-8444-999999999999'
+  terminals.opening(id)
+  terminals.close(id)
+  await terminals.start(id, { sessionId: 's', teammate: { id: 'tm' } } as ThreadSpec, 'm', 80, 24)
+  assert.equal(terminals.count, 0)
+  assert.deepEqual(exits, [])
+})
 
 test('Windows refuses a terminal', async () => {
   const terminals = new Terminals({ output: () => {}, exit: () => {}, event: () => {} }, 'win32')

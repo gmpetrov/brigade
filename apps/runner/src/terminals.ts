@@ -60,11 +60,35 @@ export type TerminalDeps = {
 
 export class Terminals {
   private open = new Map<string, Terminal>()
+  /**
+   * Asked for, not started yet (its folder arriving, its shell starting), and of those, closed
+   * meanwhile: such a one ends as it starts, rather than run with no tab left to close it.
+   */
+  private starting = new Set<string>()
+  private cancelled = new Set<string>()
 
   constructor(
     private readonly send: TerminalDeps,
     private readonly platform: NodeJS.Platform = process.platform,
   ) {}
+
+  /** A terminal asked for: closed before it starts, it never does (see `starting`). */
+  opening(terminalId: string) {
+    this.starting.add(terminalId)
+  }
+
+  /** One that could not start (its folder did not arrive): no longer waited for. */
+  abandon(terminalId: string) {
+    this.starting.delete(terminalId)
+    this.cancelled.delete(terminalId)
+  }
+
+  /** Whether it was closed while it started. */
+  private dropped(terminalId: string) {
+    const closed = this.cancelled.delete(terminalId)
+    if (closed) this.starting.delete(terminalId)
+    return closed
+  }
 
   async start(
     terminalId: string,
@@ -74,14 +98,26 @@ export class Terminals {
     rows: number,
     memberName?: string,
   ) {
-    if (!/^[0-9a-f-]{36}$/.test(terminalId)) throw new Error('Invalid terminal id')
-    if (this.platform === 'win32')
-      throw new Error('Terminals are not available on Windows computers yet')
-    const openedAt = Date.now()
-    const opened = CLOUD
-      ? await this.cloudShell(terminalId, spec, cols, rows)
-      : await this.memberShell(terminalId, spec, cols, rows)
-    const terminal: Terminal = { ...opened, spec, memberId, memberName, openedAt }
+    this.starting.add(terminalId)
+    try {
+      if (!/^[0-9a-f-]{36}$/.test(terminalId)) throw new Error('Invalid terminal id')
+      if (this.platform === 'win32')
+        throw new Error('Terminals are not available on Windows computers yet')
+      if (this.dropped(terminalId)) return
+      const openedAt = Date.now()
+      const opened = CLOUD
+        ? await this.cloudShell(terminalId, spec, cols, rows)
+        : await this.memberShell(terminalId, spec, cols, rows)
+      this.register(terminalId, { ...opened, spec, memberId, memberName, openedAt })
+      // Closed while its shell started: it ends now.
+      if (this.dropped(terminalId)) this.close(terminalId)
+    } finally {
+      this.starting.delete(terminalId)
+      this.cancelled.delete(terminalId)
+    }
+  }
+
+  private register(terminalId: string, terminal: Terminal) {
     this.open.set(terminalId, terminal)
     const { child } = terminal
     child.stdout!.on('data', (d: Buffer) => this.send.output(terminalId, d.toString('utf8')))
@@ -224,7 +260,14 @@ export class Terminals {
 
   close(terminalId: string) {
     const terminal = this.open.get(terminalId)
-    if (!terminal) return
+    if (!terminal) {
+      // Not started yet, or its open still on the way (a close can overtake it): it never
+      // starts. Ids are never reused, and one not asked for is forgotten after a minute.
+      this.cancelled.add(terminalId)
+      if (!this.starting.has(terminalId))
+        setTimeout(() => this.cancelled.delete(terminalId), 60_000).unref()
+      return
+    }
     if (terminal.user) {
       // The shell runs as the teammate: end it as the teammate.
       void run('sudo', ['-n', '-u', terminal.user, 'pkill', '-HUP', '-f', terminal.history]).catch(
@@ -248,6 +291,7 @@ export class Terminals {
   }
 
   closeAll() {
+    for (const id of this.starting) this.cancelled.add(id)
     for (const id of this.open.keys()) this.close(id)
   }
 

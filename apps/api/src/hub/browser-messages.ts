@@ -203,7 +203,9 @@ async function openTerminal(
     prisma.user.findUnique({ where: { id: scope.userId }, select: { name: true } }),
   ])
   if (!spec) return fail('This thread has no account on this computer')
-  await hub.dispatch(thread.computer, {
+  // Closed while its spec was made: it never goes to the computer.
+  if (!conn.terminals.some((t) => t.terminalId === message.terminalId)) return
+  const sent = await hub.dispatch(thread.computer, {
     type: 'terminal.open',
     terminalId: message.terminalId,
     thread: spec,
@@ -212,6 +214,9 @@ async function openTerminal(
     cols: message.cols,
     rows: message.rows,
   })
+  // A member's own computer that is not connected: said at once, not left loading.
+  if (sent === 'offline')
+    return fail('The computer is offline. Open Brigade on it, then try again.')
   // In control, as before: part of the takeover. Without it, a terminal of its own.
   const inControl =
     thread.computer.kind === 'cloud' && thread.controlledByMemberId === scope.memberId

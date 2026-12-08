@@ -944,8 +944,26 @@ export class WorkspaceHub {
   }
 
   removeTerminal(conn: BrowserConn, terminalId: string) {
+    const terminal = conn.terminals.find((t) => t.terminalId === terminalId)
     conn.terminals = conn.terminals.filter((t) => t.terminalId !== terminalId)
     this.host.persist(conn)
+    if (terminal) this.dropQueuedTerminal(terminal.computerId, terminalId)
+  }
+
+  /**
+   * A terminal gone before its computer took it (asleep, waking): its open, queued meanwhile,
+   * never goes, so no shell starts with no tab left to close it.
+   */
+  private dropQueuedTerminal(computerId: string, terminalId: string) {
+    const list = this.queued.get(computerId)
+    if (!list) return
+    const kept = list.filter(
+      ({ message }) => !(message.type === 'terminal.open' && message.terminalId === terminalId),
+    )
+    if (kept.length === list.length) return
+    if (kept.length) this.queued.set(computerId, kept)
+    else this.queued.delete(computerId)
+    this.saveQueued()
   }
 
   // -------------------------------------------------------------------------
@@ -1091,8 +1109,10 @@ export class WorkspaceHub {
   browserClosed(conn: BrowserConn) {
     this.browsers.delete(conn)
     this.leftView(conn)
-    for (const t of conn.terminals)
+    for (const t of conn.terminals) {
+      this.dropQueuedTerminal(t.computerId, t.terminalId)
       this.sendToRunner(t.computerId, { type: 'terminal.close', terminalId: t.terminalId })
+    }
     conn.terminals = []
     for (const s of conn.deviceStreams ?? [])
       this.sendToRunner(s.computerId, { type: 'device.input.close', streamId: s.streamId })

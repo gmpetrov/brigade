@@ -347,12 +347,40 @@ function follow(tab: Tab) {
     event.preventDefault()
     if (event.isMainFrame) leave(tab, event.url, where)
   })
-  // A new window: a new tab, which the dashboard opens.
-  contents.setWindowOpenHandler(({ url }) => {
+  // A new window: a new tab, which the dashboard opens. A popup (window.open with a size: a
+  // sign-in with Google, GitHub…) is a window of its own instead, on the page's session: the
+  // page waits on it through window.opener, which a tab of its own would not have.
+  contents.setWindowOpenHandler(({ url, disposition }) => {
     const where = destination(url, true)
+    if (disposition === 'new-window' && where === 'view')
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 720,
+          autoHideMenuBar: true,
+          webPreferences: {
+            partition: PARTITION,
+            sandbox: true,
+            contextIsolation: true,
+            nodeIntegration: false,
+            webviewTag: false,
+            safeDialogs: true,
+          },
+        },
+      }
     if (where === 'view' && url !== 'about:blank') toPage('open-tab', { url, from: id })
     else leave(tab, url, where)
     return { action: 'deny' }
+  })
+  // The popup keeps to the web, as the page does, and opens nothing further of its own.
+  contents.on('did-create-window', (popup) => {
+    const guard = (event: { url: string; preventDefault: () => void }) => {
+      if (destination(event.url, true) !== 'view') event.preventDefault()
+    }
+    popup.webContents.on('will-navigate', guard)
+    popup.webContents.on('will-redirect', guard)
+    popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   })
   contents.on('before-input-event', (event, input) => {
     if (
