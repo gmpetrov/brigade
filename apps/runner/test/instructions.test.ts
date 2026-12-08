@@ -255,6 +255,37 @@ test('work goes on in a thread of its own with start_thread; no Tasks board is l
   assert.doesNotMatch(child, /## Big goals/)
 })
 
+test('a new goal that builds on work this thread has not delivered is a child thread, not a thread of its own', () => {
+  // A side chat built on a side panel's unmerged branch went to a thread of its own: nobody kept
+  // the two branches in step, and the side panel's thread lost sight of it.
+  const code = textFor({
+    git: {
+      token: 'x',
+      url: 'https://github.com',
+      author: { name: 'Riley', email: 'riley@example.com' },
+    },
+  })
+  assert.match(
+    code,
+    /## Big goals[\s\S]*builds on work of this thread not yet delivered[\s\S]*`start_child`, with this thread's branch in `repos`/,
+  )
+  assert.match(
+    code,
+    /When it stands on its own \(for code, it starts from the default branch\), give it a thread of its own/,
+  )
+  assert.match(code, /never to keep a context/)
+  assert.match(
+    code,
+    /## Child threads[\s\S]*builds on this thread's work not yet delivered \(see Big goals\)/,
+  )
+  const noCode = textFor({})
+  assert.match(
+    noCode,
+    /builds on work of this thread not yet delivered \(a draft not yet approved\)/,
+  )
+  assert.doesNotMatch(noCode, /`repos`|default branch\)/)
+})
+
 test("a playbook's run keeps a customer's idea with file_idea, and starts no thread outside it", () => {
   const playbook = { installationId: 'i', runId: 'r', name: 'Support', apps: ['gmail'] }
   const live = textFor({ origin: 'trigger', playbook })

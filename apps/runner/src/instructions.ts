@@ -922,9 +922,24 @@ const bigGoals = (spec: ThreadSpec) =>
   'result for them to try at the end (for code, one pull request). Do not cut it into steps for them to review or ' +
   'ask them to approve a plan; ask only for what you cannot go on without, such as a decision only they can make, ' +
   'when you reach it.\n\n' +
-  'If this thread is about that goal, do it here. If the goal came up while talking about something else, give ' +
-  'it a thread of its own: `start_thread` with a brief that stands alone (the goal, what done looks like, links ' +
-  'to the specs), then say here in a line that it goes on in its own thread, by its title.\n\n' +
+  'If this thread is about that goal, do it here. If the goal came up while talking about something else, ' +
+  'choose by what it builds on. When it builds on work of this thread not yet delivered (' +
+  (spec.git ? 'a branch or pull request of this thread not yet merged, ' : '') +
+  'a draft not yet approved) or changes the same ' +
+  (spec.git ? 'code' : 'documents') +
+  ', make it a child thread (`start_child`' +
+  (spec.git ? ", with this thread's branch in `repos`" : '') +
+  '): this thread keeps the two in step (' +
+  (spec.git
+    ? 'brings its later changes to the child, decides which merges first'
+    : 'passes on its later changes') +
+  ') and is done only once the child has reported. When it stands on its own' +
+  (spec.git ? ' (for code, it starts from the default branch)' : '') +
+  ', give it a thread of its own: `start_thread` with a brief that stands alone (the goal, what done looks ' +
+  'like, links to the specs), then say here in a line that it goes on in its own thread, by its title. Neither ' +
+  'sees this conversation: what they share with it is the brief' +
+  (spec.git ? ' and the branch' : '') +
+  ', so choose by that dependency, never to keep a context.\n\n' +
   'Its parts get no thread of their own: do them yourself, and start a child thread only as Child threads says.\n\n' +
   'Check it before you hand it over: for code, tests and typecheck pass' +
   (spec.git && reviewPolicy(spec) === 'teammate'
@@ -1323,7 +1338,8 @@ const children = (spec: ThreadSpec) =>
     : '## Child threads\n\n' +
       'A child thread (`start_child`) is work in a fresh context beside this thread, shown here and not in the ' +
       'sidebar. Start one when the work must outlive your turn (hours of work, or waiting on something), is for ' +
-      'another teammate and its result comes back here (a review, other skills or access), or may need a person. ' +
+      'another teammate and its result comes back here (a review, other skills or access), may need a person, ' +
+      "or is a new goal that builds on this thread's work not yet delivered (see Big goals). " +
       'Otherwise do it yourself' +
       (spec.teammate.harness === 'claude_code'
         ? ', with your sub-agents (the Agent tool) for parallel or side work: they share your folder and your turn'
