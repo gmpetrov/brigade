@@ -398,6 +398,26 @@ test(
     assert.equal(await asOfNow(computerId, kept as never), null)
     assert.equal(await commandExpired(kept.commandId), true)
     assert.equal(await sideChatsAtWork(db, parent.id), false)
+    // What a turn taken in before needs to end still goes: an answer to its question.
+    const answer = {
+      type: 'thread.answer',
+      commandId: `cmd-answer-${chat.id}`,
+      thread: { sessionId: chat.id },
+      questionId: 'q1',
+      answer: 'Yes',
+    }
+    await prisma.runnerCommand.create({
+      data: {
+        id: answer.commandId,
+        ...scope,
+        computerId,
+        sessionId: chat.id,
+        type: 'thread.answer',
+        message: answer,
+      } as never,
+    })
+    assert.ok(await asOfNow(computerId, answer as never))
+    assert.equal(await commandExpired(answer.commandId), false)
   },
 )
 

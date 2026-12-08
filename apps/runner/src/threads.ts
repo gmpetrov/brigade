@@ -1019,6 +1019,13 @@ export class Threads {
       }
       this.threads.delete(sessionId)
     }
+    // A side chat working in its folder (ThreadSpec.side), taken in before the move began (the
+    // API sends it no new turn once the move is on): the folder goes once its turns end.
+    await Promise.all(
+      [...this.sideParents]
+        .filter(([, parent]) => parent === sessionId)
+        .map(([chat]) => this.threads.get(chat)?.queue.catch(() => undefined)),
+    )
     await this.options.previews
       .stop(sessionId, 'The thread moved to another computer.')
       .catch(() => undefined)

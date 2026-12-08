@@ -81,7 +81,7 @@ import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import { toInfo } from '../attachments.js'
 import { openWidget } from '../widgets.js'
-import { isKept } from '../runner-commands.js'
+import { commandExpired, isKept } from '../runner-commands.js'
 import { audit } from '../audit.js'
 import {
   requireProfileForTeammate,
@@ -1580,8 +1580,15 @@ export const threads = new Hono<AppEnv>()
     // The sender's id names its command, so the same message sent again (Retry after a reply
     // that never came back) reaches the computer once: kept already, it went.
     const commandId = messageId && !moveTo ? `message:${thread.id}:${messageId}` : undefined
-    if (commandId && (await isKept(commandId)))
+    if (commandId && (await isKept(commandId))) {
+      // Dropped as its side chat's thread began moving (asOfNow): refused again, never "sent".
+      if ((thread as { side?: boolean }).side && (await commandExpired(commandId)))
+        throw new HTTPException(409, {
+          message:
+            'This side chat’s thread moved to another computer. Open a new side chat beside it there.',
+        })
       return c.json({ ok: true, paused: false, delivery: 'sent' })
+    }
     // A playbook's run a member writes in joins their Threads, and counts as stepping in.
     await surface(db, thread, true)
     // A design picked from the thread's options: checked first, copied once the message is sent.

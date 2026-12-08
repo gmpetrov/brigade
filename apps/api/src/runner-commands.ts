@@ -222,10 +222,13 @@ export async function asOfNow(computerId: string, message: DurableCommand) {
       parent: { select: { computerId: true, move: true } },
     },
   })
-  // A side chat works in its thread's folder (docs/side-panel.md): nothing goes once that thread
-  // is moving or gone elsewhere. Kept before this check, so a move that began meanwhile saw it
-  // pending and waits for it (sideChatsAtWork): once expired, it goes on (movesOn).
+  // A side chat works in its thread's folder (docs/side-panel.md): no new turn goes once that
+  // thread is moving or gone elsewhere. Kept before this check, so a move that began meanwhile
+  // saw it pending and waits for it (sideChatsAtWork): once expired, it goes on (movesOn). What
+  // a turn taken in before needs to end (an answer, a decision, a stop) still goes: the move
+  // waits for that turn, and the runner hands the folder over once it ended (Threads.handOver).
   const sideAway =
+    message.type === 'thread.prompt' &&
     session?.side &&
     (!session.parent || session.parent.computerId !== computerId || session.parent.move)
   if (session?.computerId !== computerId || sideAway) {
