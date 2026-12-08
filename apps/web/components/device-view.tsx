@@ -202,6 +202,9 @@ export function DeviceView({
   }, [hidden, activeDevice, loadList])
 
   const openDevice = async (item: DeviceSummary) => {
+    // Another tab shows it already: that tab comes in front, its stream as it is, rather than
+    // opening it again, which would restart that stream.
+    if (taken?.includes(item.id) && onShown) return onShown(item.id)
     setOpeningId(item.id)
     setActionError(undefined)
     try {
