@@ -1724,6 +1724,8 @@ enum ConnectorKind {
   google_analytics
   /// Google Ads, on Brigade's Google client (no developer token), behind the google_ads feature.
   google_ads
+  /// Google Play (Play Console), on Brigade's Google client, behind the google_play feature.
+  google_play
   /// Brigade's own addresses on its mail domain (mails.brigade.lol), received and sent through
   /// Resend with Brigade's key: an agent's address, or a project's inbox. No credential.
   email

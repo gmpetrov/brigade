@@ -241,6 +241,7 @@ export const ConnectorKind = {
   google_search_console: 'google_search_console',
   google_analytics: 'google_analytics',
   google_ads: 'google_ads',
+  google_play: 'google_play',
   email: 'email'
 } as const
 

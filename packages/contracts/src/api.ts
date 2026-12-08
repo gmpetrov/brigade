@@ -166,6 +166,7 @@ export const ConnectGoogle = z.object({
     'google_search_console',
     'google_analytics',
     'google_ads',
+    'google_play',
   ]),
   returnTo: ReturnTo.optional(),
 })

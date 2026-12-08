@@ -1,0 +1,279 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { APP_FEATURES } from '@brigade/contracts'
+import type { ConnectorContext } from '../src/connectors/types.js'
+
+// The Google Play App (src/connectors/google-play.ts): reads and changes go through an edit,
+// deleted after a read or a failure, committed after a write; the app list and vitals come from
+// the Play Developer Reporting API.
+process.env.DATABASE_URL ??= 'postgresql://localhost:1/none'
+process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret'
+process.env.VAULT_KEY ??= Buffer.alloc(32).toString('base64')
+
+const { googlePlay } = await import('../src/connectors/google-play.js')
+const { GOOGLE_SCOPES } = await import('../src/connectors/google-oauth.js')
+const { appCatalog, connectors } = await import('../src/connectors/index.js')
+
+type Call = { url: string; method: string; body?: unknown; bytes?: number }
+
+const APP =
+  'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.example.app'
+const UPLOAD =
+  'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/com.example.app'
+
+/** A context whose fetch answers from `routes` (first match by method and URL prefix). */
+function fake(routes: [string, string, (call: Call) => Response][]) {
+  const calls: Call[] = []
+  const ctx = {
+    callId: 'call-1',
+    fetch: async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET'
+      let body: unknown
+      let bytes: number | undefined
+      if (typeof init?.body === 'string') body = JSON.parse(init.body)
+      else if (init?.body instanceof ReadableStream)
+        bytes = (await new Response(init.body).arrayBuffer()).byteLength
+      const call = { url, method, body, bytes }
+      calls.push(call)
+      const route = routes.find(([m, prefix]) => m === method && url.startsWith(prefix))
+      if (!route) throw new Error(`unexpected ${method} ${url}`)
+      return route[2](call)
+    },
+    openFile: async (id: string) => ({
+      name: id,
+      contentType: id.endsWith('.png') ? 'image/png' : 'application/octet-stream',
+      size: 5,
+      open: async () => new Response(new Uint8Array([1, 2, 3, 4, 5])).body!,
+    }),
+  } as unknown as ConnectorContext
+  return { ctx, calls }
+}
+
+const ok = (body: unknown) => Response.json(body)
+const fail = (status: number, message: string) => Response.json({ error: { message } }, { status })
+const run = (name: string, ctx: ConnectorContext, input: unknown) => {
+  const operation = googlePlay.operations[name]!
+  return operation.run(ctx, operation.input.parse(input))
+}
+const edit = (): [string, string, (call: Call) => Response] => [
+  'POST',
+  `${APP}/edits`,
+  (c) => (c.url === `${APP}/edits` ? ok({ id: 'e1' }) : ok({})),
+]
+
+test('Google Play is a built-in App behind the google_play feature', () => {
+  assert.equal(connectors.google_play, googlePlay)
+  assert.equal(appCatalog.google_play.name, 'Google Play')
+  assert.equal(APP_FEATURES.google_play, 'google_play')
+})
+
+test('Google Play asks for the publisher and reporting scopes, and the address', () => {
+  assert.deepEqual(GOOGLE_SCOPES.google_play, [
+    'https://www.googleapis.com/auth/androidpublisher',
+    'https://www.googleapis.com/auth/playdeveloperreporting',
+    'https://www.googleapis.com/auth/userinfo.email',
+  ])
+})
+
+test('reading releases opens an edit and deletes it, never commits', async () => {
+  const { ctx, calls } = fake([
+    edit(),
+    [
+      'GET',
+      `${APP}/edits/e1/tracks`,
+      () => ok({ tracks: [{ track: 'production', releases: [{ versionCodes: ['7'] }] }] }),
+    ],
+    ['DELETE', `${APP}/edits/e1`, () => ok({})],
+  ])
+  const result = (await run('play_get_releases', ctx, { packageName: 'com.example.app' })) as {
+    tracks: unknown[]
+  }
+  assert.equal(result.tracks.length, 1)
+  assert.deepEqual(
+    calls.map((c) => `${c.method} ${c.url.replace(APP, '')}`),
+    ['POST /edits', 'GET /edits/e1/tracks', 'DELETE /edits/e1'],
+  )
+})
+
+test('a staged rollout sends its fraction and commits the edit', async () => {
+  const { ctx, calls } = fake([
+    edit(),
+    ['PUT', `${APP}/edits/e1/tracks/production`, (c) => ok(c.body)],
+  ])
+  await run('play_update_release', ctx, {
+    packageName: 'com.example.app',
+    track: 'production',
+    versionCodes: [42],
+    status: 'inProgress',
+    userFraction: 0.1,
+    releaseNotes: [{ language: 'en-US', text: 'Fixes' }],
+  })
+  const put = calls.find((c) => c.method === 'PUT')!
+  assert.deepEqual(put.body, {
+    track: 'production',
+    releases: [
+      {
+        versionCodes: ['42'],
+        status: 'inProgress',
+        userFraction: 0.1,
+        releaseNotes: [{ language: 'en-US', text: 'Fixes' }],
+      },
+    ],
+  })
+  assert.equal(calls.at(-1)!.url, `${APP}/edits/e1:commit`)
+})
+
+test('a staged rollout without a fraction is refused, and its edit deleted', async () => {
+  const { ctx, calls } = fake([edit(), ['DELETE', `${APP}/edits/e1`, () => ok({})]])
+  await assert.rejects(
+    run('play_update_release', ctx, {
+      packageName: 'com.example.app',
+      track: 'production',
+      versionCodes: ['42'],
+      status: 'inProgress',
+    }),
+    /userFraction/,
+  )
+  assert.equal(calls.at(-1)!.method, 'DELETE')
+})
+
+test('changes kept from review commit with changesNotSentForReview', async () => {
+  const { ctx, calls } = fake([
+    edit(),
+    ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
+  ])
+  await run('play_update_release', ctx, {
+    packageName: 'com.example.app',
+    track: 'internal',
+    versionCodes: ['3'],
+    status: 'completed',
+    sendForReview: false,
+  })
+  assert.equal(calls.at(-1)!.url, `${APP}/edits/e1:commit?changesNotSentForReview=true`)
+})
+
+test('a commit refused for manual review says how to go on', async () => {
+  const { ctx } = fake([
+    [
+      'POST',
+      `${APP}/edits`,
+      (c) =>
+        c.url === `${APP}/edits`
+          ? ok({ id: 'e1' })
+          : fail(
+              400,
+              'Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true.',
+            ),
+    ],
+    ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
+    ['DELETE', `${APP}/edits/e1`, () => ok({})],
+  ])
+  await assert.rejects(
+    run('play_update_release', ctx, {
+      packageName: 'com.example.app',
+      track: 'internal',
+      versionCodes: ['3'],
+      status: 'completed',
+    }),
+    /sendForReview false/,
+  )
+})
+
+test('a bundle streams to the upload endpoint, then goes on the track as a draft', async () => {
+  const { ctx, calls } = fake([
+    edit(),
+    ['POST', `${UPLOAD}/edits/e1/bundles`, () => ok({ versionCode: 57 })],
+    ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
+  ])
+  const result = (await run('play_upload_bundle', ctx, {
+    packageName: 'com.example.app',
+    file: 'app.aab',
+    track: 'internal',
+  })) as { versionCode: number }
+  assert.equal(result.versionCode, 57)
+  const upload = calls.find((c) => c.url.startsWith(UPLOAD))!
+  assert.equal(upload.bytes, 5)
+  assert.match(upload.url, /uploadType=media/)
+  const put = calls.find((c) => c.method === 'PUT')!
+  assert.deepEqual(put.body, {
+    track: 'internal',
+    releases: [{ versionCodes: ['57'], status: 'draft' }],
+  })
+  assert.equal(calls.at(-1)!.url, `${APP}/edits/e1:commit`)
+})
+
+test('a listing in a new language is made with PUT, an existing one patched', async () => {
+  for (const exists of [true, false]) {
+    const { ctx, calls } = fake([
+      edit(),
+      ['GET', `${APP}/edits/e1/listings/fr-FR`, () => (exists ? ok({}) : fail(404, 'Not found'))],
+      ['PATCH', `${APP}/edits/e1/listings/fr-FR`, (c) => ok(c.body)],
+      ['PUT', `${APP}/edits/e1/listings/fr-FR`, (c) => ok(c.body)],
+    ])
+    await run('play_update_listing', ctx, {
+      packageName: 'com.example.app',
+      language: 'fr-FR',
+      shortDescription: 'Court',
+    })
+    const write = calls.find((c) => c.method === 'PATCH' || c.method === 'PUT')!
+    assert.equal(write.method, exists ? 'PATCH' : 'PUT')
+    assert.deepEqual(write.body, { language: 'fr-FR', shortDescription: 'Court' })
+  }
+})
+
+test('vitals rows are named by their dimensions and metrics, with the day', async () => {
+  const { ctx, calls } = fake([
+    [
+      'POST',
+      'https://playdeveloperreporting.googleapis.com/v1beta1/apps/com.example.app/crashRateMetricSet:query',
+      () =>
+        ok({
+          rows: [
+            {
+              startTime: { year: 2026, month: 12, day: 1 },
+              dimensions: [{ dimension: 'versionCode', int64Value: '42' }],
+              metrics: [
+                { metric: 'crashRate', decimalValue: { value: '0.0123' } },
+                { metric: 'distinctUsers', decimalValue: { value: '800' } },
+              ],
+            },
+          ],
+        }),
+    ],
+  ])
+  const result = (await run('play_vitals', ctx, {
+    packageName: 'com.example.app',
+    startDate: '2026-12-01',
+    endDate: '2026-12-02',
+    dimensions: ['versionCode'],
+  })) as { rows: unknown[] }
+  assert.deepEqual(result.rows, [
+    { date: '2026-12-01', versionCode: '42', crashRate: 0.0123, distinctUsers: 800 },
+  ])
+  const body = calls[0]!.body as { timelineSpec: { startTime: unknown } }
+  assert.deepEqual(body.timelineSpec.startTime, {
+    year: 2026,
+    month: 12,
+    day: 1,
+    timeZone: { id: 'America/Los_Angeles' },
+  })
+})
+
+test('apps are listed from the reporting API, every page', async () => {
+  const { ctx } = fake([
+    [
+      'GET',
+      'https://playdeveloperreporting.googleapis.com/v1beta1/apps:search',
+      (c) =>
+        c.url.includes('pageToken')
+          ? ok({ apps: [{ packageName: 'com.b', displayName: 'B' }] })
+          : ok({ apps: [{ packageName: 'com.a', displayName: 'A' }], nextPageToken: 'n' }),
+    ],
+  ])
+  assert.deepEqual(await run('play_list_apps', ctx, {}), {
+    apps: [
+      { packageName: 'com.a', name: 'A' },
+      { packageName: 'com.b', name: 'B' },
+    ],
+  })
+})
