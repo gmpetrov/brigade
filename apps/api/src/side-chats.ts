@@ -12,6 +12,7 @@ import {
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { mayWrite } from './account-sharing.js'
+import { deleteThread } from './thread-delete.js'
 import { audit } from './audit.js'
 import { prisma, type Scope, type ScopedDb } from './db.js'
 import { hubs, threadUpdated } from './hub.js'
@@ -23,6 +24,8 @@ export const SIDE_CHATS_MAX = 20
 
 /** The parent's events read for the digest at most: its latest, after its last finished turn. */
 const DIGEST_EVENTS = 400
+
+const isAdmin = (scope: WorkspaceScope) => scope.role === 'owner' || scope.role === 'admin'
 
 /** "Side chat", then "Side chat 2"…: the next free number among the thread's. */
 export function sideChatTitle(taken: string[]) {
@@ -100,7 +103,20 @@ export async function openSideChat(db: ScopedDb, scope: WorkspaceScope, parentId
   return { ...created, createdAt: created.createdAt.toISOString(), used: false }
 }
 
-/** A thread's side chats, oldest first, each with whether a message was ever sent in it. */
+/**
+ * A side chat nothing was ever asked in: idle, with no event, no ticket (a cap holding its first
+ * message) and no command for its computer (a message on its way, queued for a computer that
+ * starts). Anything else is used, and closing its tab keeps it.
+ */
+const UNUSED = {
+  side: true,
+  status: 'idle',
+  events: { none: {} },
+  tickets: { none: {} },
+  runnerCommands: { none: {} },
+} as const
+
+/** A thread's side chats, oldest first, each with whether it was ever used (UNUSED). */
 export async function sideChatsOf(db: ScopedDb, parentId: string) {
   const rows = await db.session.findMany({
     where: { parentId, side: true },
@@ -108,13 +124,64 @@ export async function sideChatsOf(db: ScopedDb, parentId: string) {
     orderBy: { createdAt: 'asc' },
   })
   if (!rows.length) return []
-  const sent = await db.sessionEvent.groupBy({
-    by: ['sessionId'],
-    where: { sessionId: { in: rows.map((r) => r.id) }, type: 'message.user' },
-    _count: { _all: true },
+  const unused = await db.session.findMany({
+    where: { id: { in: rows.map((r) => r.id) }, ...UNUSED },
+    select: { id: true },
   })
-  const used = new Set(sent.map((s) => s.sessionId))
-  return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), used: used.has(r.id) }))
+  const fresh = new Set(unused.map((r) => r.id))
+  return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), used: !fresh.has(r.id) }))
+}
+
+/**
+ * A side chat's tab closed (its ×): the server decides. One never used (UNUSED) goes for good, as
+ * its trash would; one used, or with a message accepted or on its way, stays. `deleted` says which.
+ */
+export async function closeSideChat(
+  db: ScopedDb,
+  scope: WorkspaceScope,
+  parentId: string,
+  chatId: string,
+) {
+  const chat = await db.session.findFirst({
+    where: { id: chatId, parentId, side: true },
+    select: { id: true, startedByMemberId: true },
+  })
+  if (!chat) return { deleted: false }
+  // Only its opener, or an admin, deletes it, as any thread.
+  if (chat.startedByMemberId !== scope.memberId && !isAdmin(scope)) return { deleted: false }
+  if (!(await db.session.count({ where: { id: chat.id, ...UNUSED } }))) return { deleted: false }
+  await deleteThread(db, scope, { type: 'member', id: scope.memberId }, chat.id)
+  void hubs.get(scope.workspaceId).broadcast(threadUpdated(chat.id, 'deleted'))
+  void hubs.get(scope.workspaceId).broadcast(threadUpdated(parentId, 'idle'))
+  return { deleted: true }
+}
+
+/**
+ * Why a message cannot go to this side chat now, if it is one: its thread moved (or is moving) to
+ * another computer, where the folder and conversation it works from now are; or its computer's
+ * runner is too old to run it in its thread's folder. Undefined for any other thread.
+ */
+export async function sideChatRefusal(thread: {
+  id: string
+  workspaceId: string
+  side?: boolean
+  parentId: string | null
+  computer: { id: string; name: string }
+}) {
+  if (!thread.side) return undefined
+  const parent = thread.parentId
+    ? await prisma.session.findFirst({
+        where: { id: thread.parentId, workspaceId: thread.workspaceId },
+        select: { computerId: true, move: true },
+      })
+    : null
+  if (!parent) return 'The thread of this side chat is gone.'
+  if (parent.computerId !== thread.computer.id || parent.move)
+    return 'This side chat’s thread moved to another computer. Open a new side chat beside it there.'
+  const protocol = await hubs.get(thread.workspaceId).runnerProtocol(thread.computer.id)
+  if (protocol !== undefined && protocol < SIDE_CHAT_PROTOCOL)
+    return `Brigade on ${thread.computer.name} is too old for side chats. It updates by itself after a quiet while.`
+  return undefined
 }
 
 /**

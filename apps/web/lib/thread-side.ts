@@ -157,11 +157,14 @@ export function sideChatsKept(side: ThreadSide, ids: string[] | undefined): Thre
 }
 
 /**
- * What closing a side chat's tab (its ×) does: a side chat never used (no message sent in it)
- * goes for good; one used stays, reachable from the thread's details, its tab closed.
+ * What closing a side chat's tab (its ×) does: for a side chat never used, with no message on its
+ * way from this page (`sending`), the server is asked to delete it, and decides (it keeps one a
+ * message reached meanwhile); one used only closes, reachable from the thread's details.
  */
-export const sideChatOnClose = (chat: { used: boolean } | undefined): 'delete' | 'close' =>
-  chat && !chat.used ? 'delete' : 'close'
+export const sideChatOnClose = (
+  chat: { used: boolean } | undefined,
+  sending = false,
+): 'delete' | 'close' => (chat && !chat.used && !sending ? 'delete' : 'close')
 
 /** A new terminal tab: the next number after those open. */
 export function newTerminal(side: ThreadSide, id: string): SideTab {

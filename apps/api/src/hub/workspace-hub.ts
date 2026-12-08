@@ -8,6 +8,7 @@ import {
   HEARTBEAT_PROTOCOL,
   OUTBOX_PROTOCOL,
   SETTLE_PROTOCOL,
+  SIDE_CHAT_PROTOCOL,
   type ApiToBrowser,
   type ApiToRunner,
   type RunnerToApi,
@@ -621,6 +622,10 @@ export class WorkspaceHub {
     if (kept.type === 'thread.prompt' && (await beingDeleted(this.workspaceId))) return
     // A runner too old to take it: it stays pending for one that is updated (MOOT_AFTER_MS).
     if (kept.type === 'thread.settle' && protocol < SETTLE_PROTOCOL) return
+    // A side chat's (ThreadSpec.side), queued while its computer was away, for a runner too old
+    // to run it in its parent's folder from its conversation: it would start afresh elsewhere.
+    // It stays pending for one that is updated, as a settle does.
+    if (sidesFor(kept) && protocol < SIDE_CHAT_PROTOCOL) return
     // Not where its thread is now: not sent.
     if (!(await asOfNow(computerId, kept))) return
     // Claimed, as it is now (runner-commands.ts).
@@ -1283,3 +1288,10 @@ export class DurableMap<V> {
 
 /** A connection's id. */
 export const connectionId = () => randomUUID()
+
+/** A command for a side chat (ThreadSpec.side): its thread's spec, or a later responder's, says so. */
+export const sidesFor = (message: DurableCommand) =>
+  'thread' in message &&
+  [message.thread, ...(message.type === 'thread.prompt' ? message.then : [])].some(
+    (spec) => !!spec.side,
+  )

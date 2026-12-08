@@ -26,6 +26,7 @@ import { describeError, hubs, threadUpdated } from './hub.js'
 import { isKept } from './runner-commands.js'
 import { goalCommandRefusal } from './goals.js'
 import { deleteThread } from './thread-delete.js'
+import { sideChatRefusal } from './side-chats.js'
 import { usableAccounts } from './routes/accounts.js'
 import {
   askedBy,
@@ -122,6 +123,9 @@ export async function promptThread(
     throw new HTTPException(409, {
       message: 'This thread is moving to another computer. Send this once it is there.',
     })
+  // A side chat whose thread moved away, or on a runner too old for one (src/side-chats.ts).
+  const sideRefused = await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])
+  if (sideRefused) throw new HTTPException(409, { message: sideRefused })
   // A prompt with a stable id tried again (after a restart): it went already, or a cap holds it.
   if (options.commandId) {
     if (await isKept(options.commandId)) return 'queued'
