@@ -158,7 +158,7 @@ export function BrowserBar({
             }
           }}
           className={cn(
-            'h-7 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 text-[0.8125rem] outline-none placeholder:text-muted-foreground hover:bg-muted/60 focus:border-ring focus:bg-background',
+            'h-7 w-full min-w-0 rounded-[6px] border border-transparent bg-transparent px-2 text-[0.8125rem] outline-none placeholder:text-muted-foreground hover:bg-muted/60 focus:border-ring focus:bg-background',
             !editing && 'truncate',
           )}
         />
