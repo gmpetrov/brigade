@@ -42,6 +42,7 @@ import {
 } from 'react'
 import { AppLoader } from '@/components/app-loader'
 import { ConnectAppsDialog, openConnectApps } from '@/components/connect-apps'
+import { DesktopUpdateCard } from '@/components/desktop-update-card'
 import { FeedbackDialog, openFeedback } from '@/components/feedback'
 import { FeedbackHintCard, FeedbackPointer, useFeedbackHint } from '@/components/feedback-hint'
 import { DocumentPanel, DocumentPanelProvider, DocumentsCorner } from '@/components/document-panel'
@@ -704,6 +705,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 <DemoBanner place="sidebar" />
                 {data?.guest && <GuestBanner onSave={() => setSaving('save')} />}
                 <CloudHoursBanner admin={isAdmin(data)} />
+                <DesktopUpdateCard />
                 {feedbackHint.visible && (
                   <FeedbackHintCard
                     onShow={(from) => {

@@ -9,6 +9,7 @@ import { closeFind, findAgain, openFind } from './find.js'
 import * as notifications from './notifications.js'
 import { startProviderSignIn } from './provider-sign-in.js'
 import { onDashboard } from './settings.js'
+import { readyVersion, restartToUpdate } from './updates.js'
 import { accountFullName } from './system-name.js'
 import { activeLink } from './workspaces.js'
 import { ctx } from './context.js'
@@ -16,7 +17,7 @@ import { linkInProgress } from './links.js'
 import { dashboardFrame, kindOf, setFrameColors, setNarrow, type WindowKind } from './windows.js'
 
 /** The bridge's version: the dashboard checks it before using what came later. */
-export const BRIDGE_VERSION = 4
+export const BRIDGE_VERSION = 5
 
 /** The kind of Brigade window a request comes from, from its top frame on the dashboard's site. */
 function senderKind(event: IpcMainEvent | IpcMainInvokeEvent): WindowKind | undefined {
@@ -120,6 +121,16 @@ export function registerBridge() {
   ipcMain.handle('brigade:computer', (event) => {
     if (from(event) !== 'main') throw new Error('Not allowed.')
     return computerState()
+  })
+
+  // A downloaded update, for the dashboard's card, and its Restart (updates.ts).
+  ipcMain.handle('brigade:update:ready', (event) => {
+    if (from(event) !== 'main') throw new Error('Not allowed.')
+    return readyVersion()
+  })
+  ipcMain.handle('brigade:update:restart', async (event) => {
+    if (from(event) !== 'main') throw new Error('Not allowed.')
+    if (readyVersion()) await restartToUpdate()
   })
 
   ipcMain.handle('brigade:sign-in', async (event) => {

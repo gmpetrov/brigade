@@ -151,6 +151,17 @@ else if (info)
     signInWithBrowser: () => ipcRenderer.invoke('brigade:sign-in'),
     /** Browser tabs over the page: the dashboard window only. */
     ...(info.window === 'main' && { browser }),
+    /** A downloaded update (updates.ts): its version, null before; Restart installs it. */
+    ...(info.window === 'main' && {
+      update: {
+        ready: () => ipcRenderer.invoke('brigade:update:ready'),
+        restart: () => ipcRenderer.invoke('brigade:update:restart'),
+        onChange: (handle: (version: string | null) => void) =>
+          listen('brigade:update', (version) =>
+            handle(typeof version === 'string' ? version : null),
+          ),
+      },
+    }),
     /** ⌘W, from the app's menu (menu.ts): the tab in front beside the thread closes. */
     ...(info.window === 'main' && {
       tabs: { onClose: (handle: () => void) => listen('brigade:close-tab', () => handle()) },
