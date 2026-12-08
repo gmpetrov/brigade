@@ -15,7 +15,10 @@ CREATE TABLE "ConnectorLease" (
 CREATE INDEX "ConnectorLease_workspaceId_idx" ON "ConnectorLease"("workspaceId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ConnectorLease_connectionId_key_key" ON "ConnectorLease"("connectionId", "key");
+CREATE UNIQUE INDEX "ConnectorLease_key_key" ON "ConnectorLease"("key");
+
+-- CreateIndex
+CREATE INDEX "ConnectorLease_connectionId_idx" ON "ConnectorLease"("connectionId");
 
 -- AddForeignKey
 ALTER TABLE "ConnectorLease" ADD CONSTRAINT "ConnectorLease_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;

@@ -1294,7 +1294,7 @@ model Wakeup {
   @@index([sessionId, status])
 }
 
-/// A connector's change in progress on one object of an account (a Google Play app's edit), so
+/// A connector's change in progress on one object at a provider (a Google Play app's edit), so
 /// two calls never overlap on it: one holds it until it is done, or until `until` if it died.
 model ConnectorLease {
   id             String     @id @default(cuid())
@@ -1303,14 +1303,16 @@ model ConnectorLease {
   workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   connectionId   String
   connection     Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  /// What it guards within the connection, e.g. google_play:com.example.app.
-  key            String
+  /// What it guards at the provider, whichever connection or workspace reaches it, e.g.
+  /// google_play:com.example.app: the same Play app is one lease for every Brigade account.
+  key            String     @unique
   /// The call holding it.
   holder         String
+  /// Moved on while its call runs; a lease a dead call left goes after it.
   until          DateTime
 
-  @@unique([connectionId, key])
   @@index([workspaceId])
+  @@index([connectionId])
 }
 
 /// An email a teammate sent from a thread: a reply in its conversation wakes that thread, until

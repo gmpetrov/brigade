@@ -403,9 +403,9 @@ test('apps are listed from the reporting API, every page', async () => {
   })
 })
 
-test('a Play change runs under the app’s lease, and a second one at once is refused', async () => {
-  const { leases } = await import('../src/connector-leases.js')
-  const rows = new Map<string, { holder: string; until: Date }>()
+/** Lease rows in memory, as the unique key and the lease's queries see them. */
+function leaseRows() {
+  const rows = new Map<string, { holder: string; until: Date; connectionId: string }>()
   const db = {
     connectorLease: {
       deleteMany: async ({
@@ -422,18 +422,68 @@ test('a Play change runs under the app’s lease, and a second one at once is re
           rows.delete(where.key)
         return { count: 0 }
       },
-      create: async ({ data }: { data: { key: string; holder: string; until: Date } }) => {
+      create: async ({
+        data,
+      }: {
+        data: { key: string; holder: string; until: Date; connectionId: string }
+      }) => {
         if (rows.has(data.key)) throw Object.assign(new Error('unique'), { code: 'P2002' })
         rows.set(data.key, data)
         return data
       },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { key: string; holder: string }
+        data: { until: Date }
+      }) => {
+        const row = rows.get(where.key)
+        if (row?.holder === where.holder) row.until = data.until
+        return { count: row ? 1 : 0 }
+      },
     },
   } as never
+  return { rows, db }
+}
+
+/** A clock moved by hand, whose timers fire as it passes them. */
+function manualClock() {
+  let now = Date.parse('2026-12-08T22:00:00Z')
+  const timers = new Set<{ every: number; next: number; f: () => void }>()
+  return {
+    now: () => now,
+    every: (ms: number, f: () => void) => {
+      const t = { every: ms, next: now + ms, f }
+      timers.add(t)
+      return () => timers.delete(t)
+    },
+    advance(ms: number) {
+      const end = now + ms
+      for (;;) {
+        const due = [...timers].filter((t) => t.next <= end).sort((a, b) => a.next - b.next)[0]
+        if (!due) break
+        now = due.next
+        due.next += due.every
+        due.f()
+      }
+      now = end
+    },
+  }
+}
+
+const SCOPE = { organizationId: 'org-1', workspaceId: 'ws-1' }
+const OTHER = { organizationId: 'org-2', workspaceId: 'ws-2' }
+
+test('a Play app is one lease for every connection: a second change is refused, then goes', async () => {
+  const { leases } = await import('../src/connector-leases.js')
+  const { rows, db } = leaseRows()
+  const clock = manualClock()
   let release!: () => void
   const paused = new Promise<void>((r) => (release = r))
   const { ctx: first } = fake([
-    ['POST', `${APP}/edits`, (c) => (c.url === `${APP}/edits` ? ok({ id: 'e1' }) : ok({}))],
-    ['GET', `${APP}/edits/e1/tracks/`, () => ok({ track: 'internal', releases: [] })],
+    edit(),
+    track(),
     ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
   ])
   const firstFetch = first.fetch
@@ -441,9 +491,10 @@ test('a Play change runs under the app’s lease, and a second one at once is re
     if (init?.method === 'PUT') await paused
     return firstFetch(url, init)
   }
-  first.exclusive = leases(db, 'conn-1', 'call-1')
+  first.exclusive = leases(SCOPE, 'conn-1', 'call-1', db, clock)
+  // The same Google login connected in another workspace: another connection, the same app.
   const { ctx: second, calls: secondCalls } = fake([])
-  second.exclusive = leases(db, 'conn-1', 'call-2')
+  second.exclusive = leases(OTHER, 'conn-2', 'call-2', db, clock)
   const input = {
     packageName: 'com.example.app',
     track: 'internal',
@@ -457,12 +508,50 @@ test('a Play change runs under the app’s lease, and a second one at once is re
   release()
   await running
   assert.equal(rows.size, 0, 'the lease is let go once the change is done')
-  // Then the next change goes.
   const { ctx: third } = fake([
     edit(),
     track(),
     ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
   ])
-  third.exclusive = leases(db, 'conn-1', 'call-3')
+  third.exclusive = leases(OTHER, 'conn-2', 'call-3', db, clock)
   await run('play_update_release', third, input)
+})
+
+test('a running change keeps its lease past its first expiry; an abandoned one is taken over', async () => {
+  const { leases, LEASE_MS } = await import('../src/connector-leases.js')
+  const { rows, db } = leaseRows()
+  const clock = manualClock()
+  let finish!: () => void
+  const running = leases(
+    SCOPE,
+    'conn-1',
+    'call-1',
+    db,
+    clock,
+  )('google_play:com.a', () => new Promise<void>((r) => (finish = r)))
+  await new Promise((r) => setTimeout(r, 0))
+  // A slow upload, three lease lengths on: still renewed, so another call is refused.
+  clock.advance(3 * LEASE_MS)
+  await new Promise((r) => setTimeout(r, 0))
+  await assert.rejects(
+    leases(OTHER, 'conn-2', 'call-2', db, clock)('google_play:com.a', async () => 'x'),
+    /in progress/,
+  )
+  finish()
+  await running
+  // A call that died holding it: its row stays, nobody renews it.
+  rows.set('google_play:com.b', {
+    holder: 'dead',
+    connectionId: 'conn-1',
+    until: new Date(clock.now() + LEASE_MS),
+  })
+  await assert.rejects(
+    leases(SCOPE, 'conn-1', 'call-3', db, clock)('google_play:com.b', async () => 'x'),
+    /in progress/,
+  )
+  clock.advance(LEASE_MS + 1)
+  assert.equal(
+    await leases(SCOPE, 'conn-1', 'call-4', db, clock)('google_play:com.b', async () => 'taken'),
+    'taken',
+  )
 })

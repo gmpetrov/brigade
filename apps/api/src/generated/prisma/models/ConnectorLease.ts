@@ -14,7 +14,7 @@ import type * as Prisma from "../internal/prismaNamespace.js"
 
 /**
  * Model ConnectorLease
- * A connector's change in progress on one object of an account (a Google Play app's edit), so
+ * A connector's change in progress on one object at a provider (a Google Play app's edit), so
  * two calls never overlap on it: one holds it until it is done, or until `until` if it died.
  */
 export type ConnectorLeaseModel = runtime.Types.Result.DefaultSelection<Prisma.$ConnectorLeasePayload>
@@ -217,19 +217,18 @@ export type ConnectorLeaseOrderByWithRelationInput = {
 
 export type ConnectorLeaseWhereUniqueInput = Prisma.AtLeast<{
   id?: string
-  connectionId_key?: Prisma.ConnectorLeaseConnectionIdKeyCompoundUniqueInput
+  key?: string
   AND?: Prisma.ConnectorLeaseWhereInput | Prisma.ConnectorLeaseWhereInput[]
   OR?: Prisma.ConnectorLeaseWhereInput[]
   NOT?: Prisma.ConnectorLeaseWhereInput | Prisma.ConnectorLeaseWhereInput[]
   organizationId?: Prisma.StringFilter<"ConnectorLease"> | string
   workspaceId?: Prisma.StringFilter<"ConnectorLease"> | string
   connectionId?: Prisma.StringFilter<"ConnectorLease"> | string
-  key?: Prisma.StringFilter<"ConnectorLease"> | string
   holder?: Prisma.StringFilter<"ConnectorLease"> | string
   until?: Prisma.DateTimeFilter<"ConnectorLease"> | Date | string
   workspace?: Prisma.XOR<Prisma.WorkspaceScalarRelationFilter, Prisma.WorkspaceWhereInput>
   connection?: Prisma.XOR<Prisma.ConnectionScalarRelationFilter, Prisma.ConnectionWhereInput>
-}, "id" | "connectionId_key">
+}, "id" | "key">
 
 export type ConnectorLeaseOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -333,11 +332,6 @@ export type ConnectorLeaseListRelationFilter = {
 
 export type ConnectorLeaseOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
-}
-
-export type ConnectorLeaseConnectionIdKeyCompoundUniqueInput = {
-  connectionId: string
-  key: string
 }
 
 export type ConnectorLeaseCountOrderByAggregateInput = {
@@ -701,13 +695,17 @@ export type $ConnectorLeasePayload<ExtArgs extends runtime.Types.Extensions.Inte
     workspaceId: string
     connectionId: string
     /**
-     * What it guards within the connection, e.g. google_play:com.example.app.
+     * What it guards at the provider, whichever connection or workspace reaches it, e.g.
+     * google_play:com.example.app: the same Play app is one lease for every Brigade account.
      */
     key: string
     /**
      * The call holding it.
      */
     holder: string
+    /**
+     * Moved on while its call runs; a lease a dead call left goes after it.
+     */
     until: Date
   }, ExtArgs["result"]["connectorLease"]>
   composites: {}

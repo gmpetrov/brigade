@@ -516,7 +516,7 @@ export async function handleConnectorCall(
         fetch,
         callId: call.callId,
         settings: connection.settings,
-        exclusive: leases(db, connection.id, call.callId),
+        exclusive: leases(scope, connection.id, call.callId),
         keepFile: async (file) => {
           const ref = await keepConnectorFile(db, scope, session, connection.id, file, { fetch })
           kept.push(ref)

@@ -926,7 +926,7 @@ export async function callToolOperation(
     keepFile: noFiles,
     openFile: noFiles,
     settings: connection.settings,
-    exclusive: leases(db, connection.id, callId),
+    exclusive: leases(scope, connection.id, callId),
     // Gmail reads what Brigade keeps of its mailbox: its workspace and account.
     ...(connection.kind === 'gmail' ? { scope, connectionId: connection.id } : {}),
   }
