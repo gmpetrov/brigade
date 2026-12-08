@@ -317,6 +317,13 @@ export async function retryThread(
     throw new HTTPException(409, {
       message: 'That computer is offline. Start its runner and try again.',
     })
+  // A side chat whose thread began moving while this was on its way: not sent (asOfNow).
+  if ((thread as { side?: boolean }).side && (await commandExpired(commandId)))
+    throw new HTTPException(409, {
+      message:
+        (await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])) ??
+        'This side chat’s thread moved to another computer. Open a new side chat beside it there.',
+    })
   if (usagePaused) {
     const resolved = await db.ticket.updateMany({
       where: { sessionId: thread.id, status: 'open', type: 'usage_limit' },

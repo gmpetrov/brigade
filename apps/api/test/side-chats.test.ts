@@ -418,6 +418,25 @@ test(
     })
     assert.ok(await asOfNow(computerId, answer as never))
     assert.equal(await commandExpired(answer.commandId), false)
+    // A retry starts a turn, as a message does: it does not go.
+    const retry = {
+      type: 'thread.retry',
+      commandId: `cmd-retry-${chat.id}`,
+      thread: { sessionId: chat.id },
+      error: 'Failed',
+    }
+    await prisma.runnerCommand.create({
+      data: {
+        id: retry.commandId,
+        ...scope,
+        computerId,
+        sessionId: chat.id,
+        type: 'thread.retry',
+        message: retry,
+      } as never,
+    })
+    assert.equal(await asOfNow(computerId, retry as never), null)
+    assert.equal(await commandExpired(retry.commandId), true)
   },
 )
 
