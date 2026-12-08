@@ -590,6 +590,8 @@ async function start() {
     output: (terminalId, data) => connection.send({ type: 'terminal.output', terminalId, data }),
     exit: (terminalId, code) => connection.send({ type: 'terminal.exit', terminalId, code }),
     event: (sessionId, event) => connection.sendEvent(outbox.push(sessionId, event)),
+    note: (sessionId, text) => threads.noteFromOutside(sessionId, text),
+    inControl: (sessionId) => threads.inControl(sessionId),
   })
   // A thread that moved here: its events go on after the API's, and what this runner kept of it from before goes.
   const arrive = (spec: Pick<ThreadSpec, 'sessionId' | 'moved'>) => {
@@ -710,6 +712,7 @@ async function start() {
               message.memberId,
               message.cols,
               message.rows,
+              message.memberName,
             ),
           )
           .catch((error) => {
@@ -722,6 +725,8 @@ async function start() {
           })
       case 'terminal.input':
         return terminals.input(message.terminalId, message.data)
+      case 'terminal.resize':
+        return terminals.resize(message.terminalId, message.cols, message.rows)
       case 'terminal.close':
         return terminals.close(message.terminalId)
       case 'account.login.start':

@@ -1,5 +1,6 @@
 // Messages on the one WebSocket between a runner and the API.
 import { z } from 'zod'
+import { TerminalCols, TerminalRows } from './terminals.js'
 import { ThreadAttachmentRef } from './attachments.js'
 import { ThreadBrowserProfile } from './browser-profiles.js'
 import { CredentialUse, TeammateCredentialSave } from './credentials.js'
@@ -1512,14 +1513,26 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     memberId: z.string(),
     note: z.string(),
   }),
-  /** A terminal in the thread's directory, as the teammate's user. Output streams back. */
+  /**
+   * A terminal in the thread's directory: on a cloud computer as the teammate's user, on a member's
+   * own computer (TERMINAL_PROTOCOL) as that member, in their login shell. Output streams back.
+   */
   z.object({
     type: z.literal('terminal.open'),
     terminalId: z.string(),
     thread: ThreadSpec,
     memberId: z.string(),
-    cols: z.number().int().min(20).max(400),
-    rows: z.number().int().min(5).max(200),
+    /** Who opened it, for the note the thread gets of what they ran (TERMINAL_PROTOCOL). */
+    memberName: z.string().max(200).optional(),
+    cols: TerminalCols,
+    rows: TerminalRows,
+  }),
+  /** The terminal's new size (TERMINAL_PROTOCOL): set on its shell's terminal, which redraws. */
+  z.object({
+    type: z.literal('terminal.resize'),
+    terminalId: z.string(),
+    cols: TerminalCols,
+    rows: TerminalRows,
   }),
   z.object({
     type: z.literal('terminal.input'),

@@ -817,6 +817,11 @@ export class Threads {
     return new Set([...this.threads.values()].flatMap((t) => t.takeover?.teammateId ?? []))
   }
 
+  /** Whether a person has control of the thread now (a takeover). */
+  inControl(sessionId: string) {
+    return Boolean(this.threads.get(sessionId)?.takeover)
+  }
+
   /** A person takes control: the teammate stops now, or after its current turn. */
   takeover(spec: ThreadSpec, memberId: string, interrupt: boolean) {
     const thread = this.thread(spec.sessionId)

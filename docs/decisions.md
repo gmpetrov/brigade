@@ -304,6 +304,21 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   desktop comes from the provider. The terminal runs as the teammate in the thread's directory, through `script`, and
   is relayed over the runner's existing socket. Each command run is logged as a `terminal.command` event under the
   member's name. Hand back sends the note and the files changed since takeover as the teammate's next message.
+- **Terminals** (from protocol 65, `TERMINAL_PROTOCOL`; `src/terminal-access.ts` in the API). Several per thread, each
+  its own `terminalId`, at most `TERMINALS_PER_THREAD` (8) open per member and thread. On the cloud computer, a terminal
+  needs no control: exactly the members who may take control (`controlRefusal`: not a viewer, nobody else in control)
+  open one, and the teammate keeps working; with an older runner, only in control, as before. On a member's own
+  computer, only its owner (`Computer.memberId`), never on Windows: the runner starts their login shell as them
+  (`$SHELL`, else their account's, else zsh on a Mac and bash on Linux) under `script` (BSD's on a Mac, util-linux's on
+  Linux) in the thread's folder, with startup files of Brigade's that run theirs and then record each command (zsh's
+  `preexec`, bash's `PROMPT_COMMAND`; other shells record nothing). The thread's `mayTerminal` says whether the
+  dashboard may offer one. `terminal.resize` sets the size the dashboard shows on the shell's own terminal: the shell
+  writes its name (`tty`) as it starts, and the runner runs `stty -F` (`-f` on a Mac) on it, as the shell's user, which
+  makes the kernel send SIGWINCH; the API sends no resize to an older runner. When a terminal ends (exit, close, the
+  dashboard gone) while nobody has control of the thread, its commands (clipped) and the files changed in its folder
+  since it opened go to the thread as Brigade's note (`thread.note`, `terminalNote`), which its teammates read with
+  their next turn; in control, the hand back tells, as before. Opening one is audited as `takeover.terminal_opened`
+  in control, else `thread.terminal_opened`.
 - **Idle stop.** Every minute the API stops cloud computers with no running thread and no activity for
   `IDLE_STOP_MINUTES` (default 30). Commands for a stopped computer start it and wait in memory (10 minutes) until its
   runner reconnects. boat trial accounts also impose a 2-hour auto-stop (`BOAT_AUTO_STOP_SECONDS`).

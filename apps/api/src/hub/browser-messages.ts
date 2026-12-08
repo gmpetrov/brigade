@@ -1,12 +1,18 @@
 // A dashboard's messages, as its workspace's hub takes them (src/hub/workspace-hub.ts): it
 // follows threads (their events replayed, then live), says when it is in view, and relays
-// takeover terminals to the runner that runs their shell.
-import { BrowserToApi, DEVICE_PROTOCOL } from '@brigade/contracts'
+// terminals to the runner that runs their shell.
+import {
+  BrowserToApi,
+  DEVICE_PROTOCOL,
+  TERMINAL_PROTOCOL,
+  TERMINALS_PER_THREAD,
+} from '@brigade/contracts'
 import { audit } from '../audit.js'
 import { sequenced, threadEvents } from '../cold-events.js'
 import { prisma, scoped } from '../db.js'
 import { featuresOfMember } from '../features.js'
 import { historyContext, pageStart } from '../thread-history.js'
+import { terminalRefusal } from '../terminal-access.js'
 import { specFor } from '../thread-spec.js'
 import type { BrowserConn } from './host.js'
 import type { WorkspaceHub } from './workspace-hub.js'
@@ -42,10 +48,20 @@ export async function onBrowserMessage(
     return
   }
   if (message.type === 'presence') return hub.notePresence(conn, message.visible)
-  if (message.type === 'terminal.input' || message.type === 'terminal.close') {
+  if (
+    message.type === 'terminal.input' ||
+    message.type === 'terminal.close' ||
+    message.type === 'terminal.resize'
+  ) {
     const terminal = conn.terminals.find((t) => t.terminalId === message.terminalId)
     if (!terminal) return
     if (message.type === 'terminal.close') hub.removeTerminal(conn, message.terminalId)
+    // An older runner has no resize: it keeps the size the terminal opened with.
+    if (
+      message.type === 'terminal.resize' &&
+      (hub.runnerProtocol(terminal.computerId) ?? 0) < TERMINAL_PROTOCOL
+    )
+      return
     hub.sendToRunner(terminal.computerId, message)
     return
   }
@@ -134,7 +150,11 @@ export async function onBrowserMessage(
     })
 }
 
-/** A takeover terminal on the thread's cloud computer: relayed between it and this dashboard. */
+/**
+ * A terminal on the thread's computer, relayed between it and this dashboard: on the cloud
+ * computer for a member who may take control, with control or without (the teammate keeps
+ * working); on a member's own computer for its owner only (src/terminal-access.ts).
+ */
 async function openTerminal(
   hub: WorkspaceHub,
   conn: BrowserConn,
@@ -146,7 +166,7 @@ async function openTerminal(
     where: { id: message.sessionId },
     include: {
       teammate: true,
-      computer: true,
+      computer: { include: { runner: { select: { platform: true, protocolVersion: true } } } },
       teammates: { include: { teammate: true }, orderBy: { joinedAt: 'asc' } },
       parent: { select: { id: true, title: true, parentId: true } },
       startedBy: { select: { suggestions: true } },
@@ -161,30 +181,46 @@ async function openTerminal(
     })
     hub.send(conn, { type: 'terminal.exit', terminalId: message.terminalId, code: null })
   }
-  if (!thread || thread.computer.kind !== 'cloud')
-    return fail('Terminals are only available on the cloud computer')
-  if (thread.controlledByMemberId !== scope.memberId) return fail('Take over the thread first')
+  if (!thread) return fail('Thread not found')
+  const refused = terminalRefusal(scope, thread, {
+    platform: thread.computer.runner?.platform,
+    protocolVersion:
+      hub.runnerProtocol(thread.computerId) ?? thread.computer.runner?.protocolVersion,
+  })
+  if (refused) return fail(refused)
   if (hub.terminalOf(message.terminalId)) return
+  if (hub.terminalsOf(scope.memberId, thread.id) >= TERMINALS_PER_THREAD)
+    return fail(
+      `You have ${TERMINALS_PER_THREAD} terminals open in this thread already. Close one to open another.`,
+    )
   hub.addTerminal(conn, {
     terminalId: message.terminalId,
     computerId: thread.computerId,
     sessionId: thread.id,
   })
-  const spec = await specFor(db, thread, { requireUsage: false }).catch(() => null)
+  const [spec, user] = await Promise.all([
+    specFor(db, thread, { requireUsage: false }).catch(() => null),
+    prisma.user.findUnique({ where: { id: scope.userId }, select: { name: true } }),
+  ])
   if (!spec) return fail('This thread has no account on this computer')
   await hub.dispatch(thread.computer, {
     type: 'terminal.open',
     terminalId: message.terminalId,
     thread: spec,
     memberId: scope.memberId,
+    ...(user?.name ? { memberName: user.name.slice(0, 200) } : {}),
     cols: message.cols,
     rows: message.rows,
   })
+  // In control, as before: part of the takeover. Without it, a terminal of its own.
+  const inControl =
+    thread.computer.kind === 'cloud' && thread.controlledByMemberId === scope.memberId
   await audit({
     ...scope,
     actor: { type: 'member', id: scope.memberId },
-    action: 'takeover.terminal_opened',
+    action: inControl ? 'takeover.terminal_opened' : 'thread.terminal_opened',
     target: { type: 'thread', id: thread.id },
+    ...(inControl ? {} : { data: { computer: thread.computer.kind } }),
   })
 }
 

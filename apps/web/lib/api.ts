@@ -765,6 +765,12 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   browserProfile?: { id: string; name: string; oneThreadAtATime: boolean } | null
   controlledByMemberId: string | null
   mayPrompt: boolean
+  /**
+   * Whether this member may open a terminal in it now: on the cloud computer when they may take
+   * control (with or without it), on a member's own computer when it is theirs. Unset from an
+   * older API.
+   */
+  mayTerminal?: boolean
   lastSeq: number
   /** In a child a person talked with: when its last message goes to the parent, unless sent sooner. */
   reportDueAt: string | null

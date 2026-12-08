@@ -26,6 +26,7 @@ export * from './inbox.js'
 export * from './initiatives.js'
 export * from './events.js'
 export * from './handback.js'
+export * from './terminals.js'
 export * from './library.js'
 export * from './lists.js'
 export * from './memory.js'
@@ -159,8 +160,18 @@ export * from './widgets.js'
  *     browser.open/focus with optional profileId, browser.profile.delete, and restore.browserProfileIds.
  * 64: the machine's own Claude login signed in again from Brigade (MACHINE_SIGN_IN_PROTOCOL):
  *     account.login.start for a `machine` claude_code account, on a member's computer.
+ * 65: terminals that resize and run without control (TERMINAL_PROTOCOL): terminal.resize, a
+ *     terminal on a member's own computer (their login shell, as them), and a Brigade note to the
+ *     thread for what was run in one while nobody had control.
  */
-export const PROTOCOL_VERSION = 64
+export const PROTOCOL_VERSION = 65
+/**
+ * Runners from this version on resize a terminal (terminal.resize), open one on a member's own
+ * computer, and tell the thread what was run in one while nobody had control (docs/decisions.md, Takeover).
+ * The API sends no resize to an older runner (which would only log it as a bad message) and opens
+ * no terminal on a member's computer that runs one: it says that computer's Brigade must update.
+ */
+export const TERMINAL_PROTOCOL = 65
 /**
  * Runners from this version on sign a member's machine's own Claude login in again
  * (`claude auth login` with no config folder of Brigade's), so its signed-out card offers it.

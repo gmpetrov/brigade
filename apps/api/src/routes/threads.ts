@@ -168,6 +168,7 @@ import {
 } from '../scope.js'
 import { headOf } from '../serve-object.js'
 import { threadTree } from '../thread-tree.js'
+import { controlRefusal, mayOpenTerminal } from '../terminal-access.js'
 
 /** The ids of a thread's teammates, the one asked for first (whose folder is tried first). */
 function teammatesFirst(
@@ -767,7 +768,17 @@ export const threads = new Hono<AppEnv>()
           },
           orderBy: { joinedAt: 'asc' },
         },
-        computer: { select: { id: true, name: true, kind: true, status: true } },
+        computer: {
+          select: {
+            id: true,
+            name: true,
+            kind: true,
+            status: true,
+            // For mayTerminal only: not sent.
+            memberId: true,
+            runner: { select: { platform: true, protocolVersion: true } },
+          },
+        },
         account: { select: { id: true, label: true, status: true, defaultModel: true } },
         startedBy: { select: { id: true, user: { select: { name: true } } } },
         trigger: { select: { id: true, label: true, event: true } },
@@ -901,15 +912,21 @@ export const threads = new Hono<AppEnv>()
           approve: mayWrite(thread, c.var.scope),
         }),
       ])
+    const { memberId: _owner, runner, ...computer } = thread.computer
     return c.json({
       ...thread,
       goal,
       // Whether it is there, for everyone in the thread: /computers lists only the member's own.
       computer: {
-        ...thread.computer,
+        ...computer,
         online: presence[thread.computer.id]?.online ?? false,
         restarting: presence[thread.computer.id]?.restarting ?? false,
       },
+      // Whether this member may open a terminal in it now (src/terminal-access.ts).
+      mayTerminal: mayOpenTerminal(c.var.scope, thread, {
+        platform: runner?.platform,
+        protocolVersion: presence[thread.computer.id]?.protocolVersion ?? runner?.protocolVersion,
+      }),
       pinnedAt: pin?.pinnedAt.toISOString() ?? null,
       laterAt: later?.laterAt.toISOString() ?? null,
       snoozedUntil: later?.until.toISOString() ?? null,
@@ -2434,14 +2451,9 @@ export const threads = new Hono<AppEnv>()
   .post('/:id/takeover', async (c) => {
     const { scope, db } = c.var
     const thread = await loadThread(db, c.req.param('id'))
-    if (thread.computer.kind !== 'cloud') {
-      throw new HTTPException(409, {
-        message: 'On your own machine, just use your machine. Takeover is for the cloud computer.',
-      })
-    }
-    if (thread.controlledByMemberId && thread.controlledByMemberId !== scope.memberId) {
-      throw new HTTPException(409, { message: 'Another member has control of this thread' })
-    }
+    // The same check opens a terminal on the cloud computer (src/terminal-access.ts).
+    const refused = controlRefusal(scope, thread)
+    if (refused) throw new HTTPException(409, { message: refused })
     const { interrupt } = await parseBody(c.req.raw, TakeOver)
     await db.session.updateMany({
       where: { id: thread.id },

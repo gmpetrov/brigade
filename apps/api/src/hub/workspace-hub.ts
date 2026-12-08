@@ -923,6 +923,15 @@ export class WorkspaceHub {
     return undefined
   }
 
+  /** How many terminals a member has open in a thread, on all their dashboards. */
+  terminalsOf(memberId: string, sessionId: string) {
+    let open = 0
+    for (const b of this.browsers)
+      if (b.scope.memberId === memberId)
+        open += b.terminals.filter((t) => t.sessionId === sessionId).length
+    return open
+  }
+
   addTerminal(
     conn: BrowserConn,
     terminal: { terminalId: string; computerId: string; sessionId: string },
