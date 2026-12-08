@@ -1,5 +1,6 @@
 'use client'
 import { DemoMachine } from '@/components/demo-machine'
+import { ActivityIndicator } from '@/components/ui/activity-indicator'
 import { DEMO } from '@/lib/demo/flag'
 import '@xterm/xterm/css/xterm.css'
 import { ApiToBrowser } from '@brigade/contracts'
@@ -281,8 +282,9 @@ function LiveTerminal({
         {/* Its keys go to the shell, Escape included: no panel closes on it. */}
         <div ref={host} data-keyboard className="min-h-0 min-w-0 flex-1 overflow-hidden" />
         {state === 'connecting' && (
-          <div className="pointer-events-none absolute left-3 top-2 text-xs text-muted-foreground">
-            Starting the computer if needed…
+          // Until the shell answers (its computer may be starting): a spinner in its middle.
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-muted-foreground">
+            <ActivityIndicator label="Starting the terminal" className="scale-150" />
           </div>
         )}
       </div>
