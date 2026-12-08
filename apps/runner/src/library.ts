@@ -160,18 +160,16 @@ export class Library {
     )
   }
 
+  /** When each file kept on demand was fetched; none from a file cut short (a write interrupted). */
   private async readFetched(): Promise<Record<string, number>> {
-    return readFile(this.fetchedFile, 'utf8').then(
-      (text) => JSON.parse(text) as Record<string, number>,
-      () => ({}),
-    )
+    const read = await readJson(this.fetchedFile)
+    return Object.fromEntries(
+      Object.entries(read ?? {}).filter(([, at]) => typeof at === 'number'),
+    ) as Record<string, number>
   }
 
   private async readViews(): Promise<Views> {
-    return readFile(this.viewsFile, 'utf8').then(
-      (text) => JSON.parse(text) as Views,
-      () => ({}),
-    )
+    return ((await readJson(this.viewsFile)) as Views | undefined) ?? {}
   }
 
   private async syncOnce() {
@@ -250,15 +248,21 @@ export class Library {
       for (const f of files) if (local(f)) needed.set(f.sha256, f.id)
     let fetched = 0
     for (const [sha, id] of needed) {
-      // One kept on demand that cannot be fetched now stays a stand-in; any other stops the sync,
-      // to be tried again whole, as before.
-      const demand = !this.onDemandSha(wanted, sha)
-        ? this.store(sha, id)
-        : this.store(sha, id).catch((error: unknown) => {
-            console.warn(`library: could not fetch ${id}: ${String(error)}`)
-            return false
-          })
-      if (await demand) fetched++
+      if (!this.onDemandSha(wanted, sha)) {
+        // Any other file that cannot be fetched stops the sync, to be tried again whole, as before.
+        if (await this.store(sha, id)) fetched++
+        continue
+      }
+      // One kept on demand that cannot be fetched now stays a stand-in, and is not tried again
+      // until a teammate asks for it again: a download failing late would hold up every sync.
+      const stored = await this.store(sha, id).catch((error: unknown) => {
+        console.warn(`library: could not fetch ${id}: ${String(error)}`)
+        return undefined
+      })
+      if (stored === undefined) {
+        here.delete(sha)
+        needed.delete(sha)
+      } else if (stored) fetched++
     }
     for (const sha of Object.keys(fetchedAt)) if (!here.has(sha)) delete fetchedAt[sha]
 
@@ -273,7 +277,15 @@ export class Library {
       const index = views[teammateId]!
       const placing: { file: LibraryManifest['files'][number]; target: string }[] = []
       const away: { file: LibraryManifest['files'][number]; target: string }[] = []
-      const paths = new Set(files.map((f) => f.path))
+      // Every path the library has, files and the folders above them: a stand-in takes none of them.
+      const paths = new Set<string>()
+      for (const f of files)
+        for (
+          let at = f.path;
+          at && !paths.has(at);
+          at = at.slice(0, Math.max(0, at.lastIndexOf('/')))
+        )
+          paths.add(at)
       for (const file of files) {
         const target = inside(root, file.path)
         if (!target) continue
@@ -348,8 +360,8 @@ export class Library {
     for (const name of await readdir(STORE).catch(() => [])) {
       if (!needed.has(name)) await rm(join(STORE, name), { force: true })
     }
-    await writeFile(this.viewsFile, JSON.stringify(views), { mode: 0o600 })
-    await writeFile(this.fetchedFile, JSON.stringify(fetchedAt), { mode: 0o600 })
+    await writeAtomic(this.viewsFile, JSON.stringify(views))
+    await writeAtomic(this.fetchedFile, JSON.stringify(fetchedAt))
     if (changed > 0 || fetched > 0)
       console.log(
         `library: ${fetched} file(s) fetched, ${changed} change(s) across ${wanted.size} teammate mirror(s)`,
@@ -521,6 +533,30 @@ export async function leftOnDisk(root: string): Promise<Index | undefined> {
     index[path] = ''
   }
   return index
+}
+
+/** A JSON object from a file; none when it is missing or cut short. */
+const readJson = (file: string) =>
+  readFile(file, 'utf8')
+    .then((text) => JSON.parse(text) as unknown)
+    .then(
+      (value) =>
+        value && typeof value === 'object' && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : undefined,
+      () => undefined,
+    )
+
+/** Written whole or not at all: a file cut short by a crash never replaces the last one. */
+async function writeAtomic(file: string, text: string) {
+  const tmp = `${file}.${randomUUID()}.tmp`
+  try {
+    await writeFile(tmp, text, { mode: 0o600 })
+    await rename(tmp, file)
+  } catch (error) {
+    await rm(tmp, { force: true })
+    throw error
+  }
 }
 
 const exists = (path: string) =>

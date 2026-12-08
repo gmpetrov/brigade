@@ -224,3 +224,68 @@ test('a file kept off this computer that leaves the library takes its stand-in w
   assert.ok(await missing(join(root, `Projects/launch.mp4${STAND_IN}`)))
   assert.equal((await views()).riley?.['Projects/launch.mp4'], undefined)
 })
+
+test('a stand-in never takes the name of a library folder', async () => {
+  const video = file('Projects/launch.mp4', 'video bytes')
+  const notes = file(`Projects/launch.mp4${STAND_IN}/notes.md`, 'notes')
+  served = manifestOf([video, notes])
+  const library = newLibrary()
+  const root = await library.view('riley')
+  assert.equal(
+    await readFile(join(root, `Projects/launch.mp4${STAND_IN}/notes.md`), 'utf8'),
+    'notes',
+  )
+  await library.sync()
+  assert.equal(
+    await readFile(join(root, `Projects/launch.mp4${STAND_IN}/notes.md`), 'utf8'),
+    'notes',
+  )
+})
+
+test('an index cut short by a crash does not stop the syncs', async () => {
+  const notes = file('Projects/notes.md', 'notes')
+  served = manifestOf([notes])
+  const library = newLibrary()
+  const root = await library.view('riley')
+  await writeFile(join(home, 'state', 'library-fetched.json'), '')
+  await writeFile(join(home, 'state', 'library-views.json'), '{"riley": {"Proj')
+  const more = file('Projects/more.md', 'more')
+  served = manifestOf([notes, more])
+  await library.sync()
+  assert.equal(await readFile(join(root, 'Projects/more.md'), 'utf8'), 'more')
+  assert.deepEqual(
+    JSON.parse(await readFile(join(home, 'state', 'library-fetched.json'), 'utf8')),
+    {},
+  )
+  assert.equal((await views()).riley?.['Projects/more.md'], more.sha256)
+  assert.deepEqual(
+    (await readdir(join(home, 'state'))).filter((n) => n.endsWith('.tmp')),
+    [],
+  )
+})
+
+test('a download that failed is not tried again until asked again', async () => {
+  const video = file('Projects/launch.mp4', 'video bytes')
+  served = manifestOf([video])
+  const library = newLibrary()
+  await library.view('riley')
+  failing.add(video.id)
+  let tried = 0
+  const fetchBefore = globalThis.fetch
+  globalThis.fetch = (async (url: URL | string, init?: RequestInit) => {
+    if (String(url).includes('/runner/library/files/')) tried++
+    return fetchBefore(url, init)
+  }) as typeof fetch
+  try {
+    await assert.rejects(library.fetch('riley', 'Projects/launch.mp4'), /Could not download/)
+    const after = tried
+    await library.sync()
+    await library.sync()
+    assert.equal(tried, after, 'routine syncs leave it')
+    failing.clear()
+    await library.fetch('riley', 'Projects/launch.mp4')
+    assert.equal(tried, after + 1)
+  } finally {
+    globalThis.fetch = fetchBefore
+  }
+})

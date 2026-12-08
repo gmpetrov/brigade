@@ -1,7 +1,7 @@
 // Connector tools: AI SDK tools whose execute forwards the call to the API,
 // which checks the grant, asks for approval if needed, and makes the request.
 import { stat } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { posix, resolve, win32 } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { jsonSchema, tool, type JSONSchema7, type Tool } from 'ai'
 import {
@@ -1216,6 +1216,25 @@ export type LibraryCaller = (call: {
 }) => Promise<unknown>
 
 /**
+ * The library path library_fetch is given as: itself, its path in the teammate's mirror (on Windows
+ * with backslashes, in any case), or its stand-in's.
+ */
+export function libraryPathOf(
+  given: string,
+  libraryDir: string,
+  path: typeof posix = process.platform === 'win32' ? win32 : posix,
+) {
+  let at = given.trim()
+  if (path.isAbsolute(at)) {
+    const inMirror = path.relative(libraryDir, at)
+    if (inMirror && !inMirror.startsWith('..') && !path.isAbsolute(inMirror)) at = inMirror
+  }
+  if (path === win32) at = at.replaceAll('\\', '/')
+  at = at.replace(/^\/+/, '')
+  return at.endsWith(STAND_IN) ? at.slice(0, -STAND_IN.length) : at
+}
+
+/**
  * The workspace's search (library, memory, past thread summaries) and, with a
  * read-write grant on the library or a folder of it, saving, moving and
  * deleting library files. The API checks the grant.
@@ -1406,11 +1425,7 @@ export function libraryTools(options: {
         required: ['path'],
       }),
       execute: async (input) => {
-        let path = input.path.trim()
-        if (path.startsWith(`${options.libraryDir}/`)) path = path.slice(options.libraryDir.length)
-        path = path.replace(/^\/+/, '')
-        if (path.endsWith(STAND_IN)) path = path.slice(0, -STAND_IN.length)
-        return { file: await fetchFile(path) }
+        return { file: await fetchFile(libraryPathOf(input.path, options.libraryDir)) }
       },
     })
   // Any teammate may propose; an admin decides in a ticket, so nothing waits on the answer.

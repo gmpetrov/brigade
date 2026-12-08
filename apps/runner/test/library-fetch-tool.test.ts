@@ -70,3 +70,27 @@ test('search_workspace says to fetch a file kept off this computer, and only tha
   })) as Record<string, unknown>[]
   assert.equal(plain!.note, undefined)
 })
+
+test('a path in the mirror is taken on Windows too, whatever its case and slashes', async () => {
+  const { libraryPathOf } = await import('../src/harness/tools.js')
+  const { win32, posix } = await import('node:path')
+  const dir = 'C:\\Users\\me\\.brigade\\library\\bt-riley'
+  assert.equal(
+    libraryPathOf(`${dir}\\Projects\\X\\launch.mp4`, dir, win32),
+    'Projects/X/launch.mp4',
+  )
+  assert.equal(
+    libraryPathOf(
+      `c:\\users\\me\\.brigade\\library\\bt-riley\\Projects\\X\\launch.mp4${STAND_IN}`,
+      dir,
+      win32,
+    ),
+    'Projects/X/launch.mp4',
+  )
+  assert.equal(libraryPathOf('Projects\\X\\launch.mp4', dir, win32), 'Projects/X/launch.mp4')
+  assert.equal(libraryPathOf('Projects/X/launch.mp4', dir, win32), 'Projects/X/launch.mp4')
+  assert.equal(
+    libraryPathOf('/Projects/X/launch.mp4', '/var/lib/x', posix),
+    'Projects/X/launch.mp4',
+  )
+})
