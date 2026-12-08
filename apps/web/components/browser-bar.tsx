@@ -67,7 +67,7 @@ function IconButton({
       tooltip={label}
       disabled={disabled}
       aria-pressed={pressed}
-      className="shrink-0 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+      className="size-7 shrink-0 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
       onClick={onClick}
     >
       {children}
@@ -114,7 +114,7 @@ export function BrowserBar({
   }, [focusKey])
   const value = editing ? typed : nav.url ? shownAddress(nav.url) : ''
   return (
-    <div className="flex flex-nowrap items-center gap-0.5 border-b px-2 py-1.5">
+    <div className="flex h-10 shrink-0 flex-nowrap items-center gap-0.5 px-2">
       <IconButton label="Back" onClick={onBack} disabled={!nav.canGoBack}>
         <ArrowLeft aria-hidden />
       </IconButton>
@@ -158,7 +158,7 @@ export function BrowserBar({
             }
           }}
           className={cn(
-            'h-8 w-full min-w-0 rounded-lg border bg-card px-2.5 text-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-[3px] focus:ring-ring/50',
+            'h-7 w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 text-[0.8125rem] outline-none placeholder:text-muted-foreground hover:bg-muted/60 focus:border-ring focus:bg-background',
             !editing && 'truncate',
           )}
         />
@@ -184,7 +184,7 @@ export function BrowserBar({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="shrink-0 text-muted-foreground"
+            className="size-7 shrink-0 text-muted-foreground"
             aria-label="More"
             tooltip="More"
           >

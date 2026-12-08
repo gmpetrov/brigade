@@ -12,6 +12,7 @@ import {
   Globe,
   Info,
   Monitor,
+  PanelRight,
   Plus,
   Smartphone,
   SquareTerminal,
@@ -123,12 +124,12 @@ export function SideTabsBar({
       row.scrollLeft = tab.offsetLeft + tab.offsetWidth - row.clientWidth
   }, [active, tabs.length])
   return (
-    <div className="flex flex-nowrap items-center gap-1 border-b px-2 py-2">
+    <div className="flex h-11 shrink-0 flex-nowrap items-center gap-1 px-2">
       <div
         ref={strip}
         role="tablist"
         aria-label="Panel"
-        className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {tabs.map((tab) => (
           <SideTab
@@ -147,7 +148,7 @@ export function SideTabsBar({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="shrink-0 text-muted-foreground"
+              className="size-7 shrink-0 text-muted-foreground"
               aria-label="Open a surface"
               tooltip="Open a surface"
             >
@@ -155,7 +156,7 @@ export function SideTabsBar({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            align="end"
+            align="start"
             className="w-52"
             onKeyDown={(e) => {
               const kind = surfaceForKey(e, surfaces)
@@ -169,17 +170,19 @@ export function SideTabsBar({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      <div className="flex-1" />
-      <PanelExpandButton />
+      <div className="min-w-2 flex-1" />
+      <PanelExpandButton className="size-7 text-muted-foreground" />
       <Button
         type="button"
         variant="ghost"
         size="icon-sm"
+        aria-pressed
         onClick={onClosePanel}
-        aria-label="Close the panel"
-        tooltip="Close (⌥⌘B)"
+        aria-label="Hide the panel"
+        tooltip="Hide the panel (⌥⌘B)"
+        className="size-7 bg-muted text-foreground hover:bg-muted"
       >
-        <X aria-hidden />
+        <PanelRight aria-hidden />
       </Button>
     </div>
   )
@@ -215,10 +218,8 @@ function SideTab({
         }
       }}
       className={cn(
-        'group/tab relative flex h-8 max-w-44 min-w-[6.5rem] shrink cursor-default items-center gap-1.5 rounded-md pr-1 pl-2.5 text-sm transition-colors outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        selected
-          ? 'shrink-0 bg-accent text-foreground'
-          : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+        'group/tab relative flex h-7 max-w-48 shrink-0 cursor-default items-center gap-1.5 rounded-md px-2 text-[0.8125rem] transition-colors outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        selected ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
       )}
     >
       {tab.favicon ? (
@@ -229,6 +230,7 @@ function SideTab({
       )}
       <span className="min-w-0 truncate">{tab.label}</span>
       {tab.dot && <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', tab.dot)} />}
+      {/* Over the label's end, on hover only: tabs keep their width. */}
       <button
         type="button"
         tabIndex={-1}
@@ -238,8 +240,8 @@ function SideTab({
           onClose()
         }}
         className={cn(
-          'flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-opacity hover:bg-foreground/10 hover:text-foreground',
-          selected ? 'opacity-70' : 'opacity-0 group-hover/tab:opacity-70 focus-visible:opacity-70',
+          'absolute top-1/2 right-1 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity group-hover/tab:opacity-100 hover:text-foreground focus-visible:opacity-100',
+          selected ? 'bg-muted' : 'bg-card',
         )}
       >
         <X aria-hidden className="size-3" />

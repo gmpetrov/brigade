@@ -275,7 +275,7 @@ export function useLeaveFull() {
 }
 
 /** For a panel's header: lays it over the whole window, and back. Escape brings it back too. */
-export function PanelExpandButton() {
+export function PanelExpandButton({ className }: { className?: string } = {}) {
   const context = useContext(FullContext)
   if (!context) return null
   const { full, setFull } = context
@@ -287,7 +287,7 @@ export function PanelExpandButton() {
       size="icon-sm"
       tooltip={label}
       aria-label={label}
-      className="max-md:hidden"
+      className={cn('max-md:hidden', className)}
       onClick={() => setFull(!full)}
     >
       {full ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
