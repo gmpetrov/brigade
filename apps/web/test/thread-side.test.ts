@@ -6,6 +6,7 @@ import {
   parseSide,
   sideClose,
   sideKeep,
+  sideMove,
   sideOpen,
   sideSelect,
   sideUpdate,
@@ -105,4 +106,17 @@ test('what is read back is checked: unknown kinds, duplicates and a missing tab 
   })
   assert.equal(parseSide({ open: true, tabs: [] })?.open, false)
   assert.equal(parseSide('nope'), undefined)
+})
+
+test('a dragged tab goes before the one it is dropped on, or last, the one in front kept', () => {
+  let side = sideOpen(EMPTY_SIDE, { kind: 'preview' })
+  side = sideOpen(side, { kind: 'changes' })
+  side = sideOpen(side, { kind: 'files' })
+  side = sideMove(side, 'files', 'preview')
+  assert.deepEqual(keys(side), ['files', 'preview', 'changes'])
+  assert.equal(side.active, 'files')
+  side = sideMove(side, 'files')
+  assert.deepEqual(keys(side), ['preview', 'changes', 'files'])
+  assert.equal(sideMove(side, 'files'), side)
+  assert.equal(sideMove(side, 'nope', 'preview'), side)
 })

@@ -20,7 +20,9 @@ details panel that each took the place of the other.
   the one in front and whether the panel is open, under one localStorage key for
   the latest 200 threads. Tab rules are pure functions there, tested in
   `test/thread-side.test.ts`: a new tab opens after the one in front, closing
-  the one in front brings the one before it.
+  the one in front brings the one before it. A tab dragged along the bar (past a
+  few pixels, so a press stays a click), or moved with ⌥⇧←/→, takes its new
+  place (`sideMove`).
 - **One bar for every panel.** Each tab is the panel it was before tabs (the
   preview, the design canvas, the changes…), and `SideTabsSlot`
   (`components/side-panel.tsx`) makes the bar their first row. Inside it, a

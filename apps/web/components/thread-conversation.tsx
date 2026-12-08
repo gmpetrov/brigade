@@ -192,6 +192,7 @@ import {
   readThreadSide,
   rememberThreadSide,
   sideClose,
+  sideMove,
   sideOpen,
   sideSelect,
   sideUpdate,
@@ -1796,6 +1797,7 @@ export function ThreadConversation({
       surfaces={surfaces}
       onOpen={openSurface}
       onClosePanel={hidePanel}
+      onMove={(key, before) => setSide((s) => sideMove(s, key, before))}
     />
   )
   // A link in the conversation, in Brigade.app: a page in the panel's browser. ⌘-click, or

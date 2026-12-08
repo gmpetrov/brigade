@@ -19,7 +19,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -71,6 +71,8 @@ export type SideTabsProps = {
   onOpen: (kind: SurfaceKind) => void
   /** Closes the panel; its tabs stay for next time. */
   onClosePanel: () => void
+  /** A tab dragged (or moved with ⌥⇧←/→) before another, or last without one. */
+  onMove?: (key: string, before?: string) => void
 }
 
 function surface(kind: SurfaceKind) {
@@ -111,8 +113,65 @@ export function SideTabsBar({
   surfaces,
   onOpen,
   onClosePanel,
+  onMove,
 }: SideTabsProps) {
   const strip = useRef<HTMLDivElement>(null)
+  // A tab being dragged: it takes the place the pointer is over, as it goes. A press that moves
+  // less than a few pixels stays a click.
+  const [dragging, setDragging] = useState<string>()
+  const justDragged = useRef(false)
+  const startDrag = (key: string) => (e: React.PointerEvent) => {
+    if (!onMove || e.button !== 0 || tabs.length < 2) return
+    const from = e.clientX
+    let moved = false
+    const move = (m: PointerEvent) => {
+      if (!moved && Math.abs(m.clientX - from) < 5) return
+      if (!moved) {
+        moved = true
+        setDragging(key)
+        document.body.classList.add('select-none')
+      }
+      const row = strip.current
+      if (!row) return
+      // The order as it is now, after the moves so far: the page's, not this press's.
+      const all = [...row.querySelectorAll<HTMLElement>('[role="tab"]')]
+      const keys = all.map((el) => el.dataset.key)
+      // Where it goes among the others: before the first whose middle is right of the pointer.
+      const next = all.find((el) => {
+        if (el.dataset.key === key) return false
+        const box = el.getBoundingClientRect()
+        return m.clientX < box.left + box.width / 2
+      })
+      const before = next?.dataset.key
+      // Already there: nothing to move.
+      const at = keys.indexOf(key)
+      if (before === undefined ? at === keys.length - 1 : keys[at + 1] === before) return
+      onMove(key, before)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      document.body.classList.remove('select-none')
+      if (moved) {
+        // The click that ends a drag is not one on the tab.
+        justDragged.current = true
+        setTimeout(() => (justDragged.current = false), 0)
+      }
+      setDragging(undefined)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+  /** ⌥⇧←/→ on a tab: one place left or right. */
+  const moveBy = (key: string, by: -1 | 1) => {
+    if (!onMove) return
+    const keys = tabs.map((t) => t.key)
+    const at = keys.indexOf(key)
+    if (by < 0 && at > 0) onMove(key, keys[at - 1])
+    else if (by > 0 && at < keys.length - 1) onMove(key, keys[at + 2])
+  }
   // The tab shown stays in sight as tabs come and go.
   useEffect(() => {
     // By the strip's own scroll: scrollIntoView would move the page around it too.
@@ -136,8 +195,13 @@ export function SideTabsBar({
             key={tab.key}
             tab={tab}
             selected={tab.key === active}
-            onSelect={() => onSelect(tab.key)}
+            dragging={tab.key === dragging}
+            onSelect={() => {
+              if (!justDragged.current) onSelect(tab.key)
+            }}
             onClose={() => onCloseTab(tab.key)}
+            onPointerDown={startDrag(tab.key)}
+            onMoveBy={(by) => moveBy(tab.key, by)}
           />
         ))}
       </div>
@@ -191,22 +255,30 @@ export function SideTabsBar({
 function SideTab({
   tab,
   selected,
+  dragging,
   onSelect,
   onClose,
+  onPointerDown,
+  onMoveBy,
 }: {
   tab: SideTabView
   selected: boolean
+  dragging: boolean
   onSelect: () => void
   onClose: () => void
+  onPointerDown: (e: React.PointerEvent) => void
+  onMoveBy: (by: -1 | 1) => void
 }) {
   const Icon = tab.icon
   return (
     <div
       role="tab"
+      data-key={tab.key}
       aria-selected={selected}
       tabIndex={selected ? 0 : -1}
       title={tab.label}
       onClick={onSelect}
+      onPointerDown={onPointerDown}
       onAuxClick={(e) => {
         // A middle click closes it, as in a browser.
         if (e.button === 1) onClose()
@@ -215,11 +287,15 @@ function SideTab({
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           onSelect()
+        } else if (e.altKey && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          e.preventDefault()
+          onMoveBy(e.key === 'ArrowLeft' ? -1 : 1)
         }
       }}
       className={cn(
         'group/tab relative flex h-7 max-w-48 shrink-0 cursor-default items-center gap-1.5 rounded-[6px] px-2 text-[0.8125rem] transition-colors outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         selected ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+        dragging && 'z-10 bg-muted text-foreground shadow-sm',
       )}
     >
       {tab.favicon ? (

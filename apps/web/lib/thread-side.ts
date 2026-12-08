@@ -62,6 +62,16 @@ export function sideSelect(side: ThreadSide, key: string): ThreadSide {
   return side.tabs.some((t) => tabKey(t) === key) ? { ...side, open: true, active: key } : side
 }
 
+/** Moves a tab before another (`before`), or to the end without one: dragged in the bar. */
+export function sideMove(side: ThreadSide, key: string, before?: string): ThreadSide {
+  const tab = side.tabs.find((t) => tabKey(t) === key)
+  if (!tab || before === key) return side
+  const rest = side.tabs.filter((t) => t !== tab)
+  const at = before === undefined ? -1 : rest.findIndex((t) => tabKey(t) === before)
+  const tabs = at < 0 ? [...rest, tab] : [...rest.slice(0, at), tab, ...rest.slice(at)]
+  return tabs.every((t, i) => t === side.tabs[i]) ? side : { ...side, tabs }
+}
+
 /** Changes what a tab holds (a page's address and title), not which it is. */
 export function sideUpdate(side: ThreadSide, key: string, change: Partial<SideTab>): ThreadSide {
   let changed = false
