@@ -104,7 +104,7 @@ const REOPEN_EVERY_MS = 30_000
 export function DeviceView({
   threadId,
   device,
-  computerName,
+  computerName: rawComputerName,
   computerOnline = true,
   mayControl,
   hidden = false,
@@ -122,6 +122,8 @@ export function DeviceView({
   /** The device this view shows now, once opened or taken up; undefined once closed. */
   onShown?: (deviceId: string | undefined) => void
 }) {
+  // A Mac's Bonjour name ends in ".local", which says nothing to a person.
+  const computerName = rawComputerName.replace(/\.local$/i, '')
   const [catalog, setCatalog] = useState<DeviceListResponse>()
   const [loadingList, setLoadingList] = useState(false)
   const [listError, setListError] = useState<string>()
@@ -772,17 +774,21 @@ export function DeviceView({
               Simulators and emulators on {computerName}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={loadingList}
-            aria-label="Refresh devices"
-            tooltip="Refresh devices"
-            onClick={() => void loadList()}
-          >
-            <RefreshCw aria-hidden className={cn('size-4', loadingList && 'animate-spin')} />
-          </Button>
+          {/* The first load has its own spinner below: one loader at a time. A failed first
+              load keeps the button, to try again. */}
+          {(catalog || !loadingList) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={loadingList}
+              aria-label="Refresh devices"
+              tooltip="Refresh devices"
+              onClick={() => void loadList()}
+            >
+              <RefreshCw aria-hidden className={cn('size-4', loadingList && 'animate-spin')} />
+            </Button>
+          )}
         </div>
 
         {device?.status === 'failed' && device.reason && (
@@ -801,8 +807,8 @@ export function DeviceView({
 
         {loadingList && !catalog ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
-            <ActivityIndicator label="Checking simulators" className="scale-150" />
-            <span className="mt-2">Checking simulators on {computerName}…</span>
+            <ActivityIndicator label="Looking for simulators" />
+            <span>Looking for simulators</span>
           </div>
         ) : (
           <div className="space-y-5">
