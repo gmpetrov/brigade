@@ -1552,6 +1552,8 @@ export type DeviceTab = {
   deviceId?: string
   /** That device, as the thread's events last report it. */
   device?: ThreadDevice
+  /** Showing none, kept for an emulator (lib/thread-side.ts): takes up no device by itself. */
+  reserved?: boolean
   /** The device it shows now (DeviceView's onShown). */
   onShown: (deviceId: string | undefined) => void
 }
@@ -1608,6 +1610,7 @@ export function PreviewPanel({ preview, devices, surface = 'web', ...rest }: Pre
                 other !== tab && other.deviceId ? [other.deviceId] : [],
               )}
               onShown={tab.onShown}
+              {...(tab.reserved && { takeUp: false })}
             />
           </div>
         )

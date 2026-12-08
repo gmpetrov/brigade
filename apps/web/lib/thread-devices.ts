@@ -17,6 +17,14 @@ export function deviceAvd(
 }
 
 /**
+ * Which launch of a device it is, for a launch to bring its tab in front once: its id and, for an
+ * emulator, its AVD, since another emulator may come up on a serial one had (both can arrive in
+ * one batch of events, after a reconnect, with the serial live all along).
+ */
+export const deviceLaunchKey = (device: ThreadDevice) =>
+  `${device.deviceId}\n${deviceAvd(device) ?? ''}`
+
+/**
  * Each device the thread's `device.changed` events name, as the latest of them reports it. An
  * Android emulator that came up under its serial (or stopped while starting) replaces the one
  * starting under its AVD name, which no event would ever end: it would stay "starting".

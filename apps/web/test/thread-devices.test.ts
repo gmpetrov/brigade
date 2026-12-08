@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SequencedEvent } from '@brigade/contracts'
-import { deviceAvd, threadDevices } from '../lib/thread-devices'
+import { deviceAvd, deviceLaunchKey, threadDevices } from '../lib/thread-devices'
 
 const changed = (
   seq: number,
@@ -64,4 +64,20 @@ test('another emulator coming up leaves one starting under another name', () => 
     changed(2, 'emulator-5556', 'running', 'android', 'Pixel_8'),
   ])
   assert.deepEqual([...devices.keys()], ['Pixel_9_Pro', 'emulator-5556'])
+})
+
+test('another emulator on the same serial is another launch, even with the serial live all along', () => {
+  // One batch after a reconnect: A stopped and B up on its serial.
+  const before = threadDevices([changed(1, 'emulator-5554', 'running')])
+  const after = threadDevices([
+    changed(1, 'emulator-5554', 'running'),
+    changed(2, 'emulator-5554', 'stopped'),
+    changed(3, 'Pixel_8', 'starting', 'android', 'Pixel_8'),
+    changed(4, 'emulator-5554', 'running', 'android', 'Pixel_8'),
+  ])
+  const a = deviceLaunchKey(before.get('emulator-5554')!)
+  const b = deviceLaunchKey(after.get('emulator-5554')!)
+  assert.notEqual(a, b)
+  assert.equal(deviceLaunchKey(after.get('emulator-5554')!), b)
+  assert.deepEqual([...after.keys()], ['emulator-5554'])
 })

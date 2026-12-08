@@ -102,6 +102,7 @@ export function DeviceView({
   mayControl,
   hidden = false,
   taken,
+  takeUp = true,
   onShown,
 }: {
   threadId: string
@@ -112,6 +113,8 @@ export function DeviceView({
   hidden?: boolean
   /** Devices other tabs show (one tab per device): a tab showing none yet does not take them up. */
   taken?: string[]
+  /** Whether, showing none, it takes up a device the thread has open and no tab shows. */
+  takeUp?: boolean
   /** The device this view shows now, once opened or taken up; undefined once closed. */
   onShown?: (deviceId: string | undefined) => void
 }) {
@@ -177,7 +180,7 @@ export function DeviceView({
       setCatalog(res)
       // One the thread has open and no other tab shows: taken up here.
       const free = res.open.filter((d) => !taken?.includes(d.deviceId))
-      if (!activeDevice && free.length > 0) {
+      if (takeUp && !activeDevice && free.length > 0) {
         setLocalDevice(free.at(-1))
         onShown?.(free.at(-1)!.deviceId)
       }
@@ -187,7 +190,7 @@ export function DeviceView({
       setLoadingList(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `taken` and `onShown` as they are when it loads
-  }, [threadId, computerOnline, activeDevice])
+  }, [threadId, computerOnline, activeDevice, takeUp])
 
   useEffect(() => {
     if (!hidden && !activeDevice) {
