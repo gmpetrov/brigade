@@ -25,10 +25,15 @@ details panel that each took the place of the other.
   preview, the design canvas, the changes…), and `SideTabsSlot`
   (`components/side-panel.tsx`) makes the bar their first row. Inside it, a
   panel leaves out its own × and expand (`useInSideTabs`); the bar has them.
-- **Kept frames.** The preview, a design and an app stay rendered by the
-  dashboard while hidden (`components/kept-previews.tsx`), so going to another
-  tab or thread and back does not load them again. Terminals stay in the page
-  while their thread shows (`TerminalsSurface`), each its own shell.
+- **Kept whole, shown at once.** The panel is rendered by the dashboard, not
+  the conversation (`components/kept-previews.tsx`): the preview, a design and
+  an app as before, and the rest of the panel (`KeepSide`) for the latest six
+  threads left. Every tab open stays in the page, hidden unless in front
+  (`SideAway`), so going to another tab or thread and back shows it at once, as
+  it was left: shells go on, browser pages stay where they were. Only the
+  computer's screen, which streams, and a file other than the one in front,
+  render again. A shell that ends while its thread is away closes its tab in
+  what is remembered.
 - **Showing it.** The round button at the thread's top right, or ⌥⌘B
   (Ctrl+Alt+B), shows or hides the panel; its dot says a preview or a device
   runs. The thread's title pill opens the Details tab, and closes the panel when
