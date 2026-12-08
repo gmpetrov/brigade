@@ -125,7 +125,7 @@ export class Terminals {
     // `script` gives the shell a real terminal without a native module. The shell takes back
     // the usual OOM score from the runner's low one, as a turn does. It writes its terminal's
     // name for resizes; that path in script's command line is also what close() ends it by.
-    const shell = `{ echo 0 >/proc/self/oom_score_adj; } 2>/dev/null; stty cols ${cols} rows ${rows} 2>/dev/null; tty >${quote(ttyFile)} 2>/dev/null; cd ${quote(dir)} && exec bash --login`
+    const shell = `{ echo 0 >/proc/self/oom_score_adj; } 2>/dev/null; stty cols ${cols} rows ${rows} 2>/dev/null; tty >${quote(ttyFile)} 2>/dev/null; cd ${quote(dir)} && { ${INTO_REPOSITORY}exec bash --login; }`
     // In the thread's own network, as its teammates' commands are (thread-net.ts).
     const as = asTeammate(user, await threadNet(spec.sessionId))
     const child = spawn(as.file, [...as.args, 'script', '-qfc', shell, '/dev/null'], {
@@ -138,7 +138,7 @@ export class Terminals {
 
   /**
    * On a member's own computer: their login shell, as them (the runner runs as them), in the
-   * thread's folder. Startup files of Brigade's run theirs, then record each command.
+   * thread's folder, or its repository (INTO_REPOSITORY). Startup files of Brigade's run theirs, then record each command.
    */
   private async memberShell(terminalId: string, spec: ThreadSpec, cols: number, rows: number) {
     const dir = paths.threadDir(spec.teammate.id, spec.sessionId)
@@ -364,8 +364,18 @@ export function shellLaunch(
  * resizes, then the shell itself (with SHELL set back to it: Linux's script runs this through
  * /bin/sh).
  */
+/**
+ * Into the repository checked out in the thread's folder, when it has one only, as an editor's
+ * terminal opens in its project: the repository's own tools (an .nvmrc, the prompt's branch)
+ * take it from the start. With none or several, the shell stays in the thread's folder.
+ */
+export const INTO_REPOSITORY =
+  'n=0; for g in */.git; do [ -e "$g" ] && n=$((n+1)) && r=${g%/.git}; done; ' +
+  '[ "$n" = 1 ] && cd -- "$r"; unset n g r; '
+
 export function sizedShell(cols: number, rows: number, shell: string, args: string[]) {
   const setup =
+    INTO_REPOSITORY +
     `stty cols ${cols} rows ${rows} 2>/dev/null; ` +
     'tty >"$BRIGADE_TERMINAL_TTY" 2>/dev/null; ' +
     'unset BRIGADE_TERMINAL_TTY; SHELL="$1"; export SHELL; exec "$@"'

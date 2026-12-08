@@ -4,7 +4,7 @@
 // opened as this user, as on a member's Linux computer.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -21,6 +21,7 @@ const {
   parseTty,
   scriptCommand,
   shellLaunch,
+  INTO_REPOSITORY,
   sizedShell,
   sttyArgs,
 } = await import('../src/terminals.js')
@@ -81,7 +82,8 @@ test('zsh runs through Brigade’s startup files, bash through its rcfile, other
 test('script is BSD’s on a Mac and util-linux’s on Linux', () => {
   const inner = sizedShell(100, 30, '/bin/zsh', ['-l'])
   assert.deepEqual(inner.slice(3), ['sh', '/bin/zsh', '-l'])
-  assert.match(inner[2]!, /^stty cols 100 rows 30 2>\/dev\/null; tty >"\$BRIGADE_TERMINAL_TTY"/)
+  assert.ok(inner[2]!.startsWith(INTO_REPOSITORY))
+  assert.match(inner[2]!, /stty cols 100 rows 30 2>\/dev\/null; tty >"\$BRIGADE_TERMINAL_TTY"/)
   const mac = scriptCommand('darwin', inner)
   // Through a real pipe: BSD's script quits on Node's socket stdin.
   assert.equal(mac.file, '/bin/sh')
@@ -106,6 +108,23 @@ test("on a Mac, the shell's end ends the cat feeding script at once, with its st
   })
   const code = await new Promise((done) => child.on('close', done))
   assert.equal(code, 3)
+})
+
+test("a shell opens in the thread's repository when it has one only, else in its folder", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brigade-into-'))
+  const where = () =>
+    execFileSync('/bin/sh', ['-c', `${INTO_REPOSITORY}pwd`], { cwd: dir })
+      .toString()
+      .trim()
+  await mkdir(join(dir, 'attachments'))
+  assert.equal(where(), await realpath(dir))
+  await mkdir(join(dir, 'web', '.git'), { recursive: true })
+  assert.equal(where(), await realpath(join(dir, 'web')))
+  // A worktree's .git is a file.
+  await mkdir(join(dir, 'api'))
+  await writeFile(join(dir, 'api', '.git'), 'gitdir: elsewhere')
+  assert.equal(where(), await realpath(dir))
+  await rm(dir, { recursive: true, force: true })
 })
 
 test('files changed in a folder since a time, generated folders skipped', async () => {
