@@ -116,49 +116,65 @@ export function SideTabsBar({
   onMove,
 }: SideTabsProps) {
   const strip = useRef<HTMLDivElement>(null)
-  // A tab being dragged: it takes the place the pointer is over, as it goes. A press that moves
-  // less than a few pixels stays a click.
-  const [dragging, setDragging] = useState<string>()
+  // A tab being dragged follows the pointer along the row, and the tabs it passes slide out of
+  // its way: the gap that opens is where it lands, on release. A press that moves less than a few
+  // pixels stays a click.
+  const [drag, setDrag] = useState<{ key: string; x: number; shifts: Record<string, number> }>()
+  // Just dropped: the order changes and the offsets go in the same frame, without sliding.
+  const [settling, setSettling] = useState(false)
   const justDragged = useRef(false)
   const startDrag = (key: string) => (e: React.PointerEvent) => {
     if (!onMove || e.button !== 0 || tabs.length < 2) return
+    const row = strip.current
+    if (!row) return
     const from = e.clientX
+    // The row as it is at the press: each tab's place, in order.
+    const all = [...row.querySelectorAll<HTMLElement>('[role="tab"]')].map((el) => {
+      const box = el.getBoundingClientRect()
+      return { key: el.dataset.key!, left: box.left, width: box.width }
+    })
+    const at = all.findIndex((t) => t.key === key)
+    const self = all[at]
+    if (!self) return
+    const gap = all.length > 1 ? Math.max(0, all[1]!.left - all[0]!.left - all[0]!.width) : 4
+    const slot = self.width + gap
+    // Kept within the row: it never goes over the page below.
+    const min = all[0]!.left - self.left
+    const max = all.at(-1)!.left + all.at(-1)!.width - (self.left + self.width)
     let moved = false
+    let target = at
     const move = (m: PointerEvent) => {
       if (!moved && Math.abs(m.clientX - from) < 5) return
       if (!moved) {
         moved = true
-        setDragging(key)
-        document.body.classList.add('select-none')
+        document.body.classList.add('select-none', 'cursor-grabbing')
       }
-      const row = strip.current
-      if (!row) return
-      // The order as it is now, after the moves so far: the page's, not this press's.
-      const all = [...row.querySelectorAll<HTMLElement>('[role="tab"]')]
-      const keys = all.map((el) => el.dataset.key)
-      // Where it goes among the others: before the first whose middle is right of the pointer.
-      const next = all.find((el) => {
-        if (el.dataset.key === key) return false
-        const box = el.getBoundingClientRect()
-        return m.clientX < box.left + box.width / 2
+      const x = Math.min(max, Math.max(min, m.clientX - from))
+      // Where it lands: after each other tab whose middle its own middle passed.
+      const middle = self.left + self.width / 2 + x
+      target = all.filter((t, i) => i !== at && t.left + t.width / 2 < middle).length
+      const shifts: Record<string, number> = {}
+      all.forEach((t, i) => {
+        if (i > at && i <= target) shifts[t.key] = -slot
+        else if (i < at && i >= target) shifts[t.key] = slot
       })
-      const before = next?.dataset.key
-      // Already there: nothing to move.
-      const at = keys.indexOf(key)
-      if (before === undefined ? at === keys.length - 1 : keys[at + 1] === before) return
-      onMove(key, before)
+      setDrag({ key, x, shifts })
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
-      document.body.classList.remove('select-none')
+      document.body.classList.remove('select-none', 'cursor-grabbing')
       if (moved) {
         // The click that ends a drag is not one on the tab.
         justDragged.current = true
         setTimeout(() => (justDragged.current = false), 0)
+        const others = all.filter((t) => t.key !== key)
+        if (target !== at) onMove(key, others[target]?.key)
+        setSettling(true)
+        requestAnimationFrame(() => requestAnimationFrame(() => setSettling(false)))
       }
-      setDragging(undefined)
+      setDrag(undefined)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -195,7 +211,9 @@ export function SideTabsBar({
             key={tab.key}
             tab={tab}
             selected={tab.key === active}
-            dragging={tab.key === dragging}
+            dragging={tab.key === drag?.key}
+            offset={tab.key === drag?.key ? drag.x : (drag?.shifts[tab.key] ?? 0)}
+            slide={!!drag && tab.key !== drag.key && !settling}
             onSelect={() => {
               if (!justDragged.current) onSelect(tab.key)
             }}
@@ -256,6 +274,8 @@ function SideTab({
   tab,
   selected,
   dragging,
+  offset,
+  slide,
   onSelect,
   onClose,
   onPointerDown,
@@ -264,6 +284,10 @@ function SideTab({
   tab: SideTabView
   selected: boolean
   dragging: boolean
+  /** Its offset along the row while a tab is dragged: the dragged one's, or making way for it. */
+  offset: number
+  /** Making way for the dragged one: it slides there. */
+  slide: boolean
   onSelect: () => void
   onClose: () => void
   onPointerDown: (e: React.PointerEvent) => void
@@ -279,6 +303,7 @@ function SideTab({
       title={tab.label}
       onClick={onSelect}
       onPointerDown={onPointerDown}
+      style={offset ? { transform: `translateX(${offset}px)` } : undefined}
       onAuxClick={(e) => {
         // A middle click closes it, as in a browser.
         if (e.button === 1) onClose()
@@ -295,7 +320,8 @@ function SideTab({
       className={cn(
         'group/tab relative flex h-7 max-w-48 shrink-0 cursor-default items-center gap-1.5 rounded-[6px] px-2 text-[0.8125rem] transition-colors outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         selected ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
-        dragging && 'z-10 bg-muted text-foreground shadow-sm',
+        dragging && 'z-10 cursor-grabbing bg-muted text-foreground shadow-sm',
+        slide && 'transition-[transform,color,background-color] duration-150 ease-out',
       )}
     >
       {tab.favicon ? (
