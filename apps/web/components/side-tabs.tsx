@@ -148,13 +148,16 @@ export function SideTabsBar({
       if (!moved) {
         moved = true
         document.body.classList.add('select-none', 'cursor-grabbing')
-        // The tab taken is the one in front, as in a browser.
-        onSelect(key)
       }
       const x = Math.min(max, Math.max(min, m.clientX - from))
-      // Where it lands: after each other tab whose middle its own middle passed.
-      const middle = self.left + self.width / 2 + x
-      target = all.filter((t, i) => i !== at && t.left + t.width / 2 < middle).length
+      // Where it lands: past a tab once its leading edge passed that tab's middle, so a wide
+      // tab reaches the first place, or the last, as a narrow one does.
+      const left = self.left + x
+      const right = left + self.width
+      target = all.filter((t, i) => {
+        const middle = t.left + t.width / 2
+        return i < at ? middle <= left : i > at && middle < right
+      }).length
       const shifts: Record<string, number> = {}
       all.forEach((t, i) => {
         if (i > at && i <= target) shifts[t.key] = -slot
@@ -173,6 +176,9 @@ export function SideTabsBar({
         setTimeout(() => (justDragged.current = false), 0)
         const others = all.filter((t) => t.key !== key)
         if (target !== at) onMove(key, others[target]?.key)
+        // Then in front, as in a browser. Not as it is taken: the bar is the first row of the
+        // panel in front, so bringing another in front would move the bar mid-drag.
+        onSelect(key)
         setSettling(true)
         requestAnimationFrame(() => requestAnimationFrame(() => setSettling(false)))
       }

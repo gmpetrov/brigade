@@ -539,6 +539,10 @@ function destroy(tab: Tab) {
   anchorFind(tab.contents, undefined)
   const window = liveWindow()
   if (window) window.contentView.removeChildView(tab.view)
+  // Closed with its debugger still attached (asChrome), the app crashes: let it go first.
+  try {
+    if (tab.contents.debugger.isAttached()) tab.contents.debugger.detach()
+  } catch {}
   tab.contents.close()
 }
 
