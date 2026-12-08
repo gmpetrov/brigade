@@ -148,6 +148,8 @@ export function SideTabsBar({
       if (!moved) {
         moved = true
         document.body.classList.add('select-none', 'cursor-grabbing')
+        // The tab taken is the one in front, as in a browser.
+        onSelect(key)
       }
       const x = Math.min(max, Math.max(min, m.clientX - from))
       // Where it lands: after each other tab whose middle its own middle passed.
@@ -344,6 +346,8 @@ function SideTab({
         className={cn(
           'absolute top-1/2 right-1 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity group-hover/tab:opacity-100 hover:text-foreground focus-visible:opacity-100',
           selected ? 'bg-muted' : 'bg-card',
+          // Moved, its name shows whole.
+          dragging && 'hidden',
         )}
       >
         <X aria-hidden className="size-3" />
