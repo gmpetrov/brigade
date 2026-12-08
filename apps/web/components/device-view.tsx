@@ -62,6 +62,19 @@ export function useThreadDevice(events: SequencedEvent[]): ThreadDevice | undefi
   }, [events])
 }
 
+/** Each device the thread's `device.changed` events name, as the latest of them reports it. */
+export function useThreadDevices(events: SequencedEvent[]): Map<string, ThreadDevice> {
+  return useMemo(() => {
+    const devices = new Map<string, ThreadDevice>()
+    for (const e of events) {
+      if (e.event.type !== 'device.changed') continue
+      const { at: _at, type: _type, ...device } = e.event
+      devices.set(device.deviceId, device)
+    }
+    return devices
+  }, [events])
+}
+
 export const deviceLive = (device: ThreadDevice | undefined) =>
   device?.status === 'starting' || device?.status === 'running'
 
@@ -94,6 +107,8 @@ export function DeviceView({
   computerOnline = true,
   mayControl,
   hidden = false,
+  taken,
+  onShown,
 }: {
   threadId: string
   device?: ThreadDevice
@@ -101,6 +116,10 @@ export function DeviceView({
   computerOnline?: boolean
   mayControl: boolean
   hidden?: boolean
+  /** Devices other tabs show (one tab per device): a tab showing none yet does not take them up. */
+  taken?: string[]
+  /** The device this view shows now, once opened or taken up; undefined once closed. */
+  onShown?: (deviceId: string | undefined) => void
 }) {
   const [catalog, setCatalog] = useState<DeviceListResponse>()
   const [loadingList, setLoadingList] = useState(false)
@@ -162,14 +181,18 @@ export function DeviceView({
     try {
       const res = await api<DeviceListResponse>(`/threads/${threadId}/device/list`)
       setCatalog(res)
-      if (!activeDevice && res.open.length > 0) {
-        setLocalDevice(res.open.at(-1))
+      // One the thread has open and no other tab shows: taken up here.
+      const free = res.open.filter((d) => !taken?.includes(d.deviceId))
+      if (!activeDevice && free.length > 0) {
+        setLocalDevice(free.at(-1))
+        onShown?.(free.at(-1)!.deviceId)
       }
     } catch (error) {
       setListError(error instanceof Error ? error.message : String(error))
     } finally {
       setLoadingList(false)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `taken` and `onShown` as they are when it loads
   }, [threadId, computerOnline, activeDevice])
 
   useEffect(() => {
@@ -191,6 +214,7 @@ export function DeviceView({
       )
       setIceServers(res.iceServers)
       setLocalDevice(res.device)
+      onShown?.(res.device.deviceId)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error))
     } finally {
@@ -209,6 +233,7 @@ export function DeviceView({
       })
       setLocalDevice(undefined)
       setScreen(undefined)
+      onShown?.(undefined)
       void loadList()
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error))

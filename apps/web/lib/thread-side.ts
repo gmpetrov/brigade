@@ -4,10 +4,11 @@
 // preview is kept apart (lib/code-tabs.ts). The changes are pure functions (sideOpen,
 // sideClose…), so the rules hold the same wherever a tab opens from.
 
-/** One tab. Preview, device, changes, files, computer and details are one each per thread. */
+/** One tab. Preview, changes, files, computer and details are one each per thread. */
 export type SideTab =
   | { kind: 'preview' }
-  | { kind: 'device' }
+  /** A simulator or emulator: `deviceId` once one is picked or opened there, else its picker. */
+  | { kind: 'device'; id: string; deviceId?: string }
   | { kind: 'changes' }
   | { kind: 'files' }
   | { kind: 'computer' }
@@ -36,9 +37,13 @@ export type ThreadSide = { open: boolean; tabs: SideTab[]; active?: string }
 
 export const EMPTY_SIDE: ThreadSide = { open: false, tabs: [] }
 
-/** Its key among the thread's tabs: one per kind, but terminals, pages and files each their own. */
+/**
+ * Its key among the thread's tabs: one per kind, but terminals, pages, devices and files each
+ * their own.
+ */
 export function tabKey(tab: SideTab): string {
-  if (tab.kind === 'terminal' || tab.kind === 'browser') return `${tab.kind}:${tab.id}`
+  if (tab.kind === 'terminal' || tab.kind === 'browser' || tab.kind === 'device')
+    return `${tab.kind}:${tab.id}`
   if (tab.kind === 'file') return `file:${tab.teammateId ?? ''}:${tab.path}`
   return tab.kind
 }
@@ -101,6 +106,37 @@ export function sideKeep(side: ThreadSide, keep: (tab: SideTab) => boolean): Thr
   let next = side
   for (const tab of side.tabs) if (!keep(tab)) next = sideClose(next, tabKey(tab))
   return next
+}
+
+/**
+ * A device opened or picked in a tab (`key`): that tab shows it. Already in another tab, that
+ * one comes in front instead, and this one goes if it showed nothing yet.
+ */
+export function deviceShown(side: ThreadSide, key: string, deviceId: string): ThreadSide {
+  const other = side.tabs.find(
+    (t) => t.kind === 'device' && t.deviceId === deviceId && tabKey(t) !== key,
+  )
+  if (other) {
+    const tab = side.tabs.find((t) => tabKey(t) === key)
+    const next = tab?.kind === 'device' && !tab.deviceId ? sideClose(side, key) : side
+    return sideSelect(next, tabKey(other))
+  }
+  return sideUpdate(side, key, { deviceId })
+}
+
+/**
+ * A device the thread runs, in front: in its own tab, else in a tab showing none yet (the one in
+ * front first), else in a new one (`id`).
+ */
+export function sideOpenDevice(side: ThreadSide, deviceId: string, id: string): ThreadSide {
+  const devices = side.tabs.filter((t) => t.kind === 'device')
+  const own = devices.find((t) => t.deviceId === deviceId)
+  if (own) return sideSelect(side, tabKey(own))
+  const front = activeTab(side)
+  const empty =
+    front?.kind === 'device' && !front.deviceId ? front : devices.find((t) => !t.deviceId)
+  if (empty) return sideSelect(sideUpdate(side, tabKey(empty), { deviceId }), tabKey(empty))
+  return sideOpen(side, { kind: 'device', id, deviceId })
 }
 
 /** A new terminal tab: the next number after those open. */
@@ -196,6 +232,12 @@ function parseTab(value: unknown): SideTab | undefined {
       ...(panes.length > 1 && split && { split }),
     }
   }
+  if (kind === 'device') {
+    // Before one tab per device, the one Device tab had no id.
+    const id = str(t.id) ?? 'device'
+    const deviceId = str(t.deviceId)
+    return { kind, id, ...(deviceId && { deviceId }) }
+  }
   if (kind === 'browser') {
     const id = str(t.id)
     if (!id) return undefined
@@ -229,8 +271,9 @@ export function parseSide(value: unknown): ThreadSide | undefined {
     const tab = parseTab(raw)
     if (tab && !tabs.some((t) => tabKey(t) === tabKey(tab))) tabs.push(tab)
   }
-  const active =
-    typeof s.active === 'string' && tabs.some((t) => tabKey(t) === s.active) ? s.active : undefined
+  // The one Device tab before tabs per device was `device`.
+  const was = s.active === 'device' ? 'device:device' : s.active
+  const active = typeof was === 'string' && tabs.some((t) => tabKey(t) === was) ? was : undefined
   return { open: s.open === true && tabs.length > 0, tabs, ...(active && { active }) }
 }
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  deviceShown,
   EMPTY_SIDE,
   newTerminal,
   parseSide,
@@ -8,6 +9,7 @@ import {
   sideKeep,
   sideMove,
   sideOpen,
+  sideOpenDevice,
   sideSelect,
   sideUpdate,
   tabKey,
@@ -80,7 +82,7 @@ test('a page tab takes its address and title, and stays the same tab', () => {
 
 test('tabs that can no longer show go', () => {
   let side = sideOpen(EMPTY_SIDE, { kind: 'preview' })
-  side = sideOpen(side, { kind: 'device' })
+  side = sideOpen(side, { kind: 'device', id: 'd' })
   side = sideKeep(side, (t) => t.kind !== 'device')
   assert.deepEqual(keys(side), ['preview'])
   assert.equal(side.active, 'preview')
@@ -156,4 +158,33 @@ test('a terminal splits into shells, within the caps, and its last shell closes 
   }
   side = sideOpen(side, newTerminal(side, 'c'))
   assert.equal(terminalSplit(side, 'terminal:c', 'c', 'c1', 'row'), side)
+})
+
+test('one tab per device: a launch goes to its own tab, else one showing none, else a new one', () => {
+  let side = sideOpen(EMPTY_SIDE, { kind: 'device', id: 'a' })
+  side = sideOpenDevice(side, 'iphone', 'x')
+  assert.deepEqual(side.tabs, [{ kind: 'device', id: 'a', deviceId: 'iphone' }])
+  side = sideOpen(side, { kind: 'preview' })
+  side = sideOpenDevice(side, 'pixel', 'b')
+  assert.deepEqual(keys(side), ['device:a', 'preview', 'device:b'])
+  assert.equal(side.active, 'device:b')
+  side = sideOpenDevice(side, 'iphone', 'c')
+  assert.deepEqual(keys(side), ['device:a', 'preview', 'device:b'])
+  assert.equal(side.active, 'device:a')
+})
+
+test('a device picked in a new tab that another tab shows: that one comes in front', () => {
+  let side = sideOpen(EMPTY_SIDE, { kind: 'device', id: 'a', deviceId: 'iphone' })
+  side = sideOpen(side, { kind: 'device', id: 'b' })
+  const shown = deviceShown(side, 'device:b', 'iphone')
+  assert.deepEqual(keys(shown), ['device:a'])
+  assert.equal(shown.active, 'device:a')
+  const picked = deviceShown(side, 'device:b', 'pixel')
+  assert.deepEqual(picked.tabs[1], { kind: 'device', id: 'b', deviceId: 'pixel' })
+})
+
+test('the one Device tab left before tabs per device reads back', () => {
+  const side = parseSide({ open: true, tabs: [{ kind: 'device' }], active: 'device' })
+  assert.deepEqual(side?.tabs, [{ kind: 'device', id: 'device' }])
+  assert.equal(side?.active, 'device:device')
 })

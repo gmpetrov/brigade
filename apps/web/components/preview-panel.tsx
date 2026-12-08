@@ -227,6 +227,7 @@ function LivePreviewPanel({
   expectedCommit,
   hidden = false,
   showDevice = false,
+  previewOnDevice = true,
   deviceContent,
 }: {
   threadId: string
@@ -265,6 +266,8 @@ function LivePreviewPanel({
   hidden?: boolean
   /** When true, displays `deviceContent` inside the panel body instead of the web preview. */
   showDevice?: boolean
+  /** The device shown is the one the app of a mobile preview runs on: where it stands there shows. */
+  previewOnDevice?: boolean
   deviceContent?: ReactNode
 }) {
   const tabbed = useInSideTabs()
@@ -384,7 +387,8 @@ function LivePreviewPanel({
   }, [showLogs, live, preview.status, loadLogs])
 
   // A mobile app's preview, shown on its device: where it stands there.
-  const onDevice = showDevice && preview.device ? devicePhase(preview) : undefined
+  const onDevice =
+    showDevice && previewOnDevice && preview.device ? devicePhase(preview) : undefined
   // While it starts, its latest line of output: what the setup or the app is doing (or the
   // build installing a mobile app).
   const waiting = (preview.status === 'starting' || !!onDevice?.busy) && !hidden
@@ -1541,15 +1545,28 @@ function NoticeAction({ onClick, children }: { onClick: () => void; children: Re
   )
 }
 
+/** A tab of the thread's showing a device: one each (components/side-tabs.tsx). */
+export type DeviceTab = {
+  key: string
+  /** The device it shows, once one is picked or opened there. */
+  deviceId?: string
+  /** That device, as the thread's events last report it. */
+  device?: ThreadDevice
+  /** The device it shows now (DeviceView's onShown). */
+  onShown: (deviceId: string | undefined) => void
+}
+
 export type PreviewPanelDevices = {
   enabled: boolean
-  device?: ThreadDevice
   online: boolean
+  tabs: DeviceTab[]
+  /** The device tab shown, else the last one that was. */
+  active?: string
 }
 
 export type PreviewPanelProps = Omit<
   Parameters<typeof LivePreviewPanel>[0],
-  'preview' | 'showDevice' | 'deviceContent'
+  'preview' | 'showDevice' | 'previewOnDevice' | 'deviceContent'
 > & {
   preview?: ThreadPreview
   devices?: PreviewPanelDevices
@@ -1569,16 +1586,38 @@ export function PreviewPanel({ preview, devices, surface = 'web', ...rest }: Pre
   if (DEMO && rest.hidden) return null
   if (DEMO) return <DemoMachine what="preview" onClose={rest.onClose} />
 
-  const deviceContent = devicesEnabled ? (
-    <DeviceView
-      threadId={rest.threadId}
-      device={devices.device}
-      computerName={rest.computerName}
-      computerOnline={devices.online}
-      mayControl={rest.mayControl}
-      hidden={rest.hidden || mode !== 'device'}
-    />
-  ) : undefined
+  // Each device tab keeps its own view, and its stream, while another device tab shows.
+  const deviceTabs = devices?.tabs ?? []
+  const shownDevice = deviceTabs.find((tab) => tab.key === devices?.active) ?? deviceTabs[0]
+  const deviceContent = devicesEnabled
+    ? deviceTabs.map((tab) => {
+        const shown = tab === shownDevice && mode === 'device' && !rest.hidden
+        return (
+          <div
+            key={tab.key}
+            className={cn('flex min-h-0 flex-1 flex-col', tab !== shownDevice && 'hidden')}
+          >
+            <DeviceView
+              threadId={rest.threadId}
+              {...(tab.device ? { device: tab.device } : {})}
+              computerName={rest.computerName}
+              computerOnline={devices.online}
+              mayControl={rest.mayControl}
+              hidden={!shown}
+              taken={deviceTabs.flatMap((other) =>
+                other !== tab && other.deviceId ? [other.deviceId] : [],
+              )}
+              onShown={tab.onShown}
+            />
+          </div>
+        )
+      })
+    : undefined
+  // A mobile preview's app runs on one device, by its name: where it stands shows on that one.
+  const previewOnDevice =
+    !preview?.device?.name ||
+    !shownDevice?.device ||
+    shownDevice.device.name === preview.device.name
 
   if (preview) {
     return (
@@ -1586,6 +1625,7 @@ export function PreviewPanel({ preview, devices, surface = 'web', ...rest }: Pre
         {...rest}
         preview={preview}
         showDevice={devicesEnabled && mode === 'device'}
+        previewOnDevice={previewOnDevice}
         deviceContent={deviceContent}
       />
     )

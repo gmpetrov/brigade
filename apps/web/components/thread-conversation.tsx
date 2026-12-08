@@ -91,7 +91,12 @@ import { TeachTask } from '@/components/teach-task'
 import { AskedDocument, DocumentsButton, useDocumentPanel } from '@/components/document-panel'
 import { FileLinksProvider } from '@/components/file-links'
 import { FilePanel } from '@/components/file-panel'
-import { deviceLive, useThreadDevice } from '@/components/device-view'
+import {
+  deviceLive,
+  type ThreadDevice,
+  useThreadDevice,
+  useThreadDevices,
+} from '@/components/device-view'
 import {
   dropKeptDesign,
   dropKeptPreview,
@@ -198,7 +203,9 @@ import {
   rememberThreadSide,
   sideClose,
   sideMove,
+  deviceShown,
   sideOpen,
+  sideOpenDevice,
   sideSelect,
   sideUpdate,
   tabKey,
@@ -409,7 +416,9 @@ export function ThreadConversation({
   // Simulators only run on the member's own computer: on a cloud computer there is no Device tab.
   const devicesEnabled =
     (me.features?.includes('devices') ?? false) && thread.data?.computer.kind === 'member_machine'
+  // The latest one any device tab shows, and each by its id: one tab per device.
   const device = useThreadDevice(events)
+  const devices = useThreadDevices(events)
   const hasLiveDevice = devicesEnabled && deviceLive(device)
   // Preview is offered once there is something to preview: a preview it had, or code it checked
   // out; Device, while a simulator can run on the member's local computer.
@@ -713,6 +722,9 @@ export function ThreadConversation({
   const frontSurface =
     front?.kind === 'device' ? 'device' : front?.kind === 'preview' ? 'web' : undefined
   if (frontSurface && frontSurface !== previewSurface) setPreviewSurface(frontSurface)
+  // Which device tab: the one in front, else the last one that was.
+  const [lastDeviceTab, setLastDeviceTab] = useState<string>()
+  if (front?.kind === 'device' && frontKey !== lastDeviceTab) setLastDeviceTab(frontKey)
   // The computer expanded over the thread from its details, which it hides until it closes.
   const [computerOpen, setComputerOpen] = useState(false)
   // Teach a task: the computer over the window, recording the person doing it.
@@ -730,24 +742,33 @@ export function ThreadConversation({
   const touch = useTouchScreen()
   const openFile = (f: { path: string; teammateId?: string }) =>
     openTab({ kind: 'file', path: f.path, ...(f.teammateId && { teammateId: f.teammateId }) })
-  const openPreview = (mode: 'web' | 'device' = 'web') =>
-    openTab({ kind: mode === 'device' ? 'device' : 'preview' })
-  const lastLiveDeviceRef = useRef<string | undefined>(undefined)
+  const openPreview = () => openTab({ kind: 'preview' })
+  /** A device the thread runs, in front in its tab (lib/thread-side.ts: sideOpenDevice). */
+  const openDevice = useCallback(
+    (deviceId: string) => {
+      if (!expanded) onExpand()
+      documents.close()
+      setSide((s) => sideOpenDevice(s, deviceId, newTabId()))
+    },
+    [expanded, onExpand, documents],
+  )
+  // A device that starts running in the thread (the teammate opened it, or the member in a tab)
+  // comes in front in its tab, once per launch: a tab closed meanwhile stays closed.
+  const liveDevices = devicesEnabled
+    ? [...devices.values()].filter(deviceLive).map((d) => d.deviceId)
+    : []
+  const liveDevicesKey = liveDevices.join(' ')
+  const launchedRef = useRef(new Set<string>())
   useEffect(() => {
-    if (!devicesEnabled) return
-    const key =
-      device && (device.status === 'starting' || device.status === 'running')
-        ? `${device.deviceId}:${device.status}`
-        : undefined
-    if (key && key !== lastLiveDeviceRef.current) {
-      const prevDeviceId = lastLiveDeviceRef.current?.split(':')[0]
-      lastLiveDeviceRef.current = key
-      if (prevDeviceId !== device!.deviceId) openPreview('device')
-    } else if (!key) {
-      lastLiveDeviceRef.current = undefined
+    const launched = launchedRef.current
+    for (const deviceId of launched) if (!liveDevices.includes(deviceId)) launched.delete(deviceId)
+    for (const deviceId of liveDevices) {
+      if (launched.has(deviceId)) continue
+      launched.add(deviceId)
+      openDevice(deviceId)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- auto-open once per device launch
-  }, [devicesEnabled, device?.deviceId, device?.status])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per device launch
+  }, [liveDevicesKey])
   // The thread's pill opens its details, as a tab: a click since this thread opened, not one
   // made on another thread.
   const revealedAt = useRef(revealKey)
@@ -1757,28 +1778,33 @@ export function ThreadConversation({
       : previewStart.busy
         ? 'bg-warning animate-pulse'
         : undefined
-  const deviceDot =
-    hasLiveDevice && device
-      ? device.status === 'running'
+  const dotOf = (d: ThreadDevice | undefined) =>
+    devicesEnabled && deviceLive(d)
+      ? d!.status === 'running'
         ? 'bg-success'
         : 'bg-warning animate-pulse'
       : undefined
+  const deviceDot = dotOf(device)
   const tabView = (tab: SideTab): SideTabView => {
     const key = tabKey(tab)
     switch (tab.kind) {
       case 'preview':
         return { key, ...surfaceTab('preview'), ...(previewDot && { dot: previewDot }) }
-      case 'device':
+      case 'device': {
+        const shows = tab.deviceId ? devices.get(tab.deviceId) : undefined
+        const dot = dotOf(shows)
         return {
           key,
           ...surfaceTab('device'),
-          // Once one is chosen, named after it with its platform's mark, as in t3code.
-          ...(device && {
-            label: device.name,
-            icon: device.platform === 'ios' ? AppleLogo : AndroidLogo,
-          }),
-          ...(deviceDot && { dot: deviceDot }),
+          // While it runs, named after its device with its platform's mark, as in t3code.
+          ...(shows &&
+            deviceLive(shows) && {
+              label: shows.name,
+              icon: shows.platform === 'ios' ? AppleLogo : AndroidLogo,
+            }),
+          ...(dot && { dot }),
         }
+      }
       case 'terminal':
         return {
           key,
@@ -1813,6 +1839,8 @@ export function ThreadConversation({
   }
   const openSurface = (kind: SurfaceKind) => {
     if (kind === 'browser') return openTab({ kind, id: newTabId() })
+    // A tab per device: a new one, to pick its device in.
+    if (kind === 'device') return openTab({ kind, id: newTabId() })
     if (kind === 'terminal') {
       // As many shells as the computer takes: past that, the terminal there comes in front.
       const open = side.tabs.find((tab) => tab.kind === 'terminal')
@@ -2091,8 +2119,26 @@ export function ThreadConversation({
             ? {
                 devices: {
                   enabled: true,
-                  ...(device ? { device } : {}),
                   online: !!machineOnline,
+                  tabs: side.tabs.flatMap((tab) => {
+                    if (tab.kind !== 'device') return []
+                    const key = tabKey(tab)
+                    const shows = tab.deviceId ? devices.get(tab.deviceId) : undefined
+                    return [
+                      {
+                        key,
+                        ...(tab.deviceId && { deviceId: tab.deviceId }),
+                        ...(shows && { device: shows }),
+                        onShown: (deviceId: string | undefined) =>
+                          changeSide((s) =>
+                            deviceId
+                              ? deviceShown(s, key, deviceId)
+                              : sideUpdate(s, key, { deviceId: undefined }),
+                          ),
+                      },
+                    ]
+                  }),
+                  ...(lastDeviceTab && { active: lastDeviceTab }),
                 },
               }
             : {})}
@@ -2270,8 +2316,10 @@ export function ThreadConversation({
                             queueAction(messageId, { action }),
                         }
                       : {})}
-                    onOpenPreview={previewLive(preview) ? () => openPreview('web') : undefined}
-                    onOpenDevice={hasLiveDevice ? () => openPreview('device') : undefined}
+                    onOpenPreview={previewLive(preview) ? openPreview : undefined}
+                    onOpenDevice={
+                      hasLiveDevice && device ? () => openDevice(device.deviceId) : undefined
+                    }
                     previewStart={{
                       live,
                       busy: previewStart.busy,

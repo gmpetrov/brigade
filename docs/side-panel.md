@@ -16,6 +16,14 @@ details panel that each took the place of the other.
 - **Files** is the thread's folder on its computer as a tree (`CodeTree`, the one beside the
   code of a preview): folders load as they open, its filter finds files by name or, after
   `?`, lines; a file opens as a tab of its own. What the thread made is listed in Details.
+- **Device** opens a tab per simulator or emulator, as t3code does: + opens a new
+  one to pick its device in, named after it with its platform's mark while it runs
+  (`components/platform-logos.tsx`). Each keeps its own view and stream while another
+  shows (`DeviceTab` in `components/preview-panel.tsx`). A device that starts running,
+  opened by the teammate or the member, comes in front in its own tab, else in a tab
+  showing none yet, else in a new one (`sideOpenDevice`); one picked that another tab
+  shows brings that tab in front instead (`deviceShown`). A new tab takes up a device the
+  thread has open that no other tab shows. Closing a tab leaves its device running.
 - **Files a thread names** (a design, an app, a file) open as tabs of their
   own. A Markdown file, the library's included, stays in its tab, in the same
   editor as the documents panel (`ThreadFilePanel` in `components/file-panel.tsx`);
