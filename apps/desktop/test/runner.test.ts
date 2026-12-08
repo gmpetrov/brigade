@@ -212,6 +212,59 @@ while :; do sleep 0.1; done'`)
   assert.ok(!existsSync(join(home, 'runner.pid')))
 })
 
+test("stopping does not wait for a process outside the runner's group", async () => {
+  linked()
+  // runner.pid left by a runner killed before, its pid since given to something else.
+  const unrelated = spawn('sleep', ['30'], { stdio: 'ignore' })
+  writeFileSync(join(home, 'runner.pid'), String(unrelated.pid))
+  try {
+    wrapper('touch "$BRIGADE_HOME/spawned"; sleep 30')
+    const { s } = supervisor()
+    await s.start()
+    await until(() => existsSync(join(home, 'spawned')))
+    const started = Date.now()
+    await s.stop()
+    assert.ok(Date.now() - started < 1_500, `stop() took ${Date.now() - started} ms`)
+    assert.equal(unrelated.exitCode, null)
+  } finally {
+    unrelated.kill('SIGKILL')
+  }
+})
+
+test('a runner group left behind goes whole, even a child that ignores SIGTERM', async () => {
+  linked()
+  wrapper(`sh -c 'trap "" TERM; echo $$ > "$BRIGADE_HOME/survivor.pid"; exec sleep 15' &
+while :; do sleep 0.1; done`)
+  const left = spawn(join(home, 'bin', 'brigade-runner'), ['start'], {
+    env: { ...process.env, BRIGADE_HOME: home },
+    detached: true,
+    stdio: 'ignore',
+  })
+  try {
+    await until(() => existsSync(join(home, 'survivor.pid')))
+    const survivor = Number(readFileSync(join(home, 'survivor.pid'), 'utf8'))
+    writeFileSync(join(home, 'desktop-runner.pgid'), String(left.pid))
+    wrapper('sleep 30')
+    const { s } = supervisor()
+    await s.start()
+    await until(() => s.status.kind === 'running')
+    const gone = () => {
+      try {
+        process.kill(survivor, 0)
+        return false
+      } catch {
+        return true
+      }
+    }
+    await until(gone)
+    await s.stop()
+  } finally {
+    try {
+      process.kill(-left.pid!, 'SIGKILL')
+    } catch {}
+  }
+})
+
 test('stops the runner an earlier run of the app left behind', async () => {
   linked()
   wrapper(`trap 'echo term >> "$BRIGADE_HOME/signals"; exit 0' TERM; while :; do sleep 0.1; done`)

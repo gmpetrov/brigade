@@ -227,14 +227,19 @@ const signalGroup = (group: number, signal: NodeJS.Signals) => {
   } catch {}
 }
 
-/** The runner node process of a home, as its runner.pid says, while it runs. */
-function runnerPid(home: string) {
+/** The runner node process of a home, as its runner.pid says, when it runs in `group`: the
+ * group this app signals. A pid given out again to another process, or a runner not yet
+ * written there, is not waited for. */
+async function runnerIn(home: string, group: number) {
+  let pid: number
   try {
-    const pid = Number(readFileSync(join(home, 'runner.pid'), 'utf8').trim())
-    return Number.isInteger(pid) && pid > 0 && alive(pid) ? pid : undefined
+    pid = Number(readFileSync(join(home, 'runner.pid'), 'utf8').trim())
   } catch {
     return undefined
   }
+  if (!Number.isInteger(pid) || pid <= 0 || !alive(pid)) return undefined
+  const pgid = Number((await output('ps', ['-o', 'pgid=', '-p', String(pid)])).trim())
+  return pgid === group ? pid : undefined
 }
 
 /** Until a runner's node process has ended, at most until `deadline`: whether it has. */
@@ -261,11 +266,13 @@ async function stopOrphan() {
     const command = await output('ps', ['-o', 'command=', '-p', String(group)])
     if (command.includes('brigade-runner')) {
       // Node, not only the wrapper: node outlives it while it saves its threads.
-      const node = runnerPid(workspaceHome())
+      const node = await runnerIn(workspaceHome(), group)
       signalGroup(group, 'SIGTERM')
       const deadline = Date.now() + 60_000
       while (alive(group) && Date.now() < deadline) await sleep(200)
-      if (!(await ended(node, deadline)) || alive(group)) signalGroup(group, 'SIGKILL')
+      await ended(node, deadline)
+      // Whatever of the group is left (a child that ignores SIGTERM) goes with it.
+      signalGroup(group, 'SIGKILL')
       // Its node process removes runner.pid as it exits.
       await sleep(500)
     }
@@ -292,7 +299,7 @@ async function terminate(child: Running, graceMs: number) {
   const group = child.process.pid
   if (!group) return
   const deadline = Date.now() + graceMs
-  const node = WINDOWS ? undefined : runnerPid(child.home)
+  const node = WINDOWS ? undefined : await runnerIn(child.home, group)
   if (WINDOWS) {
     try {
       if (child.process.connected) child.process.send('brigade:stop')
