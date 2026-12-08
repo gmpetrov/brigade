@@ -3,7 +3,7 @@
 // this one's conversation, shown in a tab of its panel with its own composer. It runs while the
 // thread does. "Add to chat" puts a mention of it in the thread's composer; the trash deletes it.
 import { formatMention } from '@brigade/contracts'
-import { AtSign, CornerUpLeft, Trash2 } from 'lucide-react'
+import { CornerUpLeft, MessageCircle, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { SidePanel } from '@/components/side-panel'
@@ -48,7 +48,7 @@ export function SideChatSurface({
             tooltip="Mention this side chat in the thread's next message"
             onClick={onAddToChat}
           >
-            <AtSign aria-hidden className="size-3.5" />
+            <MessageCircle aria-hidden className="size-3.5" />
             Add to chat
           </Button>
         )}
