@@ -51,6 +51,13 @@ const status = z
     'draft: saved, not rolled out. inProgress: a staged rollout to userFraction of users. ' +
       'halted: a staged rollout stopped. completed: rolled out to everyone on the track',
   )
+const cancelReview = z
+  .boolean()
+  .default(false)
+  .describe(
+    'true to cancel changes already in review and send them again with this one. Default: ' +
+      'refused while changes are in review, so a small change never cancels a review under way',
+  )
 const userFraction = z
   .number()
   .gt(0)
@@ -66,6 +73,9 @@ type Release = {
   status?: string
   userFraction?: number
   releaseNotes?: { language: string; text: string }[]
+  /** A staged rollout kept to some countries: kept when the release is changed. */
+  countryTargeting?: unknown
+  inAppUpdatePriority?: number
 }
 type Track = { track: string; releases?: Release[] }
 
@@ -74,7 +84,7 @@ async function inEdit<T>(
   ctx: ConnectorContext,
   pkg: string,
   work: (edit: (suffix?: string) => string, id: string) => Promise<T>,
-  commit: false | { sendForReview: boolean },
+  commit: false | { sendForReview: boolean; cancelReview: boolean },
 ): Promise<T> {
   const { id } = await json<{ id: string }>(await ctx.fetch(app(pkg, '/edits'), { method: 'POST' }))
   const edit = (suffix = '') => app(pkg, `/edits/${encodeURIComponent(id)}${suffix}`)
@@ -90,14 +100,25 @@ async function inEdit<T>(
     await discard()
     return result
   }
-  const query = commit.sendForReview ? '' : '?changesNotSentForReview=true'
+  // Google's default cancels changes in review and sends everything again: only when asked.
+  const query = new URLSearchParams({
+    changesInReviewBehavior: commit.cancelReview
+      ? 'CANCEL_IN_REVIEW_AND_SUBMIT'
+      : 'ERROR_IF_IN_REVIEW',
+  })
+  if (!commit.sendForReview) query.set('changesNotSentForReview', 'true')
   try {
-    await json(await ctx.fetch(edit(`:commit${query}`), { method: 'POST' }))
+    await json(await ctx.fetch(edit(`:commit?${query}`), { method: 'POST' }))
   } catch (error) {
     await discard()
     if (error instanceof ConnectorError && /changesNotSentForReview/i.test(error.message))
       throw new ConnectorError(
         `${error.message} (This app’s changes are sent for review by hand: call again with sendForReview false, then send them for review in Play Console.)`,
+        error.status,
+      )
+    if (error instanceof ConnectorError && /in review|IN_REVIEW/i.test(error.message))
+      throw new ConnectorError(
+        `${error.message} (Changes of this app are in review: wait for the review, or call again with cancelReview true to cancel it and send them again with this change.)`,
         error.status,
       )
     throw error
@@ -124,6 +145,26 @@ function release(i: {
     status: i.status,
     ...(staged ? { userFraction: i.userFraction } : {}),
     ...(i.releaseNotes.length ? { releaseNotes: i.releaseNotes } : {}),
+  }
+}
+
+/**
+ * The release as changed, with what the change does not say kept from the track's release of the
+ * same bundles: its countries (a rollout widened from 10% to 20% in France stays in France), its
+ * in-app update priority, and its name and notes when none are given.
+ */
+export function kept(next: Release, current: Release[]): Release {
+  const codes = [...(next.versionCodes ?? [])].sort().join(',')
+  const same = current.find((r) => [...(r.versionCodes ?? [])].sort().join(',') === codes)
+  if (!same) return next
+  return {
+    ...(same.name && !next.name ? { name: same.name } : {}),
+    ...next,
+    ...(!next.releaseNotes && same.releaseNotes ? { releaseNotes: same.releaseNotes } : {}),
+    ...(same.countryTargeting ? { countryTargeting: same.countryTargeting } : {}),
+    ...(same.inAppUpdatePriority !== undefined
+      ? { inAppUpdatePriority: same.inAppUpdatePriority }
+      : {}),
   }
 }
 
@@ -175,32 +216,20 @@ export const googlePlay: ConnectorDefinition = {
     }),
     play_get_releases: op({
       description:
-        'The releases on each track of an app (internal, closed, open testing, production): version codes, status, rollout share and release notes.',
+        'The releases of one track of an app (production, beta, alpha, internal or a custom closed track): name, version codes, lifecycle state (draft, in review, approved, published…) and rollout. Read without opening an edit.',
       write: false,
-      input: z.object({ packageName, track: track.optional().describe('One track only') }),
-      target: (i) => `releases of ${i.packageName}${i.track ? ` on ${i.track}` : ''}`,
-      run: (ctx, i) =>
-        inEdit(
-          ctx,
-          i.packageName,
-          async (edit) => {
-            if (i.track)
-              return {
-                tracks: [
-                  await json<Track>(
-                    await ctx.fetch(edit(`/tracks/${encodeURIComponent(i.track)}`)),
-                  ),
-                ],
-              }
-            const list = await json<{ tracks?: Track[] }>(await ctx.fetch(edit('/tracks')))
-            return { tracks: list.tracks ?? [] }
-          },
-          false,
-        ),
+      input: z.object({ packageName, track }),
+      target: (i) => `releases of ${i.packageName} on ${i.track}`,
+      run: async (ctx, i) => {
+        const list = await json<{ releases?: unknown[] }>(
+          await ctx.fetch(app(i.packageName, `/tracks/${encodeURIComponent(i.track)}/releases`)),
+        )
+        return { track: i.track, releases: list.releases ?? [] }
+      },
     }),
     play_get_listing: op({
       description:
-        'An app’s store listing in each language (title, short and full description, video), with its default language and contact details.',
+        'An app’s store listing in each language (title, short and full description, video), with its default language and contact details. The API reads a listing only through an edit: this opens one and deletes it, which loses another edit of the same Google account still open (an upload in progress in another tool), so do not call it while one is under way.',
       write: false,
       input: z.object({ packageName, language: language.optional().describe('One language only') }),
       target: (i) => `store listing of ${i.packageName}${i.language ? ` in ${i.language}` : ''}`,
@@ -252,36 +281,42 @@ export const googlePlay: ConnectorDefinition = {
     }),
     play_list_products: op({
       description:
-        'An app’s in-app products (one-time purchases) or subscriptions, with their prices, base plans and offers.',
+        'An app’s one-time products (with their purchase options and offers), legacy in-app products, or subscriptions (with their base plans and offers).',
       write: false,
       input: z.object({
         packageName,
-        type: z.enum(['inapp', 'subscriptions']).default('subscriptions'),
+        type: z
+          .enum(['onetime', 'inapp', 'subscriptions'])
+          .default('subscriptions')
+          .describe('onetime: one-time products. inapp: the legacy in-app products API'),
         pageToken: z.string().max(500).optional(),
       }),
       target: (i) =>
-        `${i.type === 'inapp' ? 'in-app products' : 'subscriptions'} of ${i.packageName}`,
+        `${i.type === 'subscriptions' ? 'subscriptions' : i.type === 'onetime' ? 'one-time products' : 'in-app products'} of ${i.packageName}`,
       run: async (ctx, i) => {
-        const query = new URLSearchParams(
-          i.type === 'inapp' ? { maxResults: '100' } : { pageSize: '100' },
-        )
-        if (i.pageToken) query.set(i.type === 'inapp' ? 'token' : 'pageToken', i.pageToken)
+        const legacy = i.type === 'inapp'
+        const query = new URLSearchParams(legacy ? { maxResults: '100' } : { pageSize: '100' })
+        if (i.pageToken) query.set(legacy ? 'token' : 'pageToken', i.pageToken)
+        const path = {
+          onetime: 'oneTimeProducts',
+          inapp: 'inappproducts',
+          subscriptions: 'subscriptions',
+        }[i.type]
         const page = await json<{
           inappproduct?: unknown[]
+          oneTimeProducts?: unknown[]
           subscriptions?: unknown[]
           nextPageToken?: string
           tokenPagination?: { nextPageToken?: string }
-        }>(
-          await ctx.fetch(
-            app(
-              i.packageName,
-              `/${i.type === 'inapp' ? 'inappproducts' : 'subscriptions'}?${query}`,
-            ),
-          ),
-        )
+        }>(await ctx.fetch(app(i.packageName, `/${path}?${query}`)))
         const next = page.nextPageToken ?? page.tokenPagination?.nextPageToken
         return {
-          products: (i.type === 'inapp' ? page.inappproduct : page.subscriptions) ?? [],
+          products:
+            (i.type === 'inapp'
+              ? page.inappproduct
+              : i.type === 'onetime'
+                ? page.oneTimeProducts
+                : page.subscriptions) ?? [],
           ...(next ? { nextPageToken: next } : {}),
         }
       },
@@ -310,6 +345,7 @@ export const googlePlay: ConnectorDefinition = {
           .default([])
           .describe('Group by these'),
         pageSize: z.number().int().min(1).max(1000).default(100),
+        pageToken: z.string().max(500).optional().describe('From the last page, for the next one'),
       }),
       target: (i) => `${i.metric} of ${i.packageName} from ${i.startDate} to ${i.endDate}`,
       run: async (ctx, i) => {
@@ -338,6 +374,7 @@ export const googlePlay: ConnectorDefinition = {
               dimensions: i.dimensions,
               metrics,
               pageSize: i.pageSize,
+              ...(i.pageToken ? { pageToken: i.pageToken } : {}),
             }),
           }),
         )
@@ -417,10 +454,13 @@ export const googlePlay: ConnectorDefinition = {
           .optional()
           .describe('The release’s name. Default: its version name'),
         sendForReview,
+        cancelReview,
       }),
       files: 'file',
       target: (i) => `upload a bundle of ${i.packageName} to ${i.track} as ${i.status}`,
       run: async (ctx, i) => {
+        // Checked before anything is uploaded.
+        release({ ...i, versionCodes: [] })
         const source = await ctx.openFile(i.file)
         return inEdit(
           ctx,
@@ -446,7 +486,7 @@ export const googlePlay: ConnectorDefinition = {
             )
             return { versionCode: bundle.versionCode, track: updated }
           },
-          { sendForReview: i.sendForReview },
+          { sendForReview: i.sendForReview, cancelReview: i.cancelReview },
         )
       },
     }),
@@ -467,24 +507,35 @@ export const googlePlay: ConnectorDefinition = {
         releaseNotes,
         name: z.string().max(50).optional(),
         sendForReview,
+        cancelReview,
       }),
       target: (i) =>
         `${i.track} release of ${i.packageName} (${i.versionCodes.join(', ')}) as ${i.status}${i.userFraction ? ` to ${Math.round(i.userFraction * 1000) / 10}%` : ''}`,
-      run: (ctx, i) =>
-        inEdit(
+      run: async (ctx, i) => {
+        // Checked before an edit is opened.
+        const next = release(i)
+        return inEdit(
           ctx,
           i.packageName,
-          async (edit) => ({
-            track: await json<Track>(
-              await ctx.fetch(edit(`/tracks/${encodeURIComponent(i.track)}`), {
-                method: 'PUT',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ track: i.track, releases: [release(i)] }),
-              }),
-            ),
-          }),
-          { sendForReview: i.sendForReview },
-        ),
+          async (edit) => {
+            const url = edit(`/tracks/${encodeURIComponent(i.track)}`)
+            const current = await json<Track>(await ctx.fetch(url))
+            return {
+              track: await json<Track>(
+                await ctx.fetch(url, {
+                  method: 'PUT',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({
+                    track: i.track,
+                    releases: [kept(next, current.releases ?? [])],
+                  }),
+                }),
+              ),
+            }
+          },
+          { sendForReview: i.sendForReview, cancelReview: i.cancelReview },
+        )
+      },
     }),
     play_update_listing: op({
       description:
@@ -498,6 +549,7 @@ export const googlePlay: ConnectorDefinition = {
         fullDescription: z.string().min(1).max(4000).optional(),
         video: z.url().max(500).optional().describe('A YouTube URL'),
         sendForReview,
+        cancelReview,
       }),
       target: (i) => `store listing of ${i.packageName} in ${i.language}`,
       run: (ctx, i) => {
@@ -526,7 +578,7 @@ export const googlePlay: ConnectorDefinition = {
               ),
             }
           },
-          { sendForReview: i.sendForReview },
+          { sendForReview: i.sendForReview, cancelReview: i.cancelReview },
         )
       },
     }),
@@ -549,6 +601,7 @@ export const googlePlay: ConnectorDefinition = {
           .default(false)
           .describe('Delete the listing’s images of this type first (to put a new set in order)'),
         sendForReview,
+        cancelReview,
       }),
       files: 'file',
       target: (i) =>
@@ -576,7 +629,7 @@ export const googlePlay: ConnectorDefinition = {
             )
             return { image: uploaded.image ?? null }
           },
-          { sendForReview: i.sendForReview },
+          { sendForReview: i.sendForReview, cancelReview: i.cancelReview },
         )
       },
     }),

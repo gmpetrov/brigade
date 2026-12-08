@@ -32,9 +32,9 @@ unverified and caps new users, so the App stays behind `google_play`.
 
 ## Tools
 
-Reads: `play_list_apps`, `play_get_releases` (each track's releases), `play_get_listing` (store
-listing per language, with the app's contact details), `play_list_reviews` (Play keeps about the
-last week of reviews with text here), `play_list_products` (in-app products or subscriptions),
+Reads: `play_list_apps`, `play_get_releases` (a track's releases and their lifecycle state, read
+without an edit), `play_get_listing` (store listing per language, with the app's contact details), `play_list_reviews` (Play keeps about the
+last week of reviews with text here), `play_list_products` (one-time products, legacy in-app products or subscriptions),
 `play_vitals` (crash or ANR rates per day, by version, Android version, device or country), and
 `play_error_issues` (crash and ANR clusters).
 
@@ -44,12 +44,22 @@ widen, halt or complete a rollout, change release notes), `play_update_listing`,
 `play_upload_image` (screenshots and graphics, or a whole set replaced) and `play_reply_review`.
 
 Every change except a review reply goes through an **edit**: the connector opens one, makes the
-change, and commits it; a read opens one and deletes it, and a failure deletes it rather than
-leave it open (Play Console allows one open edit per app at a time, and an open edit is lost when
-another is committed). When an app's changes are sent for review by hand (Publishing overview in
-Play Console), Play refuses a commit unless it says `changesNotSentForReview`: the tools take
-`sendForReview: false` for that, and the error says so. Someone then sends the changes for review
-in Play Console.
+change, and commits it; a failure deletes it rather than leave it open. Play keeps one open edit
+per app and Google account: opening one loses another still open under the same account (an
+upload in progress in Play Console or fastlane). Releases are read without an edit for that
+reason; the API reads a store listing only through one, so `play_get_listing` opens one and deletes
+it, and says not to call it while another is under way.
+
+A commit never cancels a review under way unless asked: it sends
+`changesInReviewBehavior=ERROR_IF_IN_REVIEW` (Google's default is `CANCEL_IN_REVIEW_AND_SUBMIT`),
+and the tools take `cancelReview: true` for the other. When an app's changes are sent for review
+by hand (Publishing overview in Play Console), Play refuses a commit unless it says
+`changesNotSentForReview`: the tools take `sendForReview: false` for that. Each refusal's error
+says which to use.
+
+`play_update_release` replaces the track's release with the one given, keeping from the track's
+release of the same bundles what the call does not say: its country targeting (a rollout widened
+from 10% to 20% in France stays in France), its in-app update priority, and its name and notes.
 
 A file a teammate sends is limited to 25 MB (`ATTACHMENT_MAX`), as for every App. Bigger bundles
 go through EAS Submit (the Expo App) or Play Console.

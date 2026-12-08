@@ -75,29 +75,35 @@ test('Google Play asks for the publisher and reporting scopes, and the address',
   ])
 })
 
-test('reading releases opens an edit and deletes it, never commits', async () => {
+test('releases are read without opening an edit', async () => {
   const { ctx, calls } = fake([
-    edit(),
     [
       'GET',
-      `${APP}/edits/e1/tracks`,
-      () => ok({ tracks: [{ track: 'production', releases: [{ versionCodes: ['7'] }] }] }),
+      `${APP}/tracks/production/releases`,
+      () => ok({ releases: [{ versionCodes: ['7'], releaseLifecycleState: 'PUBLISHED' }] }),
     ],
-    ['DELETE', `${APP}/edits/e1`, () => ok({})],
   ])
-  const result = (await run('play_get_releases', ctx, { packageName: 'com.example.app' })) as {
-    tracks: unknown[]
-  }
-  assert.equal(result.tracks.length, 1)
+  const result = (await run('play_get_releases', ctx, {
+    packageName: 'com.example.app',
+    track: 'production',
+  })) as { releases: unknown[] }
+  assert.equal(result.releases.length, 1)
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.url.replace(APP, '')}`),
-    ['POST /edits', 'GET /edits/e1/tracks', 'DELETE /edits/e1'],
+    ['GET /tracks/production/releases'],
   )
 })
 
-test('a staged rollout sends its fraction and commits the edit', async () => {
+const track = (releases: unknown[] = []): [string, string, (call: Call) => Response] => [
+  'GET',
+  `${APP}/edits/e1/tracks/`,
+  (c) => ok({ track: c.url.split('/').pop(), releases }),
+]
+
+test('a staged rollout sends its fraction and commits without cancelling a review', async () => {
   const { ctx, calls } = fake([
     edit(),
+    track(),
     ['PUT', `${APP}/edits/e1/tracks/production`, (c) => ok(c.body)],
   ])
   await run('play_update_release', ctx, {
@@ -120,11 +126,56 @@ test('a staged rollout sends its fraction and commits the edit', async () => {
       },
     ],
   })
-  assert.equal(calls.at(-1)!.url, `${APP}/edits/e1:commit`)
+  assert.equal(
+    calls.at(-1)!.url,
+    `${APP}/edits/e1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`,
+  )
 })
 
-test('a staged rollout without a fraction is refused, and its edit deleted', async () => {
-  const { ctx, calls } = fake([edit(), ['DELETE', `${APP}/edits/e1`, () => ok({})]])
+test('widening a rollout keeps its countries, priority, name and notes', async () => {
+  const countryTargeting = { countries: ['FR'], includeRestOfWorld: false }
+  const { ctx, calls } = fake([
+    edit(),
+    track([
+      { versionCodes: ['41'], status: 'completed' },
+      {
+        name: '2.0',
+        versionCodes: ['42'],
+        status: 'inProgress',
+        userFraction: 0.1,
+        countryTargeting,
+        inAppUpdatePriority: 3,
+        releaseNotes: [{ language: 'fr-FR', text: 'Corrections' }],
+      },
+    ]),
+    ['PUT', `${APP}/edits/e1/tracks/production`, (c) => ok(c.body)],
+  ])
+  await run('play_update_release', ctx, {
+    packageName: 'com.example.app',
+    track: 'production',
+    versionCodes: ['42'],
+    status: 'inProgress',
+    userFraction: 0.2,
+  })
+  const put = calls.find((c) => c.method === 'PUT')!
+  assert.deepEqual(put.body, {
+    track: 'production',
+    releases: [
+      {
+        name: '2.0',
+        versionCodes: ['42'],
+        status: 'inProgress',
+        userFraction: 0.2,
+        releaseNotes: [{ language: 'fr-FR', text: 'Corrections' }],
+        countryTargeting,
+        inAppUpdatePriority: 3,
+      },
+    ],
+  })
+})
+
+test('a staged rollout without a fraction is refused before any edit is opened', async () => {
+  const { ctx, calls } = fake([])
   await assert.rejects(
     run('play_update_release', ctx, {
       packageName: 'com.example.app',
@@ -134,12 +185,13 @@ test('a staged rollout without a fraction is refused, and its edit deleted', asy
     }),
     /userFraction/,
   )
-  assert.equal(calls.at(-1)!.method, 'DELETE')
+  assert.equal(calls.length, 0)
 })
 
 test('changes kept from review commit with changesNotSentForReview', async () => {
   const { ctx, calls } = fake([
     edit(),
+    track(),
     ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
   ])
   await run('play_update_release', ctx, {
@@ -149,35 +201,60 @@ test('changes kept from review commit with changesNotSentForReview', async () =>
     status: 'completed',
     sendForReview: false,
   })
-  assert.equal(calls.at(-1)!.url, `${APP}/edits/e1:commit?changesNotSentForReview=true`)
-})
-
-test('a commit refused for manual review says how to go on', async () => {
-  const { ctx } = fake([
-    [
-      'POST',
-      `${APP}/edits`,
-      (c) =>
-        c.url === `${APP}/edits`
-          ? ok({ id: 'e1' })
-          : fail(
-              400,
-              'Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true.',
-            ),
-    ],
-    ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
-    ['DELETE', `${APP}/edits/e1`, () => ok({})],
-  ])
-  await assert.rejects(
-    run('play_update_release', ctx, {
-      packageName: 'com.example.app',
-      track: 'internal',
-      versionCodes: ['3'],
-      status: 'completed',
-    }),
-    /sendForReview false/,
+  assert.equal(
+    calls.at(-1)!.url,
+    `${APP}/edits/e1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW&changesNotSentForReview=true`,
   )
 })
+
+test('cancelling a review under way is only on request', async () => {
+  const { ctx, calls } = fake([
+    edit(),
+    track(),
+    ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
+  ])
+  await run('play_update_release', ctx, {
+    packageName: 'com.example.app',
+    track: 'internal',
+    versionCodes: ['3'],
+    status: 'completed',
+    cancelReview: true,
+  })
+  assert.equal(
+    calls.at(-1)!.url,
+    `${APP}/edits/e1:commit?changesInReviewBehavior=CANCEL_IN_REVIEW_AND_SUBMIT`,
+  )
+})
+
+for (const [refusal, hint] of [
+  [
+    'Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true.',
+    /sendForReview false/,
+  ],
+  ['The app has changes in review.', /cancelReview true/],
+] as const)
+  test(`a refused commit says how to go on: ${hint}`, async () => {
+    const { ctx, calls } = fake([
+      [
+        'POST',
+        `${APP}/edits`,
+        (c) => (c.url === `${APP}/edits` ? ok({ id: 'e1' }) : fail(400, refusal)),
+      ],
+      track(),
+      ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
+      ['DELETE', `${APP}/edits/e1`, () => ok({})],
+    ])
+    await assert.rejects(
+      run('play_update_release', ctx, {
+        packageName: 'com.example.app',
+        track: 'internal',
+        versionCodes: ['3'],
+        status: 'completed',
+      }),
+      hint,
+    )
+    assert.equal(calls.at(-1)!.method, 'DELETE')
+  })
 
 test('a bundle streams to the upload endpoint, then goes on the track as a draft', async () => {
   const { ctx, calls } = fake([
@@ -199,7 +276,33 @@ test('a bundle streams to the upload endpoint, then goes on the track as a draft
     track: 'internal',
     releases: [{ versionCodes: ['57'], status: 'draft' }],
   })
-  assert.equal(calls.at(-1)!.url, `${APP}/edits/e1:commit`)
+  assert.equal(
+    calls.at(-1)!.url,
+    `${APP}/edits/e1:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`,
+  )
+})
+
+test('one-time products come from oneTimeProducts, and vitals take the next page', async () => {
+  const { ctx, calls } = fake([
+    ['GET', `${APP}/oneTimeProducts`, () => ok({ oneTimeProducts: [{ productId: 'lifetime' }] })],
+    [
+      'POST',
+      'https://playdeveloperreporting.googleapis.com/v1beta1/apps/com.example.app/anrRateMetricSet:query',
+      () => ok({ rows: [] }),
+    ],
+  ])
+  assert.deepEqual(
+    await run('play_list_products', ctx, { packageName: 'com.example.app', type: 'onetime' }),
+    { products: [{ productId: 'lifetime' }] },
+  )
+  await run('play_vitals', ctx, {
+    packageName: 'com.example.app',
+    metric: 'anrs',
+    startDate: '2026-12-01',
+    endDate: '2026-12-02',
+    pageToken: 'p2',
+  })
+  assert.equal((calls.at(-1)!.body as { pageToken?: string }).pageToken, 'p2')
 })
 
 test('a listing in a new language is made with PUT, an existing one patched', async () => {
