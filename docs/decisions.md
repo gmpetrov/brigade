@@ -851,10 +851,12 @@ fingerprint>"`, sending the page `no-store`, and adds a bridge script first in i
   fetch (`git_fetch`) and push (`git_push`) is a `ConnectionCall`. The runner passes git its settings as
   `GIT_CONFIG_*` environment, never a file: the token as an `extraHeader` for the proxy URL only, and on the workspace
   computer `github.com` URLs rewritten to the proxy and the teammate as commit author. Each teammate keeps a bare
-  cache per repository (`~/.repos/<owner>/<name>.git`, never pruned; `~/.brigade/repos` on a member's machine);
-  `checkout_repository` clones into the thread's directory with `--reference` to it, on
-  `brigade/<teammate>-<thread>`. When a thread goes quiet the runner backs up unpushed commits and changes to
-  tracked files (`git stash create`, so the teammate's branch and files are untouched) to
+  cache per repository (`~/.repos/<owner>/<name>.git`, never pruned and `gc.auto=0`; `~/.brigade/repos` on a
+  member's machine), cloned into a hidden sibling folder before moving into place and automatically rebuilt the same
+  way when a packfile goes missing (e.g. an incomplete disk restore) or git reports object corruption, cleaning up
+  leftover `tmp_pack_*` files on failed fetches; `checkout_repository` clones into the thread's directory with
+  `--reference` to it, on `brigade/<teammate>-<thread>`. When a thread goes quiet the runner backs up unpushed commits
+  and changes to tracked files (`git stash create`, so the teammate's branch and files are untouched) to
   `brigade/wip/<thread>/<teammate>/<folder>` (`git_backup`, not counted toward caps). Untracked files are not backed
   up, since they may hold secrets. When GitHub will not take the backup (a read-only grant, say), the runner sends a
   `git bundle` of what GitHub lacks to `PUT /runner/backups/...` (runner token, threads on its computer only), kept in
