@@ -149,13 +149,25 @@ export function deviceShown(side: ThreadSide, key: string, deviceId: string): Th
 }
 
 /**
- * A device the thread runs, in front: in its own tab, else in a tab showing none yet (the one in
- * front first), else in a new one (`id`).
+ * A device the thread runs, in front: in its own tab, else in the tab of the id it started under
+ * (`startedAs`: an Android emulator starts by its AVD name and runs by its serial), else in a tab
+ * showing none yet (the one in front first), else in a new one (`id`).
  */
-export function sideOpenDevice(side: ThreadSide, deviceId: string, id: string): ThreadSide {
+export function sideOpenDevice(
+  side: ThreadSide,
+  deviceId: string,
+  id: string,
+  startedAs?: string,
+): ThreadSide {
   const devices = side.tabs.filter((t) => t.kind === 'device')
   const own = devices.find((t) => t.deviceId === deviceId)
-  if (own) return sideSelect(side, tabKey(own))
+  if (own) {
+    // The tab it showed starting goes, unless it is this one.
+    const was = startedAs ? devices.find((t) => t.deviceId === startedAs) : undefined
+    return sideSelect(was ? sideClose(side, tabKey(was)) : side, tabKey(own))
+  }
+  const was = startedAs ? devices.find((t) => t.deviceId === startedAs) : undefined
+  if (was) return sideSelect(sideUpdate(side, tabKey(was), { deviceId }), tabKey(was))
   const front = activeTab(side)
   const empty =
     front?.kind === 'device' && !front.deviceId ? front : devices.find((t) => !t.deviceId)

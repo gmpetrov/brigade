@@ -49,9 +49,10 @@ import {
 } from '@/lib/device-stream'
 import { type DeviceModel, groupDevices, isTablet } from '@/lib/device-groups'
 import { deviceOsLabel } from '@/lib/device-label'
+import { type ThreadDevice, threadDevices } from '@/lib/thread-devices'
 import { cn } from '@/lib/utils'
 
-export type ThreadDevice = DeviceInfo & { teammateId?: string }
+export type { ThreadDevice }
 
 /** Latest device state reported by the thread's `device.changed` events. */
 export function useThreadDevice(events: SequencedEvent[]): ThreadDevice | undefined {
@@ -65,15 +66,7 @@ export function useThreadDevice(events: SequencedEvent[]): ThreadDevice | undefi
 
 /** Each device the thread's `device.changed` events name, as the latest of them reports it. */
 export function useThreadDevices(events: SequencedEvent[]): Map<string, ThreadDevice> {
-  return useMemo(() => {
-    const devices = new Map<string, ThreadDevice>()
-    for (const e of events) {
-      if (e.event.type !== 'device.changed') continue
-      const { at: _at, type: _type, ...device } = e.event
-      devices.set(device.deviceId, device)
-    }
-    return devices
-  }, [events])
+  return useMemo(() => threadDevices(events), [events])
 }
 
 export const deviceLive = (device: ThreadDevice | undefined) =>

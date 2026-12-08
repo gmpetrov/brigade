@@ -175,6 +175,21 @@ test('one tab per device: a launch goes to its own tab, else one showing none, e
   assert.equal(side.active, 'device:a')
 })
 
+test('an emulator running under its serial takes the tab it started in under its AVD name', () => {
+  let side = sideOpen(EMPTY_SIDE, { kind: 'preview' })
+  side = sideOpenDevice(side, 'Pixel_9_Pro', 'a')
+  side = sideOpen(side, { kind: 'preview' })
+  side = sideOpenDevice(side, 'emulator-5554', 'b', 'Pixel_9_Pro')
+  assert.deepEqual(keys(side), ['preview', 'device:a'])
+  assert.deepEqual(side.tabs[1], { kind: 'device', id: 'a', deviceId: 'emulator-5554' })
+  assert.equal(side.active, 'device:a')
+  // Both tabs there already (left so before): the one stuck starting goes.
+  side = sideOpen(side, { kind: 'device', id: 'c', deviceId: 'Pixel_9_Pro' })
+  side = sideOpenDevice(side, 'emulator-5554', 'd', 'Pixel_9_Pro')
+  assert.deepEqual(keys(side), ['preview', 'device:a'])
+  assert.equal(side.active, 'device:a')
+})
+
 test('a device picked in a new tab that another tab shows: that one comes in front', () => {
   let side = sideOpen(EMPTY_SIDE, { kind: 'device', id: 'a', deviceId: 'iphone' })
   side = sideOpen(side, { kind: 'device', id: 'b' })

@@ -759,10 +759,10 @@ export function ThreadConversation({
   const openPreview = () => openTab({ kind: 'preview' })
   /** A device the thread runs, in front in its tab (lib/thread-side.ts: sideOpenDevice). */
   const openDevice = useCallback(
-    (deviceId: string) => {
+    (deviceId: string, startedAs?: string) => {
       if (!expanded) onExpand()
       documents.close()
-      setSide((s) => sideOpenDevice(s, deviceId, newTabId()))
+      setSide((s) => sideOpenDevice(s, deviceId, newTabId(), startedAs))
     },
     [expanded, onExpand, documents],
   )
@@ -779,7 +779,7 @@ export function ThreadConversation({
     for (const deviceId of liveDevices) {
       if (launched.has(deviceId)) continue
       launched.add(deviceId)
-      openDevice(deviceId)
+      openDevice(deviceId, devices.get(deviceId)?.startedAs)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per device launch
   }, [liveDevicesKey])
