@@ -70,26 +70,38 @@ export function leases(
       lost.abort(
         new ConnectorError(`Stopped before it finished: ${why}. Check the app and try again`),
       )
-    let deadline = clock.after(LEASE_MS - MARGIN_MS, () =>
-      lose('Brigade could not keep its hold on this app'),
-    )
+    // Each deadline comes from the expiry the row holds (confirmed + LEASE_MS), not from when the
+    // database answered: a slow answer must not let the call run past the row's expiry.
+    const arm = () =>
+      clock.after(Math.max(0, confirmed + LEASE_MS - MARGIN_MS - clock.now()), () =>
+        lose('Brigade could not keep its hold on this app'),
+      )
+    let deadline = arm()
+    // One renewal at a time: an older write landing after a newer one would move the expiry back.
+    let renewing = false
     const stopRenewing = clock.every(RENEW_MS, () => {
+      if (renewing || lost.signal.aborted) return
+      renewing = true
       const asked = clock.now()
       void db.connectorLease
         .updateMany({ where: { key, holder }, data: { until: new Date(asked + LEASE_MS) } })
         .then(({ count }) => {
           if (lost.signal.aborted) return
           if (!count) return lose('another change took over this app')
-          // Confirmed from when it was asked: the row says asked + LEASE_MS at the latest.
-          confirmed = Math.max(confirmed, asked)
+          confirmed = asked
           deadline()
-          deadline = clock.after(confirmed + LEASE_MS - MARGIN_MS - clock.now(), () =>
-            lose('Brigade could not keep its hold on this app'),
-          )
+          deadline = arm()
         })
         .catch(() => undefined)
+        .finally(() => {
+          renewing = false
+        })
     })
     try {
+      // Acquired too late to do anything safely: stop before the first request.
+      if (clock.now() >= confirmed + LEASE_MS - MARGIN_MS)
+        lose('Brigade took too long to hold this app')
+      if (lost.signal.aborted) throw lost.signal.reason
       return await work(lost.signal)
     } finally {
       stopRenewing()

@@ -405,7 +405,11 @@ test('apps are listed from the reporting API, every page', async () => {
 
 /** Lease rows in memory, as the unique key and the lease's queries see them. */
 function leaseRows() {
-  const out = { renewals: 'work' as 'work' | 'fail' }
+  const out = {
+    renewals: 'work' as 'work' | 'fail',
+    /** Held answers: a renewal or a create waits here until released. */
+    hold: null as null | ((release: () => void) => void),
+  }
   const rows = new Map<string, { holder: string; until: Date; connectionId: string }>()
   const db = {
     connectorLease: {
@@ -439,6 +443,7 @@ function leaseRows() {
         where: { key: string; holder: string }
         data: { until: Date }
       }) => {
+        if (out.hold) await new Promise<void>((r) => out.hold!(r))
         if (out.renewals === 'fail') throw new Error('database out of reach')
         const row = rows.get(where.key)
         if (row?.holder !== where.holder) return { count: 0 }
@@ -540,8 +545,10 @@ test('a running change keeps its lease past its first expiry; an abandoned one i
   )('google_play:com.a', () => new Promise<void>((r) => (finish = r)))
   await new Promise((r) => setTimeout(r, 0))
   // A slow upload, three lease lengths on: still renewed, so another call is refused.
-  clock.advance(3 * LEASE_MS)
-  await new Promise((r) => setTimeout(r, 0))
+  for (let t = 0; t < 3 * LEASE_MS; t += 60_000) {
+    clock.advance(60_000)
+    await new Promise((r) => setTimeout(r, 0))
+  }
   await assert.rejects(
     leases(OTHER, 'conn-2', 'call-2', db, clock)('google_play:com.a', async () => 'x'),
     /in progress/,
@@ -644,4 +651,79 @@ test('a change whose renewal finds another holder stops at once', async () => {
   await tick()
   assert.match(await outcome, /another change took over/)
   assert.equal(seen.aborted, true)
+})
+
+test('a slow acquisition stops the call by the expiry the row holds', async () => {
+  const { leases, LEASE_MS, MARGIN_MS } = await import('../src/connector-leases.js')
+  const store = leaseRows()
+  const clock = manualClock()
+  const create = store.db as unknown as {
+    connectorLease: { create: (a: unknown) => Promise<unknown> }
+  }
+  const made = create.connectorLease.create
+  // The row is written with an expiry from before the create, which answers 45 s later.
+  create.connectorLease.create = async (a) => {
+    const row = await made(a)
+    clock.advance(45_000)
+    return row
+  }
+  store.renewals = 'fail'
+  let seen!: AbortSignal
+  const start = clock.now()
+  const running = leases(
+    SCOPE,
+    'conn-1',
+    'call-1',
+    store.db,
+    clock,
+  )(
+    'google_play:com.a',
+    (signal) =>
+      new Promise<string>((_resolve, reject) => {
+        seen = signal
+        signal.addEventListener('abort', () => reject(signal.reason))
+      }),
+  )
+  const outcome = running.then(
+    () => 'finished',
+    (e: Error) => e.message,
+  )
+  await tick()
+  clock.advance(start + LEASE_MS - MARGIN_MS - clock.now())
+  assert.equal(seen.aborted, true, 'stopped by the row’s expiry, not 45 s later')
+  assert.match(await outcome, /Stopped/)
+})
+
+test('a renewal never runs while the last one is unanswered', async () => {
+  const { leases, RENEW_MS } = await import('../src/connector-leases.js')
+  const store = leaseRows()
+  const clock = manualClock()
+  const pending: (() => void)[] = []
+  let finish!: () => void
+  const running = leases(
+    SCOPE,
+    'conn-1',
+    'call-1',
+    store.db,
+    clock,
+  )('google_play:com.a', () => new Promise<void>((r) => (finish = r)))
+  await tick()
+  store.hold = (release) => pending.push(release)
+  // Minute one's renewal hangs; minute two's must not start beside it.
+  clock.advance(RENEW_MS)
+  clock.advance(RENEW_MS)
+  await tick()
+  assert.equal(pending.length, 1)
+  store.hold = null
+  pending[0]!()
+  await tick()
+  clock.advance(RENEW_MS)
+  await tick()
+  assert.equal(
+    store.rows.get('google_play:com.a')!.until.getTime(),
+    clock.now() + 5 * 60_000,
+    'the newest renewal holds the latest expiry',
+  )
+  finish()
+  await running
 })
