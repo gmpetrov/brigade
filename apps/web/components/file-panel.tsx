@@ -304,20 +304,109 @@ function ThreadFilePanel({
       ? previewCopy
       : undefined
 
+  // What the row offers besides the file's name; in a tab, while it is edited, the editor's
+  // own row takes them, so the tab has one row under the bar.
+  const actions = (
+    <>
+      {file && (
+        <Badge
+          variant="secondary"
+          className={cn('shrink-0 text-muted-foreground', inTabs && 'h-5 px-1.5 text-[11px]')}
+        >
+          {file.source === 'library'
+            ? 'Library'
+            : file.source === 'attachment'
+              ? 'Attached'
+              : `${teammateName(file.teammateId)}'s folder`}
+        </Badge>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size={inTabs ? 'icon-xs' : 'icon-sm'}
+        aria-label={copied ? 'Copied' : 'Copy path'}
+        tooltip={copied ? 'Copied' : 'Copy path'}
+        onClick={() =>
+          void navigator.clipboard.writeText(shown).then(() => {
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1500)
+          })
+        }
+      >
+        {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+      </Button>
+      {editable && !editing && (
+        <Button
+          type="button"
+          variant="ghost"
+          size={inTabs ? 'icon-xs' : 'icon-sm'}
+          aria-label="Edit"
+          tooltip="Edit the file"
+          onClick={() => setEditOpen(true)}
+        >
+          <Pencil aria-hidden />
+        </Button>
+      )}
+      {previewCopy && !otherCopy && code && file && (
+        <Button
+          type="button"
+          variant="ghost"
+          size={inTabs ? 'icon-xs' : 'icon-sm'}
+          aria-label="Open it with the preview"
+          tooltip="Open it in the code beside the preview, to see your edits as you save"
+          onClick={() => previewCopy.open(file.path)}
+        >
+          <Globe aria-hidden />
+        </Button>
+      )}
+      {content && (
+        <Button asChild variant="ghost" size={inTabs ? 'icon-xs' : 'icon-sm'} tooltip="Download">
+          <a href={`${content}?download`} aria-label="Download">
+            <Download aria-hidden />
+          </a>
+        </Button>
+      )}
+      {file?.source === 'library' && (
+        <Button
+          asChild
+          variant="ghost"
+          size={inTabs ? 'icon-xs' : 'icon-sm'}
+          tooltip="Open the library"
+        >
+          <Link
+            href={file.documentId ? `/app/library?file=${file.documentId}` : '/app/library'}
+            aria-label="Open the library"
+          >
+            <Library aria-hidden />
+          </Link>
+        </Button>
+      )}
+    </>
+  )
+  const oneRow = inTabs && editing && !!file?.teammateId && file.text !== undefined
+
   return (
     <SidePanel aria-label={`File ${shown}`} onClose={onClose} raiseKey={shown}>
       <div
         className={cn(
           'flex flex-nowrap items-center gap-2 px-3',
-          inTabs ? 'h-8 gap-1 border-t pr-1.5 [&_[data-slot=button]]:size-6' : 'border-b py-2.5',
+          inTabs ? 'h-9 gap-1 border-y text-xs' : 'border-b py-2.5',
+          oneRow && 'hidden',
         )}
       >
         {inTabs ? (
-          <span
-            className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
-            title={shown}
-          >
-            {folder}
+          // Where it is, as the editor's row says it (components/code-file.tsx).
+          <span className="min-w-0 flex-1 truncate text-muted-foreground" title={shown}>
+            {folder.split('/').map(
+              (part, i) =>
+                part && (
+                  <span key={i}>
+                    {part}
+                    <span className="px-1 opacity-60">/</span>
+                  </span>
+                ),
+            )}
+            <span className="text-foreground">{shown.slice(slash + 1)}</span>
           </span>
         ) : (
           <>
@@ -332,74 +421,7 @@ function ThreadFilePanel({
             </div>
           </>
         )}
-        {file && (
-          <Badge
-            variant="secondary"
-            className={cn('shrink-0 text-muted-foreground', inTabs && 'h-5 px-1.5 text-[11px]')}
-          >
-            {file.source === 'library'
-              ? 'Library'
-              : file.source === 'attachment'
-                ? 'Attached'
-                : `${teammateName(file.teammateId)}'s folder`}
-          </Badge>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={copied ? 'Copied' : 'Copy path'}
-          tooltip={copied ? 'Copied' : 'Copy path'}
-          onClick={() =>
-            void navigator.clipboard.writeText(shown).then(() => {
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1500)
-            })
-          }
-        >
-          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-        </Button>
-        {editable && !editing && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Edit"
-            tooltip="Edit the file"
-            onClick={() => setEditOpen(true)}
-          >
-            <Pencil aria-hidden />
-          </Button>
-        )}
-        {previewCopy && !otherCopy && code && file && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Open it with the preview"
-            tooltip="Open it in the code beside the preview, to see your edits as you save"
-            onClick={() => previewCopy.open(file.path)}
-          >
-            <Globe aria-hidden />
-          </Button>
-        )}
-        {content && (
-          <Button asChild variant="ghost" size="icon-sm" tooltip="Download">
-            <a href={`${content}?download`} aria-label="Download">
-              <Download aria-hidden />
-            </a>
-          </Button>
-        )}
-        {file?.source === 'library' && (
-          <Button asChild variant="ghost" size="icon-sm" tooltip="Open the library">
-            <Link
-              href={file.documentId ? `/app/library?file=${file.documentId}` : '/app/library'}
-              aria-label="Open the library"
-            >
-              <Library aria-hidden />
-            </Link>
-          </Button>
-        )}
+        {actions}
         <PanelExpandButton />
         <CloseInPanel label="Close file" onClick={onClose} />
       </div>
@@ -421,7 +443,14 @@ function ThreadFilePanel({
           </button>
         </div>
       )}
-      <div className={editing ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-0 flex-1 overflow-auto'}>
+      <div
+        className={cn(
+          'min-h-0 flex-1',
+          editing ? 'overflow-hidden' : 'overflow-auto',
+          // Under the tab bar, a line as under the file's own row.
+          oneRow && 'border-t',
+        )}
+      >
         {error ? (
           <p className="p-4 text-sm text-destructive-text">{error}</p>
         ) : !file ? (
@@ -468,6 +497,7 @@ function ThreadFilePanel({
             mayEdit={editable}
             line={line}
             className="h-full"
+            {...(oneRow && { breadcrumb: true, actions })}
           />
         ) : file.contentType === 'text/markdown' ? (
           // Its own relative links open next to it, and relative images load from the thread's folder.
