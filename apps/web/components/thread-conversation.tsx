@@ -8,6 +8,7 @@ import {
   FileText,
   Globe,
   LayoutGrid,
+  MessagesSquare,
   Palette,
   PanelRight,
   ArrowDown,
@@ -181,6 +182,7 @@ import {
   type ComputersResponse,
   type ProjectSummary,
   type Teammate,
+  type SideChatSummary,
   type Thread,
   type Ticket,
 } from '@/lib/api'
@@ -201,6 +203,8 @@ import {
   terminalSplit,
   readThreadSide,
   rememberThreadSide,
+  sideChatOnClose,
+  sideChatsKept,
   sideClose,
   sideMove,
   deviceShown,
@@ -214,6 +218,7 @@ import {
 } from '@/lib/thread-side'
 import { BrowserPanel, browserAvailable, closeBrowserTab } from '@/components/browser-panel'
 import { SideAway, SidePanel, SideTabsSlot } from '@/components/side-panel'
+import { SideChatContext, SideChatSurface, sideChatMention } from '@/components/side-chat'
 import {
   SURFACES,
   SideTabsBar,
@@ -321,10 +326,16 @@ export function ThreadConversation({
   onExpand,
   onHeading,
   top,
+  embedded,
 }: {
   id: string
   /** In the page's place, with room for panels beside it; else docked beside a page. */
   expanded: boolean
+  /**
+   * In a tab of another thread's panel (a side chat, docs/side-panel.md): no panel of its own,
+   * what it opens goes to that thread's tabs (`openTab`), and nothing of the page is its own.
+   */
+  embedded?: { openTab: (tab: SideTab) => void }
   onExpand: () => void
   /**
    * Its title and status, for the bar above: there they stay in sight while the
@@ -351,7 +362,9 @@ export function ThreadConversation({
     // Its children's lines follow them; a child started or reported tells it too.
     if (
       message.type === 'thread.updated' &&
-      (message.sessionId === id || thread.data?.children.some((c) => c.id === message.sessionId))
+      (message.sessionId === id ||
+        thread.data?.children.some((c) => c.id === message.sessionId) ||
+        thread.data?.sideChats?.some((c) => c.id === message.sessionId))
     )
       void thread.reload()
     if (
@@ -640,11 +653,12 @@ export function ThreadConversation({
   const sideShown = expanded && side.open && !documents.current
   const openTab = useCallback(
     (tab: SideTab) => {
+      if (embedded) return embedded.openTab(tab)
       if (!expanded) onExpand()
       documents.close()
       setSide((s) => sideOpen(s, tab))
     },
-    [expanded, onExpand, documents],
+    [expanded, onExpand, documents, embedded],
   )
   const hidePanel = useCallback(() => setSide((s) => ({ ...s, open: false })), [])
   // Its panel is kept while another thread shows (KeepSide): a shell that ends meanwhile
@@ -781,12 +795,13 @@ export function ThreadConversation({
   // The pill shows pressed only while the details are the tab on screen.
   const detailsShown = sideShown && front?.kind === 'details'
   useEffect(() => {
+    if (embedded) return
     setCovered(!detailsShown)
     // Shown from the + menu or a reload: the pill says so, and closes them.
     if (detailsShown && !watching) setWatching(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when they show or go only
   }, [detailsShown, setCovered])
-  useEffect(() => () => setCovered(false), [setCovered])
+  useEffect(() => (embedded ? undefined : () => setCovered(false)), [setCovered, embedded])
   // Pressed again: the panel goes.
   const watchedRef = useRef(watching)
   useEffect(() => {
@@ -1105,6 +1120,14 @@ export function ThreadConversation({
   // Above the return while the thread loads: hooks after it would change their count.
   const sendRef = useRef<() => Promise<void>>(async () => {})
   const sendEdits = useCallback(() => void sendRef.current().catch(() => undefined), [])
+  // A side chat being opened from the + menu: one at a time.
+  const [openingSideChat, setOpeningSideChat] = useState(false)
+  // Side chats deleted elsewhere (another window, its parent's details) lose their tab here.
+  const sideChatIds = thread.data?.sideChats?.map((c) => c.id).join(' ')
+  useEffect(() => {
+    if (sideChatIds === undefined) return
+    setSide((s) => sideChatsKept(s, sideChatIds ? sideChatIds.split(' ') : []))
+  }, [sideChatIds])
   if (!thread.data)
     return thread.error ? (
       <p className={cn(column, 'pt-6 text-sm text-destructive-text')}>{thread.error.message}</p>
@@ -1756,18 +1779,46 @@ export function ThreadConversation({
         return t.mayTerminal === true
       case 'computer':
         return t.computer.kind === 'cloud'
+      case 'side-chat':
+        // Where its teammate can take a message, beside a thread that is not one itself. A tab
+        // stays while its side chat is there: who may not write there still reads it.
+        return !t.side && !embedded && (t.mayPrompt || !!t.sideChats?.length)
       default:
         return true
     }
   }
-  const surfaces = SURFACES.map((s) => s.kind).filter((kind) => offers(kind))
+  // A new side chat is for who may write here; one there already keeps its tab.
+  const surfaces = SURFACES.map((s) => s.kind).filter(
+    (kind) => offers(kind) && (kind !== 'side-chat' || t.mayPrompt),
+  )
   const tabs = side.tabs.filter((tab) => offers(tab.kind))
   const shownTab = tabs.find((tab) => tabKey(tab) === frontKey)
+  const sideChat = (chatId: string) => t.sideChats?.find((c) => c.id === chatId)
+  /** A side chat, for good: its tab goes, here and wherever the thread shows. */
+  const deleteSideChat = async (chatId: string) => {
+    try {
+      await api(`/threads/${chatId}`, { method: 'DELETE' })
+      changeSide((s) => sideClose(s, `side-chat:${chatId}`))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    await thread.reload()
+  }
+  // A side chat's ×: one never used goes for good (sideChatOnClose), one used only closes.
+  const closeSideTab = (key: string) => {
+    const tab = side.tabs.find((x) => tabKey(x) === key)
+    if (tab?.kind === 'side-chat' && sideChatOnClose(sideChat(tab.id)) === 'delete') {
+      closeTab(key)
+      void deleteSideChat(tab.id)
+      return
+    }
+    closeTab(key)
+  }
   closeFront.current = () => {
     if (!expanded) return
     if (documents.current) return documents.close()
     if (!sideShown) return
-    if (shownTab) closeTab(tabKey(shownTab))
+    if (shownTab) closeSideTab(tabKey(shownTab))
     else hidePanel()
   }
   const shownKind = sideShown ? (shownTab?.kind ?? 'none') : undefined
@@ -1823,6 +1874,16 @@ export function ThreadConversation({
           ...(tab.favicon && { favicon: tab.favicon }),
         }
       }
+      case 'side-chat': {
+        const chat = sideChat(tab.id)
+        const busy = chat && ['starting', 'running'].includes(chat.status)
+        return {
+          key,
+          icon: MessagesSquare,
+          label: chat?.title ?? 'Side chat',
+          ...(busy && { dot: 'bg-warning animate-pulse' }),
+        }
+      }
       case 'file': {
         const path = tab.path.replace(/\/+$/, '')
         const name = path.slice(path.lastIndexOf('/') + 1)
@@ -1837,7 +1898,31 @@ export function ThreadConversation({
         return { key, ...surfaceTab(tab.kind) }
     }
   }
+  /** A new side chat beside it (docs/side-panel.md), in front: a thread of its own, no message yet. */
+  const openSideChat = async () => {
+    if (openingSideChat) return
+    setOpeningSideChat(true)
+    setError(undefined)
+    try {
+      const chat = await api<SideChatSummary>(`/threads/${t.id}/side-chats`, { method: 'POST' })
+      await thread.reload()
+      openTab({ kind: 'side-chat', id: chat.id })
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setOpeningSideChat(false)
+    }
+  }
+  /** "Add to chat": the side chat's mention in this thread's composer, for the next message. */
+  const addSideChat = (chat: SideChatSummary) => {
+    const mention = sideChatMention(chat)
+    setText((was) =>
+      was.includes(mention) ? was : was.trimEnd() ? `${was.trimEnd()} ${mention} ` : `${mention} `,
+    )
+    focusComposer()
+  }
   const openSurface = (kind: SurfaceKind) => {
+    if (kind === 'side-chat') return void openSideChat()
     if (kind === 'browser') return openTab({ kind, id: newTabId() })
     // A tab per device: a new one, to pick its device in.
     if (kind === 'device') return openTab({ kind, id: newTabId() })
@@ -1861,7 +1946,7 @@ export function ThreadConversation({
       tabs={tabs.map(tabView)}
       {...(shownTab && { active: tabKey(shownTab) })}
       onSelect={(key) => setSide((s) => sideSelect(s, key))}
-      onCloseTab={closeTab}
+      onCloseTab={closeSideTab}
       surfaces={surfaces}
       onOpen={openSurface}
       onClosePanel={hidePanel}
@@ -1964,151 +2049,177 @@ export function ThreadConversation({
       {/* Handed to the dashboard, which keeps it while another thread shows: its shells go on,
           and coming back shows it at once, as it was left. Each tab open stays in the page,
           hidden unless in front, but the computer's screen, which streams. */}
-      <KeepSide
-        shown
-        threadId={t.id}
-        content={
-          <SideTabsSlot bar={bar}>
-            {shownKind === 'file' && file && !toolOf(file) && !designOf(file) && (
-              <FilePanel
-                key={`${file.teammateId ?? ''}:${file.path}`}
-                threadId={t.id}
-                path={file.path}
-                teammateId={file.teammateId}
-                teammateName={(teammateId) =>
-                  people.find((p) => p.id === teammateId)?.name ?? t.teammate.name
-                }
-                mayEdit={t.mayPrompt}
-                previewCopy={
-                  live && preview?.teammateId
-                    ? {
-                        teammateId: preview.teammateId,
-                        name:
-                          people.find((p) => p.id === preview.teammateId)?.name ?? answering.name,
-                        // In the code beside the preview, the file of the copy it runs.
-                        open: (path) => {
-                          openCodeTab(t.id, { teammateId: preview.teammateId!, path })
-                          openPreview()
-                        },
-                      }
-                    : undefined
-                }
-                onOpen={openFile}
-                onClose={() => closeTab(tabKey(file))}
-              />
-            )}
-            {has('changes') && changesTeammate && (
-              <SideAway away={shownKind !== 'changes'}>
-                <ChangesPanel
+      {/* In another thread's tab (a side chat): no panel of its own. */}
+      {!embedded && (
+        <KeepSide
+          shown
+          threadId={t.id}
+          content={
+            <SideTabsSlot bar={bar}>
+              {shownKind === 'file' && file && !toolOf(file) && !designOf(file) && (
+                <FilePanel
+                  key={`${file.teammateId ?? ''}:${file.path}`}
                   threadId={t.id}
-                  teammateId={changesTeammate}
+                  path={file.path}
+                  teammateId={file.teammateId}
                   teammateName={(teammateId) =>
                     people.find((p) => p.id === teammateId)?.name ?? t.teammate.name
                   }
                   mayEdit={t.mayPrompt}
-                  onClose={hidePanel}
-                />
-              </SideAway>
-            )}
-            {has('files') && (
-              <SideAway away={shownKind !== 'files'}>
-                <FilesSurface
-                  threadId={t.id}
-                  teammateId={t.teammate.id}
-                  {...(front?.kind === 'file' &&
-                    (front.teammateId ?? t.teammate.id) === t.teammate.id && {
-                      active: front.path,
-                    })}
+                  previewCopy={
+                    live && preview?.teammateId
+                      ? {
+                          teammateId: preview.teammateId,
+                          name:
+                            people.find((p) => p.id === preview.teammateId)?.name ?? answering.name,
+                          // In the code beside the preview, the file of the copy it runs.
+                          open: (path) => {
+                            openCodeTab(t.id, { teammateId: preview.teammateId!, path })
+                            openPreview()
+                          },
+                        }
+                      : undefined
+                  }
                   onOpen={openFile}
-                  onClose={hidePanel}
+                  onClose={() => closeTab(tabKey(file))}
                 />
-              </SideAway>
-            )}
-            {shownKind === 'computer' && t.computer.kind === 'cloud' && (
-              <ComputerSurface
-                thread={t}
-                memberId={me.memberId ?? ''}
-                onChange={() => void thread.reload()}
-                {...(t.mayTerminal && { onTerminal: () => openSurface('terminal') })}
-                onClose={hidePanel}
-              />
-            )}
-            {/* Every page stays in the page, each its own app view, shown when in front. */}
-            {tabs.map(
-              (tab) =>
-                tab.kind === 'browser' && (
-                  <BrowserPanel
-                    key={tab.id}
+              )}
+              {has('changes') && changesTeammate && (
+                <SideAway away={shownKind !== 'changes'}>
+                  <ChangesPanel
                     threadId={t.id}
-                    id={tab.id}
-                    {...(tab.url && { url: tab.url })}
-                    shown={shownKind === 'browser' && frontKey === tabKey(tab)}
-                    onChange={(change) => setSide((s) => sideUpdate(s, tabKey(tab), change))}
-                    onOpenTab={(url) => openTab({ kind: 'browser', id: newTabId(), url })}
+                    teammateId={changesTeammate}
+                    teammateName={(teammateId) =>
+                      people.find((p) => p.id === teammateId)?.name ?? t.teammate.name
+                    }
+                    mayEdit={t.mayPrompt}
                     onClose={hidePanel}
-                    {...(t.mayPrompt && {
-                      onPick: pickElement,
-                      onAttach: (picture: File) => void files.add([picture]),
-                    })}
                   />
-                ),
-            )}
-            {t.mayTerminal && (
-              // Kept in the page while the thread shows, so each shell goes on behind other tabs.
-              <TerminalsSurface
-                thread={t}
-                terminals={side.tabs.flatMap((tab) =>
-                  tab.kind === 'terminal'
-                    ? [
-                        {
-                          id: tab.id,
-                          n: tab.n,
-                          panes: terminalPanes(tab),
-                          ...(tab.split && { split: tab.split }),
-                        },
-                      ]
-                    : [],
-                )}
-                {...(front?.kind === 'terminal' && { active: front.id })}
-                shown={shownKind === 'terminal'}
-                room={shellCount(side) < MAX_SHELLS}
-                onNew={() => openSurface('terminal')}
-                onSplit={(tab, from, pane, how) =>
-                  setSide((s) => terminalSplit(s, `terminal:${tab}`, from, pane, how))
-                }
-                onClosePane={(tab, pane) =>
-                  changeSide((s) => terminalClosePane(s, `terminal:${tab}`, pane))
-                }
-                onClose={hidePanel}
-              />
-            )}
-            {shownKind === 'none' && (
-              <SidePanel aria-label="Panel" onClose={hidePanel}>
-                <SurfacePicker surfaces={surfaces} onOpen={openSurface} />
-              </SidePanel>
-            )}
-            {has('details') && !computerOpen && (
-              <SideAway away={shownKind !== 'details'}>
-                <ComputerPanel
+                </SideAway>
+              )}
+              {has('files') && (
+                <SideAway away={shownKind !== 'files'}>
+                  <FilesSurface
+                    threadId={t.id}
+                    teammateId={t.teammate.id}
+                    {...(front?.kind === 'file' &&
+                      (front.teammateId ?? t.teammate.id) === t.teammate.id && {
+                        active: front.path,
+                      })}
+                    onOpen={openFile}
+                    onClose={hidePanel}
+                  />
+                </SideAway>
+              )}
+              {shownKind === 'computer' && t.computer.kind === 'cloud' && (
+                <ComputerSurface
                   thread={t}
                   memberId={me.memberId ?? ''}
-                  // Expanded where it is: the thread stays the page.
-                  onOpenComputer={() => setComputerOpen(true)}
-                  onClose={hidePanel}
-                  outputs={outputs}
-                  onOpenFile={openFile}
-                  changes={changes}
-                  details={details}
                   onChange={() => void thread.reload()}
+                  {...(t.mayTerminal && { onTerminal: () => openSurface('terminal') })}
+                  onClose={hidePanel}
                 />
-              </SideAway>
-            )}
-          </SideTabsSlot>
-        }
-      />
+              )}
+              {/* Every page stays in the page, each its own app view, shown when in front. */}
+              {tabs.map(
+                (tab) =>
+                  tab.kind === 'browser' && (
+                    <BrowserPanel
+                      key={tab.id}
+                      threadId={t.id}
+                      id={tab.id}
+                      {...(tab.url && { url: tab.url })}
+                      shown={shownKind === 'browser' && frontKey === tabKey(tab)}
+                      onChange={(change) => setSide((s) => sideUpdate(s, tabKey(tab), change))}
+                      onOpenTab={(url) => openTab({ kind: 'browser', id: newTabId(), url })}
+                      onClose={hidePanel}
+                      {...(t.mayPrompt && {
+                        onPick: pickElement,
+                        onAttach: (picture: File) => void files.add([picture]),
+                      })}
+                    />
+                  ),
+              )}
+              {t.mayTerminal && (
+                // Kept in the page while the thread shows, so each shell goes on behind other tabs.
+                <TerminalsSurface
+                  thread={t}
+                  terminals={side.tabs.flatMap((tab) =>
+                    tab.kind === 'terminal'
+                      ? [
+                          {
+                            id: tab.id,
+                            n: tab.n,
+                            panes: terminalPanes(tab),
+                            ...(tab.split && { split: tab.split }),
+                          },
+                        ]
+                      : [],
+                  )}
+                  {...(front?.kind === 'terminal' && { active: front.id })}
+                  shown={shownKind === 'terminal'}
+                  room={shellCount(side) < MAX_SHELLS}
+                  onNew={() => openSurface('terminal')}
+                  onSplit={(tab, from, pane, how) =>
+                    setSide((s) => terminalSplit(s, `terminal:${tab}`, from, pane, how))
+                  }
+                  onClosePane={(tab, pane) =>
+                    changeSide((s) => terminalClosePane(s, `terminal:${tab}`, pane))
+                  }
+                  onClose={hidePanel}
+                />
+              )}
+              {shownKind === 'none' && (
+                <SidePanel aria-label="Panel" onClose={hidePanel}>
+                  <SurfacePicker surfaces={surfaces} onOpen={openSurface} />
+                </SidePanel>
+              )}
+              {/* Each side chat stays in the page, its conversation live, shown when in front. */}
+              {tabs.map((tab) => {
+                if (tab.kind !== 'side-chat') return null
+                const chat = sideChat(tab.id)
+                if (!chat) return null
+                return (
+                  <SideAway
+                    key={tab.id}
+                    away={shownKind !== 'side-chat' || frontKey !== tabKey(tab)}
+                  >
+                    <SideChatSurface
+                      chat={chat}
+                      {...(t.mayPrompt && { onAddToChat: () => addSideChat(chat) })}
+                      {...(t.mayPrompt && {
+                        onDelete: () => deleteSideChat(chat.id),
+                      })}
+                      onOpenTab={openTab}
+                      onClose={hidePanel}
+                    />
+                  </SideAway>
+                )
+              })}
+              {has('details') && !computerOpen && (
+                <SideAway away={shownKind !== 'details'}>
+                  <ComputerPanel
+                    thread={t}
+                    memberId={me.memberId ?? ''}
+                    // Expanded where it is: the thread stays the page.
+                    onOpenComputer={() => setComputerOpen(true)}
+                    onClose={hidePanel}
+                    outputs={outputs}
+                    onOpenFile={openFile}
+                    changes={changes}
+                    details={details}
+                    onOpenSideChat={(chatId) => openTab({ kind: 'side-chat', id: chatId })}
+                    onChange={() => void thread.reload()}
+                  />
+                </SideAway>
+              )}
+            </SideTabsSlot>
+          }
+        />
+      )}
 
       {/* Rendered by the dashboard, so its frame stays as it was while another thread shows. */}
-      {previewing && (preview || devicesEnabled || offers('preview')) && (
+      {!embedded && previewing && (preview || devicesEnabled || offers('preview')) && (
         <KeepPreview
           shown={shownKind === 'preview' || shownKind === 'device'}
           tabs={bar}
@@ -2200,13 +2311,17 @@ export function ThreadConversation({
           onClick={openLinkInTab}
         >
           <div className={cn(column, top ? 'pt-16' : expanded ? 'pt-6 md:pt-8' : 'pt-4', 'pb-12')}>
-            {t.parent && (
-              <ParentLink
-                threadId={t.id}
-                parent={t.parent}
-                followers={t.followers}
-                reportDueAt={t.mayPrompt ? t.reportDueAt : null}
-              />
+            {t.side && t.parent ? (
+              <SideChatContext parent={t.parent} />
+            ) : (
+              t.parent && (
+                <ParentLink
+                  threadId={t.id}
+                  parent={t.parent}
+                  followers={t.followers}
+                  reportDueAt={t.mayPrompt ? t.reportDueAt : null}
+                />
+              )
             )}
             <GoalBanner threadId={t.id} goal={t.goal} onChange={reload} />
             <ThreadItemsCard threadId={t.id} />

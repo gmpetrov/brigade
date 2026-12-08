@@ -6,7 +6,7 @@ details panel that each took the place of the other.
 
 ## Tabs
 
-- **Surfaces** (`components/side-tabs.tsx`, `SURFACES`): Preview, Browser,
+- **Surfaces** (`components/side-tabs.tsx`, `SURFACES`): Side chat, Preview, Browser,
   Device, Changes, Files, Terminal, Computer, Details. The + menu lists those
   that can work here, each with a letter that opens it while the menu is open
   (no bare-letter shortcut outside it). A surface that cannot work is never
@@ -57,6 +57,51 @@ details panel that each took the place of the other.
 - **⌘W in Brigade.app** closes the tab in front (or the document over it), never the
   window: the app's menu sends it to the page (`tabs.onClose` on the bridge). ⇧⌘W closes
   the window. In a web browser ⌘W stays the browser's.
+
+## Side chat
+
+A conversation beside the thread, in a tab of its panel, modelled on t3code's: ask a side
+question while the thread keeps working.
+
+- **Opening one.** "Side chat" (letter S) in the + menu, for who may write in the thread, on any
+  thread that is not a side chat itself. `POST /threads/:id/side-chats` (`apps/api/src/side-chats.ts`)
+  makes a thread of its own with no message yet: `Session.side`, under the thread (`parentId`), on
+  the teammate asked last, the same computer, account (when it is the opener's), harness, model and
+  effort, private and shared as the thread is. Titles go "Side chat", "Side chat 2"…; 20 per thread
+  at most. A computer whose runner is older than protocol 66 (`SIDE_CHAT_PROTOCOL`) refuses it.
+- **Where it works.** In the thread's own folder on that computer (`sideFolder` in
+  `apps/runner/src/threads.ts`): it sees the thread's files and may edit them; it is not read-only.
+  It keeps the instructions, memory and skills written there.
+- **Where its conversation starts** (`sideStart` in `apps/runner/src/harness/index.ts`): on its first
+  turn the runner reads the thread's saved state on that computer. Claude Code and Codex fork the
+  thread's saved conversation when it is on the same account and harness (`SIDE_CHAT_ENV`, the
+  bridge patches' `BRIGADE_FORK_KEEP`): Claude Code forks once, under a new session id the side
+  chat then resumes; Codex forks into a thread it keeps, with the turn's own sandbox. Otherwise, and
+  always on Pi and Antigravity, the new session is told the thread's conversation as written (its
+  transcript). A fork that finds no conversation falls back to the written one.
+- **What its first turn is also told** (`sideChatNote`, `sideDigest` in
+  `packages/contracts/src/side-chats.ts`, built by code, no model): that it is a side chat, that
+  the thread may still be running in the same folder, and not to continue or redo its task; then a
+  digest of what the thread did since its last finished turn (the person's and teammate's messages,
+  the tools it ran, failures), 8,000 characters at most, oldest lines cut first. The API builds it
+  from the thread's stored events (`ThreadSpec.side.digest`) for the first turn only.
+- **The tab** (`components/side-chat.tsx`) shows the side chat's own conversation and composer
+  (`ThreadConversation` with `embedded`: no panel of its own, what it opens goes to the thread's
+  tabs), a "Context from · <thread title>" divider linking to the thread, "Add to chat" and a
+  trash. Each side chat is its own tab (`side-chat:<id>`), kept in the page while hidden, with a
+  dot while it works. Messages run there while the thread keeps working.
+- **Add to chat** puts the side chat's mention in the thread's composer, for the next message: the
+  thread's teammate reads the side chat itself, as any mentioned thread. No summary is made.
+- **Trash** deletes the side chat for good. **×** closes the tab, and deletes the side chat only
+  when no message was ever sent in it (`sideChatOnClose`). A tab whose side chat is gone (deleted
+  elsewhere) goes once the thread's side chats are known (`sideChatsKept`).
+- **Where they are listed.** Not in the sidebar, nor in the thread's sub-threads or Tree: in
+  `Thread.sideChats` and the "Side chats" section of the thread's Details, which opens one as a tab.
+  They go when the thread is deleted. Their tickets flag the thread at the top (`rootId`), as a
+  sub-thread's do.
+- **Never a report.** A side chat has a parent but never reports to it nor wakes it, and `report`
+  is refused there (`apps/api/src/children.ts`, `runner-messages.ts`).
+- Not built yet: t3code's `/side` and `/btw` commands and "Ask in side chat" on a passage of a reply.
 
 ## Terminal
 

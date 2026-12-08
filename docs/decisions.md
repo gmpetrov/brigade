@@ -1083,3 +1083,13 @@ fingerprint>"`, sending the page `no-store`, and adds a bridge script first in i
   that send only their hash (`toolsHash`), until they change or a turn fails. On a thread with 1,247 tools (6.7 MB),
   this left 504 (0.6 MB): the tool names in each request went from 68k to 26k characters, Claude Code's process from
   about 380 to 260 MB, its bridge from about 230 to 150-180 MB.
+- **Side chats fork on Claude Code and Codex only.** A side chat ([side-panel.md](side-panel.md#side-chat)) starts
+  from a copy of its thread's conversation where the harness can fork one through what Brigade already uses for side
+  replies: Claude Code through the Agent SDK's session fork (unmodified binary), Codex through `thread/fork`, both
+  behind the bridge patches (`BRIGADE_FORK_SESSION`, and `BRIGADE_FORK_KEEP` to keep the fork). Pi and Antigravity,
+  and a thread whose saved conversation is on another account or harness, get a side chat anyway, told the thread's
+  conversation as written (its transcript) rather than none: the side question is still answerable, with less of the
+  thread's tool output. Every side chat's first turn also gets the framing note and the digest of what the thread did
+  since its last finished turn, both built by code, no model. It works in the thread's folder (not read-only, as in
+  t3code), so a side chat is a thread of its own (`Session.side`) under the thread rather than a sub-thread: no
+  report, out of the sidebar and the Tree.

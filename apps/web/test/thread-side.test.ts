@@ -5,6 +5,8 @@ import {
   EMPTY_SIDE,
   newTerminal,
   parseSide,
+  sideChatOnClose,
+  sideChatsKept,
   sideClose,
   sideKeep,
   sideMove,
@@ -187,4 +189,37 @@ test('the one Device tab left before tabs per device reads back', () => {
   const side = parseSide({ open: true, tabs: [{ kind: 'device' }], active: 'device' })
   assert.deepEqual(side?.tabs, [{ kind: 'device', id: 'device' }])
   assert.equal(side?.active, 'device:device')
+})
+
+test('side chats are tabs of their own, one per side chat, read back by their id', () => {
+  let side = sideOpen(EMPTY_SIDE, { kind: 'details' })
+  side = sideOpen(side, { kind: 'side-chat', id: 'a' })
+  side = sideOpen(side, { kind: 'side-chat', id: 'b' })
+  // The same one again only comes in front.
+  side = sideOpen(side, { kind: 'side-chat', id: 'a' })
+  assert.deepEqual(keys(side), ['details', 'side-chat:a', 'side-chat:b'])
+  assert.equal(side.active, 'side-chat:a')
+  const read = parseSide({
+    ...side,
+    tabs: [...side.tabs, { kind: 'side-chat' }, { kind: 'side-chat', id: 'a' }],
+  })
+  assert.deepEqual(read, side)
+})
+
+test('a side chat deleted elsewhere loses its tab, once the side chats are known', () => {
+  let side = sideOpen(EMPTY_SIDE, { kind: 'side-chat', id: 'a' })
+  side = sideOpen(side, { kind: 'side-chat', id: 'b' })
+  // Not known yet: kept as left.
+  assert.equal(sideChatsKept(side, undefined), side)
+  const kept = sideChatsKept(side, ['a'])
+  assert.deepEqual(keys(kept), ['side-chat:a'])
+  assert.equal(kept.active, 'side-chat:a')
+  assert.equal(sideChatsKept(side, ['a', 'b']), side)
+})
+
+test('closing a side chat deletes it only when it was never used', () => {
+  assert.equal(sideChatOnClose({ used: false }), 'delete')
+  assert.equal(sideChatOnClose({ used: true }), 'close')
+  // Not known (an older API): kept.
+  assert.equal(sideChatOnClose(undefined), 'close')
 })

@@ -22,6 +22,8 @@ export type SideTab =
   | { kind: 'browser'; id: string; url?: string; title?: string; favicon?: string }
   /** A file the thread names, a library design or app. */
   | { kind: 'file'; path: string; teammateId?: string }
+  /** A side chat beside the thread (docs/side-panel.md): a thread of its own, by its id. */
+  | { kind: 'side-chat'; id: string }
 
 export type SideKind = SideTab['kind']
 
@@ -42,7 +44,12 @@ export const EMPTY_SIDE: ThreadSide = { open: false, tabs: [] }
  * their own.
  */
 export function tabKey(tab: SideTab): string {
-  if (tab.kind === 'terminal' || tab.kind === 'browser' || tab.kind === 'device')
+  if (
+    tab.kind === 'terminal' ||
+    tab.kind === 'browser' ||
+    tab.kind === 'device' ||
+    tab.kind === 'side-chat'
+  )
     return `${tab.kind}:${tab.id}`
   if (tab.kind === 'file') return `file:${tab.teammateId ?? ''}:${tab.path}`
   return tab.kind
@@ -139,6 +146,23 @@ export function sideOpenDevice(side: ThreadSide, deviceId: string, id: string): 
   return sideOpen(side, { kind: 'device', id, deviceId })
 }
 
+/**
+ * Without the tabs of side chats that are no longer there (deleted, here or elsewhere), once the
+ * thread's side chats are known (`ids`); as it is before.
+ */
+export function sideChatsKept(side: ThreadSide, ids: string[] | undefined): ThreadSide {
+  if (!ids) return side
+  const there = new Set(ids)
+  return sideKeep(side, (tab) => tab.kind !== 'side-chat' || there.has(tab.id))
+}
+
+/**
+ * What closing a side chat's tab (its ×) does: a side chat never used (no message sent in it)
+ * goes for good; one used stays, reachable from the thread's details, its tab closed.
+ */
+export const sideChatOnClose = (chat: { used: boolean } | undefined): 'delete' | 'close' =>
+  chat && !chat.used ? 'delete' : 'close'
+
 /** A new terminal tab: the next number after those open. */
 export function newTerminal(side: ThreadSide, id: string): SideTab {
   const n = Math.max(0, ...side.tabs.map((t) => (t.kind === 'terminal' ? t.n : 0))) + 1
@@ -208,6 +232,7 @@ const KINDS = new Set<SideKind>([
   'terminal',
   'browser',
   'file',
+  'side-chat',
 ])
 
 /** A tab as stored, checked: anything else is dropped. */
@@ -252,6 +277,10 @@ function parseTab(value: unknown): SideTab | undefined {
       // A page's own icon, by address only: a data: icon would grow the store.
       ...(favicon && /^https?:/.test(favicon) && { favicon }),
     }
+  }
+  if (kind === 'side-chat') {
+    const id = str(t.id)
+    return id ? { kind, id } : undefined
   }
   if (kind === 'file') {
     const path = str(t.path)

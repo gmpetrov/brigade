@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Globe,
   Hand,
+  MessagesSquare,
   Settings,
   SquareTerminal,
   X,
@@ -619,9 +620,12 @@ export function ComputerPanel({
   changes,
   details,
   onChange,
+  onOpenSideChat,
 }: {
   thread: Thread
   memberId: string
+  /** One of its side chats, as a tab of its panel (docs/side-panel.md). */
+  onOpenSideChat?: (id: string) => void
   /** The computer open, in the conversation's place. */
   onOpenComputer: () => void
   onClose: () => void
@@ -689,6 +693,26 @@ export function ComputerPanel({
       {thread.mailMessages?.length > 0 && <SentMail thread={thread} onChange={onChange} />}
 
       {thread.children.length > 0 && <Tree thread={thread} onChange={onChange} />}
+
+      {onOpenSideChat && !!thread.sideChats?.length && (
+        <Section title={`Side chats · ${thread.sideChats.length}`}>
+          <div className="flex flex-col gap-1">
+            {thread.sideChats.map((chat) => (
+              <button
+                key={chat.id}
+                type="button"
+                onClick={() => onOpenSideChat(chat.id)}
+                className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-accent"
+              >
+                <MessagesSquare aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+                {!chat.used && <span className="text-xs text-muted-foreground">Not used</span>}
+                <StatusBadge status={chat.status} />
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
 
       {(outputs.length > 0 || changes) && (
         <Section title={outputs.length ? `Outputs · ${outputs.length}` : 'Outputs'}>

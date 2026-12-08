@@ -11,6 +11,7 @@ import {
   Files,
   Globe,
   Info,
+  MessagesSquare,
   Monitor,
   PanelRight,
   Plus,
@@ -33,10 +34,34 @@ import { cn } from '@/lib/utils'
 
 /** What a tab can show. A file tab is one of the thread's files, a design or an app. */
 export type SurfaceKind =
-  'preview' | 'browser' | 'device' | 'changes' | 'files' | 'terminal' | 'computer' | 'details'
+  | 'preview'
+  | 'browser'
+  | 'device'
+  | 'changes'
+  | 'files'
+  | 'terminal'
+  | 'computer'
+  | 'details'
+  | 'side-chat'
 
-/** In the + menu's order, with the letter that opens each while the menu is open. */
-export const SURFACES: { kind: SurfaceKind; label: string; icon: LucideIcon; key: string }[] = [
+/**
+ * In the + menu's order, with the letter that opens each while the menu is open, and what it is
+ * for when its name does not say (`hint`, under it).
+ */
+export const SURFACES: {
+  kind: SurfaceKind
+  label: string
+  icon: LucideIcon
+  key: string
+  hint?: string
+}[] = [
+  {
+    kind: 'side-chat',
+    label: 'Side chat',
+    icon: MessagesSquare,
+    key: 'S',
+    hint: 'Ask a side question while this thread keeps working',
+  },
   { kind: 'preview', label: 'Preview', icon: AppWindow, key: 'P' },
   { kind: 'browser', label: 'Browser', icon: Globe, key: 'B' },
   { kind: 'device', label: 'Device', icon: Smartphone, key: 'M' },
@@ -89,10 +114,21 @@ function SurfaceItems({
   onOpen: (kind: SurfaceKind) => void
 }) {
   return SURFACES.filter((s) => surfaces.includes(s.kind)).map(
-    ({ kind, label, icon: Icon, key }) => (
-      <DropdownMenuItem key={kind} onSelect={() => onOpen(kind)}>
-        <Icon aria-hidden />
-        {label}
+    ({ kind, label, icon: Icon, key, hint }) => (
+      <DropdownMenuItem
+        key={kind}
+        onSelect={() => onOpen(kind)}
+        className={cn(hint && 'items-start')}
+      >
+        <Icon aria-hidden className={cn(hint && 'mt-0.5')} />
+        {hint ? (
+          <span className="flex min-w-0 flex-col">
+            {label}
+            <span className="text-xs text-muted-foreground">{hint}</span>
+          </span>
+        ) : (
+          label
+        )}
         <DropdownMenuShortcut className="tracking-normal">{key}</DropdownMenuShortcut>
       </DropdownMenuItem>
     ),
@@ -248,7 +284,7 @@ export function SideTabsBar({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"
-            className="w-52"
+            className="w-60"
             onKeyDown={(e) => {
               const kind = surfaceForKey(e, surfaces)
               if (!kind) return
@@ -395,10 +431,11 @@ export function SurfacePicker({
       <div className="w-full max-w-72">
         <p className="mb-3 text-center text-sm font-medium">Open a surface</p>
         <ul className="flex flex-col">
-          {shown.map(({ kind, label, icon: Icon, key }) => (
+          {shown.map(({ kind, label, icon: Icon, key, hint }) => (
             <li key={kind}>
               <button
                 type="button"
+                title={hint}
                 onClick={() => onOpen(kind)}
                 className="flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-sm transition-colors outline-none hover:bg-accent focus-visible:bg-accent"
               >
