@@ -216,6 +216,7 @@ import {
   type SideTab,
   type ThreadSide,
 } from '@/lib/thread-side'
+import { deviceAvd } from '@/lib/thread-devices'
 import { BrowserPanel, browserAvailable, closeBrowserTab } from '@/components/browser-panel'
 import { SideAway, SidePanel, SideTabsSlot } from '@/components/side-panel'
 import { SideChatContext, SideChatSurface, sideChatMention } from '@/components/side-chat'
@@ -759,12 +760,16 @@ export function ThreadConversation({
   const openPreview = () => openTab({ kind: 'preview' })
   /** A device the thread runs, in front in its tab (lib/thread-side.ts: sideOpenDevice). */
   const openDevice = useCallback(
-    (deviceId: string, startedAs?: string) => {
+    (deviceId: string) => {
       if (!expanded) onExpand()
       documents.close()
-      setSide((s) => sideOpenDevice(s, deviceId, newTabId(), startedAs))
+      const avdOf = (id: string) => {
+        const known = devices.get(id)
+        return known && deviceAvd(known)
+      }
+      setSide((s) => sideOpenDevice(s, deviceId, newTabId(), avdOf(deviceId), avdOf))
     },
-    [expanded, onExpand, documents],
+    [expanded, onExpand, documents, devices],
   )
   // A device that starts running in the thread (the teammate opened it, or the member in a tab)
   // comes in front in its tab, once per launch: a tab closed meanwhile stays closed.
@@ -779,7 +784,7 @@ export function ThreadConversation({
     for (const deviceId of liveDevices) {
       if (launched.has(deviceId)) continue
       launched.add(deviceId)
-      openDevice(deviceId, devices.get(deviceId)?.startedAs)
+      openDevice(deviceId)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per device launch
   }, [liveDevicesKey])

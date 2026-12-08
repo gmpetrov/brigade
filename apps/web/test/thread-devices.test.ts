@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SequencedEvent } from '@brigade/contracts'
-import { threadDevices } from '../lib/thread-devices'
+import { deviceAvd, threadDevices } from '../lib/thread-devices'
 
 const changed = (
   seq: number,
@@ -28,7 +28,23 @@ test('an emulator that came up under its serial replaces the one starting under 
     changed(2, 'emulator-5554', 'running'),
   ])
   assert.deepEqual([...devices.keys()], ['emulator-5554'])
-  assert.equal(devices.get('emulator-5554')?.startedAs, 'Pixel_9_Pro')
+})
+
+test('a boot given up on, stopped under its serial, leaves nothing starting', () => {
+  const devices = threadDevices([
+    changed(1, 'Pixel_9_Pro', 'starting'),
+    changed(2, 'emulator-5554', 'stopped'),
+  ])
+  assert.deepEqual([...devices.keys()], ['emulator-5554'])
+})
+
+test('an AVD name only for an emulator named after one', () => {
+  const avd = (name: string, platform: 'ios' | 'android' = 'android', physical = false) =>
+    deviceAvd({ name, platform, physical })
+  assert.equal(avd('Pixel_9_Pro'), 'Pixel_9_Pro')
+  assert.equal(avd('emulator-5554'), undefined)
+  assert.equal(avd('Pixel 9', 'android', true), undefined)
+  assert.equal(avd('iPhone 17 Pro', 'ios'), undefined)
 })
 
 test('the same id starting then running, and two iOS simulators of one name, stay as they are', () => {
@@ -39,7 +55,6 @@ test('the same id starting then running, and two iOS simulators of one name, sta
     changed(4, 'B', 'running', 'ios', 'iPhone 17 Pro'),
   ])
   assert.deepEqual([...devices.keys()], ['emulator-5554', 'A', 'B'])
-  assert.equal(devices.get('emulator-5554')?.startedAs, undefined)
   assert.equal(devices.get('A')?.status, 'starting')
 })
 

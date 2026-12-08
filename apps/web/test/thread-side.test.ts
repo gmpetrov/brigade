@@ -177,17 +177,61 @@ test('one tab per device: a launch goes to its own tab, else one showing none, e
 
 test('an emulator running under its serial takes the tab it started in under its AVD name', () => {
   let side = sideOpen(EMPTY_SIDE, { kind: 'preview' })
-  side = sideOpenDevice(side, 'Pixel_9_Pro', 'a')
+  side = sideOpenDevice(side, 'Pixel_9_Pro', 'a', 'Pixel_9_Pro')
   side = sideOpen(side, { kind: 'preview' })
   side = sideOpenDevice(side, 'emulator-5554', 'b', 'Pixel_9_Pro')
   assert.deepEqual(keys(side), ['preview', 'device:a'])
-  assert.deepEqual(side.tabs[1], { kind: 'device', id: 'a', deviceId: 'emulator-5554' })
+  assert.deepEqual(side.tabs[1], {
+    kind: 'device',
+    id: 'a',
+    deviceId: 'emulator-5554',
+    avd: 'Pixel_9_Pro',
+  })
   assert.equal(side.active, 'device:a')
-  // Both tabs there already (left so before): the one stuck starting goes.
-  side = sideOpen(side, { kind: 'device', id: 'c', deviceId: 'Pixel_9_Pro' })
-  side = sideOpenDevice(side, 'emulator-5554', 'd', 'Pixel_9_Pro')
-  assert.deepEqual(keys(side), ['preview', 'device:a'])
+})
+
+test('a boot given up on and tried again: the emulator still takes its AVD tab, with no history', () => {
+  // Tab left on the AVD name (its boot stopped under the serial, which no tab showed), then a
+  // dashboard that knows nothing of either id.
+  let side = sideOpen(EMPTY_SIDE, { kind: 'device', id: 'a', deviceId: 'Pixel_9_Pro' })
+  side = sideOpen(side, { kind: 'preview' })
+  side = sideOpenDevice(side, 'emulator-5554', 'b', 'Pixel_9_Pro', () => undefined)
+  assert.deepEqual(keys(side), ['device:a', 'preview'])
+  assert.equal(side.tabs[0]?.kind === 'device' && side.tabs[0].deviceId, 'emulator-5554')
+})
+
+test('an emulator back under another serial: its tabs, by AVD name or old serial, become one', () => {
+  let side = sideOpen(EMPTY_SIDE, {
+    kind: 'device',
+    id: 'a',
+    deviceId: 'emulator-5554',
+    avd: 'Pixel_9_Pro',
+  })
+  // Saved before tabs kept the AVD name: known by the thread's events.
+  side = sideOpen(side, { kind: 'device', id: 'c', deviceId: 'emulator-5558' })
+  side = sideOpen(side, { kind: 'device', id: 'd', deviceId: 'Pixel_9_Pro' })
+  // Another emulator, on the serial this one had before: its tab stays.
+  side = sideOpen(side, { kind: 'device', id: 'e', deviceId: 'emulator-5560', avd: 'Pixel_8' })
+  const avdOf = (id: string) => (id === 'emulator-5558' ? 'Pixel_9_Pro' : undefined)
+  side = sideOpenDevice(side, 'emulator-5556', 'f', 'Pixel_9_Pro', avdOf)
+  assert.deepEqual(keys(side), ['device:a', 'device:e'])
+  assert.equal(side.tabs[0]?.kind === 'device' && side.tabs[0].deviceId, 'emulator-5556')
   assert.equal(side.active, 'device:a')
+  // Its own serial again (a repeated running event): nothing changes.
+  assert.equal(sideOpenDevice(side, 'emulator-5556', 'g', 'Pixel_9_Pro', avdOf).tabs, side.tabs)
+})
+
+test('a device tab keeps its AVD name when read back', () => {
+  const side = parseSide({
+    open: true,
+    tabs: [{ kind: 'device', id: 'a', deviceId: 'emulator-5554', avd: 'Pixel_9_Pro' }],
+  })
+  assert.deepEqual(side?.tabs[0], {
+    kind: 'device',
+    id: 'a',
+    deviceId: 'emulator-5554',
+    avd: 'Pixel_9_Pro',
+  })
 })
 
 test('a device picked in a new tab that another tab shows: that one comes in front', () => {
