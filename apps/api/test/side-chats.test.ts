@@ -43,7 +43,8 @@ const skip = (await reachable()) ? false : 'no database to reach (apps/api/.env 
 const { Prisma, prisma, scoped } = await import('../src/db.js')
 const { closeSideChat, openSideChat, sideChatRefusal, sideChatsOf, sideOf, sideChatTitle } =
   await import('../src/side-chats.js')
-const { requestMove } = await import('../src/move.js')
+const { requestMove, sideChatsAtWork } = await import('../src/move.js')
+const { retryThread } = await import('../src/work.js')
 const { loadThread } = await import('../src/thread-spec.js')
 const { sidesFor } = await import('../src/hub/workspace-hub.js')
 const { handleChildCall, noteChildEvents, settleStrandedChildren } =
@@ -318,6 +319,43 @@ test(
     assert.match((await sideChatRefusal(chat as never)) ?? '', /moved to another computer/)
     // Any other thread: nothing to refuse.
     assert.equal(await sideChatRefusal((await loadThread(db, parent.id)) as never), undefined)
+    // Nor is a failed turn of it tried again on the old computer.
+    await assert.rejects(
+      retryThread(db, scope, chat as never, ids.member),
+      /moved to another computer/,
+    )
+  },
+)
+
+test(
+  "a thread's move waits for its side chats at work, or with a message on its way",
+  {
+    skip,
+  },
+  async () => {
+    const parent = await parentThread({ status: 'idle' })
+    const db = scoped(scope)
+    const chat = await openSideChat(db, as(ids.member), parent.id)
+    assert.equal(await sideChatsAtWork(db, parent.id), false)
+    await prisma.runnerCommand.create({
+      data: {
+        id: `cmd-move-${chat.id}`,
+        ...scope,
+        computerId,
+        sessionId: chat.id,
+        type: 'thread.prompt',
+        message: {},
+      } as never,
+    })
+    assert.equal(await sideChatsAtWork(db, parent.id), true)
+    await prisma.runnerCommand.update({
+      where: { id: `cmd-move-${chat.id}` },
+      data: { status: 'acked' },
+    })
+    await prisma.session.update({ where: { id: chat.id }, data: { status: 'running' } })
+    assert.equal(await sideChatsAtWork(db, parent.id), true)
+    await prisma.session.update({ where: { id: chat.id }, data: { status: 'idle' } })
+    assert.equal(await sideChatsAtWork(db, parent.id), false)
   },
 )
 

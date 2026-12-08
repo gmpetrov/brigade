@@ -252,6 +252,9 @@ export async function retryThread(
   memberId: string,
   commandId: string = randomUUID(),
 ) {
+  // A side chat whose thread moved away tries nothing again on the old computer.
+  const sideRefused = await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])
+  if (sideRefused) throw new HTTPException(409, { message: sideRefused })
   const protocol = await hubs.get(thread.workspaceId).runnerProtocol(thread.computer.id)
   if (protocol !== undefined && protocol < RETRY_PROTOCOL)
     throw new HTTPException(409, {

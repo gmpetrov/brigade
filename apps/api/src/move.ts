@@ -67,6 +67,22 @@ const moveOf = (value: unknown) => (value ? (value as Move) : null)
 const busy = (status: string) =>
   status === 'running' || status === 'starting' || status === 'waiting'
 
+/**
+ * Whether a side chat of the thread is at work, or has a message on its way to the computer
+ * (accepted before the move began): in the thread's folder, which a move takes away.
+ */
+export const sideChatsAtWork = async (db: ScopedDb, sessionId: string) =>
+  (await db.session.count({
+    where: {
+      parentId: sessionId,
+      side: true,
+      OR: [
+        { status: { in: ['running', 'starting', 'waiting'] } },
+        { runnerCommands: { some: { status: 'pending' } } },
+      ],
+    },
+  })) > 0
+
 /** What a member sees of a computer: its name, "the cloud computer" for the workspace's. */
 const label = (computer: { kind: string; name: string }) =>
   computer.kind === 'cloud' ? 'the cloud computer' : computer.name
@@ -253,8 +269,10 @@ async function step(given: Scope, sessionId: string, released?: { ok: boolean; e
 
   if (move.phase === 'waiting') {
     const online = hub.isOnline(source.id)
-    // Its turn goes on there; a computer gone offline mid-turn has nothing to wait for.
+    // Its turn goes on there, or one of its side chats', in its folder (docs/side-panel.md): the
+    // folder goes once they end. A computer gone offline mid-turn has nothing to wait for.
     if (online && busy(session.status)) return
+    if (online && (await sideChatsAtWork(db, sessionId))) return
     const protocol = hub.runnerProtocol(source.id) ?? 0
     if (!online || protocol < MOVE_PROTOCOL) return arrive(db, scope, session, move, false)
     const teammateIds = (
