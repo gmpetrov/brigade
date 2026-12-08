@@ -86,7 +86,8 @@ function themeOf(host: HTMLElement): import('@xterm/xterm').ITheme {
     ...(dark ? DARK : LIGHT),
     background: hex(back),
     foreground: hex(fore),
-    cursor: hex(fore),
+    // A soft blue block, as in t3code; the letter under it in the background's colour.
+    cursor: dark ? '#a5b4fc' : '#6366f1',
     cursorAccent: hex(back),
     selectionBackground: dark ? '#ffffff33' : '#0000002a',
   }
@@ -173,7 +174,7 @@ function LiveTerminal({
         fontSize: 12,
         lineHeight: 1.2,
         cursorBlink: true,
-        cursorStyle: 'bar',
+        cursorStyle: 'block',
         cursorInactiveStyle: 'outline',
         scrollback: 5000,
         theme: themeOf(box),
