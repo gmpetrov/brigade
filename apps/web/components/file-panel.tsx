@@ -36,6 +36,7 @@ import { ToolPanel } from '@/components/tool-view'
 import { FileLinksProvider, type OpenFile } from '@/components/file-links'
 import { FilePreview, PdfView } from '@/components/file-preview'
 import { Markdown } from '@/components/markdown'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { libraryDocument, threadFileDocument, useDocumentPanel } from '@/components/document-panel'
 import { PanelExpandButton, SidePanel, useInSideTabs } from '@/components/side-panel'
@@ -198,6 +199,8 @@ function ThreadFilePanel({
   const tools = me.features?.includes('apps') ?? false
   const [error, setError] = useState<string>()
   const [copied, setCopied] = useState(false)
+  // A tab: its name is in the tab bar already, so its row says only where it is, smaller.
+  const inTabs = useInSideTabs()
   const [editOpen, setEditOpen] = useState(false)
   const documents = useDocumentPanel()
   const name = path
@@ -303,18 +306,37 @@ function ThreadFilePanel({
 
   return (
     <SidePanel aria-label={`File ${shown}`} onClose={onClose} raiseKey={shown}>
-      <div className="flex flex-nowrap items-center gap-2 border-b px-3 py-2.5">
-        <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <strong className="truncate text-sm font-semibold">{shown.slice(slash + 1)}</strong>
-          {folder && (
-            <span className="truncate font-mono text-xs text-muted-foreground" title={folder}>
-              {folder}
-            </span>
-          )}
-        </div>
+      <div
+        className={cn(
+          'flex flex-nowrap items-center gap-2 px-3',
+          inTabs ? 'h-8 gap-1 border-t pr-1.5 [&_[data-slot=button]]:size-6' : 'border-b py-2.5',
+        )}
+      >
+        {inTabs ? (
+          <span
+            className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+            title={shown}
+          >
+            {folder}
+          </span>
+        ) : (
+          <>
+            <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <strong className="truncate text-sm font-semibold">{shown.slice(slash + 1)}</strong>
+              {folder && (
+                <span className="truncate font-mono text-xs text-muted-foreground" title={folder}>
+                  {folder}
+                </span>
+              )}
+            </div>
+          </>
+        )}
         {file && (
-          <Badge variant="secondary" className="shrink-0 text-muted-foreground">
+          <Badge
+            variant="secondary"
+            className={cn('shrink-0 text-muted-foreground', inTabs && 'h-5 px-1.5 text-[11px]')}
+          >
             {file.source === 'library'
               ? 'Library'
               : file.source === 'attachment'
