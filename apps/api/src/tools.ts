@@ -44,6 +44,7 @@ import { grantOperations } from './catalogs.js'
 import { env } from './config.js'
 import { authorisedFetch } from './connector-calls.js'
 import { appCatalog, connectors } from './connectors/index.js'
+import { leases } from './connector-leases.js'
 import {
   redact,
   type ConnectorContext,
@@ -925,6 +926,7 @@ export async function callToolOperation(
     keepFile: noFiles,
     openFile: noFiles,
     settings: connection.settings,
+    exclusive: leases(db, connection.id, callId),
     // Gmail reads what Brigade keeps of its mailbox: its workspace and account.
     ...(connection.kind === 'gmail' ? { scope, connectionId: connection.id } : {}),
   }

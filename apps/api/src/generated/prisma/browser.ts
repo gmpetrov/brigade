@@ -199,6 +199,12 @@ export type GoalMeasurement = Prisma.GoalMeasurementModel
  */
 export type Wakeup = Prisma.WakeupModel
 /**
+ * Model ConnectorLease
+ * A connector's change in progress on one object of an account (a Google Play app's edit), so
+ * two calls never overlap on it: one holds it until it is done, or until `until` if it died.
+ */
+export type ConnectorLease = Prisma.ConnectorLeaseModel
+/**
  * Model ReplyWatch
  * An email a teammate sent from a thread: a reply in its conversation wakes that thread, until
  * `until`. Another email in the conversation moves `until` on; cancelling sets it to now.

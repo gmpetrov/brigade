@@ -50,6 +50,13 @@ upload in progress in Play Console or fastlane). Releases are read without an ed
 reason; the API reads a store listing only through one, so `play_get_listing` counts as a write: only a
 read-write grant has it, and a person approves each call.
 
+Two changes from Brigade never overlap on one app: each edit runs under a lease on the
+connection and package (`ConnectorLease`, `apps/api/src/connector-leases.ts`), and a second call
+while one holds it is refused at once, before it opens an edit, saying to try again in a few
+minutes. A lease a dead call left expires after 15 minutes. Edits opened outside Brigade (Play
+Console, fastlane) under the same Google account can still lose an edit of Brigade's, and the
+reverse: the API gives no way to see them.
+
 A commit never cancels a review under way unless asked: it sends
 `changesInReviewBehavior=ERROR_IF_IN_REVIEW` (Google's default is `CANCEL_IN_REVIEW_AND_SUBMIT`),
 and the tools take `cancelReview: true` for the other. When an app's changes are sent for review

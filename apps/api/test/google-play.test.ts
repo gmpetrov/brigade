@@ -402,3 +402,67 @@ test('apps are listed from the reporting API, every page', async () => {
     ],
   })
 })
+
+test('a Play change runs under the app’s lease, and a second one at once is refused', async () => {
+  const { leases } = await import('../src/connector-leases.js')
+  const rows = new Map<string, { holder: string; until: Date }>()
+  const db = {
+    connectorLease: {
+      deleteMany: async ({
+        where,
+      }: {
+        where: { key: string; holder?: string; until?: { lt: Date } }
+      }) => {
+        const row = rows.get(where.key)
+        if (
+          row &&
+          (!where.holder || row.holder === where.holder) &&
+          (!where.until || row.until < where.until.lt)
+        )
+          rows.delete(where.key)
+        return { count: 0 }
+      },
+      create: async ({ data }: { data: { key: string; holder: string; until: Date } }) => {
+        if (rows.has(data.key)) throw Object.assign(new Error('unique'), { code: 'P2002' })
+        rows.set(data.key, data)
+        return data
+      },
+    },
+  } as never
+  let release!: () => void
+  const paused = new Promise<void>((r) => (release = r))
+  const { ctx: first } = fake([
+    ['POST', `${APP}/edits`, (c) => (c.url === `${APP}/edits` ? ok({ id: 'e1' }) : ok({}))],
+    ['GET', `${APP}/edits/e1/tracks/`, () => ok({ track: 'internal', releases: [] })],
+    ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
+  ])
+  const firstFetch = first.fetch
+  first.fetch = async (url, init) => {
+    if (init?.method === 'PUT') await paused
+    return firstFetch(url, init)
+  }
+  first.exclusive = leases(db, 'conn-1', 'call-1')
+  const { ctx: second, calls: secondCalls } = fake([])
+  second.exclusive = leases(db, 'conn-1', 'call-2')
+  const input = {
+    packageName: 'com.example.app',
+    track: 'internal',
+    versionCodes: ['3'],
+    status: 'completed',
+  }
+  const running = run('play_update_release', first, input)
+  await new Promise((r) => setTimeout(r, 5))
+  await assert.rejects(run('play_update_release', second, input), /in progress/)
+  assert.equal(secondCalls.length, 0, 'the second call opened no edit')
+  release()
+  await running
+  assert.equal(rows.size, 0, 'the lease is let go once the change is done')
+  // Then the next change goes.
+  const { ctx: third } = fake([
+    edit(),
+    track(),
+    ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
+  ])
+  third.exclusive = leases(db, 'conn-1', 'call-3')
+  await run('play_update_release', third, input)
+})

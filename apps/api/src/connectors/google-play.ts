@@ -86,6 +86,17 @@ async function inEdit<T>(
   work: (edit: (suffix?: string) => string, id: string) => Promise<T>,
   commit: false | { sendForReview: boolean; cancelReview: boolean },
 ): Promise<T> {
+  // One edit per app at a time from Brigade: opening another would lose this one.
+  const alone = ctx.exclusive ?? (<R>(_key: string, run: () => Promise<R>) => run())
+  return alone(`google_play:${pkg}`, () => editing(ctx, pkg, work, commit))
+}
+
+async function editing<T>(
+  ctx: ConnectorContext,
+  pkg: string,
+  work: (edit: (suffix?: string) => string, id: string) => Promise<T>,
+  commit: false | { sendForReview: boolean; cancelReview: boolean },
+): Promise<T> {
   const { id } = await json<{ id: string }>(await ctx.fetch(app(pkg, '/edits'), { method: 'POST' }))
   const edit = (suffix = '') => app(pkg, `/edits/${encodeURIComponent(id)}${suffix}`)
   const discard = () => ctx.fetch(edit(), { method: 'DELETE' }).catch(() => undefined)

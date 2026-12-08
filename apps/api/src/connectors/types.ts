@@ -104,6 +104,11 @@ export type ConnectorContext = {
    * Meta Ads' ad accounts.
    */
   settings?: unknown
+  /**
+   * Run `work` alone on `key` within the connection (connector-leases.ts): another call on the
+   * same key is refused while it runs. Absent where nothing can overlap (tests).
+   */
+  exclusive?: <T>(key: string, work: () => Promise<T>) => Promise<T>
 }
 
 export type ConnectorKind =
