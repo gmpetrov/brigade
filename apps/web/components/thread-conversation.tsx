@@ -128,7 +128,7 @@ import {
 } from '@/components/queued-messages'
 import type { SideAction } from '@/components/side-reply'
 import { EndFollower } from '@/lib/end-follow'
-import { expireAttempt, inThread, outgoingOf, useOutgoing } from '@/lib/outgoing-messages'
+import { expireAttempt, inThread, useOutgoing } from '@/lib/outgoing-messages'
 import { onRevealSeq, revealSeq } from '@/lib/reveal'
 import { Takeover } from '@/components/takeover'
 import {
@@ -203,7 +203,6 @@ import {
   terminalSplit,
   readThreadSide,
   rememberThreadSide,
-  sideChatOnClose,
   sideChatsKept,
   sideClose,
   sideMove,
@@ -1804,26 +1803,11 @@ export function ThreadConversation({
     }
     await thread.reload()
   }
-  // A side chat's ×: one never used goes for good (sideChatOnClose), one used only closes.
-  const closeSideTab = (key: string) => {
-    const tab = side.tabs.find((x) => tabKey(x) === key)
-    closeTab(key)
-    if (
-      tab?.kind === 'side-chat' &&
-      sideChatOnClose(sideChat(tab.id), outgoingOf(tab.id).length > 0) === 'delete'
-    )
-      // The server deletes it only if nothing was asked in it meanwhile (a message it took).
-      void api<{ deleted: boolean }>(`/threads/${t.id}/side-chats/${tab.id}/close`, {
-        method: 'POST',
-      })
-        .catch((e: Error) => setError(e.message))
-        .finally(() => void thread.reload())
-  }
   closeFront.current = () => {
     if (!expanded) return
     if (documents.current) return documents.close()
     if (!sideShown) return
-    if (shownTab) closeSideTab(tabKey(shownTab))
+    if (shownTab) closeTab(tabKey(shownTab))
     else hidePanel()
   }
   const shownKind = sideShown ? (shownTab?.kind ?? 'none') : undefined
@@ -1951,7 +1935,7 @@ export function ThreadConversation({
       tabs={tabs.map(tabView)}
       {...(shownTab && { active: tabKey(shownTab) })}
       onSelect={(key) => setSide((s) => sideSelect(s, key))}
-      onCloseTab={closeSideTab}
+      onCloseTab={closeTab}
       surfaces={surfaces}
       onOpen={openSurface}
       onClosePanel={hidePanel}

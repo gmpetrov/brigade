@@ -12,7 +12,6 @@ import {
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { mayWrite } from './account-sharing.js'
-import { deleteThread } from './thread-delete.js'
 import { audit } from './audit.js'
 import { prisma, type Scope, type ScopedDb } from './db.js'
 import { hubs, threadUpdated } from './hub.js'
@@ -51,6 +50,15 @@ export async function openSideChat(db: ScopedDb, scope: WorkspaceScope, parentId
     throw new HTTPException(409, {
       message: `Brigade on ${parent.computer.name} is too old for side chats. It updates by itself after a quiet while.`,
     })
+  // One this member opened and never used is opened again rather than another made: closing a
+  // tab deletes nothing (closeSideChat), so none piles up, and none is lost to a race between a
+  // close and its first message.
+  const fresh = await db.session.findFirst({
+    where: { parentId: parent.id, startedByMemberId: scope.memberId, ...UNUSED },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, title: true, status: true, createdAt: true },
+  })
+  if (fresh) return { ...fresh, createdAt: fresh.createdAt.toISOString(), used: false }
   const siblings = await db.session.findMany({
     where: { parentId: parent.id, side: true },
     select: { title: true },
@@ -133,27 +141,13 @@ export async function sideChatsOf(db: ScopedDb, parentId: string) {
 }
 
 /**
- * A side chat's tab closed (its ×): the server decides. One never used (UNUSED) goes for good, as
- * its trash would; one used, or with a message accepted or on its way, stays. `deleted` says which.
+ * A side chat's tab closed (its ×): nothing is deleted. Deleting one that looked unused raced its
+ * first message (accepted, or held by a cap, between the check and the delete, and lost with it);
+ * one never used is opened again by the next side chat instead (openSideChat), and the trash
+ * deletes one for good. Kept for dashboards from before, which still ask.
  */
-export async function closeSideChat(
-  db: ScopedDb,
-  scope: WorkspaceScope,
-  parentId: string,
-  chatId: string,
-) {
-  const chat = await db.session.findFirst({
-    where: { id: chatId, parentId, side: true },
-    select: { id: true, startedByMemberId: true },
-  })
-  if (!chat) return { deleted: false }
-  // Only its opener, or an admin, deletes it, as any thread.
-  if (chat.startedByMemberId !== scope.memberId && !isAdmin(scope)) return { deleted: false }
-  if (!(await db.session.count({ where: { id: chat.id, ...UNUSED } }))) return { deleted: false }
-  await deleteThread(db, scope, { type: 'member', id: scope.memberId }, chat.id)
-  void hubs.get(scope.workspaceId).broadcast(threadUpdated(chat.id, 'deleted'))
-  void hubs.get(scope.workspaceId).broadcast(threadUpdated(parentId, 'idle'))
-  return { deleted: true }
+export async function closeSideChat() {
+  return { deleted: false }
 }
 
 /**

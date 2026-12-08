@@ -243,32 +243,28 @@ test(
 )
 
 test(
-  'its tab closed, the server deletes a side chat only when nothing was ever asked in it',
+  'closing a tab deletes nothing; a side chat never used is opened again rather than another',
   { skip },
   async () => {
     const parent = await parentThread({ status: 'idle' })
     const db = scoped(scope)
     const open = () => openSideChat(db, as(ids.member), parent.id)
-    const gone = async (chatId: string) => !(await prisma.session.count({ where: { id: chatId } }))
-    // Never used: it goes.
+    const there = async (chatId: string) =>
+      (await prisma.session.count({ where: { id: chatId } })) > 0
+    // Never used: its tab's × keeps it, and the next side chat is the same one.
     const unused = await open()
-    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, unused.id), {
-      deleted: true,
-    })
-    assert.ok(await gone(unused.id))
-    // Its first message held by a cap: its ticket holds the message, so it stays, and says so.
-    const capped = await open()
-    await prisma.session.update({ where: { id: capped.id }, data: { status: 'paused' } })
+    assert.deepEqual(await closeSideChat(), { deleted: false })
+    assert.ok(await there(unused.id))
+    assert.equal((await open()).id, unused.id)
+    // Its first message held by a cap: used (its ticket holds the message), so a new one opens.
+    await prisma.session.update({ where: { id: unused.id }, data: { status: 'paused' } })
     await prisma.ticket.create({
-      data: { ...scope, sessionId: capped.id, type: 'cap', title: 'Cap', payload: {} } as never,
+      data: { ...scope, sessionId: unused.id, type: 'cap', title: 'Cap', payload: {} } as never,
     })
-    assert.equal((await sideChatsOf(db, parent.id)).find((c) => c.id === capped.id)?.used, true)
-    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, capped.id), {
-      deleted: false,
-    })
-    assert.equal(await gone(capped.id), false)
-    // A message on its way to a computer that starts: kept.
+    assert.equal((await sideChatsOf(db, parent.id)).find((c) => c.id === unused.id)?.used, true)
     const queued = await open()
+    assert.notEqual(queued.id, unused.id)
+    // A message on its way to a computer that starts: used too.
     await prisma.runnerCommand.create({
       data: {
         id: `cmd-${queued.id}`,
@@ -279,25 +275,16 @@ test(
         message: {},
       } as never,
     })
-    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, queued.id), {
-      deleted: false,
-    })
-    // A message in it: kept.
-    const used = await open()
-    await event(used.id, 'message.user', { text: 'Why?' })
-    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, used.id), {
-      deleted: false,
-    })
-    // Someone else's: never deleted by another member's tab.
-    const theirs = await open()
-    assert.deepEqual(await closeSideChat(db, as(ids.other), parent.id, theirs.id), {
-      deleted: false,
-    })
-    // Nor a thread that is not one of this thread's side chats.
-    assert.deepEqual(await closeSideChat(db, as(ids.member), parent.id, parent.id), {
-      deleted: false,
-    })
-    assert.equal(await gone(parent.id), false)
+    const asked = await open()
+    assert.ok(![unused.id, queued.id].includes(asked.id))
+    // A message in it: used.
+    await event(asked.id, 'message.user', { text: 'Why?' })
+    const next = await open()
+    assert.ok(![unused.id, queued.id, asked.id].includes(next.id))
+    // Another member's unused one is not taken up.
+    await prisma.session.update({ where: { id: next.id }, data: { startedByMemberId: ids.other } })
+    assert.notEqual((await open()).id, next.id)
+    assert.ok(await there(parent.id))
   },
 )
 

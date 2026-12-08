@@ -5,7 +5,6 @@ import {
   EMPTY_SIDE,
   newTerminal,
   parseSide,
-  sideChatOnClose,
   sideChatsKept,
   sideClose,
   sideKeep,
@@ -215,13 +214,4 @@ test('a side chat deleted elsewhere loses its tab, once the side chats are known
   assert.deepEqual(keys(kept), ['side-chat:a'])
   assert.equal(kept.active, 'side-chat:a')
   assert.equal(sideChatsKept(side, ['a', 'b']), side)
-})
-
-test('closing a side chat deletes it only when it was never used', () => {
-  assert.equal(sideChatOnClose({ used: false }), 'delete')
-  assert.equal(sideChatOnClose({ used: true }), 'close')
-  // A first message on its way from this page: kept, whatever the list said.
-  assert.equal(sideChatOnClose({ used: false }, true), 'close')
-  // Not known (an older API): kept.
-  assert.equal(sideChatOnClose(undefined), 'close')
 })

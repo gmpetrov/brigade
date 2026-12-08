@@ -99,12 +99,14 @@ question while the thread keeps working.
   dot while it works. Messages run there while the thread keeps working.
 - **Add to chat** puts the side chat's mention in the thread's composer, for the next message: the
   thread's teammate reads the side chat itself, as any mentioned thread. No summary is made.
-- **Trash** deletes the side chat for good. **×** closes the tab, and asks the server to delete the
-  side chat when it looks unused and no message is on its way from the page (`sideChatOnClose`).
-  The server decides (`POST /threads/:id/side-chats/:chatId/close`, `closeSideChat`): only an idle
-  one with no event, no ticket (a cap holding its first message) and no command for its computer
-  goes, and only for its opener or an admin. A tab whose side chat is gone (deleted
-  elsewhere) goes once the thread's side chats are known (`sideChatsKept`).
+- **Trash** deletes the side chat for good. **×** only closes the tab: the side chat stays,
+  listed in Details. Deleting one that looked unused raced its first message (accepted, or held
+  by a cap, between the check and the delete, and lost with it), so nothing is deleted there.
+  Instead, "Side chat" takes up one this member opened and never used (idle, no event, no
+  ticket, no command for its computer) rather than making another (`openSideChat`), so none
+  piles up. `POST /threads/:id/side-chats/:chatId/close` stays for older dashboards and deletes
+  nothing. A tab whose side chat is gone (deleted elsewhere) goes once the thread's side chats
+  are known (`sideChatsKept`).
 - **Where they are listed.** Not in the sidebar, nor in the thread's sub-threads or Tree: in
   `Thread.sideChats` and the "Side chats" section of the thread's Details, which opens one as a tab.
   They go when the thread is deleted. Their tickets flag the thread at the top (`rootId`), as a

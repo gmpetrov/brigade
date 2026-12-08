@@ -748,15 +748,8 @@ export const threads = new Hono<AppEnv>()
     return c.json(await openSideChat(c.var.db, c.var.scope, c.req.param('id')), 201)
   })
 
-  /**
-   * Its tab closed (×): a side chat never used goes for good, one used or with a message on its
-   * way stays (src/side-chats.ts, closeSideChat). The server decides, not the tab.
-   */
-  .post('/:id/side-chats/:chatId/close', async (c) => {
-    return c.json(
-      await closeSideChat(c.var.db, c.var.scope, c.req.param('id'), c.req.param('chatId')),
-    )
-  })
+  /** Its tab closed (×), from dashboards before 38beb41: nothing goes (src/side-chats.ts). */
+  .post('/:id/side-chats/:chatId/close', async (c) => c.json(await closeSideChat()))
 
   .get('/:id', async (c) => {
     const thread = await c.var.db.session.findFirst({

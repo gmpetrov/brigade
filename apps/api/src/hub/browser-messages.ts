@@ -189,6 +189,8 @@ async function openTerminal(
   })
   if (refused) return fail(refused)
   if (hub.terminalOf(message.terminalId)) return
+  // The dashboard left while the thread was read: nothing to relay to, nothing opens.
+  if (!hub.browsers.has(conn)) return
   if (hub.terminalsOf(scope.memberId, thread.id) >= TERMINALS_PER_THREAD)
     return fail(
       `You have ${TERMINALS_PER_THREAD} terminals open in this thread already. Close one to open another.`,
@@ -203,7 +205,8 @@ async function openTerminal(
     prisma.user.findUnique({ where: { id: scope.userId }, select: { name: true } }),
   ])
   if (!spec) return fail('This thread has no account on this computer')
-  // Closed while its spec was made: it never goes to the computer.
+  // Closed, or its dashboard gone, while its spec was made: it never goes to the computer.
+  if (!hub.browsers.has(conn)) return hub.removeTerminal(conn, message.terminalId)
   if (!conn.terminals.some((t) => t.terminalId === message.terminalId)) return
   const sent = await hub.dispatch(thread.computer, {
     type: 'terminal.open',
