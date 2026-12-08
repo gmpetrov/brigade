@@ -127,6 +127,14 @@ export type DesktopBridge = {
     uninstall: (appId: string) => Promise<boolean>
     onChanged: (handle: (apps: InstalledDesktopApp[]) => void) => () => void
   }
+  /** A downloaded update of Brigade.app, waiting for a restart (bridge 5); older apps leave it out. */
+  update?: {
+    /** Its version, null while there is none. */
+    ready: () => Promise<string | null>
+    /** Quits and opens the new version, once the runner stopped. */
+    restart: () => Promise<void>
+    onChange: (handle: (version: string | null) => void) => () => void
+  }
   /** Web pages in the thread's tabs, laid over the page by the app; older apps leave it out. */
   browser?: BrowserBridge
   /** ⌘W in the app's menu, for the tab in front beside a thread; older apps close the window. */
