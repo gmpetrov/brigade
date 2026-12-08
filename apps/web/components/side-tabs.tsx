@@ -218,7 +218,7 @@ function SideTab({
         }
       }}
       className={cn(
-        'group/tab relative flex h-7 max-w-48 shrink-0 cursor-default items-center gap-1.5 rounded-md px-2 text-[0.8125rem] transition-colors outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'group/tab relative flex h-7 max-w-48 shrink-0 cursor-default items-center gap-1.5 rounded-[6px] px-2 text-[0.8125rem] transition-colors outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         selected ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
       )}
     >
