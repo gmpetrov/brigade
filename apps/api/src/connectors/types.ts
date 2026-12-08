@@ -105,10 +105,11 @@ export type ConnectorContext = {
    */
   settings?: unknown
   /**
-   * Run `work` alone on `key` within the connection (connector-leases.ts): another call on the
-   * same key is refused while it runs. Absent where nothing can overlap (tests).
+   * Run `work` alone on `key` at the provider (connector-leases.ts): another call on the same key
+   * is refused while it runs. The signal aborts once the hold may be lost: work stops calling the
+   * provider then. Absent where nothing can overlap (tests).
    */
-  exclusive?: <T>(key: string, work: () => Promise<T>) => Promise<T>
+  exclusive?: <T>(key: string, work: (signal: AbortSignal) => Promise<T>) => Promise<T>
 }
 
 export type ConnectorKind =

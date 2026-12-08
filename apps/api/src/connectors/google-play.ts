@@ -87,8 +87,27 @@ async function inEdit<T>(
   commit: false | { sendForReview: boolean; cancelReview: boolean },
 ): Promise<T> {
   // One edit per app at a time from Brigade: opening another would lose this one.
-  const alone = ctx.exclusive ?? (<R>(_key: string, run: () => Promise<R>) => run())
-  return alone(`google_play:${pkg}`, () => editing(ctx, pkg, work, commit))
+  const alone =
+    ctx.exclusive ??
+    (<R>(_key: string, run: (signal: AbortSignal) => Promise<R>) =>
+      run(new AbortController().signal))
+  return alone(`google_play:${pkg}`, async (signal) => {
+    // Every Play request of the edit, the upload included, stops once the hold is lost: none
+    // starts after, and one under way is aborted, so it cannot touch another call's edit.
+    const own = ctx.fetch
+    ctx.fetch = (url, init) => {
+      if (signal.aborted) return Promise.reject(signal.reason)
+      return own(url, {
+        ...init,
+        signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal,
+      })
+    }
+    try {
+      return await editing(ctx, pkg, work, commit)
+    } finally {
+      ctx.fetch = own
+    }
+  })
 }
 
 async function editing<T>(

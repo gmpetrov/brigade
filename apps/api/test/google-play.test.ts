@@ -405,6 +405,7 @@ test('apps are listed from the reporting API, every page', async () => {
 
 /** Lease rows in memory, as the unique key and the lease's queries see them. */
 function leaseRows() {
+  const out = { renewals: 'work' as 'work' | 'fail' }
   const rows = new Map<string, { holder: string; until: Date; connectionId: string }>()
   const db = {
     connectorLease: {
@@ -438,13 +439,15 @@ function leaseRows() {
         where: { key: string; holder: string }
         data: { until: Date }
       }) => {
+        if (out.renewals === 'fail') throw new Error('database out of reach')
         const row = rows.get(where.key)
-        if (row?.holder === where.holder) row.until = data.until
-        return { count: row ? 1 : 0 }
+        if (row?.holder !== where.holder) return { count: 0 }
+        row.until = data.until
+        return { count: 1 }
       },
     },
   } as never
-  return { rows, db }
+  return Object.assign(out, { rows, db })
 }
 
 /** A clock moved by hand, whose timers fire as it passes them. */
@@ -456,7 +459,12 @@ function manualClock() {
     every: (ms: number, f: () => void) => {
       const t = { every: ms, next: now + ms, f }
       timers.add(t)
-      return () => timers.delete(t)
+      return () => void timers.delete(t)
+    },
+    after: (ms: number, f: () => void) => {
+      const t = { every: Infinity, next: now + ms, f }
+      timers.add(t)
+      return () => void timers.delete(t)
     },
     advance(ms: number) {
       const end = now + ms
@@ -464,7 +472,8 @@ function manualClock() {
         const due = [...timers].filter((t) => t.next <= end).sort((a, b) => a.next - b.next)[0]
         if (!due) break
         now = due.next
-        due.next += due.every
+        if (due.every === Infinity) timers.delete(due)
+        else due.next += due.every
         due.f()
       }
       now = end
@@ -554,4 +563,85 @@ test('a running change keeps its lease past its first expiry; an abandoned one i
     await leases(SCOPE, 'conn-1', 'call-4', db, clock)('google_play:com.b', async () => 'taken'),
     'taken',
   )
+})
+
+const tick = () => new Promise((r) => setTimeout(r, 0))
+
+test('a change that cannot renew its hold stops calling Play before another may take it over', async () => {
+  const { leases, LEASE_MS, MARGIN_MS } = await import('../src/connector-leases.js')
+  const store = leaseRows()
+  const clock = manualClock()
+  let upload!: (r: Response) => void
+  const sent: string[] = []
+  const { ctx } = fake([
+    edit(),
+    track(),
+    ['PUT', `${APP}/edits/e1/tracks/internal`, (c) => ok(c.body)],
+  ])
+  const inner = ctx.fetch
+  ctx.fetch = (url, init) => {
+    sent.push(`${init?.method ?? 'GET'} ${url.replace(APP, '')}`)
+    // The track read hangs, as a slow upload would, until aborted.
+    if (url.endsWith('/tracks/internal') && (init?.method ?? 'GET') === 'GET')
+      return new Promise<Response>((resolve, reject) => {
+        upload = resolve
+        init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+      })
+    return inner(url, init)
+  }
+  ctx.exclusive = leases(SCOPE, 'conn-1', 'call-1', store.db, clock)
+  const running = run('play_update_release', ctx, {
+    packageName: 'com.example.app',
+    track: 'internal',
+    versionCodes: ['3'],
+    status: 'completed',
+  })
+  const outcome = running.then(
+    () => 'finished',
+    (e: Error) => e.message,
+  )
+  await tick()
+  store.renewals = 'fail'
+  // Short of the margin: still held.
+  clock.advance(LEASE_MS - MARGIN_MS - 1)
+  await tick()
+  assert.equal(typeof upload, 'function')
+  // At the margin, before the row's expiry, the call is stopped.
+  clock.advance(1)
+  assert.match(await outcome, /Stopped before it finished/)
+  assert.ok(clock.now() < Date.parse('2026-12-08T22:00:00Z') + LEASE_MS)
+  // Nothing went to Play after the stop: no PUT, no commit.
+  assert.deepEqual(sent, ['POST /edits', 'GET /edits/e1/tracks/internal'])
+})
+
+test('a change whose renewal finds another holder stops at once', async () => {
+  const { leases, RENEW_MS } = await import('../src/connector-leases.js')
+  const store = leaseRows()
+  const clock = manualClock()
+  let seen!: AbortSignal
+  const running = leases(
+    SCOPE,
+    'conn-1',
+    'call-1',
+    store.db,
+    clock,
+  )(
+    'google_play:com.a',
+    (signal) =>
+      new Promise<string>((resolve, reject) => {
+        seen = signal
+        signal.addEventListener('abort', () => reject(signal.reason))
+        void resolve
+      }),
+  )
+  const outcome = running.then(
+    () => 'finished',
+    (e: Error) => e.message,
+  )
+  await tick()
+  store.rows.get('google_play:com.a')!.holder = 'someone-else'
+  clock.advance(RENEW_MS)
+  await tick()
+  assert.match(await outcome, /another change took over/)
+  assert.equal(seen.aborted, true)
 })

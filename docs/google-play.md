@@ -56,7 +56,10 @@ connection or workspace the call comes from, so the same Google login connected 
 workspaces shares it. A second call while one holds it is refused at once, before it opens an
 edit, saying to try again in a few minutes. A running call moves its lease on every minute, so a
 slow upload keeps it; a lease no call renews (a call that died) expires five minutes later and is
-taken over. Edits opened outside Brigade (Play Console, fastlane) under the same Google account can
+taken over. A call that cannot renew (the database out of reach), or whose renewal finds another
+holder, is stopped 30 seconds before the last expiry it confirmed: its Play request under way is
+aborted and none starts after, so it never touches an edit opened by the call that takes over.
+Edits opened outside Brigade (Play Console, fastlane) under the same Google account can
 still lose an edit of Brigade's, and the reverse: the API gives no way to see them.
 
 A commit never cancels a review under way unless asked: it sends
