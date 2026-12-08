@@ -158,6 +158,14 @@ test(
     assert.equal(row.startedByMemberId, ids.member)
     assert.equal(row.status, 'idle')
     assert.ok(await prisma.threadTeammate.findFirst({ where: { sessionId: row.id } }))
+    // One still unused in a tab is never taken up: "Side chat" beside it opens another.
+    const beside = await openSideChat(db, as(ids.member), parent.id, [first.id])
+    assert.notEqual(beside.id, first.id)
+    assert.equal(beside.title, 'Side chat 2')
+    // Its tab closed, the next "Side chat" takes up the oldest unused one again.
+    assert.equal((await openSideChat(db, as(ids.member), parent.id, [beside.id])).id, first.id)
+    assert.equal((await openSideChat(db, as(ids.member), parent.id)).id, first.id)
+    await prisma.session.delete({ where: { id: beside.id } })
     // Several per thread, each a tab: once the first was used, the next is another.
     await event(row.id, 'message.user', { text: 'First' })
     const second = await openSideChat(db, as(ids.member), parent.id)

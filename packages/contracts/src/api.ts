@@ -518,6 +518,8 @@ export type QueuedMessageAction = z.infer<typeof QueuedMessageAction>
 export const mayChangeQueued = (memberId: string | null, action: QueuedMessageAction['action']) =>
   action === 'steer' || memberId !== null
 export const InterruptThread = z.object({ turnId: z.string().max(64).optional() })
+/** A new side chat: `open`, those the member has in a tab already, which it never takes up. */
+export const OpenSideChat = z.object({ open: z.array(z.string().max(64)).max(50).optional() })
 export const ResolveApproval = z.object({
   approvalId: z.string(),
   approved: z.boolean(),

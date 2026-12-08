@@ -38,8 +38,15 @@ export function sideChatTitle(taken: string[]) {
  * parent's teammate (the one asked last), computer, account and run, private and shared as it is.
  * Its first message runs as any thread's. Refused on a side chat itself, by someone who may not
  * write in the parent, or on a computer whose runner is too old to run it in the parent's folder.
+ * `open`: the side chats the member has in a tab already, never the one taken up, so "Side chat"
+ * beside an empty one opens another.
  */
-export async function openSideChat(db: ScopedDb, scope: WorkspaceScope, parentId: string) {
+export async function openSideChat(
+  db: ScopedDb,
+  scope: WorkspaceScope,
+  parentId: string,
+  open: string[] = [],
+) {
   const parent = await loadThread(db, parentId)
   if (!mayWrite(parent, scope))
     throw new HTTPException(403, { message: 'Only who may write in this thread can do that' })
@@ -50,12 +57,13 @@ export async function openSideChat(db: ScopedDb, scope: WorkspaceScope, parentId
     throw new HTTPException(409, {
       message: `Brigade on ${parent.computer.name} is too old for side chats. It updates by itself after a quiet while.`,
     })
-  // One this member opened and never used is opened again rather than another made: closing a
-  // tab deletes nothing (closeSideChat), so none piles up, and none is lost to a race between a
-  // close and its first message.
+  // One this member opened and never used, and whose tab was closed, is opened again rather than
+  // another made: closing a tab deletes nothing (closeSideChat), so none piles up, and none is
+  // lost to a race between a close and its first message. One still in a tab stays as it is.
   const fresh = await db.session.findFirst({
     where: {
       parentId: parent.id,
+      ...(open.length ? { id: { notIn: open } } : {}),
       startedByMemberId: scope.memberId,
       computerId: parent.computer.id,
       ...UNUSED,

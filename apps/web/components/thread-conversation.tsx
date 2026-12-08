@@ -1894,7 +1894,12 @@ export function ThreadConversation({
     setOpeningSideChat(true)
     setError(undefined)
     try {
-      const chat = await api<SideChatSummary>(`/threads/${t.id}/side-chats`, { method: 'POST' })
+      // Never one already in a tab: "Side chat" beside an empty one opens another.
+      const open = side.tabs.flatMap((tab) => (tab.kind === 'side-chat' ? [tab.id] : []))
+      const chat = await api<SideChatSummary>(`/threads/${t.id}/side-chats`, {
+        method: 'POST',
+        body: { open },
+      })
       await thread.reload()
       openTab({ kind: 'side-chat', id: chat.id })
     } catch (e) {

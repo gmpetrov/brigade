@@ -44,6 +44,7 @@ import {
   DeviceWebRtcOfferRequest,
   HandBack,
   InterruptThread,
+  OpenSideChat,
   inParallel,
   MarkThreadDone,
   DismissChoices,
@@ -743,9 +744,14 @@ export const threads = new Hono<AppEnv>()
     return c.json(await threadTree(c.var.db, c.var.scope.workspaceId, thread))
   })
 
-  /** A side chat beside it (docs/side-panel.md): a new tab of its panel, with no message yet. */
+  /**
+   * A side chat beside it (docs/side-panel.md): a new tab of its panel, with no message yet. `open`:
+   * the side chats in a tab already, never taken up (dashboards before it send no body).
+   */
   .post('/:id/side-chats', async (c) => {
-    return c.json(await openSideChat(c.var.db, c.var.scope, c.req.param('id')), 201)
+    const body = OpenSideChat.safeParse(await c.req.json().catch(() => ({})))
+    const open = body.success ? (body.data.open ?? []) : []
+    return c.json(await openSideChat(c.var.db, c.var.scope, c.req.param('id'), open), 201)
   })
 
   /** Its tab closed (×), from dashboards before 38beb41: nothing goes (src/side-chats.ts). */
