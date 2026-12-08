@@ -70,7 +70,7 @@ export function DesktopUpdateCard() {
           Update ready
         </p>
         <p className="text-muted-foreground text-[0.8125rem] leading-snug">
-          Brigade {version} is installed. Restart to use it.
+          Brigade {version} has downloaded. Restart to install it.
         </p>
         <Button
           size="sm"
