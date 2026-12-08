@@ -206,6 +206,7 @@ import {
   sideChatsKept,
   sideClose,
   sideMove,
+  deviceCleared,
   deviceShown,
   sideOpen,
   sideOpenDevice,
@@ -2245,9 +2246,7 @@ export function ThreadConversation({
                         ...(shows && { device: shows }),
                         onShown: (deviceId: string | undefined) =>
                           changeSide((s) =>
-                            deviceId
-                              ? deviceShown(s, key, deviceId)
-                              : sideUpdate(s, key, { deviceId: undefined }),
+                            deviceId ? deviceShown(s, key, deviceId) : deviceCleared(s, key),
                           ),
                       },
                     ]

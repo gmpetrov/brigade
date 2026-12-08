@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  deviceCleared,
   deviceShown,
   EMPTY_SIDE,
   newTerminal,
@@ -221,17 +222,69 @@ test('an emulator back under another serial: its tabs, by AVD name or old serial
   assert.equal(sideOpenDevice(side, 'emulator-5556', 'g', 'Pixel_9_Pro', avdOf).tabs, side.tabs)
 })
 
-test('a device tab keeps its AVD name when read back', () => {
-  const side = parseSide({
-    open: true,
-    tabs: [{ kind: 'device', id: 'a', deviceId: 'emulator-5554', avd: 'Pixel_9_Pro' }],
-  })
-  assert.deepEqual(side?.tabs[0], {
+test('another emulator on a serial one had: its tab stays its own, the first keeps its AVD', () => {
+  // A ran on 5554 (shut down since); B opened from the picker in another tab, under its AVD name.
+  let side = sideOpen(EMPTY_SIDE, {
     kind: 'device',
     id: 'a',
     deviceId: 'emulator-5554',
     avd: 'Pixel_9_Pro',
   })
+  side = sideOpen(side, { kind: 'device', id: 'b', deviceId: 'Pixel_8', avd: 'Pixel_8' })
+  side = sideOpenDevice(side, 'emulator-5554', 'x', 'Pixel_8')
+  assert.deepEqual(side.tabs, [
+    { kind: 'device', id: 'a', avd: 'Pixel_9_Pro' },
+    { kind: 'device', id: 'b', deviceId: 'emulator-5554', avd: 'Pixel_8' },
+  ])
+  assert.equal(side.active, 'device:b')
+  // A back on 5556: its own tab again, B's untouched.
+  side = sideOpenDevice(side, 'emulator-5556', 'y', 'Pixel_9_Pro')
+  assert.deepEqual(side.tabs, [
+    { kind: 'device', id: 'a', deviceId: 'emulator-5556', avd: 'Pixel_9_Pro' },
+    { kind: 'device', id: 'b', deviceId: 'emulator-5554', avd: 'Pixel_8' },
+  ])
+  assert.equal(side.active, 'device:a')
+})
+
+test("a tab closed from its view, then showing a simulator, is no longer the emulator's", () => {
+  let side = sideOpen(EMPTY_SIDE, {
+    kind: 'device',
+    id: 'a',
+    deviceId: 'emulator-5554',
+    avd: 'Pixel_9_Pro',
+  })
+  side = deviceCleared(side, 'device:a')
+  assert.deepEqual(side.tabs, [{ kind: 'device', id: 'a' }])
+  side = deviceShown(side, 'device:a', 'IPHONE-UDID')
+  side = sideOpenDevice(side, 'emulator-5554', 'b', 'Pixel_9_Pro')
+  assert.deepEqual(side.tabs, [
+    { kind: 'device', id: 'a', deviceId: 'IPHONE-UDID' },
+    { kind: 'device', id: 'b', deviceId: 'emulator-5554', avd: 'Pixel_9_Pro' },
+  ])
+})
+
+test('the view showing the device its tab has keeps the tab as it is', () => {
+  const side = sideOpen(EMPTY_SIDE, {
+    kind: 'device',
+    id: 'a',
+    deviceId: 'emulator-5554',
+    avd: 'Pixel_9_Pro',
+  })
+  assert.equal(deviceShown(side, 'device:a', 'emulator-5554'), side)
+})
+
+test('a device tab keeps its AVD name when read back, with or without its device', () => {
+  const side = parseSide({
+    open: true,
+    tabs: [
+      { kind: 'device', id: 'a', deviceId: 'emulator-5554', avd: 'Pixel_9_Pro' },
+      { kind: 'device', id: 'b', avd: 'Pixel_8' },
+    ],
+  })
+  assert.deepEqual(side?.tabs, [
+    { kind: 'device', id: 'a', deviceId: 'emulator-5554', avd: 'Pixel_9_Pro' },
+    { kind: 'device', id: 'b', avd: 'Pixel_8' },
+  ])
 })
 
 test('a device picked in a new tab that another tab shows: that one comes in front', () => {
