@@ -622,6 +622,8 @@ chmod 755 "$HOME/.local/bin/agy"`
 
 /** The MCP server the ACP adapter serves Brigade's tools through, as Antigravity names its tools. */
 const HOST_SERVER = 'ai-sdk-harness-tools'
+/** Antigravity's built-in wrapper tool for invoking lazy-loaded MCP tools. */
+const LAZY_MCP_TOOL = 'call_mcp_tool'
 /** What Antigravity adds to every tool call's input: its one-line summary for its own UI. */
 const ADDED_INPUT = ['toolSummary']
 
@@ -637,6 +639,71 @@ export function callInput(raw: unknown): Record<string, unknown> | undefined {
   const input = { ...(raw as Record<string, unknown>) }
   for (const key of ADDED_INPUT) delete input[key]
   return input
+}
+
+function stringField(record: Record<string, unknown>, ...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === 'string' && value.length > 0) return value
+  }
+  return undefined
+}
+
+function parseLazyMcpArguments(raw: unknown): Record<string, unknown> | undefined {
+  if (raw === undefined || raw === null) return {}
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    if (!trimmed) return {}
+    try {
+      return callInput(JSON.parse(trimmed))
+    } catch {
+      return undefined
+    }
+  }
+  return callInput(raw)
+}
+
+/** Whether an ACP tool call from Antigravity invokes an MCP tool (eager `mcp_*` or lazy `call_mcp_tool`). */
+export function isAntigravityMcpToolCall(toolCall: { name?: string | null }): boolean {
+  return toolCall.name === LAZY_MCP_TOOL || /^mcp_/.test(toolCall.name ?? '')
+}
+
+/**
+ * Resolves an Antigravity ACP tool call to a Brigade host tool so `@ai-sdk/harness-acp` authorizes
+ * its host-tool relay request and suppresses the duplicate raw ACP update. Supports both eager
+ * (`mcp_<server>_<tool>`) and lazy (`call_mcp_tool` with `ServerName`, `ToolName`, `Arguments`)
+ * invocations.
+ */
+export function resolveAntigravityHostToolCall(options: {
+  readonly toolCall: { readonly name?: string | null; readonly rawInput?: unknown }
+  readonly serverName?: string
+  readonly toolNames: readonly string[]
+}): { readonly toolName: string; readonly input: Record<string, unknown> } | undefined {
+  const hostServer = options.serverName || HOST_SERVER
+  const directTool = mcpToolOf(options.toolCall.name, hostServer)
+  if (directTool) {
+    if (!options.toolNames.includes(directTool)) return undefined
+    const input = callInput(options.toolCall.rawInput)
+    return input ? { toolName: directTool, input } : undefined
+  }
+  if (options.toolCall.name !== LAZY_MCP_TOOL) return undefined
+  const raw = callInput(options.toolCall.rawInput)
+  if (!raw) return undefined
+  const targetServer = stringField(raw, 'ServerName', 'serverName', 'server_name')
+  const rawTool = stringField(raw, 'ToolName', 'toolName', 'tool_name')
+  if (targetServer !== hostServer || !rawTool) return undefined
+  const toolName = mcpToolOf(rawTool, hostServer) ?? rawTool
+  if (!options.toolNames.includes(toolName)) return undefined
+  const rawArgs =
+    'Arguments' in raw
+      ? raw.Arguments
+      : 'arguments' in raw
+        ? raw.arguments
+        : 'args' in raw
+          ? raw.args
+          : undefined
+  const input = parseLazyMcpArguments(rawArgs)
+  return input ? { toolName, input } : undefined
 }
 
 /**
@@ -752,13 +819,8 @@ export function createAntigravityHarness(options: {
     // The teammate's own instructions, after Brigade's (AGENTS.md, which Antigravity reads), in
     // its system prompt.
     instructionMapping: { type: 'session-meta', path: ['antigravity', 'systemPrompt', 'append'] },
-    isMcpToolCall: (toolCall) => /^mcp_/.test(toolCall.name ?? ''),
-    resolveHostToolCall: ({ toolCall, serverName, toolNames }) => {
-      const toolName = mcpToolOf(toolCall.name, serverName || HOST_SERVER)
-      if (!toolName || !toolNames.includes(toolName)) return undefined
-      const input = callInput(toolCall.rawInput)
-      return input ? { toolName, input } : undefined
-    },
+    isMcpToolCall: isAntigravityMcpToolCall,
+    resolveHostToolCall: resolveAntigravityHostToolCall,
     // Screenshots from the browser and image results reach the model.
     nonTextContentTypes: ['image'],
   })
