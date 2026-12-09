@@ -166,7 +166,10 @@ test('a row that could not be written keeps its sign-in, tried again soon, and t
         told.map((t) => (t.message as { accountId: string }).accountId),
         ['acct-2'],
       )
-      assert.equal(host.scheduled.get('logins:c-1'), LOGIN_AWAY_RETRY_MS)
+      // That sign-in alone, on a timer of its own.
+      const kept = loginForAccount('acct-1')!
+      assert.equal(host.scheduled.get(`logins:c-1:${kept.loginId}`), LOGIN_AWAY_RETRY_MS)
+      assert.equal(host.scheduled.has('logins:c-1'), false)
     })
   } finally {
     account.updateMany = updateMany
@@ -183,5 +186,58 @@ test('a sign-in whose outcome is being written is left to it', async () => {
     await giveUpLoginsAway(hub, 'c-1')
     assert.ok(loginForAccount('acct-1'))
     assert.equal(told.length, 0)
+  })
+})
+
+test('a retry for an old sign-in never shortens the wait of a newer one', async () => {
+  const { hub, host, conn, told } = setup()
+  await inHub(hub, async () => {
+    const old = login('acct-1')
+    // The runner came back, a new sign-in started for another account, and it went away again.
+    const fresh = login('acct-2')
+    onRunnerClose(hub, conn)
+    assert.equal(host.scheduled.get('logins:c-1'), LOGIN_AWAY_MS)
+    // The old one's retry fires: only it is given up.
+    await hub.onTimer(`logins:c-1:${old.loginId}`)
+    assert.equal(loginForAccount('acct-1'), undefined)
+    assert.equal(loginForAccount('acct-2')?.loginId, fresh.loginId)
+    assert.deepEqual(
+      told.map((t) => (t.message as { accountId: string }).accountId),
+      ['acct-1'],
+    )
+    assert.equal(host.scheduled.get('logins:c-1'), LOGIN_AWAY_MS)
+  })
+})
+
+test('a link said again after a code came is not shown over the code being checked', async () => {
+  const { hub, conn, told } = setup()
+  const { onRunnerMessage } = await import('../src/hub/runner-messages.js')
+  const { updateLogin } = await import('../src/logins.js')
+  conn.protocolVersion = PROTOCOL_VERSION
+  await inHub(hub, async () => {
+    const pending = login('acct-1')
+    const prompt = {
+      type: 'account.login.prompt',
+      loginId: pending.loginId,
+      url: 'https://claude.ai/oauth/authorize?code=true&state=s1',
+      flow: 'paste',
+    }
+    await onRunnerMessage(hub, conn, JSON.stringify(prompt))
+    assert.equal(loginForAccount('acct-1')!.last.state, 'open_url')
+    // The member pasted the code (submitLoginCode).
+    updateLogin(pending.loginId, {
+      last: { type: 'account.login', accountId: 'acct-1', state: 'verifying' },
+    })
+    told.length = 0
+    await onRunnerMessage(hub, conn, JSON.stringify(prompt))
+    assert.equal(loginForAccount('acct-1')!.last.state, 'verifying')
+    assert.equal(told.length, 0)
+    // Another link, though, shows.
+    await onRunnerMessage(
+      hub,
+      conn,
+      JSON.stringify({ ...prompt, url: 'https://claude.ai/oauth/authorize?code=true&state=s2' }),
+    )
+    assert.equal(loginForAccount('acct-1')!.last.state, 'open_url')
   })
 })

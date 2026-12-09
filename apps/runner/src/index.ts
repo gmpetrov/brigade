@@ -1129,7 +1129,10 @@ async function start() {
   const hello = async () => {
     void library.sync()
     // Sign-ins that go on across a dropped connection, or have yet to say how they ended.
-    const going = { signIns: [...new Set([...accounts.running, ...signIns.waiting])] }
+    // At most what hello takes (100): those running first.
+    const going = {
+      signIns: [...new Set([...accounts.running, ...signIns.waiting])].slice(0, 100),
+    }
     if (!CLOUD) {
       readLoginsOnceClaude()
       return { ...going, machineLogins: await machineLogins(), machineId: machineId() }

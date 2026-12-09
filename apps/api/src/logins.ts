@@ -22,6 +22,8 @@ export type PendingLogin = {
    * moment shows neither an attempt nor its outcome (startLogin's keepLive).
    */
   finishing?: boolean
+  /** The link (and code) its runner last said, to tell the same one said again (noteLogin). */
+  prompted?: string
 }
 
 /** Whether the account is signed in, as its row says: a seam for tests. */
@@ -61,7 +63,7 @@ export const endLogin = (loginId: string) => logins().delete(loginId)
 /** Change a sign-in under way: its email, its last progress. */
 export function updateLogin(
   loginId: string,
-  patch: Partial<Pick<PendingLogin, 'email' | 'last' | 'finishing'>>,
+  patch: Partial<Pick<PendingLogin, 'email' | 'last' | 'finishing' | 'prompted'>>,
 ) {
   const login = logins().get(loginId)
   if (login) logins().set(loginId, { ...login, ...patch })

@@ -125,14 +125,20 @@ export function onRunnerClose(hub: WorkspaceHub, conn: RunnerConn) {
  * given up, their accounts need a sign-in again, and their pages say why. Never left signing in
  * for as long as the computer stays off.
  */
-export async function giveUpLoginsAway(hub: WorkspaceHub, computerId: string) {
-  // Back meanwhile: its hello said which go on.
-  if (hub.runners.has(computerId)) return
-  let failed = false
-  for (const login of [...loginsOnComputer(computerId)]) {
-    // Its outcome is being written (noteLogin): that ends it.
-    if (login.finishing) continue
-    // Its row first: one not written keeps its sign-in, tried again below, rather than say
+/** A sign-in's link and code, to tell the same one said again. */
+const promptKey = (message: { url: string; userCode?: string }) =>
+  `${message.url} ${message.userCode ?? ''}`
+
+export async function giveUpLoginsAway(hub: WorkspaceHub, computerId: string, loginId?: string) {
+  const logins = [...loginsOnComputer(computerId)].filter((l) => !loginId || l.loginId === loginId)
+  for (const { loginId: id } of logins) {
+    // Back meanwhile: its hello said which go on. Checked again after each write.
+    if (hub.runners.has(computerId)) return
+    // Ended meanwhile, or its outcome is being written (noteLogin), which ends it.
+    const login = loginById(id)
+    if (!login || login.finishing) continue
+    // Its row first: one not written keeps its sign-in, and that sign-in alone is tried again
+    // soon (its own timer: a newer sign-in on the computer keeps its full wait), rather than say
     // "signing in" for good with nothing left to end it.
     try {
       await prisma.account.updateMany({
@@ -141,7 +147,7 @@ export async function giveUpLoginsAway(hub: WorkspaceHub, computerId: string) {
       })
     } catch (error) {
       console.error(`giving up the sign-in of ${login.accountId} failed`, error)
-      failed = true
+      hub.host.schedule(`logins:${computerId}:${login.loginId}`, LOGIN_AWAY_RETRY_MS)
       continue
     }
     endLogin(login.loginId)
@@ -152,7 +158,6 @@ export async function giveUpLoginsAway(hub: WorkspaceHub, computerId: string) {
       error: 'The computer went offline during sign-in. Sign in again once it is back online.',
     })
   }
-  if (failed) hub.host.schedule(`logins:${computerId}`, LOGIN_AWAY_RETRY_MS)
 }
 
 async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
@@ -578,6 +583,9 @@ export async function noteLogin(
     return
   }
   if (message.type === 'account.login.prompt') {
+    // The link the member answered with a code, said again (a runner that reconnected,
+    // sign-in-relay.ts): it would show over the code being checked.
+    if (login.last.state === 'verifying' && login.prompted === promptKey(message)) return
     const last = {
       type: 'account.login' as const,
       accountId: login.accountId,
@@ -586,7 +594,7 @@ export async function noteLogin(
       flow: message.flow,
       ...(message.userCode ? { userCode: message.userCode } : {}),
     }
-    updateLogin(login.loginId, { last })
+    updateLogin(login.loginId, { last, prompted: promptKey(message) })
     hub.sendToMember(login.memberId, last)
     return
   }

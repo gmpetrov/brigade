@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { KEEP_MS, SignInRelay, type SignInMessage } from '../src/sign-in-relay.js'
+import { KEEP_MAX, KEEP_MS, SignInRelay, type SignInMessage } from '../src/sign-in-relay.js'
 
 // A sign-in's link or outcome said while the runner is not connected, or taken by a socket that
 // died before it arrived, used to be lost: the member waited on "Installing…" or "Signing in"
@@ -111,4 +111,12 @@ test('a link answered with a code is not said again over the code being checked'
   r.answered('l1')
   r.flush()
   assert.deepEqual(sent, [prompt('l1'), done('l1'), done('l1')])
+})
+
+test('at most KEEP_MAX kept, the oldest going first, so hello stays within its limit', () => {
+  const { r } = relay()
+  for (let i = 0; i < KEEP_MAX + 81; i++) r.post(done(`l${i}`))
+  assert.equal(r.waiting.length, KEEP_MAX)
+  assert.equal(r.waiting[0], `l81`)
+  assert.equal(r.waiting.at(-1), `l${KEEP_MAX + 80}`)
 })

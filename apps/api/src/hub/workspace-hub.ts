@@ -1158,7 +1158,9 @@ export class WorkspaceHub {
     // Sign-ins whose computer stayed away (watchLoginsAway).
     if (key.startsWith('logins:')) {
       const { giveUpLoginsAway } = await import('./runner-messages.js')
-      return giveUpLoginsAway(this, key.slice('logins:'.length))
+      // logins:<computer>, or logins:<computer>:<login> for one tried again (giveUpLoginsAway).
+      const [computerId, loginId] = key.slice('logins:'.length).split(':')
+      return giveUpLoginsAway(this, computerId!, loginId)
     }
     // A thread's release that its runner never answered (src/move.ts).
     if (key.startsWith('move:')) {
