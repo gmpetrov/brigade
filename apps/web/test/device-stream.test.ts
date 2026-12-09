@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  cacheDeviceIceServers,
   createDeviceWebRtcClient,
+  fetchDeviceIceServers,
+  getCachedDeviceIceServers,
   hasNonLocalIceServers,
   hasRelayIceCandidate,
   hasRemoteIceCandidate,
   hasTurnIceServers,
+  invalidateDeviceIceServers,
   isH264MimeType,
   isPeerConnectionConnected,
   normalizeTouchPoint,
@@ -232,8 +236,43 @@ test('createDeviceWebRtcClient tears down an expired peer and reconnects with a 
     assert.ok(heartbeats.includes(offeredPeerIds[1]!))
   } finally {
     client.close()
+    invalidateDeviceIceServers('sess-1')
     globalThis.RTCPeerConnection = origRtc
     ;(globalThis as { RTCRtpReceiver?: unknown }).RTCRtpReceiver = origRtp
+    globalThis.fetch = origFetch
+  }
+})
+
+test('fetchDeviceIceServers caches and deduplicates concurrent /device/ice requests per thread', async () => {
+  const origFetch = globalThis.fetch
+  let iceCalls = 0
+  globalThis.fetch = (async () => {
+    iceCalls += 1
+    await new Promise((r) => setTimeout(r, 15))
+    return new Response(
+      JSON.stringify({ iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )
+  }) as typeof fetch
+  try {
+    invalidateDeviceIceServers('sess-cache')
+    const [a, b] = await Promise.all([
+      fetchDeviceIceServers('sess-cache'),
+      fetchDeviceIceServers('sess-cache'),
+    ])
+    assert.equal(iceCalls, 1)
+    assert.deepEqual(a, b)
+    assert.deepEqual(getCachedDeviceIceServers('sess-cache'), a)
+
+    // Explicit cache update & invalidation.
+    cacheDeviceIceServers('sess-cache', [{ urls: ['turn:turn.cloudflare.com:3478'] }])
+    assert.deepEqual(getCachedDeviceIceServers('sess-cache'), [
+      { urls: ['turn:turn.cloudflare.com:3478'] },
+    ])
+    invalidateDeviceIceServers('sess-cache')
+    assert.equal(getCachedDeviceIceServers('sess-cache'), undefined)
+  } finally {
+    invalidateDeviceIceServers('sess-cache')
     globalThis.fetch = origFetch
   }
 })

@@ -40,10 +40,12 @@ import {
 import { Hint } from '@/components/ui/tooltip'
 import { api } from '@/lib/api'
 import {
+  cacheDeviceIceServers,
   createDeviceInputChannel,
   createDeviceWebRtcClient,
   downloadDeviceScreenshot,
   normalizeTouchPoint,
+  prefetchDeviceIceServers,
   type DeviceInputChannel,
   type DeviceStreamStatus,
 } from '@/lib/device-stream'
@@ -212,6 +214,15 @@ export function DeviceView({
     }
   }, [hidden, activeDevice, loadList])
 
+  // Prefetch short-lived ICE servers while a simulator is starting (or the picker is open) so
+  // the first WebRTC offer skips the /device/ice round-trip.
+  useEffect(() => {
+    if (!computerOnline || hidden) return
+    if (!activeDevice || activeDevice.status === 'starting') {
+      prefetchDeviceIceServers(threadId)
+    }
+  }, [threadId, computerOnline, hidden, activeDevice])
+
   const openDevice = async (item: DeviceSummary) => {
     // Another tab shows it already: that tab comes in front, its stream as it is, rather than
     // opening it again, which would restart that stream.
@@ -226,6 +237,7 @@ export function DeviceView({
           body: { deviceId: item.id, platform: item.platform, boot: !item.booted },
         },
       )
+      cacheDeviceIceServers(threadId, res.iceServers)
       setIceServers(res.iceServers)
       setLocalDevice(res.device)
       onShown?.(res.device.deviceId)
@@ -275,6 +287,37 @@ export function DeviceView({
   const activeId = activeDevice?.status === 'running' ? activeDevice.deviceId : undefined
   const activePlatform: DevicePlatform | undefined =
     activeDevice?.status === 'running' ? activeDevice.platform : undefined
+
+  const reopenInThread = useCallback(
+    (deviceId: string, platform: DevicePlatform) => {
+      reopenedAtRef.current = Date.now()
+      setActionError(undefined)
+      setStreamStatus('connecting')
+      setStreamDetail(undefined)
+      void api<{ device: DeviceInfo; iceServers?: DeviceIceServer[] }>(
+        `/threads/${threadId}/device/open`,
+        {
+          method: 'POST',
+          body: { deviceId, platform, boot: false },
+        },
+      )
+        .then((res) => {
+          if (res.iceServers && res.iceServers.length > 0) {
+            cacheDeviceIceServers(threadId, res.iceServers)
+            setIceServers(res.iceServers)
+          }
+          // Reconnect right away in case starting/running events were batched and activeId did not change.
+          rtcRef.current?.reconnect(res.iceServers)
+        })
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error)
+          setActionError(message)
+          setStreamStatus('error')
+          setStreamDetail(message)
+        })
+    },
+    [threadId],
+  )
 
   useEffect(() => {
     if (!activeId || !activePlatform || !videoRef.current) return
@@ -344,20 +387,13 @@ export function DeviceView({
         setStreamDetail(detail)
         // The computer forgot the device (a runner that restarted before it kept them, or lost
         // its state) while it still runs: open it again rather than retry a stream it refuses.
-        // Opening reports it starting, then running, which connects a new stream.
         if (
           detail &&
           /not open in this thread/i.test(detail) &&
           mayControl &&
           Date.now() - reopenedAtRef.current > REOPEN_EVERY_MS
         ) {
-          reopenedAtRef.current = Date.now()
-          void api(`/threads/${threadId}/device/open`, {
-            method: 'POST',
-            body: { deviceId: activeId, platform: activePlatform, boot: false },
-          }).catch((error: unknown) =>
-            setActionError(error instanceof Error ? error.message : String(error)),
-          )
+          reopenInThread(activeId, activePlatform)
         }
       },
       onVideoSize: (width, height) => setVideoSize({ width, height }),
@@ -753,7 +789,19 @@ export function DeviceView({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => rtcRef.current?.reconnect()}
+                onClick={() => {
+                  if (
+                    activeId &&
+                    activePlatform &&
+                    mayControl &&
+                    streamDetail &&
+                    /not open in this thread/i.test(streamDetail)
+                  ) {
+                    reopenInThread(activeId, activePlatform)
+                  } else {
+                    rtcRef.current?.reconnect()
+                  }
+                }}
               >
                 <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
                 Reconnect
@@ -806,10 +854,14 @@ export function DeviceView({
           </div>
         )}
 
-        {(listError || actionError) && (
+        {(listError ||
+          actionError ||
+          (catalog?.detail && catalog.platforms.some((p) => p.available))) && (
           <div className="mb-4 flex items-start gap-2 rounded-lg bg-destructive/10 p-2.5 text-xs text-destructive-text">
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <span>{listError ?? actionError}</span>
+            <span className="whitespace-pre-line">
+              {listError ?? actionError ?? catalog?.detail}
+            </span>
           </div>
         )}
 
