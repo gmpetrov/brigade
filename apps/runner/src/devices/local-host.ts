@@ -449,8 +449,10 @@ export function parseAdbEmulatorPorts(stdout: string): {
 }
 
 /**
- * Finds PIDs and console ports of headless (`-no-window`) Android emulator processes running a
- * specific AVD from `ps -eo pid=,command=` output. Never matches interactive windowed emulators.
+ * Finds PIDs and console ports of headless (`-no-window`), writable (non-`-read-only`) Android
+ * emulator processes running a specific AVD from `ps -eo pid=,command=` output. Never matches
+ * interactive windowed emulators or read-only secondary instances, and handles SDK paths containing
+ * spaces.
  */
 export function findHeadlessAvdProcesses(
   psStdout: string,
@@ -465,10 +467,12 @@ export function findHeadlessAvdProcesses(
     const pid = Number(line.slice(0, space))
     if (!Number.isInteger(pid) || pid <= 1) continue
     const cmd = line.slice(space).trim()
-    const tokens = cmd.split(/\s+/)
-    const exe = tokens[0] ?? ''
+    const firstFlag = cmd.search(/\s-/)
+    if (firstFlag === -1) continue
+    const exe = cmd.slice(0, firstFlag).trim()
     if (!/(?:^|\/)(?:qemu-system-[^\s/]+|emulator)$/.test(exe)) continue
-    if (!tokens.includes('-no-window')) continue
+    const tokens = cmd.slice(firstFlag).trim().split(/\s+/)
+    if (!tokens.includes('-no-window') || tokens.includes('-read-only')) continue
     const avdIdx = tokens.indexOf('-avd')
     if (avdIdx === -1 || tokens[avdIdx + 1] !== avdName) continue
     const portIdx = tokens.indexOf('-port')
@@ -593,6 +597,8 @@ export class LocalDeviceHost {
     RunningHub,
     { attached: Set<string>; attaching: Map<string, Promise<void>> }
   >()
+  /** In-flight device boots keyed by platform + AVD name (or id), preventing concurrent boots of the same device from colliding or reaping each other. */
+  private readonly bootingDevices = new Map<string, Promise<string>>()
   readonly peers = new PeerRegistry()
 
   constructor(
@@ -1369,11 +1375,20 @@ export class LocalDeviceHost {
     for (let i = 0; i < 10 && frozen.some(({ pid }) => isProcessAlive(pid)); i++) {
       await sleep(100)
     }
+    const reapedPids = new Set(frozen.map((p) => p.pid))
     const dir = this.avdDir(avdName, env)
-    await Promise.all([
-      rm(join(dir, 'hardware-qemu.ini.lock'), { force: true }).catch(() => undefined),
-      rm(join(dir, 'multiinstance.lock'), { force: true }).catch(() => undefined),
-    ])
+    // Only unlink stale AVD locks if hardware-qemu.ini.lock still names one of the exact PIDs we
+    // just reaped, so a live writer or replacement emulator's locks are never removed.
+    const lockPath = join(dir, 'hardware-qemu.ini.lock')
+    const lockOwner = await readFile(lockPath, 'utf8')
+      .then((text) => Number(text.trim()))
+      .catch(() => Number.NaN)
+    if (reapedPids.has(lockOwner)) {
+      await Promise.all([
+        rm(lockPath, { force: true }).catch(() => undefined),
+        rm(join(dir, 'multiinstance.lock'), { force: true }).catch(() => undefined),
+      ])
+    }
     const reapedPorts = new Set(frozen.map((p) => p.port))
     for (let i = 0; i < 15; i++) {
       const check = await run('adb', ['devices', '-l'], { env, timeout: 3_000 }).catch(() => ({
@@ -1387,6 +1402,20 @@ export class LocalDeviceHost {
   }
 
   async bootDevice(device: DeviceSummary, turn?: DeviceTurnConfig): Promise<string> {
+    const key =
+      device.platform === 'android' && !device.physical
+        ? `android:${device.name}`
+        : `${device.platform}:${device.id}`
+    const inflight = this.bootingDevices.get(key)
+    if (inflight) return inflight
+    const task = this.bootDeviceOnce(device, turn).finally(() => {
+      if (this.bootingDevices.get(key) === task) this.bootingDevices.delete(key)
+    })
+    this.bootingDevices.set(key, task)
+    return task
+  }
+
+  private async bootDeviceOnce(device: DeviceSummary, turn?: DeviceTurnConfig): Promise<string> {
     const hub = await this.ensureHub(turn)
     const requestBoot = async () => {
       const res = await this.hubFetch(
