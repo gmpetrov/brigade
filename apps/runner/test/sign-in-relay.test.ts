@@ -1,19 +1,29 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SignInRelay, type SignInMessage } from '../src/sign-in-relay.js'
+import { KEEP_MS, SignInRelay, type SignInMessage } from '../src/sign-in-relay.js'
 
-// A sign-in's link or outcome said while the runner is not connected used to be dropped: the
-// member waited on "Installing…" or "Signing in" with nothing coming. It is kept and said once
-// the runner is welcomed again; its hello names it meanwhile (waiting), so the API keeps it.
+// A sign-in's link or outcome said while the runner is not connected, or taken by a socket that
+// died before it arrived, used to be lost: the member waited on "Installing…" or "Signing in"
+// with nothing coming. Each sign-in's latest word is said again on each welcome for a while, and
+// its hello names it meanwhile (waiting), so the API keeps it.
 function relay() {
   let connected = true
+  let clock = 0
   const sent: SignInMessage[] = []
-  const r = new SignInRelay((message) => {
-    if (!connected) return false
-    sent.push(message)
-    return true
-  })
-  return { r, sent, connect: (on: boolean) => (connected = on) }
+  const r = new SignInRelay(
+    (message) => {
+      if (!connected) return false
+      sent.push(message)
+      return true
+    },
+    () => clock,
+  )
+  return {
+    r,
+    sent,
+    connect: (on: boolean) => (connected = on),
+    later: (ms: number) => (clock += ms),
+  }
 }
 
 const prompt = (loginId: string, url = 'https://auth.openai.com/codex/device'): SignInMessage => ({
@@ -29,11 +39,10 @@ const done = (loginId: string, ok = true): SignInMessage => ({
   ok,
 })
 
-test('said at once while connected, and nothing kept', () => {
+test('said at once while connected', () => {
   const { r, sent } = relay()
   r.post(prompt('l1'))
-  assert.equal(sent.length, 1)
-  assert.deepEqual(r.waiting, [])
+  assert.deepEqual(sent, [prompt('l1')])
 })
 
 test('kept while away, the latest only, and said once welcomed again', () => {
@@ -45,10 +54,20 @@ test('kept while away, the latest only, and said once welcomed again', () => {
   connect(true)
   r.flush()
   assert.deepEqual(sent, [prompt('l1')])
-  assert.deepEqual(r.waiting, [])
 })
 
-test('an outcome kept while away is not replaced by anything after it', () => {
+test('an outcome the socket took but that never arrived is said again on the next welcome', () => {
+  const { r, sent } = relay()
+  // Handed to the socket, which died before it went out.
+  r.post(done('l1'))
+  assert.deepEqual(r.waiting, ['l1'], 'its hello still names it')
+  r.flush()
+  // Lost again during that replay: said again on the one after.
+  r.flush()
+  assert.deepEqual(sent, [done('l1'), done('l1'), done('l1')])
+})
+
+test('nothing replaces an outcome', () => {
   const { r, sent, connect } = relay()
   connect(false)
   r.post(done('l1'))
@@ -58,23 +77,38 @@ test('an outcome kept while away is not replaced by anything after it', () => {
   assert.deepEqual(sent, [done('l1')])
 })
 
-test('a word said once connected again makes the one kept from before stale', () => {
+test('a later word replaces the one kept from before', () => {
   const { r, sent, connect } = relay()
   connect(false)
   r.post(prompt('l1', 'https://example.com/old'))
   connect(true)
   r.post(done('l1'))
   r.flush()
-  assert.deepEqual(sent, [done('l1')])
-  assert.deepEqual(r.waiting, [])
+  assert.deepEqual(sent, [done('l1'), done('l1')])
 })
 
-test('what still cannot be said stays for the next welcome', () => {
-  const { r, sent, connect } = relay()
-  connect(false)
-  r.post(done('l1', false))
+test('forgotten once past the time anything could still come of it', () => {
+  const { r, sent, later } = relay()
+  r.post(done('l1'))
+  later(KEEP_MS - 1)
   r.post(prompt('l2'))
+  assert.deepEqual(r.waiting, ['l1', 'l2'])
+  later(2)
+  assert.deepEqual(r.waiting, ['l2'])
+  sent.length = 0
   r.flush()
-  assert.deepEqual(sent, [])
-  assert.deepEqual(r.waiting.sort(), ['l1', 'l2'])
+  assert.deepEqual(sent, [prompt('l2')])
+})
+
+test('a link answered with a code is not said again over the code being checked', () => {
+  const { r, sent } = relay()
+  r.post(prompt('l1'))
+  r.answered('l1')
+  r.flush()
+  assert.deepEqual(sent, [prompt('l1')])
+  // Its outcome still is.
+  r.post(done('l1'))
+  r.answered('l1')
+  r.flush()
+  assert.deepEqual(sent, [prompt('l1'), done('l1'), done('l1')])
 })

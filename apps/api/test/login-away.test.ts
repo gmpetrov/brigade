@@ -145,6 +145,34 @@ test('a computer that goes away with no sign-in under way sets no timer', async 
   })
 })
 
+test('a row that could not be written keeps its sign-in, tried again soon, and the others go on', async () => {
+  const { hub, host, conn, told } = setup()
+  const { LOGIN_AWAY_RETRY_MS } = await import('../src/logins.js')
+  const account = prisma.account as unknown as { updateMany: (args: unknown) => Promise<unknown> }
+  const updateMany = account.updateMany
+  account.updateMany = async (args: unknown) => {
+    if ((args as { where: { id: string } }).where.id === 'acct-1') throw new Error('db down')
+    return updateMany(args)
+  }
+  try {
+    await inHub(hub, async () => {
+      login('acct-1')
+      login('acct-2')
+      hub.runners.delete(conn.computerId)
+      await giveUpLoginsAway(hub, 'c-1')
+      assert.ok(loginForAccount('acct-1'), 'kept, to give up again')
+      assert.equal(loginForAccount('acct-2'), undefined, 'the other one was given up')
+      assert.deepEqual(
+        told.map((t) => (t.message as { accountId: string }).accountId),
+        ['acct-2'],
+      )
+      assert.equal(host.scheduled.get('logins:c-1'), LOGIN_AWAY_RETRY_MS)
+    })
+  } finally {
+    account.updateMany = updateMany
+  }
+})
+
 test('a sign-in whose outcome is being written is left to it', async () => {
   const { hub, conn, told } = setup()
   await inHub(hub, async () => {

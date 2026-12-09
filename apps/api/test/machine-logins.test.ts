@@ -199,3 +199,37 @@ test(
     assert.equal(claude.status, 'ready')
   },
 )
+
+test(
+  'a machine login signing in again from Brigade stays signing in while its runner reconnects',
+  { skip },
+  async () => {
+    const { hub } = fakeHub()
+    const { beginLogin } = await import('../src/logins.js')
+    const claude = () =>
+      prisma.account.findFirstOrThrow({
+        where: { computerId: computer.id, provider: 'claude_code', source: 'machine' },
+      })
+    // Its sign-in from Brigade runs (the machine signed out); the runner's connection dropped and
+    // came back, its hello saying the machine is still signed out: its link and code box stay.
+    await prisma.account.update({
+      where: { id: (await claude()).id },
+      data: { status: 'signing_in' },
+    })
+    await inHub(hub, async () => {
+      beginLogin({
+        accountId: (await claude()).id,
+        memberId,
+        computerId: computer.id,
+        account: { id: (await claude()).id, provider: 'claude_code', source: 'machine' } as never,
+      })
+      await syncMachineLogins(computer, memberId, [{ provider: 'claude_code', loggedIn: false }])
+    })
+    assert.equal((await claude()).status, 'signing_in')
+    // With no sign-in under way, a machine signed out needs one.
+    await inHub(fakeHub().hub, () =>
+      syncMachineLogins(computer, memberId, [{ provider: 'claude_code', loggedIn: false }]),
+    )
+    assert.equal((await claude()).status, 'needs_sign_in')
+  },
+)

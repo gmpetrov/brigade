@@ -39,6 +39,7 @@ import { reopenThread } from '../thread-done.js'
 import { handleLibraryCall, handleMemoryTidy, handleMemoryUpdate } from '../library-calls.js'
 import {
   endLogin,
+  LOGIN_AWAY_RETRY_MS,
   loginById,
   loginsLost,
   loginsOnComputer,
@@ -127,14 +128,23 @@ export function onRunnerClose(hub: WorkspaceHub, conn: RunnerConn) {
 export async function giveUpLoginsAway(hub: WorkspaceHub, computerId: string) {
   // Back meanwhile: its hello said which go on.
   if (hub.runners.has(computerId)) return
+  let failed = false
   for (const login of [...loginsOnComputer(computerId)]) {
     // Its outcome is being written (noteLogin): that ends it.
     if (login.finishing) continue
+    // Its row first: one not written keeps its sign-in, tried again below, rather than say
+    // "signing in" for good with nothing left to end it.
+    try {
+      await prisma.account.updateMany({
+        where: { id: login.accountId, status: 'signing_in' },
+        data: { status: 'needs_sign_in' },
+      })
+    } catch (error) {
+      console.error(`giving up the sign-in of ${login.accountId} failed`, error)
+      failed = true
+      continue
+    }
     endLogin(login.loginId)
-    await prisma.account.updateMany({
-      where: { id: login.accountId, status: 'signing_in' },
-      data: { status: 'needs_sign_in' },
-    })
     hub.sendToMember(login.memberId, {
       type: 'account.login',
       accountId: login.accountId,
@@ -142,6 +152,7 @@ export async function giveUpLoginsAway(hub: WorkspaceHub, computerId: string) {
       error: 'The computer went offline during sign-in. Sign in again once it is back online.',
     })
   }
+  if (failed) hub.host.schedule(`logins:${computerId}`, LOGIN_AWAY_RETRY_MS)
 }
 
 async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
@@ -381,6 +392,10 @@ async function hello(
   if (bundle) conn.offered = bundle
   // Back from an update: what waited for it is sent below (flushQueue).
   hub.takeOver(conn)
+  // Back before its sign-ins were given up (watchLoginsAway): its hello says below which go on.
+  // Only while it is the computer's connection, and before anything awaited: one that closes
+  // during this hello schedules the timer again (onRunnerClose), which nothing here cancels.
+  if (hub.runners.get(runner.computerId) === conn) hub.host.cancel(`logins:${runner.computerId}`)
   await prisma.runner.update({
     where: { id: runner.id },
     data: {
@@ -420,8 +435,6 @@ async function hello(
     if (await alignChief(computer.workspaceId, computer.memberId))
       hub.notifyList('teammates.updated')
   }
-  // Back before its sign-ins were given up (onRunnerClose): its hello says which go on.
-  hub.host.cancel(`logins:${runner.computerId}`)
   // A runner that reconnects has lost any sign-in it was not still running (a restart, or one
   // too old to say). Those this hub never knew (it restarted meanwhile) end too: an account is
   // never left signing in.

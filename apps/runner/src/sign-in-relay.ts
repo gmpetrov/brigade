@@ -1,8 +1,10 @@
-// What a sign-in says to Brigade (its install step, its link, its outcome), kept while the runner
-// is not connected and said once it is welcomed again. A connection that drops for a moment (a
-// laptop's Wi-Fi, a sleep) no longer loses the link a member waits for, or a sign-in that
-// succeeded meanwhile: its hello names the sign-ins it still runs or has yet to report
-// (`waiting`), so the API keeps them (apps/api/src/logins.ts loginsLost).
+// What a sign-in says to Brigade (its install step, its link, its outcome), said again on each
+// connection for a while. A connection that drops (a laptop's Wi-Fi, a sleep) no longer loses the
+// link a member waits for, or a sign-in that succeeded meanwhile: a frame the socket took may
+// still never arrive, so nothing counts as heard. Each sign-in's latest word is kept for KEEP_MS
+// and said again once the runner is welcomed again, and its hello names those sign-ins (`waiting`)
+// so the API keeps them (apps/api/src/logins.ts loginsLost). Said twice is harmless: the API takes
+// a sign-in's progress, link or outcome only while it waits on it, and an outcome once.
 import type { RunnerToApi } from '@brigade/contracts'
 
 export type SignInMessage = Extract<
@@ -10,29 +12,49 @@ export type SignInMessage = Extract<
   { type: 'account.login.progress' | 'account.login.prompt' | 'account.login.done' }
 >
 
-export class SignInRelay {
-  /** Each sign-in's latest word not yet said: only the latest matters (a link, then its outcome). */
-  private unsent = new Map<string, SignInMessage>()
+/** Past the API's own wait for a computer that went away (LOGIN_AWAY_MS, 20 minutes). */
+export const KEEP_MS = 30 * 60_000
 
-  /** `send`: true when taken now (connected and welcomed). */
-  constructor(private readonly send: (message: SignInMessage) => boolean) {}
+export class SignInRelay {
+  /** Each sign-in's latest word: only the latest matters (a link, then its outcome). */
+  private kept = new Map<string, { message: SignInMessage; at: number }>()
+
+  /** `send`: true when handed to a connection the API welcomed. */
+  constructor(
+    private readonly send: (message: SignInMessage) => boolean,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   post(message: SignInMessage) {
-    // Said now: what was kept for it is older.
-    if (this.send(message)) this.unsent.delete(message.loginId)
+    this.prune()
     // Nothing comes after its outcome.
-    else if (this.unsent.get(message.loginId)?.type !== 'account.login.done')
-      this.unsent.set(message.loginId, message)
+    if (this.kept.get(message.loginId)?.message.type === 'account.login.done') return
+    this.kept.set(message.loginId, { message, at: this.now() })
+    this.send(message)
   }
 
-  /** Sign-ins with something left to say. */
+  /**
+   * A code came for it: its link arrived, and said again it would show over the code being
+   * checked. Its outcome, if any, is still kept.
+   */
+  answered(loginId: string) {
+    if (this.kept.get(loginId)?.message.type !== 'account.login.done') this.kept.delete(loginId)
+  }
+
+  /** Sign-ins with something said lately, which may not have arrived. */
   get waiting() {
-    return [...this.unsent.keys()]
+    this.prune()
+    return [...this.kept.keys()]
   }
 
-  /** Welcomed again: what could not be said goes now. */
+  /** Welcomed again: each sign-in's latest word, said again. */
   flush() {
-    for (const [loginId, message] of [...this.unsent])
-      if (this.send(message)) this.unsent.delete(loginId)
+    this.prune()
+    for (const { message } of this.kept.values()) this.send(message)
+  }
+
+  private prune() {
+    const old = this.now() - KEEP_MS
+    for (const [loginId, { at }] of this.kept) if (at < old) this.kept.delete(loginId)
   }
 }

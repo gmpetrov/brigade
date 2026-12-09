@@ -742,6 +742,8 @@ async function start() {
           .start(message.loginId, message.account, message.baseUrl)
           .catch((error) => loginFailed(message.loginId, error))
       case 'account.login.code':
+        // Its link was seen: said again, it would show over the code being checked.
+        signIns.answered(message.loginId)
         try {
           accounts.submit(message.loginId, message.code)
         } catch (error) {

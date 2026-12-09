@@ -10,6 +10,7 @@ import type { AccountStatus, SessionStatus } from '../generated/prisma/enums.js'
 import { autoMergeTurnEnded, resolveTurnEnded } from '../pull-requests.js'
 import type { QueuedMessage } from '../recovery.js'
 import { currentHub } from './context.js'
+import { loginForAccount } from '../logins.js'
 
 /** What a run of events opens or closes, tried again this long after it failed. */
 export const NOTE_RETRY_MS = 15_000
@@ -247,6 +248,9 @@ export async function syncMachineLogins(
       : login.provider === 'claude_code'
         ? { email: null, plan: login.plan ?? null, vendorOrg: null }
         : {}
+    // Signed out on the machine while a sign-in from Brigade runs there (the machine's own Claude
+    // login, signing in again): left signing in, its link and code box shown, until it ends.
+    if (existing && !login.loggedIn && loginForAccount(existing.id)) continue
     if (existing) {
       await prisma.account.update({
         where: { id: existing.id },

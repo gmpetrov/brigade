@@ -80,6 +80,8 @@ export function loginsOnComputer(computerId: string) {
  * come of it: it is given up, rather than say "signing in" for as long as the computer stays off.
  */
 export const LOGIN_AWAY_MS = 20 * 60_000
+/** Giving one up again, after its row could not be written. */
+export const LOGIN_AWAY_RETRY_MS = 60_000
 
 /**
  * A runner connected again: the sign-ins on its computer it no longer runs. One that says which
