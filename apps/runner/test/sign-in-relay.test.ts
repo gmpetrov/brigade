@@ -120,3 +120,13 @@ test('at most KEEP_MAX kept, the oldest going first, so hello stays within its l
   assert.equal(r.waiting[0], `l81`)
   assert.equal(r.waiting.at(-1), `l${KEEP_MAX + 80}`)
 })
+
+test('past KEEP_MAX, links go before outcomes, so an outcome not yet said is kept', () => {
+  const { r, connect } = relay()
+  connect(false)
+  r.post(done('first'))
+  for (let i = 0; i < KEEP_MAX; i++) r.post(prompt(`p${i}`))
+  assert.equal(r.waiting.length, KEEP_MAX)
+  assert.ok(r.waiting.includes('first'), 'the outcome stays')
+  assert.equal(r.waiting.includes('p0'), false, 'the oldest link went')
+})

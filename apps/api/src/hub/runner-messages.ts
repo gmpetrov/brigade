@@ -583,9 +583,16 @@ export async function noteLogin(
     return
   }
   if (message.type === 'account.login.prompt') {
-    // The link the member answered with a code, said again (a runner that reconnected,
-    // sign-in-relay.ts): it would show over the code being checked.
-    if (login.last.state === 'verifying' && login.prompted === promptKey(message)) return
+    // The link the member answered with a code, said again on the connection the code went on:
+    // a replay on its way before the code came (sign-in-relay.ts), which would show over the code
+    // being checked. On a newer connection, the runner never got the code (it stops saying the
+    // link once it does): the link and its code box show again.
+    if (
+      login.last.state === 'verifying' &&
+      login.prompted === promptKey(message) &&
+      login.codeOn === conn.id
+    )
+      return
     const last = {
       type: 'account.login' as const,
       accountId: login.accountId,

@@ -24,6 +24,11 @@ export type PendingLogin = {
   finishing?: boolean
   /** The link (and code) its runner last said, to tell the same one said again (noteLogin). */
   prompted?: string
+  /**
+   * The runner connection the member's code went on: that link said again on the same one was
+   * on its way before the code came, and on another the code may never have arrived (noteLogin).
+   */
+  codeOn?: string
 }
 
 /** Whether the account is signed in, as its row says: a seam for tests. */
@@ -63,7 +68,7 @@ export const endLogin = (loginId: string) => logins().delete(loginId)
 /** Change a sign-in under way: its email, its last progress. */
 export function updateLogin(
   loginId: string,
-  patch: Partial<Pick<PendingLogin, 'email' | 'last' | 'finishing' | 'prompted'>>,
+  patch: Partial<Pick<PendingLogin, 'email' | 'last' | 'finishing' | 'prompted' | 'codeOn'>>,
 ) {
   const login = logins().get(loginId)
   if (login) logins().set(loginId, { ...login, ...patch })
@@ -161,7 +166,7 @@ export function submitLoginCode(
   )
     return 'offline'
   const last = { type: 'account.login' as const, accountId, state: 'verifying' as const }
-  updateLogin(login.loginId, { last })
+  updateLogin(login.loginId, { last, codeOn: hub.runners?.get(login.computerId)?.id })
   hub.sendToMember(memberId, last)
   return 'ok'
 }

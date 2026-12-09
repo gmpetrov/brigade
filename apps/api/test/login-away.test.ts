@@ -224,14 +224,26 @@ test('a link said again after a code came is not shown over the code being check
     }
     await onRunnerMessage(hub, conn, JSON.stringify(prompt))
     assert.equal(loginForAccount('acct-1')!.last.state, 'open_url')
-    // The member pasted the code (submitLoginCode).
+    // The member pasted the code, which went on this connection (submitLoginCode).
     updateLogin(pending.loginId, {
       last: { type: 'account.login', accountId: 'acct-1', state: 'verifying' },
+      codeOn: conn.id,
     })
     told.length = 0
+    // The link said again on that connection was on its way before the code came: ignored.
     await onRunnerMessage(hub, conn, JSON.stringify(prompt))
     assert.equal(loginForAccount('acct-1')!.last.state, 'verifying')
     assert.equal(told.length, 0)
+    // Said again on a newer connection: the code never reached the runner, the link shows again.
+    const newer = { ...conn, id: 'conn-2', queue: Promise.resolve() }
+    hub.runners.set('c-1', newer)
+    await onRunnerMessage(hub, newer, JSON.stringify(prompt))
+    assert.equal(loginForAccount('acct-1')!.last.state, 'open_url')
+    assert.equal(told.length, 1)
+    updateLogin(pending.loginId, {
+      last: { type: 'account.login', accountId: 'acct-1', state: 'verifying' },
+      codeOn: conn.id,
+    })
     // Another link, though, shows.
     await onRunnerMessage(
       hub,
@@ -239,5 +251,17 @@ test('a link said again after a code came is not shown over the code being check
       JSON.stringify({ ...prompt, url: 'https://claude.ai/oauth/authorize?code=true&state=s2' }),
     )
     assert.equal(loginForAccount('acct-1')!.last.state, 'open_url')
+  })
+})
+
+test('a code sent to the computer notes the connection it went on', async () => {
+  const { hub, conn } = setup()
+  const { submitLoginCode } = await import('../src/logins.js')
+  await inHub(hub, async () => {
+    login('acct-1')
+    assert.equal(submitLoginCode('acct-1', 'm-1', 'the-code'), 'ok')
+    const pending = loginForAccount('acct-1')!
+    assert.equal(pending.last.state, 'verifying')
+    assert.equal(pending.codeOn, conn.id)
   })
 })

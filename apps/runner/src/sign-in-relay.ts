@@ -14,8 +14,11 @@ export type SignInMessage = Extract<
 
 /** Past the API's own wait for a computer that went away (LOGIN_AWAY_MS, 20 minutes). */
 export const KEEP_MS = 30 * 60_000
-/** The most kept, the oldest going first: hello names them all, and takes at most 100. */
-export const KEEP_MAX = 20
+/**
+ * The most kept: hello names them all, and takes at most 100. Past it, a link or install step
+ * goes first (its sign-in, still running, is named in hello anyway), then the oldest outcome.
+ */
+export const KEEP_MAX = 50
 
 export class SignInRelay {
   /** Each sign-in's latest word: only the latest matters (a link, then its outcome). */
@@ -34,8 +37,10 @@ export class SignInRelay {
     // Latest last, so the oldest goes first past KEEP_MAX.
     this.kept.delete(message.loginId)
     this.kept.set(message.loginId, { message, at: this.now() })
-    for (const loginId of this.kept.keys()) {
-      if (this.kept.size <= KEEP_MAX) break
+    while (this.kept.size > KEEP_MAX) {
+      const entries = [...this.kept]
+      const [loginId] =
+        entries.find(([, { message }]) => message.type !== 'account.login.done') ?? entries[0]!
       this.kept.delete(loginId)
     }
     this.send(message)
