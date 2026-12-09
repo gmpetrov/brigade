@@ -185,10 +185,10 @@ const IOS_HID_EDGE_BOTTOM = 3
 const IOS_HOME_INDICATOR_BAND = 0.93
 
 /**
- * The HID edge flag for an iOS touch that begins at (x, y), in the simulator's framebuffer
- * coordinates. iOS starts its system edge gestures (swipe up to Home or to the App Switcher)
- * only for a touch flagged as starting at the screen's bottom edge: without the flag, a swipe up
- * from the home indicator does nothing. The flag goes on every event of that touch.
+ * The HID edge flag for an iOS touch that begins at height y (0 top, 1 bottom) of the
+ * simulator's framebuffer. iOS starts its system edge gestures (swipe up to Home or to the App
+ * Switcher) only for a touch flagged as starting at the screen's bottom edge: without the flag, a
+ * swipe up from the home indicator does nothing. The flag goes on every event of that touch.
  *
  * The Device view shows serve-sim's frames as they come, never turned, so a point on the video
  * is a point of the framebuffer and needs no remapping, whatever the device's orientation.
