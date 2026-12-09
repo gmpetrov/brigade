@@ -106,7 +106,60 @@ const FIRST_ICE_WAIT_MS = 2_000
 const EXTENDED_ICE_WAIT_MS = 4_000
 const FIRST_FRAME_TIMEOUT_MS = 15_000
 const MAX_RECONNECTS = 3
+const RECONNECT_DELAYS_MS = [300, 1_000, 2_000] as const
+const ICE_CACHE_TTL_MS = 15 * 60_000
 export const PEER_HEARTBEAT_INTERVAL_MS = 30_000
+
+const iceServerCache = new Map<string, { servers: DeviceIceServer[]; cachedAt: number }>()
+const iceServerInflight = new Map<string, Promise<DeviceIceServer[]>>()
+
+export function getCachedDeviceIceServers(
+  threadId: string,
+  now = Date.now(),
+): DeviceIceServer[] | undefined {
+  const entry = iceServerCache.get(threadId)
+  if (!entry) return undefined
+  if (now - entry.cachedAt >= ICE_CACHE_TTL_MS) {
+    iceServerCache.delete(threadId)
+    return undefined
+  }
+  return entry.servers
+}
+
+export function cacheDeviceIceServers(
+  threadId: string,
+  servers: DeviceIceServer[],
+  now = Date.now(),
+): void {
+  if (servers.length === 0) return
+  iceServerCache.set(threadId, { servers, cachedAt: now })
+}
+
+export function invalidateDeviceIceServers(threadId: string): void {
+  iceServerCache.delete(threadId)
+}
+
+export function fetchDeviceIceServers(threadId: string): Promise<DeviceIceServer[]> {
+  const cached = getCachedDeviceIceServers(threadId)
+  if (cached) return Promise.resolve(cached)
+  const inflight = iceServerInflight.get(threadId)
+  if (inflight) return inflight
+  const task = api<{ iceServers: DeviceIceServer[] }>(`/threads/${threadId}/device/ice`)
+    .then((res) => {
+      cacheDeviceIceServers(threadId, res.iceServers)
+      return res.iceServers
+    })
+    .finally(() => {
+      if (iceServerInflight.get(threadId) === task) iceServerInflight.delete(threadId)
+    })
+  iceServerInflight.set(threadId, task)
+  return task
+}
+
+export function prefetchDeviceIceServers(threadId: string): void {
+  if (getCachedDeviceIceServers(threadId) || iceServerInflight.has(threadId)) return
+  void fetchDeviceIceServers(threadId).catch(() => undefined)
+}
 
 export function isPeerConnectionConnected(
   peer: Pick<RTCPeerConnection, 'connectionState' | 'iceConnectionState'>,
@@ -194,7 +247,7 @@ function sendCloseBeacon(
 }
 
 export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
-  reconnect: () => void
+  reconnect: (freshIceServers?: DeviceIceServer[]) => void
   handlePeerExpired: (peerSessionId: string, reason?: string) => void
   close: () => void
 } {
@@ -209,7 +262,13 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
   let fallbackSocket: WebSocket | undefined
   let stopFallbackKeepAlive: (() => void) | undefined
   let pendingHeartbeatPeer: string | undefined
-  let iceServersCache = options.initialIceServers
+  let iceServersCache =
+    options.initialIceServers && options.initialIceServers.length > 0
+      ? options.initialIceServers
+      : getCachedDeviceIceServers(options.threadId)
+  if (options.initialIceServers && options.initialIceServers.length > 0) {
+    cacheDeviceIceServers(options.threadId, options.initialIceServers)
+  }
 
   const closeFallbackSocket = () => {
     stopFallbackKeepAlive?.()
@@ -339,9 +398,10 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
     attempt += 1
     options.onStatus('reconnecting', `${reason} — reconnecting (${attempt}/${MAX_RECONNECTS})…`)
     clearTimeout(reconnectTimer)
+    const delay = RECONNECT_DELAYS_MS[attempt - 1] ?? RECONNECT_DELAYS_MS.at(-1)!
     reconnectTimer = setTimeout(() => {
       if (!closed) void start()
-    }, 1000 * attempt)
+    }, delay)
   }
 
   const handlePeerExpired = (peerSessionId: string, reason?: string) => {
@@ -350,6 +410,7 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
     activePeerSessionId = undefined
     cleanupPeer()
     iceServersCache = undefined
+    invalidateDeviceIceServers(options.threadId)
     scheduleReconnect(reason ?? 'Video session expired')
   }
 
@@ -361,15 +422,12 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
     options.onStatus(attempt > 0 ? 'reconnecting' : 'connecting')
 
     try {
-      let iceServers = iceServersCache
+      let iceServers = iceServersCache ?? getCachedDeviceIceServers(options.threadId)
       if (!iceServers || iceServers.length === 0) {
-        const res = await api<{ iceServers: DeviceIceServer[] }>(
-          `/threads/${options.threadId}/device/ice`,
-        )
+        iceServers = await fetchDeviceIceServers(options.threadId)
         if (ac.signal.aborted || closed) return
-        iceServers = res.iceServers
-        iceServersCache = iceServers
       }
+      iceServersCache = iceServers
 
       const peerSessionId = crypto.randomUUID()
       activePeerSessionId = peerSessionId
@@ -462,7 +520,10 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
         },
       )
       if (closed || ac.signal.aborted) return
-      if (answer.iceServers) iceServersCache = answer.iceServers
+      if (answer.iceServers && answer.iceServers.length > 0) {
+        iceServersCache = answer.iceServers
+        cacheDeviceIceServers(options.threadId, answer.iceServers)
+      }
 
       await peer.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
       options.onAnswered?.()
@@ -477,6 +538,7 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
       const message = error instanceof Error ? error.message : String(error)
       // Refresh ICE credentials on next reconnect attempt.
       iceServersCache = undefined
+      invalidateDeviceIceServers(options.threadId)
       scheduleReconnect(message)
     }
   }
@@ -494,10 +556,16 @@ export function createDeviceWebRtcClient(options: DeviceWebRtcOptions): {
   void start()
 
   return {
-    reconnect: () => {
+    reconnect: (freshIceServers?: DeviceIceServer[]) => {
       if (closed) return
       attempt = 0
-      iceServersCache = undefined
+      if (freshIceServers && freshIceServers.length > 0) {
+        iceServersCache = freshIceServers
+        cacheDeviceIceServers(options.threadId, freshIceServers)
+      } else {
+        iceServersCache = undefined
+        invalidateDeviceIceServers(options.threadId)
+      }
       clearTimeout(reconnectTimer)
       void start()
     },

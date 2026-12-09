@@ -28,9 +28,14 @@ import {
 const run = promisify(execFile)
 
 const HUB_READY_TIMEOUT_MS = 30_000
+const HUB_READY_POLL_MS = 50
 const DAEMON_READY_TIMEOUT_MS = 30_000
 const BOOT_TIMEOUT_MS = 180_000
 const SCREENSHOT_TIMEOUT_MS = 20_000
+const IOS_LIST_TIMEOUT_MS = 15_000
+const ADB_LIST_TIMEOUT_MS = 5_000
+const ANDROID_PROBE_TIMEOUT_MS = 4_000
+const AVD_LIST_TIMEOUT_MS = 8_000
 const HUB_TOKEN_PATTERN = /\btoken=([\w.~-]+)/
 const DEFAULT_STUN_URL = 'stun:stun.cloudflare.com:3478'
 const TURN_REFRESH_BUFFER_MS = 60_000
@@ -316,9 +321,13 @@ const USED_SIMULATOR_MIN_BYTES = 100 * 1024 * 1024
 
 /**
  * Parses `xcrun simctl list devices available --json` into available iOS simulators (booted &
- * shut down), marking as recent those that run or have run (see USED_SIMULATOR_MIN_BYTES).
+ * shut down), marking as recent those that run or have run (see USED_SIMULATOR_MIN_BYTES), plus a
+ * last-used rank map derived from `lastUsedAt` / `lastBootedAt` timestamps.
  */
-export function parseSimctlDevices(stdout: string): DeviceSummary[] {
+export function parseSimctlCatalog(stdout: string): {
+  devices: DeviceSummary[]
+  lastUsedOrder: Map<string, number>
+} {
   let parsed: {
     devices?: Record<
       string,
@@ -328,15 +337,18 @@ export function parseSimctlDevices(stdout: string): DeviceSummary[] {
         state?: unknown
         isAvailable?: unknown
         dataPathSize?: unknown
+        lastUsedAt?: unknown
+        lastBootedAt?: unknown
       }>
     >
   }
   try {
     parsed = JSON.parse(stdout) as typeof parsed
   } catch {
-    return []
+    return { devices: [], lastUsedOrder: new Map() }
   }
   const results: DeviceSummary[] = []
+  const usedTimestamps: Array<{ id: string; ms: number }> = []
   for (const [runtime, entries] of Object.entries(parsed.devices ?? {})) {
     const match = /SimRuntime\.iOS-(\d+)-(\d+)(?:-(\d+))?$/i.exec(runtime)
     if (!match || !Array.isArray(entries)) continue
@@ -355,6 +367,18 @@ export function parseSimctlDevices(stdout: string): DeviceSummary[] {
       }
       const booted = entry.state === 'Booted'
       const size = typeof entry.dataPathSize === 'number' ? entry.dataPathSize : undefined
+      const lastUsedMs = [entry.lastUsedAt, entry.lastBootedAt]
+        .filter((v): v is string => typeof v === 'string' && v.length > 0)
+        .map((v) => Date.parse(v))
+        .filter((ms) => Number.isFinite(ms))
+        .reduce<number | undefined>(
+          (max, ms) => (max === undefined || ms > max ? ms : max),
+          undefined,
+        )
+      if (lastUsedMs !== undefined) {
+        usedTimestamps.push({ id: entry.udid, ms: lastUsedMs })
+      }
+      const hasUsedSignal = booted || lastUsedMs !== undefined || size !== undefined
       results.push({
         id: entry.udid,
         name: entry.name,
@@ -362,14 +386,79 @@ export function parseSimctlDevices(stdout: string): DeviceSummary[] {
         version,
         booted,
         physical: false,
-        // Unknown when this Xcode does not report sizes.
-        ...(booted || size !== undefined
-          ? { recent: booted || (size ?? 0) >= USED_SIMULATOR_MIN_BYTES }
+        // Unknown when this Xcode does not report sizes or usage timestamps.
+        ...(hasUsedSignal
+          ? {
+              recent: booted || lastUsedMs !== undefined || (size ?? 0) >= USED_SIMULATOR_MIN_BYTES,
+            }
           : {}),
       })
     }
   }
-  return results
+  usedTimestamps.sort((a, b) => b.ms - a.ms)
+  const lastUsedOrder = new Map<string, number>()
+  for (const item of usedTimestamps) {
+    if (!lastUsedOrder.has(item.id)) lastUsedOrder.set(item.id, lastUsedOrder.size)
+  }
+  return { devices: results, lastUsedOrder }
+}
+
+/**
+ * Parses `xcrun simctl list devices available --json` into available iOS simulators (booted &
+ * shut down), marking as recent those that run or have run (see USED_SIMULATOR_MIN_BYTES).
+ */
+export function parseSimctlDevices(stdout: string): DeviceSummary[] {
+  return parseSimctlCatalog(stdout).devices
+}
+
+/** Parses `adb devices -l` stdout into online (`state === 'device'`) serials. */
+export function parseOnlineAdbSerials(stdout: string): string[] {
+  const serials: string[] = []
+  for (const rawLine of stdout.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('List of devices') || line.startsWith('* daemon')) continue
+    const parts = line.split(/\s+/)
+    const serial = parts[0]
+    const state = parts[1]
+    if (serial && state === 'device') serials.push(serial)
+  }
+  return serials
+}
+
+const GETPROP_LINE = /^\[(.+?)\]:\s*\[(.*)\]$/
+
+export function parseAdbGetprop(stdout: string): Record<string, string> {
+  const props: Record<string, string> = {}
+  for (const rawLine of stdout.split(/\r?\n/)) {
+    const match = GETPROP_LINE.exec(rawLine.trim())
+    if (!match?.[1]) continue
+    props[match[1]] = match[2] ?? ''
+  }
+  return props
+}
+
+export function parseEmuAvdName(stdout: string): string | null {
+  for (const rawLine of stdout.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line === 'OK') continue
+    if (line === 'KO' || line.startsWith('KO:')) return null
+    return line
+  }
+  return null
+}
+
+function formatAndroidRelease(release: string | undefined): string {
+  const trimmed = release?.trim()
+  if (!trimmed) return 'Android'
+  return `Android ${/^\d+$/.test(trimmed) ? `${trimmed}.0` : trimmed}`
+}
+
+function physicalAndroidName(props: Record<string, string>, serial: string): string {
+  const model = props['ro.product.model']?.trim()
+  if (!model) return serial
+  const manufacturer = props['ro.product.manufacturer']?.trim()
+  if (!manufacturer || model.toLowerCase().startsWith(manufacturer.toLowerCase())) return model
+  return `${manufacturer} ${model}`
 }
 
 function iosFormFactorRank(device: DeviceSummary): number {
@@ -445,6 +534,11 @@ export class LocalDeviceHost {
   private hubStarting: Promise<RunningHub> | undefined
   private daemon: AgentDaemonEndpoint | undefined
   private daemonStarting: Promise<AgentDaemonEndpoint> | undefined
+  /** Per-hub tracking of serve-sim helpers already attached (and in-flight attaches) so offers/input skip redundant starts. */
+  private readonly iosHelpers = new WeakMap<
+    RunningHub,
+    { attached: Set<string>; attaching: Map<string, Promise<void>> }
+  >()
   readonly peers = new PeerRegistry()
 
   constructor(
@@ -786,7 +880,7 @@ export class LocalDeviceHost {
         }
         if (child.exitCode !== null)
           throw new Error(`expo-device-hub exited while starting (code ${child.exitCode})`)
-        await sleep(150)
+        await sleep(HUB_READY_POLL_MS)
       }
       const token = await Promise.race([
         tokenPromise,
@@ -946,62 +1040,133 @@ export class LocalDeviceHost {
     return response
   }
 
-  async listDevices(): Promise<{
-    platforms: DevicePlatformAvailability[]
+  private async listIosSimulators(env: NodeJS.ProcessEnv): Promise<{
     devices: DeviceSummary[]
-    detail?: string
+    lastUsedOrder: Map<string, number>
+    failed?: boolean
+    error?: string
   }> {
-    const platforms = await this.platformAvailability()
-    if (!platforms.some((p) => p.available)) {
-      return {
-        platforms,
-        devices: [],
-        detail: platforms
-          .map((p) => p.reason)
-          .filter(Boolean)
-          .join(' '),
-      }
-    }
-    const hub = await this.ensureHub()
-    const res = await this.hubFetch(hub, '/api/devices', {}, 40_000)
-    if (!res.ok) throw new Error(`Device hub failed to list devices (${res.status})`)
-    const body = (await res.json()) as {
-      simulators?: DeviceSummary[]
-      emulators?: DeviceSummary[]
-      errors?: Array<{ message: string }>
-    }
-    const hubOrder = new Map<string, number>()
-    for (const sim of body.simulators ?? []) {
-      if (!hubOrder.has(sim.id)) hubOrder.set(sim.id, hubOrder.size)
-    }
-    // The hub lists the simulators used before (in last-used order) and the Android devices,
-    // which the member made: all of them count as recent.
-    const devices: DeviceSummary[] = [...(body.simulators ?? []), ...(body.emulators ?? [])].map(
-      (d) => ({ ...d, recent: true }),
-    )
-    // Merge all available iOS simulators (including never-booted ones that serve-sim omits).
-    if (this.os === 'darwin' && platforms.some((p) => p.platform === 'ios' && p.available)) {
+    try {
       const simctl = await run('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], {
-        env: this.hostEnv(),
-        timeout: 15_000,
+        env,
+        timeout: IOS_LIST_TIMEOUT_MS,
         maxBuffer: 8 * 1024 * 1024,
-      }).catch(() => ({ stdout: '' }))
-      for (const sim of parseSimctlDevices(simctl.stdout)) {
-        const listed = devices.find((d) => d.platform === 'ios' && d.id === sim.id)
-        if (!listed) devices.push(sim)
-        // simctl's disk usage tells a used simulator apart better than the hub's list does.
-        else if (sim.recent === false && !listed.booted) listed.recent = false
+      })
+      return parseSimctlCatalog(simctl.stdout)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      return {
+        devices: [],
+        lastUsedOrder: new Map(),
+        failed: true,
+        error: `Could not list iOS simulators: ${reason}`,
       }
     }
-    // Append stopped Android AVDs if the SDK emulator binary is present and the hub skipped them.
-    const sdk = detectAndroidSdk(this.env, this.os)
-    const androidReady = platforms.some((p) => p.platform === 'android' && p.available)
-    if (androidReady && sdk.root && sdk.emulator) {
-      const avds = await run('emulator', ['-list-avds'], {
-        env: this.hostEnv(),
-        timeout: 10_000,
-      }).catch(() => ({ stdout: '' }))
-      for (const name of avds.stdout
+  }
+
+  private async probeAndroidSerial(
+    serial: string,
+    env: NodeJS.ProcessEnv,
+  ): Promise<{ device?: DeviceSummary; error?: string }> {
+    const looksLikeEmulator = serial.startsWith('emulator-')
+    const getpropPromise = run('adb', ['-s', serial, 'shell', 'getprop'], {
+      env,
+      timeout: ANDROID_PROBE_TIMEOUT_MS,
+      maxBuffer: 4 * 1024 * 1024,
+    })
+    const avdPromise = looksLikeEmulator
+      ? run('adb', ['-s', serial, 'emu', 'avd', 'name'], {
+          env,
+          timeout: ANDROID_PROBE_TIMEOUT_MS,
+        }).catch(() => undefined)
+      : undefined
+    let props: Record<string, string>
+    try {
+      const { stdout } = await getpropPromise
+      props = parseAdbGetprop(stdout)
+    } catch {
+      return { error: `Android device ${serial} did not respond in time.` }
+    }
+    const isEmulator =
+      looksLikeEmulator || props['ro.kernel.qemu'] === '1' || props['ro.boot.qemu'] === '1'
+    let avdName: string | null = null
+    if (isEmulator) {
+      const avdOut =
+        avdPromise !== undefined
+          ? await avdPromise
+          : await run('adb', ['-s', serial, 'emu', 'avd', 'name'], {
+              env,
+              timeout: ANDROID_PROBE_TIMEOUT_MS,
+            }).catch(() => undefined)
+      avdName = avdOut ? parseEmuAvdName(avdOut.stdout) : null
+    }
+    return {
+      device: {
+        id: serial,
+        name: isEmulator ? (avdName ?? serial) : physicalAndroidName(props, serial),
+        platform: 'android',
+        version: formatAndroidRelease(props['ro.build.version.release']),
+        booted: true,
+        physical: !isEmulator,
+        recent: true,
+      },
+    }
+  }
+
+  private async listAndroidDevices(
+    env: NodeJS.ProcessEnv,
+    sdk: ReturnType<typeof detectAndroidSdk>,
+  ): Promise<{
+    devices: DeviceSummary[]
+    failed?: boolean
+    unresponsiveIds?: string[]
+    errors: string[]
+  }> {
+    const errors: string[] = []
+    const [adbResult, avdsResult] = await Promise.all([
+      run('adb', ['devices', '-l'], { env, timeout: ADB_LIST_TIMEOUT_MS }).then(
+        (res) => ({ ok: true as const, stdout: res.stdout }),
+        (error: unknown) => ({
+          ok: false as const,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      ),
+      sdk.root && sdk.emulator
+        ? run('emulator', ['-list-avds'], { env, timeout: AVD_LIST_TIMEOUT_MS }).then(
+            (res) => ({ ok: true as const, stdout: res.stdout }),
+            (error: unknown) => ({
+              ok: false as const,
+              error: error instanceof Error ? error.message : String(error),
+            }),
+          )
+        : Promise.resolve({ ok: true as const, stdout: '' }),
+    ])
+
+    const devices: DeviceSummary[] = []
+    const unresponsiveIds: string[] = []
+    let failed = false
+    if (!adbResult.ok) {
+      failed = true
+      errors.push(`Could not list Android devices: ${adbResult.error}`)
+    } else {
+      const online = parseOnlineAdbSerials(adbResult.stdout)
+      const probed = await Promise.all(
+        online.map(async (serial) => ({
+          serial,
+          ...(await this.probeAndroidSerial(serial, env)),
+        })),
+      )
+      for (const entry of probed) {
+        if (entry.device) devices.push(entry.device)
+        else unresponsiveIds.push(entry.serial)
+        if (entry.error) errors.push(entry.error)
+      }
+    }
+
+    if (!avdsResult.ok) {
+      errors.push(`Could not list Android AVDs: ${avdsResult.error}`)
+    } else {
+      for (const name of avdsResult.stdout
         .split(/\r?\n/)
         .map((l) => l.trim())
         .filter(Boolean)) {
@@ -1018,9 +1183,72 @@ export class LocalDeviceHost {
         }
       }
     }
-    const sorted = sortDevices(devices, hubOrder)
-    const detail = body.errors?.map((e) => e.message).join('\n') || undefined
-    return { platforms, devices: sorted, ...(detail ? { detail } : {}) }
+
+    return {
+      devices,
+      ...(failed ? { failed: true } : {}),
+      ...(unresponsiveIds.length ? { unresponsiveIds } : {}),
+      errors,
+    }
+  }
+
+  /**
+   * Discovers devices directly via `simctl` and bounded `adb` / `emulator` calls rather than
+   * through `expo-device-hub`'s `/api/devices`, so iOS and Android never block each other, a frozen
+   * emulator times out in seconds without stalling other devices, and listing/restoring never
+   * spawns the streaming hub prematurely without TURN credentials.
+   */
+  async listDevices(platform?: DevicePlatform): Promise<{
+    platforms: DevicePlatformAvailability[]
+    devices: DeviceSummary[]
+    detail?: string
+    failedPlatforms?: DevicePlatform[]
+    unresponsiveIds?: string[]
+  }> {
+    const allPlatforms = await this.platformAvailability()
+    const platforms = platform ? allPlatforms.filter((p) => p.platform === platform) : allPlatforms
+    if (!platforms.some((p) => p.available)) {
+      return {
+        platforms,
+        devices: [],
+        detail: platforms
+          .map((p) => p.reason)
+          .filter(Boolean)
+          .join(' '),
+      }
+    }
+    const env = this.hostEnv()
+    const wantIos =
+      (!platform || platform === 'ios') &&
+      this.os === 'darwin' &&
+      platforms.some((p) => p.platform === 'ios' && p.available)
+    const sdk = detectAndroidSdk(this.env, this.os)
+    const wantAndroid =
+      (!platform || platform === 'android') &&
+      platforms.some((p) => p.platform === 'android' && p.available)
+
+    const [ios, android] = await Promise.all([
+      wantIos ? this.listIosSimulators(env) : Promise.resolve(undefined),
+      wantAndroid ? this.listAndroidDevices(env, sdk) : Promise.resolve(undefined),
+    ])
+
+    const devices: DeviceSummary[] = [...(ios?.devices ?? []), ...(android?.devices ?? [])]
+    const errors: string[] = []
+    const failedPlatforms: DevicePlatform[] = []
+    if (ios?.failed) failedPlatforms.push('ios')
+    if (ios?.error) errors.push(ios.error)
+    if (android?.failed) failedPlatforms.push('android')
+    if (android?.errors.length) errors.push(...android.errors)
+
+    const sorted = sortDevices(devices, ios?.lastUsedOrder)
+    const detail = errors.join('\n') || undefined
+    return {
+      platforms,
+      devices: sorted,
+      ...(detail ? { detail } : {}),
+      ...(failedPlatforms.length ? { failedPlatforms } : {}),
+      ...(android?.unresponsiveIds?.length ? { unresponsiveIds: android.unresponsiveIds } : {}),
+    }
   }
 
   async bootDevice(device: DeviceSummary, turn?: DeviceTurnConfig): Promise<string> {
@@ -1074,26 +1302,48 @@ export class LocalDeviceHost {
     return hub
   }
 
-  private async attachIosStream(hub: RunningHub, udid: string): Promise<void> {
-    const res = await this.hubFetch(
-      hub,
-      '/vendor/serve-sim/grid/api/start',
-      { method: 'POST', body: JSON.stringify({ udid }) },
-      BOOT_TIMEOUT_MS,
-    )
-    // serve-sim answers 500 when its helper for this simulator is already running (every open,
-    // input channel and WebRTC offer asks again). Expo's own client ignores this answer too: a
-    // helper that truly failed shows up as a stream error. So log it and go on.
-    if (!res.ok) {
-      const text = await res.text().catch(() => '')
-      console.warn(
-        `[devices] serve-sim helper start for ${udid}: HTTP ${res.status} ${text.slice(0, 200)}`,
-      )
+  private iosHelperState(hub: RunningHub) {
+    let state = this.iosHelpers.get(hub)
+    if (!state) {
+      state = { attached: new Set(), attaching: new Map() }
+      this.iosHelpers.set(hub, state)
     }
+    return state
+  }
+
+  private async attachIosStream(hub: RunningHub, udid: string): Promise<void> {
+    const state = this.iosHelperState(hub)
+    if (state.attached.has(udid)) return
+    const inflight = state.attaching.get(udid)
+    if (inflight) return inflight
+    const task = (async () => {
+      const res = await this.hubFetch(
+        hub,
+        '/vendor/serve-sim/grid/api/start',
+        { method: 'POST', body: JSON.stringify({ udid }) },
+        BOOT_TIMEOUT_MS,
+      )
+      // serve-sim answers 500 when its helper for this simulator is already running. Expo's own
+      // client ignores this answer too: a helper that truly failed shows up as a stream error.
+      if (!res.ok) {
+        const text = await res.text().catch(() => '')
+        console.warn(
+          `[devices] serve-sim helper start for ${udid}: HTTP ${res.status} ${text.slice(0, 200)}`,
+        )
+      }
+      state.attached.add(udid)
+    })().finally(() => {
+      state.attaching.delete(udid)
+    })
+    state.attaching.set(udid, task)
+    return task
   }
 
   async shutdownDevice(device: { id: string; platform: DevicePlatform }): Promise<void> {
     const hub = await this.ensureHub()
+    if (device.platform === 'ios') {
+      this.iosHelpers.get(hub)?.attached.delete(device.id)
+    }
     const path =
       device.platform === 'ios' ? '/vendor/serve-sim/grid/api/shutdown' : '/api/devices/shutdown'
     const payload =
@@ -1293,27 +1543,37 @@ export class LocalDeviceHost {
     if (this.peers.isClosed(input.peerSessionId)) {
       throw new Error('WebRTC peer session was closed while connecting')
     }
-    if (input.platform === 'ios') {
+    const helperState = input.platform === 'ios' ? this.iosHelperState(hub) : undefined
+    const wasAttached = Boolean(helperState?.attached.has(input.deviceId))
+    if (input.platform === 'ios' && !wasAttached) {
       await this.attachIosStream(hub, input.deviceId)
     }
     const path =
       input.platform === 'ios'
         ? `/vendor/serve-sim/helper/${encodeURIComponent(input.deviceId)}/webrtc/offer`
         : `/vendor/serve-emu/webrtc/offer?device=${encodeURIComponent(input.deviceId)}`
-    const res = await this.hubFetch(
-      hub,
-      path,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          type: 'offer',
-          sdp: input.sdp,
-          sessionId: input.peerSessionId,
-          codec: 'h264',
-        }),
-      },
-      20_000,
-    )
+    const sendOffer = () =>
+      this.hubFetch(
+        hub,
+        path,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            type: 'offer',
+            sdp: input.sdp,
+            sessionId: input.peerSessionId,
+            codec: 'h264',
+          }),
+        },
+        20_000,
+      )
+    let res = await sendOffer()
+    // If the helper was assumed attached on this hub but died independently, re-attach once.
+    if (!res.ok && input.platform === 'ios' && wasAttached) {
+      helperState?.attached.delete(input.deviceId)
+      await this.attachIosStream(hub, input.deviceId)
+      res = await sendOffer()
+    }
     if (!res.ok) {
       const text = await res.text().catch(() => '')
       throw new Error(`WebRTC offer refused (${res.status}): ${text.slice(0, 200)}`)

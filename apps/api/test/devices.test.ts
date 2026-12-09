@@ -5,7 +5,8 @@ process.env.DATABASE_URL ??= 'postgresql://test@localhost/test'
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret'
 process.env.VAULT_KEY ??= Buffer.alloc(32).toString('base64')
 
-const { DEFAULT_STUN_URL, generateDeviceTurnCredentials } = await import('../src/devices-turn.js')
+const { DEFAULT_STUN_URL, clearDeviceTurnCache, generateDeviceTurnCredentials } =
+  await import('../src/devices-turn.js')
 const { onBrowserMessage } = await import('../src/hub/browser-messages.js')
 const { onRunnerMessage } = await import('../src/hub/runner-messages.js')
 const { WorkspaceHub } = await import('../src/hub/workspace-hub.js')
@@ -84,6 +85,59 @@ test('generateDeviceTurnCredentials falls back cleanly to STUN when Cloudflare A
   )
   assert.deepEqual(creds.iceServers, [{ urls: [DEFAULT_STUN_URL] }])
   assert.equal(creds.turn, undefined)
+})
+
+test('generateDeviceTurnCredentials caches minted TURN credentials and deduplicates concurrent requests', async () => {
+  clearDeviceTurnCache()
+  let calls = 0
+  const env = {
+    CLOUDFLARE_TURN_KEY_ID: 'cache-key',
+    CLOUDFLARE_TURN_API_TOKEN: 'cache-token',
+  }
+  const fakeFetch: typeof fetch = async () => {
+    calls += 1
+    await new Promise((r) => setTimeout(r, 15))
+    return new Response(
+      JSON.stringify({
+        iceServers: {
+          urls: ['stun:stun.cloudflare.com:3478', 'turn:turn.cloudflare.com:3478?transport=udp'],
+          username: `u-${calls}`,
+          credential: `c-${calls}`,
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )
+  }
+  try {
+    let clock = 1_000_000
+    const [a, b] = await Promise.all([
+      generateDeviceTurnCredentials(env, fakeFetch, { useCache: true, now: () => clock }),
+      generateDeviceTurnCredentials(env, fakeFetch, { useCache: true, now: () => clock }),
+    ])
+    assert.equal(calls, 1)
+    assert.equal(a.turn?.turnUsername, 'u-1')
+    assert.equal(b.turn?.turnUsername, 'u-1')
+
+    // Subsequent call within the reuse window hits cache without calling Cloudflare again.
+    clock += 60_000
+    const c = await generateDeviceTurnCredentials(env, fakeFetch, {
+      useCache: true,
+      now: () => clock,
+    })
+    assert.equal(calls, 1)
+    assert.equal(c.turn?.turnUsername, 'u-1')
+
+    // After the reuse window expires, fresh credentials are minted.
+    clock += 20 * 60_000
+    const d = await generateDeviceTurnCredentials(env, fakeFetch, {
+      useCache: true,
+      now: () => clock,
+    })
+    assert.equal(calls, 2)
+    assert.equal(d.turn?.turnUsername, 'u-2')
+  } finally {
+    clearDeviceTurnCache()
+  }
 })
 
 test('WorkspaceHub tracks device input streams, relays disconnects and settles device answers', async () => {

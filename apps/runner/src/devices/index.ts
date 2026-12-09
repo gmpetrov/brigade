@@ -72,6 +72,9 @@ export function buildAgentQuickStart(device: DeviceInfo, command: string): strin
 const RESTORE_CLAIM_MS = 15 * 60_000
 /** The first wait before asking again whether a restored device's thread was deleted. */
 const GONE_RETRY_MS = 30_000
+/** First wait before retrying a failed/unresponsive platform probe during startup restore. */
+const RESTORE_RETRY_MS = 5_000
+const RESTORE_MAX_RETRIES = 6
 
 type PersistedOpen = { sessionId: string; device: DeviceInfo; teammateId?: string }
 
@@ -103,6 +106,8 @@ export type DeviceManagerOptions = {
   readonly threadGone?: (sessionId: string) => Promise<boolean>
   /** How long a restored device waits to be claimed (a viewer's offer, a device_open) before it closes. */
   readonly restoreClaimMs?: number
+  /** Initial backoff before retrying a failed startup restore probe (defaults to 5 s). */
+  readonly restoreRetryMs?: number
   readonly host?: LocalDeviceHost
   readonly caffeinate?: CaffeinateLock
 }
@@ -134,7 +139,12 @@ export class DeviceManager {
    * could not be asked, keeps no device (nor the Mac awake) for good.
    */
   private readonly unclaimed = new Set<string>()
+  /** Android devices from open.json waiting for a retry after adb failed or the emulator timed out. */
+  private readonly pendingRestore = new Map<string, PersistedOpen>()
+  /** iOS devices restored optimistically after simctl failed, waiting for a retry to confirm they are still booted. */
+  private readonly pendingVerify = new Map<string, PersistedOpen>()
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
+  private unclaimedScheduled = false
 
   constructor(private readonly options: DeviceManagerOptions) {
     const handlePeerExpired = (peerSessionId: string, reason: string) => {
@@ -175,11 +185,17 @@ export class DeviceManager {
   private persist(): Promise<void> {
     if (this.options.cloud) return Promise.resolve()
     const threads: PersistedOpen[] = []
+    const seen = new Set<string>()
     for (const [sessionId, devices] of this.openByThread) {
       for (const device of devices.values()) {
-        const teammateId = this.openedBy.get(`${sessionId}:${device.deviceId}`)
+        const key = `${sessionId}:${device.deviceId}`
+        seen.add(key)
+        const teammateId = this.openedBy.get(key)
         threads.push({ sessionId, device, ...(teammateId ? { teammateId } : {}) })
       }
+    }
+    for (const [key, entry] of this.pendingRestore) {
+      if (!seen.has(key)) threads.push(entry)
     }
     const write = async () => {
       await mkdir(this.options.stateRoot, { recursive: true })
@@ -213,26 +229,163 @@ export class DeviceManager {
     return this.ready
   }
 
-  private async restoreOpen(): Promise<void> {
-    let saved: PersistedOpen[]
-    try {
-      const parsed = JSON.parse(await readFile(this.openFile, 'utf8')) as { open?: unknown }
-      saved = Array.isArray(parsed.open) ? parsed.open.filter(isPersistedOpen) : []
-    } catch {
+  private mergeCatalog(
+    platform: DevicePlatform | undefined,
+    result: { platforms: DevicePlatformAvailability[]; devices: DeviceSummary[] },
+  ): void {
+    if (!platform) {
+      this.lastDevices = result.devices
+      this.lastPlatforms = result.platforms
       return
     }
-    if (saved.length === 0) return
-    let listed: DeviceSummary[]
+    const freshDevices = result.devices.filter((d) => d.platform === platform)
+    this.lastDevices = [...this.lastDevices.filter((d) => d.platform !== platform), ...freshDevices]
+    const freshPlatform = result.platforms.find((p) => p.platform === platform)
+    if (freshPlatform) {
+      this.lastPlatforms = [
+        ...this.lastPlatforms.filter((p) => p.platform !== platform),
+        freshPlatform,
+      ]
+    }
+  }
+
+  private async restoreEntry(entry: PersistedOpen): Promise<void> {
+    const { sessionId, device, teammateId } = entry
+    let map = this.openByThread.get(sessionId)
+    if (!map) {
+      map = new Map()
+      this.openByThread.set(sessionId, map)
+    }
+    const key = `${sessionId}:${device.deviceId}`
+    const alreadyOpen = map.has(device.deviceId)
+    const running: DeviceInfo = { ...device, status: 'running' }
+    map.set(device.deviceId, running)
+    if (teammateId) this.openedBy.set(key, teammateId)
+    if (!alreadyOpen) {
+      this.unclaimed.add(key)
+      await this.caffeinate.acquire(key)
+    }
+  }
+
+  private scheduleUnclaimedCleanup(): void {
+    if (this.unclaimedScheduled || this.unclaimed.size === 0) return
+    this.unclaimedScheduled = true
+    this.later(() => {
+      this.unclaimedScheduled = false
+      this.closeUnclaimed()
+    }, this.options.restoreClaimMs ?? RESTORE_CLAIM_MS)
+  }
+
+  private async closeOptimisticallyRestored(entry: PersistedOpen, reason: string): Promise<void> {
+    const { sessionId, device, teammateId } = entry
+    const map = this.openByThread.get(sessionId)
+    if (!map?.has(device.deviceId)) {
+      this.options.emitChanged(sessionId, { ...device, status: 'stopped', reason }, teammateId)
+      return
+    }
+    const key = `${sessionId}:${device.deviceId}`
+    map.delete(device.deviceId)
+    if (map.size === 0) {
+      this.openByThread.delete(sessionId)
+      this.inputBridge.closeForSession(sessionId)
+    }
+    this.openedBy.delete(key)
+    this.unclaimed.delete(key)
+    this.inputBridge.closeForDevice(sessionId, device.deviceId, reason)
+    const peers = this.peersByDevice.get(key)
+    if (peers) {
+      this.peersByDevice.delete(key)
+      for (const peer of peers) {
+        await this.host
+          .webrtcClose({
+            deviceId: device.deviceId,
+            platform: peer.platform,
+            peerSessionId: peer.peerSessionId,
+          })
+          .catch(() => undefined)
+      }
+    }
+    await this.caffeinate.release(key)
+    this.options.emitChanged(sessionId, { ...device, status: 'stopped', reason }, teammateId)
+  }
+
+  private async restorePlatform(
+    platform: DevicePlatform,
+    entries: PersistedOpen[],
+    attempt: number,
+  ): Promise<void> {
+    const active =
+      attempt === 0
+        ? entries
+        : entries.filter((entry) => {
+            const key = `${entry.sessionId}:${entry.device.deviceId}`
+            return this.pendingRestore.has(key) || this.pendingVerify.has(key)
+          })
+    if (active.length === 0) return
+
+    let listed: DeviceSummary[] | undefined
+    let unresponsive = new Set<string>()
     try {
-      listed = (await this.host.listDevices()).devices
-      this.lastDevices = listed
+      const res = await this.host.listDevices(platform)
+      if (!res.failedPlatforms?.includes(platform)) {
+        this.mergeCatalog(platform, res)
+        listed = res.devices
+        unresponsive = new Set(res.unresponsiveIds ?? [])
+      }
     } catch (error) {
-      console.warn(`could not list devices to restore them: ${String(error)}`)
+      console.warn(`could not list ${platform} devices to restore them: ${String(error)}`)
+    }
+
+    const retryMs = this.options.restoreRetryMs ?? RESTORE_RETRY_MS
+    const canRetry = attempt + 1 < RESTORE_MAX_RETRIES
+
+    if (!listed) {
+      if (platform === 'ios') {
+        // iOS simulator UDIDs are globally unique: restore optimistically so viewers can
+        // reconnect immediately once CoreSimulator wakes, and verify in the background.
+        for (const entry of active) {
+          const key = `${entry.sessionId}:${entry.device.deviceId}`
+          if (attempt === 0) {
+            await this.restoreEntry(entry)
+          }
+          if (canRetry) this.pendingVerify.set(key, entry)
+          else this.pendingVerify.delete(key)
+        }
+      } else {
+        // Android serials (emulator-5554) can be reused by a different AVD: wait for adb to
+        // confirm the AVD name rather than attaching blindly, and retry with backoff.
+        for (const entry of active) {
+          const key = `${entry.sessionId}:${entry.device.deviceId}`
+          if (canRetry) {
+            this.pendingRestore.set(key, entry)
+          } else {
+            this.pendingRestore.delete(key)
+            this.options.emitChanged(
+              entry.sessionId,
+              {
+                ...entry.device,
+                status: 'stopped',
+                reason: 'Did not respond after Brigade restarted',
+              },
+              entry.teammateId,
+            )
+          }
+        }
+      }
+      if (canRetry) {
+        this.later(
+          () => void this.restorePlatform(platform, active, attempt + 1),
+          Math.min(retryMs * 2 ** attempt, 60_000),
+        )
+      } else if (attempt > 0) {
+        await this.persist()
+      }
       return
     }
+
     // The same device still booted: its id and its name, since an Android serial (emulator-5554)
     // goes to the next emulator started once the first one stops.
-    // An emulator whose AVD name the hub could not read is named by its serial: nothing tells it
+    // An emulator whose AVD name could not be read is named by its serial: nothing tells it
     // from the next one on that serial, so it is not restored.
     const stillThere = (device: DeviceInfo) =>
       !(device.platform === 'android' && device.name === device.deviceId) &&
@@ -243,29 +396,78 @@ export class DeviceManager {
           d.platform === device.platform &&
           d.name === device.name,
       )
-    for (const { sessionId, device, teammateId } of saved) {
-      if (!stillThere(device)) {
-        this.options.emitChanged(
-          sessionId,
-          { ...device, status: 'stopped', reason: 'Shut down while Brigade restarted' },
-          teammateId,
-        )
+
+    const retryLater: PersistedOpen[] = []
+    const restoredSessions = new Set<string>()
+    for (const entry of active) {
+      const { sessionId, device, teammateId } = entry
+      const key = `${sessionId}:${device.deviceId}`
+      if (stillThere(device)) {
+        this.pendingRestore.delete(key)
+        this.pendingVerify.delete(key)
+        const wasOpen = this.isOpen(sessionId, device.deviceId)
+        await this.restoreEntry(entry)
+        if (!wasOpen) restoredSessions.add(sessionId)
         continue
       }
-      let map = this.openByThread.get(sessionId)
-      if (!map) {
-        map = new Map()
-        this.openByThread.set(sessionId, map)
+      if (unresponsive.has(device.deviceId) && canRetry) {
+        this.pendingRestore.set(key, entry)
+        retryLater.push(entry)
+        continue
       }
-      const running: DeviceInfo = { ...device, status: 'running' }
-      map.set(device.deviceId, running)
-      if (teammateId) this.openedBy.set(`${sessionId}:${device.deviceId}`, teammateId)
-      this.unclaimed.add(`${sessionId}:${device.deviceId}`)
-      await this.caffeinate.acquire(`${sessionId}:${device.deviceId}`)
+      const wasOptimistic = this.pendingVerify.delete(key)
+      this.pendingRestore.delete(key)
+      const reason = unresponsive.has(device.deviceId)
+        ? 'Did not respond after Brigade restarted'
+        : 'Shut down while Brigade restarted'
+      if (wasOptimistic) {
+        await this.closeOptimisticallyRestored(entry, reason)
+      } else {
+        this.options.emitChanged(sessionId, { ...device, status: 'stopped', reason }, teammateId)
+      }
     }
+
+    if (attempt > 0) {
+      await this.persist()
+      if (restoredSessions.size > 0) {
+        this.scheduleUnclaimedCleanup()
+        this.dropDeletedThreads([...restoredSessions])
+      }
+    }
+    if (retryLater.length > 0) {
+      this.later(
+        () => void this.restorePlatform(platform, retryLater, attempt + 1),
+        Math.min(retryMs * 2 ** attempt, 60_000),
+      )
+    }
+  }
+
+  private async restoreOpen(): Promise<void> {
+    let saved: PersistedOpen[]
+    try {
+      const parsed = JSON.parse(await readFile(this.openFile, 'utf8')) as { open?: unknown }
+      saved = Array.isArray(parsed.open) ? parsed.open.filter(isPersistedOpen) : []
+    } catch {
+      return
+    }
+    if (saved.length === 0) return
+
+    const byPlatform = new Map<DevicePlatform, PersistedOpen[]>()
+    for (const entry of saved) {
+      const group = byPlatform.get(entry.device.platform) ?? []
+      group.push(entry)
+      byPlatform.set(entry.device.platform, group)
+    }
+
+    await Promise.all(
+      [...byPlatform.entries()].map(([platform, entries]) =>
+        this.restorePlatform(platform, entries, 0),
+      ),
+    )
+
     await this.persist()
     if (this.unclaimed.size === 0) return
-    this.later(() => this.closeUnclaimed(), this.options.restoreClaimMs ?? RESTORE_CLAIM_MS)
+    this.scheduleUnclaimedCleanup()
     this.dropDeletedThreads([...this.openByThread.keys()])
   }
 
@@ -280,7 +482,9 @@ export class DeviceManager {
 
   /** A viewer's offer or a device_open took the restored device up: it stays. */
   private claim(sessionId: string, deviceId: string): void {
-    this.unclaimed.delete(`${sessionId}:${deviceId}`)
+    const key = `${sessionId}:${deviceId}`
+    this.unclaimed.delete(key)
+    this.pendingVerify.delete(key)
   }
 
   private closeUnclaimed(): void {
@@ -337,7 +541,7 @@ export class DeviceManager {
     return [...(this.openByThread.get(sessionId)?.values() ?? [])]
   }
 
-  async list(sessionId: string): Promise<DeviceListResponse> {
+  async list(sessionId: string, platform?: DevicePlatform): Promise<DeviceListResponse> {
     if (this.options.cloud) {
       return {
         platforms: [
@@ -350,14 +554,17 @@ export class DeviceManager {
       }
     }
     await this.ready
-    const { platforms, devices, detail } = await this.host.listDevices()
-    this.lastDevices = devices
-    this.lastPlatforms = platforms
+    const res = await this.host.listDevices(platform)
+    this.mergeCatalog(platform, res)
+    const platforms = platform
+      ? res.platforms.filter((p) => p.platform === platform)
+      : res.platforms
+    const devices = platform ? res.devices.filter((d) => d.platform === platform) : res.devices
     return {
       platforms,
       devices,
       open: this.openForThread(sessionId),
-      ...(detail ? { detail } : {}),
+      ...(res.detail ? { detail: res.detail } : {}),
     }
   }
 
@@ -405,9 +612,10 @@ export class DeviceManager {
     input.signal?.throwIfAborted()
     if (
       this.lastDevices.length === 0 ||
-      (input.deviceId && !this.lastDevices.some((d) => d.id === input.deviceId))
+      (input.deviceId && !this.lastDevices.some((d) => d.id === input.deviceId)) ||
+      (input.platform && !this.lastDevices.some((d) => d.platform === input.platform))
     ) {
-      await this.list(input.sessionId)
+      await this.list(input.sessionId, input.platform)
     }
     const target = this.pickDevice({ deviceId: input.deviceId, platform: input.platform })
     // A platform the computer cannot stream (a missing SDK tool, an old emulator) says why at once,
@@ -452,6 +660,7 @@ export class DeviceManager {
         this.openByThread.set(input.sessionId, map)
       }
       this.claim(input.sessionId, resolvedId)
+      this.pendingRestore.delete(`${input.sessionId}:${resolvedId}`)
       const alreadyOpen = map.has(resolvedId)
       map.set(resolvedId, running)
       if (input.teammateId) this.openedBy.set(`${input.sessionId}:${resolvedId}`, input.teammateId)
@@ -560,7 +769,7 @@ export class DeviceManager {
       this.options.emitChanged(input.sessionId, open, input.teammateId)
       return open
     }
-    const { platforms, devices } = await this.list(input.sessionId)
+    const { platforms, devices } = await this.list(input.sessionId, input.platform)
     const platform = platforms.find((p) => p.platform === input.platform)
     const kind = input.platform === 'ios' ? 'iOS Simulator' : 'Android device or emulator'
     if (platform && !platform.available)
@@ -619,8 +828,29 @@ export class DeviceManager {
     teammateId?: string
   }): Promise<void> {
     await this.ready
+    let removedPending = false
+    for (const [key, entry] of [...this.pendingRestore]) {
+      if (
+        entry.sessionId === input.sessionId &&
+        (!input.deviceId || entry.device.deviceId === input.deviceId)
+      ) {
+        this.pendingRestore.delete(key)
+        removedPending = true
+      }
+    }
+    for (const [key, entry] of [...this.pendingVerify]) {
+      if (
+        entry.sessionId === input.sessionId &&
+        (!input.deviceId || entry.device.deviceId === input.deviceId)
+      ) {
+        this.pendingVerify.delete(key)
+      }
+    }
     const map = this.openByThread.get(input.sessionId)
-    if (!map || map.size === 0) return
+    if (!map || map.size === 0) {
+      if (removedPending) await this.persist()
+      return
+    }
     const targets = input.deviceId
       ? map.has(input.deviceId)
         ? [map.get(input.deviceId)!]
@@ -816,6 +1046,9 @@ export class DeviceManager {
     for (const timer of this.timers) clearTimeout(timer)
     this.timers.clear()
     this.unclaimed.clear()
+    this.unclaimedScheduled = false
+    this.pendingRestore.clear()
+    this.pendingVerify.clear()
     this.openByThread.clear()
     this.openedBy.clear()
     this.peersByDevice.clear()

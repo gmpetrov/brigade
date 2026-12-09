@@ -43,6 +43,10 @@ import {
   PeerRegistry,
   buildHubArgs,
   detectAndroidSdk,
+  parseAdbGetprop,
+  parseEmuAvdName,
+  parseOnlineAdbSerials,
+  parseSimctlCatalog,
   parseSimctlDevices,
   shouldRestartHub,
   sortDevices,
@@ -1750,6 +1754,382 @@ test('a preview that stops while its device is being taken for the thread gives 
     await next.stopAll()
   } finally {
     await manager.stopAll()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('parseSimctlCatalog orders by lastUsedAt and Android parsers parse adb output cleanly', () => {
+  const catalog = parseSimctlCatalog(
+    JSON.stringify({
+      devices: {
+        'com.apple.CoreSimulator.SimRuntime.iOS-26-3': [
+          {
+            udid: 'OLD',
+            name: 'iPhone 16',
+            state: 'Shutdown',
+            isAvailable: true,
+            lastUsedAt: '2026-12-01T10:00:00Z',
+          },
+          {
+            udid: 'NEW',
+            name: 'iPhone 17 Pro',
+            state: 'Shutdown',
+            isAvailable: true,
+            lastUsedAt: '2026-12-09T10:00:00Z',
+          },
+        ],
+      },
+    }),
+  )
+  assert.equal(catalog.lastUsedOrder.get('NEW'), 0)
+  assert.equal(catalog.lastUsedOrder.get('OLD'), 1)
+  assert.deepEqual(
+    sortDevices(catalog.devices, catalog.lastUsedOrder).map((d) => d.id),
+    ['NEW', 'OLD'],
+  )
+
+  assert.deepEqual(
+    parseOnlineAdbSerials(
+      [
+        '* daemon not running; starting now at tcp:5037',
+        '* daemon started successfully',
+        'List of devices attached',
+        'emulator-5554          device product:sdk_gphone64_arm64 transport_id:1',
+        'emulator-5556          offline transport_id:2',
+        'R5CR30ABCDE            device usb:1-1 model:Pixel_8 transport_id:3',
+      ].join('\n'),
+    ),
+    ['emulator-5554', 'R5CR30ABCDE'],
+  )
+  assert.deepEqual(
+    parseAdbGetprop(
+      '[ro.kernel.qemu]: [1]\n[ro.build.version.release]: [16]\nnot a prop line\n[ro.product.model]: [Pixel 8]',
+    ),
+    {
+      'ro.kernel.qemu': '1',
+      'ro.build.version.release': '16',
+      'ro.product.model': 'Pixel 8',
+    },
+  )
+  assert.equal(parseEmuAvdName('Pixel_9_Pro\nOK\n'), 'Pixel_9_Pro')
+  assert.equal(parseEmuAvdName('KO: could not get AVD name\n'), null)
+})
+
+test('LocalDeviceHost.listDevices probes Android directly with per-device isolation and never spawns the hub', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-direct-list-'))
+  const sdk = join(root, 'sdk')
+  const script = (path: string, body: string) =>
+    writeFile(path, `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+  try {
+    await mkdir(join(sdk, 'platform-tools'), { recursive: true })
+    await mkdir(join(sdk, 'emulator'), { recursive: true })
+    await mkdir(join(sdk, 'cmdline-tools', 'latest', 'bin'), { recursive: true })
+    await writeFile(join(sdk, 'emulator', 'source.properties'), 'Pkg.Revision=37.3.10\n')
+    await script(join(sdk, 'cmdline-tools', 'latest', 'bin', 'avdmanager'), 'exit 0')
+    await script(
+      join(sdk, 'emulator', 'emulator'),
+      [
+        'if [ "$1" = "-help-camera-back" ]; then echo "imagefile:<filename>"; exit 0; fi',
+        'if [ "$1" = "-list-avds" ]; then printf "Pixel_9_Pro\\nPixel_8\\n"; exit 0; fi',
+        'exit 0',
+      ].join('\n'),
+    )
+    // emulator-5554 fails getprop immediately (unresponsive); emulator-5556 answers cleanly.
+    await script(
+      join(sdk, 'platform-tools', 'adb'),
+      [
+        'if [ "$1" = "devices" ]; then',
+        '  printf "List of devices attached\\nemulator-5554\\tdevice\\nemulator-5556\\tdevice\\n"',
+        '  exit 0',
+        'fi',
+        'if [ "$2" = "emulator-5554" ]; then exit 1; fi',
+        'if [ "$2" = "emulator-5556" ] && [ "$3" = "shell" ]; then',
+        '  printf "[ro.kernel.qemu]: [1]\\n[ro.build.version.release]: [15]\\n"',
+        '  exit 0',
+        'fi',
+        'if [ "$2" = "emulator-5556" ] && [ "$3" = "emu" ]; then',
+        '  printf "Pixel_8\\nOK\\n"',
+        '  exit 0',
+        'fi',
+        'exit 1',
+      ].join('\n'),
+    )
+    const env = { HOME: root, ANDROID_HOME: sdk, PATH: '/usr/bin:/bin' }
+    const host = new LocalDeviceHost(join(root, 'state'), 'linux', env)
+    let hubSpawned = false
+    ;(host as unknown as { ensureHub: () => Promise<never> }).ensureHub = async () => {
+      hubSpawned = true
+      throw new Error('listDevices must not spawn expo-device-hub')
+    }
+
+    const res = await host.listDevices('android')
+    assert.equal(hubSpawned, false)
+    assert.deepEqual(res.unresponsiveIds, ['emulator-5554'])
+    assert.match(res.detail ?? '', /emulator-5554/)
+    // Healthy booted emulator + stopped AVD both appear despite the broken emulator.
+    assert.deepEqual(
+      res.devices.map((d) => [d.id, d.name, d.booted, d.version]),
+      [
+        ['emulator-5556', 'Pixel_8', true, 'Android 15.0'],
+        ['Pixel_9_Pro', 'Pixel_9_Pro', false, 'Android'],
+      ],
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('LocalDeviceHost deduplicates serve-sim helper start per hub and self-heals on offer error', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-ios-attach-'))
+  let startCalls = 0
+  let failNextOffer = false
+  const fakeHub = createServer((req, res) => {
+    req.resume()
+    req.on('end', () => {
+      if (req.url?.includes('/grid/api/start')) {
+        startCalls += 1
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true }))
+        return
+      }
+      if (req.url?.includes('/webrtc/offer')) {
+        if (failNextOffer) {
+          failNextOffer = false
+          res.writeHead(502, { 'content-type': 'text/plain' })
+          res.end('helper exited')
+          return
+        }
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ type: 'answer', sdp: 'v=0\r\nanswer' }))
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+    })
+  })
+  await new Promise<void>((resolve) => fakeHub.listen(0, '127.0.0.1', resolve))
+  const hubAddr = fakeHub.address()
+  assert.ok(hubAddr && typeof hubAddr === 'object')
+  const host = new LocalDeviceHost(root)
+  ;(host as unknown as Record<string, unknown>).hub = {
+    child: { exitCode: null, kill: () => true },
+    origin: `http://127.0.0.1:${hubAddr.port}`,
+    token: 'tok',
+    port: hubAddr.port,
+    hasTurn: true,
+  }
+  try {
+    // attachDevice + webrtcOffer + second attachDevice only call /grid/api/start once.
+    await host.attachDevice({ id: 'UDID-1', platform: 'ios' })
+    await host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: '11111111-1111-4111-8111-111111111111',
+      sdp: 'v=0\r\n',
+    })
+    await host.attachDevice({ id: 'UDID-1', platform: 'ios' })
+    assert.equal(startCalls, 1)
+
+    // If the serve-sim helper died independently, webrtcOffer re-attaches and succeeds on retry.
+    failNextOffer = true
+    const sdp = await host.webrtcOffer({
+      sessionId: 's1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      peerSessionId: '22222222-2222-4222-8222-222222222222',
+      sdp: 'v=0\r\n',
+    })
+    assert.equal(sdp, 'v=0\r\nanswer')
+    assert.equal(startCalls, 2)
+  } finally {
+    await new Promise<void>((resolve) => fakeHub.close(() => resolve()))
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('DeviceManager restores iOS independently of Android failures, retries transient failures, and scopes open() lists by platform', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-restore-resilient-'))
+  let iosFails = false
+  let iosBooted = true
+  let androidState: 'fail' | 'unresponsive' | 'ok' = 'fail'
+  const listedPlatforms: Array<string | undefined> = []
+
+  const stubHost = {
+    listDevices: async (platform?: 'ios' | 'android') => {
+      listedPlatforms.push(platform)
+      if (platform === 'ios') {
+        if (iosFails) {
+          return {
+            platforms: [{ platform: 'ios' as const, available: true }],
+            devices: [],
+            failedPlatforms: ['ios' as const],
+            detail: 'simctl timed out',
+          }
+        }
+        return {
+          platforms: [{ platform: 'ios' as const, available: true }],
+          devices: [
+            {
+              id: 'UDID-1',
+              name: 'iPhone 17 Pro',
+              platform: 'ios' as const,
+              version: 'iOS 26.3',
+              booted: iosBooted,
+              physical: false,
+            },
+          ],
+        }
+      }
+      if (platform === 'android') {
+        if (androidState === 'fail') {
+          return {
+            platforms: [{ platform: 'android' as const, available: true }],
+            devices: [],
+            failedPlatforms: ['android' as const],
+            detail: 'adb timed out',
+          }
+        }
+        if (androidState === 'unresponsive') {
+          return {
+            platforms: [{ platform: 'android' as const, available: true }],
+            devices: [],
+            unresponsiveIds: ['emulator-5554'],
+            detail: 'Android device emulator-5554 did not respond in time.',
+          }
+        }
+        return {
+          platforms: [{ platform: 'android' as const, available: true }],
+          devices: [
+            {
+              id: 'emulator-5554',
+              name: 'Pixel_9_Pro',
+              platform: 'android' as const,
+              version: 'Android 16.0',
+              booted: true,
+              physical: false,
+            },
+          ],
+        }
+      }
+      return {
+        platforms: [
+          { platform: 'ios' as const, available: true },
+          { platform: 'android' as const, available: true },
+        ],
+        devices: [
+          {
+            id: 'UDID-1',
+            name: 'iPhone 17 Pro',
+            platform: 'ios' as const,
+            version: 'iOS 26.3',
+            booted: iosBooted,
+            physical: false,
+          },
+          {
+            id: 'emulator-5554',
+            name: 'Pixel_9_Pro',
+            platform: 'android' as const,
+            version: 'Android 16.0',
+            booted: true,
+            physical: false,
+          },
+        ],
+      }
+    },
+    attachDevice: async () => ({ origin: 'http://127.0.0.1:1', token: 'tok' }),
+    webrtcOffer: async () => 'v=0\r\nanswer',
+    webrtcClose: async () => {},
+    releaseAgentSession: async () => {},
+    reapOrphans: async () => {},
+    stopAll: async () => {},
+  } as unknown as LocalDeviceHost
+
+  const until = async (check: () => boolean) => {
+    for (let i = 0; i < 200 && !check(); i++) await new Promise((r) => setTimeout(r, 10))
+  }
+
+  try {
+    // 1. Open both iOS and Android, then restart the runner.
+    androidState = 'ok'
+    const first = new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: new CaffeinateLock(join(root, 'caf-1.json'), 'linux'),
+      emitChanged: () => {},
+      onScreen: () => {},
+      onInputClosed: () => {},
+    })
+    await first.start()
+    await first.open({ sessionId: 's1', deviceId: 'UDID-1', platform: 'ios' })
+    await first.open({ sessionId: 's1', deviceId: 'emulator-5554', platform: 'android' })
+    await first.stopAll()
+
+    // 2. On restart, Android fails initially while iOS succeeds: iOS is open immediately,
+    //    Android is NOT falsely marked stopped, and recovers automatically on retry.
+    androidState = 'unresponsive'
+    const events: Array<{ sessionId: string; info: DeviceInfo }> = []
+    const second = new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: new CaffeinateLock(join(root, 'caf-2.json'), 'linux'),
+      emitChanged: (sessionId, info) => events.push({ sessionId, info }),
+      onScreen: () => {},
+      onInputClosed: () => {},
+      restoreRetryMs: 25,
+    })
+    await second.start()
+    assert.equal(second.isOpen('s1', 'UDID-1'), true)
+    assert.equal(second.isOpen('s1', 'emulator-5554'), false)
+    assert.equal(events.length, 0)
+
+    androidState = 'ok'
+    await until(() => second.isOpen('s1', 'emulator-5554'))
+    assert.equal(second.isOpen('s1', 'emulator-5554'), true)
+    assert.equal(events.length, 0)
+    await second.stopAll()
+
+    // 3. When iOS listing fails on restart, iOS restores optimistically and reconciles once
+    //    simctl responds (closing if it actually shut down meanwhile).
+    iosFails = true
+    iosBooted = false
+    const events3: Array<{ sessionId: string; info: DeviceInfo }> = []
+    const third = new DeviceManager({
+      stateRoot: root,
+      cloud: false,
+      host: stubHost,
+      caffeinate: new CaffeinateLock(join(root, 'caf-3.json'), 'linux'),
+      emitChanged: (sessionId, info) => events3.push({ sessionId, info }),
+      onScreen: () => {},
+      onInputClosed: () => {},
+      restoreRetryMs: 25,
+    })
+    await third.start()
+    assert.equal(third.isOpen('s1', 'UDID-1'), true)
+    iosFails = false
+    await until(() => !third.isOpen('s1', 'UDID-1'))
+    assert.ok(events3.some((e) => e.info.deviceId === 'UDID-1' && e.info.status === 'stopped'))
+    await third.stopAll()
+
+    // 4. open() with platform='ios' and an empty cache lists only iOS, never Android.
+    iosBooted = true
+    listedPlatforms.length = 0
+    const fourth = new DeviceManager({
+      stateRoot: join(root, 'fresh'),
+      cloud: false,
+      host: stubHost,
+      caffeinate: new CaffeinateLock(join(root, 'caf-4.json'), 'linux'),
+      emitChanged: () => {},
+      onScreen: () => {},
+      onInputClosed: () => {},
+    })
+    await fourth.start()
+    await fourth.open({ sessionId: 's2', deviceId: 'UDID-1', platform: 'ios', boot: false })
+    assert.deepEqual(listedPlatforms, ['ios'])
+    await fourth.stopAll()
+  } finally {
     await rm(root, { recursive: true, force: true })
   }
 })
