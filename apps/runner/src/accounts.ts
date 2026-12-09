@@ -583,6 +583,11 @@ export class Accounts {
     this.logins.set(loginId, login)
   }
 
+  /** The sign-ins it runs now, their CLI's install included (hello's signIns). */
+  get running() {
+    return [...this.logins.keys(), ...this.installing.keys()]
+  }
+
   /** A sign-in is in progress. */
   get busy() {
     return this.logins.size > 0 || this.installing.size > 0

@@ -21,6 +21,7 @@ import { inlineCatalogs, takesCatalogs } from '../catalogs.js'
 import { wake } from '../cloud.js'
 import { prisma } from '../db.js'
 import { beingDeleted } from '../deletion-fence.js'
+import { LOGIN_AWAY_MS, loginsOnComputer } from '../logins.js'
 import { lapsedMembers } from '../member-fence.js'
 import { movesOn } from '../move.js'
 import { noteFailure } from '../ops/failures.js'
@@ -397,6 +398,16 @@ export class WorkspaceHub {
     const waited = this.forgetEventsWaiting(computerId)
     if (waited.length) void this.broadcastEventsWaiting(waited).catch(console.error)
     this.broadcastComputer(computerId)
+    this.watchLoginsAway(computerId)
+  }
+
+  /**
+   * The computer's runner went away: its sign-ins under way, if any, are given up unless it comes
+   * back within LOGIN_AWAY_MS (giveUpLoginsAway; its hello cancels this).
+   */
+  watchLoginsAway(computerId: string) {
+    if (!loginsOnComputer(computerId).some(() => true)) return
+    this.host.schedule(`logins:${computerId}`, LOGIN_AWAY_MS)
   }
 
   /** A runner restarts into an update: until the next connects, it stays online and its commands wait. */
@@ -432,6 +443,7 @@ export class WorkspaceHub {
         workspaceId: this.workspaceId,
       })
     this.broadcastComputer(computerId)
+    this.watchLoginsAway(computerId)
     // A thread waiting to leave it leaves without its folders.
     await movesOn(computerId).catch(console.error)
   }
@@ -1142,6 +1154,13 @@ export class WorkspaceHub {
       await this.tick()
       this.scheduleTick()
       return
+    }
+    // Sign-ins whose computer stayed away (watchLoginsAway).
+    if (key.startsWith('logins:')) {
+      const { giveUpLoginsAway } = await import('./runner-messages.js')
+      // logins:<computer>, or logins:<computer>:<login> for one tried again (giveUpLoginsAway).
+      const [computerId, loginId] = key.slice('logins:'.length).split(':')
+      return giveUpLoginsAway(this, computerId!, loginId)
     }
     // A thread's release that its runner never answered (src/move.ts).
     if (key.startsWith('move:')) {

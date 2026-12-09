@@ -37,7 +37,15 @@ import type { SessionStatus } from '../generated/prisma/enums.js'
 import { bringBackFromLater } from '../later.js'
 import { reopenThread } from '../thread-done.js'
 import { handleLibraryCall, handleMemoryTidy, handleMemoryUpdate } from '../library-calls.js'
-import { endLogin, loginById, loginsOnComputer, updateLogin, type PendingLogin } from '../logins.js'
+import {
+  endLogin,
+  LOGIN_AWAY_RETRY_MS,
+  loginById,
+  loginsLost,
+  loginsOnComputer,
+  updateLogin,
+  type PendingLogin,
+} from '../logins.js'
 import { noteMailLeft } from '../mail/outcomes.js'
 import { noteGoalTurnEnded, noteMeasured } from '../goals.js'
 import { movesOn, onReleased } from '../move.js'
@@ -108,6 +116,48 @@ export function onRunnerClose(hub: WorkspaceHub, conn: RunnerConn) {
   hub.broadcastComputer(computerId)
   // A thread waiting to leave it leaves without its folders.
   void movesOn(computerId).catch(console.error)
+  // A sign-in under way there waits for it to come back, for a while (giveUpLoginsAway).
+  hub.watchLoginsAway(computerId)
+}
+
+/**
+ * The runner of a computer that had sign-ins under way stayed away (LOGIN_AWAY_MS): they are
+ * given up, their accounts need a sign-in again, and their pages say why. Never left signing in
+ * for as long as the computer stays off.
+ */
+/** A sign-in's link and code, to tell the same one said again. */
+const promptKey = (message: { url: string; userCode?: string }) =>
+  `${message.url} ${message.userCode ?? ''}`
+
+export async function giveUpLoginsAway(hub: WorkspaceHub, computerId: string, loginId?: string) {
+  const logins = [...loginsOnComputer(computerId)].filter((l) => !loginId || l.loginId === loginId)
+  for (const { loginId: id } of logins) {
+    // Back meanwhile: its hello said which go on. Checked again after each write.
+    if (hub.runners.has(computerId)) return
+    // Ended meanwhile, or its outcome is being written (noteLogin), which ends it.
+    const login = loginById(id)
+    if (!login || login.finishing) continue
+    // Its row first: one not written keeps its sign-in, and that sign-in alone is tried again
+    // soon (its own timer: a newer sign-in on the computer keeps its full wait), rather than say
+    // "signing in" for good with nothing left to end it.
+    try {
+      await prisma.account.updateMany({
+        where: { id: login.accountId, status: 'signing_in' },
+        data: { status: 'needs_sign_in' },
+      })
+    } catch (error) {
+      console.error(`giving up the sign-in of ${login.accountId} failed`, error)
+      hub.host.schedule(`logins:${computerId}:${login.loginId}`, LOGIN_AWAY_RETRY_MS)
+      continue
+    }
+    endLogin(login.loginId)
+    hub.sendToMember(login.memberId, {
+      type: 'account.login',
+      accountId: login.accountId,
+      state: 'failed',
+      error: 'The computer went offline during sign-in. Sign in again once it is back online.',
+    })
+  }
 }
 
 async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
@@ -347,6 +397,10 @@ async function hello(
   if (bundle) conn.offered = bundle
   // Back from an update: what waited for it is sent below (flushQueue).
   hub.takeOver(conn)
+  // Back before its sign-ins were given up (watchLoginsAway): its hello says below which go on.
+  // Only while it is the computer's connection, and before anything awaited: one that closes
+  // during this hello schedules the timer again (onRunnerClose), which nothing here cancels.
+  if (hub.runners.get(runner.computerId) === conn) hub.host.cancel(`logins:${runner.computerId}`)
   await prisma.runner.update({
     where: { id: runner.id },
     data: {
@@ -386,8 +440,9 @@ async function hello(
     if (await alignChief(computer.workspaceId, computer.memberId))
       hub.notifyList('teammates.updated')
   }
-  // A runner that reconnects has lost any sign-in it was running. Those this hub never knew
-  // (it restarted meanwhile) end too: an account is never left signing in.
+  // A runner that reconnects has lost any sign-in it was not still running (a restart, or one
+  // too old to say). Those this hub never knew (it restarted meanwhile) end too: an account is
+  // never left signing in.
   const known = new Set(loginsOnComputer(runner.computerId).map((l) => l.accountId))
   await prisma.account.updateMany({
     where: {
@@ -397,7 +452,7 @@ async function hello(
     },
     data: { status: 'needs_sign_in' },
   })
-  for (const login of loginsOnComputer(runner.computerId)) {
+  for (const login of loginsLost(runner.computerId, message.signIns)) {
     endLogin(login.loginId)
     await prisma.account.updateMany({
       where: { id: login.accountId, status: 'signing_in' },
@@ -528,6 +583,16 @@ export async function noteLogin(
     return
   }
   if (message.type === 'account.login.prompt') {
+    // The link the member answered with a code, said again on the connection the code went on:
+    // a replay on its way before the code came (sign-in-relay.ts), which would show over the code
+    // being checked. On a newer connection, the runner never got the code (it stops saying the
+    // link once it does): the link and its code box show again.
+    if (
+      login.last.state === 'verifying' &&
+      login.prompted === promptKey(message) &&
+      login.codeOn === conn.id
+    )
+      return
     const last = {
       type: 'account.login' as const,
       accountId: login.accountId,
@@ -536,7 +601,7 @@ export async function noteLogin(
       flow: message.flow,
       ...(message.userCode ? { userCode: message.userCode } : {}),
     }
-    updateLogin(login.loginId, { last })
+    updateLogin(login.loginId, { last, prompted: promptKey(message) })
     hub.sendToMember(login.memberId, last)
     return
   }

@@ -22,6 +22,13 @@ export type PendingLogin = {
    * moment shows neither an attempt nor its outcome (startLogin's keepLive).
    */
   finishing?: boolean
+  /** The link (and code) its runner last said, to tell the same one said again (noteLogin). */
+  prompted?: string
+  /**
+   * The runner connection the member's code went on: that link said again on the same one was
+   * on its way before the code came, and on another the code may never have arrived (noteLogin).
+   */
+  codeOn?: string
 }
 
 /** Whether the account is signed in, as its row says: a seam for tests. */
@@ -61,7 +68,7 @@ export const endLogin = (loginId: string) => logins().delete(loginId)
 /** Change a sign-in under way: its email, its last progress. */
 export function updateLogin(
   loginId: string,
-  patch: Partial<Pick<PendingLogin, 'email' | 'last' | 'finishing'>>,
+  patch: Partial<Pick<PendingLogin, 'email' | 'last' | 'finishing' | 'prompted' | 'codeOn'>>,
 ) {
   const login = logins().get(loginId)
   if (login) logins().set(loginId, { ...login, ...patch })
@@ -72,6 +79,26 @@ export function loginsOnComputer(computerId: string) {
   return logins()
     .values()
     .filter((l) => l.computerId === computerId)
+}
+
+/**
+ * How long a sign-in waits for its computer to come back once its runner went away (a laptop
+ * closed, Brigade quit). Past the runner's own time limit for a sign-in (15 minutes), nothing can
+ * come of it: it is given up, rather than say "signing in" for as long as the computer stays off.
+ */
+export const LOGIN_AWAY_MS = 20 * 60_000
+/** Giving one up again, after its row could not be written. */
+export const LOGIN_AWAY_RETRY_MS = 60_000
+
+/**
+ * A runner connected again: the sign-ins on its computer it no longer runs. One that says which
+ * it still runs (hello's signIns) keeps those: its connection dropped, not its process, and their
+ * link or code is still good. An older runner says nothing: all of them are lost, as after a
+ * restart.
+ */
+export function loginsLost(computerId: string, running?: string[]) {
+  const kept = new Set(running ?? [])
+  return [...loginsOnComputer(computerId)].filter((l) => !kept.has(l.loginId))
 }
 
 /**
@@ -139,7 +166,7 @@ export function submitLoginCode(
   )
     return 'offline'
   const last = { type: 'account.login' as const, accountId, state: 'verifying' as const }
-  updateLogin(login.loginId, { last })
+  updateLogin(login.loginId, { last, codeOn: hub.runners?.get(login.computerId)?.id })
   hub.sendToMember(memberId, last)
   return 'ok'
 }

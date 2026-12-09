@@ -531,6 +531,12 @@ export const RunnerToApi = z.discriminatedUnion('type', [
     startedAt: z.iso.datetime().optional(),
     /** On a member's machine: which harnesses are already signed in there. Never a credential. */
     machineLogins: z.array(MachineLogin).optional(),
+    /**
+     * The sign-ins (loginId) this runner process still runs, or whose outcome it has yet to say:
+     * a connection that dropped and came back keeps them, their link or code still good. Unset
+     * (an older runner): every sign-in on the computer is taken as lost, as after a restart.
+     */
+    signIns: z.array(z.string()).max(100).optional(),
   }),
   /**
    * On a member's machine, after hello: its logins read again once the runner could (its own
