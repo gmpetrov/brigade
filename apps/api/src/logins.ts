@@ -75,6 +75,24 @@ export function loginsOnComputer(computerId: string) {
 }
 
 /**
+ * How long a sign-in waits for its computer to come back once its runner went away (a laptop
+ * closed, Brigade quit). Past the runner's own time limit for a sign-in (15 minutes), nothing can
+ * come of it: it is given up, rather than say "signing in" for as long as the computer stays off.
+ */
+export const LOGIN_AWAY_MS = 20 * 60_000
+
+/**
+ * A runner connected again: the sign-ins on its computer it no longer runs. One that says which
+ * it still runs (hello's signIns) keeps those: its connection dropped, not its process, and their
+ * link or code is still good. An older runner says nothing: all of them are lost, as after a
+ * restart.
+ */
+export function loginsLost(computerId: string, running?: string[]) {
+  const kept = new Set(running ?? [])
+  return [...loginsOnComputer(computerId)].filter((l) => !kept.has(l.loginId))
+}
+
+/**
  * In the hub: start the vendor's sign-in on the computer, and tell the member's dashboards.
  * 'offline' when a member's machine is not connected. With `keepLive`, an attempt already under
  * way for the account stands and is returned: a repeated request never replaces the attempt

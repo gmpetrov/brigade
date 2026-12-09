@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+// A sign-in on a computer whose runner went away. A connection that drops and comes back keeps
+// the sign-ins its runner says it still runs (hello's signIns), where every one was cancelled
+// before, link and all. One whose computer stays away is given up after LOGIN_AWAY_MS, where it
+// said "signing in" for as long as the computer stayed off (Kyle, 8 Dec).
+process.env.DATABASE_URL ??= 'postgresql://test@127.0.0.1:1/none'
+process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret'
+process.env.VAULT_KEY ??= Buffer.alloc(32).toString('base64')
+const { PROTOCOL_VERSION } = await import('@brigade/contracts')
+type HubHost = import('../src/hub/host.js').HubHost
+type RunnerConn = import('../src/hub/host.js').RunnerConn
+const { WorkspaceHub } = await import('../src/hub/workspace-hub.js')
+const { onRunnerClose, giveUpLoginsAway } = await import('../src/hub/runner-messages.js')
+const { inHub } = await import('../src/hub/context.js')
+const { beginLogin, loginForAccount, loginsLost, LOGIN_AWAY_MS } = await import('../src/logins.js')
+const { prisma } = await import('../src/db.js')
+
+// No database: the rows it writes, as asked.
+const written: unknown[] = []
+Object.defineProperty(prisma, 'account', {
+  value: {
+    updateMany: async (args: unknown) => {
+      written.push(args)
+      return { count: 1 }
+    },
+  },
+  configurable: true,
+})
+
+class Host implements HubHost {
+  readonly hibernates = false
+  scheduled = new Map<string, number>()
+  schedule(key: string, delayMs: number) {
+    this.scheduled.set(key, delayMs)
+  }
+  cancel(key: string) {
+    this.scheduled.delete(key)
+  }
+  load<T>(): T | undefined {
+    return undefined
+  }
+  save() {}
+  persist() {}
+}
+
+function setup() {
+  const host = new Host()
+  const hub = new WorkspaceHub('ws', host)
+  const told: { memberId: string; message: unknown }[] = []
+  hub.sendToMember = (memberId, message) => void told.push({ memberId, message })
+  const conn: RunnerConn = {
+    kind: 'runner',
+    id: 'conn-1',
+    runnerId: 'runner-1',
+    computerId: 'c-1',
+    organizationId: 'org',
+    workspaceId: 'ws',
+    connectedAt: Date.now(),
+    protocolVersion: PROTOCOL_VERSION,
+    socket: { send() {}, close() {} } as never,
+    heardAt: Date.now(),
+    queue: Promise.resolve(),
+    retries: new Map(),
+    warnedInline: false,
+  }
+  hub.runners.set('c-1', conn)
+  return { hub, host, conn, told }
+}
+
+const login = (accountId: string, computerId = 'c-1') =>
+  beginLogin({
+    accountId,
+    memberId: 'm-1',
+    computerId,
+    account: { id: accountId, provider: 'codex', source: 'brigade' } as never,
+  })
+
+test('a runner back from a dropped connection keeps the sign-ins it still runs', async () => {
+  const { hub } = setup()
+  await inHub(hub, async () => {
+    const live = login('acct-live')
+    const gone = login('acct-gone')
+    login('acct-elsewhere', 'c-2')
+    // It says it still runs one: only the other is lost.
+    assert.deepEqual(
+      loginsLost('c-1', [live.loginId]).map((l) => l.accountId),
+      ['acct-gone'],
+    )
+    // An older runner says nothing: both are lost, as after a restart.
+    assert.deepEqual(
+      loginsLost('c-1', undefined).map((l) => l.accountId),
+      ['acct-live', 'acct-gone'],
+    )
+    // A restarted runner runs none.
+    assert.equal(loginsLost('c-1', []).length, 2)
+    assert.ok(gone)
+  })
+})
+
+test('a computer that goes away with a sign-in under way has it given up later, not at once', async () => {
+  const { hub, host, conn, told } = setup()
+  await inHub(hub, async () => {
+    login('acct-1')
+    onRunnerClose(hub, conn)
+    assert.equal(host.scheduled.get('logins:c-1'), LOGIN_AWAY_MS)
+    // Still under way meanwhile: it may come back.
+    assert.ok(loginForAccount('acct-1'))
+    assert.equal(told.length, 0)
+    written.length = 0
+    await hub.onTimer('logins:c-1')
+    assert.equal(loginForAccount('acct-1'), undefined, 'the sign-in ended')
+    assert.deepEqual(written, [
+      { where: { id: 'acct-1', status: 'signing_in' }, data: { status: 'needs_sign_in' } },
+    ])
+    assert.equal(told.length, 1)
+    assert.equal(told[0]!.memberId, 'm-1')
+    assert.deepEqual(
+      { ...(told[0]!.message as object), error: undefined },
+      { type: 'account.login', accountId: 'acct-1', state: 'failed', error: undefined },
+    )
+    assert.match((told[0]!.message as { error: string }).error, /offline/)
+  })
+})
+
+test('a computer back before the delay keeps its sign-in', async () => {
+  const { hub, conn, told } = setup()
+  await inHub(hub, async () => {
+    login('acct-1')
+    onRunnerClose(hub, conn)
+    // Connected again (its hello cancels the timer; were it to fire anyway, nothing happens).
+    hub.runners.set('c-1', conn)
+    await giveUpLoginsAway(hub, 'c-1')
+    assert.ok(loginForAccount('acct-1'))
+    assert.equal(told.length, 0)
+  })
+})
+
+test('a computer that goes away with no sign-in under way sets no timer', async () => {
+  const { hub, host, conn } = setup()
+  await inHub(hub, async () => {
+    onRunnerClose(hub, conn)
+    assert.equal(host.scheduled.has('logins:c-1'), false)
+  })
+})
+
+test('a sign-in whose outcome is being written is left to it', async () => {
+  const { hub, conn, told } = setup()
+  await inHub(hub, async () => {
+    const pending = login('acct-1')
+    const { updateLogin } = await import('../src/logins.js')
+    updateLogin(pending.loginId, { finishing: true })
+    hub.runners.delete(conn.computerId)
+    await giveUpLoginsAway(hub, 'c-1')
+    assert.ok(loginForAccount('acct-1'))
+    assert.equal(told.length, 0)
+  })
+})

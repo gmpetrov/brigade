@@ -41,6 +41,7 @@ import { closeRelay } from './endpoint-relay.js'
 import { reportIdentity } from './account-identity.js'
 import { missingCli, vendorCli } from './vendor-cli.js'
 import { sendOnceConnected } from './send-once-connected.js'
+import { SignInRelay } from './sign-in-relay.js'
 import { cleanRemoved, fenceRemoved } from './harness/antigravity.js'
 import { Attachments } from './attachments.js'
 import { SpecParts } from './spec-parts.js'
@@ -578,14 +579,15 @@ async function start() {
       ],
     }).start()
   }
+  // Said once connected again when the connection is down (sign-in-relay.ts).
+  const signIns = new SignInRelay((message) => connection.sendIfConnected(message))
   const accounts = new Accounts({
-    prompt: (loginId, prompt) =>
-      connection.send({ type: 'account.login.prompt', loginId, ...prompt }),
-    done: (loginId, done) => connection.send({ type: 'account.login.done', loginId, ...done }),
-    progress: (loginId, step) => connection.send({ type: 'account.login.progress', loginId, step }),
+    prompt: (loginId, prompt) => signIns.post({ type: 'account.login.prompt', loginId, ...prompt }),
+    done: (loginId, done) => signIns.post({ type: 'account.login.done', loginId, ...done }),
+    progress: (loginId, step) => signIns.post({ type: 'account.login.progress', loginId, step }),
   })
   const loginFailed = (loginId: string, error: unknown) =>
-    connection.send({ type: 'account.login.done', loginId, ok: false, error: String(error) })
+    signIns.post({ type: 'account.login.done', loginId, ok: false, error: String(error) })
 
   const terminals = new Terminals({
     output: (terminalId, data) => connection.send({ type: 'terminal.output', terminalId, data }),
@@ -618,6 +620,8 @@ async function start() {
     if ('thread' in message) arrive(message.thread)
     switch (message.type) {
       case 'welcome': {
+        // What sign-ins could not say while away (its hello kept them).
+        signIns.flush()
         // A computer that replaces another: what it had comes back before any turn starts here.
         if (message.restore) {
           const restore = message.restore
@@ -1122,12 +1126,14 @@ async function start() {
   }
   const hello = async () => {
     void library.sync()
+    // Sign-ins that go on across a dropped connection, or have yet to say how they ended.
+    const going = { signIns: [...new Set([...accounts.running, ...signIns.waiting])] }
     if (!CLOUD) {
       readLoginsOnceClaude()
-      return { machineLogins: await machineLogins(), machineId: machineId() }
+      return { ...going, machineLogins: await machineLogins(), machineId: machineId() }
     }
     const setup = await readFile('/var/lib/brigade/setup', 'utf8').catch(() => '')
-    return setup.trim() ? { setup: setup.trim() } : {}
+    return setup.trim() ? { ...going, setup: setup.trim() } : going
   }
   // An update waits only for what a restart would cut short and cannot hand over: a terminal,
   // a sign-in. The turns running then go on in their harnesses, which the new runner takes up

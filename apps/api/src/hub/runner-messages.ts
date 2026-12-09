@@ -37,7 +37,14 @@ import type { SessionStatus } from '../generated/prisma/enums.js'
 import { bringBackFromLater } from '../later.js'
 import { reopenThread } from '../thread-done.js'
 import { handleLibraryCall, handleMemoryTidy, handleMemoryUpdate } from '../library-calls.js'
-import { endLogin, loginById, loginsOnComputer, updateLogin, type PendingLogin } from '../logins.js'
+import {
+  endLogin,
+  loginById,
+  loginsLost,
+  loginsOnComputer,
+  updateLogin,
+  type PendingLogin,
+} from '../logins.js'
 import { noteMailLeft } from '../mail/outcomes.js'
 import { noteGoalTurnEnded, noteMeasured } from '../goals.js'
 import { movesOn, onReleased } from '../move.js'
@@ -108,6 +115,33 @@ export function onRunnerClose(hub: WorkspaceHub, conn: RunnerConn) {
   hub.broadcastComputer(computerId)
   // A thread waiting to leave it leaves without its folders.
   void movesOn(computerId).catch(console.error)
+  // A sign-in under way there waits for it to come back, for a while (giveUpLoginsAway).
+  hub.watchLoginsAway(computerId)
+}
+
+/**
+ * The runner of a computer that had sign-ins under way stayed away (LOGIN_AWAY_MS): they are
+ * given up, their accounts need a sign-in again, and their pages say why. Never left signing in
+ * for as long as the computer stays off.
+ */
+export async function giveUpLoginsAway(hub: WorkspaceHub, computerId: string) {
+  // Back meanwhile: its hello said which go on.
+  if (hub.runners.has(computerId)) return
+  for (const login of [...loginsOnComputer(computerId)]) {
+    // Its outcome is being written (noteLogin): that ends it.
+    if (login.finishing) continue
+    endLogin(login.loginId)
+    await prisma.account.updateMany({
+      where: { id: login.accountId, status: 'signing_in' },
+      data: { status: 'needs_sign_in' },
+    })
+    hub.sendToMember(login.memberId, {
+      type: 'account.login',
+      accountId: login.accountId,
+      state: 'failed',
+      error: 'The computer went offline during sign-in. Sign in again once it is back online.',
+    })
+  }
 }
 
 async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
@@ -386,8 +420,11 @@ async function hello(
     if (await alignChief(computer.workspaceId, computer.memberId))
       hub.notifyList('teammates.updated')
   }
-  // A runner that reconnects has lost any sign-in it was running. Those this hub never knew
-  // (it restarted meanwhile) end too: an account is never left signing in.
+  // Back before its sign-ins were given up (onRunnerClose): its hello says which go on.
+  hub.host.cancel(`logins:${runner.computerId}`)
+  // A runner that reconnects has lost any sign-in it was not still running (a restart, or one
+  // too old to say). Those this hub never knew (it restarted meanwhile) end too: an account is
+  // never left signing in.
   const known = new Set(loginsOnComputer(runner.computerId).map((l) => l.accountId))
   await prisma.account.updateMany({
     where: {
@@ -397,7 +434,7 @@ async function hello(
     },
     data: { status: 'needs_sign_in' },
   })
-  for (const login of loginsOnComputer(runner.computerId)) {
+  for (const login of loginsLost(runner.computerId, message.signIns)) {
     endLogin(login.loginId)
     await prisma.account.updateMany({
       where: { id: login.accountId, status: 'signing_in' },
