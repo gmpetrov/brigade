@@ -179,23 +179,22 @@ export function iosHidSequenceForText(text: string): Array<{ type: 'down' | 'up'
   return events
 }
 
-/** serve-sim streams raw portrait framebuffers; remap normalized display coordinates when rotated. */
-export function remapIosTouch(
-  x: number,
-  y: number,
-  screen: Pick<DeviceScreenState, 'width' | 'height' | 'orientation'> | undefined,
-): { x: number; y: number } {
-  if (!screen || screen.width > screen.height) return { x, y }
-  switch (screen.orientation) {
-    case 'landscape_left':
-      return { x: y, y: 1 - x }
-    case 'landscape_right':
-      return { x: 1 - y, y: x }
-    case 'portrait_upside_down':
-      return { x: 1 - x, y: 1 - y }
-    default:
-      return { x, y }
-  }
+// serve-sim's HID edge flags, and the bottom band where a touch starts a Home swipe (as
+// serve-sim's own client: `homeIndicatorEdge`, a band of 7% of the screen's height).
+const IOS_HID_EDGE_BOTTOM = 3
+const IOS_HOME_INDICATOR_BAND = 0.93
+
+/**
+ * The HID edge flag for an iOS touch that begins at (x, y), in the simulator's framebuffer
+ * coordinates. iOS starts its system edge gestures (swipe up to Home or to the App Switcher)
+ * only for a touch flagged as starting at the screen's bottom edge: without the flag, a swipe up
+ * from the home indicator does nothing. The flag goes on every event of that touch.
+ *
+ * The Device view shows serve-sim's frames as they come, never turned, so a point on the video
+ * is a point of the framebuffer and needs no remapping, whatever the device's orientation.
+ */
+export function iosTouchEdge(y: number): number | undefined {
+  return y >= IOS_HOME_INDICATOR_BAND ? IOS_HID_EDGE_BOTTOM : undefined
 }
 
 /** Split UTF-8 text into packets within serve-emu's 300-byte limit without splitting code points. */
@@ -237,6 +236,8 @@ type BridgeEntry = {
   admitted: boolean
   closed: boolean
   pasteRequestId: number
+  /** The edge flag of the touch under way, set on its begin. */
+  touchEdge?: number
 }
 
 export class DeviceInputBridge {
@@ -403,8 +404,17 @@ export class DeviceInputBridge {
   private sendIos(entry: BridgeEntry, event: DeviceInputEvent): void {
     switch (event.type) {
       case 'touch': {
-        const point = remapIosTouch(event.x, event.y, entry.screen)
-        entry.ws.send(taggedJson(IOS_MSG_TOUCH, { type: event.phase, ...point }))
+        if (event.phase === 'begin') entry.touchEdge = iosTouchEdge(event.y)
+        const edge = entry.touchEdge
+        if (event.phase === 'end') entry.touchEdge = undefined
+        entry.ws.send(
+          taggedJson(IOS_MSG_TOUCH, {
+            type: event.phase,
+            x: event.x,
+            y: event.y,
+            ...(edge === undefined ? {} : { edge }),
+          }),
+        )
         return
       }
       case 'key': {

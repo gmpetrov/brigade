@@ -34,8 +34,8 @@ import {
   chunkAndroidText,
   hidUsageForCode,
   iosHidSequenceForText,
+  iosTouchEdge,
   isPlainIosAsciiText,
-  remapIosTouch,
 } from '../src/devices/input-bridge.js'
 import {
   FROZEN_AVD_CONFIRM_PROBES,
@@ -239,35 +239,12 @@ test('agent-device launcher binds session/device flags, strips env, blocks daemo
   }
 })
 
-test('input-bridge helpers remap iOS rotations, map HID keys and chunk Android UTF-8 text', () => {
-  // Portrait framebuffer (390x844) remaps according to orientation.
-  assert.deepEqual(
-    remapIosTouch(0.25, 0.75, { width: 390, height: 844, orientation: 'portrait' }),
-    {
-      x: 0.25,
-      y: 0.75,
-    },
-  )
-  // Landscape left: (x, y) -> (y, 1 - x)
-  assert.deepEqual(
-    remapIosTouch(0.25, 0.75, { width: 390, height: 844, orientation: 'landscape_left' }),
-    { x: 0.75, y: 0.75 },
-  )
-  // Landscape right: (x, y) -> (1 - y, x)
-  assert.deepEqual(
-    remapIosTouch(0.25, 0.75, { width: 390, height: 844, orientation: 'landscape_right' }),
-    { x: 0.25, y: 0.25 },
-  )
-  // Upside down: (x, y) -> (1 - x, 1 - y)
-  assert.deepEqual(
-    remapIosTouch(0.25, 0.75, { width: 390, height: 844, orientation: 'portrait_upside_down' }),
-    { x: 0.75, y: 0.25 },
-  )
-  // Already-landscape framebuffer needs no remap.
-  assert.deepEqual(
-    remapIosTouch(0.25, 0.75, { width: 844, height: 390, orientation: 'landscape_left' }),
-    { x: 0.25, y: 0.75 },
-  )
+test('input-bridge helpers flag iOS Home swipes, map HID keys and chunk Android UTF-8 text', () => {
+  // A touch starting in the bottom 7% of the screen is a Home swipe: serve-sim's bottom edge (3).
+  assert.equal(iosTouchEdge(0.985), 3)
+  assert.equal(iosTouchEdge(0.93), 3)
+  assert.equal(iosTouchEdge(0.92), undefined)
+  assert.equal(iosTouchEdge(0.01), undefined)
 
   assert.equal(hidUsageForCode('KeyA'), 0x04)
   assert.equal(hidUsageForCode('Enter'), 0x28)
@@ -458,6 +435,82 @@ test('iOS text input converts characters to HID key presses with Shift and strea
     { tag: 0x06, body: { type: 'down', usage: 0x05 } },
     { tag: 0x06, body: { type: 'up', usage: 0x05 } },
     { tag: 0x12, body: { requestId: 1, text: 'Café 🚀' } },
+  ])
+})
+
+test('iOS touches reach serve-sim as shown, unturned by orientation, with the edge flag on a Home swipe', async () => {
+  const received: Array<{ tag: number; body: Record<string, unknown> }> = []
+  const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })
+  await new Promise<void>((resolve) => wss.once('listening', resolve))
+  const address = wss.address()
+  assert.ok(address && typeof address === 'object')
+
+  let resolveScreen!: () => void
+  const screenReady = new Promise<void>((resolve) => {
+    resolveScreen = resolve
+  })
+  const bridge = new DeviceInputBridge(
+    () => resolveScreen(),
+    () => {},
+  )
+
+  try {
+    wss.on('connection', (ws) => {
+      ws.send(Buffer.from([0x83]))
+      // What serve-sim sends for an iPhone turned sideways whose screen stays portrait (its
+      // Home Screen): a portrait framebuffer with orientation landscape_left.
+      const cfg = Buffer.from(
+        JSON.stringify({
+          width: 1206,
+          height: 2622,
+          orientation: 'landscape_left',
+          screenOrientation: 'portrait',
+          deviceOrientation: 'landscape-right',
+        }),
+        'utf8',
+      )
+      ws.send(Buffer.concat([Buffer.from([0x82]), cfg]))
+      ws.on('message', (raw) => {
+        const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw as ArrayBuffer)
+        received.push({
+          tag: buf[0]!,
+          body: JSON.parse(buf.subarray(1).toString('utf8')) as Record<string, unknown>,
+        })
+      })
+    })
+    bridge.open({
+      streamId: 'st-ios-touch',
+      sessionId: 'sess-1',
+      deviceId: 'UDID-1',
+      platform: 'ios',
+      hubOrigin: `http://127.0.0.1:${address.port}`,
+      hubToken: 'tok',
+    })
+    await screenReady
+    // A tap on Settings, then a swipe up from the home indicator, then a scroll in the middle.
+    bridge.send('st-ios-touch', { type: 'touch', phase: 'begin', x: 0.85, y: 0.48 })
+    bridge.send('st-ios-touch', { type: 'touch', phase: 'end', x: 0.85, y: 0.48 })
+    bridge.send('st-ios-touch', { type: 'touch', phase: 'begin', x: 0.5, y: 0.98 })
+    bridge.send('st-ios-touch', { type: 'touch', phase: 'move', x: 0.5, y: 0.7 })
+    bridge.send('st-ios-touch', { type: 'touch', phase: 'end', x: 0.5, y: 0.5 })
+    bridge.send('st-ios-touch', { type: 'touch', phase: 'begin', x: 0.5, y: 0.6 })
+    bridge.send('st-ios-touch', { type: 'touch', phase: 'move', x: 0.5, y: 0.95 })
+    bridge.send('st-ios-touch', { type: 'touch', phase: 'end', x: 0.5, y: 0.97 })
+    await new Promise((r) => setTimeout(r, 80))
+  } finally {
+    bridge.close('st-ios-touch')
+    await new Promise<void>((resolve) => wss.close(() => resolve()))
+  }
+
+  assert.deepEqual(received, [
+    { tag: 0x03, body: { type: 'begin', x: 0.85, y: 0.48 } },
+    { tag: 0x03, body: { type: 'end', x: 0.85, y: 0.48 } },
+    { tag: 0x03, body: { type: 'begin', x: 0.5, y: 0.98, edge: 3 } },
+    { tag: 0x03, body: { type: 'move', x: 0.5, y: 0.7, edge: 3 } },
+    { tag: 0x03, body: { type: 'end', x: 0.5, y: 0.5, edge: 3 } },
+    { tag: 0x03, body: { type: 'begin', x: 0.5, y: 0.6 } },
+    { tag: 0x03, body: { type: 'move', x: 0.5, y: 0.95 } },
+    { tag: 0x03, body: { type: 'end', x: 0.5, y: 0.97 } },
   ])
 })
 
