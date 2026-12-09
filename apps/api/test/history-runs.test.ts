@@ -46,3 +46,17 @@ test('another teammate’s usage, or one after the next turn started, is not its
     [1, 3, 4, 5],
   )
 })
+
+test('after an account switch in it, the model the next account ran', () => {
+  const rows = [
+    row(1, 'turn.started', { teammateId: 'a', harness: 'codex', model: 'gpt-6.2-sol' }),
+    row(2, 'usage.updated', { model: 'gpt-6.2-sol' }),
+    row(3, 'account.switched', { toAccountId: 'free' }),
+    row(4, 'usage.updated', { model: 'gpt-6-luna' }),
+    row(5, 'turn.completed'),
+  ]
+  assert.deepEqual(
+    lastRuns(rows).map((r) => r.seq),
+    [1, 4, 5],
+  )
+})

@@ -161,6 +161,8 @@ export async function historyContext(sessionId: string, firstSeq: number) {
             'usage.updated',
             'turn.started',
             'turn.completed',
+            // Read only for what a turn ran on (history-runs.ts), not kept.
+            'account.switched',
             'message.cancelled',
             ...Object.keys(ASKS),
             ...Object.values(ASKS).map(([answer]) => answer),
