@@ -425,6 +425,60 @@ export function parseOnlineAdbSerials(stdout: string): string[] {
   return serials
 }
 
+/** Parses `adb devices -l` stdout into console ports of emulator serials by state (`offline` / `device`). */
+export function parseAdbEmulatorPorts(stdout: string): {
+  offline: Set<number>
+  online: Set<number>
+} {
+  const offline = new Set<number>()
+  const online = new Set<number>()
+  for (const rawLine of stdout.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('List of devices') || line.startsWith('* daemon')) continue
+    const parts = line.split(/\s+/)
+    const serial = parts[0]
+    const state = parts[1]
+    const match = serial ? /^emulator-(\d+)$/.exec(serial) : null
+    if (!match?.[1]) continue
+    const port = Number(match[1])
+    if (!Number.isInteger(port)) continue
+    if (state === 'offline') offline.add(port)
+    else if (state === 'device') online.add(port)
+  }
+  return { offline, online }
+}
+
+/**
+ * Finds PIDs and console ports of headless (`-no-window`) Android emulator processes running a
+ * specific AVD from `ps -eo pid=,command=` output. Never matches interactive windowed emulators.
+ */
+export function findHeadlessAvdProcesses(
+  psStdout: string,
+  avdName: string,
+): Array<{ pid: number; port: number }> {
+  const matches: Array<{ pid: number; port: number }> = []
+  for (const rawLine of psStdout.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const space = line.search(/\s/)
+    if (space <= 0) continue
+    const pid = Number(line.slice(0, space))
+    if (!Number.isInteger(pid) || pid <= 1) continue
+    const cmd = line.slice(space).trim()
+    const tokens = cmd.split(/\s+/)
+    const exe = tokens[0] ?? ''
+    if (!/(?:^|\/)(?:qemu-system-[^\s/]+|emulator)$/.test(exe)) continue
+    if (!tokens.includes('-no-window')) continue
+    const avdIdx = tokens.indexOf('-avd')
+    if (avdIdx === -1 || tokens[avdIdx + 1] !== avdName) continue
+    const portIdx = tokens.indexOf('-port')
+    const port = portIdx !== -1 ? Number(tokens[portIdx + 1]) : Number.NaN
+    if (!Number.isInteger(port)) continue
+    matches.push({ pid, port })
+  }
+  return matches
+}
+
 const GETPROP_LINE = /^\[(.+?)\]:\s*\[(.*)\]$/
 
 export function parseAdbGetprop(stdout: string): Record<string, string> {
@@ -1251,22 +1305,117 @@ export class LocalDeviceHost {
     }
   }
 
+  private avdDir(avdName: string, env: NodeJS.ProcessEnv): string {
+    const base =
+      env.ANDROID_AVD_HOME?.trim() ||
+      join(env.HOME ?? env.USERPROFILE ?? homedir(), '.android', 'avd')
+    return join(base, `${avdName}.avd`)
+  }
+
+  /**
+   * Stops a frozen headless (`-no-window`) emulator process holding `avdName`'s lock so a fresh
+   * boot can succeed. Only touches processes confirmed offline or unresponsive to `adb shell`.
+   */
+  private async reapFrozenAvd(avdName: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+    if (this.os === 'win32') return false
+    const [adbOut, psOut] = await Promise.all([
+      run('adb', ['devices', '-l'], { env, timeout: ADB_LIST_TIMEOUT_MS }).catch(() => ({
+        stdout: '',
+      })),
+      run('ps', ['-eo', 'pid=,command='], { timeout: 5_000, maxBuffer: 4 * 1024 * 1024 }).catch(
+        () => ({ stdout: '' }),
+      ),
+    ])
+    const candidates = findHeadlessAvdProcesses(psOut.stdout, avdName)
+    if (candidates.length === 0) return false
+    const { offline, online } = parseAdbEmulatorPorts(adbOut.stdout)
+    const frozen: Array<{ pid: number; port: number }> = []
+    for (const proc of candidates) {
+      if (offline.has(proc.port)) {
+        frozen.push(proc)
+        continue
+      }
+      if (online.has(proc.port)) {
+        const responsive = await run('adb', ['-s', `emulator-${proc.port}`, 'shell', 'true'], {
+          env,
+          timeout: 3_000,
+        }).then(
+          () => true,
+          () => false,
+        )
+        if (!responsive) frozen.push(proc)
+      }
+    }
+    if (frozen.length === 0) return false
+    for (const { pid } of frozen) {
+      try {
+        process.kill(pid, 'SIGTERM')
+      } catch {
+        // Already exited.
+      }
+    }
+    for (let i = 0; i < 20 && frozen.some(({ pid }) => isProcessAlive(pid)); i++) {
+      await sleep(100)
+    }
+    for (const { pid } of frozen) {
+      if (isProcessAlive(pid)) {
+        try {
+          process.kill(pid, 'SIGKILL')
+        } catch {
+          // Already exited.
+        }
+      }
+    }
+    for (let i = 0; i < 10 && frozen.some(({ pid }) => isProcessAlive(pid)); i++) {
+      await sleep(100)
+    }
+    const dir = this.avdDir(avdName, env)
+    await Promise.all([
+      rm(join(dir, 'hardware-qemu.ini.lock'), { force: true }).catch(() => undefined),
+      rm(join(dir, 'multiinstance.lock'), { force: true }).catch(() => undefined),
+    ])
+    const reapedPorts = new Set(frozen.map((p) => p.port))
+    for (let i = 0; i < 15; i++) {
+      const check = await run('adb', ['devices', '-l'], { env, timeout: 3_000 }).catch(() => ({
+        stdout: '',
+      }))
+      const ports = parseAdbEmulatorPorts(check.stdout)
+      if (![...reapedPorts].some((p) => ports.offline.has(p) || ports.online.has(p))) break
+      await sleep(200)
+    }
+    return true
+  }
+
   async bootDevice(device: DeviceSummary, turn?: DeviceTurnConfig): Promise<string> {
     const hub = await this.ensureHub(turn)
-    const res = await this.hubFetch(
-      hub,
-      '/api/devices/boot',
-      {
-        method: 'POST',
-        body: JSON.stringify({ platform: device.platform, id: device.id, name: device.name }),
-      },
-      BOOT_TIMEOUT_MS,
-    )
-    const body = (await res.json().catch(() => ({}))) as {
-      ok?: boolean
-      id?: string
-      serial?: string
-      error?: string
+    const requestBoot = async () => {
+      const res = await this.hubFetch(
+        hub,
+        '/api/devices/boot',
+        {
+          method: 'POST',
+          body: JSON.stringify({ platform: device.platform, id: device.id, name: device.name }),
+        },
+        BOOT_TIMEOUT_MS,
+      )
+      const body = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        id?: string
+        serial?: string
+        error?: string
+      }
+      return { res, body }
+    }
+    let { res, body } = await requestBoot()
+    if (!res.ok || !body.ok) {
+      // A frozen headless emulator for the same AVD holds its lock and makes a second boot exit 1:
+      // reap the confirmed offline/unresponsive headless process and retry once.
+      if (device.platform === 'android' && !device.physical) {
+        const reaped = await this.reapFrozenAvd(device.name, this.hostEnv())
+        if (reaped) {
+          ;({ res, body } = await requestBoot())
+        }
+      }
     }
     if (!res.ok || !body.ok) {
       // Fallback for never-booted iOS simulators that serve-sim hadn't indexed yet.

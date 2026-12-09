@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { execFile, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -43,6 +43,8 @@ import {
   PeerRegistry,
   buildHubArgs,
   detectAndroidSdk,
+  findHeadlessAvdProcesses,
+  parseAdbEmulatorPorts,
   parseAdbGetprop,
   parseEmuAvdName,
   parseOnlineAdbSerials,
@@ -2130,6 +2132,138 @@ test('DeviceManager restores iOS independently of Android failures, retries tran
     assert.deepEqual(listedPlatforms, ['ios'])
     await fourth.stopAll()
   } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('parseAdbEmulatorPorts and findHeadlessAvdProcesses isolate offline headless AVDs from windowed emulators', () => {
+  const ports = parseAdbEmulatorPorts(
+    [
+      'List of devices attached',
+      'emulator-5554          offline transport_id:1',
+      'emulator-5556          device product:sdk_gphone64_arm64 transport_id:2',
+      'R5CR30ABCDE            offline transport_id:3',
+    ].join('\n'),
+  )
+  assert.deepEqual([...ports.offline], [5554])
+  assert.deepEqual([...ports.online], [5556])
+
+  const psOut = [
+    '37197 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-audio -no-window -port 5554',
+    // Interactive Android Studio window (no -no-window): never matched.
+    '41000 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64 -avd Pixel_9_Pro -port 5556',
+    // Different AVD: never matched.
+    '42000 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_8 -no-window -port 5558',
+    // Unrelated process mentioning the flags: never matched.
+    '43000 node script.js -avd Pixel_9_Pro -no-window -port 5554',
+  ].join('\n')
+  assert.deepEqual(findHeadlessAvdProcesses(psOut, 'Pixel_9_Pro'), [{ pid: 37197, port: 5554 }])
+})
+
+test('LocalDeviceHost.bootDevice reaps a frozen offline headless AVD holding its lock and retries boot once', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'brigade-reap-avd-'))
+  const sdk = join(root, 'sdk')
+  const avdDir = join(root, '.android', 'avd', 'Pixel_9_Pro.avd')
+  await mkdir(join(sdk, 'platform-tools'), { recursive: true })
+  await mkdir(avdDir, { recursive: true })
+  const lockFile = join(avdDir, 'hardware-qemu.ini.lock')
+  await writeFile(lockFile, '12345\n')
+
+  // Spawn a stand-in headless qemu binary whose argv[0] matches qemu-system-* on port 5554.
+  const fakeQemuBin = join(root, 'qemu-system-aarch64-headless')
+  await symlink(process.execPath, fakeQemuBin)
+  const staleQemu = spawn(
+    fakeQemuBin,
+    [
+      '-e',
+      'setInterval(() => {}, 60000)',
+      '--',
+      '-avd',
+      'Pixel_9_Pro',
+      '-no-window',
+      '-port',
+      '5554',
+    ],
+    { stdio: 'ignore' },
+  )
+  assert.ok(staleQemu.pid && staleQemu.pid > 1)
+  const exited = new Promise<void>((resolve) => staleQemu.once('exit', () => resolve()))
+
+  // Fake adb reports emulator-5554 as offline until the stale process exits.
+  const adbPath = join(sdk, 'platform-tools', 'adb')
+  await writeFile(
+    adbPath,
+    [
+      '#!/bin/sh',
+      'if [ "$1" = "devices" ]; then',
+      '  echo "List of devices attached"',
+      `  if kill -0 ${staleQemu.pid} 2>/dev/null; then printf "emulator-5554\\toffline\\n"; fi`,
+      '  exit 0',
+      'fi',
+      'exit 1',
+    ].join('\n'),
+    { mode: 0o755 },
+  )
+
+  let bootCalls = 0
+  const fakeHub = createServer((req, res) => {
+    req.resume()
+    req.on('end', () => {
+      if (req.url === '/api/devices/boot') {
+        bootCalls += 1
+        if (bootCalls === 1) {
+          res.writeHead(500, { 'content-type': 'application/json' })
+          res.end(
+            JSON.stringify({
+              ok: false,
+              error:
+                'The emulator process for "Pixel_9_Pro" exited with code 1 before coming online.',
+            }),
+          )
+          return
+        }
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true, serial: 'emulator-5554' }))
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+    })
+  })
+  await new Promise<void>((resolve) => fakeHub.listen(0, '127.0.0.1', resolve))
+  const hubAddr = fakeHub.address()
+  assert.ok(hubAddr && typeof hubAddr === 'object')
+
+  const env = { HOME: root, ANDROID_HOME: sdk, PATH: '/usr/bin:/bin' }
+  const host = new LocalDeviceHost(join(root, 'state'), process.platform, env)
+  ;(host as unknown as Record<string, unknown>).hub = {
+    child: { exitCode: null, kill: () => true },
+    origin: `http://127.0.0.1:${hubAddr.port}`,
+    token: 'tok',
+    port: hubAddr.port,
+    hasTurn: true,
+  }
+
+  try {
+    const serial = await host.bootDevice({
+      id: 'Pixel_9_Pro',
+      name: 'Pixel_9_Pro',
+      platform: 'android',
+      version: 'Android',
+      booted: false,
+      physical: false,
+    })
+    await exited
+    assert.equal(serial, 'emulator-5554')
+    assert.equal(bootCalls, 2)
+    await assert.rejects(() => stat(lockFile))
+  } finally {
+    try {
+      staleQemu.kill('SIGKILL')
+    } catch {
+      // Already exited.
+    }
+    await new Promise<void>((resolve) => fakeHub.close(() => resolve()))
     await rm(root, { recursive: true, force: true })
   }
 })

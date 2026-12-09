@@ -819,6 +819,14 @@ export function DeviceView({
     (p) => !p.available && p.reason && !catalog?.devices.some((d) => d.platform === p.platform),
   )
   const rowProps = { openingId, mayControl, onOpen: openDevice }
+  const pickerErrors = [
+    device?.status === 'failed' ? device.reason?.trim() : undefined,
+    (
+      listError ??
+      actionError ??
+      (catalog?.detail && catalog.platforms.some((p) => p.available) ? catalog.detail : undefined)
+    )?.trim(),
+  ].filter((msg, i, all): msg is string => Boolean(msg) && all.indexOf(msg) === i)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5">
@@ -847,23 +855,15 @@ export function DeviceView({
           )}
         </div>
 
-        {device?.status === 'failed' && device.reason && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg bg-destructive/10 p-2.5 text-xs text-destructive-text">
+        {pickerErrors.map((message) => (
+          <div
+            key={message}
+            className="mb-4 flex items-start gap-2 rounded-lg bg-destructive/10 p-2.5 text-xs text-destructive-text"
+          >
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <span>{device.reason}</span>
+            <span className="min-w-0 break-words whitespace-pre-line">{message}</span>
           </div>
-        )}
-
-        {(listError ||
-          actionError ||
-          (catalog?.detail && catalog.platforms.some((p) => p.available))) && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg bg-destructive/10 p-2.5 text-xs text-destructive-text">
-            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-            <span className="whitespace-pre-line">
-              {listError ?? actionError ?? catalog?.detail}
-            </span>
-          </div>
-        )}
+        ))}
 
         {loadingList && !catalog ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
