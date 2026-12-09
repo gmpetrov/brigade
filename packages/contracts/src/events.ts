@@ -738,6 +738,13 @@ export const AgentEvent = z.discriminatedUnion('type', [
      */
     harness: z.string().optional(),
     model: z.string().nullish(),
+    /**
+     * The effort it runs at (modelEffort: the thread's, or the nearest its model takes), null for the
+     * model's own where that is not known; unset from older runners. The thread marks a change of
+     * model or effort between turns (thread-view.tsx). Runner's Effort, not imported: runner.ts
+     * imports this file.
+     */
+    effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).nullish(),
   }),
   z.object({
     ...base,

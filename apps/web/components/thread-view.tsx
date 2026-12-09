@@ -1,5 +1,7 @@
 'use client'
 import {
+  EFFORTS,
+  effortLabel,
   ASIDE_TOOLS,
   Choices,
   choiceMessage,
@@ -220,6 +222,9 @@ import { closeOpenMarkdown, useSmoothText } from '@/lib/stream-text'
 import { pauseLabel, pauses } from '@/lib/thread-times'
 import { useMemberNames } from '@/lib/member-names'
 import { cn } from '@/lib/utils'
+import { runChanged, turnModelLabel, type TurnRun } from '@/lib/turn-run'
+import { HarnessLogo } from '@/components/harness-logo'
+import { EffortBars } from '@/components/effort'
 import { wakeLabel } from '@/lib/snooze'
 import { choiceLabel } from '@/lib/choice-label'
 import { themeChange, ThemeChangeCard } from '@/components/theme-card'
@@ -318,7 +323,18 @@ export type Item =
   | { kind: 'file'; key: string; path: string }
   | { kind: 'image'; key: string; path: string; teammateId?: string; prompt?: string }
   /** Where a teammate's turn begins: what it did until its turn ends folds under one line. */
-  | { kind: 'start'; key: string; at: number; teammateId?: string }
+  /**
+   * `run`: what it runs on; `before`: what the teammate's turn before ran on, the two marked
+   * apart above it when they differ (runChanged).
+   */
+  | {
+      kind: 'start'
+      key: string
+      at: number
+      teammateId?: string
+      run?: TurnRun
+      before?: TurnRun
+    }
   /**
    * The turn only waited on work it left in the background, and a report from that work
    * set the teammate going again, no message steered in: what came before answered.
@@ -453,6 +469,10 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
     // not that turn resumed, though no turn.completed ended it.
     let turnFailed = false
     let turnStartedAt: number | undefined
+    // What each teammate's latest turn ran on, and the latest turn's: its usage can come after it
+    // ends (Claude Code's suggestions), until the next turn starts.
+    const runs = new Map<string, TurnRun>()
+    let turnRun: TurnRun | undefined
     let lastPreview: { previewId: string; status: string } | undefined
     let lastDevice: { deviceId: string; status: string } | undefined
     // The running turn's background work, by task id: Claude Code sends every one still running at each change.
@@ -642,17 +662,37 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
             })
           break
         }
-        case 'turn.started':
+        case 'turn.started': {
           next = next.filter((id) => id !== e.teammateId)
           turnTeammate = e.teammateId
           turnAccount = e.accountId
           // A turn resumed (after a restart, say) starts again before it ends: still the same turn.
+          const resumed = !turnFailed && turnStartedAt !== undefined
           if (turnFailed) turnStartedAt = Date.parse(e.at)
           else turnStartedAt ??= Date.parse(e.at)
           turnFailed = false
           idle = undefined
-          add({ kind: 'start', key: `s${seq}`, at: turnStartedAt, teammateId: e.teammateId })
+          // Runners before PI_PROTOCOL name neither harness nor model.
+          const before = resumed ? undefined : runs.get(e.teammateId)
+          turnRun = e.harness
+            ? {
+                harness: e.harness,
+                model: e.model ?? null,
+                ...(e.effort !== undefined ? { effort: e.effort } : {}),
+              }
+            : undefined
+          if (turnRun) runs.set(e.teammateId, turnRun)
+          else runs.delete(e.teammateId)
+          add({
+            kind: 'start',
+            key: `s${seq}`,
+            at: turnStartedAt,
+            teammateId: e.teammateId,
+            ...(turnRun ? { run: turnRun } : {}),
+            ...(turnRun && before ? { before } : {}),
+          })
           break
+        }
         // Ids come from each teammate's own harness: keyed by teammate too.
         case 'message.delta': {
           tracker.messageDelta(
@@ -793,6 +833,12 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           break
         case 'usage.updated':
           if (e.limits?.length) limits = e.limits
+          // The model it ran, as its first stream on its account named it (its main loop, not an
+          // agent it started): the account's own on Default.
+          if (e.model) {
+            const run = e.teammateId ? runs.get(e.teammateId) : turnRun
+            if (run) run.ran ??= e.model
+          }
           break
         case 'turn.completed':
           add({
@@ -856,6 +902,8 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           }
           break
         case 'account.switched':
+          // Another account may run another model (a ChatGPT Free plan's on Codex's Default).
+          if (turnRun && turnStartedAt !== undefined) delete turnRun.ran
           if (e.toAccountId) {
             turnAccount = e.toAccountId
             add({
@@ -2512,6 +2560,29 @@ function HandbackCard({
   )
 }
 
+/** Above the first turn on another model or effort than the one before: what it runs on now. */
+function RunChanged({ run }: { run: TurnRun }) {
+  const effort = run.effort ? EFFORTS.findIndex((e) => e.id === run.effort) : -1
+  return (
+    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+      <span aria-hidden className="h-px flex-1 bg-border" />
+      <span className="flex min-w-0 items-center gap-1.5">
+        Now on
+        <HarnessLogo harness={run.harness} className="size-3" />
+        <span className="truncate">{turnModelLabel(run)}</span>
+        {effort >= 0 && (
+          <>
+            <span aria-hidden>·</span>
+            <EffortBars index={effort} />
+            {effortLabel(run.effort!)}
+          </>
+        )}
+      </span>
+      <span aria-hidden className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
 /** A long turn's work before its answer, folded under how long it took. */
 /**
  * A turn that ended, under its answer where its Working line was: how long it worked and what it
@@ -3569,6 +3640,9 @@ export function ThreadItems({
       case 'gap':
         return <Fragment key={item.key}>{gapLine?.(item.gap)}</Fragment>
       case 'start':
+        return item.run && item.before && runChanged(item.before, item.run) ? (
+          <RunChanged key={item.key} run={item.run} />
+        ) : null
       case 'woke':
       case 'slot':
       case 'preparing':
