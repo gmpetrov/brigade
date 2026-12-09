@@ -31,6 +31,12 @@ const HUB_READY_TIMEOUT_MS = 30_000
 const HUB_READY_POLL_MS = 50
 const DAEMON_READY_TIMEOUT_MS = 30_000
 const BOOT_TIMEOUT_MS = 180_000
+/**
+ * Minimum process uptime before an offline/unresponsive headless AVD may be treated as frozen.
+ * Matches `BOOT_TIMEOUT_MS` (and `expo-device-hub`'s own boot timeout) so an independently started
+ * headless AVD undergoing a normal cold boot is never reaped.
+ */
+export const FROZEN_AVD_MIN_AGE_SECONDS = BOOT_TIMEOUT_MS / 1_000
 const SCREENSHOT_TIMEOUT_MS = 20_000
 const IOS_LIST_TIMEOUT_MS = 15_000
 const ADB_LIST_TIMEOUT_MS = 5_000
@@ -448,25 +454,52 @@ export function parseAdbEmulatorPorts(stdout: string): {
   return { offline, online }
 }
 
+/** Parses POSIX `ps` `etime` (`[[dd-]hh:]mm:ss`) into elapsed seconds, or `null` if malformed. */
+export function parsePsEtimeSeconds(raw: string): number | null {
+  const match = /^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$/.exec(raw.trim())
+  if (!match) return null
+  const days = match[1] ? Number(match[1]) : 0
+  const hours = match[2] ? Number(match[2]) : 0
+  const minutes = Number(match[3])
+  const seconds = Number(match[4])
+  if (
+    !Number.isSafeInteger(days) ||
+    !Number.isSafeInteger(hours) ||
+    !Number.isSafeInteger(minutes) ||
+    !Number.isSafeInteger(seconds) ||
+    minutes >= 60 ||
+    seconds >= 60 ||
+    (match[1] !== undefined && hours >= 24)
+  ) {
+    return null
+  }
+  return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
+}
+
 /**
- * Finds PIDs and console ports of headless (`-no-window`), writable (non-`-read-only`) Android
- * emulator processes running a specific AVD from `ps -eo pid=,command=` output. Never matches
- * interactive windowed emulators or read-only secondary instances, and handles SDK paths containing
- * spaces.
+ * Finds PIDs, console ports, and elapsed uptimes of headless (`-no-window`), writable
+ * (non-`-read-only`) Android emulator processes running a specific AVD from
+ * `ps -eo pid=,etime=,command=` output. Never matches interactive windowed emulators or read-only
+ * secondary instances, and handles SDK paths containing spaces.
  */
 export function findHeadlessAvdProcesses(
   psStdout: string,
   avdName: string,
-): Array<{ pid: number; port: number }> {
-  const matches: Array<{ pid: number; port: number }> = []
+): Array<{ pid: number; port: number; elapsedSeconds: number }> {
+  const matches: Array<{ pid: number; port: number; elapsedSeconds: number }> = []
   for (const rawLine of psStdout.split(/\r?\n/)) {
     const line = rawLine.trim()
     if (!line) continue
-    const space = line.search(/\s/)
-    if (space <= 0) continue
-    const pid = Number(line.slice(0, space))
+    const pidEnd = line.search(/\s/)
+    if (pidEnd <= 0) continue
+    const pid = Number(line.slice(0, pidEnd))
     if (!Number.isInteger(pid) || pid <= 1) continue
-    const cmd = line.slice(space).trim()
+    const afterPid = line.slice(pidEnd).trimStart()
+    const etimeEnd = afterPid.search(/\s/)
+    if (etimeEnd <= 0) continue
+    const elapsedSeconds = parsePsEtimeSeconds(afterPid.slice(0, etimeEnd))
+    if (elapsedSeconds === null) continue
+    const cmd = afterPid.slice(etimeEnd).trim()
     const firstFlag = cmd.search(/\s-/)
     if (firstFlag === -1) continue
     const exe = cmd.slice(0, firstFlag).trim()
@@ -478,7 +511,7 @@ export function findHeadlessAvdProcesses(
     const portIdx = tokens.indexOf('-port')
     const port = portIdx !== -1 ? Number(tokens[portIdx + 1]) : Number.NaN
     if (!Number.isInteger(port)) continue
-    matches.push({ pid, port })
+    matches.push({ pid, port, elapsedSeconds })
   }
   return matches
 }
@@ -606,6 +639,7 @@ export class LocalDeviceHost {
     private readonly os: NodeJS.Platform = process.platform,
     private readonly env: NodeJS.ProcessEnv = process.env,
     private readonly onPeerExpired?: (peerSessionId: string, reason: string) => void,
+    private readonly frozenAvdMinAgeSeconds: number = FROZEN_AVD_MIN_AGE_SECONDS,
   ) {}
 
   private get hubStatePath(): string {
@@ -1311,16 +1345,12 @@ export class LocalDeviceHost {
     }
   }
 
-  private avdDir(avdName: string, env: NodeJS.ProcessEnv): string {
-    const base =
-      env.ANDROID_AVD_HOME?.trim() ||
-      join(env.HOME ?? env.USERPROFILE ?? homedir(), '.android', 'avd')
-    return join(base, `${avdName}.avd`)
-  }
-
   /**
-   * Stops a frozen headless (`-no-window`) emulator process holding `avdName`'s lock so a fresh
-   * boot can succeed. Only touches processes confirmed offline or unresponsive to `adb shell`.
+   * Stops a frozen headless (`-no-window`), writable emulator process holding `avdName`'s lock so
+   * a fresh boot can succeed. Only touches processes that have been running at least
+   * `frozenAvdMinAgeSeconds` (past a normal cold boot) and are confirmed offline or unresponsive
+   * to `adb shell`. Never unlinks AVD lock files directly: once the dead PID is gone, AOSP's
+   * filelock implementation reclaims stale locks atomically on the next launch.
    */
   private async reapFrozenAvd(avdName: string, env: NodeJS.ProcessEnv): Promise<boolean> {
     if (this.os === 'win32') return false
@@ -1328,15 +1358,17 @@ export class LocalDeviceHost {
       run('adb', ['devices', '-l'], { env, timeout: ADB_LIST_TIMEOUT_MS }).catch(() => ({
         stdout: '',
       })),
-      run('ps', ['-eo', 'pid=,command='], { timeout: 5_000, maxBuffer: 4 * 1024 * 1024 }).catch(
-        () => ({ stdout: '' }),
-      ),
+      run('ps', ['-eo', 'pid=,etime=,command='], {
+        timeout: 5_000,
+        maxBuffer: 4 * 1024 * 1024,
+      }).catch(() => ({ stdout: '' })),
     ])
     const candidates = findHeadlessAvdProcesses(psOut.stdout, avdName)
     if (candidates.length === 0) return false
     const { offline, online } = parseAdbEmulatorPorts(adbOut.stdout)
     const frozen: Array<{ pid: number; port: number }> = []
     for (const proc of candidates) {
+      if (proc.elapsedSeconds < this.frozenAvdMinAgeSeconds) continue
       if (offline.has(proc.port)) {
         frozen.push(proc)
         continue
@@ -1357,7 +1389,7 @@ export class LocalDeviceHost {
       try {
         process.kill(pid, 'SIGTERM')
       } catch {
-        // Already exited.
+        // Already exited or not owned by this user.
       }
     }
     for (let i = 0; i < 20 && frozen.some(({ pid }) => isProcessAlive(pid)); i++) {
@@ -1368,28 +1400,16 @@ export class LocalDeviceHost {
         try {
           process.kill(pid, 'SIGKILL')
         } catch {
-          // Already exited.
+          // Already exited or not owned by this user.
         }
       }
     }
     for (let i = 0; i < 10 && frozen.some(({ pid }) => isProcessAlive(pid)); i++) {
       await sleep(100)
     }
-    const reapedPids = new Set(frozen.map((p) => p.pid))
-    const dir = this.avdDir(avdName, env)
-    // Only unlink stale AVD locks if hardware-qemu.ini.lock still names one of the exact PIDs we
-    // just reaped, so a live writer or replacement emulator's locks are never removed.
-    const lockPath = join(dir, 'hardware-qemu.ini.lock')
-    const lockOwner = await readFile(lockPath, 'utf8')
-      .then((text) => Number(text.trim()))
-      .catch(() => Number.NaN)
-    if (reapedPids.has(lockOwner)) {
-      await Promise.all([
-        rm(lockPath, { force: true }).catch(() => undefined),
-        rm(join(dir, 'multiinstance.lock'), { force: true }).catch(() => undefined),
-      ])
-    }
-    const reapedPorts = new Set(frozen.map((p) => p.port))
+    const reaped = frozen.filter(({ pid }) => !isProcessAlive(pid))
+    if (reaped.length === 0) return false
+    const reapedPorts = new Set(reaped.map((p) => p.port))
     for (let i = 0; i < 15; i++) {
       const check = await run('adb', ['devices', '-l'], { env, timeout: 3_000 }).catch(() => ({
         stdout: '',
