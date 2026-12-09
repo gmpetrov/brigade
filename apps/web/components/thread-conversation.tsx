@@ -2054,6 +2054,7 @@ export function ThreadConversation({
       {!embedded && (
         <KeepSide
           shown
+          settled={eventsLoaded}
           threadId={t.id}
           content={
             <SideTabsSlot bar={bar}>
@@ -2226,6 +2227,7 @@ export function ThreadConversation({
       {!embedded && previewing && (preview || devicesEnabled || offers('preview')) && (
         <KeepPreview
           shown={shownKind === 'preview' || shownKind === 'device'}
+          settled={eventsLoaded}
           tabs={bar}
           surface={previewSurface}
           threadId={t.id}

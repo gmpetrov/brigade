@@ -46,10 +46,19 @@ function keeper<P extends { threadId: string }>(
     notify()
   }
 
-  function show(props: P, shown: boolean, tabs?: ReactNode) {
+  function show(props: P, shown: boolean, tabs: ReactNode | undefined, settled: boolean) {
     const was = kept.find((k) => k.threadId === props.threadId)
-    // Its thread open, shown or not: the latest, so never the one to go.
-    const entry = { threadId: props.threadId, props, shown, seen: ++clock, tabs }
+    // Its thread open, shown or not: the latest, so never the one to go. Back on a thread whose
+    // events are not in yet, its panel shows as it was left: handed what the thread knows then
+    // (no preview, no device, no changes yet), it would close its frame and load it again. Its
+    // bar of tabs is the thread's own, as it stands.
+    const entry = {
+      threadId: props.threadId,
+      props: was && !settled ? was.props : props,
+      shown,
+      seen: ++clock,
+      tabs,
+    }
     set(was ? kept.map((k) => (k === was ? entry : k)) : [...kept, entry])
     if (!shown) trim()
   }
@@ -74,13 +83,19 @@ function keeper<P extends { threadId: string }>(
 
   /**
    * In the conversation, where its panel would be: hands the panel over to the dashboard,
-   * shown or hidden; going (the thread left), the panel stays, hidden.
+   * shown or hidden; going (the thread left), the panel stays, hidden. `settled`: the thread's
+   * events are in; until then, a panel kept from before keeps what it was handed then.
    */
-  function Keep({ shown, tabs, ...props }: P & { shown: boolean; tabs?: ReactNode }) {
+  function Keep({
+    shown,
+    tabs,
+    settled = true,
+    ...props
+  }: P & { shown: boolean; tabs?: ReactNode; settled?: boolean }) {
     const threadId = props.threadId
     // Each render: its callbacks and what it shows as it stands. Before the browser paints, so
     // the page makes room for it in the same frame (and the thread's pill slides across).
-    useLayoutEffect(() => show(props as unknown as P, shown, tabs))
+    useLayoutEffect(() => show(props as unknown as P, shown, tabs, settled))
     useLayoutEffect(() => () => hide(threadId), [threadId])
     return null
   }
