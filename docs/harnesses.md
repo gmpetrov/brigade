@@ -97,21 +97,16 @@ user on a cloud computer, and is handed over across a runner update.
   resume when it changes, so `createAntigravityHarness` pins `clientApp` (`AGY_CLIENT_APP`)
   rather than letting `@ai-sdk/harness-acp` default it to the package's own version, and
   `antigravityResume` upgrades `agentIdentity` on sessions parked under earlier package versions.
-- **The Keychain, on a Mac.** On macOS, Antigravity keeps its Google login in the login Keychain
-  (service `gemini`, account `antigravity`): one item for the whole Mac user, whatever
-  `--gemini-dir` says, read before the folder's `antigravity-oauth-token`. So for an account
-  signed in through Brigade, its sign-in and its turns run Antigravity in a home of its own with no
-  Keychain (`keychainlessHome`: `.agy-home` in the account's folder; macOS finds a user's Keychain
-  from `HOME`), where it saves and reads its folder's file as on Linux, and never touches the Mac's
-  own login. The wrapper runs that home's own `agy` (`AGY_BRIGADE_BIN`), which moves there and
-  starts the pinned CLI (`AGY_BRIGADE_REAL_BIN`): the wrapper's install script itself never
-  changes, as the adapter keys each saved session on it (a change leaves parked threads unable to
-  resume). Its shell commands get the person's home back: Antigravity runs them with `zsh -c` (or
-  bash), which first read that home's `.zshenv` (`ZDOTDIR` is unset) or `BASH_ENV`, and these
-  restore `HOME`, `ZDOTDIR` and `BASH_ENV`, then read the person's own. These files are written
-  only when they change, and whole (renamed into place). Brigade's MCP
-  servers get the person's `HOME` in their env. A machine account (the Mac's own login) runs as
-  before, on the Keychain.
+- **The Keychain / OS keyring.** On macOS (and Linux desktops with a keyring), Antigravity
+  normally keeps its Google login in the OS Keychain/keyring (one item for the whole user, whatever
+  `--gemini-dir` says) and reads it before the folder's `antigravity-oauth-token`. For an account
+  signed in through Brigade, sign-in (`agy acp --login`), turns (`agy acp`), and quota checks
+  (`agy usage --json`) set `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` so Antigravity skips Keychain
+  detection and reads/writes only its folder's token file — never touching the machine's own login
+  and never triggering macOS's "Keychain Not Found" prompt on token refresh. A machine account (the
+  Mac's own login) omits it and runs as before, on the Keychain. Note: `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`
+  is an internal CLI env var checked in `composite_token_storage.go`, so verify it still applies
+  whenever bumping `AGY_RELEASE`.
 - **Accounts.** A Google account signs in through Brigade like a Claude or ChatGPT one: the runner
   runs `agy acp --login`, the dashboard opens Google's page and the person pastes the code back. Its
   login is one file, `antigravity-oauth-token`, in the account's folder, readable by the runner
@@ -158,9 +153,9 @@ user on a cloud computer, and is handed over across a runner update.
   `agy usage --json` (introduced in CLI 1.5.22; `apps/runner/src/antigravity-usage.ts`), throttled
   to once every 5 minutes per account and serialized because each launch unpacks ~1 GB. Since
   `agy usage` ignores `--gemini-dir` and reads `$HOME/.gemini/antigravity-cli/antigravity-oauth-token`
-  (and on macOS, the login Keychain for `$HOME`), a Brigade-signed-in account runs it with a
-  private `.usage-home` inside the account's own folder holding a `0600` copy of its login; a
-  machine account runs in the person's own home. Only the Gemini buckets (`five_hour`, `seven_day`)
+  (and on macOS, the login Keychain unless `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`), a Brigade-signed-in
+  account runs it with a private `.usage-home` inside the account's own folder holding a `0600` copy
+  of its login and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`; a machine account runs in the person's own home. Only the Gemini buckets (`five_hour`, `seven_day`)
   are reported, since Brigade runs Gemini models on Antigravity. Google's quota errors are also
   recognised as out of usage.
 - **What it lacks next to Claude Code.** No side replies (a message steers the running turn); no

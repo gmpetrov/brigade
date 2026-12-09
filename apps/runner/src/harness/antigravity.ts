@@ -18,23 +18,16 @@
 //   Google refresh token is not spent when used, so every copy stays signed in; a copy that holds
 //   the same refresh token is left as it is (Antigravity may have refreshed its access token). The
 //   machine's own login (a member's ~/.gemini) is used where it is, and never copied.
-// - On a Mac, the Keychain. There Antigravity keeps its login in the login Keychain, one item for
-//   the whole Mac user whatever --gemini-dir says, and reads it before its folder's file: a sign-in
-//   left no file to keep (and replaced the Mac's own login), and a turn ran on whichever login the
-//   Keychain held. So for an account signed in through Brigade it runs in a home of its own with no
-//   Keychain (keychainlessHome), where it keeps and reads its folder's file as on Linux.
+// - On a Mac (and Linux desktops with a keyring), Antigravity normally keeps its login in the OS
+//   Keychain/keyring, one item for the whole user whatever --gemini-dir says, and reads it before
+//   its folder's file: a sign-in left no file to keep (and replaced the machine's own login), and
+//   a turn ran on whichever login the Keychain held. So for an account signed in through Brigade,
+//   we set AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 so Antigravity reads and writes only its folder's
+//   file (never probing or writing the OS Keychain, which previously popped up "Keychain Not Found"
+//   when running in a private home). Machine accounts omit it and keep using the OS Keychain.
 import { execFile, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -188,85 +181,6 @@ export const signInDir = (attempt: string) => {
 /** Where Antigravity keeps its login under its folder (--gemini-dir). */
 export const agyTokenIn = (geminiDir: string) => join(geminiDir, 'antigravity-cli', AGY_TOKEN_FILE)
 
-/** Antigravity's own home on a Mac, in the account's folder (keychainlessHome). */
-export const AGY_HOME_DIR = '.agy-home'
-
-/**
- * What the commands Antigravity runs read first (it runs them with `zsh -c`, or bash): the
- * person's own home, BASH_ENV and ZDOTDIR given back, then their own .zshenv or BASH_ENV.
- */
-const GIVE_HOME_BACK = `# Brigade (harness/antigravity.ts): Antigravity runs in this home, away from the Keychain;
-# the commands it runs get the person's own home back.
-if [ -n "\${AGY_BRIGADE_HOME:-}" ]; then export HOME="$AGY_BRIGADE_HOME"; fi
-if [ -n "\${AGY_BRIGADE_BASH_ENV:-}" ]; then export BASH_ENV="$AGY_BRIGADE_BASH_ENV"; else unset BASH_ENV; fi
-if [ -n "\${AGY_BRIGADE_ZDOTDIR:-}" ]; then export ZDOTDIR="$AGY_BRIGADE_ZDOTDIR"; else unset ZDOTDIR; fi
-`
-
-/**
- * What the wrapper runs as Antigravity on a Mac (AGY_BRIGADE_BIN), in the account's home with no
- * Keychain: the person's BASH_ENV and ZDOTDIR kept for its commands, then the pinned CLI
- * (AGY_BRIGADE_REAL_BIN). Not in the wrapper itself: the adapter keys each saved session on the
- * wrapper's install script, so changing it would leave every parked thread unable to resume.
- */
-const KEYCHAINLESS_AGY = `#!/bin/sh
-# Brigade (harness/antigravity.ts): Antigravity in a home with no Keychain, on a Mac.
-[ -n "\${AGY_BRIGADE_REAL_BIN:-}" ] && [ -n "\${AGY_BRIGADE_AGENT_HOME:-}" ] || { echo "Antigravity is not installed" >&2; exit 127; }
-export AGY_BRIGADE_BASH_ENV="\${BASH_ENV:-}" AGY_BRIGADE_ZDOTDIR="\${ZDOTDIR:-}"
-export HOME="$AGY_BRIGADE_AGENT_HOME" BASH_ENV="$AGY_BRIGADE_AGENT_HOME/.bash_env"
-unset ZDOTDIR
-exec "$AGY_BRIGADE_REAL_BIN" "$@"
-`
-
-/**
- * A file as given, written only when it differs, and then whole: a new file renamed over the old
- * one, so that a shell of another run starting meanwhile reads the old one or the new, never half.
- */
-function writeWhole(file: string, content: string, mode: number) {
-  try {
-    if (readFileSync(file, 'utf8') === content && (statSync(file).mode & 0o777) === mode) return
-  } catch {
-    // None yet: written below.
-  }
-  const temp = `${file}.${randomUUID()}`
-  try {
-    writeFileSync(temp, content, { mode })
-    chmodSync(temp, mode)
-    renameSync(temp, file)
-  } catch (error) {
-    rmSync(temp, { force: true })
-    throw error
-  }
-}
-
-/**
- * On a Mac, the home Antigravity runs in for an account signed in through Brigade: one with no
- * Keychain (macOS finds a user's Keychain from HOME), so that Antigravity keeps and reads its login
- * in the file of its folder (--gemini-dir), never the Mac's one Keychain item. Elsewhere, none:
- * Linux has no Keychain on a cloud computer. Its .zshenv and .bash_env give the commands
- * Antigravity runs the person's own home back, and its `agy` (KEYCHAINLESS_AGY) starts
- * Antigravity there.
- */
-export function keychainlessHome(
-  dir: string,
-  platform: NodeJS.Platform = process.platform,
-): string | undefined {
-  if (platform !== 'darwin') return undefined
-  const home = join(dir, AGY_HOME_DIR)
-  mkdirSync(home, { recursive: true, mode: 0o700 })
-  writeWhole(
-    join(home, '.zshenv'),
-    `${GIVE_HOME_BACK}[ -f "\${ZDOTDIR:-$HOME}/.zshenv" ] && . "\${ZDOTDIR:-$HOME}/.zshenv"\ntrue\n`,
-    0o644,
-  )
-  writeWhole(
-    join(home, '.bash_env'),
-    `${GIVE_HOME_BACK}[ -n "\${BASH_ENV:-}" ] && [ -f "$BASH_ENV" ] && . "$BASH_ENV"\ntrue\n`,
-    0o644,
-  )
-  writeWhole(join(home, 'agy'), KEYCHAINLESS_AGY, 0o755)
-  return home
-}
-
 /** A login's refresh token, to tell whether two copies are the same login. Never logged. */
 export function refreshTokenOf(login: string | undefined): string | undefined {
   if (!login) return undefined
@@ -384,8 +298,6 @@ export async function antigravityEnv(options: {
   home: string
   runAs?: string
   root?: string
-  /** Tests: the computer's platform (keychainlessHome). */
-  platform?: NodeJS.Platform
   /** Tests: after the account's login is read, before its copy is written. */
   afterRead?: () => Promise<void>
 }): Promise<Record<string, string>> {
@@ -428,20 +340,11 @@ export async function antigravityEnv(options: {
     else await rm(geminiDir, { recursive: true, force: true })
     refuseRemoved(options.account)
   }
-  // On a Mac, away from the Keychain: the login just copied is the one it uses.
-  const agentHome = options.runAs
-    ? undefined
-    : keychainlessHome(options.accountDir, options.platform)
+  // Bypass the OS Keychain/keyring so Antigravity reads and refreshes only this account's file.
   return {
     ...env,
     AGY_BRIGADE_GEMINI_DIR: geminiDir,
-    ...(agentHome
-      ? {
-          AGY_BRIGADE_BIN: join(agentHome, 'agy'),
-          AGY_BRIGADE_REAL_BIN: bin,
-          AGY_BRIGADE_AGENT_HOME: agentHome,
-        }
-      : {}),
+    AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1',
   }
 }
 
@@ -706,12 +609,8 @@ export function resolveAntigravityHostToolCall(options: {
   return input ? { toolName, input } : undefined
 }
 
-/**
- * An MCP server of Brigade's (the browser), as ACP takes it: its env a list of pairs. With `home`
- * (a Mac, where Antigravity may run in a home of its own: keychainlessHome), the server runs in
- * the person's own, unless it names one.
- */
-export function acpMcpServer(server: unknown, home?: string): Record<string, unknown> {
+/** An MCP server of Brigade's (the browser), as ACP takes it: its env a list of pairs. */
+export function acpMcpServer(server: unknown): Record<string, unknown> {
   const s = server as { type?: string; command?: string; args?: string[]; env?: unknown }
   if (s.type !== undefined && s.type !== 'stdio') return s as Record<string, unknown>
   const env: { name: string; value: string }[] = Array.isArray(s.env)
@@ -720,7 +619,6 @@ export function acpMcpServer(server: unknown, home?: string): Record<string, unk
         name,
         value,
       }))
-  if (home && !env.some((e) => e.name === 'HOME')) env.push({ name: 'HOME', value: home })
   return { command: s.command, args: s.args ?? [], env }
 }
 
@@ -797,11 +695,7 @@ export function antigravityResume(resume: unknown): unknown {
 }
 
 /** The harness: Antigravity's ACP server, with Brigade's tools and the browser as MCP servers. */
-export function createAntigravityHarness(options: {
-  mcpServers: Record<string, unknown>
-  /** The person's home, for MCP servers on a Mac (acpMcpServer). */
-  home?: string
-}) {
+export function createAntigravityHarness(options: { mcpServers: Record<string, unknown> }) {
   return createACP({
     harnessId: 'antigravity',
     clientApp: AGY_CLIENT_APP,
@@ -809,10 +703,7 @@ export function createAntigravityHarness(options: {
     executable: 'agy',
     args: ['acp', '--disable-telemetry'],
     mcpServers: Object.fromEntries(
-      Object.entries(options.mcpServers).map(([name, server]) => [
-        name,
-        acpMcpServer(server, options.home),
-      ]),
+      Object.entries(options.mcpServers).map(([name, server]) => [name, acpMcpServer(server)]),
     ),
     // The thinking level is part of the model's id (antigravityModelId): session/set_model.
     modelMapping: { type: 'session-model', path: 'modelId' },

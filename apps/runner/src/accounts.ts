@@ -19,7 +19,6 @@ import {
   fenceRemoved,
   installAgy,
   keepLogin,
-  keychainlessHome,
   machineAgyLogin,
   signInDir,
 } from './harness/antigravity.js'
@@ -136,12 +135,14 @@ export type Identity = { email?: string; plan?: string; org?: string }
 type Done = { ok: boolean; error?: string; models?: string[] } & Identity
 
 /**
- * Antigravity's sign-in: on a Mac in a home with no Keychain, so that it saves its login in its
- * folder's file for keepLogin, never over the Mac's own login (harness/antigravity.ts).
+ * Antigravity's sign-in: bypasses the OS Keychain/keyring so that it saves its login in its
+ * folder's file for keepLogin, never over the machine's own login (harness/antigravity.ts).
  */
-function antigravitySignInEnv(dir: string): Record<string, string> {
-  const home = keychainlessHome(dir)
-  return { AGY_CLI_DISABLE_AUTO_UPDATE: '1', ...(home ? { HOME: home } : {}) }
+function antigravitySignInEnv(): Record<string, string> {
+  return {
+    AGY_CLI_DISABLE_AUTO_UPDATE: '1',
+    AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1',
+  }
 }
 
 /** One running vendor login. */
@@ -196,7 +197,7 @@ class Login {
       env: harnessEnv({
         ...configEnv(account),
         BROWSER: 'false',
-        ...(account.provider === 'antigravity' ? antigravitySignInEnv(dir!) : {}),
+        ...(account.provider === 'antigravity' ? antigravitySignInEnv() : {}),
       }),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
