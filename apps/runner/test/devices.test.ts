@@ -38,11 +38,14 @@ import {
   remapIosTouch,
 } from '../src/devices/input-bridge.js'
 import {
+  FROZEN_AVD_CONFIRM_PROBES,
   FROZEN_AVD_MIN_AGE_SECONDS,
   LocalDeviceHost,
   PEER_HEARTBEAT_TIMEOUT_MS,
   PeerRegistry,
+  brigadeEmulatorTag,
   buildHubArgs,
+  buildHubEnv,
   detectAndroidSdk,
   findHeadlessAvdProcesses,
   parseAdbEmulatorPorts,
@@ -2138,7 +2141,7 @@ test('DeviceManager restores iOS independently of Android failures, retries tran
   }
 })
 
-test('parseAdbEmulatorPorts, parsePsEtimeSeconds, and findHeadlessAvdProcesses isolate offline headless AVDs with elapsed uptime', () => {
+test('parseAdbEmulatorPorts, parsePsEtimeSeconds, buildHubEnv, and findHeadlessAvdProcesses isolate Brigade-owned offline headless AVDs', () => {
   const ports = parseAdbEmulatorPorts(
     [
       'List of devices attached',
@@ -2160,29 +2163,50 @@ test('parseAdbEmulatorPorts, parsePsEtimeSeconds, and findHeadlessAvdProcesses i
   assert.equal(parsePsEtimeSeconds('1-24:00:00'), null)
   assert.equal(parsePsEtimeSeconds('not-a-time'), null)
 
+  const tag = brigadeEmulatorTag('/tmp/brigade-state')
+  assert.match(tag, /^brigade\.host=[0-9a-f]{12}$/)
+  assert.equal(brigadeEmulatorTag('/tmp/brigade-state'), tag)
+  assert.notEqual(brigadeEmulatorTag('/tmp/other-state'), tag)
+
+  const hubEnv = buildHubEnv({}, '/tmp/brigade-state/hub', tag)
+  assert.equal(hubEnv.EXPO_DEVICE_HUB_STATE_DIR, '/tmp/brigade-state/hub')
+  assert.equal(hubEnv.EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS, `-prop ${tag}`)
+  const withExisting = buildHubEnv(
+    { EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS: '-writable-system' },
+    '/tmp/brigade-state/hub',
+    tag,
+  )
+  assert.equal(withExisting.EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS, `-writable-system -prop ${tag}`)
+  const deduped = buildHubEnv(withExisting, '/tmp/brigade-state/hub', tag)
+  assert.equal(deduped.EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS, `-writable-system -prop ${tag}`)
+
   const psOut = [
-    '37197 1-02:03:04 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-audio -no-window -port 5554',
-    // SDK path containing spaces is still recognized.
-    '38000      05:30 /Users/Jane Doe/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-window -port 5556',
+    `37197 1-02:03:04 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-audio -no-window -port 5554 -prop ${tag}`,
+    // SDK path containing spaces and multiple -prop flags is still recognized.
+    `38000      05:30 /Users/Jane Doe/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-window -port 5556 -prop foo=bar -prop ${tag}`,
+    // External headless emulator without our ownership tag: never matched.
+    '38500      12:00 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-window -port 5566',
+    // Emulator owned by a different Brigade host: never matched.
+    '38600      12:00 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-window -port 5568 -prop brigade.host=000000000000',
     // Read-only headless instance does not own the AVD write lock: never matched.
-    '39000      12:00 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-window -read-only -port 5558',
+    `39000      12:00 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-window -read-only -port 5558 -prop ${tag}`,
     // Interactive Android Studio window (no -no-window): never matched.
-    '41000      12:00 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64 -avd Pixel_9_Pro -port 5560',
+    `41000      12:00 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64 -avd Pixel_9_Pro -port 5560 -prop ${tag}`,
     // Different AVD: never matched.
-    '42000      12:00 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_8 -no-window -port 5562',
+    `42000      12:00 /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_8 -no-window -port 5562 -prop ${tag}`,
     // Unrelated process mentioning the flags: never matched.
-    '43000      12:00 node script.js -avd Pixel_9_Pro -no-window -port 5554',
+    `43000      12:00 node script.js -avd Pixel_9_Pro -no-window -port 5554 -prop ${tag}`,
     // Malformed etime: never matched.
-    '44000       oops /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-window -port 5564',
+    `44000       oops /Users/me/Library/Android/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64-headless -avd Pixel_9_Pro -no-window -port 5564 -prop ${tag}`,
   ].join('\n')
-  assert.deepEqual(findHeadlessAvdProcesses(psOut, 'Pixel_9_Pro'), [
+  assert.deepEqual(findHeadlessAvdProcesses(psOut, 'Pixel_9_Pro', tag), [
     { pid: 37197, port: 5554, elapsedSeconds: ((24 + 2) * 60 + 3) * 60 + 4 },
     { pid: 38000, port: 5556, elapsedSeconds: 330 },
   ])
 })
 
 test(
-  'LocalDeviceHost.bootDevice spares cold-booting independent AVDs, reaps aged frozen offline AVDs without unlinking locks, and deduplicates concurrent boots',
+  'LocalDeviceHost.bootDevice preserves external/cold-booting/transiently-offline AVDs, reaps persistently frozen Brigade-owned AVDs without unlinking locks, and deduplicates concurrent boots',
   { skip: process.platform === 'win32' },
   async () => {
     const root = await mkdtemp(join(tmpdir(), 'brigade-reap-avd-'))
@@ -2192,44 +2216,55 @@ test(
     await mkdir(avdDir, { recursive: true })
     const lockFile = join(avdDir, 'hardware-qemu.ini.lock')
     const multiLockFile = join(avdDir, 'multiinstance.lock')
+    const stateDir = join(root, 'state')
+    const tag = brigadeEmulatorTag(stateDir)
 
-    // Spawn a stand-in headless qemu binary whose argv[0] matches qemu-system-* on port 5554.
     const fakeQemuBin = join(root, 'qemu-system-aarch64-headless')
     await symlink(process.execPath, fakeQemuBin)
-    const staleQemu = spawn(
-      fakeQemuBin,
-      [
-        '-e',
-        'setInterval(() => {}, 60000)',
-        '--',
-        '-avd',
-        'Pixel_9_Pro',
-        '-no-window',
-        '-port',
-        '5554',
-      ],
-      { stdio: 'ignore' },
-    )
-    assert.ok(staleQemu.pid && staleQemu.pid > 1)
-    await writeFile(lockFile, `${staleQemu.pid}\0`)
-    await writeFile(multiLockFile, '')
-    const exited = new Promise<void>((resolve) => staleQemu.once('exit', () => resolve()))
+    const spawnFakeQemu = (extra: string[]) =>
+      spawn(
+        fakeQemuBin,
+        [
+          '-e',
+          'setInterval(() => {}, 60000)',
+          '--',
+          '-avd',
+          'Pixel_9_Pro',
+          '-no-window',
+          '-port',
+          '5554',
+          ...extra,
+        ],
+        { stdio: 'ignore' },
+      )
 
-    // Fake adb reports emulator-5554 as offline until the stale process exits.
+    // Start an external headless emulator (no Brigade ownership tag) on port 5554.
+    const externalQemu = spawnFakeQemu([])
+    assert.ok(externalQemu.pid && externalQemu.pid > 1)
+    let ownedQemu: ReturnType<typeof spawn> | undefined
+
     const adbPath = join(sdk, 'platform-tools', 'adb')
-    await writeFile(
-      adbPath,
-      [
-        '#!/bin/sh',
-        'if [ "$1" = "devices" ]; then',
-        '  echo "List of devices attached"',
-        `  if kill -0 ${staleQemu.pid} 2>/dev/null; then printf "emulator-5554\\toffline\\n"; fi`,
-        '  exit 0',
-        'fi',
-        'exit 1',
-      ].join('\n'),
-      { mode: 0o755 },
-    )
+    const writeAdb = async (pid: number, mode: 'offline' | 'transient') => {
+      const marker = join(root, `probe-${pid}`)
+      await rm(marker, { force: true }).catch(() => undefined)
+      await writeFile(
+        adbPath,
+        [
+          '#!/bin/sh',
+          'if [ "$1" = "devices" ]; then',
+          '  echo "List of devices attached"',
+          `  if ! kill -0 ${pid} 2>/dev/null; then exit 0; fi`,
+          mode === 'transient'
+            ? `  if [ -f "${marker}" ]; then printf "emulator-5554\\tdevice\\n"; else touch "${marker}"; printf "emulator-5554\\toffline\\n"; fi`
+            : '  printf "emulator-5554\\toffline\\n"',
+          '  exit 0',
+          'fi',
+          'if [ "$3" = "shell" ] && [ "$4" = "true" ]; then exit 0; fi',
+          'exit 1',
+        ].join('\n'),
+        { mode: 0o755 },
+      )
+    }
 
     let bootCalls = 0
     let failNextBoot = true
@@ -2290,44 +2325,83 @@ test(
     }
 
     try {
-      // 1. Default min-age (FROZEN_AVD_MIN_AGE_SECONDS = 180s) never reaps a freshly-started
-      //    independent headless AVD that is still in a normal cold boot.
       assert.equal(FROZEN_AVD_MIN_AGE_SECONDS, 180)
-      const defaultHost = new LocalDeviceHost(join(root, 'state-default'), process.platform, env)
+      assert.equal(FROZEN_AVD_CONFIRM_PROBES, 3)
+
+      const fastHost = new LocalDeviceHost(stateDir, process.platform, env, undefined, {
+        frozenAvdMinAgeSeconds: 0,
+        frozenAvdConfirmProbes: 3,
+        frozenAvdConfirmIntervalMs: 25,
+      })
+      ;(fastHost as unknown as Record<string, unknown>).hub = stubHub
+
+      // 1. An external headless emulator (missing our -prop ownership tag) is NEVER reaped,
+      //    even when offline and past the age threshold.
+      await writeAdb(externalQemu.pid, 'offline')
+      failNextBoot = true
+      await assert.rejects(() => fastHost.bootDevice(device), /exited with code 1/)
+      assert.equal(bootCalls, 1)
+      assert.equal(externalQemu.exitCode, null)
+      assert.equal(externalQemu.signalCode, null)
+      externalQemu.kill('SIGKILL')
+      await new Promise<void>((resolve) => externalQemu.once('exit', () => resolve()))
+
+      // Now spawn a Brigade-owned headless emulator carrying this host's ownership tag.
+      ownedQemu = spawnFakeQemu(['-prop', tag])
+      assert.ok(ownedQemu.pid && ownedQemu.pid > 1)
+      await writeFile(lockFile, `${ownedQemu.pid}\0`)
+      await writeFile(multiLockFile, '')
+      const ownedExited = new Promise<void>((resolve) => ownedQemu!.once('exit', () => resolve()))
+
+      // 2. Default min-age (180s) spares a freshly-started Brigade-owned AVD still cold-booting.
+      await writeAdb(ownedQemu.pid, 'offline')
+      const defaultHost = new LocalDeviceHost(stateDir, process.platform, env)
       ;(defaultHost as unknown as Record<string, unknown>).hub = stubHub
+      bootCalls = 0
       failNextBoot = true
       await assert.rejects(() => defaultHost.bootDevice(device), /exited with code 1/)
       assert.equal(bootCalls, 1)
-      assert.equal(staleQemu.exitCode, null)
-      assert.equal(staleQemu.signalCode, null)
+      assert.equal(ownedQemu.exitCode, null)
+      assert.equal(ownedQemu.signalCode, null)
 
-      // 2. Once past the age threshold, reaps the confirmed offline headless AVD, retries once,
-      //    and never unlinks AVD lock files directly (AOSP reclaims stale locks on next launch).
-      const host = new LocalDeviceHost(join(root, 'state'), process.platform, env, undefined, 0)
-      ;(host as unknown as Record<string, unknown>).hub = stubHub
+      // 3. Even when aged, a single transient ADB offline that recovers on the next probe spares
+      //    the Brigade-owned emulator.
+      await writeAdb(ownedQemu.pid, 'transient')
       bootCalls = 0
       failNextBoot = true
-      const serial = await host.bootDevice(device)
-      await exited
+      await assert.rejects(() => fastHost.bootDevice(device), /exited with code 1/)
+      assert.equal(bootCalls, 1)
+      assert.equal(ownedQemu.exitCode, null)
+      assert.equal(ownedQemu.signalCode, null)
+
+      // 4. Persistently offline across all 3 consecutive probes: reaps the Brigade-owned AVD,
+      //    retries boot once, and leaves AVD lock files untouched for AOSP to reclaim.
+      await writeAdb(ownedQemu.pid, 'offline')
+      bootCalls = 0
+      failNextBoot = true
+      const serial = await fastHost.bootDevice(device)
+      await ownedExited
       assert.equal(serial, 'emulator-5554')
       assert.equal(bootCalls, 2)
       await assert.doesNotReject(() => stat(lockFile))
       await assert.doesNotReject(() => stat(multiLockFile))
 
-      // 3. Concurrent bootDevice calls for the same AVD share a single in-flight boot and never collide.
+      // 5. Concurrent bootDevice calls for the same AVD share a single in-flight boot and never collide.
       holdNextBoot = true
-      const first = host.bootDevice(device)
-      const second = host.bootDevice(device)
+      const first = fastHost.bootDevice(device)
+      const second = fastHost.bootDevice(device)
       for (let i = 0; i < 50 && !holdBoot; i++) await new Promise((r) => setTimeout(r, 10))
       assert.equal(bootCalls, 3)
       holdBoot!()
       assert.deepEqual(await Promise.all([first, second]), ['emulator-5554', 'emulator-5554'])
       assert.equal(bootCalls, 3)
     } finally {
-      try {
-        staleQemu.kill('SIGKILL')
-      } catch {
-        // Already exited.
+      for (const child of [externalQemu, ownedQemu]) {
+        try {
+          child?.kill('SIGKILL')
+        } catch {
+          // Already exited.
+        }
       }
       await new Promise<void>((resolve) => fakeHub.close(() => resolve()))
       await rm(root, { recursive: true, force: true })
