@@ -453,9 +453,11 @@ export async function seedWorkspace(
     memberId: string | null,
     steps: Draft[],
     answer?: string,
+    /** What it runs on: a turn on another model or effort than the one before is marked so. */
+    run?: { harness: string; model: string | null; effort: string | null },
   ): Draft[] => [
     { type: 'message.user', text, memberId },
-    { type: 'turn.started', teammateId, accountId, turnId: id() },
+    { type: 'turn.started', teammateId, accountId, turnId: id(), ...run },
     ...steps.map((s) => ({ ...s, teammateId })),
     ...(answer
       ? [
@@ -547,6 +549,7 @@ export async function seedWorkspace(
           },
         ],
         'The pricing cards used `bg-white`, so they ignored the theme. They now use `bg-card` and `text-card-foreground`, and the tests pass. Kai is reviewing the pull request; I will tell you once it is done.',
+        { harness: 'claude_code', model: 'claude-opus-5-5', effort: 'high' },
       ),
       // Woken by its review's report (src/reviews.ts).
       ...turn(
@@ -556,6 +559,8 @@ export async function seedWorkspace(
         null,
         [],
         'Kai reviewed it and approved it: nothing to fix. Ready to merge: [acme/web#128](https://github.com/acme/web/pull/128).',
+        // Its effort raised between the two: "Now on Opus 5.5 · Max" above this turn.
+        { harness: 'claude_code', model: 'claude-opus-5-5', effort: 'max' },
       ),
     ],
   })
