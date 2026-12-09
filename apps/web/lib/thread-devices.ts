@@ -57,3 +57,56 @@ export const openedDeviceGone = (
   shown: string | undefined,
   opened: string | undefined,
 ) => shownBefore !== undefined && shown !== shownBefore && opened === shownBefore
+
+// Kept in this browser, all threads under one key, the latest few hundred.
+const LAUNCHES_KEY = 'brigade:device-launches'
+const MAX_LAUNCHES = 20
+const MAX_THREADS = 200
+
+/**
+ * Which device launches to bring in front, once each: those live now that were not brought in
+ * front yet (`seen`). A launch seen running here that stopped (`wasLive`, no longer `live`) is
+ * forgotten, so its next launch comes in front again. `seen` outlives the thread's view (kept in
+ * this browser): coming back to a thread whose simulator still runs leaves its panel as it was
+ * left, closed or open.
+ */
+export function deviceLaunches(
+  seen: readonly string[],
+  wasLive: readonly string[],
+  live: readonly string[],
+): { show: string[]; seen: string[] } {
+  const kept = seen.filter((launch) => live.includes(launch) || !wasLive.includes(launch))
+  const show = live.filter((launch) => !kept.includes(launch))
+  return { show, seen: [...kept, ...show].slice(-MAX_LAUNCHES) }
+}
+
+type StoredLaunches = Record<string, { launches: string[]; at: number }>
+
+function readLaunches(): StoredLaunches {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LAUNCHES_KEY) ?? '{}') as unknown
+    return parsed && typeof parsed === 'object' ? (parsed as StoredLaunches) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** The device launches of a thread already brought in front in this browser. */
+export function readSeenLaunches(threadId: string): string[] {
+  const launches = readLaunches()[threadId]?.launches
+  return Array.isArray(launches) ? launches.filter((l) => typeof l === 'string') : []
+}
+
+export function rememberSeenLaunches(threadId: string, launches: string[]) {
+  try {
+    const store = readLaunches()
+    if (launches.length) store[threadId] = { launches, at: Date.now() }
+    else delete store[threadId]
+    const kept = Object.entries(store)
+      .sort(([, a], [, b]) => (b.at ?? 0) - (a.at ?? 0))
+      .slice(0, MAX_THREADS)
+    localStorage.setItem(LAUNCHES_KEY, JSON.stringify(Object.fromEntries(kept)))
+  } catch {
+    // Full or blocked: a launch may come in front again on coming back.
+  }
+}

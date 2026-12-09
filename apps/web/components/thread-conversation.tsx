@@ -217,7 +217,13 @@ import {
   type SideTab,
   type ThreadSide,
 } from '@/lib/thread-side'
-import { deviceAvd, deviceLaunchKey } from '@/lib/thread-devices'
+import {
+  deviceAvd,
+  deviceLaunches,
+  deviceLaunchKey,
+  readSeenLaunches,
+  rememberSeenLaunches,
+} from '@/lib/thread-devices'
 import { BrowserPanel, browserAvailable, closeBrowserTab } from '@/components/browser-panel'
 import { SideAway, SidePanel, SideTabsSlot } from '@/components/side-panel'
 import { SideChatContext, SideChatSurface, sideChatMention } from '@/components/side-chat'
@@ -773,19 +779,18 @@ export function ThreadConversation({
     [expanded, onExpand, documents, devices],
   )
   // A device that starts running in the thread (the teammate opened it, or the member in a tab)
-  // comes in front in its tab, once per launch: a tab closed meanwhile stays closed.
+  // comes in front in its tab, once per launch: a tab or panel closed meanwhile stays closed, also
+  // after going to another thread and back (launches kept in this browser, lib/thread-devices.ts).
   const liveDevices = devicesEnabled ? [...devices.values()].filter(deviceLive) : []
   const liveLaunches = liveDevices.map(deviceLaunchKey)
   const liveDevicesKey = liveLaunches.join(' ')
-  const launchedRef = useRef(new Set<string>())
+  const wasLiveRef = useRef<string[]>([])
   useEffect(() => {
-    const launched = launchedRef.current
-    for (const launch of launched) if (!liveLaunches.includes(launch)) launched.delete(launch)
+    const { show, seen } = deviceLaunches(readSeenLaunches(id), wasLiveRef.current, liveLaunches)
+    wasLiveRef.current = liveLaunches
+    rememberSeenLaunches(id, seen)
     liveDevices.forEach((device, i) => {
-      const launch = liveLaunches[i]!
-      if (launched.has(launch)) return
-      launched.add(launch)
-      openDevice(device.deviceId)
+      if (show.includes(liveLaunches[i]!)) openDevice(device.deviceId)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per device launch
   }, [liveDevicesKey])

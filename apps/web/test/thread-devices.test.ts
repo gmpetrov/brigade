@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SequencedEvent } from '@brigade/contracts'
-import { deviceAvd, deviceLaunchKey, openedDeviceGone, threadDevices } from '../lib/thread-devices'
+import {
+  deviceAvd,
+  deviceLaunches,
+  deviceLaunchKey,
+  openedDeviceGone,
+  threadDevices,
+} from '../lib/thread-devices'
 
 const changed = (
   seq: number,
@@ -92,4 +98,18 @@ test('a view drops the device it opened once its tab no longer shows it', () => 
   assert.equal(openedDeviceGone(undefined, 'emulator-5554', 'emulator-5554'), false)
   // Its tab moved from the AVD name to the serial the open answered.
   assert.equal(openedDeviceGone('Pixel_9_Pro', 'emulator-5554', 'emulator-5554'), false)
+})
+
+test('a launch comes in front once, also after leaving the thread and coming back', () => {
+  const first = deviceLaunches([], [], ['sim'])
+  assert.deepEqual(first, { show: ['sim'], seen: ['sim'] })
+  // Back on the thread: its view starts with nothing live, then the running simulator.
+  assert.deepEqual(deviceLaunches(first.seen, [], []), { show: [], seen: ['sim'] })
+  assert.deepEqual(deviceLaunches(first.seen, [], ['sim']), { show: [], seen: ['sim'] })
+})
+
+test('a launch that stopped while watched comes in front again on its next launch', () => {
+  const stopped = deviceLaunches(['sim'], ['sim'], [])
+  assert.deepEqual(stopped, { show: [], seen: [] })
+  assert.deepEqual(deviceLaunches(stopped.seen, [], ['sim']), { show: ['sim'], seen: ['sim'] })
 })
