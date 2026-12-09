@@ -4,9 +4,11 @@
 //
 // `agy usage` ignores --gemini-dir and GEMINI_HOME/GEMINI_DIR and reads
 // $HOME/.gemini/antigravity-cli/antigravity-oauth-token (and on macOS, the login Keychain for
-// $HOME). For a Brigade-signed-in account, we run it with a private HOME inside the account's own
-// folder (.usage-home, 0700) holding a 0600 copy of its login — away from the host's ~/.gemini and
-// macOS Keychain, and removed with the account folder when the account is removed.
+// $HOME unless AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1). For a Brigade-signed-in account, we run it
+// with a private HOME inside the account's own folder (.usage-home, 0700) holding a 0600 copy of
+// its login and AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 — away from the host's ~/.gemini and without
+// touching the OS Keychain (which would otherwise pop up "Keychain Not Found" on token refresh).
+// Removed with the account folder when the account is removed.
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -260,7 +262,7 @@ export function readAntigravityLimits(
 
       const env = harnessEnv({
         AGY_CLI_DISABLE_AUTO_UPDATE: '1',
-        ...(usageHome ? { HOME: usageHome } : {}),
+        ...(usageHome ? { HOME: usageHome, AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' } : {}),
       })
       if (usageHome) {
         delete env.GEMINI_HOME

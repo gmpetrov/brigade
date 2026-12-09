@@ -168,7 +168,7 @@ test('runs agy usage --json in a private HOME with the account token and throttl
   const bin = fakeAgy(
     'agy-u1',
     `[ "$1 $2" = "usage --json" ] || exit 9
-printf '%s\\n%s\\n%s\\n%s' "$HOME" "$AGY_CLI_DISABLE_AUTO_UPDATE" "\${GEMINI_HOME:-unset}" "\${GEMINI_DIR:-unset}" > ${JSON.stringify(seenEnv)}
+printf '%s\\n%s\\n%s\\n%s\\n%s' "$HOME" "$AGY_CLI_DISABLE_AUTO_UPDATE" "\${AGY_CLI_FORCE_FILE_TOKEN_STORAGE:-unset}" "\${GEMINI_HOME:-unset}" "\${GEMINI_DIR:-unset}" > ${JSON.stringify(seenEnv)}
 cat "$HOME/.gemini/antigravity-cli/antigravity-oauth-token" > ${JSON.stringify(join(root, 'seen-token.json'))}
 printf '%s' ${JSON.stringify(JSON.stringify(REPLY))}`,
   )
@@ -196,13 +196,14 @@ printf '%s' ${JSON.stringify(JSON.stringify(REPLY))}`,
       null,
     )
 
-    const [usedHome, disableAutoUpdate, geminiHome, geminiDir] = readFileSync(
+    const [usedHome, disableAutoUpdate, forceFileStorage, geminiHome, geminiDir] = readFileSync(
       seenEnv,
       'utf8',
     ).split('\n')
     const usageHome = join(dir, USAGE_HOME_DIR)
     assert.equal(usedHome, usageHome)
     assert.equal(disableAutoUpdate, '1')
+    assert.equal(forceFileStorage, '1')
     assert.equal(geminiHome, 'unset')
     assert.equal(geminiDir, 'unset')
     assert.equal(statSync(usageHome).mode & 0o777, 0o700)
@@ -253,10 +254,10 @@ test('returns null without running agy when token or binary is missing, or when 
 })
 
 test('a machine account runs in the machine home without creating a private usage home', async () => {
-  const seenHome = join(root, 'machine-home.txt')
+  const seenEnv = join(root, 'machine-home.txt')
   const bin = fakeAgy(
     'agy-machine',
-    `printf '%s' "$HOME" > ${JSON.stringify(seenHome)}
+    `printf '%s\\n%s' "$HOME" "\${AGY_CLI_FORCE_FILE_TOKEN_STORAGE:-unset}" > ${JSON.stringify(seenEnv)}
 printf '%s' ${JSON.stringify(JSON.stringify(REPLY))}`,
   )
   const limits = await readAntigravityLimits(
@@ -264,7 +265,7 @@ printf '%s' ${JSON.stringify(JSON.stringify(REPLY))}`,
     { bin },
   )
   assert.equal(limits?.length, 2)
-  assert.equal(readFileSync(seenHome, 'utf8'), process.env.HOME)
+  assert.deepEqual(readFileSync(seenEnv, 'utf8').split('\n'), [process.env.HOME, 'unset'])
 })
 
 test('holds the account while reading and aborts cleanly if the account is removed mid-read', async () => {
