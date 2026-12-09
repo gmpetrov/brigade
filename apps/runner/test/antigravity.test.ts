@@ -497,7 +497,7 @@ test('Antigravity’s builds: Linux and macOS, none on Windows', () => {
   assert.equal(agy.agyBuild('win32', 'x64', false), undefined)
 })
 
-test('Brigade’s tools as Antigravity calls them: mcp_<server>_<tool>, without its own summary', () => {
+test('Brigade’s tools as Antigravity calls them: eager mcp_<server>_<tool> and lazy call_mcp_tool', () => {
   assert.equal(
     agy.mcpToolOf('mcp_ai-sdk-harness-tools_open_ticket', 'ai-sdk-harness-tools'),
     'open_ticket',
@@ -505,6 +505,121 @@ test('Brigade’s tools as Antigravity calls them: mcp_<server>_<tool>, without 
   assert.equal(agy.mcpToolOf('run_command', 'ai-sdk-harness-tools'), undefined)
   assert.deepEqual(agy.callInput({ toolSummary: 'Echo word kiwi', word: 'kiwi' }), { word: 'kiwi' })
   assert.equal(agy.callInput(['x']), undefined)
+
+  // Both eager MCP tools and lazy `call_mcp_tool` are recognized as MCP calls.
+  assert.equal(agy.isAntigravityMcpToolCall({ name: 'mcp_browser_browser_click' }), true)
+  assert.equal(agy.isAntigravityMcpToolCall({ name: 'call_mcp_tool' }), true)
+  assert.equal(agy.isAntigravityMcpToolCall({ name: 'run_command' }), false)
+
+  const toolNames = ['brigade_tools', 'brigade_call']
+  // Eager invocation strips the server prefix and Antigravity's toolSummary.
+  assert.deepEqual(
+    agy.resolveAntigravityHostToolCall({
+      toolCall: {
+        name: 'mcp_ai-sdk-harness-tools_brigade_tools',
+        rawInput: { toolSummary: 'Find PR tool', names: ['github_create_pull_request'] },
+      },
+      serverName: 'ai-sdk-harness-tools',
+      toolNames,
+    }),
+    { toolName: 'brigade_tools', input: { names: ['github_create_pull_request'] } },
+  )
+  // Lazy invocation via call_mcp_tool resolves PascalCase fields and object Arguments.
+  assert.deepEqual(
+    agy.resolveAntigravityHostToolCall({
+      toolCall: {
+        name: 'call_mcp_tool',
+        rawInput: {
+          ServerName: 'ai-sdk-harness-tools',
+          ToolName: 'brigade_tools',
+          Arguments: { names: ['github_create_pull_request'] },
+        },
+      },
+      serverName: 'ai-sdk-harness-tools',
+      toolNames,
+    }),
+    { toolName: 'brigade_tools', input: { names: ['github_create_pull_request'] } },
+  )
+  // Lazy invocation with JSON-encoded Arguments string, camelCase fields, or empty/omitted Arguments.
+  assert.deepEqual(
+    agy.resolveAntigravityHostToolCall({
+      toolCall: {
+        name: 'call_mcp_tool',
+        rawInput: {
+          serverName: 'ai-sdk-harness-tools',
+          toolName: 'brigade_call',
+          arguments: '{"name":"github_create_pull_request","input":{"title":"Fix"}}',
+        },
+      },
+      serverName: 'ai-sdk-harness-tools',
+      toolNames,
+    }),
+    {
+      toolName: 'brigade_call',
+      input: { name: 'github_create_pull_request', input: { title: 'Fix' } },
+    },
+  )
+  assert.deepEqual(
+    agy.resolveAntigravityHostToolCall({
+      toolCall: {
+        name: 'call_mcp_tool',
+        rawInput: {
+          ServerName: 'ai-sdk-harness-tools',
+          ToolName: 'brigade_tools',
+        },
+      },
+      serverName: 'ai-sdk-harness-tools',
+      toolNames,
+    }),
+    { toolName: 'brigade_tools', input: {} },
+  )
+  // Calls targeting another MCP server (e.g. browser), unknown host tools, or invalid Arguments do not resolve.
+  assert.equal(
+    agy.resolveAntigravityHostToolCall({
+      toolCall: {
+        name: 'call_mcp_tool',
+        rawInput: {
+          ServerName: 'browser',
+          ToolName: 'browser_click',
+          Arguments: { selector: '#ok' },
+        },
+      },
+      serverName: 'ai-sdk-harness-tools',
+      toolNames,
+    }),
+    undefined,
+  )
+  assert.equal(
+    agy.resolveAntigravityHostToolCall({
+      toolCall: {
+        name: 'call_mcp_tool',
+        rawInput: {
+          ServerName: 'ai-sdk-harness-tools',
+          ToolName: 'not_registered',
+          Arguments: {},
+        },
+      },
+      serverName: 'ai-sdk-harness-tools',
+      toolNames,
+    }),
+    undefined,
+  )
+  assert.equal(
+    agy.resolveAntigravityHostToolCall({
+      toolCall: {
+        name: 'call_mcp_tool',
+        rawInput: {
+          ServerName: 'ai-sdk-harness-tools',
+          ToolName: 'brigade_tools',
+          Arguments: 'not valid json',
+        },
+      },
+      serverName: 'ai-sdk-harness-tools',
+      toolNames,
+    }),
+    undefined,
+  )
+
   // The browser's MCP server, as ACP takes a stdio server: its env as pairs.
   assert.deepEqual(agy.acpMcpServer({ command: 'node', args: ['relay.js'], env: { A: '1' } }), {
     command: 'node',

@@ -135,10 +135,13 @@ user on a cloud computer, and is handed over across a runner update.
   it fails with Google's "Unknown model ID" until it is; conversely, newer accounts may no longer
   offer Gemini 3.8 Flash, so title runs use the thread's own model at `low` effort (`titleModel`)
   rather than a fixed model id.
-- **Tools.** Brigade's tools reach it through the adapter's MCP server; Antigravity names an MCP
-  tool `mcp_<server>_<tool>` and adds a `toolSummary` to its input, which `resolveHostToolCall`
-  strips. Because `agy acp` hardcodes `ForceAllToolsEager` on per-session `mcpServers` and silently
-  drops the largest schemas past its shared 20k-token budget (evicting tools such as `open_ticket`,
+- **Tools.** Brigade's tools reach it through the adapter's MCP server. Antigravity invokes eager
+  MCP tools as `mcp_<server>_<tool>` (adding a `toolSummary` to the input) and lazy-loaded MCP
+  tools through its `call_mcp_tool` wrapper (`ServerName`, `ToolName`, `Arguments`);
+  `resolveAntigravityHostToolCall` handles both shapes (stripping `toolSummary`) so
+  `@ai-sdk/harness-acp`'s host-tool relay authorizes the call either way. Because earlier `agy acp`
+  builds hardcoded `ForceAllToolsEager` on per-session `mcpServers` and silently dropped the
+  largest schemas past its shared 20k-token budget (evicting tools such as `open_ticket`,
   `start_preview` and `github_create_pull_request`), Brigade exposes all of its own and connected
   App tools behind two small proxy tools (`brigade_tools` and `brigade_call`,
   `apps/runner/src/harness/antigravity-tools.ts`), lists the available tool names in the appended
