@@ -144,6 +144,7 @@ export class DeviceManager {
   /** iOS devices restored optimistically after simctl failed, waiting for a retry to confirm they are still booted. */
   private readonly pendingVerify = new Map<string, PersistedOpen>()
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
+  private readonly closingUnclaimed = new Set<Promise<void>>()
   private unclaimedScheduled = false
 
   constructor(private readonly options: DeviceManagerOptions) {
@@ -493,9 +494,14 @@ export class DeviceManager {
       const at = key.indexOf(':')
       const sessionId = key.slice(0, at)
       const deviceId = key.slice(at + 1)
-      void this.close({ sessionId, deviceId }).catch((error) =>
-        console.warn(`could not close unclaimed device ${deviceId}: ${String(error)}`),
-      )
+      const closing = this.close({ sessionId, deviceId })
+        .catch((error) =>
+          console.warn(`could not close unclaimed device ${deviceId}: ${String(error)}`),
+        )
+        .finally(() => {
+          this.closingUnclaimed.delete(closing)
+        })
+      this.closingUnclaimed.add(closing)
     }
   }
 
@@ -1034,6 +1040,9 @@ export class DeviceManager {
    * The open devices file stays: the next runner restores them (restore()).
    */
   async stopAll(): Promise<void> {
+    for (const timer of this.timers) clearTimeout(timer)
+    this.timers.clear()
+    await Promise.allSettled([...this.closingUnclaimed])
     await this.saving
     this.inputBridge.closeAll()
     for (const [sessionId, devices] of [...this.openByThread]) {
@@ -1043,8 +1052,6 @@ export class DeviceManager {
         await removeAgentDeviceLauncher(this.options.stateRoot, session)
       }
     }
-    for (const timer of this.timers) clearTimeout(timer)
-    this.timers.clear()
     this.unclaimed.clear()
     this.unclaimedScheduled = false
     this.pendingRestore.clear()

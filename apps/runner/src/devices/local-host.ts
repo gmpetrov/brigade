@@ -3,6 +3,7 @@
 // WebRTC-only mode on 127.0.0.1, runs the local agent-device HTTP daemon, and cleans up orphaned
 // processes on restart.
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -31,6 +32,16 @@ const HUB_READY_TIMEOUT_MS = 30_000
 const HUB_READY_POLL_MS = 50
 const DAEMON_READY_TIMEOUT_MS = 30_000
 const BOOT_TIMEOUT_MS = 180_000
+/**
+ * Minimum process uptime before an offline/unresponsive Brigade-owned headless AVD may be treated
+ * as frozen. Matches `BOOT_TIMEOUT_MS` (and `expo-device-hub`'s own boot timeout) so an emulator
+ * still in a normal cold boot is never reaped.
+ */
+export const FROZEN_AVD_MIN_AGE_SECONDS = BOOT_TIMEOUT_MS / 1_000
+/** Consecutive unresponsive ADB probes required before terminating a Brigade-owned AVD. */
+export const FROZEN_AVD_CONFIRM_PROBES = 3
+/** Delay between consecutive unresponsiveness confirmation probes. */
+export const FROZEN_AVD_CONFIRM_INTERVAL_MS = 2_000
 const SCREENSHOT_TIMEOUT_MS = 20_000
 const IOS_LIST_TIMEOUT_MS = 15_000
 const ADB_LIST_TIMEOUT_MS = 5_000
@@ -425,6 +436,127 @@ export function parseOnlineAdbSerials(stdout: string): string[] {
   return serials
 }
 
+/** Parses `adb devices -l` stdout into console ports of emulator serials by state (`offline` / `device`). */
+export function parseAdbEmulatorPorts(stdout: string): {
+  offline: Set<number>
+  online: Set<number>
+} {
+  const offline = new Set<number>()
+  const online = new Set<number>()
+  for (const rawLine of stdout.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('List of devices') || line.startsWith('* daemon')) continue
+    const parts = line.split(/\s+/)
+    const serial = parts[0]
+    const state = parts[1]
+    const match = serial ? /^emulator-(\d+)$/.exec(serial) : null
+    if (!match?.[1]) continue
+    const port = Number(match[1])
+    if (!Number.isInteger(port)) continue
+    if (state === 'offline') offline.add(port)
+    else if (state === 'device') online.add(port)
+  }
+  return { offline, online }
+}
+
+/** Parses POSIX `ps` `etime` (`[[dd-]hh:]mm:ss`) into elapsed seconds, or `null` if malformed. */
+export function parsePsEtimeSeconds(raw: string): number | null {
+  const match = /^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$/.exec(raw.trim())
+  if (!match) return null
+  const days = match[1] ? Number(match[1]) : 0
+  const hours = match[2] ? Number(match[2]) : 0
+  const minutes = Number(match[3])
+  const seconds = Number(match[4])
+  if (
+    !Number.isSafeInteger(days) ||
+    !Number.isSafeInteger(hours) ||
+    !Number.isSafeInteger(minutes) ||
+    !Number.isSafeInteger(seconds) ||
+    minutes >= 60 ||
+    seconds >= 60 ||
+    (match[1] !== undefined && hours >= 24)
+  ) {
+    return null
+  }
+  return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
+}
+
+/**
+ * Deterministic `-prop` ownership tag passed to every Android emulator launched by this host's
+ * `expo-device-hub` (via `EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS`). Stable across runner restarts for
+ * the same `stateRoot`, while ensuring external emulators are never matched or terminated.
+ */
+export function brigadeEmulatorTag(stateRoot: string): string {
+  const digest = createHash('sha256').update(stateRoot).digest('hex').slice(0, 12)
+  return `brigade.host=${digest}`
+}
+
+/** Builds the environment for `expo-device-hub`, stamping Android emulator launches with `emulatorTag`. */
+export function buildHubEnv(
+  baseEnv: NodeJS.ProcessEnv,
+  hubDataDir: string,
+  emulatorTag: string,
+): NodeJS.ProcessEnv {
+  const existing = baseEnv.EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS?.trim()
+  const hasTag =
+    existing !== undefined &&
+    existing.split(/\s+/).some((tok, idx, arr) => tok === '-prop' && arr[idx + 1] === emulatorTag)
+  const extraArgs = existing
+    ? hasTag
+      ? existing
+      : `${existing} -prop ${emulatorTag}`
+    : `-prop ${emulatorTag}`
+  return {
+    ...baseEnv,
+    EXPO_DEVICE_HUB_STATE_DIR: hubDataDir,
+    EXPO_DEVICE_HUB_EMULATOR_EXTRA_ARGS: extraArgs,
+  }
+}
+
+/**
+ * Finds PIDs, console ports, and elapsed uptimes of headless (`-no-window`), writable
+ * (non-`-read-only`), Brigade-owned (`-prop <ownershipTag>`) Android emulator processes running a
+ * specific AVD from `ps -eo pid=,etime=,command=` output. Never matches external emulators,
+ * interactive windowed emulators, or read-only secondary instances, and handles SDK paths
+ * containing spaces.
+ */
+export function findHeadlessAvdProcesses(
+  psStdout: string,
+  avdName: string,
+  ownershipTag: string,
+): Array<{ pid: number; port: number; elapsedSeconds: number }> {
+  if (!ownershipTag) return []
+  const matches: Array<{ pid: number; port: number; elapsedSeconds: number }> = []
+  for (const rawLine of psStdout.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) continue
+    const pidEnd = line.search(/\s/)
+    if (pidEnd <= 0) continue
+    const pid = Number(line.slice(0, pidEnd))
+    if (!Number.isInteger(pid) || pid <= 1) continue
+    const afterPid = line.slice(pidEnd).trimStart()
+    const etimeEnd = afterPid.search(/\s/)
+    if (etimeEnd <= 0) continue
+    const elapsedSeconds = parsePsEtimeSeconds(afterPid.slice(0, etimeEnd))
+    if (elapsedSeconds === null) continue
+    const cmd = afterPid.slice(etimeEnd).trim()
+    const firstFlag = cmd.search(/\s-/)
+    if (firstFlag === -1) continue
+    const exe = cmd.slice(0, firstFlag).trim()
+    if (!/(?:^|\/)(?:qemu-system-[^\s/]+|emulator)$/.test(exe)) continue
+    const tokens = cmd.slice(firstFlag).trim().split(/\s+/)
+    if (!tokens.includes('-no-window') || tokens.includes('-read-only')) continue
+    if (!tokens.some((tok, idx) => tok === '-prop' && tokens[idx + 1] === ownershipTag)) continue
+    const avdIdx = tokens.indexOf('-avd')
+    if (avdIdx === -1 || tokens[avdIdx + 1] !== avdName) continue
+    const portIdx = tokens.indexOf('-port')
+    const port = portIdx !== -1 ? Number(tokens[portIdx + 1]) : Number.NaN
+    if (!Number.isInteger(port)) continue
+    matches.push({ pid, port, elapsedSeconds })
+  }
+  return matches
+}
+
 const GETPROP_LINE = /^\[(.+?)\]:\s*\[(.*)\]$/
 
 export function parseAdbGetprop(stdout: string): Record<string, string> {
@@ -528,6 +660,12 @@ export function buildHubArgs(options: {
   return args
 }
 
+export type LocalDeviceHostOptions = {
+  readonly frozenAvdMinAgeSeconds?: number
+  readonly frozenAvdConfirmProbes?: number
+  readonly frozenAvdConfirmIntervalMs?: number
+}
+
 export class LocalDeviceHost {
   private toolchain: DeviceToolchain | undefined
   private hub: RunningHub | undefined
@@ -539,6 +677,12 @@ export class LocalDeviceHost {
     RunningHub,
     { attached: Set<string>; attaching: Map<string, Promise<void>> }
   >()
+  /** In-flight device boots keyed by platform + AVD name (or id), preventing concurrent boots of the same device from colliding or reaping each other. */
+  private readonly bootingDevices = new Map<string, Promise<string>>()
+  private readonly emulatorTag: string
+  private readonly frozenAvdMinAgeSeconds: number
+  private readonly frozenAvdConfirmProbes: number
+  private readonly frozenAvdConfirmIntervalMs: number
   readonly peers = new PeerRegistry()
 
   constructor(
@@ -546,7 +690,17 @@ export class LocalDeviceHost {
     private readonly os: NodeJS.Platform = process.platform,
     private readonly env: NodeJS.ProcessEnv = process.env,
     private readonly onPeerExpired?: (peerSessionId: string, reason: string) => void,
-  ) {}
+    options?: LocalDeviceHostOptions,
+  ) {
+    this.emulatorTag = brigadeEmulatorTag(stateRoot)
+    this.frozenAvdMinAgeSeconds = options?.frozenAvdMinAgeSeconds ?? FROZEN_AVD_MIN_AGE_SECONDS
+    this.frozenAvdConfirmProbes = Math.max(
+      1,
+      options?.frozenAvdConfirmProbes ?? FROZEN_AVD_CONFIRM_PROBES,
+    )
+    this.frozenAvdConfirmIntervalMs =
+      options?.frozenAvdConfirmIntervalMs ?? FROZEN_AVD_CONFIRM_INTERVAL_MS
+  }
 
   private get hubStatePath(): string {
     return join(this.stateRoot, 'hub.json')
@@ -830,10 +984,7 @@ export class LocalDeviceHost {
     await mkdir(this.hubDataDir, { recursive: true, mode: 0o700 })
     const port = await reserveLoopbackPort()
     const origin = `http://127.0.0.1:${port}`
-    const env: NodeJS.ProcessEnv = {
-      ...this.hostEnv(),
-      EXPO_DEVICE_HUB_STATE_DIR: this.hubDataDir,
-    }
+    const env = buildHubEnv(this.hostEnv(), this.hubDataDir, this.emulatorTag)
     const args = buildHubArgs({ entryPath: toolchain.hubEntryPath, port, os: this.os, turn })
     const child = spawn(process.execPath, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -1251,22 +1402,141 @@ export class LocalDeviceHost {
     }
   }
 
-  async bootDevice(device: DeviceSummary, turn?: DeviceTurnConfig): Promise<string> {
-    const hub = await this.ensureHub(turn)
-    const res = await this.hubFetch(
-      hub,
-      '/api/devices/boot',
-      {
-        method: 'POST',
-        body: JSON.stringify({ platform: device.platform, id: device.id, name: device.name }),
-      },
-      BOOT_TIMEOUT_MS,
+  /**
+   * Stops a frozen Brigade-owned headless (`-no-window`), writable emulator process holding
+   * `avdName`'s lock so a fresh boot can succeed. Only touches processes that:
+   *  1. Carry this host's `-prop brigade.host=<digest>` ownership tag (external processes are
+   *     always preserved),
+   *  2. Have been running at least `frozenAvdMinAgeSeconds` (past a normal cold boot), and
+   *  3. Remain offline or unresponsive to `adb shell true` across `frozenAvdConfirmProbes`
+   *     consecutive probes (so a transient ADB disconnect or guest reboot never kills a healthy
+   *     emulator).
+   * Never unlinks AVD lock files directly: once the dead PID is gone, AOSP's filelock
+   * implementation reclaims stale locks atomically on the next launch.
+   */
+  private async reapFrozenAvd(avdName: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+    if (this.os === 'win32') return false
+    const psOut = await run('ps', ['-eo', 'pid=,etime=,command='], {
+      timeout: 5_000,
+      maxBuffer: 4 * 1024 * 1024,
+    }).catch(() => ({ stdout: '' }))
+    let suspects = findHeadlessAvdProcesses(psOut.stdout, avdName, this.emulatorTag).filter(
+      (proc) => proc.elapsedSeconds >= this.frozenAvdMinAgeSeconds,
     )
-    const body = (await res.json().catch(() => ({}))) as {
-      ok?: boolean
-      id?: string
-      serial?: string
-      error?: string
+    if (suspects.length === 0) return false
+
+    for (let attempt = 0; attempt < this.frozenAvdConfirmProbes; attempt++) {
+      if (attempt > 0 && this.frozenAvdConfirmIntervalMs > 0) {
+        await sleep(this.frozenAvdConfirmIntervalMs)
+      }
+      const adbOut = await run('adb', ['devices', '-l'], {
+        env,
+        timeout: ADB_LIST_TIMEOUT_MS,
+      }).catch(() => ({ stdout: '' }))
+      const { offline, online } = parseAdbEmulatorPorts(adbOut.stdout)
+      const stillFrozen: typeof suspects = []
+      for (const proc of suspects) {
+        if (!isProcessAlive(proc.pid)) continue
+        if (offline.has(proc.port)) {
+          stillFrozen.push(proc)
+          continue
+        }
+        if (online.has(proc.port)) {
+          const responsive = await run('adb', ['-s', `emulator-${proc.port}`, 'shell', 'true'], {
+            env,
+            timeout: 3_000,
+          }).then(
+            () => true,
+            () => false,
+          )
+          if (!responsive) stillFrozen.push(proc)
+        }
+      }
+      suspects = stillFrozen
+      if (suspects.length === 0) return false
+    }
+
+    const frozen = suspects
+    for (const { pid } of frozen) {
+      try {
+        process.kill(pid, 'SIGTERM')
+      } catch {
+        // Already exited or not owned by this user.
+      }
+    }
+    for (let i = 0; i < 20 && frozen.some(({ pid }) => isProcessAlive(pid)); i++) {
+      await sleep(100)
+    }
+    for (const { pid } of frozen) {
+      if (isProcessAlive(pid)) {
+        try {
+          process.kill(pid, 'SIGKILL')
+        } catch {
+          // Already exited or not owned by this user.
+        }
+      }
+    }
+    for (let i = 0; i < 10 && frozen.some(({ pid }) => isProcessAlive(pid)); i++) {
+      await sleep(100)
+    }
+    const reaped = frozen.filter(({ pid }) => !isProcessAlive(pid))
+    if (reaped.length === 0) return false
+    const reapedPorts = new Set(reaped.map((p) => p.port))
+    for (let i = 0; i < 15; i++) {
+      const check = await run('adb', ['devices', '-l'], { env, timeout: 3_000 }).catch(() => ({
+        stdout: '',
+      }))
+      const ports = parseAdbEmulatorPorts(check.stdout)
+      if (![...reapedPorts].some((p) => ports.offline.has(p) || ports.online.has(p))) break
+      await sleep(200)
+    }
+    return true
+  }
+
+  async bootDevice(device: DeviceSummary, turn?: DeviceTurnConfig): Promise<string> {
+    const key =
+      device.platform === 'android' && !device.physical
+        ? `android:${device.name}`
+        : `${device.platform}:${device.id}`
+    const inflight = this.bootingDevices.get(key)
+    if (inflight) return inflight
+    const task = this.bootDeviceOnce(device, turn).finally(() => {
+      if (this.bootingDevices.get(key) === task) this.bootingDevices.delete(key)
+    })
+    this.bootingDevices.set(key, task)
+    return task
+  }
+
+  private async bootDeviceOnce(device: DeviceSummary, turn?: DeviceTurnConfig): Promise<string> {
+    const hub = await this.ensureHub(turn)
+    const requestBoot = async () => {
+      const res = await this.hubFetch(
+        hub,
+        '/api/devices/boot',
+        {
+          method: 'POST',
+          body: JSON.stringify({ platform: device.platform, id: device.id, name: device.name }),
+        },
+        BOOT_TIMEOUT_MS,
+      )
+      const body = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        id?: string
+        serial?: string
+        error?: string
+      }
+      return { res, body }
+    }
+    let { res, body } = await requestBoot()
+    if (!res.ok || !body.ok) {
+      // A frozen headless emulator for the same AVD holds its lock and makes a second boot exit 1:
+      // reap the confirmed offline/unresponsive headless process and retry once.
+      if (device.platform === 'android' && !device.physical) {
+        const reaped = await this.reapFrozenAvd(device.name, this.hostEnv())
+        if (reaped) {
+          ;({ res, body } = await requestBoot())
+        }
+      }
     }
     if (!res.ok || !body.ok) {
       // Fallback for never-booted iOS simulators that serve-sim hadn't indexed yet.
