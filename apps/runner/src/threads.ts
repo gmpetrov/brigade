@@ -13,6 +13,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import {
   ANSWER_MESSAGE_TOOL,
   modelEffort,
+  parseEndpointModel,
   runModel,
   ASIDE_TOOLS,
   attachmentLines,
@@ -1333,7 +1334,10 @@ export class Threads {
           // What the harness benchmark compares turns by (docs/harnesses.md).
           harness: spec.teammate.harness,
           model: runModel(spec.teammate.harness, spec.teammate.model),
-          effort: modelEffort(spec.teammate.harness, spec.teammate.model, spec.effort),
+          // An OpenAI-compatible endpoint's models take none (pi.ts, endpointProvider).
+          effort: parseEndpointModel(spec.teammate.model)
+            ? null
+            : modelEffort(spec.teammate.harness, spec.teammate.model, spec.effort),
         })
         seat.turn = []
         seat.spec = spec

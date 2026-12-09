@@ -469,7 +469,8 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
     // not that turn resumed, though no turn.completed ended it.
     let turnFailed = false
     let turnStartedAt: number | undefined
-    // What each teammate's latest turn ran on, and the one under way.
+    // What each teammate's latest turn ran on, and the latest turn's: its usage can come after it
+    // ends (Claude Code's suggestions), until the next turn starts.
     const runs = new Map<string, TurnRun>()
     let turnRun: TurnRun | undefined
     let lastPreview: { previewId: string; status: string } | undefined
@@ -832,8 +833,12 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           break
         case 'usage.updated':
           if (e.limits?.length) limits = e.limits
-          // The account's own model on Default, as its first stream named it (its main loop).
-          if (turnRun && e.model) turnRun.ran ??= e.model
+          // The model it ran, as its first stream on its account named it (its main loop, not an
+          // agent it started): the account's own on Default.
+          if (e.model) {
+            const run = e.teammateId ? runs.get(e.teammateId) : turnRun
+            if (run) run.ran ??= e.model
+          }
           break
         case 'turn.completed':
           add({
@@ -844,7 +849,6 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
             at: Date.parse(e.at),
           })
           turnStartedAt = undefined
-          turnRun = undefined
           background = new Map()
           idle = undefined
           tracker.endTurn()
@@ -898,6 +902,8 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           }
           break
         case 'account.switched':
+          // Another account may run another model (a ChatGPT Free plan's on Codex's Default).
+          if (turnRun && turnStartedAt !== undefined) delete turnRun.ran
           if (e.toAccountId) {
             turnAccount = e.toAccountId
             add({
