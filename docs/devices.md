@@ -150,6 +150,13 @@ Codex):
 - Clean 2D viewport with letterbox-aware normalized pointer/touch capture, desktop keyboard and
   paste forwarding, mobile/tablet on-screen keyboard toggle, Home, Back (Android), Rotate,
   PNG Screenshot download, Close (keep simulator running) and Shut down controls.
+- iOS touches (`DeviceInputBridge`): the view shows serve-sim's frames as they come, never
+  turned, so a point on the video goes to serve-sim as is, whatever orientation it reports (an
+  iPhone turned sideways keeps a portrait Home Screen while serve-sim says `landscape_left`;
+  turning touches by it sent every tap and swipe 90° off). A touch that starts in the bottom 7%
+  of the screen carries serve-sim's bottom edge flag (`edge: 3`) on each of its events, as
+  serve-sim's own client does: iOS starts the swipe up to Home or the App Switcher only for a
+  touch so flagged.
 - The device picker lists **Running** devices, then **Recently used** ones, then folds every
   other simulator under **All simulators**, one row per model with a runtime picker. Xcode makes
   a simulator for every model of every installed runtime (65 on a Mac with five runtimes); the
