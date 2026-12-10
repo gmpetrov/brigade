@@ -70,6 +70,8 @@ export const SAFE_KEYS = new Set([
   'months_active',
   'reason',
   'status',
+  // ai_sign_in_failed: the step a sign-in reached (starting, installing, open_url, verifying).
+  'step',
   // onboarding_answered: where each answer showed in its shuffled list.
   'role_position',
   'team_size_position',

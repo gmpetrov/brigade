@@ -12,6 +12,7 @@ import { getOAuthState } from 'better-auth/api'
 import {
   emissionsOf,
   FIRST_EVENTS,
+  osOf,
   safeProps,
   type AnalyticsProps,
   type AuditInput,
@@ -231,6 +232,59 @@ export function trackLater(
 ) {
   if (!analyticsOn()) return
   background(Promise.resolve(person).then((p) => trackFor(p, event, scope, properties)))
+}
+
+// ---------------------------------------------------------------------------
+// Sign-ins (src/logins.ts, src/hub/runner-messages.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Why a sign-in ended without signing in: its computer said it failed (`error`), went away
+ * for good (`offline`) or restarted (`restarted`), or its account was removed while it ran
+ * (`removed`: the person gave up on it).
+ */
+export type SignInFailure = 'error' | 'offline' | 'restarted' | 'removed'
+
+/**
+ * `ai_sign_in_failed`, with why, the step it reached and how long it ran; never its error's
+ * words, which only the API's logs keep. Not waited on.
+ */
+export function trackSignInFailed(
+  login: {
+    memberId: string
+    computerId: string
+    account: { provider: string }
+    last: { state: string }
+    startedAt?: number
+  },
+  reason: SignInFailure,
+) {
+  if (!analyticsOn()) return
+  background(
+    (async () => {
+      const computer = await prisma.computer.findUnique({
+        where: { id: login.computerId },
+        select: {
+          organizationId: true,
+          workspaceId: true,
+          kind: true,
+          runner: { select: { platform: true } },
+        },
+      })
+      if (!computer) return
+      await trackFor(await personOfMember(login.memberId), 'ai_sign_in_failed', computer, {
+        feature: 'onboarding',
+        provider: login.account.provider,
+        reason,
+        step: login.last.state,
+        kind: computer.kind === 'cloud' ? 'cloud' : 'own_machine',
+        ...(computer.runner && { os: osOf(computer.runner.platform) }),
+        ...(login.startedAt && {
+          duration_s: Math.round((Date.now() - login.startedAt) / 1000),
+        }),
+      })
+    })(),
+  )
 }
 
 // ---------------------------------------------------------------------------

@@ -29,6 +29,8 @@ export type PendingLogin = {
    * on its way before the code came, and on another the code may never have arrived (noteLogin).
    */
   codeOn?: string
+  /** When it began (ms), for how long it ran before it failed (ai_sign_in_failed). */
+  startedAt?: number
 }
 
 /** Whether the account is signed in, as its row says: a seam for tests. */
@@ -53,6 +55,7 @@ export function beginLogin(input: Omit<PendingLogin, 'loginId' | 'last'>): Pendi
     ...input,
     loginId: randomUUID(),
     last: { type: 'account.login', accountId: input.accountId, state: 'starting' },
+    startedAt: Date.now(),
   }
   logins().set(login.loginId, login)
   return login
@@ -180,4 +183,8 @@ export function cancelLogin(accountId: string) {
     loginId: login.loginId,
   })
   endLogin(login.loginId)
+  // Its account removed while it ran: the person gave up on it (ai_sign_in_failed).
+  void import('./analytics.js')
+    .then((a) => a.trackSignInFailed(login, 'removed'))
+    .catch(() => undefined)
 }
