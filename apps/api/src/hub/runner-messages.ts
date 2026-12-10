@@ -12,7 +12,7 @@ import {
   type ApiToRunner,
   type SequencedEvent,
 } from '@brigade/contracts'
-import { trackTurns } from '../analytics.js'
+import { trackSignInFailed, trackTurns } from '../analytics.js'
 import { handlePreviewCall, handlePreviewExpose, notePreviewEvents } from '../app-previews.js'
 import { audit } from '../audit.js'
 import { alignChief } from '../chief-harness.js'
@@ -151,6 +151,7 @@ export async function giveUpLoginsAway(hub: WorkspaceHub, computerId: string, lo
       continue
     }
     endLogin(login.loginId)
+    trackSignInFailed(login, 'offline')
     hub.sendToMember(login.memberId, {
       type: 'account.login',
       accountId: login.accountId,
@@ -458,6 +459,7 @@ async function hello(
       where: { id: login.accountId, status: 'signing_in' },
       data: { status: 'needs_sign_in' },
     })
+    trackSignInFailed(login, 'restarted')
     hub.sendToMember(login.memberId, {
       type: 'account.login',
       accountId: login.accountId,
@@ -617,6 +619,14 @@ export async function noteLogin(
   }
   // Removed meanwhile: it did not sign in, whatever its computer said.
   const error = landed ? message.error : 'This account was removed.'
+  // Its computer said it failed: why, in the logs alone (its words may say whose it is), and
+  // the step it reached in analytics. One removed meanwhile counted as removed (cancelLogin).
+  if (landed && !message.ok) {
+    console.warn(
+      `sign-in of ${login.account.provider} on ${login.computerId} failed at ${login.last.state}: ${maskSecretsIn(message.error ?? 'no error given').slice(0, 300)}`,
+    )
+    trackSignInFailed(login, 'error')
+  }
   hub.sendToMember(login.memberId, {
     type: 'account.login',
     accountId: login.accountId,

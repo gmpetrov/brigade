@@ -28,7 +28,7 @@ import { auth } from '../auth.js'
 import { workspaceLogoKey } from '../bucket.js'
 import { ensureChief } from '../chief.js'
 import { createWorkspaceComputer } from '../cloud.js'
-import { recordOnboardingAnswers } from '../analytics.js'
+import { personOfMember, recordOnboardingAnswers, trackLater } from '../analytics.js'
 import { prisma, Prisma } from '../db.js'
 import { checkDeletionCode, sendDeletionCode, type DeletionTarget } from '../deletion-code.js'
 import { placeNewHub } from '../platform/node.js'
@@ -283,6 +283,23 @@ export const workspaces = new Hono<AppEnv>()
       { send },
     )
     return c.json({ email: user.email })
+  })
+
+  /**
+   * A teammate's first meeting, shown before its first thread (components/first-meeting.tsx):
+   * `first_meeting_viewed`, to tell people who never saw it from those who saw it and sent
+   * nothing. `setup`: Chief asking a new workspace's owner where to look. Analytics alone.
+   */
+  .post('/me/first-meeting', requireWorkspace, async (c) => {
+    const { kind } = await parseBody(
+      c.req.raw,
+      z.object({ kind: z.enum(['setup', 'chief', 'teammate']) }),
+    )
+    trackLater(personOfMember(c.var.scope.memberId), 'first_meeting_viewed', c.var.scope, {
+      feature: 'onboarding',
+      kind,
+    })
+    return c.body(null, 204)
   })
 
   /** The person changes their own name or picture (Settings › Profile, src/profile.ts). */

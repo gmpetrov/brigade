@@ -641,3 +641,78 @@ test(
     assert.equal(await count(), 0)
   },
 )
+
+test(
+  'a failed sign-in says why, the step it reached, its computer and how long it ran, never its error',
+  { skip },
+  async () => {
+    withKey()
+    const organizationId = `org-signin-${run}`
+    const user = await prisma.user.create({
+      data: { id: `u-signin-${run}`, name: 'x', email: `signin-${run}@example.com` },
+    })
+    emails.push(user.email)
+    await prisma.organization.create({
+      data: { id: organizationId, name: organizationId, slug: organizationId },
+    })
+    try {
+      const workspace = await prisma.workspace.create({ data: { organizationId, name: 'w' } })
+      const member = await prisma.member.create({
+        data: { id: `m-signin-${run}`, organizationId, userId: user.id, role: 'owner' },
+      })
+      const computer = await prisma.computer.create({
+        data: {
+          organizationId,
+          workspaceId: workspace.id,
+          memberId: member.id,
+          kind: 'member_machine',
+          name: 'PC',
+          status: 'running',
+        },
+      })
+      await prisma.runner.create({
+        data: {
+          organizationId,
+          workspaceId: workspace.id,
+          computerId: computer.id,
+          tokenHash: `hash-${run}`,
+          platform: 'win32-x64',
+        },
+      })
+      analytics.trackSignInFailed(
+        {
+          memberId: member.id,
+          computerId: computer.id,
+          account: { provider: 'codex' },
+          last: { state: 'installing' },
+          startedAt: Date.now() - 42_000,
+        },
+        'removed',
+      )
+      await analytics.flushAnalytics()
+      const failed = events().find((e) => e.event === 'ai_sign_in_failed')!
+      assert.equal(failed.distinct_id, user.id)
+      assert.equal(failed.properties.provider, 'codex')
+      assert.equal(failed.properties.reason, 'removed')
+      assert.equal(failed.properties.step, 'installing')
+      assert.equal(failed.properties.kind, 'own_machine')
+      assert.equal(failed.properties.os, 'windows')
+      assert.ok(Math.abs(Number(failed.properties.duration_s) - 42) <= 2)
+      assert.deepEqual(failed.properties.$groups, { workspace: workspace.id })
+
+      // A first meeting shown: its kind alone.
+      analytics.trackLater(
+        analytics.personOfMember(member.id),
+        'first_meeting_viewed',
+        { organizationId, workspaceId: workspace.id },
+        { feature: 'onboarding', kind: 'setup' },
+      )
+      await analytics.flushAnalytics()
+      const viewed = events().find((e) => e.event === 'first_meeting_viewed')!
+      assert.equal(viewed.distinct_id, user.id)
+      assert.equal(viewed.properties.kind, 'setup')
+    } finally {
+      await prisma.organization.deleteMany({ where: { id: organizationId } })
+    }
+  },
+)
