@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 
 // A sign-in on a computer whose runner went away. A connection that drops and comes back keeps
 // the sign-ins its runner says it still runs (hello's signIns), where every one was cancelled
@@ -264,4 +264,77 @@ test('a code sent to the computer notes the connection it went on', async () => 
     assert.equal(pending.last.state, 'verifying')
     assert.equal(pending.codeOn, conn.id)
   })
+})
+
+test('a queued sign-in that expires between hello and flushQueue is settled, not left stuck', async () => {
+  const { hub, conn, told } = setup()
+  const { startLogin, loginRows } = await import('../src/logins.js')
+  const prevReady = loginRows.ready
+  const prevRunnerCommand = Object.getOwnPropertyDescriptor(prisma, 'runnerCommand')
+  const sentToRunner: string[] = []
+  conn.socket = { send: (text: string) => void sentToRunner.push(text), close() {} } as never
+  loginRows.ready = async () => false
+  Object.defineProperty(prisma, 'runnerCommand', {
+    value: { findMany: async () => [] },
+    configurable: true,
+  })
+  mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
+  try {
+    // Computer is waking/restarting: dispatch queues account.login.start without sending.
+    hub.runners.delete('c-1')
+    ;(hub as unknown as { restarting: Map<string, { until: number }> }).restarting.set('c-1', {
+      until: Date.now() + 60_000,
+    })
+    await inHub(hub, async () => {
+      const state = await startLogin(
+        {
+          accountId: 'acct-exp',
+          memberId: 'm-1',
+          computerId: 'c-1',
+          account: { id: 'acct-exp', provider: 'codex', source: 'brigade' } as never,
+        },
+        { id: 'c-1', kind: 'cloud' },
+      )
+      assert.equal((state as { state: string }).state, 'starting')
+      // Just before QUEUE_TTL_MS (10 min): hello keeps it via queuedLoginIds.
+      mock.timers.tick(10 * 60_000 - 50)
+      const kept = hub.queuedLoginIds('c-1')
+      assert.equal(kept.length, 1)
+      assert.equal(loginsLost('c-1', kept).length, 0)
+
+      // Clock crosses QUEUE_TTL_MS before flushQueue runs, while the runner is now online.
+      mock.timers.tick(100)
+      ;(hub as unknown as { restarting: Map<string, unknown> }).restarting.delete('c-1')
+      hub.runners.set('c-1', conn)
+      written.length = 0
+      told.length = 0
+      await hub.flushQueue('c-1', conn)
+
+      assert.equal(sentToRunner.length, 0, 'expired start is not sent to the runner')
+      assert.equal(loginForAccount('acct-exp'), undefined, 'live login is cleared')
+      assert.deepEqual(written, [
+        { where: { id: 'acct-exp', status: 'signing_in' }, data: { status: 'needs_sign_in' } },
+      ])
+      assert.equal(told.length, 1)
+      assert.equal((told[0]!.message as { state: string }).state, 'failed')
+
+      // A keepLive retry now starts a fresh attempt rather than returning the stuck one.
+      const retry = await startLogin(
+        {
+          accountId: 'acct-exp',
+          memberId: 'm-1',
+          computerId: 'c-1',
+          account: { id: 'acct-exp', provider: 'codex', source: 'brigade' } as never,
+        },
+        { id: 'c-1', kind: 'cloud' },
+        { keepLive: true },
+      )
+      assert.equal((retry as { state: string }).state, 'starting')
+      assert.equal(sentToRunner.length, 1, 'fresh retry is sent immediately to the online runner')
+    })
+  } finally {
+    mock.timers.reset()
+    loginRows.ready = prevReady
+    if (prevRunnerCommand) Object.defineProperty(prisma, 'runnerCommand', prevRunnerCommand)
+  }
 })

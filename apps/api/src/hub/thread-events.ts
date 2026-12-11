@@ -4,6 +4,7 @@
 // own but noteEvents' failures, which are the running hub's.
 import type { AgentEvent, RunnerToApi, SequencedEvent } from '@brigade/contracts'
 import { noteAccountState } from '../account-health.js'
+import { trackAccountConnected } from '../analytics.js'
 import { prisma, scoped, type Prisma } from '../db.js'
 import type { Session } from '../generated/prisma/client.js'
 import type { AccountStatus, SessionStatus } from '../generated/prisma/enums.js'
@@ -228,19 +229,21 @@ async function noteAccountSwitches(
   }
 }
 
-/** Accounts already signed in on a member's own machine. */
+/**
+ * Accounts already signed in on a member's own machine. `keptSignIns`, when called from hello,
+ * names the sign-ins the runner says it is still running: one whose replayed result is on its way
+ * keeps its row `signing_in` so finishLogin owns the transition and records `sign_in` once.
+ */
 export async function syncMachineLogins(
   computer: { id: string; organizationId: string; workspaceId: string; name: string },
   memberId: string,
   logins: NonNullable<Extract<RunnerToApi, { type: 'hello' }>['machineLogins']>,
+  keptSignIns?: ReadonlySet<string>,
 ) {
   for (const login of logins) {
     // A machine's own logins are its CLIs' (Claude Code, Codex, Antigravity): an API key is
     // only ever added through Brigade.
     if (login.provider === 'openrouter' || login.provider === 'endpoint') continue
-    const existing = await prisma.account.findFirst({
-      where: { computerId: computer.id, memberId, provider: login.provider, source: 'machine' },
-    })
     // What the CLI said of it. Codex's `login status` names no one: what a turn read since
     // (account.identity) stays rather than being cleared at each connection.
     const identity = login.email
@@ -248,29 +251,58 @@ export async function syncMachineLogins(
       : login.provider === 'claude_code'
         ? { email: null, plan: login.plan ?? null, vendorOrg: null }
         : {}
-    // Signed out on the machine while a sign-in from Brigade runs there (the machine's own Claude
-    // login, signing in again): left signing in, its link and code box shown, until it ends.
-    if (existing && !login.loggedIn && loginForAccount(existing.id)) continue
-    if (existing) {
-      await prisma.account.update({
-        where: { id: existing.id },
-        data: login.loggedIn
-          ? {
-              ...identity,
-              // Signed in on the machine itself: ready, also when a sign-in from Brigade was left
-              // under way (a runner that connects has lost any it ran, src/hub/runner-messages.ts).
-              status:
-                existing.status === 'needs_sign_in' || existing.status === 'signing_in'
-                  ? 'ready'
-                  : existing.status,
-            }
-          : { status: 'needs_sign_in' },
+    // Serialized per computer, member and provider so overlapping hellos cannot each create the
+    // same discovered machine row or emit ai_account_connected twice.
+    const connected = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`machine-login:${computer.id}:${memberId}:${login.provider}`}, 0))`
+      const existing = await tx.account.findFirst({
+        where: { computerId: computer.id, memberId, provider: login.provider, source: 'machine' },
       })
-    } else if (login.loggedIn) {
-      const hasDefault = await prisma.account.count({
+      const active =
+        existing && (!login.loggedIn || (existing.status === 'signing_in' && keptSignIns?.size))
+          ? loginForAccount(existing.id)
+          : undefined
+      // Signed out on the machine while a sign-in from Brigade runs there (the machine's own
+      // Claude login, signing in again): left signing in, its link and code box shown, until it
+      // ends.
+      if (existing && !login.loggedIn && active) return false
+      if (existing) {
+        if (login.loggedIn) {
+          // A Brigade sign-in for this machine login is still running on the runner (e.g. a
+          // dropped socket whose account.login.done is about to replay): update identity only so
+          // finishLogin owns the transition to ready and counts it once as sign_in.
+          if (existing.status === 'signing_in' && active && keptSignIns?.has(active.loginId)) {
+            if (Object.keys(identity).length)
+              await tx.account.update({ where: { id: existing.id }, data: identity })
+            return false
+          }
+          if (existing.status === 'needs_sign_in' || existing.status === 'signing_in') {
+            // Signed in on the machine itself: ready, also when a sign-in from Brigade was left
+            // under way (a runner that connects has lost any it ran, src/hub/runner-messages.ts).
+            const { count } = await tx.account.updateMany({
+              where: { id: existing.id, status: { in: ['needs_sign_in', 'signing_in'] } },
+              data: { ...identity, status: 'ready' },
+            })
+            if (count) return true
+            if (Object.keys(identity).length)
+              await tx.account.updateMany({ where: { id: existing.id }, data: identity })
+            return false
+          }
+          if (Object.keys(identity).length)
+            await tx.account.update({ where: { id: existing.id }, data: identity })
+          return false
+        }
+        await tx.account.update({
+          where: { id: existing.id },
+          data: { status: 'needs_sign_in' },
+        })
+        return false
+      }
+      if (!login.loggedIn) return false
+      const hasDefault = await tx.account.count({
         where: { memberId, provider: login.provider, isDefault: true },
       })
-      await prisma.account.create({
+      await tx.account.create({
         data: {
           organizationId: computer.organizationId,
           workspaceId: computer.workspaceId,
@@ -284,6 +316,13 @@ export async function syncMachineLogins(
           ...identity,
         },
       })
+      return true
+    })
+    if (connected) {
+      trackAccountConnected(
+        { memberId, computerId: computer.id, account: { provider: login.provider } },
+        'machine',
+      )
     }
     if (login.loggedIn) await preferWorkingDefault(computer, memberId, login.provider)
   }

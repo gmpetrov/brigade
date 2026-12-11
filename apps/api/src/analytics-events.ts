@@ -136,7 +136,6 @@ export const AUDIT_EVENTS: Record<string, Rule> = {
   // Activation
   'workspace.created': event('workspace_created', 'onboarding'),
   'runner.link_code_issued': event('computer_chosen', 'onboarding'),
-  'account.added': event('ai_account_connected', 'onboarding', (d) => ({ provider: d.provider })),
   'computer.linked': event('runner_connected', 'onboarding', (d, input) => ({
     kind: input.actorType === 'member' ? 'own_machine' : 'cloud',
     os: osOf(d.platform),

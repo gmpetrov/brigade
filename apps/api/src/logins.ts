@@ -138,6 +138,9 @@ export async function startLogin(
     return 'offline' as const
   }
   hub.sendToMember(input.memberId, login.last)
+  // A queued cloud start is tracked once flushQueue actually sends it to the runner.
+  if (sent === 'sent')
+    void import('./analytics.js').then((a) => a.trackSignInStarted(login)).catch(() => undefined)
   return login.last
 }
 

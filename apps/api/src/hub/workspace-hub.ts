@@ -17,11 +17,12 @@ import {
   ENDPOINT_CLOUD_PROTOCOL,
   ENDPOINT_PROTOCOL,
 } from '@brigade/contracts'
+import { trackSignInFailed, trackSignInStarted } from '../analytics.js'
 import { inlineCatalogs, takesCatalogs } from '../catalogs.js'
 import { wake } from '../cloud.js'
 import { prisma } from '../db.js'
 import { beingDeleted } from '../deletion-fence.js'
-import { LOGIN_AWAY_MS, loginsOnComputer } from '../logins.js'
+import { endLogin, LOGIN_AWAY_MS, loginById, loginsOnComputer } from '../logins.js'
 import { lapsedMembers } from '../member-fence.js'
 import { movesOn } from '../move.js'
 import { noteFailure } from '../ops/failures.js'
@@ -40,6 +41,7 @@ import {
 } from '../runner-commands.js'
 import { runnerBundle } from '../routes/runner-install.js'
 import { packCommand, takesParts, unpackCommand } from '../spec-parts.js'
+import { inHub } from './context.js'
 import type { BrowserConn, HubHost, RunnerConn } from './host.js'
 import type { RunnerAway } from '../runner-away.js'
 
@@ -720,6 +722,14 @@ export class WorkspaceHub {
     }
   }
 
+  /** Sign-ins queued for this computer whose start command is still waiting to go (flushQueue). */
+  queuedLoginIds(computerId: string, now = Date.now()) {
+    const list = this.queued.get(computerId) ?? []
+    return list
+      .filter((q) => now - q.at < QUEUE_TTL_MS && q.message.type === 'account.login.start')
+      .map((q) => (q.message as Extract<ApiToRunner, { type: 'account.login.start' }>).loginId)
+  }
+
   /** A runner said hello: what waited for it goes, the kept commands first, in order. */
   async flushQueue(computerId: string, conn: RunnerConn) {
     for (const command of await pendingCommands(computerId)) {
@@ -733,8 +743,37 @@ export class WorkspaceHub {
     this.queued.delete(computerId)
     this.saveQueued()
     // Queued whole (dispatch packs only for the runner connected then).
-    for (const { message, at } of list)
-      if (Date.now() - at < QUEUE_TTL_MS) this.sendToRunner(computerId, message)
+    for (const { message, at } of list) {
+      const login =
+        message.type === 'account.login.start'
+          ? inHub(this, () => loginById(message.loginId))
+          : undefined
+      if (Date.now() - at >= QUEUE_TTL_MS) {
+        // Kept across hello's loginsLost check just before expiry: settle it explicitly so the
+        // account does not stay stuck in signing_in while the runner is online.
+        if (login) {
+          inHub(this, () => endLogin(login.loginId))
+          await prisma.account
+            .updateMany({
+              where: { id: login.accountId, status: 'signing_in' },
+              data: { status: 'needs_sign_in' },
+            })
+            .catch((error: unknown) =>
+              console.error(`expiring queued sign-in ${login.accountId} failed`, error),
+            )
+          trackSignInFailed(login, 'offline')
+          this.sendToMember(login.memberId, {
+            type: 'account.login',
+            accountId: login.accountId,
+            state: 'failed',
+            error: 'The computer did not come online in time. Sign in again.',
+          })
+        }
+        continue
+      }
+      if (message.type === 'account.login.start' && !login) continue
+      if (this.sendToRunner(computerId, message) && login) trackSignInStarted(login)
+    }
   }
 
   /**

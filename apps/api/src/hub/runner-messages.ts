@@ -12,7 +12,7 @@ import {
   type ApiToRunner,
   type SequencedEvent,
 } from '@brigade/contracts'
-import { trackSignInFailed, trackTurns } from '../analytics.js'
+import { trackAccountConnected, trackSignInFailed, trackTurns } from '../analytics.js'
 import { handlePreviewCall, handlePreviewExpose, notePreviewEvents } from '../app-previews.js'
 import { audit } from '../audit.js'
 import { alignChief } from '../chief-harness.js'
@@ -436,14 +436,19 @@ async function hello(
       .then(() => giveHomesBackOnceRestored(computer))
       .catch((error) => console.error(`giving homes back on ${computer.id} failed`, error))
   if (computer.kind === 'member_machine' && computer.memberId && message.machineLogins) {
-    await syncMachineLogins(computer, computer.memberId, message.machineLogins)
+    await syncMachineLogins(
+      computer,
+      computer.memberId,
+      message.machineLogins,
+      message.signIns ? new Set(message.signIns) : undefined,
+    )
     // A login found here may be the workspace owner's only one: their Chief runs on it.
     if (await alignChief(computer.workspaceId, computer.memberId))
       hub.notifyList('teammates.updated')
   }
   // A runner that reconnects has lost any sign-in it was not still running (a restart, or one
   // too old to say). Those this hub never knew (it restarted meanwhile) end too: an account is
-  // never left signing in.
+  // never left signing in. Sign-ins queued while waking are kept for flushQueue below.
   const known = new Set(loginsOnComputer(runner.computerId).map((l) => l.accountId))
   await prisma.account.updateMany({
     where: {
@@ -453,7 +458,8 @@ async function hello(
     },
     data: { status: 'needs_sign_in' },
   })
-  for (const login of loginsLost(runner.computerId, message.signIns)) {
+  const keptSignIns = [...(message.signIns ?? []), ...hub.queuedLoginIds(runner.computerId)]
+  for (const login of loginsLost(runner.computerId, keptSignIns)) {
     endLogin(login.loginId)
     await prisma.account.updateMany({
       where: { id: login.accountId, status: 'signing_in' },
@@ -646,24 +652,45 @@ export async function finishLogin(
   login: PendingLogin,
   message: Extract<RunnerToApi, { type: 'account.login.done' }>,
 ) {
-  const { count } = await prisma.account.updateMany({
-    where: { id: login.accountId, removingAt: null },
-    data: message.ok
-      ? {
-          status: 'ready',
-          exhaustedUntil: null,
-          // A token cannot tell whose it is: the member may have said.
-          email: message.email ?? login.email ?? null,
-          plan: message.plan ?? null,
-          vendorOrg: message.org ?? null,
-          // An endpoint's models, as its /models listed them with this key.
-          ...(message.models && login.baseUrl
-            ? { endpoint: { baseUrl: login.baseUrl, models: message.models } }
-            : {}),
-        }
-      : { status: 'needs_sign_in' },
-  })
+  let becameReady = false
+  let count: number
+  if (message.ok) {
+    const data = {
+      status: 'ready' as const,
+      exhaustedUntil: null,
+      // A token cannot tell whose it is: the member may have said.
+      email: message.email ?? login.email ?? null,
+      plan: message.plan ?? null,
+      vendorOrg: message.org ?? null,
+      // An endpoint's models, as its /models listed them with this key.
+      ...(message.models && login.baseUrl
+        ? { endpoint: { baseUrl: login.baseUrl, models: message.models } }
+        : {}),
+    }
+    // Atomic status transition: if syncMachineLogins already marked this row ready before a
+    // replayed account.login.done arrived, keep writing identity/audit without counting
+    // ai_account_connected a second time.
+    const transitioned = await prisma.account.updateMany({
+      where: { id: login.accountId, removingAt: null, status: { not: 'ready' } },
+      data,
+    })
+    becameReady = transitioned.count > 0
+    count =
+      transitioned.count ||
+      (
+        await prisma.account.updateMany({
+          where: { id: login.accountId, removingAt: null },
+          data,
+        })
+      ).count
+  } else {
+    ;({ count } = await prisma.account.updateMany({
+      where: { id: login.accountId, removingAt: null },
+      data: { status: 'needs_sign_in' },
+    }))
+  }
   if (!count) return false
+  if (becameReady) trackAccountConnected(login, 'sign_in')
   if (message.ok) {
     const resolved = await prisma.ticket.updateManyAndReturn({
       where: {
