@@ -54,8 +54,8 @@ export const RELEASES: ChangelogRelease[] = [
             prs: [1091],
           },
           {
-            title: 'Missed routines run once the computer is back',
-            text: 'A routine whose computer was off no longer loses its run: you get one ticket per computer naming each routine it missed, and each runs once when the computer is back, however many times it was due. A routine whose last run still waits on you is not started again within 20 hours, so it no longer opens the same ticket on every run; a daily routine always runs.',
+            title: 'Missed routines catch up',
+            text: 'A routine whose computer was off no longer just loses its run: you get one ticket per computer naming the routines it missed, and once the computer is back each of them runs once, however many times it was due, unless its next run is minutes away or its last one is still going. A routine whose last run still waits on you is not started again within 20 hours, so it no longer opens the same ticket on every run; a daily routine is not held this way.',
             prs: [1089, 1081],
           },
           {
@@ -65,7 +65,7 @@ export const RELEASES: ChangelogRelease[] = [
           },
           {
             title: 'Teammates read the Board',
-            text: 'A teammate can read the Board as the person its thread works for sees it: what waits on a person and why, what moves, what was done this week and how each routine’s runs went, or one thread’s sub-threads. It sees only what its library access allows.',
+            text: 'A teammate can read the Board as the person its thread works for sees it: what waits on a person and why, what moves, what was done this week and how each routine’s runs went, or one thread’s sub-threads. It sees only what its library access allows, and another member’s private threads only by their titles.',
             prs: [1081],
           },
         ],
@@ -110,7 +110,7 @@ export const RELEASES: ChangelogRelease[] = [
         items: [
           {
             title: 'Threads that could not start',
-            text: 'A turn whose folder could not be restored now fails with an error you can see, and is tried again on its own, instead of a thread left running for hours with nothing happening. In a routine’s run, a tool call quiet for 45 minutes ends the turn the same way.',
+            text: 'A turn whose folder could not be restored now fails with an error you can see, and is tried again on its own when the error was passing, instead of a thread left running for hours with nothing happening. In a routine’s run, a tool call quiet for 45 minutes ends the turn the same way.',
             prs: [1082],
           },
           {
