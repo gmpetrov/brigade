@@ -29,6 +29,130 @@ export type ChangelogRelease = {
 
 export const RELEASES: ChangelogRelease[] = [
   {
+    slug: '2026-12-11',
+    version: '0.9.0',
+    title: 'Tabs beside a thread, side chats and silent routines',
+    summary:
+      'The panel beside a thread becomes tabs: preview, changes, files, terminal and a side chat to ask a question while the thread keeps working, with a real browser tab in Brigade.app. Routines can stay silent until they need you, and a routine whose computer was off runs once it is back. Teammates show live pages of your real components with /ui, and read the Board as you see it.',
+    sections: [
+      {
+        heading: 'Highlights',
+        items: [
+          {
+            title: 'Tabs beside a thread',
+            text: 'The panel on a thread’s right is now made of tabs, remembered per thread: Preview, Changes, Files, Terminal, Computer, Thread details and the files a teammate names, opened from + and shown or hidden with ⌥⌘B. In Brigade.app, a Browser tab opens a real browser beside the thread, with its own cookies, element picking and screenshots to the composer. Going to another thread and back shows the panel at once, as it was left.',
+            prs: [1115, 1127],
+          },
+          {
+            title: 'Side chats',
+            text: 'Open a Side chat from the panel’s + menu to ask a question beside a thread while it keeps working. It runs on the same computer and teammate, in the thread’s own folder, so it sees what the thread made.',
+            prs: [1115],
+          },
+          {
+            title: 'Silent routines',
+            text: 'Make a routine silent and its runs stay out of the sidebar, Today and notifications until they need a person. Failures still reach you under Needs you, and every run stays on its Routines row.',
+            prs: [1091],
+          },
+          {
+            title: 'Missed routines run once the computer is back',
+            text: 'A routine whose computer was off no longer loses its run: you get one ticket per computer naming each routine it missed, and each runs once when the computer is back, however many times it was due. A routine whose last run still waits on you is not started again within 20 hours, so it no longer opens the same ticket on every run; a daily routine always runs.',
+            prs: [1089, 1081],
+          },
+          {
+            title: 'Live pages of real components',
+            text: 'Teammates can show a page built from your repository’s real components with sample data, live in the thread and full screen, beside the sketches they draw. Ask for one with /ui, or for a sketch with /sketch (formerly /visual).',
+            prs: [1108],
+          },
+          {
+            title: 'Teammates read the Board',
+            text: 'A teammate can read the Board as the person its thread works for sees it: what waits on a person and why, what moves, what was done this week and how each routine’s runs went, or one thread’s sub-threads. It sees only what its library access allows.',
+            prs: [1081],
+          },
+        ],
+      },
+      {
+        heading: 'Improvements',
+        items: [
+          {
+            title: 'Getting started',
+            text: 'Starting on a phone, Email me the link sends you the link to finish on a computer, with one reminder a day later. A credential you give in a ticket can go to several teammates at once and hold more than one labelled value, such as a key and its secret.',
+            prs: [1092],
+          },
+          {
+            title: 'Signing in to Claude and Codex',
+            text: 'A sign-in survives a dropped connection or a laptop’s sleep instead of being cancelled, and one on a computer that went away and never came back ends after 20 minutes rather than staying “signing in”. When the computer has to install the CLI first, the card says so and how long it takes.',
+            prs: [1123, 1106],
+          },
+          {
+            title: 'Model changes in a thread',
+            text: 'When a teammate’s turn runs on another model, harness or effort than its turn before, the thread marks it: “Now on Opus 5.5 · Max”.',
+            prs: [1126],
+          },
+          {
+            title: 'Images',
+            text: 'Download and Copy an image shown in a thread or open in the image panel.',
+            prs: [1083],
+          },
+          {
+            title: 'Library on your computers',
+            text: 'Videos, audio and files over 100 MB are no longer copied to every computer: a teammate downloads one only when it needs it, which keeps the library’s copy small.',
+            prs: [1109],
+          },
+          {
+            title: 'Around the dashboard',
+            text: 'The window’s top controls sit on one line under the macOS window buttons, the timeline’s hover card is lighter, with the time above the text, and Brigade.app shows a sidebar card when an update is ready to install, with Restart.',
+            prs: [1110, 1113, 1116],
+          },
+        ],
+      },
+      {
+        heading: 'Fixes',
+        items: [
+          {
+            title: 'Threads that could not start',
+            text: 'A turn whose folder could not be restored now fails with an error you can see, and is tried again on its own, instead of a thread left running for hours with nothing happening. In a routine’s run, a tool call quiet for 45 minutes ends the turn the same way.',
+            prs: [1082],
+          },
+          {
+            title: 'Computers',
+            text: 'A Brigade Cloud computer whose runner a disk restore broke reinstalls it on its own, the library’s files on a computer are linked to their store again after the runner lost track of them, and a damaged cache of a repository repairs itself.',
+            prs: [1087, 1090, 1111],
+          },
+          {
+            title: 'Sidebar',
+            text: 'Deleting the open thread keeps the teammate or project you filtered the sidebar by, instead of going back to Home.',
+            prs: [1085],
+          },
+        ],
+      },
+      {
+        heading: 'Brigade.app',
+        items: [
+          {
+            title: '0.4.12',
+            text: 'Prepares Brigade.app for a feature still being tried; nothing changes in how you use it yet.',
+            prs: [1024],
+          },
+          {
+            title: '0.4.13',
+            text: 'A Browser tab beside a thread opens a real browser in the app, with its own cookies, element picking and screenshots to the composer.',
+            prs: [1115],
+          },
+          {
+            title: '0.4.14',
+            text: 'The dashboard’s sidebar says when an update is downloaded, with Restart, and the app keeps your computer online when another runner runs on the Mac, instead of stopping until it is restarted.',
+            prs: [1116, 1118],
+          },
+          {
+            title: '0.4.15',
+            text: 'A browser tab opened on a link loads its page instead of staying blank.',
+            prs: [1121],
+          },
+        ],
+      },
+    ],
+  },
+  {
     slug: '2026-12-04',
     version: '0.8.0',
     title: 'Sub-threads two levels deep, a model per thread and a new Library',
