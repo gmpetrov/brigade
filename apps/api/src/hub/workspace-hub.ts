@@ -17,12 +17,12 @@ import {
   ENDPOINT_CLOUD_PROTOCOL,
   ENDPOINT_PROTOCOL,
 } from '@brigade/contracts'
-import { trackSignInStarted } from '../analytics.js'
+import { trackSignInFailed, trackSignInStarted } from '../analytics.js'
 import { inlineCatalogs, takesCatalogs } from '../catalogs.js'
 import { wake } from '../cloud.js'
 import { prisma } from '../db.js'
 import { beingDeleted } from '../deletion-fence.js'
-import { LOGIN_AWAY_MS, loginById, loginsOnComputer } from '../logins.js'
+import { endLogin, LOGIN_AWAY_MS, loginById, loginsOnComputer } from '../logins.js'
 import { lapsedMembers } from '../member-fence.js'
 import { movesOn } from '../move.js'
 import { noteFailure } from '../ops/failures.js'
@@ -744,11 +744,33 @@ export class WorkspaceHub {
     this.saveQueued()
     // Queued whole (dispatch packs only for the runner connected then).
     for (const { message, at } of list) {
-      if (Date.now() - at >= QUEUE_TTL_MS) continue
       const login =
         message.type === 'account.login.start'
           ? inHub(this, () => loginById(message.loginId))
           : undefined
+      if (Date.now() - at >= QUEUE_TTL_MS) {
+        // Kept across hello's loginsLost check just before expiry: settle it explicitly so the
+        // account does not stay stuck in signing_in while the runner is online.
+        if (login) {
+          inHub(this, () => endLogin(login.loginId))
+          await prisma.account
+            .updateMany({
+              where: { id: login.accountId, status: 'signing_in' },
+              data: { status: 'needs_sign_in' },
+            })
+            .catch((error: unknown) =>
+              console.error(`expiring queued sign-in ${login.accountId} failed`, error),
+            )
+          trackSignInFailed(login, 'offline')
+          this.sendToMember(login.memberId, {
+            type: 'account.login',
+            accountId: login.accountId,
+            state: 'failed',
+            error: 'The computer did not come online in time. Sign in again.',
+          })
+        }
+        continue
+      }
       if (message.type === 'account.login.start' && !login) continue
       if (this.sendToRunner(computerId, message) && login) trackSignInStarted(login)
     }
