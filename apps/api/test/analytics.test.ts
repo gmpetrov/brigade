@@ -262,6 +262,11 @@ test('the funnel and feature events carry what the plan names', () => {
   )
   assert.equal(one('pull_request.merged', { method: 'squash' })[0]!.properties.by, 'button')
   assert.equal(one('project.created', { repositories: ['a', 'b'] })[0]!.properties.repo_count, 2)
+  assert.deepEqual(
+    one('account.added', { provider: 'claude_code' }),
+    [],
+    'adding an account in signing_in is not connected yet',
+  )
   assert.deepEqual(one('thread.renamed', { title: 'x' }), [], 'an action not mapped sends nothing')
 })
 
@@ -679,6 +684,11 @@ test(
           platform: 'win32-x64',
         },
       })
+      analytics.trackSignInStarted({
+        memberId: member.id,
+        computerId: computer.id,
+        account: { provider: 'codex' },
+      })
       analytics.trackSignInFailed(
         {
           memberId: member.id,
@@ -689,7 +699,23 @@ test(
         },
         'removed',
       )
+      analytics.trackAccountConnected(
+        {
+          memberId: member.id,
+          computerId: computer.id,
+          account: { provider: 'codex' },
+          startedAt: Date.now() - 15_000,
+        },
+        'sign_in',
+      )
       await analytics.flushAnalytics()
+      const started = events().find((e) => e.event === 'ai_sign_in_started')!
+      assert.equal(started.distinct_id, user.id)
+      assert.equal(started.properties.provider, 'codex')
+      assert.equal(started.properties.kind, 'own_machine')
+      assert.equal(started.properties.os, 'windows')
+      assert.deepEqual(started.properties.$groups, { workspace: workspace.id })
+
       const failed = events().find((e) => e.event === 'ai_sign_in_failed')!
       assert.equal(failed.distinct_id, user.id)
       assert.equal(failed.properties.provider, 'codex')
@@ -699,6 +725,52 @@ test(
       assert.equal(failed.properties.os, 'windows')
       assert.ok(Math.abs(Number(failed.properties.duration_s) - 42) <= 2)
       assert.deepEqual(failed.properties.$groups, { workspace: workspace.id })
+
+      const connected = events().find((e) => e.event === 'ai_account_connected')!
+      assert.equal(connected.distinct_id, user.id)
+      assert.equal(connected.properties.provider, 'codex')
+      assert.equal(connected.properties.method, 'sign_in')
+      assert.equal(connected.properties.kind, 'own_machine')
+      assert.equal(connected.properties.os, 'windows')
+      assert.equal(connected.properties.first, true)
+      assert.ok(Math.abs(Number(connected.properties.duration_s) - 15) <= 2)
+      assert.deepEqual(connected.properties.$groups, { workspace: workspace.id })
+
+      // Machine logins discovered by the runner emit ai_account_connected on creation and when
+      // returning from needs_sign_in, never on a routine reconnect while already ready.
+      sent.length = 0
+      const { inHub } = await import('../src/hub/context.js')
+      const { syncMachineLogins } = await import('../src/hub/thread-events.js')
+      const hub = {
+        workspaceId: workspace.id,
+        durable: () => new Map(),
+      } as never
+      await inHub(hub, async () => {
+        await syncMachineLogins(computer, member.id, [{ provider: 'claude_code', loggedIn: true }])
+        await analytics.flushAnalytics()
+        const firstMachine = events().filter((e) => e.event === 'ai_account_connected')
+        assert.equal(firstMachine.length, 1)
+        assert.equal(firstMachine[0]!.properties.provider, 'claude_code')
+        assert.equal(firstMachine[0]!.properties.method, 'machine')
+        assert.equal(firstMachine[0]!.properties.first, false)
+        assert.equal(firstMachine[0]!.properties.duration_s, undefined)
+
+        sent.length = 0
+        await syncMachineLogins(computer, member.id, [{ provider: 'claude_code', loggedIn: true }])
+        await analytics.flushAnalytics()
+        assert.equal(
+          events().filter((e) => e.event === 'ai_account_connected').length,
+          0,
+          'routine reconnect emits nothing',
+        )
+
+        await syncMachineLogins(computer, member.id, [{ provider: 'claude_code', loggedIn: false }])
+        await syncMachineLogins(computer, member.id, [{ provider: 'claude_code', loggedIn: true }])
+        await analytics.flushAnalytics()
+        const back = events().filter((e) => e.event === 'ai_account_connected')
+        assert.equal(back.length, 1, 'signing back in on the machine emits once')
+        assert.equal(back[0]!.properties.method, 'machine')
+      })
 
       // A first meeting shown: its kind alone.
       analytics.trackLater(

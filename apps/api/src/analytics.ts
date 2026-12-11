@@ -235,7 +235,7 @@ export function trackLater(
 }
 
 // ---------------------------------------------------------------------------
-// Sign-ins (src/logins.ts, src/hub/runner-messages.ts)
+// Sign-ins and AI accounts (src/logins.ts, src/hub/runner-messages.ts, src/hub/thread-events.ts)
 // ---------------------------------------------------------------------------
 
 /**
@@ -245,25 +245,23 @@ export function trackLater(
  */
 export type SignInFailure = 'error' | 'offline' | 'restarted' | 'removed'
 
-/**
- * `ai_sign_in_failed`, with why, the step it reached and how long it ran; never its error's
- * words, which only the API's logs keep. Not waited on.
- */
-export function trackSignInFailed(
-  login: {
-    memberId: string
-    computerId: string
-    account: { provider: string }
-    last: { state: string }
-    startedAt?: number
-  },
-  reason: SignInFailure,
+type AccountEventRef = {
+  memberId: string
+  computerId: string
+  account: { provider: string }
+  startedAt?: number
+}
+
+function trackAccountEvent(
+  ref: AccountEventRef,
+  event: 'ai_sign_in_started' | 'ai_account_connected' | 'ai_sign_in_failed',
+  extra: AnalyticsProps = {},
 ) {
   if (!analyticsOn()) return
   background(
     (async () => {
       const computer = await prisma.computer.findUnique({
-        where: { id: login.computerId },
+        where: { id: ref.computerId },
         select: {
           organizationId: true,
           workspaceId: true,
@@ -272,19 +270,51 @@ export function trackSignInFailed(
         },
       })
       if (!computer) return
-      await trackFor(await personOfMember(login.memberId), 'ai_sign_in_failed', computer, {
+      await trackFor(await personOfMember(ref.memberId), event, computer, {
         feature: 'onboarding',
-        provider: login.account.provider,
-        reason,
-        step: login.last.state,
+        provider: ref.account.provider,
         kind: computer.kind === 'cloud' ? 'cloud' : 'own_machine',
         ...(computer.runner && { os: osOf(computer.runner.platform) }),
-        ...(login.startedAt && {
-          duration_s: Math.round((Date.now() - login.startedAt) / 1000),
-        }),
+        ...extra,
       })
     })(),
   )
+}
+
+/** `ai_sign_in_started`, when a sign-in is dispatched to a computer. Not waited on. */
+export function trackSignInStarted(login: AccountEventRef) {
+  trackAccountEvent(login, 'ai_sign_in_started')
+}
+
+/**
+ * `ai_account_connected`, once an AI account is actually ready: after a sign-in succeeds
+ * (`sign_in`, with how long it took) or when a runner finds a working login on the member's
+ * own computer (`machine`). Not waited on.
+ */
+export function trackAccountConnected(ref: AccountEventRef, method: 'sign_in' | 'machine') {
+  trackAccountEvent(ref, 'ai_account_connected', {
+    method,
+    ...(method === 'sign_in' && ref.startedAt
+      ? { duration_s: Math.max(0, Math.round((Date.now() - ref.startedAt) / 1000)) }
+      : {}),
+  })
+}
+
+/**
+ * `ai_sign_in_failed`, with why, the step it reached and how long it ran; never its error's
+ * words, which only the API's logs keep. Not waited on.
+ */
+export function trackSignInFailed(
+  login: AccountEventRef & { last: { state: string } },
+  reason: SignInFailure,
+) {
+  trackAccountEvent(login, 'ai_sign_in_failed', {
+    reason,
+    step: login.last.state,
+    ...(login.startedAt
+      ? { duration_s: Math.max(0, Math.round((Date.now() - login.startedAt) / 1000)) }
+      : {}),
+  })
 }
 
 // ---------------------------------------------------------------------------

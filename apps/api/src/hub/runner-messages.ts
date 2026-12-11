@@ -12,7 +12,7 @@ import {
   type ApiToRunner,
   type SequencedEvent,
 } from '@brigade/contracts'
-import { trackSignInFailed, trackTurns } from '../analytics.js'
+import { trackAccountConnected, trackSignInFailed, trackTurns } from '../analytics.js'
 import { handlePreviewCall, handlePreviewExpose, notePreviewEvents } from '../app-previews.js'
 import { audit } from '../audit.js'
 import { alignChief } from '../chief-harness.js'
@@ -626,6 +626,8 @@ export async function noteLogin(
       `sign-in of ${login.account.provider} on ${login.computerId} failed at ${login.last.state}: ${maskSecretsIn(message.error ?? 'no error given').slice(0, 300)}`,
     )
     trackSignInFailed(login, 'error')
+  } else if (landed && message.ok) {
+    trackAccountConnected(login, 'sign_in')
   }
   hub.sendToMember(login.memberId, {
     type: 'account.login',

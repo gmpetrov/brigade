@@ -138,6 +138,7 @@ export async function startLogin(
     return 'offline' as const
   }
   hub.sendToMember(input.memberId, login.last)
+  void import('./analytics.js').then((a) => a.trackSignInStarted(login)).catch(() => undefined)
   return login.last
 }
 

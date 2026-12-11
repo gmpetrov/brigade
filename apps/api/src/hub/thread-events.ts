@@ -4,6 +4,7 @@
 // own but noteEvents' failures, which are the running hub's.
 import type { AgentEvent, RunnerToApi, SequencedEvent } from '@brigade/contracts'
 import { noteAccountState } from '../account-health.js'
+import { trackAccountConnected } from '../analytics.js'
 import { prisma, scoped, type Prisma } from '../db.js'
 import type { Session } from '../generated/prisma/client.js'
 import type { AccountStatus, SessionStatus } from '../generated/prisma/enums.js'
@@ -252,20 +253,32 @@ export async function syncMachineLogins(
     // login, signing in again): left signing in, its link and code box shown, until it ends.
     if (existing && !login.loggedIn && loginForAccount(existing.id)) continue
     if (existing) {
-      await prisma.account.update({
-        where: { id: existing.id },
-        data: login.loggedIn
-          ? {
-              ...identity,
-              // Signed in on the machine itself: ready, also when a sign-in from Brigade was left
-              // under way (a runner that connects has lost any it ran, src/hub/runner-messages.ts).
-              status:
-                existing.status === 'needs_sign_in' || existing.status === 'signing_in'
-                  ? 'ready'
-                  : existing.status,
-            }
-          : { status: 'needs_sign_in' },
-      })
+      if (login.loggedIn) {
+        if (existing.status === 'needs_sign_in' || existing.status === 'signing_in') {
+          // Signed in on the machine itself: ready, also when a sign-in from Brigade was left
+          // under way (a runner that connects has lost any it ran, src/hub/runner-messages.ts).
+          // Guarded on status so concurrent hellos/syncs emit ai_account_connected at most once.
+          const { count } = await prisma.account.updateMany({
+            where: { id: existing.id, status: { in: ['needs_sign_in', 'signing_in'] } },
+            data: { ...identity, status: 'ready' },
+          })
+          if (count) {
+            trackAccountConnected(
+              { memberId, computerId: computer.id, account: { provider: login.provider } },
+              'machine',
+            )
+          } else if (Object.keys(identity).length) {
+            await prisma.account.updateMany({ where: { id: existing.id }, data: identity })
+          }
+        } else if (Object.keys(identity).length) {
+          await prisma.account.update({ where: { id: existing.id }, data: identity })
+        }
+      } else {
+        await prisma.account.update({
+          where: { id: existing.id },
+          data: { status: 'needs_sign_in' },
+        })
+      }
     } else if (login.loggedIn) {
       const hasDefault = await prisma.account.count({
         where: { memberId, provider: login.provider, isDefault: true },
@@ -284,6 +297,10 @@ export async function syncMachineLogins(
           ...identity,
         },
       })
+      trackAccountConnected(
+        { memberId, computerId: computer.id, account: { provider: login.provider } },
+        'machine',
+      )
     }
     if (login.loggedIn) await preferWorkingDefault(computer, memberId, login.provider)
   }
