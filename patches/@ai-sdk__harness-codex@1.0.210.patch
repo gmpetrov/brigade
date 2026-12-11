@@ -1,8 +1,8 @@
 diff --git a/dist/bridge/index.mjs b/dist/bridge/index.mjs
-index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85ff795977 100644
+index 8cd1ef2..bd427b9 100644
 --- a/dist/bridge/index.mjs
 +++ b/dist/bridge/index.mjs
-@@ -966,6 +966,7 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
+@@ -972,6 +972,7 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
  	const textByItem = /* @__PURE__ */ new Map();
  	const reasoningByItem = /* @__PURE__ */ new Map();
  	const nativeToolCalls = /* @__PURE__ */ new Map();
@@ -10,7 +10,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85
  	let resolveCompletion = () => {};
  	const completion = new Promise((resolve) => {
  		resolveCompletion = resolve;
-@@ -991,6 +992,39 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
+@@ -997,6 +998,39 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
  			if (call?.name === "apply_patch" && item.type === "fileChange") call.successConfirmed = item.status === "completed";
  			else if (call?.name === "view_image" && item.type === "imageView") call.successConfirmed = true;
  		}
@@ -50,7 +50,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85
  		const normalized = normalizeItem({
  			item,
  			textByItem,
-@@ -1508,6 +1542,9 @@ function createCodexAppServerRuntime() {
+@@ -1514,6 +1548,9 @@ function createCodexAppServerRuntime() {
  				onRequest: (request) => {
  					const active = activeTurn;
  					const params = asRecord(request.params);
@@ -60,7 +60,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85
  					if (client !== created || active == null || params?.threadId !== active.threadId || params?.turnId !== active.turnId || active.turnId == null) return Promise.reject(/* @__PURE__ */ new Error("Codex app-server requested a tool for an inactive turn."));
  					return handleAppServerRequest({
  						request,
-@@ -1631,8 +1668,50 @@ function createCodexAppServerRuntime() {
+@@ -1637,8 +1674,50 @@ function createCodexAppServerRuntime() {
  				}) }),
  				hook: trustedHook
  			});
@@ -112,7 +112,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85
  				const threadResponse = await raceWithProcess({ operation: runningClient.request({
  					method: threadMethod,
  					params: threadId == null ? {
-@@ -1680,12 +1759,19 @@ function createCodexAppServerRuntime() {
+@@ -1686,12 +1765,19 @@ function createCodexAppServerRuntime() {
  			currentTurn.turnId = readNestedString({
  				value: await raceWithProcess({ operation: runningClient.request({
  					method: "turn/start",
@@ -138,7 +138,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85
  				}) }),
  				path: ["turn", "id"],
  				method: "turn/start"
-@@ -1693,12 +1779,11 @@ function createCodexAppServerRuntime() {
+@@ -1699,12 +1785,11 @@ function createCodexAppServerRuntime() {
  			handler.setTurnId(currentTurn.turnId);
  			userMessageLoop();
  			const result = await raceWithProcess({ operation: handler.waitForCompletion() });
@@ -155,7 +155,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85
  		} catch (error) {
  			if (turn.abortSignal.aborted && currentTurn.turnId != null) {
  				let timer;
-@@ -1742,9 +1827,13 @@ function createCodexAppServerArgs({ cliOverrides = [] } = {}) {
+@@ -1748,9 +1833,13 @@ function createCodexAppServerArgs({ cliOverrides = [] } = {}) {
  }
  function splitModelProviderConfig(codexConfig) {
  	const { model_provider: modelProvider, model_providers: modelProviders, ...threadConfig } = codexConfig;
@@ -170,7 +170,7 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85
  	};
  }
  function createThreadParams({ start, workdir, codexModel, codexConfig }) {
-@@ -1785,6 +1874,28 @@ function createTurnParams({ threadId, start, codexModel, disableEnvironments = f
+@@ -1791,6 +1880,28 @@ function createTurnParams({ threadId, start, codexModel, disableEnvironments = f
  		...start.responseFormat?.type === "json" && start.responseFormat.schema != null ? { outputSchema: start.responseFormat.schema } : {}
  	};
  }
@@ -199,65 +199,53 @@ index 0f84e3c647b5146f16e8dd80528f5b835821fc00..56425151c4b1c7b30724f954ee8d4e85
  function assertCodexThreadPermissions({ response, method }) {
  	const value = asRecord(response);
  	const sandbox = asRecord(value?.sandbox);
-@@ -1794,24 +1905,39 @@ function createDynamicTools(tools) {
- 	const validOriginalNames = new Set(tools.map((tool) => tool.name).filter(isValidDynamicToolName));
- 	const usedAliases = /* @__PURE__ */ new Set();
+@@ -1807,6 +1918,9 @@ function createDynamicTools(tools) {
  	const originalNameByAlias = /* @__PURE__ */ new Map();
+ 	const specs = [];
+ 	const deferredSpecs = [];
 +	// Brigade: a schema marked x-codex-namespace ({ name, description }) puts its tool in that
 +	// namespace as a deferred tool, which the model finds through tool search.
 +	const namespaces = /* @__PURE__ */ new Map();
-+	const specs = tools.map((tool, index) => {
-+		let alias = tool.name;
-+		if (!isValidDynamicToolName(alias) || usedAliases.has(alias)) {
-+			const base = `ai_sdk_tool_${createHash("sha256").update(tool.name).digest("hex").slice(0, 16)}`;
-+			alias = base;
-+			let suffix = index;
-+			while (usedAliases.has(alias) || validOriginalNames.has(alias)) alias = `${base}_${suffix++}`;
-+		}
-+		usedAliases.add(alias);
-+		originalNameByAlias.set(alias, tool.name);
+ 	tools.forEach((tool, index) => {
+ 		let alias = tool.name;
+ 		if (!isValidDynamicToolName(alias) || usedAliases.has(alias)) {
+@@ -1817,13 +1931,23 @@ function createDynamicTools(tools) {
+ 		}
+ 		usedAliases.add(alias);
+ 		originalNameByAlias.set(alias, tool.name);
 +		const { "x-codex-namespace": namespace, ...inputSchema } = tool.inputSchema ?? {};
-+		const spec = {
-+			type: "function",
-+			name: alias,
-+			description: tool.description ?? "",
+ 		const spec = {
+ 			type: "function",
+ 			name: alias,
+ 			description: tool.description ?? "",
+-			inputSchema: tool.inputSchema ?? {}
 +			inputSchema
-+		};
-+		if (typeof namespace?.name !== "string" || !isValidDynamicToolName(namespace.name)) return spec;
-+		const group = namespaces.get(namespace.name) ?? {
-+			type: "namespace",
-+			name: namespace.name,
-+			description: typeof namespace.description === "string" ? namespace.description : namespace.name,
-+			tools: []
-+		};
-+		group.tools.push({ ...spec, deferLoading: true });
-+		namespaces.set(namespace.name, group);
-+		return null;
-+	});
+ 		};
+-		if (tool.deferLoading === true) deferredSpecs.push({
++		if (typeof namespace?.name === "string" && isValidDynamicToolName(namespace.name)) {
++			const group = namespaces.get(namespace.name) ?? {
++				type: "namespace",
++				name: namespace.name,
++				description: typeof namespace.description === "string" ? namespace.description : namespace.name,
++				tools: []
++			};
++			group.tools.push({ ...spec, deferLoading: true });
++			namespaces.set(namespace.name, group);
++		} else if (tool.deferLoading === true) deferredSpecs.push({
+ 			...spec,
+ 			deferLoading: true
+ 		});
+@@ -1836,7 +1960,7 @@ function createDynamicTools(tools) {
+ 		tools: deferredSpecs
+ 	});
  	return {
--		specs: tools.map((tool, index) => {
--			let alias = tool.name;
--			if (!isValidDynamicToolName(alias) || usedAliases.has(alias)) {
--				const base = `ai_sdk_tool_${createHash("sha256").update(tool.name).digest("hex").slice(0, 16)}`;
--				alias = base;
--				let suffix = index;
--				while (usedAliases.has(alias) || validOriginalNames.has(alias)) alias = `${base}_${suffix++}`;
--			}
--			usedAliases.add(alias);
--			originalNameByAlias.set(alias, tool.name);
--			return {
--				type: "function",
--				name: alias,
--				description: tool.description ?? "",
--				inputSchema: tool.inputSchema ?? {}
--			};
--		}),
-+		specs: [...specs.filter((spec) => spec != null), ...namespaces.values()],
+-		specs,
++		specs: [...specs, ...namespaces.values()],
  		originalNameByAlias
  	};
  }
 diff --git a/dist/bridge/package.json b/dist/bridge/package.json
-index a27d7c428e17195935587c0c5436943d12f6d677..35ba7e43e0dfd0084db88573e881c2f495adcd6c 100644
+index a27d7c4..faf00a0 100644
 --- a/dist/bridge/package.json
 +++ b/dist/bridge/package.json
 @@ -4,7 +4,7 @@
@@ -265,12 +253,12 @@ index a27d7c428e17195935587c0c5436943d12f6d677..35ba7e43e0dfd0084db88573e881c2f4
    "type": "module",
    "dependencies": {
 -    "@openai/codex": "0.172.0",
-+    "@openai/codex": "0.173.0",
++    "@openai/codex": "0.177.1",
      "ws": "8.21.0"
    }
  }
 diff --git a/dist/bridge/pnpm-lockfile.yaml b/dist/bridge/pnpm-lockfile.yaml
-index c403a95b4a6c4e3e6407b82c2617604acca2edf3..fccb89d1989df6aff7b323b47a2b01a7539aae49 100644
+index c403a95..a11ec4c 100644
 --- a/dist/bridge/pnpm-lockfile.yaml
 +++ b/dist/bridge/pnpm-lockfile.yaml
 @@ -9,51 +9,51 @@ importers:
@@ -279,8 +267,8 @@ index c403a95b4a6c4e3e6407b82c2617604acca2edf3..fccb89d1989df6aff7b323b47a2b01a7
        '@openai/codex':
 -        specifier: 0.172.0
 -        version: 0.172.0
-+        specifier: 0.173.0
-+        version: 0.173.0
++        specifier: 0.177.1
++        version: 0.177.1
        ws:
          specifier: 8.21.0
          version: 8.21.0
@@ -289,55 +277,55 @@ index c403a95b4a6c4e3e6407b82c2617604acca2edf3..fccb89d1989df6aff7b323b47a2b01a7
  
 -  '@openai/codex@0.172.0':
 -    resolution: {integrity: sha512-yHf/6wbw4Zvha2M2ylDhDrU9FgfKLYgV6xSzSjlz3gxQNsiVLkXo+fPGwBqvP0A5geLtZs9wAbq+1v7+ZVWJ0g==}
-+  '@openai/codex@0.173.0':
-+    resolution: {integrity: sha512-DmeLXq5gNEktKqi4k3/VolB8oS5g36gtGbd5Oovuwj7wk5pRbtRb90KOvtUz4+2nZPh2GKC0apNxkVyYz/OD1A==}
++  '@openai/codex@0.177.1':
++    resolution: {integrity: sha512-90tr4hE1orjRuEGOpDnnhZgKhD/pLd/bmHXo79ZCu1JwQy1P8r2iyIbC2ReOC/eHphW0s9rvMmtGSHmBCRQVYA==}
      engines: {node: '>=16'}
      hasBin: true
  
 -  '@openai/codex@0.172.0-darwin-arm64':
 -    resolution: {integrity: sha512-B239wE7pGeOmjylfqLymDIwuL4QgQR7pQZc5phHpZ3t8UVkno9AS3dNPEprm7AzZHw3kf2I6Uf+uOFfjGegELQ==}
-+  '@openai/codex@0.173.0-darwin-arm64':
-+    resolution: {integrity: sha512-9Xiqrm1bVDOBQUfJudKTVQZDVZeCtiDUuShI0donyHGffi6aGMZZsf/FnSkvLyg6sL5SoVCBXpQ4dKremESHPw==}
++  '@openai/codex@0.177.1-darwin-arm64':
++    resolution: {integrity: sha512-fkt62/+9me24/hk4qhAR/1TZa32xDOIjk9G3kG2F1ylcopsKMnvGlKELkLk3iSJL8XAkQ/M7hZYGEvQdwAbNPA==}
      engines: {node: '>=16'}
      cpu: [arm64]
      os: [darwin]
  
 -  '@openai/codex@0.172.0-darwin-x64':
 -    resolution: {integrity: sha512-hrL9NQwH9E0WqK8Yofqe6fipE1XDSXx/C2fwSOagXdTRcjYXOrfQ9fSCKaKZXr/xm43ATdsRSjGGAn8IJhGmhA==}
-+  '@openai/codex@0.173.0-darwin-x64':
-+    resolution: {integrity: sha512-P1FTVNIIQKrl5scKxTnpuUIrZUoCnIV9LdoL2I2vB83SUeebFATu/5M+BrZg8bnvR5IoXuu5KSv4kaDKUkgVXg==}
++  '@openai/codex@0.177.1-darwin-x64':
++    resolution: {integrity: sha512-xlseFadMM06qv7w1YBlbgQY0Db7IFs4s6Eec7YKldioj9XiIk09nyhBIHatBVtk3nYWKzaU16e/emtLwniwQlw==}
      engines: {node: '>=16'}
      cpu: [x64]
      os: [darwin]
  
 -  '@openai/codex@0.172.0-linux-arm64':
 -    resolution: {integrity: sha512-qLH5VdeTkPlknWgKkU11IlGMyyxKXp9vcj65libT3Zp4P3Kt7gEbK4YDXlDBqWtA09+fGnIUpWERs6BaNo86DA==}
-+  '@openai/codex@0.173.0-linux-arm64':
-+    resolution: {integrity: sha512-OBxW5N8u2/HvI7NPfcZbT7xivaOZhaM53CYtbzsK/V4iSAKd9YndG72gZNuP9hUFm9bDyj5Zk+uUALxaV/NB7g==}
++  '@openai/codex@0.177.1-linux-arm64':
++    resolution: {integrity: sha512-R9GrySDMC4AgfeBUp+bMJMOfxUVwXbIQukNxUbMmnM2g5A/+PxcirrrprxXmSSeWXPWET3m4DHSddtVyJMlnyw==}
      engines: {node: '>=16'}
      cpu: [arm64]
      os: [linux]
  
 -  '@openai/codex@0.172.0-linux-x64':
 -    resolution: {integrity: sha512-YJq6Wz3PFXV5LZ0OQc3/o+gpM3pLmQ/8n8uM2zF/m0O/8zED+uSPT8Ln1KGRrqR8Q6eon9YdWlhueAunVTZ+eg==}
-+  '@openai/codex@0.173.0-linux-x64':
-+    resolution: {integrity: sha512-1iXZmfXdp3fWRIAeqrExaXVubw695SpJS/HEMM7dfwTVkUdbGK1fVLkQIFT68HNwOAUkHZpvjEDargiRzNfBAg==}
++  '@openai/codex@0.177.1-linux-x64':
++    resolution: {integrity: sha512-Mc+UOWLJuphmX1b19+VbfEF1nGslYIhrI5Rpn69LRFDmadZiC3GyfcV76y7VbT/7mh8/Kvkz9RRvtkceho5VGQ==}
      engines: {node: '>=16'}
      cpu: [x64]
      os: [linux]
  
 -  '@openai/codex@0.172.0-win32-arm64':
 -    resolution: {integrity: sha512-lO+hS8rLV3xS5ZZZCBVfPTAqpI1VENId12qhzZ1jNPUBSzKQBOGKs+GHNplak1RHXXXpgK9UHkPQ3A2IvQ8lJg==}
-+  '@openai/codex@0.173.0-win32-arm64':
-+    resolution: {integrity: sha512-Q/em3nB73EnJJqu2ODtbOtP/D41SYa+H+0GCQt3N6GYN142yKcquyLvqgk4cHJCecZt7Xk14vdoCvJQkf0JRyw==}
++  '@openai/codex@0.177.1-win32-arm64':
++    resolution: {integrity: sha512-RZx+8fRCLE6Da1bUq4ZjmpuaE2N7s07VE0syr2BlRH5YeGiykDFJ52tTu9Sg8ZVe+dfhX3B2nDUT3v9JLBUj6A==}
      engines: {node: '>=16'}
      cpu: [arm64]
      os: [win32]
  
 -  '@openai/codex@0.172.0-win32-x64':
 -    resolution: {integrity: sha512-48pULjlTwpBZ/TfbOnpnmloHaTQAYELbaiKHEX7qmrtLFIcnPigaNN3omyetPdAuvrRXrmNFRlKfvQme19ZmRA==}
-+  '@openai/codex@0.173.0-win32-x64':
-+    resolution: {integrity: sha512-17keDGye1/cshxAZrRfFaiJObm6WaEjzXw91Knp/l4G2RMQIsFSch35sG2Sz5YXFAkiFDV37KNrsU5rqkQ/w7g==}
++  '@openai/codex@0.177.1-win32-x64':
++    resolution: {integrity: sha512-o/nWFQg8XjCLOZh+VU4iISUlZcosDO1kxY3e58Jr7ZCzXi5NH8num7XjAUudzPsXtXOPTl1HPmzhmGMU9VrYmg==}
      engines: {node: '>=16'}
      cpu: [x64]
      os: [win32]
@@ -346,7 +334,7 @@ index c403a95b4a6c4e3e6407b82c2617604acca2edf3..fccb89d1989df6aff7b323b47a2b01a7
  snapshots:
  
 -  '@openai/codex@0.172.0':
-+  '@openai/codex@0.173.0':
++  '@openai/codex@0.177.1':
      optionalDependencies:
 -      '@openai/codex-darwin-arm64': '@openai/codex@0.172.0-darwin-arm64'
 -      '@openai/codex-darwin-x64': '@openai/codex@0.172.0-darwin-x64'
@@ -356,39 +344,39 @@ index c403a95b4a6c4e3e6407b82c2617604acca2edf3..fccb89d1989df6aff7b323b47a2b01a7
 -      '@openai/codex-win32-x64': '@openai/codex@0.172.0-win32-x64'
 -
 -  '@openai/codex@0.172.0-darwin-arm64':
-+      '@openai/codex-darwin-arm64': '@openai/codex@0.173.0-darwin-arm64'
-+      '@openai/codex-darwin-x64': '@openai/codex@0.173.0-darwin-x64'
-+      '@openai/codex-linux-arm64': '@openai/codex@0.173.0-linux-arm64'
-+      '@openai/codex-linux-x64': '@openai/codex@0.173.0-linux-x64'
-+      '@openai/codex-win32-arm64': '@openai/codex@0.173.0-win32-arm64'
-+      '@openai/codex-win32-x64': '@openai/codex@0.173.0-win32-x64'
++      '@openai/codex-darwin-arm64': '@openai/codex@0.177.1-darwin-arm64'
++      '@openai/codex-darwin-x64': '@openai/codex@0.177.1-darwin-x64'
++      '@openai/codex-linux-arm64': '@openai/codex@0.177.1-linux-arm64'
++      '@openai/codex-linux-x64': '@openai/codex@0.177.1-linux-x64'
++      '@openai/codex-win32-arm64': '@openai/codex@0.177.1-win32-arm64'
++      '@openai/codex-win32-x64': '@openai/codex@0.177.1-win32-x64'
 +
-+  '@openai/codex@0.173.0-darwin-arm64':
++  '@openai/codex@0.177.1-darwin-arm64':
      optional: true
  
 -  '@openai/codex@0.172.0-darwin-x64':
-+  '@openai/codex@0.173.0-darwin-x64':
++  '@openai/codex@0.177.1-darwin-x64':
      optional: true
  
 -  '@openai/codex@0.172.0-linux-arm64':
-+  '@openai/codex@0.173.0-linux-arm64':
++  '@openai/codex@0.177.1-linux-arm64':
      optional: true
  
 -  '@openai/codex@0.172.0-linux-x64':
-+  '@openai/codex@0.173.0-linux-x64':
++  '@openai/codex@0.177.1-linux-x64':
      optional: true
  
 -  '@openai/codex@0.172.0-win32-arm64':
-+  '@openai/codex@0.173.0-win32-arm64':
++  '@openai/codex@0.177.1-win32-arm64':
      optional: true
  
 -  '@openai/codex@0.172.0-win32-x64':
-+  '@openai/codex@0.173.0-win32-x64':
++  '@openai/codex@0.177.1-win32-x64':
      optional: true
  
    ws@8.21.0: {}
 diff --git a/dist/index.js b/dist/index.js
-index 953da161adafae4538c0b4793f8ace1403bf9b08..12973366af767ba766df49efacdbc81f4bc19962 100644
+index 05226f7..24b81cc 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -743,9 +743,14 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
@@ -408,7 +396,7 @@ index 953da161adafae4538c0b4793f8ace1403bf9b08..12973366af767ba766df49efacdbc81f
  		return { restartThread };
  	};
  	const wireTurn = (turnOpts) => {
-@@ -1075,15 +1080,22 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
+@@ -1077,15 +1082,22 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
  		}
  	};
  }
