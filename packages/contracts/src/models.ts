@@ -61,14 +61,9 @@ const CODEX_MODELS = [
     description: 'Latest workhorse model for coding and everyday work.',
   },
   {
-    id: 'gpt-6.3-astra',
-    label: 'GPT-6.3 Astra',
-    description: 'Latest frontier model for the most demanding work.',
-  },
-  {
     id: 'gpt-6.2-astra',
     label: 'GPT-6.2 Astra',
-    description: 'Previous frontier model.',
+    description: 'Frontier intelligence for the most demanding work.',
   },
   {
     id: 'gpt-6.1-sol',
@@ -79,7 +74,7 @@ const CODEX_MODELS = [
   {
     id: 'gpt-6-astra',
     label: 'GPT-6 Astra',
-    description: 'Older generation frontier model.',
+    description: 'Previous frontier model.',
   },
   { id: 'gpt-6-sol', label: 'GPT-6 Sol', description: 'Older generation workhorse model.' },
   {
@@ -186,21 +181,12 @@ export const parseEndpointModel = (model: string | null | undefined) => {
   return match ? { accountId: match[1]!, model: match[2]! } : undefined
 }
 
-/** Codex models Pi's catalog doesn't have yet. */
-const PI_MISSING_MODELS: ReadonlySet<string> = new Set(['gpt-6.3-astra'])
-
 export const HARNESS_MODELS = {
   claude_code: CLAUDE_MODELS,
   codex: CODEX_MODELS,
   // Pi calls the vendor's API itself, on the login of the model's vendor (loginOf): Claude's
   // models on a Claude login, GPT's on a ChatGPT one, OpenRouter's on an OpenRouter key.
-  // Pi runs only models of its own catalog (@earendil-works/pi-ai), whose 1.9.1 doesn't have GPT-6.3
-  // Astra yet: add it back here once Pi's catalog has it.
-  pi: [
-    ...CLAUDE_MODELS,
-    ...CODEX_MODELS.filter((m) => !PI_MISSING_MODELS.has(m.id)),
-    ...OPENROUTER_MODELS,
-  ],
+  pi: [...CLAUDE_MODELS, ...CODEX_MODELS, ...OPENROUTER_MODELS],
   antigravity: ANTIGRAVITY_MODELS,
 } as const satisfies Record<TeammateHarness, readonly HarnessModel[]>
 
