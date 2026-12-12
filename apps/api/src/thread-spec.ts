@@ -36,6 +36,7 @@ import { isMcp } from './mcp-tools.js'
 import { catalogVersion, grantOperations, takesCatalogs } from './catalogs.js'
 import { threadAttachments } from './attachments.js'
 import { chiefRoster } from './chief.js'
+import { runnerEffort } from './runner-effort.js'
 import { prisma, type ScopedDb } from './db.js'
 import type { WorkspaceScope } from './scope.js'
 import type { ConnectorKind } from './connectors/types.js'
@@ -615,7 +616,7 @@ export async function specFor(
       kind: teammate.kind,
     },
     permissionMode: permissionMode(thread.computer.kind),
-    effort: Effort.nullable().catch(null).parse(thread.effort),
+    effort: runnerEffort(Effort.nullable().catch(null).parse(thread.effort), protocol),
     model,
     // A guess at the person's next message after each turn, on the starter's account: in a
     // thread a member started, while they keep it on. Older runners ignore it.

@@ -1,5 +1,5 @@
 diff --git a/dist/bridge/index.mjs b/dist/bridge/index.mjs
-index 8cd1ef2..bd427b9 100644
+index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafefbea87ae4 100644
 --- a/dist/bridge/index.mjs
 +++ b/dist/bridge/index.mjs
 @@ -972,6 +972,7 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
@@ -245,7 +245,7 @@ index 8cd1ef2..bd427b9 100644
  	};
  }
 diff --git a/dist/bridge/package.json b/dist/bridge/package.json
-index a27d7c4..faf00a0 100644
+index a27d7c428e17195935587c0c5436943d12f6d677..faf00a00f2e83715c6b8577ecae156baa552f8fd 100644
 --- a/dist/bridge/package.json
 +++ b/dist/bridge/package.json
 @@ -4,7 +4,7 @@
@@ -258,7 +258,7 @@ index a27d7c4..faf00a0 100644
    }
  }
 diff --git a/dist/bridge/pnpm-lockfile.yaml b/dist/bridge/pnpm-lockfile.yaml
-index c403a95..a11ec4c 100644
+index c403a95b4a6c4e3e6407b82c2617604acca2edf3..a11ec4c446dfc444c580b98e2c7299e3a679d307 100644
 --- a/dist/bridge/pnpm-lockfile.yaml
 +++ b/dist/bridge/pnpm-lockfile.yaml
 @@ -9,51 +9,51 @@ importers:
@@ -375,11 +375,35 @@ index c403a95..a11ec4c 100644
      optional: true
  
    ws@8.21.0: {}
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index f5ca689ca86c803a3977e2088a9b6930a402ef60..c75d10897857b20ee5761bc6fa5c396bd37b3d2b 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -30,7 +30,7 @@ type CodexHarnessSettings = {
+    * Reasoning effort for reasoning-capable models. Leaving this unset
+    * defers to the CLI's default.
+    */
+-  readonly reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
++  readonly reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent';
+   /**
+    * When `true`, allow the underlying runtime to use live web search.
+    */
 diff --git a/dist/index.js b/dist/index.js
-index 05226f7..24b81cc 100644
+index 05226f78f32077736dcd782799f88113f7e28d95..e78a9ce6a1e0528c2ac78ecd85be1b3691e6b683 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -743,9 +743,14 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
+@@ -387,7 +387,9 @@ const startMessageSchema = harnessV1BridgeStartBaseSchema.extend({
+ 		"medium",
+ 		"high",
+ 		"xhigh",
+-		"max"
++		"max",
++		"ultra",
++		"persistent"
+ 	]).optional(),
+ 	webSearch: z.boolean().optional(),
+ 	codexConfig: z.record(z.string(), z.unknown()).optional(),
+@@ -743,9 +745,14 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
  			instructions,
  			tools
  		});
@@ -396,7 +420,7 @@ index 05226f7..24b81cc 100644
  		return { restartThread };
  	};
  	const wireTurn = (turnOpts) => {
-@@ -1077,15 +1082,22 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
+@@ -1077,15 +1084,22 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
  		}
  	};
  }

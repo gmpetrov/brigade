@@ -7,7 +7,6 @@ import {
   ATTACHMENTS_PER_MESSAGE,
   UPLOAD_FILE_MAX,
   type AttachmentInfo,
-  EFFORTS,
   type MessageAttachment,
 } from '@brigade/contracts'
 import {
@@ -33,7 +32,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from 'react'
-import { EffortBars, type EffortPick, EffortSlider } from '@/components/effort'
+import { EffortBars, type EffortPick, EffortSlider, effortShown } from '@/components/effort'
 import { MODEL_LIST, ModelLine, ModelList, type ModelPick } from '@/components/thread-model'
 import { useFileLinks } from '@/components/file-links'
 import { RenewingAudio, RenewingVideo } from '@/components/renewing-media'
@@ -344,7 +343,7 @@ export function ComposerMenu({
   // closes, which closed again with it in some browsers.
   const [open, setOpen] = useState(false)
   const [view, setView] = useState<'menu' | 'effort' | 'model'>('menu')
-  const index = effort ? EFFORTS.findIndex((e) => e.id === (effort.value ?? effort.fallback)) : -1
+  const shown = effort ? effortShown(effort) : undefined
   return (
     <>
       <DropdownMenu
@@ -502,10 +501,14 @@ export function ComposerMenu({
                       setView('effort')
                     }}
                   >
-                    <EffortBars index={index} className="mr-0.5" />
+                    <EffortBars
+                      index={shown?.index ?? -1}
+                      count={shown?.count}
+                      className="mr-0.5"
+                    />
                     Effort
                     <span className="ml-auto pl-3 text-xs text-muted-foreground">
-                      {EFFORTS[index]?.label}
+                      {shown?.at.label}
                     </span>
                   </DropdownMenuItem>
                 </>

@@ -17,7 +17,8 @@ test('a thread changes its effort, or goes back to the default', () => {
   assert.deepEqual(UpdateThread.parse({ effort: 'max' }), { effort: 'max' })
   assert.deepEqual(UpdateThread.parse({ effort: null }), { effort: null })
   assert.deepEqual(UpdateThread.parse({}), {})
-  assert.equal(UpdateThread.safeParse({ effort: 'ultra' }).success, false)
+  assert.deepEqual(UpdateThread.parse({ effort: 'persistent' }), { effort: 'persistent' })
+  assert.equal(UpdateThread.safeParse({ effort: 'turbo' }).success, false)
 })
 
 test('a new thread may start with an effort', () => {
@@ -71,4 +72,24 @@ test("GPT-6.3 Astra is on Codex, and kept off Pi until Pi's catalog has it", asy
   assert.ok(ids('codex').includes('gpt-6.3-astra'))
   assert.ok(!ids('pi').includes('gpt-6.3-astra'))
   assert.ok(ids('pi').includes('gpt-6.2-astra'))
+})
+
+test('Ultra and Persistent are offered, and run, only on the models that take them', async () => {
+  const { effortLevels, modelEffort, antigravityModelId } = await import('../dist/models.js')
+  const usual = ['low', 'medium', 'high', 'xhigh', 'max']
+  assert.deepEqual(effortLevels('codex', 'gpt-6.3-astra'), [...usual, 'ultra', 'persistent'])
+  assert.deepEqual(effortLevels('codex', 'gpt-6.2-sol'), usual)
+  assert.deepEqual(effortLevels('claude_code', 'claude-opus-5-5'), usual)
+  assert.deepEqual(effortLevels('claude_code', null), usual)
+  // Antigravity's models take fewer levels, and the slider still shows the five.
+  assert.deepEqual(effortLevels('antigravity', null), usual)
+  // The thread's effort applies to every teammate: each runs the nearest its model takes.
+  assert.equal(modelEffort('codex', 'gpt-6.3-astra', 'persistent'), 'persistent')
+  assert.equal(modelEffort('codex', 'gpt-6.3-astra', 'ultra'), 'ultra')
+  assert.equal(modelEffort('codex', 'gpt-6.2-sol', 'persistent'), 'max')
+  assert.equal(modelEffort('claude_code', 'claude-opus-5-5', 'ultra'), 'max')
+  assert.equal(modelEffort('claude_code', 'claude-unknown-9', 'persistent'), 'max')
+  assert.equal(modelEffort('pi', null, 'persistent'), 'max')
+  assert.equal(modelEffort('claude_code', 'claude-opus-5-5', 'high'), 'high')
+  assert.ok(!antigravityModelId(null, 'persistent').endsWith('-persistent'))
 })

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import {
   defaultEffort,
+  effortLevels,
   accountRuns,
   loginOf,
   PRIVATE_BROWSER_PROFILE,
@@ -1237,6 +1238,7 @@ export function ThreadConversation({
     value: effortPicked ? effortPicked.value : t.effort,
     // The starting teammate's model in this thread: where Default sits.
     fallback: defaultEffort(running.harness, running.model),
+    levels: effortLevels(running.harness, running.model),
     onPick: (value) => {
       setEffortPicked({ value })
       setEffortTurn(busy ? turnId : undefined)

@@ -3,6 +3,7 @@ import {
   cronProblem,
   EFFORTS,
   type Effort,
+  effortLevels,
   type HarnessRun,
   nextRuns,
   type RunOutcome,
@@ -218,6 +219,14 @@ export function ScheduleDialog({
   // Each harness's models open to the person: under Pi, with pi_api_keys alone, only OpenRouter's
   // and their endpoints' (pickableModels), as the other model pickers.
   const endpoints = useEndpointModels()
+  // Ultra and Persistent only for a model that takes them. Picked on one, then another model
+  // chosen: Max, as its runs would run (modelEffort), shown and saved as such.
+  const runOn = runOfKey(run) ?? (chosen ? { harness: chosen.harness, model: chosen.model } : null)
+  const levels = runOn ? effortLevels(runOn.harness, runOn.model) : []
+  const offered = (id: string) =>
+    !['ultra', 'persistent'].includes(id) || levels.includes(id as Effort)
+  const effortNow = !runOn || offered(effort) ? effort : 'max'
+  const efforts = EFFORTS.filter((e) => offered(e.id) || (!runOn && e.id === effort))
   const reports = schedule?.parentSession
   const cron = toCron(when)
   const problem = cron ? cronProblem(cron, timezone) : 'Enter a cron expression'
@@ -237,8 +246,8 @@ export function ScheduleDialog({
         timezone,
         // Only what was changed here: a model or effort a teammate set meanwhile stays.
         ...(run !== initialRun ? { run: runOfKey(run) } : {}),
-        ...(effort !== initialEffort
-          ? { effort: effort === DEFAULT ? null : (effort as Effort) }
+        ...(effortNow !== initialEffort
+          ? { effort: effortNow === DEFAULT ? null : (effortNow as Effort) }
           : {}),
         ...(quiet !== (schedule?.quiet ?? false) ? { quiet } : {}),
         // Reporting to a thread, it stays in that thread's project.
@@ -352,13 +361,13 @@ export function ScheduleDialog({
               </Select>
             </Field>
             <Field label="Effort" htmlFor="schedule-effort">
-              <Select value={effort} onValueChange={(v) => v && setEffort(v)}>
+              <Select value={effortNow} onValueChange={(v) => v && setEffort(v)}>
                 <SelectTrigger id="schedule-effort" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={DEFAULT}>Default</SelectItem>
-                  {EFFORTS.map((e) => (
+                  {efforts.map((e) => (
                     <SelectItem key={e.id} value={e.id}>
                       {e.label}
                     </SelectItem>

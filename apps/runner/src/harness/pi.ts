@@ -24,7 +24,7 @@ import { join } from 'node:path'
 import type { PiCredentialStore, PiHarnessExtensionFactory } from '@ai-sdk/harness-pi'
 import {
   type AccountRef,
-  type Effort,
+  type UsualEffort,
   type HarnessId,
   type ThreadSkill,
   OPENROUTER_PREFIX,
@@ -326,7 +326,8 @@ export function createPiHarness(input: {
   /** Pi's package (loadPi): the runner installs it on first use, not in its bundle. */
   pi: PiPackage
   account: AccountRef
-  effort: Effort | undefined
+  /** No Pi model takes Ultra nor Persistent (modelEffort). */
+  effort: UsualEffort | undefined
   mcpServers: Record<string, unknown>
   skills: ReturnType<typeof piSkills>
   /** An endpoint account's (endpointOf): Pi gets a provider for it, at the runner's relay. */

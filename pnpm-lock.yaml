@@ -18,7 +18,7 @@ patchedDependencies:
     hash: 1fbfa453a9661bfe8996db038519f1c2b253457032bfcd662eaf3388f11a8f3c
     path: patches/@ai-sdk__harness-claude-code@1.0.212.patch
   '@ai-sdk/harness-codex@1.0.210':
-    hash: 9133a3eb29f258ccc6fd2c7dcab9805226edbe91b0b0789ff0efc99d906f4fba
+    hash: db82e9b51adbb7483b96451a4addf78622a4e5eaedb23ffecdc572d8790eb2c6
     path: patches/@ai-sdk__harness-codex@1.0.210.patch
   '@ai-sdk/harness@1.0.208':
     hash: c442f098f7e2a42c7b5a50d69ec7449e94f6df410a88ac8d651bdb21a79d1385
@@ -243,7 +243,7 @@ importers:
         version: 1.0.212(patch_hash=1fbfa453a9661bfe8996db038519f1c2b253457032bfcd662eaf3388f11a8f3c)(zod@4.6.7)
       '@ai-sdk/harness-codex':
         specifier: 1.0.210
-        version: 1.0.210(patch_hash=9133a3eb29f258ccc6fd2c7dcab9805226edbe91b0b0789ff0efc99d906f4fba)(zod@4.6.7)
+        version: 1.0.210(patch_hash=db82e9b51adbb7483b96451a4addf78622a4e5eaedb23ffecdc572d8790eb2c6)(zod@4.6.7)
       '@brigade/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -7453,7 +7453,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@ai-sdk/harness-codex@1.0.210(patch_hash=9133a3eb29f258ccc6fd2c7dcab9805226edbe91b0b0789ff0efc99d906f4fba)(zod@4.6.7)':
+  '@ai-sdk/harness-codex@1.0.210(patch_hash=db82e9b51adbb7483b96451a4addf78622a4e5eaedb23ffecdc572d8790eb2c6)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/harness': 1.0.208(patch_hash=c442f098f7e2a42c7b5a50d69ec7449e94f6df410a88ac8d651bdb21a79d1385)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/provider': 4.0.40

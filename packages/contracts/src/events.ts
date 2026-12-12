@@ -744,7 +744,7 @@ export const AgentEvent = z.discriminatedUnion('type', [
      * model or effort between turns (thread-view.tsx). Runner's Effort, not imported: runner.ts
      * imports this file.
      */
-    effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).nullish(),
+    effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']).nullish(),
   }),
   z.object({
     ...base,

@@ -15,6 +15,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react'
 import {
   defaultEffort,
+  effortLevels,
   harnessName,
   loginName,
   accountRuns,
@@ -555,6 +556,7 @@ export function NewThread({
     value: effortValue,
     fallback: defaultEffort(running.harness, running.model),
     onPick: setEffortValue,
+    levels: effortLevels(running.harness, running.model),
   }
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)

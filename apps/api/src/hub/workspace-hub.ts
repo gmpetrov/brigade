@@ -21,6 +21,7 @@ import { trackSignInFailed, trackSignInStarted } from '../analytics.js'
 import { inlineCatalogs, takesCatalogs } from '../catalogs.js'
 import { wake } from '../cloud.js'
 import { prisma } from '../db.js'
+import { forRunnerProtocol } from '../runner-effort.js'
 import { beingDeleted } from '../deletion-fence.js'
 import { endLogin, LOGIN_AWAY_MS, loginById, loginsOnComputer } from '../logins.js'
 import { lapsedMembers } from '../member-fence.js'
@@ -313,8 +314,16 @@ export class WorkspaceHub {
     return this.runners.get(computerId)?.id === connectionId && !this.isRestarting(computerId)
   }
 
-  send(conn: { socket: { send(text: string): void } }, message: ApiToRunner | ApiToBrowser) {
-    conn.socket.send(JSON.stringify(message))
+  send(
+    conn: { socket: { send(text: string): void }; protocolVersion?: number },
+    message: ApiToRunner | ApiToBrowser,
+  ) {
+    // To a runner: its specs at an effort it knows, however long ago they were built.
+    const out =
+      'protocolVersion' in conn
+        ? forRunnerProtocol(message as ApiToRunner, conn.protocolVersion)
+        : message
+    conn.socket.send(JSON.stringify(out))
   }
 
   /**

@@ -166,8 +166,16 @@ export * from './widgets.js'
  *     thread for what was run in one while nobody had control.
  * 66: side chats (SIDE_CHAT_PROTOCOL, docs/side-panel.md): ThreadSpec.side, a thread that works in
  *     its parent's folder and starts from a copy of its conversation.
+ * 67: Ultra and Persistent efforts (EFFORT_PROTOCOL): ThreadSpec.effort may be `ultra` or
+ *     `persistent`, which the runner gives only to a model that takes it (modelEffort).
  */
-export const PROTOCOL_VERSION = 66
+export const PROTOCOL_VERSION = 67
+/**
+ * Runners from this version on take the Ultra and Persistent efforts in ThreadSpec.effort and run
+ * each teammate at the nearest its model takes. An older runner's spec would refuse them: the API
+ * sends it Max instead (thread-spec.ts).
+ */
+export const EFFORT_PROTOCOL = 67
 /**
  * Runners from this version on run a side chat (ThreadSpec.side) in its parent's folder, from a
  * copy of its conversation. The API opens none on a computer whose runner is older: it would start

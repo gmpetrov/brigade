@@ -100,9 +100,11 @@ export type HarnessId = z.infer<typeof HarnessId>
 
 /**
  * How hard the model thinks (Claude Code `effort`, Codex `reasoningEffort`); a
- * thread without one runs at the harness's own default. EFFORTS names them.
+ * thread without one runs at the harness's own default. EFFORTS names them. Ultra and
+ * Persistent only on the models that take them (HarnessModel.efforts), from EFFORT_PROTOCOL on:
+ * others run the nearest they take (modelEffort).
  */
-export const Effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max'])
+export const Effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'])
 export type Effort = z.infer<typeof Effort>
 
 /**
