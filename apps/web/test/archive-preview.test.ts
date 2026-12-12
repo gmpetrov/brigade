@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { archiveBytes, archiveEntries } from '../lib/archive-preview'
+import { documentLink } from '../lib/document-link'
+import { zipFiles } from '../lib/zip'
+test('a descriptive caption still opens the document by id', () => {
+  const opened: unknown[] = []
+  const links = {
+    openDocument: (file: unknown) => {
+      opened.push(file)
+    },
+  }
+  documentLink({ id: 'f1', label: 'Watch the launch video' }, links).open?.()
+  assert.deepEqual(opened, [{ id: 'f1', path: 'Watch the launch video' }])
+  assert.equal(documentLink({ id: '../bad', label: 'old' }, links).open, undefined)
+  for (const ext of ['zip', 'mp4'])
+    assert.equal(
+      documentLink({ id: 'f2', label: 'Projects/launch.' + ext }, links).extension,
+      ext.toUpperCase(),
+    )
+})
+test('archive lists names without extracting files and bounds output', async () => {
+  const zip = await zipFiles(
+    Array.from({ length: 101 }, (_, i) => ({ path: 'd/é' + i + '.txt', data: 'hello' })),
+  )
+  const bytes = await archiveBytes(new Response(zip))
+  const result = archiveEntries(bytes)
+  assert.equal(result.count, 101)
+  assert.equal(result.entries.length, 100)
+  assert.equal(result.entries[0], 'd/é0.txt')
+  assert.throws(() => archiveEntries(bytes.slice(0, -1)))
+  await assert.rejects(archiveBytes(new Response(new Uint8Array(8388609))))
+})
