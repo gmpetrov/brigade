@@ -12,6 +12,7 @@
 import { bareToolName } from '@brigade/contracts'
 import { asSchema, jsonSchema, tool, type Tool, type ToolSet } from 'ai'
 import { mcpToolOf } from './antigravity.js'
+import { CATALOG_TOOL } from './tools.js'
 
 /** Discovery tool: list all Brigade tools, search by keywords, or read exact schemas. */
 export const BRIGADE_TOOLS_TOOL = 'brigade_tools'
@@ -269,4 +270,46 @@ export function antigravityToolsNote(names: readonly string[]): string {
     `\`${BRIGADE_CALL_TOOL}({ name: "tool_name", input: { … } })\`.\n\n` +
     `Available Brigade tools (${names.length}): ${names.join(', ')}.`
   )
+}
+
+/**
+ * Pi gives the model every tool's description and schema with each request: a teammate's
+ * connected Apps came to 330k tokens, more than an endpoint's model holds, which then answered
+ * nothing. So on Pi the Apps' tools (not their catalogs, already small) go behind the same two
+ * tools as on Antigravity, and Brigade's own tools stay tools of their own. Their names, in the
+ * instructions.
+ */
+export function piAppToolsNote(names: readonly string[]): string {
+  if (names.length === 0) return ''
+  return (
+    '## Connected App tools\n\n' +
+    `The tools of your connected Apps are reached through \`${BRIGADE_TOOLS_TOOL}\` and ` +
+    `\`${BRIGADE_CALL_TOOL}\`, not as tools of their own. Before calling one for the first time, read ` +
+    `its description and input schema with \`${BRIGADE_TOOLS_TOOL}({ names: ["tool_name"] })\` (or ` +
+    `find it with \`${BRIGADE_TOOLS_TOOL}({ query: "…" })\`), then call ` +
+    `\`${BRIGADE_CALL_TOOL}({ name: "tool_name", input: { … } })\`.\n\n` +
+    `Connected App tools (${names.length}): ${names.join(', ')}.`
+  )
+}
+
+/**
+ * A Pi turn's tools: its Apps' tools (`apps`, as connectorTools made them) behind brigade_tools and
+ * brigade_call, except their catalogs (CATALOG_TOOL), small already, and any a tool of Brigade's
+ * replaced; the others as they are. `proxied` names those behind the proxy (piAppToolsNote).
+ */
+export function piToolProxy(tools: Record<string, Tool>, apps: Record<string, Tool>) {
+  const proxied = Object.keys(apps).filter(
+    (name) =>
+      tools[name] === apps[name] &&
+      !(apps[name] as unknown as Record<symbol, unknown>)[CATALOG_TOOL],
+  )
+  if (proxied.length === 0) return { tools, proxied }
+  const behind = new Set(proxied)
+  return {
+    tools: {
+      ...Object.fromEntries(Object.entries(tools).filter(([name]) => !behind.has(name))),
+      ...antigravityToolProxy(Object.fromEntries(proxied.map((name) => [name, tools[name]!]))),
+    },
+    proxied,
+  }
 }

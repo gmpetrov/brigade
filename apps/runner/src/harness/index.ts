@@ -145,7 +145,12 @@ import { asTeammate, bridgeBrowser, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
 import { createPiHarness, endpointOf, piModel, piSkills } from './pi.js'
 import { keyLimits } from '../openrouter.js'
-import { antigravityToolProxy, antigravityToolsNote } from './antigravity-tools.js'
+import {
+  antigravityToolProxy,
+  antigravityToolsNote,
+  piAppToolsNote,
+  piToolProxy,
+} from './antigravity-tools.js'
 import {
   antigravityEnv,
   antigravityResume,
@@ -154,7 +159,7 @@ import {
   isRemoved,
   refuseRemoved,
 } from './antigravity.js'
-import { ReplyWatch, terminalTools } from './replies.js'
+import { NO_ANSWER, ReplyWatch, terminalTools } from './replies.js'
 import { declareDone, Outbox } from './outbox.js'
 import { Arrivals } from './arrivals.js'
 import { filesFieldsOf, withUploads } from './call-files.js'
@@ -668,9 +673,15 @@ function createAgent(
   // Antigravity forces all session MCP tools eager under a shared 20k-token budget and silently
   // drops the largest ones (antigravity-tools.ts): proxy all Brigade & App tools behind two tiny
   // tools (brigade_tools + brigade_call) and list their names in the appended system prompt.
-  const harnessTools = onAntigravity ? antigravityToolProxy(tools) : tools
+  // Pi sends every tool's schema with each request (piAppToolsNote): the Apps' tools, catalogs
+  // aside, go behind the proxy, read when used.
+  const pied = onPi ? piToolProxy(tools, apps) : undefined
+  const proxiedApps = pied?.proxied ?? []
+  const harnessTools = onAntigravity ? antigravityToolProxy(tools) : (pied?.tools ?? tools)
   const instructions = onPi
-    ? [pi?.instructions, spec.teammate.instructions].filter(Boolean).join('\n\n')
+    ? [pi?.instructions, spec.teammate.instructions, piAppToolsNote(proxiedApps)]
+        .filter(Boolean)
+        .join('\n\n')
     : onAntigravity
       ? [spec.teammate.instructions, antigravityToolsNote(Object.keys(tools))]
           .filter(Boolean)
@@ -2491,6 +2502,19 @@ export class HarnessThread {
         if (early) return await answeredEarly()
       }
       if (frozenUnder()) return { kind: 'done', result: { status: 'waiting' } }
+      // Asked for its reply, it wrote nothing again: the person reads why instead of nothing.
+      if (
+        ask &&
+        this.replies.silent() &&
+        !signal.aborted &&
+        !mapper.exhausted &&
+        !mapper.error &&
+        !live.session.hasUnfinishedTurn()
+      ) {
+        this.emit({ type: 'error', message: NO_ANSWER })
+        await this.persist()
+        return { kind: 'done', result: { status: 'failed', error: NO_ANSWER } }
+      }
       // A login from before tokens, refreshed during the turn, goes back to the shared account directory.
       if (this.runAs) await linkAccount(this.runAs, live.account).catch(() => undefined)
       if (mapper.exhausted) return { kind: 'exhausted', ...mapper.exhausted }
