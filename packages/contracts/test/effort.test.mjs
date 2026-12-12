@@ -64,3 +64,11 @@ test("a thread runs its teammate on another harness's model, or goes back to its
   assert.deepEqual(threadRun(codex, { harness: 'claude_code', model: 'claude-retired-1' }), codex)
   assert.deepEqual(threadRun(codex, { harness: 'nope', model: 'gpt-6.2-sol' }), codex)
 })
+
+test("GPT-6.3 Astra is on Codex, and kept off Pi until Pi's catalog has it", async () => {
+  const { HARNESS_MODELS } = await import('../dist/models.js')
+  const ids = (harness) => HARNESS_MODELS[harness].map((m) => m.id)
+  assert.ok(ids('codex').includes('gpt-6.3-astra'))
+  assert.ok(!ids('pi').includes('gpt-6.3-astra'))
+  assert.ok(ids('pi').includes('gpt-6.2-astra'))
+})

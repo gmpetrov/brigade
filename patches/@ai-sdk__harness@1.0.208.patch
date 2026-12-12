@@ -1,5 +1,5 @@
 diff --git a/dist/agent/index.js b/dist/agent/index.js
-index 2de9843e4e1669e5cdb23c50272143c77b001aa3..389d0bc565b789ca175e350a8b47a4b9ce1b439d 100644
+index d83b43f..94d792d 100644
 --- a/dist/agent/index.js
 +++ b/dist/agent/index.js
 @@ -1720,6 +1720,21 @@ function runPrompt(input) {
@@ -75,9 +75,9 @@ index 2de9843e4e1669e5cdb23c50272143c77b001aa3..389d0bc565b789ca175e350a8b47a4b9
  						deferredPauseFinishStep = value;
  						continue;
  					}
-@@ -3414,22 +3446,63 @@ function bootstrapMarkerPath({ recipe, identity, stateDirectory }) {
+@@ -3467,23 +3499,64 @@ function bootstrapMarkerPath({ recipe, identity, stateDirectory }) {
  * recipe (resumed from snapshot, reused across sessions, or applied by
- * an earlier process) this is a single fast read.
+ * an earlier process) this is a single bounded existence probe.
  */
 -async function applyBootstrapRecipe({ session, recipe, identity, stateDirectory, abortSignal }) {
 +// Brigade: the installs under way, by marker. Two turns starting together on one computer (two
@@ -113,27 +113,28 @@ index 2de9843e4e1669e5cdb23c50272143c77b001aa3..389d0bc565b789ca175e350a8b47a4b9
  		identity,
  		stateDirectory
  	});
--	if (await session.readTextFile({
--		path: markerPath,
--		abortSignal
--	}) !== null) return;
- 	const bootstrapDir = resolveBootstrapPath({
- 		path: recipe.bootstrapDir,
- 		stateDirectory
- 	});
++	const bootstrapDir = resolveBootstrapPath({
++		path: recipe.bootstrapDir,
++		stateDirectory
++	});
 +	// Brigade: its marker says the folder holds this recipe only while the recipe's files are there
 +	// as it wrote them. A runner of another version on the same home (one rolled back, then forward
 +	// again) may have written its own over them since, whether its install then went through or
 +	// not, and leaves this marker as it is.
-+	if (await session.readTextFile({
-+		path: markerPath,
-+		abortSignal
-+	}) !== null && await recipeFilesInPlace({
+ 	if (await sandboxPathExists({
+ 		sandbox: session,
+ 		path: markerPath,
+ 		abortSignal
++	}) && await recipeFilesInPlace({
 +		session,
 +		recipe,
 +		stateDirectory,
 +		abortSignal
-+	})) return;
+ 	})) return;
+-	const bootstrapDir = resolveBootstrapPath({
+-		path: recipe.bootstrapDir,
+-		stateDirectory
+-	});
 +	// Brigade: the folder is the harness's, whatever its recipe: the files written next replace
 +	// those of the recipe installed before, whose marker goes first. Kept, it would tell a runner
 +	// of that recipe (back after an update, or one of another version on the same home) that its
@@ -143,9 +144,9 @@ index 2de9843e4e1669e5cdb23c50272143c77b001aa3..389d0bc565b789ca175e350a8b47a4b9
 -		command: "mkdir -p \"$BOOTSTRAP_DIR\"",
 +		command: "mkdir -p \"$BOOTSTRAP_DIR\" && rm -f \"$BOOTSTRAP_DIR\"/.bootstrap-*.ok",
  		env: { BOOTSTRAP_DIR: bootstrapDir },
+ 		maxOutputLength: MAX_DIAGNOSTIC_OUTPUT_LENGTH,
  		abortSignal
- 	});
-@@ -3456,6 +3529,17 @@ async function applyBootstrapRecipe({ session, recipe, identity, stateDirectory,
+@@ -3512,6 +3585,17 @@ async function applyBootstrapRecipe({ session, recipe, identity, stateDirectory,
  		abortSignal
  	});
  }
@@ -164,10 +165,10 @@ index 2de9843e4e1669e5cdb23c50272143c77b001aa3..389d0bc565b789ca175e350a8b47a4b9
  	return posix.isAbsolute(path) ? path : posix.resolve(stateDirectory, path);
  }
 diff --git a/dist/utils/index.js b/dist/utils/index.js
-index 894161f596a80b813421c1335e1b8a1957f4364f..f5bae81a8c0ae4cc05d55146fe23d0ed1056c0a7 100644
+index d203cbc..826e1ce 100644
 --- a/dist/utils/index.js
 +++ b/dist/utils/index.js
-@@ -1059,7 +1059,9 @@ function isInstructionsMetadata(value) {
+@@ -1078,7 +1078,9 @@ function isInstructionsMetadata(value) {
  	return candidate.version === INSTRUCTIONS_METADATA_VERSION && (candidate.originalContent === null || typeof candidate.originalContent === "string") && typeof candidate.instructions === "string" && typeof candidate.appliedContent === "string";
  }
  async function writeInstructionsMetadata({ sandbox, metadataPath, metadata, abortSignal }) {
@@ -178,7 +179,7 @@ index 894161f596a80b813421c1335e1b8a1957f4364f..f5bae81a8c0ae4cc05d55146fe23d0ed
  	await sandbox.writeTextFile({
  		path: temporaryPath,
  		content: `${JSON.stringify(metadata, null, 2)}\n`,
-@@ -1301,7 +1303,9 @@ function isSkillsManifest(value) {
+@@ -1321,7 +1323,9 @@ function isSkillsManifest(value) {
  	return true;
  }
  async function writeSkillsManifest({ sandbox, manifestPath, manifest, abortSignal }) {
