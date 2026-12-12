@@ -32,3 +32,30 @@ export function includedEndpoint() {
     token: api.token,
   }
 }
+
+/**
+ * Claude Code and Codex on AI included: each runs one native model of its vendor, which the API's
+ * proxy maps to OpenRouter's (anthropic/claude-haiku-5.5, openai/gpt-6-luna) and meters as Pi's.
+ * The harness calls Anthropic's Messages API or OpenAI's Responses API as it would its vendor's,
+ * at a relay of the runner's (included-relay.ts): the runner's token never reaches it.
+ */
+export const INCLUDED_NATIVE = {
+  claude_code: { model: 'claude-haiku-5-5', path: '/messages' },
+  codex: { model: 'gpt-6-luna', path: '/responses' },
+} as const
+
+/** A harness AI included runs through the relay: Claude Code or Codex (Pi calls the proxy itself). */
+export type RelayedHarness = keyof typeof INCLUDED_NATIVE
+
+/**
+ * The harness, when a turn on `account` with it goes through the relay: AI included's account
+ * under Claude Code or Codex. Undefined for any other account (theirs run as before) and for Pi.
+ */
+export function relayedHarness(account: AccountRef, harness: string): RelayedHarness | undefined {
+  if (!isIncluded(account)) return undefined
+  return harness === 'claude_code' || harness === 'codex' ? harness : undefined
+}
+
+/** The model a relayed harness runs: the teammate's, else its included one (never the vendor's default). */
+export const includedNativeModel = (harness: RelayedHarness, model: string | null) =>
+  model ?? INCLUDED_NATIVE[harness].model
