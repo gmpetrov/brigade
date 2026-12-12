@@ -31,3 +31,25 @@ test('archive lists names without extracting files and bounds output', async () 
   assert.throws(() => archiveEntries(bytes.slice(0, -1)))
   await assert.rejects(archiveBytes(new Response(new Uint8Array(8388609))))
 })
+
+test('app and design mentions keep the file panel route even with an entry ID', () => {
+  for (const label of [
+    'Film/review.webapp',
+    'Film/review.webapp/index.html',
+    'Film/demo.design/index.html',
+  ]) {
+    assert.equal(
+      documentLink({ id: 'f1', label }, { openDocument: () => assert.fail() }).open,
+      undefined,
+    )
+  }
+})
+test('unflagged names use CP437', async () => {
+  const bytes = await archiveBytes(new Response(await zipFiles([{ path: 'cafe.txt', data: '' }])))
+  const view = new DataView(bytes.buffer)
+  const directory = view.getUint32(bytes.length - 6, true)
+  view.setUint16(6, 0, true)
+  view.setUint16(directory + 8, 0, true)
+  bytes[33] = bytes[directory + 49] = 0x82
+  assert.deepEqual(archiveEntries(bytes).entries, ['café.txt'])
+})

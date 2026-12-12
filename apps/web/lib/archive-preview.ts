@@ -24,6 +24,10 @@ export async function archiveBytes(response: Response) {
   }
   return bytes
 }
+// ZIP names without the UTF-8 flag default to IBM code page 437.
+const cp437 =
+  'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\xa0'
+
 export function archiveEntries(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const short = (at: number) => view.getUint16(at, true)
@@ -42,15 +46,18 @@ export function archiveEntries(bytes: Uint8Array) {
   const entries: string[] = []
   for (let i = 0; i < count; i++) {
     if (pos + 46 > end || word(pos) !== 0x02014b50) throw invalid()
+    const utf8 = short(pos + 8) & 0x0800
     const size = short(pos + 28)
     const start = pos + 46
     pos = start + size + short(pos + 30) + short(pos + 32)
     if (!size || pos > end) throw invalid()
-    if (i < 100)
-      entries.push(
-        decoder.decode(bytes.subarray(start, start + Math.min(size, 512))) +
-          (size > 512 ? '…' : ''),
-      )
+    if (i < 100) {
+      const name = bytes.subarray(start, start + Math.min(size, 512))
+      const text = utf8
+        ? decoder.decode(name)
+        : Array.from(name, (b) => (b < 128 ? String.fromCharCode(b) : cp437[b - 128])).join('')
+      entries.push(text + (size > 512 ? '…' : ''))
+    }
   }
   if (pos !== end) throw invalid()
   return { count, entries }
