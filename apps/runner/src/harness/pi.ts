@@ -14,7 +14,8 @@
 //   (refreshCodexLogin, a `codex app-server` asked `account/read` with refreshToken), then read
 //   again.
 // - OpenRouter: the account's API key (openrouter.ts), which never expires nor refreshes, read by
-//   the runner alone: it never reaches the teammate's sandbox.
+//   the runner alone: it never reaches the teammate's sandbox. AI included's account has none: Pi
+//   calls the API's proxy with the runner's own token (included-ai.ts).
 // - An OpenAI-compatible endpoint: under a provider of its own (`endpoint-<account id>`), with the
 //   models it listed, at the runner's relay to it (endpoint-relay.ts), which holds its key: Pi gets
 //   the relay's token instead, and never calls the endpoint itself.
@@ -36,6 +37,7 @@ import { refreshCodexLogin } from '../codex-usage.js'
 import { type Endpoint, readEndpoint, reachableNow } from '../endpoint.js'
 import { NOT_PUBLIC } from '../endpoint-net.js'
 import { relayFor, relayPrefix } from '../endpoint-relay.js'
+import { includedEndpoint, isIncluded } from '../included-ai.js'
 import { readKey } from '../openrouter.js'
 import type { PiPackage } from '../pi-package.js'
 
@@ -156,6 +158,15 @@ async function readLogin(
   if (account.provider === 'endpoint') {
     // The relay's token, not the endpoint's key: the relay sends the key (endpoint-relay.ts).
     return { type: 'api_key', key: (await endpointOf(account))!.key }
+  }
+  if (isIncluded(account)) {
+    // AI included: no key on this computer. The API's proxy takes the runner's own token and adds
+    // Brigade's key there (included-ai.ts).
+    try {
+      return { type: 'api_key', key: includedEndpoint().token }
+    } catch (error) {
+      throw new PiLoginError(error instanceof Error ? error.message : String(error))
+    }
   }
   if (account.provider === 'openrouter') {
     // Only ever signed in through Brigade: its key is in the account's folder.
@@ -340,6 +351,11 @@ export function createPiHarness(input: {
       : never
     : never
 }) {
+  // AI included: Pi's own OpenRouter provider, its catalog and the way it talks to OpenRouter as
+  // they are, at the API's proxy (included-ai.ts) rather than OpenRouter itself.
+  const included = isIncluded(input.account)
+    ? { openrouter: { baseUrl: includedEndpoint().baseUrl } }
+    : undefined
   return input.pi.createPi({
     // An empty record: no key from the runner's own environment, only the login's (credentials).
     auth: {},
@@ -348,9 +364,10 @@ export function createPiHarness(input: {
     resources: { skills: input.skills },
     extensionFactories: [brigadeIdentity],
     ...(input.effort ? { thinkingLevel: input.effort } : {}),
-    ...(input.providers || input.endpoint
+    ...(input.providers || input.endpoint || included
       ? {
           providers: {
+            ...included,
             ...(input.endpoint
               ? { [piProviderOf(input.account)!]: endpointProvider(input.endpoint) }
               : {}),

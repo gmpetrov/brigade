@@ -523,7 +523,9 @@ export const ModelName = {
   Initiative: 'Initiative',
   InitiativeAction: 'InitiativeAction',
   InitiativeOutput: 'InitiativeOutput',
-  InitiativeValue: 'InitiativeValue'
+  InitiativeValue: 'InitiativeValue',
+  IncludedAiPeriod: 'IncludedAiPeriod',
+  IncludedAiCall: 'IncludedAiCall'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -539,7 +541,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "analyticsFirst" | "downloadSource" | "adConversion" | "billingSubscription" | "authSession" | "authAccount" | "verification" | "rateLimit" | "organization" | "billingClosing" | "member" | "invitation" | "invitationSend" | "workspace" | "computer" | "runner" | "teammate" | "threadRead" | "threadPin" | "sidebarOrder" | "threadLater" | "homeDismissal" | "session" | "task" | "schedule" | "chiefDecision" | "chiefPass" | "goal" | "goalMeasurement" | "wakeup" | "connectorLease" | "replyWatch" | "threadTeammate" | "sessionEvent" | "coldEventChunk" | "threadEventVolume" | "workspaceEventDay" | "tokenUsage" | "account" | "pullRequest" | "pullRequestReview" | "comment" | "mcpClient" | "app" | "connection" | "vaultSecret" | "credential" | "credentialGrant" | "grant" | "connectionCall" | "trigger" | "subscription" | "ticket" | "document" | "listItem" | "listItemThread" | "listItemPull" | "libraryLock" | "listPin" | "documentPin" | "memoryLine" | "documentVersion" | "libraryObjectFolder" | "libraryObject" | "libraryFolder" | "libraryFolderGrant" | "libraryShare" | "toolState" | "theme" | "themeAsset" | "themeChange" | "toolAccount" | "documentAsset" | "bucketCleanup" | "workspaceCleanup" | "auditEntry" | "upload" | "attachment" | "threadAttachment" | "feedback" | "designSystem" | "skill" | "skillPack" | "previewRecipe" | "previewMachine" | "vmRun" | "previewVariable" | "project" | "projectRepository" | "pushDevice" | "desktopDevice" | "desktopMessage" | "pushNotice" | "playbookInstallation" | "playbookAction" | "playbookRun" | "playbookDryRun" | "threadFollow" | "mailAddress" | "mailProject" | "mailAlias" | "mailMessage" | "mailHtml" | "mailDomain" | "contact" | "mailMute" | "contactHandle" | "opsAlert" | "heldCall" | "runnerCommand" | "specPart" | "triggerDelivery" | "inboundEvent" | "folderBackup" | "teammateBackup" | "browserProfile" | "browserProfileGrant" | "browserProfileBackup" | "accountLoginBackup" | "computerReplacement" | "featureFlag" | "specPull" | "initiative" | "initiativeAction" | "initiativeOutput" | "initiativeValue"
+    modelProps: "user" | "analyticsFirst" | "downloadSource" | "adConversion" | "billingSubscription" | "authSession" | "authAccount" | "verification" | "rateLimit" | "organization" | "billingClosing" | "member" | "invitation" | "invitationSend" | "workspace" | "computer" | "runner" | "teammate" | "threadRead" | "threadPin" | "sidebarOrder" | "threadLater" | "homeDismissal" | "session" | "task" | "schedule" | "chiefDecision" | "chiefPass" | "goal" | "goalMeasurement" | "wakeup" | "connectorLease" | "replyWatch" | "threadTeammate" | "sessionEvent" | "coldEventChunk" | "threadEventVolume" | "workspaceEventDay" | "tokenUsage" | "account" | "pullRequest" | "pullRequestReview" | "comment" | "mcpClient" | "app" | "connection" | "vaultSecret" | "credential" | "credentialGrant" | "grant" | "connectionCall" | "trigger" | "subscription" | "ticket" | "document" | "listItem" | "listItemThread" | "listItemPull" | "libraryLock" | "listPin" | "documentPin" | "memoryLine" | "documentVersion" | "libraryObjectFolder" | "libraryObject" | "libraryFolder" | "libraryFolderGrant" | "libraryShare" | "toolState" | "theme" | "themeAsset" | "themeChange" | "toolAccount" | "documentAsset" | "bucketCleanup" | "workspaceCleanup" | "auditEntry" | "upload" | "attachment" | "threadAttachment" | "feedback" | "designSystem" | "skill" | "skillPack" | "previewRecipe" | "previewMachine" | "vmRun" | "previewVariable" | "project" | "projectRepository" | "pushDevice" | "desktopDevice" | "desktopMessage" | "pushNotice" | "playbookInstallation" | "playbookAction" | "playbookRun" | "playbookDryRun" | "threadFollow" | "mailAddress" | "mailProject" | "mailAlias" | "mailMessage" | "mailHtml" | "mailDomain" | "contact" | "mailMute" | "contactHandle" | "opsAlert" | "heldCall" | "runnerCommand" | "specPart" | "triggerDelivery" | "inboundEvent" | "folderBackup" | "teammateBackup" | "browserProfile" | "browserProfileGrant" | "browserProfileBackup" | "accountLoginBackup" | "computerReplacement" | "featureFlag" | "specPull" | "initiative" | "initiativeAction" | "initiativeOutput" | "initiativeValue" | "includedAiPeriod" | "includedAiCall"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -9941,6 +9943,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    IncludedAiPeriod: {
+      payload: Prisma.$IncludedAiPeriodPayload<ExtArgs>
+      fields: Prisma.IncludedAiPeriodFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncludedAiPeriodFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncludedAiPeriodFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload>
+        }
+        findFirst: {
+          args: Prisma.IncludedAiPeriodFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncludedAiPeriodFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload>
+        }
+        findMany: {
+          args: Prisma.IncludedAiPeriodFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload>[]
+        }
+        create: {
+          args: Prisma.IncludedAiPeriodCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload>
+        }
+        createMany: {
+          args: Prisma.IncludedAiPeriodCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncludedAiPeriodCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload>[]
+        }
+        delete: {
+          args: Prisma.IncludedAiPeriodDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload>
+        }
+        update: {
+          args: Prisma.IncludedAiPeriodUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncludedAiPeriodDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncludedAiPeriodUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncludedAiPeriodUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncludedAiPeriodUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiPeriodPayload>
+        }
+        aggregate: {
+          args: Prisma.IncludedAiPeriodAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncludedAiPeriod>
+        }
+        groupBy: {
+          args: Prisma.IncludedAiPeriodGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncludedAiPeriodGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncludedAiPeriodCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncludedAiPeriodCountAggregateOutputType> | number
+        }
+      }
+    }
+    IncludedAiCall: {
+      payload: Prisma.$IncludedAiCallPayload<ExtArgs>
+      fields: Prisma.IncludedAiCallFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IncludedAiCallFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IncludedAiCallFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload>
+        }
+        findFirst: {
+          args: Prisma.IncludedAiCallFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IncludedAiCallFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload>
+        }
+        findMany: {
+          args: Prisma.IncludedAiCallFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload>[]
+        }
+        create: {
+          args: Prisma.IncludedAiCallCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload>
+        }
+        createMany: {
+          args: Prisma.IncludedAiCallCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IncludedAiCallCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload>[]
+        }
+        delete: {
+          args: Prisma.IncludedAiCallDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload>
+        }
+        update: {
+          args: Prisma.IncludedAiCallUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload>
+        }
+        deleteMany: {
+          args: Prisma.IncludedAiCallDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IncludedAiCallUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IncludedAiCallUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload>[]
+        }
+        upsert: {
+          args: Prisma.IncludedAiCallUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IncludedAiCallPayload>
+        }
+        aggregate: {
+          args: Prisma.IncludedAiCallAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIncludedAiCall>
+        }
+        groupBy: {
+          args: Prisma.IncludedAiCallGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncludedAiCallGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IncludedAiCallCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IncludedAiCallCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -10700,6 +10850,7 @@ export const AccountScalarFieldEnum = {
   lastUsage: 'lastUsage',
   lastUsageAt: 'lastUsageAt',
   defaultModel: 'defaultModel',
+  included: 'included',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -12203,6 +12354,40 @@ export const InitiativeValueScalarFieldEnum = {
 export type InitiativeValueScalarFieldEnum = (typeof InitiativeValueScalarFieldEnum)[keyof typeof InitiativeValueScalarFieldEnum]
 
 
+export const IncludedAiPeriodScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  start: 'start',
+  end: 'end',
+  creditMicros: 'creditMicros',
+  spentMicros: 'spentMicros',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type IncludedAiPeriodScalarFieldEnum = (typeof IncludedAiPeriodScalarFieldEnum)[keyof typeof IncludedAiPeriodScalarFieldEnum]
+
+
+export const IncludedAiCallScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  periodId: 'periodId',
+  computerId: 'computerId',
+  model: 'model',
+  generationId: 'generationId',
+  reservedMicros: 'reservedMicros',
+  costMicros: 'costMicros',
+  inputTokens: 'inputTokens',
+  outputTokens: 'outputTokens',
+  createdAt: 'createdAt',
+  settledAt: 'settledAt'
+} as const
+
+export type IncludedAiCallScalarFieldEnum = (typeof IncludedAiCallScalarFieldEnum)[keyof typeof IncludedAiCallScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -13353,6 +13538,8 @@ export type GlobalOmitConfig = {
   initiativeAction?: Prisma.InitiativeActionOmit
   initiativeOutput?: Prisma.InitiativeOutputOmit
   initiativeValue?: Prisma.InitiativeValueOmit
+  includedAiPeriod?: Prisma.IncludedAiPeriodOmit
+  includedAiCall?: Prisma.IncludedAiCallOmit
 }
 
 /* Types for Logging */

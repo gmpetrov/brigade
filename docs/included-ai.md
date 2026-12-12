@@ -1,0 +1,105 @@
+# AI included
+
+The AI included plan ($29 a month) comes with $10 of AI credits a billing period
+(`INCLUDED_AI_CREDIT_USD`), with no overage: teammates run on Pi, on a few open-weight models
+through Brigade's own OpenRouter key, with no Claude or ChatGPT account to connect. Billing owns
+the plan (`apps/api/src/billing.ts`); this is the rest: `apps/api/src/included-ai.ts`, the proxy
+`apps/api/src/routes/runner-included-ai.ts`, and the runner's side, `apps/runner/src/included-ai.ts`
+and `harness/pi.ts`.
+
+## No key on the computer
+
+Brigade's key is the API Worker's `OPENROUTER_API_KEY` (already a secret, for dictation). Without
+it the offer is off (`includedAvailable()` false). It never leaves the API:
+
+- The workspace's **included account** is an OpenRouter account (`Account.provider` `openrouter`,
+  `Account.included`) on its cloud computer, shared by every member as every account there is.
+  It has no key file. The runner learns it is one from the spec (`AccountRef.included`).
+- Pi runs it as an OpenRouter account, its own OpenRouter provider and catalog unchanged, but at
+  the API's proxy: `providers.openrouter.baseUrl` is `<API_URL>/runner/included-ai/v1`, and its
+  credential is the runner's own token, which Pi holds in the runner like its config. Nothing of
+  it reaches a teammate's sandbox, environment or files.
+- The proxy (`POST /runner/included-ai/v1/chat/completions`) authenticates the runner token, takes
+  only the workspace's **cloud computer** (a member's machine could read its runner's token), adds
+  Brigade's key and forwards to OpenRouter.
+- Nobody signs it in or removes it: the accounts routes answer 409 (`refuseIncluded`).
+
+## Models
+
+`INCLUDED_MODELS` in `packages/contracts/src/included-ai.ts`: GLM 5.3 (the default,
+`INCLUDED_DEFAULT_MODEL`), Kimi K3.1 Pro and DeepSeek V4.1 Flash, all on OpenRouter's chat
+completions. Claude, GPT, Gemini and Grok through OpenRouter cost 10 to 50 times more and would
+spend $10 in a few turns: the proxy refuses any model not listed (400), and a member brings an
+account of their own for those. Each model has a `maxPrice` (about 1.5× OpenRouter's list price)
+and a `maxOutput`.
+
+## Strict credits
+
+Each call, before it goes out (`reserveCall`), under a row lock on the workspace's period
+(`IncludedAiPeriod`, one per paid period, made by its first call or by `ensureIncludedAI`):
+
+1. Calls unsettled for 20 minutes (`STALE_MS`: their Worker ended mid-answer) are charged what
+   they reserved.
+2. What is left is the credit, less what settled calls cost (`spentMicros`) and what calls under
+   way hold (their `reservedMicros`).
+3. The call's input is estimated from its JSON at 3 characters a token (an inline picture 2,000
+   tokens) at the model's `maxPrice`. If what is left would not pay for that and 1,024 tokens of
+   answer, it is refused: 402 `Insufficient credits: … They reset in 3d 4h 5m.` The runner reads
+   it as out of credits (the thread pauses at once) until then (`EventMapper.exhaustedBy`).
+4. Else the call may write as much as the rest pays for, up to what it asked and `maxOutput`: the
+   proxy sets `max_tokens` (or `max_completion_tokens`) to that, and reserves its cost
+   (`IncludedAiCall`).
+
+The request goes to OpenRouter with `provider.max_price` at the model's `maxPrice`, so no provider
+costs more per token than was reserved, `usage: { include: true }` (and `stream_options`), and
+without `models` (fallbacks to other models), `plugins` (web search is billed apart), `route` or
+`n`. Its answer streams back unchanged; its events are read on the way for the generation's id and
+`usage.cost`. Once it ends (`settleCall`, under the same lock), the call is charged that cost, or
+its tokens at `maxPrice` without one, or OpenRouter's `/generation` figure for an answer cut short,
+else all it reserved; what it held is let go. Settling twice changes nothing. A refused request
+costs nothing. OpenRouter refusing Brigade's own key or credits (401, 402, 403) answers 503, never
+the workspace's out of credits.
+
+Strict means calls at once never hold more than is left. The cost is known only once a call ends,
+so the last call of a period can go past the credits by what the input estimate missed (its output
+is capped); every later call is then refused until the period renews.
+
+After each settlement the included account's usage meter (`Account.lastUsage`, window
+`included_credits`) says the share spent, until the period's end.
+
+## On Cloudflare
+
+All API requests go through the Api object, which runs the whole API. An AI included call streams
+for minutes and its request weighs megabytes, so the front (`src/front.ts`) sends
+`POST /runner/included-ai/*` to the API Worker's own isolates (`API_WORKER`, as the stateless
+reads), and never to the object too (a write is not sent twice: 503 if the isolates fail it).
+There the request's database client is kept until the streamed answer is settled
+(`callsUnderWay`, `stateless`'s `lingering` in `src/worker.ts`); the settlement runs on that
+client (`onThisClient`).
+
+## Provisioning
+
+`ensureIncludedAI(workspaceId)`, which billing calls when an AI included plan starts and on each
+renewal, does nothing without Brigade's key or a paid period (`includedPeriod`), and is idempotent:
+
+- the cloud computer, made if the plan has none yet (`createWorkspaceComputer`);
+- the included account on it, added by the organization's first owner, the default OpenRouter
+  account of that member unless they have one; a replaced cloud computer moves it;
+- Pi on API keys for the workspace (the `pi_api_keys` feature row gets the workspace, unless it
+  is open to everyone);
+- every teammate whose login no account in the workspace has (a Chief on Claude Code while nobody
+  connected Claude, say) moves to Pi on `INCLUDED_DEFAULT_MODEL`, in one statement as it was read
+  so that a person's change wins. Teammates the Chief proposes later take the Chief's harness and
+  model (`POST /teammates/team`);
+- the period's row; on renewal, the account's out-of-usage mark is lifted and the threads it
+  paused resume (`resumeUsagePaused`).
+
+## Runners
+
+From `INCLUDED_AI_PROTOCOL` (68). An older runner would look for a key file: the hub keeps a turn
+whose account or fallbacks are included for the updated runner (`sendKept`).
+
+## Showing it
+
+`GET /api/included-ai` (any member): `IncludedAiStatus`, with `available`, `active`, the period,
+`creditUsd`, `spentUsd`, `reservedUsd`, `remainingUsd`, the included `accountId` and its `models`.

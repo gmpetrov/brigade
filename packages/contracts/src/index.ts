@@ -23,6 +23,7 @@ export * from './features.js'
 export * from './goals.js'
 export * from './themes.js'
 export * from './inbox.js'
+export * from './included-ai.js'
 export * from './initiatives.js'
 export * from './events.js'
 export * from './handback.js'
@@ -168,8 +169,17 @@ export * from './widgets.js'
  *     its parent's folder and starts from a copy of its conversation.
  * 67: Ultra and Persistent efforts (EFFORT_PROTOCOL): ThreadSpec.effort may be `ultra` or
  *     `persistent`, which the runner gives only to a model that takes it (modelEffort).
+ * 68: AI included (INCLUDED_AI_PROTOCOL, docs/included-ai.md): an OpenRouter account may be
+ *     `included` (AccountRef.included), which Pi runs through the API's proxy with the runner's own
+ *     token, never a key on the computer.
  */
-export const PROTOCOL_VERSION = 67
+export const PROTOCOL_VERSION = 68
+/**
+ * Runners from this version on run an included OpenRouter account (AccountRef.included) through the
+ * API's proxy. An older one would look for a key file it never had: the API keeps such a turn for
+ * the updated runner (hub sendKept), and refuses a thread's run on it meanwhile.
+ */
+export const INCLUDED_AI_PROTOCOL = 68
 /**
  * Runners from this version on take the Ultra and Persistent efforts in ThreadSpec.effort and run
  * each teammate at the nearest its model takes. An older runner's spec would refuse them: the API

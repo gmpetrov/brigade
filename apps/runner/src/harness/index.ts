@@ -1302,8 +1302,9 @@ export class HarnessThread {
           if (limits?.length) this.emit({ type: 'usage.updated', accountId: account.id, limits })
         })
       }
-      // Nor OpenRouter's: its key's spending limit, if it has one, read from OpenRouter.
-      if (result && this.current.provider === 'openrouter') {
+      // Nor OpenRouter's: its key's spending limit, if it has one, read from OpenRouter. AI
+      // included's has no key: the API writes its credits' usage itself as calls settle.
+      if (result && this.current.provider === 'openrouter' && !this.current.included) {
         const account = this.current
         void keyLimits(account, accountDir(account)).then((limits) => {
           if (limits.length) this.emit({ type: 'usage.updated', accountId: account.id, limits })

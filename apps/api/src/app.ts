@@ -60,6 +60,8 @@ import { uploads } from './routes/uploads.js'
 import { runnerFolders } from './routes/runner-folders.js'
 import { runnerComputer } from './routes/runner-computer.js'
 import { runnerLibrary } from './routes/runner-library.js'
+import { runnerIncludedAi } from './routes/runner-included-ai.js'
+import { includedAi } from './routes/included-ai.js'
 import { schedules } from './routes/schedules.js'
 import { playbooks } from './routes/playbooks.js'
 import { search } from './routes/search.js'
@@ -243,6 +245,7 @@ app.route('/api', members)
 app.route('/api/teammates', teammates)
 app.route('/api/computers', computers)
 app.route('/api/billing', billing)
+app.route('/api/included-ai', includedAi)
 app.route('/api/accounts', accounts)
 app.route('/api/usage', usage)
 app.route('/api/connections', connections)
@@ -290,6 +293,8 @@ app.route('/runner/attachments', runnerAttachments)
 app.route('/runner/skill-files', runnerSkillFiles)
 app.route('/runner/spec-parts', runnerSpecParts)
 app.route('/runner/catalogs', runnerCatalogs)
+// AI included's proxy to OpenRouter, for Pi on a cloud computer: the runner's token.
+app.route('/runner/included-ai', runnerIncludedAi)
 // Git for teammates, proxied to GitHub. Authenticated by a thread's git token, not a session.
 app.route('/git', gitProxy)
 // GitHub App events: pushes refresh computers' caches. Verified by the app's webhook secret.
