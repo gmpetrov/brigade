@@ -1017,14 +1017,25 @@ export async function openStripe(address: () => Promise<string>) {
   }
 }
 
-/** Stripe Checkout for the workspace's Cloud plan: opens it, coming back to `from` after. */
+/**
+ * Stripe Checkout for the workspace's Cloud plan: opens it, coming back to `from` after. Max
+ * (`cloud`), Your own AI (`starter`) or AI included (`included`).
+ */
 export function subscribeToCloud(
   from: 'billing' | 'onboarding' = 'billing',
-  tier: 'cloud' | 'starter' = 'cloud',
+  tier: 'cloud' | 'starter' | 'included' = 'cloud',
 ) {
   return openStripe(
     async () => (await api<{ url: string }>('/billing/checkout', { body: { from, tier } })).url,
   )
+}
+
+/**
+ * The free trial of Your own AI (no card): reserves it and gets the cloud computer ready for the
+ * person to connect Claude or ChatGPT there; its days and hours start once they do.
+ */
+export async function startTrial() {
+  await api<{ ok: true }>('/billing/trial', { method: 'POST' })
 }
 
 /** From Starter to Max, confirmed in Stripe's portal. Call it on a click. */
