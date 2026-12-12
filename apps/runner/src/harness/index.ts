@@ -362,6 +362,12 @@ type SavedState = {
 }
 
 const TRANSCRIPT_CHARS = 40_000
+/**
+ * A turn's parts the agent gives whether or not its prompt reached the model (a stream stopped
+ * before Codex's bridge sent it gives these alone): a pending handoff (untold) is not told by them.
+ * An error is one too: a usage limit says nothing of whether the prompt was kept.
+ */
+const UNHEARD = new Set(['start', 'finish', 'error', 'abort'])
 const SWITCHED =
   'This conversation continues in a new session because the previous one could not go on (its account ran out of usage).'
 /** A turn cut off by this many restarts in a row is not continued again: it may be what stops the computer. */
@@ -2315,11 +2321,17 @@ export class HarnessThread {
           : input.kind === 'approval'
             ? this.approvals.get(input.approvalId)
             : undefined
+      /** This turn's prompt carries a pending handoff (untold) the session has not answered yet. */
+      let telling = false
       const consume = async (stream: TurnStream) => {
         const read = watch.streaming()
         try {
           for await (const part of stream) {
             watch.heard()
+            if (telling && !UNHEARD.has((part as { type?: string }).type ?? '')) {
+              telling = false
+              if (this.saved) delete this.saved.untold
+            }
             mapper.map(part)
             // A message given to the turn is read once the step's results went back and the
             // model writes again (arrivals.ts).
@@ -2439,9 +2451,11 @@ export class HarnessThread {
                       abortSignal: streamSignal(),
                     })
                     .then((stream) => {
-                      // The conversation so far reached the new session with this prompt (run):
-                      // not before, as a turn stopped while its session started never told it.
-                      if (this.saved) delete this.saved.untold
+                      // The conversation so far reaches the new session with this prompt (run),
+                      // once the model answers anything (consume, UNHEARD): a stream given back
+                      // before the prompt went out (Codex's bridge sends it on a timer) and
+                      // stopped then never told it.
+                      telling = true
                       return stream
                     })
                 : input.kind === 'answer' || input.kind === 'ticket'

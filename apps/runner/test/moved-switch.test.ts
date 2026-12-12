@@ -28,7 +28,13 @@ const usage = {
 }
 
 /** Refused for want of usage on the accounts in `spent`; answers on the others. What it heard. */
-function harness(spent: Set<string>, account: () => string, heard: string[]) {
+function harness(
+  spent: Set<string>,
+  account: () => string,
+  heard: string[],
+  /** Its prompt not sent yet when a Stop lands (as Codex's bridge sends it on a timer): true. */
+  unsent: () => boolean = () => false,
+) {
   return {
     harnessId: 'claude-code',
     specificationVersion: 'harness-v1',
@@ -38,6 +44,7 @@ function harness(spent: Set<string>, account: () => string, heard: string[]) {
       sessionId,
       isResume: false,
       doPromptTurn: async ({ emit, prompt }: { emit: Emit; prompt: unknown }) => {
+        if (unsent()) return { submitToolResult: async () => {}, done: Promise.resolve() }
         heard.push(String(prompt))
         emit({ type: 'stream-start', modelId: 'claude' })
         if (spent.has(account())) emit({ type: 'error', error: OUT_OF_USAGE })
@@ -85,6 +92,8 @@ function setup(
   failing: Set<string>,
   /** Accounts whose next start a Stop interrupts (once each), the session started still. */
   stopped = new Set<string>(),
+  /** Accounts whose next prompt a Stop beats to the model (once each): never sent. */
+  beaten = new Set<string>(),
 ) {
   let stop = new AbortController()
   const heard: string[] = []
@@ -112,7 +121,16 @@ function setup(
         if (failing.delete(on)) throw new Error(`could not start a session on ${on}`)
         if (stopped.delete(on)) stop.abort()
         const agent = new HarnessAgent({
-          harness: harness(spent, () => on, heard) as never,
+          harness: harness(
+            spent,
+            () => on,
+            heard,
+            () => {
+              if (!beaten.delete(on)) return false
+              stop.abort()
+              return true
+            },
+          ) as never,
           tools: {},
           permissionMode: 'allow-all',
           sandboxConfig: { workDir: '.' },
@@ -172,13 +190,13 @@ test('a move to another account keeps the thread’s arrival taken in: its work 
     assert.deepEqual(await t.run(t.make(first), first, 'Check the CI'), { status: 'paused' })
     const paused = await kept(dir)
     assert.equal(paused.movedAt, MOVED.at)
-    // The fallback's session was told the work since, and keeps it (its conversation, resumed).
+    // The fallback's session heard the work since, then ran out too: whether it kept it is not
+    // known, so it is told again.
     assert.match(t.heard[1]!, new RegExp(SINCE))
     assert.equal(paused.accountId, 'second')
-    assert.ok(paused.resume)
-    assert.equal(paused.untold, undefined)
-    // Usage back: the next message, on that account, goes on in that conversation, not in one
-    // started over from what was said before the move.
+    assert.ok(paused.untold)
+    // Usage back: the next message, on that account, goes on from the work since, not from a
+    // conversation started over from what was said before the move.
     spent.clear()
     t.heard.length = 0
     const second = threadSpec('second', [])
@@ -186,7 +204,11 @@ test('a move to another account keeps the thread’s arrival taken in: its work 
       status: 'idle',
     })
     assert.deepEqual(t.fetched, [])
-    assert.deepEqual(t.heard, ['The preview is broken'])
+    assert.equal(t.heard.length, 1)
+    assert.match(t.heard[0]!, new RegExp(SINCE))
+    assert.match(t.heard[0]!, /The preview is broken/)
+    assert.doesNotMatch(t.heard[0]!, new RegExp(BEFORE_MOVE))
+    assert.equal((await kept(dir)).untold, undefined)
   } finally {
     await t.done()
     await rm(dir, { recursive: true, force: true })
@@ -264,6 +286,30 @@ test('a Stop while the new session starts: the next message still tells it the c
     assert.equal(t.heard.length, 1)
     assert.ok((await kept(dir)).untold)
     // The next message, the stopped session still live, tells it all.
+    const second = threadSpec('second', [])
+    assert.deepEqual(await t.run(thread, second, 'The preview is broken'), { status: 'idle' })
+    assert.equal(t.heard.length, 2)
+    assert.match(t.heard[1]!, new RegExp(BEFORE_MOVE))
+    assert.match(t.heard[1]!, /Check the CI/)
+    assert.match(t.heard[1]!, /The preview is broken/)
+    assert.equal((await kept(dir)).untold, undefined)
+  } finally {
+    await t.done()
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a Stop before Codex sent the handoff: the next message still tells it the conversation', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brigade-moved-switch-'))
+  const spent = new Set(['first'])
+  const t = setup(dir, spent, new Set(), new Set(), new Set(['second']))
+  try {
+    const first = threadSpec('first', ['second'])
+    const thread = t.make(first)
+    await t.run(thread, first, 'Check the CI')
+    // The stream was given back, but the prompt never reached the model.
+    assert.equal(t.heard.length, 1)
+    assert.ok((await kept(dir)).untold)
     const second = threadSpec('second', [])
     assert.deepEqual(await t.run(thread, second, 'The preview is broken'), { status: 'idle' })
     assert.equal(t.heard.length, 2)
