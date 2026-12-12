@@ -20,6 +20,7 @@ import {
   loginName,
   accountRuns,
   loginOf,
+  runningAccounts,
   PRIVATE_BROWSER_PROFILE,
   type BrowserProfileSummary,
   type Effort,
@@ -591,7 +592,14 @@ export function NewThread({
     (a.status === 'ready' || a.status === 'unverified') &&
     !(a.exhaustedUntil && new Date(a.exhaustedUntil) > new Date())
   const computer = pickComputer(online, accounts.data ?? [], runs, computerId)
-  const usable = (accounts.data ?? []).filter((a) => a.computer.id === computer?.id && runs(a))
+  // As the API keeps them (runningAccounts): AI included's only where no account of the login is.
+  const usable = runningAccounts(
+    (accounts.data ?? []).filter(
+      (a) => a.computer.id === computer?.id && (a.status === 'ready' || a.status === 'unverified'),
+    ),
+    running.harness,
+    running.model,
+  ).filter(runs)
   // A model of another provider only with one of its accounts ready on that computer.
   const account = pickAccount(usable, accountId)
   const model: ModelPick = {

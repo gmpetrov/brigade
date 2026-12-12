@@ -1,4 +1,5 @@
 import {
+  accountRuns,
   APP_FEATURES,
   BROWSER_PROFILE_PROTOCOL,
   Effort,
@@ -336,7 +337,7 @@ export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: 
   const [account] = await usableAccounts(db, {
     memberId: thread.startedByMemberId,
     computerId: thread.computerId,
-    provider: login,
+    harness: run.harness,
     model: run.model,
   })
   if (!account) throw noAccount(login)
@@ -468,7 +469,7 @@ export async function specFor(
     usableAccounts(db, {
       memberId: thread.startedByMemberId,
       computerId: thread.computerId,
-      provider: login,
+      harness: teammate.harness,
       preferredId: thread.accountId,
       model: teammate.model,
     }),
@@ -485,7 +486,7 @@ export async function specFor(
       : usableAccounts(db, {
           memberId: thread.startedByMemberId,
           computerId: thread.computerId,
-          provider: 'codex',
+          harness: 'codex',
         }),
     threadPlaybook(db, thread.playbookRunId, thread.playbookTeammate),
     specItems(db, thread.id),
@@ -494,7 +495,9 @@ export async function specFor(
   const current =
     account ??
     (options.requireUsage === false && thread.accountId
-      ? await db.account.findFirst({ where: { id: thread.accountId, provider: login } })
+      ? await db.account
+          .findFirst({ where: { id: thread.accountId } })
+          .then((a) => (a && accountRuns(a, teammate.harness, teammate.model) ? a : null))
       : null)
   if (!current) throw noAccount(login)
   // Chief's daily pass for a person (src/chief-pass.ts): it reads and answers by their rules, with

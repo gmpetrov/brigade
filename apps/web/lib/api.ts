@@ -941,6 +941,11 @@ export type Account = {
   source: 'machine' | 'brigade'
   /** An OpenAI-compatible endpoint's address and the models it listed at its sign-in. */
   endpoint?: { baseUrl: string; models: string[] } | null
+  /**
+   * AI included's account (provider openrouter): it runs the included models only, Claude Code's
+   * and Codex's own included model too (accountRuns, runningAccounts).
+   */
+  included?: boolean
   label: string
   email: string | null
   plan: string | null

@@ -5,6 +5,9 @@ import {
   ENDPOINT_PROTOCOL,
   MACHINE_SIGN_IN_PROTOCOL,
   AddAccount,
+  includedRuns,
+  runningAccounts,
+  loginOf,
   parseEndpointModel,
   ResumeUsagePaused,
   SubmitLoginCode,
@@ -12,6 +15,7 @@ import {
   loginName,
   type AccountRef,
   type HarnessId,
+  type StoredHarness,
   piOpen,
 } from '@brigade/contracts'
 import { Hono } from 'hono'
@@ -85,40 +89,54 @@ const loginOfRow = (provider: string): HarnessId =>
 const providerName = (provider: string) => loginName(loginOfRow(provider))
 
 /**
- * The accounts a member's work may run on for a harness on a computer (src/account-sharing.ts:
- * their own, and the workspace's shared ones), best first: the preferred one, then their own,
- * then the default, then the rest. Accounts that ran out of usage come last (the preferred
- * one, then soonest reset first): a plan upgraded or a limit lifted early only shows when the
- * provider is asked again, so a new message tries them rather than waiting.
+ * The accounts a member's work may run on for a harness and model on a computer
+ * (src/account-sharing.ts: their own, and the workspace's shared ones), best first: the preferred
+ * one, then their own, then the default, then the rest. Accounts that ran out of usage come last
+ * (the preferred one, then soonest reset first): a plan upgraded or a limit lifted early only shows
+ * when the provider is asked again, so a new message tries them rather than waiting.
+ *
+ * Their login's (loginOf), and AI included's account where it runs the model (includedRuns): on
+ * Pi's included OpenRouter models beside the OpenRouter keys, and on Claude Code's and Codex's own
+ * included model only where the member has no account of that login there, so that a person's own
+ * Claude or ChatGPT plan comes first and the two are never one turn's fallbacks of each other.
  */
 export async function usableAccounts(
   db: ScopedDb,
   input: {
     memberId: string
     computerId: string
-    provider: HarnessId
-    preferredId?: string | null
+    /** What the turns run on: the harness, and the model (null: its Default, runModel). */
+    harness: StoredHarness
     /**
      * The model it runs: an endpoint's runs on its own account only (`endpoint/<account>/…`), never
-     * another endpoint, which may not have it.
+     * another endpoint, which may not have it; AI included's runs only its own models.
      */
     model?: string | null
+    preferredId?: string | null
   },
 ) {
   const now = new Date()
-  const endpoint = input.provider === 'endpoint' ? parseEndpointModel(input.model) : undefined
+  const model = input.model ?? null
+  const login = loginOf(input.harness, model)
+  const endpoint = login === 'endpoint' ? parseEndpointModel(model) : undefined
   // An endpoint's model names its account: none for one that names none.
-  if (input.provider === 'endpoint' && !endpoint) return []
-  const rows = await db.account.findMany({
-    where: {
-      ...usableBy(input.memberId),
-      computerId: input.computerId,
-      provider: input.provider,
-      status: { in: ['ready', 'unverified'] },
-      ...(endpoint ? { id: endpoint.accountId } : {}),
-    },
-    orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
-  })
+  if (login === 'endpoint' && !endpoint) return []
+  const rows = runningAccounts(
+    await db.account.findMany({
+      where: {
+        ...usableBy(input.memberId),
+        computerId: input.computerId,
+        status: { in: ['ready', 'unverified'] },
+        ...(endpoint ? { id: endpoint.accountId } : {}),
+        ...(includedRuns(input.harness, model)
+          ? { OR: [{ provider: login }, { included: true }] }
+          : { provider: login }),
+      },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+    }),
+    input.harness,
+    model,
+  )
   const exhausted = (r: (typeof rows)[number]) =>
     r.exhaustedUntil && r.exhaustedUntil > now ? 1 : 0
   // Stable: the default, then the oldest, within each group.

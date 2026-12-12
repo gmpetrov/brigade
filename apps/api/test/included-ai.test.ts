@@ -8,6 +8,7 @@ import {
   INCLUDED_DEFAULT_MODEL,
   INCLUDED_MODELS,
   INCLUDED_NO_PLAN,
+  includedHarness,
   includedModel,
   includedUsedUp,
   isHarnessModel,
@@ -36,16 +37,21 @@ const database = await Promise.race([
 
 const GLM = includedModel(INCLUDED_DEFAULT_MODEL)!
 
-test('the included models are Pi’s OpenRouter models, the default among them', () => {
+test('the included models run on their own harness, GLM on Pi the default among them', () => {
   assert.ok(INCLUDED_MODELS.length > 0)
-  for (const m of INCLUDED_MODELS) {
-    assert.ok(isHarnessModel('pi', m.id), m.id)
-    assert.equal(loginOf('pi', m.id), 'openrouter')
-    assert.ok(m.maxPrice.input > 0 && m.maxPrice.output > 0)
-  }
+  for (const m of INCLUDED_MODELS) assert.ok(m.maxPrice.input > 0 && m.maxPrice.output > 0, m.id)
   assert.equal(INCLUDED_MODELS[0]!.id, INCLUDED_DEFAULT_MODEL)
-  // Claude through OpenRouter would spend $10 in a few turns.
+  assert.equal(includedHarness(INCLUDED_DEFAULT_MODEL), 'pi')
+  assert.equal(loginOf('pi', INCLUDED_DEFAULT_MODEL), 'openrouter')
+  // As teammates name them: Claude's and GPT's natively, on Claude Code and Codex.
+  assert.equal(includedHarness('claude-haiku-5-5'), 'claude_code')
+  assert.equal(includedHarness('gpt-6-luna'), 'codex')
+  assert.equal(includedHarness('openrouter/google/gemini-3.8-flash'), 'pi')
+  for (const id of ['claude-haiku-5-5', 'gpt-6-luna', 'openrouter/google/gemini-3.8-flash'])
+    assert.ok(isHarnessModel(includedHarness(id)!, id), id)
+  // Claude's frontier models would spend $10 in a few turns.
   assert.equal(includedModel('openrouter/anthropic/claude-opus-5.5'), undefined)
+  assert.equal(includedHarness('claude-opus-5-5'), undefined)
 })
 
 test('the used-up message says when the credits reset, as the runner reads it', () => {
@@ -403,6 +409,14 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     const codexMate = await db.teammate.create({
       data: { name: 'Coder', harness: 'codex' },
     } as never)
+    // On Claude Code's included model: AI included runs it, nobody needs a Claude account.
+    const haikuMate = await db.teammate.create({
+      data: { name: 'Quick', harness: 'claude_code', model: 'claude-haiku-5-5' },
+    } as never)
+    // On a Pi model AI included does not run, with no OpenRouter key of anyone's: moved.
+    const grokMate = await db.teammate.create({
+      data: { name: 'Grok', harness: 'pi', model: 'openrouter/x-ai/grok-4.7' },
+    } as never)
     // Someone has a Codex login: that teammate keeps it.
     await db.account.create({
       data: {
@@ -426,6 +440,12 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     assert.equal(after.model, INCLUDED_DEFAULT_MODEL)
     const kept = await prisma.teammate.findUniqueOrThrow({ where: { id: codexMate.id } })
     assert.equal(kept.harness, 'codex')
+    const haiku = await prisma.teammate.findUniqueOrThrow({ where: { id: haikuMate.id } })
+    assert.equal(haiku.harness, 'claude_code')
+    assert.equal(haiku.model, 'claude-haiku-5-5')
+    const grok = await prisma.teammate.findUniqueOrThrow({ where: { id: grokMate.id } })
+    assert.equal(grok.harness, 'pi')
+    assert.equal(grok.model, INCLUDED_DEFAULT_MODEL)
     const flag = await prisma.featureFlag.findUniqueOrThrow({ where: { key: 'pi_api_keys' } })
     assert.ok(flag.everyone || flag.workspaceIds.filter((w) => w === workspaceId).length === 1)
     // Its turns run on it, as the workspace's OpenRouter account, named included to the runner.
@@ -433,7 +453,7 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     const [usable] = await usableAccounts(db, {
       memberId,
       computerId: cloud,
-      provider: 'openrouter',
+      harness: 'pi',
       model: INCLUDED_DEFAULT_MODEL,
     })
     assert.deepEqual(accountRef(usable!), {
@@ -442,6 +462,19 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
       source: 'brigade',
       included: true,
     })
+    // Claude Code on Haiku and Codex on GPT-6 Luna run on it too, with no Claude account; Codex's
+    // own login comes first where one is (here, the Codex account above).
+    const ids = async (harness: 'claude_code' | 'codex' | 'pi', model: string | null) =>
+      (await usableAccounts(db, { memberId, computerId: cloud, harness, model })).map((a) => a.id)
+    assert.deepEqual(await ids('claude_code', 'claude-haiku-5-5'), [accounts[0]!.id])
+    assert.deepEqual(await ids('claude_code', null), [])
+    assert.deepEqual(await ids('claude_code', 'claude-sonnet-5-5'), [])
+    assert.deepEqual(await ids('pi', 'claude-haiku-5-5'), [])
+    assert.deepEqual(await ids('pi', 'openrouter/x-ai/grok-4.7'), [])
+    assert.deepEqual(await ids('pi', 'openrouter/google/gemini-3.8-flash'), [accounts[0]!.id])
+    const luna = await ids('codex', 'gpt-6-luna')
+    assert.equal(luna.length, 1)
+    assert.ok(!luna.includes(accounts[0]!.id))
     // A settled call shows on its usage meter.
     const call = await reserve(10, 100)
     assert.ok(call.ok)

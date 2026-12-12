@@ -165,6 +165,12 @@ const OPENROUTER_MODELS = [
     efforts: ['low', 'medium', 'high'],
   },
   {
+    id: 'openrouter/google/gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash (OpenRouter)',
+    description: 'Google’s fast Gemini for everyday coding and agent work.',
+    efforts: ['low', 'medium', 'high'],
+  },
+  {
     id: 'openrouter/deepseek/deepseek-v4.1-flash',
     label: 'DeepSeek V4.1 Flash',
     description: 'Very fast and very cheap, for simple tasks.',
@@ -329,23 +335,6 @@ export const loginOf = (harness: StoredHarness, model: string | null): HarnessId
   if (id?.startsWith(OPENROUTER_PREFIX)) return 'openrouter'
   if (parseEndpointModel(id)) return 'endpoint'
   return CODEX_MODELS.some((m) => m.id === id) ? 'codex' : 'claude_code'
-}
-
-/**
- * Whether an account runs a teammate's model: its provider is the model's login (loginOf), and for
- * an endpoint's model it is the model's own account, never another endpoint (which may not have
- * it). What the API's usableAccounts keeps, for the dashboard to pick computers and accounts alike.
- */
-export const accountRuns = (
-  account: { id: string; provider: string },
-  harness: StoredHarness,
-  model: string | null,
-) => {
-  const login = loginOf(harness, model)
-  return (
-    account.provider === login &&
-    (login !== 'endpoint' || parseEndpointModel(model)?.accountId === account.id)
-  )
 }
 
 /**

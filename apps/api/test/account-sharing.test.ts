@@ -132,7 +132,7 @@ const usable = (p: Person, computerId: string) =>
   usableAccounts(scoped({ organizationId: org, workspaceId }), {
     memberId: member(p),
     computerId,
-    provider: 'claude_code',
+    harness: 'claude_code',
   }).then((rows) => rows.map((r) => r.label))
 
 test(
