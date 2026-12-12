@@ -13,7 +13,7 @@ export const revalidate = false
 
 const title = 'Pricing · Brigade'
 const description =
-  'Brigade is free on your own computer. Starter, $15 a month, gives your AI teammates a cloud computer for 100 hours a month; Max, $99 a month, has no hour limit. AI usage stays on your own Claude or ChatGPT plan.'
+  'Brigade is free on your own computer. Starter, $15 a month, gives your AI teammates a cloud computer for 100 hours a month; Max, $99 a month, has no hour limit. AI included costs $29 a month with 100 cloud hours and $10 of AI credits.'
 
 export const metadata = pageMetadata('/pricing', title, description)
 
@@ -45,6 +45,10 @@ const ROWS: { label: string; cells: [Cell, Cell, Cell]; strong?: boolean }[] = [
 /** The questions asked before paying: shown below, and given to search engines as an FAQPage. */
 const QUESTIONS: { q: string; a: string }[] = [
   {
+    q: 'Can I try Cloud without a card?',
+    a: 'Eligible workspaces can try Starter under Your own AI for 7 days or 10 cloud hours, whichever comes first. Connect Claude or ChatGPT to start. Work pauses when the trial ends.',
+  },
+  {
     q: 'What counts as a cloud hour?',
     a: 'An hour counts while the cloud computer is on. It goes to sleep 30 minutes after your teammates finish their work, and wakes as soon as they have more.',
   },
@@ -58,7 +62,7 @@ const QUESTIONS: { q: string; a: string }[] = [
   },
   {
     q: 'Do you charge for AI usage?',
-    a: 'No, on any plan. Your teammates run the official Claude Code or Codex on the Claude or ChatGPT plan you already pay for.',
+    a: 'Free, Starter and Max use your own AI account. You can also choose AI included at signup for $29 (€29) a month with 100 cloud hours and $10 in AI credits per workspace. No automatic overages.',
   },
   {
     q: 'Is the price per person?',
