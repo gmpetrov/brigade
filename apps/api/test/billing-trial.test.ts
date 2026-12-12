@@ -513,6 +513,25 @@ test('two reservations at once, by one person in two workspaces: one trial', { s
   assert.equal(await prisma.billingTrial.count({ where: { userId: user.id } }), 1)
 })
 
+test(
+  'concurrent activations with one AI identity leave exactly one active trial',
+  { skip },
+  async () => {
+    const identity = `shared-${randomUUID()}@example.com`
+    const ids: string[] = []
+    for (let i = 0; i < 2; i++) {
+      const user = await person()
+      const workspace = await workspaceOf(user)
+      await trial.reserveTrial(workspace.id, user)
+      await connectAi(workspace, (await cloudComputer(workspace)).id, user.id, identity)
+      ids.push(workspace.id)
+    }
+    const states = await Promise.all(ids.map((id) => trial.trialOf(id)))
+    assert.deepEqual(states.map((s) => s?.status).sort(), ['active', 'expired'])
+    assert.equal(states.find((s) => s?.status === 'expired')?.endReason, 'ai_reused')
+  },
+)
+
 test('an AI account that ran another trial ends this one at once', { skip }, async () => {
   const shared = `Shared.Claude+${id}@gmail.com`
   const first = await person()

@@ -540,7 +540,7 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     const held = granted.reduce((s, r) => s + (r.ok ? r.reservedMicros : 0), 0)
     assert.ok(held <= left, `${held} held of ${left}`)
     assert.ok(refused.length > 0)
-    for (const r of refused) assert.equal(r.ok ? '' : r.reason, 'used_up')
+    for (const r of refused) assert.equal(r.ok ? '' : r.reason, 'busy')
     // What is left would not pay for another call's input and MIN_OUTPUT tokens.
     assert.ok(left - held < ai.callMicros(GLM, 30_000, ai.MIN_OUTPUT))
     // A full call is capped at the model's maximum; the last one granted at what was left.
@@ -838,6 +838,42 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     } finally {
       proxy.upstream.fetch = fetchBefore
     }
+  })
+
+  test('temporary holds and model-specific limits never pause the whole account', async () => {
+    const haiku = includedModel('claude-haiku-5-5')!
+    const request = () =>
+      post({ model: haiku.id, max_tokens: 1024, messages: [] }, runnerToken, '/v1/messages')
+    const calls = await Promise.all(
+      Array.from({ length: 9 }, () =>
+        ai.reserveCall({
+          workspaceId,
+          organizationId: org,
+          computerId: cloud,
+          model: haiku,
+          inputTokens: haiku.contextTokens,
+        }),
+      ),
+    )
+    const busy = await request()
+    assert.equal(busy.status, 503)
+    assert.equal(busy.headers.get('Retry-After'), '5')
+    for (const call of calls) {
+      assert.ok(call.ok)
+      await ai.settleCall(call.callId, { costUsd: 0.001 })
+    }
+    const next = await ai.reserveCall({
+      workspaceId,
+      organizationId: org,
+      computerId: cloud,
+      model: haiku,
+      inputTokens: haiku.contextTokens,
+    })
+    assert.ok(next.ok)
+    await ai.settleCall(next.callId, { costUsd: 0.001 })
+    await leave(500_000)
+    assert.equal((await request()).status, 400)
+    assert.ok((await reserve(GLM.contextTokens)).ok)
   })
 
   test('the proxy refuses other models, other computers’ tokens, and spent credits', async () => {

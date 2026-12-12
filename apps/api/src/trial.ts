@@ -109,17 +109,23 @@ async function connectedAi(workspaceId: string) {
 async function startClock(row: Row, now: Date) {
   const ai = await connectedAi(row.workspaceId)
   if (!ai) return row
-  const { count } = await prisma.billingTrial.updateMany({
-    where: { id: row.id, startedAt: null, endedAt: null },
-    data: { startedAt: now, aiHash: ai.aiHash },
+  return prisma.$transaction(async (tx) => {
+    // Serialize the identity claim across workspaces. Never publish a duplicate as active.
+    const { aiHash } = ai
+    if (aiHash)
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'trial-ai:' + aiHash}))`
+    const reused =
+      aiHash &&
+      (await tx.billingTrial.findFirst({
+        where: { aiHash, id: { not: row.id }, startedAt: { not: null } },
+        select: { id: true },
+      }))
+    await tx.billingTrial.updateMany({
+      where: { id: row.id, startedAt: null, endedAt: null },
+      data: reused ? { endedAt: now, endReason: 'ai_reused' } : { startedAt: now, aiHash },
+    })
+    return tx.billingTrial.findUniqueOrThrow({ where: { id: row.id } })
   })
-  const started = await prisma.billingTrial.findUniqueOrThrow({ where: { id: row.id } })
-  if (!count || !ai.aiHash) return started
-  const reused = await prisma.billingTrial.findFirst({
-    where: { aiHash: ai.aiHash, id: { not: row.id }, startedAt: { not: null } },
-    select: { id: true },
-  })
-  return reused ? end(started, 'ai_reused', now) : started
 }
 
 /**

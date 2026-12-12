@@ -65,6 +65,8 @@ export type Reservation =
   | { ok: true; callId: string; maxOutput: number; reservedMicros: number; period: IncludedPeriod }
   /** No paid AI included plan now. */
   | { ok: false; reason: 'no_plan' }
+  | { ok: false; reason: 'busy' }
+  | { ok: false; reason: 'model_limit' }
   /** What is left would not pay for this call: until the period ends. */
   | { ok: false; reason: 'used_up'; resetsAt: Date }
 
@@ -141,10 +143,18 @@ export async function reserveCall(input: {
   return prisma.$transaction(async (tx) => {
     const row = await lockPeriod(tx, input, period)
     const stale = await settleStale(tx, row.id, now)
-    const left = row.creditMicros - row.spentMicros - stale - (await heldMicros(tx, row.id))
+    const balance = row.creditMicros - row.spentMicros - stale
+    const left = balance - (await heldMicros(tx, row.id))
     const inputMicros = Math.ceil(input.inputTokens * input.model.maxPrice.input)
     const affordable = Math.floor((left - inputMicros) / input.model.maxPrice.output)
-    if (affordable < MIN_OUTPUT) return { ok: false, reason: 'used_up', resetsAt: period.end }
+    if (affordable < MIN_OUTPUT) {
+      // Only a permanent shortage across all models should pause the shared account.
+      if (balance >= inputMicros + Math.ceil(MIN_OUTPUT * input.model.maxPrice.output))
+        return { ok: false, reason: 'busy' }
+      if (INCLUDED_MODELS.some((m) => balance >= callMicros(m, m.contextTokens, MIN_OUTPUT)))
+        return { ok: false, reason: 'model_limit' }
+      return { ok: false, reason: 'used_up', resetsAt: period.end }
+    }
     const asked =
       input.requestedOutput && input.requestedOutput > 0
         ? input.requestedOutput

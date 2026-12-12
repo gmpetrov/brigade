@@ -93,9 +93,10 @@ Each call, before it goes out (`reserveCall`), under a row lock on the workspace
 2. What is left is the credit, less what settled calls cost (`spentMicros`) and what calls under
    way hold (their `reservedMicros`).
 3. Each request reserves its model's full context window (`contextTokens`) at the model's
-   maximum input rate. If what is left would not pay for that and 1,024 tokens of
-   answer, it is refused: 402 `Insufficient credits: … They reset in 3d 4h 5m.` The runner reads
-   it as out of credits (the thread pauses at once) until then (`EventMapper.exhaustedBy`).
+   maximum input rate plus room for at least 1,024 output tokens. If pending calls hold the
+   necessary credits, the proxy returns 503 with a five-second retry delay. If the remaining
+   balance covers only cheaper models, a 400 suggests switching models. Only a balance too low
+   for every model returns 402 and pauses the account until renewal.
 4. Else the call may write as much as the rest pays for, up to what it asked and `maxOutput`: the
    proxy sets `max_tokens` (or `max_completion_tokens`, or Responses' `max_output_tokens`) to that, and reserves its cost
    (`IncludedAiCall`).

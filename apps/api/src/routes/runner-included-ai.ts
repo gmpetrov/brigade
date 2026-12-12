@@ -497,6 +497,12 @@ async function relay(c: Ctx, protocol: IncludedProtocol) {
     inputTokens: model.contextTokens,
     ...(asked ? { requestedOutput: asked } : {}),
   })
+  if (!reservation.ok && reservation.reason === 'busy') {
+    c.header('Retry-After', '5')
+    return fail(503, 'Other AI requests are still running. Try again shortly.')
+  }
+  if (!reservation.ok && reservation.reason === 'model_limit')
+    return fail(400, 'This model needs a larger reservation. Choose a lower-cost included model.')
   if (!reservation.ok)
     return fail(
       402,
