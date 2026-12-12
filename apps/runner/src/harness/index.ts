@@ -304,6 +304,12 @@ type SavedState = {
   movedAt?: string
   /** It arrived from this computer, and no turn has run here since: the next starts from the transcript. */
   arrivedFrom?: string
+  /**
+   * Why a new session (switchTo, newHarness) is still to be told the conversation so far: set until
+   * a turn of it ran, so a session that never started (its account failing to start it, say) does
+   * not leave the next one to start from the person's message alone.
+   */
+  untold?: string
   /** A turn was running when this was written: found on start, the process stopped without parking. */
   inTurn?: boolean
   /**
@@ -356,6 +362,8 @@ type SavedState = {
 }
 
 const TRANSCRIPT_CHARS = 40_000
+const SWITCHED =
+  'This conversation continues in a new session because the previous one could not go on (its account ran out of usage).'
 /** A turn cut off by this many restarts in a row is not continued again: it may be what stops the computer. */
 const MAX_RECOVERIES = 3
 /** What a turn's limit error keeps of the provider's words, in the thread and on its pause. */
@@ -1138,8 +1146,15 @@ export class HarnessThread {
       handoff = [await this.newHarness(spec), input.text].filter(Boolean).join('\n\n')
     }
     // A new prompt runs on the account the API chose; an approval stays on the live session.
+    // The new session is told the message too, as after a move to another harness.
     else if (input.kind === 'prompt' && this.saved && this.saved.accountId !== spec.account.id) {
-      handoff = await this.switchTo(spec.account, 'unavailable', null)
+      handoff = [await this.switchTo(spec.account, 'unavailable', null), input.text]
+        .filter(Boolean)
+        .join('\n\n')
+    }
+    // A new session that was to be told the conversation so far never ran a turn: told it now.
+    else if (input.kind === 'prompt' && !this.live && this.saved?.untold) {
+      handoff = [this.handoff(this.saved.untold), input.text].filter(Boolean).join('\n\n')
     }
     if (input.kind === 'prompt') {
       this.remember('user', input.text)
@@ -1278,7 +1293,10 @@ export class HarnessThread {
       if (this.saved) {
         // The new session has the transcript now: later turns resume it. One that failed or
         // never started (no usage) may have kept nothing: the next starts from it again.
-        if (result?.status === 'idle' || result?.status === 'waiting') delete this.saved.arrivedFrom
+        if (result?.status === 'idle' || result?.status === 'waiting') {
+          delete this.saved.arrivedFrom
+          delete this.saved.untold
+        }
         // Stopped by an update that could not hand it over: found so, it is continued (recover).
         this.saved.inTurn = this.handOverFailed
         if (result?.status === 'waiting') {
@@ -2862,11 +2880,10 @@ export class HarnessThread {
       ...(this.saved?.movedAt ? { movedAt: this.saved.movedAt } : {}),
       accountId: account.id,
       transcript: this.saved?.transcript ?? [],
+      untold: SWITCHED,
     }
     await this.persist()
-    return this.handoff(
-      'This conversation continues in a new session because the previous one could not go on (its account ran out of usage).',
-    )
+    return this.handoff(SWITCHED)
   }
 
   /**
@@ -2883,11 +2900,10 @@ export class HarnessThread {
       ...(this.saved?.movedAt ? { movedAt: this.saved.movedAt } : {}),
       accountId: spec.account.id,
       transcript: this.saved?.transcript ?? [],
+      untold: `This conversation continues in a new session because you now run on ${harnessName(spec.teammate.harness)}.`,
     }
     await this.persist()
-    return this.handoff(
-      `This conversation continues in a new session because you now run on ${harnessName(spec.teammate.harness)}.`,
-    )
+    return this.handoff(this.saved.untold!)
   }
 
   /**
