@@ -65,6 +65,7 @@ export type Outgoing = {
 
 /** A composer's message as it was written: its text, quote, computer, picked elements and design edits. */
 export type OutgoingDraft = {
+  excerpts?: string[]
   text: string
   replyTo?: ReplyTo
   moveTo?: MoveTarget
