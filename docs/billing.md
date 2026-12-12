@@ -101,14 +101,67 @@ on the same row, at the next reconcile.
   and Max side by side, and onboarding offers Starter in a line under Max. `GET /api/billing` gives the plan's
   `tier` and, on Starter, its `hours` (used, included, when they start over).
 
+## Free trial
+
+Onboarding offers the cloud computer free, without a card (`src/trial.ts`, a `BillingTrial` row):
+
+- **Reserved** by an owner or admin (`POST /api/billing/trial`, no body, `{ ok: true }`): the trial
+  is `pending`, and the workspace's cloud computer is made so a Claude or ChatGPT account can be
+  connected on it.
+- **Started** when the first AI account (Claude Code, Codex or Antigravity) is ready on the
+  workspace's cloud computer: from then on it is `active` for 7 days or 10 hours of the computer
+  (its running time since the reservation, as Starter's hours are counted), whichever ends first.
+  The connection starts it at once (`noteAiConnected`, from the sign-in and the runner's hello);
+  any read of the trial would start it too.
+- **Pending is short:** 48 hours, or 2 hours of the computer, without an AI account connected, and
+  it is over. An AI account connected later does not bring it back.
+- **Over** (`expired`), the computer may not run: `cloudAccess` answers `trial`, so the minute's
+  check stops it even while it works (`enforcePlans`, forced), `requireCloudPlan` answers 402, and
+  the work sent to it waits, as when Starter's hours are used up (`holdForHours`), until a plan is
+  subscribed. Its disk stays.
+- **A plan ends it for good** (`savePlan`, `endReason: subscribed`): a plan canceled later does not
+  bring it back.
+- It gives the cloud computer only: no email addresses, Inbox or dictation (`planEntitled` stays
+  false), and no threads' own machines (`threadMachinesAllowed`).
+- **Against abuse**, one trial ever per workspace, organization, person (the one who reserves it),
+  email address (normalized: case, `+tag`, and Gmail's dots, so aliases are one) and AI account
+  (its email, else its vendor organization): an AI account that already ran another workspace's
+  trial ends this one as it starts (`ai_reused`). Never for a workspace that has or had a paid
+  plan. Rows outlive their workspace (no link), so deleting one gives no new trial; emails are
+  kept only as sha256 hashes. Reservations take advisory locks on the person, the email and the
+  organization, so two at once make one.
+- `GET /api/billing` gives `trialAvailable` (this person may start it now), and `trial`
+  (`status`, `endsAt` once active, `usedMinutes`) once reserved. Its state is worked out at each
+  read: the clock started or the trial ended on the way, and written.
+
+## AI included
+
+AI included is the third tier (`tier: 'included'`, lookup key `brigade_cloud_included_monthly`,
+$29 / €29 a month): Starter's 100 hours of cloud computer, without threads' own machines, and $10
+of AI each month without overage, for a workspace with no AI account of its own.
+
+- Its AI comes from `src/included-ai.ts` (the AI engine): `includedAvailable()` says whether it can
+  be sold (`aiIncludedAvailable` in `GET /api/billing`; Checkout of `included` answers 409
+  without it), and `ensureIncludedAI(workspaceId)` gives a paid period's AI.
+- `includedPeriod(workspaceId)` (`src/billing.ts`) is the current paid period, `{ start, end }`,
+  only of an AI included subscription Stripe has as `active`: null on another tier, while a
+  payment is retried (`past_due`), on a plan given by hand, or out of its period.
+- **Given once per paid period** (`grantIncludedAI`, from `applyPlan` after each reconcile): at
+  the start and at each renewal, marked on the row (`includedAiPeriodStart`). When
+  `ensureIncludedAI` throws, the webhook answers 503 and Stripe's retry gives it again; it must be
+  idempotent all the same (two events at once may both call it).
+- Upgrade to Max works from AI included as from Starter (`startUpgrade`).
+
 ## Setting up an account
 
 `pnpm --filter @brigade/api stripe:setup` with `STRIPE_SECRET_KEY` set makes, once:
 the product `brigade_cloud` (named Brigade Max), its price `brigade_cloud_monthly`, the product
 `brigade_cloud_starter` (Brigade Starter) and its price `brigade_cloud_starter_monthly` ($15,
-€15), renaming products made under another name, and
+€15), the product `brigade_cloud_included` (Brigade AI included) and its price
+`brigade_cloud_included_monthly` ($29, €29), renaming products made under another name, and
 Brigade's own customer portal settings (metadata `brigade=portal`, which the API uses rather
-than the account's default), with moving between the two prices allowed; portal settings made
+than the account's default), with moving between the three prices allowed (run it on the live
+account only once AI included is sold: the portal would offer its price); portal settings made
 before Starter get that added. A live key needs `--live`. A preview whose `STRIPE_SECRET_KEY`
 preview variable is a test key runs it on start.
 

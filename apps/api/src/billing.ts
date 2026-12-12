@@ -1,6 +1,8 @@
 // Billing: a Brigade Cloud plan, subscribed per workspace, which gives the workspace its cloud
-// computer: Max ($99, tier `cloud`), or Starter ($15, with a monthly allowance of cloud computer
-// hours). Brigade itself stays free on members' own machines. Stripe holds the subscription;
+// computer: Max ($99, tier `cloud`), Starter ("Your own AI", $15, with a monthly allowance of
+// cloud computer hours) or AI included ($29, the same hours and monthly AI credits,
+// src/included-ai.ts). A free trial without a card comes before them (src/trial.ts). Brigade
+// itself stays free on members' own machines. Stripe holds the subscription;
 // BillingSubscription rows follow it. Without STRIPE_SECRET_KEY billing is off and every
 // workspace has the cloud computer, as on a self-hosted Brigade.
 //
@@ -16,6 +18,8 @@ import { env } from './config.js'
 import { prisma, type Prisma } from './db.js'
 import { noteFailure } from './ops/failures.js'
 import { recordAdConversion } from './google-ads.js'
+import { ensureIncludedAI, includedAvailable } from './included-ai.js'
+import { endTrialForPlan, TRIAL_OVER, trialOf } from './trial.js'
 import { usedBy } from './vm-costs.js'
 
 export const billingEnabled = () => !!env.STRIPE_SECRET_KEY
@@ -48,24 +52,51 @@ export const CLOUD_PLAN = { name: 'cloud', lookupKey: 'brigade_cloud_monthly' }
  * Stripe's portal changes it on the same row.
  * - cloud: Max, $99 / €99 a month, the cloud computer without a limit of hours. Its code name
  *   stays `cloud` (rows, events, the lookup key): only people see "Max".
- * - starter: Starter, $15 / €15 a month: the same cloud computer for `hours` hours
- *   a billing period (its VM's running time, src/vm-costs.ts), without threads'
+ * - starter: Starter ("Your own AI"), $15 / €15 a month: the same cloud computer for `hours`
+ *   hours a billing period (its VM's running time, src/vm-costs.ts), without threads'
  *   own machines. Past them, the computer sleeps until the period renews or the plan goes up.
+ * - included: AI included, $29 / €29 a month: Starter's hours, and $10 of AI each month, without
+ *   overage (src/included-ai.ts, given on each paid period: grantIncludedAI).
  */
 export const PLANS = {
-  cloud: { lookupKey: CLOUD_PLAN.lookupKey, name: 'Max' },
+  cloud: { lookupKey: CLOUD_PLAN.lookupKey, name: 'Max', hours: null },
   starter: {
     lookupKey: 'brigade_cloud_starter_monthly',
     name: 'Starter',
+    hours: 100,
+  },
+  included: {
+    lookupKey: 'brigade_cloud_included_monthly',
+    name: 'AI included',
     hours: 100,
   },
 } as const
 
 export type Tier = keyof typeof PLANS
 
-/** The tier of a Stripe price, by its lookup key: Cloud unless it is Starter's. */
+/** The tier of a Stripe price, by its lookup key: Max unless it is another plan's. */
 export const tierOfPrice = (lookupKey: string | null | undefined): Tier =>
-  lookupKey === PLANS.starter.lookupKey ? 'starter' : 'cloud'
+  lookupKey === PLANS.starter.lookupKey
+    ? 'starter'
+    : lookupKey === PLANS.included.lookupKey
+      ? 'included'
+      : 'cloud'
+
+/** A tier as rows keep it: an unknown one is Max, as before tiers. */
+export const tierOf = (tier: string | null | undefined): Tier =>
+  tier === 'starter' || tier === 'included' ? tier : 'cloud'
+
+/** The hours of cloud computer a period a tier comes with: null for Max, without a limit. */
+export const hoursOfTier = (tier: Tier): number | null => PLANS[tier].hours
+
+/**
+ * AI included's engine (src/included-ai.ts), through here so tests can stand in for it: whether
+ * it can be sold, and the grant of a period's AI.
+ */
+export const includedHooks = {
+  available: () => includedAvailable(),
+  ensure: (workspaceId: string) => ensureIncludedAI(workspaceId),
+}
 
 /**
  * The statuses that keep the cloud computer. past_due too: Stripe retries the payment for a
@@ -107,7 +138,61 @@ export async function planOf(workspaceId: string) {
   if (!billingEnabled()) return { entitled: true, tier: 'cloud' as Tier, plan: null }
   const plan = await workspacePlan(workspaceId)
   const entitled = !!plan && entitles(plan.status)
-  return { entitled, tier: (entitled ? plan.tier : 'cloud') as Tier, plan: entitled ? plan : null }
+  return { entitled, tier: entitled ? tierOf(plan.tier) : 'cloud', plan: entitled ? plan : null }
+}
+
+/**
+ * Whether threads may have machines of their own (src/preview-machines.ts): on Max, or without
+ * billing. Not on Starter, AI included or the free trial, whose cloud computer is all there is;
+ * without any plan, as before.
+ */
+export async function threadMachinesAllowed(workspaceId: string) {
+  const { entitled, tier } = await planOf(workspaceId)
+  if (entitled) return tier === 'cloud'
+  const trial = await trialOf(workspaceId)
+  return !trial || trial.status === 'expired'
+}
+
+/**
+ * The paid period of the workspace's AI included plan, now: only an AI included subscription
+ * Stripe has as active (paid), within its current period. Null otherwise: another plan, none, a
+ * payment being retried (past_due), one given by hand, or a period not read yet.
+ */
+export async function includedPeriod(
+  workspaceId: string,
+  now = new Date(),
+): Promise<{ start: Date; end: Date } | null> {
+  if (!billingEnabled()) return null
+  const plan = await workspacePlan(workspaceId)
+  if (
+    !plan ||
+    plan.tier !== 'included' ||
+    plan.status !== 'active' ||
+    !plan.stripeSubscriptionId ||
+    !plan.periodStart ||
+    !plan.periodEnd ||
+    plan.periodStart > now ||
+    plan.periodEnd <= now
+  )
+    return null
+  return { start: plan.periodStart, end: plan.periodEnd }
+}
+
+/**
+ * AI included's AI for its paid period, given once per period: when the plan starts and at each
+ * renewal (src/included-ai.ts ensureIncludedAI). Marked on the row once given; one that threw is
+ * given again at the next reconcile (the webhook sent again).
+ */
+export async function grantIncludedAI(workspaceId: string) {
+  const period = await includedPeriod(workspaceId)
+  if (!period) return
+  const plan = await workspacePlan(workspaceId)
+  if (!plan || plan.includedAiPeriodStart?.getTime() === period.start.getTime()) return
+  await includedHooks.ensure(workspaceId)
+  await prisma.billingSubscription.updateMany({
+    where: { id: plan.id, periodStart: period.start },
+    data: { includedAiPeriodStart: period.start },
+  })
 }
 
 /** Whether the workspace has a Cloud plan (either tier): always, unless billing is on. */
@@ -149,12 +234,12 @@ export type StarterUsage = {
 }
 
 /**
- * A Starter plan's hours this billing period: from its start to now. Without one Stripe gave (or
- * one older than a period, a renewal not read yet), the calendar month in UTC.
+ * A Starter (or AI included) plan's hours this billing period: from its start to now. Without one
+ * Stripe gave (or one older than a period, a renewal not read yet), the calendar month in UTC.
  */
 export async function starterUsage(
   workspaceId: string,
-  plan: { periodStart: Date | null; periodEnd: Date | null },
+  plan: { periodStart: Date | null; periodEnd: Date | null; tier?: string },
   now = new Date(),
 ): Promise<StarterUsage> {
   const current =
@@ -168,7 +253,7 @@ export async function starterUsage(
     : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
   return {
     usedHours: await computerHours(workspaceId, since, now),
-    includedHours: PLANS.starter.hours,
+    includedHours: hoursOfTier(tierOf(plan.tier)) ?? PLANS.starter.hours,
     resetsAt: current ? plan.periodEnd! : nextMonth(now),
   }
 }
@@ -179,29 +264,37 @@ export const CLOUD_PLAN_REQUIRED =
 const day = (date: Date) =>
   date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })
 
-/** Why the cloud computer may not run: Starter's hours are used up until `resetsAt`. */
-export const hoursUsedUp = (resetsAt: Date) =>
-  `This month's ${PLANS.starter.hours} cloud computer hours of Starter are used up: the cloud computer sleeps until ${day(resetsAt)}, or upgrade to Max in Settings › Billing`
+/** Why the cloud computer may not run: the plan's hours are used up until `resetsAt`. */
+export const hoursUsedUp = (resetsAt: Date, tier: Tier = 'starter') =>
+  `This month's ${hoursOfTier(tier) ?? PLANS.starter.hours} cloud computer hours of ${PLANS[tier].name} are used up: the cloud computer sleeps until ${day(resetsAt)}, or upgrade to Max in Settings › Billing`
 
 export type CloudAccess =
   | { ok: true }
   | { ok: false; reason: 'plan'; message: string }
+  | { ok: false; reason: 'trial'; message: string }
   | { ok: false; reason: 'hours'; message: string; resetsAt: Date }
 
 /**
  * Whether the workspace's cloud computer may run now: always without billing; with it, while
- * the workspace has a Cloud plan and, on Starter, hours left this period.
+ * the workspace has a Cloud plan and, on Starter or AI included, hours left this period; without
+ * a plan, while its free trial lasts (src/trial.ts).
  */
 export async function cloudAccess(workspaceId: string, now = new Date()): Promise<CloudAccess> {
   const { entitled, tier, plan } = await planOf(workspaceId)
-  if (!entitled) return { ok: false, reason: 'plan', message: CLOUD_PLAN_REQUIRED }
-  if (tier !== 'starter' || !plan) return { ok: true }
+  if (!entitled) {
+    const trial = await trialOf(workspaceId, now)
+    if (trial && trial.status !== 'expired') return { ok: true }
+    return trial
+      ? { ok: false, reason: 'trial', message: TRIAL_OVER }
+      : { ok: false, reason: 'plan', message: CLOUD_PLAN_REQUIRED }
+  }
+  if (hoursOfTier(tier) === null || !plan) return { ok: true }
   const usage = await starterUsage(workspaceId, plan, now)
   if (usage.usedHours < usage.includedHours) return { ok: true }
   return {
     ok: false,
     reason: 'hours',
-    message: hoursUsedUp(usage.resetsAt),
+    message: hoursUsedUp(usage.resetsAt, tier),
     resetsAt: usage.resetsAt,
   }
 }
@@ -294,6 +387,8 @@ export async function savePlan(
     ? tx.billingSubscription.update({ where: { id: row.id }, data: state })
     : tx.billingSubscription.create({ data: { workspaceId, plan: CLOUD_PLAN.name, ...state } }))
   const before = row?.status ?? null
+  // A plan takes over from the free trial for good.
+  if (entitles(subscription.status)) await endTrialForPlan(tx, workspaceId)
   // Of a person who came from a Google ad: Google Ads' conversion, with its price, kept with
   // the plan (src/google-ads.ts).
   const userId = subscription.metadata?.userId
@@ -510,8 +605,12 @@ export async function applyPlan(workspaceId: string) {
   const { hubs } = await import('./hub.js')
   if (await cloudEntitled(workspace.id)) {
     await createWorkspaceComputer(workspace)
+    // AI included: its AI for a period newly paid (a start or a renewal). Throws to be sent again.
+    await grantIncludedAI(workspaceId)
     return
   }
+  // Its hours used up, AI included still gets its AI for a new period.
+  await grantIncludedAI(workspaceId)
   const computers = await prisma.computer.findMany({
     where: {
       workspaceId: workspace.id,
@@ -624,6 +723,8 @@ export async function startCheckout(input: {
         const { committed } = await savePlan(tx, workspaceId, known, known.metadata.rowId)
         return { adopted: known, committed }
       }
+      if (input.tier === 'included' && !includedHooks.available())
+        throw new HTTPException(409, { message: 'AI included is not available yet' })
       const lookupKey = PLANS[input.tier ?? 'cloud'].lookupKey
       const [price] = (
         await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 })
@@ -694,7 +795,7 @@ export async function startCheckout(input: {
 }
 
 /**
- * Stripe's portal, at the confirmation of the move from Starter to Max:
+ * Stripe's portal, at the confirmation of the move from Starter or AI included to Max:
  * its address. The portal shows what is paid now for the rest of the period and takes the card's
  * confirmation; the subscription's price changes there, and the plan's tier follows it (savePlan),
  * by the webhook or the Billing page's next read.
@@ -702,10 +803,11 @@ export async function startCheckout(input: {
 export async function startUpgrade(workspaceId: string, returnUrl: string) {
   const stripe = stripeClient!
   const { plan, tier } = await planOf(workspaceId)
-  if (!plan?.stripeSubscriptionId || tier !== 'starter')
-    throw new HTTPException(409, { message: 'Only Starter can be upgraded to Max' })
+  const refused = 'Only Starter or AI included can be upgraded to Max'
+  if (!plan?.stripeSubscriptionId || tier === 'cloud')
+    throw new HTTPException(409, { message: refused })
   const customer = await workspaceCustomerId(workspaceId)
-  if (!customer) throw new HTTPException(409, { message: 'Only Starter can be upgraded to Max' })
+  if (!customer) throw new HTTPException(409, { message: refused })
   const subscription = await stripe.subscriptions.retrieve(plan.stripeSubscriptionId)
   const item = subscription.items.data[0]
   const [price] = (

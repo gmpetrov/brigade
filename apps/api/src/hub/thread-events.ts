@@ -12,6 +12,7 @@ import { autoMergeTurnEnded, resolveTurnEnded } from '../pull-requests.js'
 import type { QueuedMessage } from '../recovery.js'
 import { currentHub } from './context.js'
 import { loginForAccount } from '../logins.js'
+import { noteAiConnected } from '../trial.js'
 
 /** What a run of events opens or closes, tried again this long after it failed. */
 export const NOTE_RETRY_MS = 15_000
@@ -322,6 +323,10 @@ export async function syncMachineLogins(
       trackAccountConnected(
         { memberId, computerId: computer.id, account: { provider: login.provider } },
         'machine',
+      )
+      // The free trial's clock starts with the first AI account connected (src/trial.ts).
+      void noteAiConnected(computer.workspaceId).catch((error: unknown) =>
+        console.error(`trial: starting ${computer.workspaceId}'s clock failed`, error),
       )
     }
     if (login.loggedIn) await preferWorkingDefault(computer, memberId, login.provider)

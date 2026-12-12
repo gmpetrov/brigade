@@ -223,7 +223,8 @@ export default function BillingPage() {
   const data = billing.data
   const plan = data?.plan
   const active = !!plan?.active
-  const tier: Tier = plan?.tier ?? 'cloud'
+  // Type-only until the page shows AI included (billing branch): it has Starter's hours.
+  const tier: Tier = plan?.tier === 'included' ? 'starter' : (plan?.tier ?? 'cloud')
   const currency = useCurrency()
 
   return (
