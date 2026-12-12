@@ -68,7 +68,7 @@ export const DeleteAccount = AccountDeletionCode.extend({ code: z.string().max(2
  */
 export const BillingCheckout = z.object({
   from: z.enum(['billing', 'onboarding']).default('billing'),
-  tier: z.enum(['cloud', 'starter']).default('cloud'),
+  tier: z.enum(['cloud', 'starter', 'included']).default('cloud'),
 })
 
 /**
@@ -78,9 +78,12 @@ export const BillingCheckout = z.object({
  */
 export type BillingResponse = {
   enabled: boolean
+  trialAvailable?: boolean
+  aiIncludedAvailable?: boolean
+  trial?: { status: 'pending' | 'active' | 'expired'; endsAt: string | null; usedMinutes: number }
   plan: {
     /** Brigade Cloud, or Brigade Cloud Starter ($15, with hours of cloud computer a period). */
-    tier: 'cloud' | 'starter'
+    tier: 'cloud' | 'starter' | 'included'
     /**
      * Starter's hours this period, while it is active: the cloud computer's running time since
      * the period began, of `included`, starting over at `resetsAt`. Null on Brigade Cloud.
