@@ -306,8 +306,8 @@ type SavedState = {
   arrivedFrom?: string
   /**
    * Why a new session (switchTo, newHarness) is still to be told the conversation so far: set until
-   * a turn of it ran, so a session that never started (its account failing to start it, say) does
-   * not leave the next one to start from the person's message alone.
+   * a prompt reached it (turn), so a session that never got one (its start failed, or a stop came
+   * first) does not leave the next one to start from the person's message alone.
    */
   untold?: string
   /** A turn was running when this was written: found on start, the process stopped without parking. */
@@ -1152,8 +1152,9 @@ export class HarnessThread {
         .filter(Boolean)
         .join('\n\n')
     }
-    // A new session that was to be told the conversation so far never ran a turn: told it now.
-    else if (input.kind === 'prompt' && !this.live && this.saved?.untold) {
+    // A new session that was to be told the conversation so far was never given a prompt (its
+    // start failed, or a stop came first): told it now, whether that session is still live or not.
+    else if (input.kind === 'prompt' && this.saved?.untold) {
       handoff = [this.handoff(this.saved.untold), input.text].filter(Boolean).join('\n\n')
     }
     if (input.kind === 'prompt') {
@@ -1293,10 +1294,7 @@ export class HarnessThread {
       if (this.saved) {
         // The new session has the transcript now: later turns resume it. One that failed or
         // never started (no usage) may have kept nothing: the next starts from it again.
-        if (result?.status === 'idle' || result?.status === 'waiting') {
-          delete this.saved.arrivedFrom
-          delete this.saved.untold
-        }
+        if (result?.status === 'idle' || result?.status === 'waiting') delete this.saved.arrivedFrom
         // Stopped by an update that could not hand it over: found so, it is continued (recover).
         this.saved.inTurn = this.handOverFailed
         if (result?.status === 'waiting') {
@@ -2434,11 +2432,18 @@ export class HarnessThread {
                   abortSignal: streamSignal(),
                 })
               : input.kind === 'prompt' || input.kind === 'resume'
-                ? await live.agent.stream({
-                    session: live.session,
-                    prompt: withToolChanges(live, say(text!)),
-                    abortSignal: streamSignal(),
-                  })
+                ? await live.agent
+                    .stream({
+                      session: live.session,
+                      prompt: withToolChanges(live, say(text!)),
+                      abortSignal: streamSignal(),
+                    })
+                    .then((stream) => {
+                      // The conversation so far reached the new session with this prompt (run):
+                      // not before, as a turn stopped while its session started never told it.
+                      if (this.saved) delete this.saved.untold
+                      return stream
+                    })
                 : input.kind === 'answer' || input.kind === 'ticket'
                   ? await live.agent.continueStream({
                       session: live.session,

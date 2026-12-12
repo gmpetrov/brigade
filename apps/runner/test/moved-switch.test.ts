@@ -79,7 +79,14 @@ function threadSpec(on: string, fallbacks: string[]) {
  * A thread whose sessions start as the real ones do, but for the accounts in `failing`, whose next
  * start fails (once each). `fetched`: the conversations it asked the API for (arrive).
  */
-function setup(dir: string, spent: Set<string>, failing: Set<string>) {
+function setup(
+  dir: string,
+  spent: Set<string>,
+  failing: Set<string>,
+  /** Accounts whose next start a Stop interrupts (once each), the session started still. */
+  stopped = new Set<string>(),
+) {
+  let stop = new AbortController()
   const heard: string[] = []
   const fetched: string[] = []
   const sandboxes: ReturnType<typeof createLocalSandboxSession>[] = []
@@ -103,6 +110,7 @@ function setup(dir: string, spent: Set<string>, failing: Set<string>) {
         if (this.live) return this.live
         const on = this.spec.account.id
         if (failing.delete(on)) throw new Error(`could not start a session on ${on}`)
+        if (stopped.delete(on)) stop.abort()
         const agent = new HarnessAgent({
           harness: harness(spent, () => on, heard) as never,
           tools: {},
@@ -134,7 +142,7 @@ function setup(dir: string, spent: Set<string>, failing: Set<string>) {
   }
   const run = (thread: HarnessThread, spec: ThreadSpec, text: string) =>
     thread
-      .run({ kind: 'prompt', text }, spec, new AbortController().signal)
+      .run({ kind: 'prompt', text }, spec, (stop = new AbortController()).signal)
       .catch((error: unknown) => ({ status: 'failed' as const, error: String(error) }))
   const done = async () => {
     for (const sandbox of sandboxes) await Promise.resolve(sandbox.destroy()).catch(() => undefined)
@@ -162,8 +170,15 @@ test('a move to another account keeps the thread’s arrival taken in: its work 
     // Out of usage on the first account, then on the fallback: paused.
     const first = threadSpec('first', ['second'])
     assert.deepEqual(await t.run(t.make(first), first, 'Check the CI'), { status: 'paused' })
-    assert.equal((await kept(dir)).movedAt, MOVED.at)
-    // Usage back: the next message, on the account the API picks, goes on from the work since.
+    const paused = await kept(dir)
+    assert.equal(paused.movedAt, MOVED.at)
+    // The fallback's session was told the work since, and keeps it (its conversation, resumed).
+    assert.match(t.heard[1]!, new RegExp(SINCE))
+    assert.equal(paused.accountId, 'second')
+    assert.ok(paused.resume)
+    assert.equal(paused.untold, undefined)
+    // Usage back: the next message, on that account, goes on in that conversation, not in one
+    // started over from what was said before the move.
     spent.clear()
     t.heard.length = 0
     const second = threadSpec('second', [])
@@ -171,10 +186,7 @@ test('a move to another account keeps the thread’s arrival taken in: its work 
       status: 'idle',
     })
     assert.deepEqual(t.fetched, [])
-    assert.equal(t.heard.length, 1)
-    assert.match(t.heard[0]!, new RegExp(SINCE))
-    assert.match(t.heard[0]!, /The preview is broken/)
-    assert.doesNotMatch(t.heard[0]!, new RegExp(BEFORE_MOVE))
+    assert.deepEqual(t.heard, ['The preview is broken'])
   } finally {
     await t.done()
     await rm(dir, { recursive: true, force: true })
@@ -233,6 +245,32 @@ test('a new message on another account than the last turn’s is told to the new
     assert.equal(t.heard.length, 1)
     assert.match(t.heard[0]!, new RegExp(SINCE))
     assert.match(t.heard[0]!, /The preview is broken/)
+  } finally {
+    await t.done()
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a Stop while the new session starts: the next message still tells it the conversation', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brigade-moved-switch-'))
+  const spent = new Set(['first'])
+  const t = setup(dir, spent, new Set(), new Set(['second']))
+  try {
+    const first = threadSpec('first', ['second'])
+    const thread = t.make(first)
+    await t.run(thread, first, 'Check the CI')
+    assert.deepEqual(t.fetched, ['moved-switch'])
+    // Stopped before the new session heard anything: still to be told.
+    assert.equal(t.heard.length, 1)
+    assert.ok((await kept(dir)).untold)
+    // The next message, the stopped session still live, tells it all.
+    const second = threadSpec('second', [])
+    assert.deepEqual(await t.run(thread, second, 'The preview is broken'), { status: 'idle' })
+    assert.equal(t.heard.length, 2)
+    assert.match(t.heard[1]!, new RegExp(BEFORE_MOVE))
+    assert.match(t.heard[1]!, /Check the CI/)
+    assert.match(t.heard[1]!, /The preview is broken/)
+    assert.equal((await kept(dir)).untold, undefined)
   } finally {
     await t.done()
     await rm(dir, { recursive: true, force: true })
