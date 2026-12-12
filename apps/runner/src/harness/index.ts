@@ -2502,6 +2502,8 @@ export class HarnessThread {
         if (early) return await answeredEarly()
       }
       if (frozenUnder()) return { kind: 'done', result: { status: 'waiting' } }
+      // A login from before tokens, refreshed during the turn, goes back to the shared account directory.
+      if (this.runAs) await linkAccount(this.runAs, live.account).catch(() => undefined)
       // Asked for its reply, it wrote nothing again: the person reads why instead of nothing.
       if (
         ask &&
@@ -2515,8 +2517,6 @@ export class HarnessThread {
         await this.persist()
         return { kind: 'done', result: { status: 'failed', error: NO_ANSWER } }
       }
-      // A login from before tokens, refreshed during the turn, goes back to the shared account directory.
-      if (this.runAs) await linkAccount(this.runAs, live.account).catch(() => undefined)
       if (mapper.exhausted) return { kind: 'exhausted', ...mapper.exhausted }
       if (live.session.hasUnfinishedTurn()) return { kind: 'done', result: { status: 'waiting' } }
       // An error reported inside the stream fails the turn (it was already emitted). The harness
