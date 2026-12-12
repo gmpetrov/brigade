@@ -3,7 +3,8 @@
 // Persistent on the models that take them), with the model's own level marked Default
 // (nothing is sent to the CLI there). In the composer's + menu, and next to send once it is
 // off Default, as level bars that open it again.
-// Max and above are a boost: a burst on reaching it, then energy running through the track.
+// The top level (Max, or Persistent on the models that take it) is a boost: a burst on reaching
+// it, then energy running through the track.
 import { EFFORTS, type Effort, USUAL_EFFORTS } from '@brigade/contracts'
 import { CircleHelp } from 'lucide-react'
 import { Popover } from 'radix-ui'
@@ -37,8 +38,6 @@ export const effortShown = (e: EffortPick) => {
   const at = levels[level(e, levels)]!
   return { at, index: EFFORTS.indexOf(at), count: levels.length }
 }
-/** Max and above: the boost. */
-const boosted = (id: Effort | undefined) => id === 'max' || id === 'ultra' || id === 'persistent'
 /** What Ultra and Persistent do, under the slider. */
 const BEYOND: Partial<Record<Effort, string>> = {
   ultra: 'Max, and the model hands parts of the work to sub-agents.',
@@ -49,7 +48,7 @@ const BEYOND: Partial<Record<Effort, string>> = {
 export const effortChanged = (e: EffortPick) => e.value !== null && e.value !== e.fallback
 
 /**
- * One bar per level, lit up to this one (its place in EFFORTS); violet and moving at Max and above.
+ * One bar per level, lit up to this one (its place in EFFORTS); violet and moving at the top one.
  * `count`: how many bars, by default five, or up to this level's when it is beyond Max.
  */
 export function EffortBars({
@@ -63,10 +62,7 @@ export function EffortBars({
 }) {
   const bars = count ?? Math.max(USUAL_EFFORTS.length, index + 1)
   return (
-    <span
-      aria-hidden
-      className={cn('effort-bars', boosted(EFFORTS[index]?.id) && 'effort-max', className)}
-    >
+    <span aria-hidden className={cn('effort-bars', index === bars - 1 && 'effort-max', className)}>
       {EFFORTS.slice(0, bars).map((e, i) => (
         <i key={e.id} data-on={i <= index || undefined} style={{ height: 4 + i * 2 }} />
       ))}
@@ -99,7 +95,7 @@ export function EffortSlider({
     if (autoFocus) track.current?.focus()
   }, [autoFocus])
   const card = useRef<HTMLDivElement>(null)
-  const max = boosted(levels[index]!.id)
+  const max = index === MAX
   const onDefault = levels[index]!.id === effort.fallback
 
   const pick = (i: number) => {
@@ -114,7 +110,7 @@ export function EffortSlider({
     return Math.round(f * MAX)
   }
 
-  // Reaching Max or above: a flash, a shockwave and sparks from the handle, and the card jolts.
+  // Reaching the top: a flash, a shockwave and sparks from the handle, and the card jolts.
   // Then embers rise off the track for as long as it stays there.
   const was = useRef(index)
   useEffect(() => {
@@ -130,9 +126,8 @@ export function EffortSlider({
       setTimeout(() => node.remove(), ms)
     }
     const timers: ReturnType<typeof setTimeout>[] = []
-    // Going up to it or within it (Max to Ultra), not down.
-    if (from < index) {
-      const left = `calc(12px + (100% - 24px) * ${index / MAX})`
+    if (from !== MAX) {
+      const left = 'calc(100% - 12px)'
       fx('flash', {}, 400)
       fx('ring', { left }, 650)
       timers.push(setTimeout(() => fx('ring', { left }, 650), 120))
@@ -299,7 +294,7 @@ export function EffortButton({
             type="button"
             className={cn(
               'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent',
-              boosted(at.id) && 'bg-primary/10 text-primary hover:bg-primary/15',
+              index === count - 1 && 'bg-primary/10 text-primary hover:bg-primary/15',
               className,
             )}
           >
