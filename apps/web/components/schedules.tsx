@@ -3,6 +3,7 @@ import {
   cronProblem,
   EFFORTS,
   type Effort,
+  effortLevels,
   type HarnessRun,
   nextRuns,
   type RunOutcome,
@@ -218,6 +219,12 @@ export function ScheduleDialog({
   // Each harness's models open to the person: under Pi, with pi_api_keys alone, only OpenRouter's
   // and their endpoints' (pickableModels), as the other model pickers.
   const endpoints = useEndpointModels()
+  // Ultra and Persistent only for a model that takes them, or when the schedule has one already.
+  const runOn = runOfKey(run) ?? (chosen ? { harness: chosen.harness, model: chosen.model } : null)
+  const levels = runOn ? effortLevels(runOn.harness, runOn.model) : []
+  const efforts = EFFORTS.filter(
+    (e) => !['ultra', 'persistent'].includes(e.id) || levels.includes(e.id) || e.id === effort,
+  )
   const reports = schedule?.parentSession
   const cron = toCron(when)
   const problem = cron ? cronProblem(cron, timezone) : 'Enter a cron expression'
@@ -358,7 +365,7 @@ export function ScheduleDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={DEFAULT}>Default</SelectItem>
-                  {EFFORTS.map((e) => (
+                  {efforts.map((e) => (
                     <SelectItem key={e.id} value={e.id}>
                       {e.label}
                     </SelectItem>

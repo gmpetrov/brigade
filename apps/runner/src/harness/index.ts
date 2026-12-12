@@ -25,6 +25,7 @@ import {
   ANSWER_MESSAGE_TOOL,
   hasVisibleText,
   SHOW_WIDGET_TOOL,
+  type UsualEffort,
   type ThreadSpec,
   type TicketAnswer,
   type UsageRunKind,
@@ -32,6 +33,7 @@ import {
   bareToolName,
   harnessName,
   loginOf,
+  modelEffort,
   runModel,
   WIDGET_GUIDE_TOOL,
   sideChatNote,
@@ -491,15 +493,19 @@ function createAgent(
   const onPi = spec.teammate.harness === 'pi'
   const onAntigravity = spec.teammate.harness === 'antigravity'
   const chief = spec.teammate.kind === 'chief'
-  // The thread's effort; none leaves each CLI on its own default.
-  const effort = spec.effort ?? undefined
+  // The thread's effort, as near as this teammate's model takes it (Ultra and Persistent only on
+  // the models that take them, Max on the others); none leaves each CLI on its own default.
+  const effort = spec.effort
+    ? (modelEffort(spec.teammate.harness, spec.teammate.model, spec.effort) ?? undefined)
+    : undefined
   if (onPi && !pi) throw new Error('A turn on Pi needs its setup (instructions, skills, package)')
   const harness =
     onPi && pi
       ? createPiHarness({
           pi: pi.pi,
           account: spec.account,
-          effort,
+          // Never Ultra nor Persistent: no Pi model takes them (modelEffort).
+          effort: effort as UsualEffort | undefined,
           mcpServers,
           skills: pi.skills,
           ...(pi.endpoint ? { endpoint: pi.endpoint } : {}),
@@ -515,7 +521,8 @@ function createAgent(
             })
           : createClaudeCode({
               ...settings,
-              ...(effort ? { effort } : {}),
+              // Never Ultra nor Persistent: no Claude model takes them (modelEffort).
+              ...(effort ? { effort: effort as UsualEffort } : {}),
               // Never deferred behind tool search: the tools that end most turns (a ticket, a card, the
               // thread done, a child's report) come right before the answer, with no tool load between.
               // Each load is a model round trip of its own (about 2 s; 538 in 928 turns before these).

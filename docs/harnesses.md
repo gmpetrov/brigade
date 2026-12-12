@@ -41,6 +41,14 @@ account last ran when asked for none (`Account.defaultModel`, noted with the tur
   GPT-6.2 Sol as a Codex teammate's Default, and `turn.started` reports it: the API reads that
   event's model to tell a teammate's own run from a thread's pick (`thread-spec.ts`), so the
   model such a turn ran is in its usage only.
+- **Ultra and Persistent.** Efforts beyond Max that a Codex model may advertise (codex 0.177:
+  GPT-6.3 Astra lists low to max, `ultra` and `persistent`). A model offers them through its
+  `HarnessModel.efforts`, and the slider shows them only for such a model (`effortLevels`). The
+  effort is the thread's, for every teammate in it, so each runner clamps it to what its
+  teammate's model takes (`modelEffort`): Max on any other model, Claude's and Pi's included.
+  The API sends Max to a runner older than `EFFORT_PROTOCOL` (`runnerEffort`), whose spec would
+  refuse the new values. `@ai-sdk/harness-codex` checks `reasoningEffort` against low to max, so
+  its patch widens that check; its bridge passes the value to `turn/start` as is.
 - **Its home on a member's machine** (`apps/runner/src/codex-home.ts`). Codex saves each thread
   (`sessions/`, its state database) in its home, and the person's own ChatGPT and Codex desktop
   apps list every thread in `~/.codex` as one of theirs. Turns on an account signed in through

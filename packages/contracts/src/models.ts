@@ -15,8 +15,9 @@ export type HarnessModel = {
    */
   effort?: Effort
   /**
-   * The efforts the model takes, lowest first, where the harness can't take any (Antigravity's
-   * models each have their own thinking levels): another effort runs at the nearest of these.
+   * The efforts the model takes, lowest first, where they differ from the usual Low to Max
+   * (USUAL_EFFORTS): fewer for Antigravity's models, which each have their own thinking levels,
+   * more for one that takes Ultra or Persistent. Another effort runs at the nearest of these.
    */
   efforts?: readonly Effort[]
 }
@@ -64,6 +65,9 @@ const CODEX_MODELS = [
     id: 'gpt-6.3-astra',
     label: 'GPT-6.3 Astra',
     description: 'Latest frontier model for the most demanding work.',
+    // As Codex's model list gives it on a ChatGPT account: Ultra (Max, handing parts of the work
+    // to sub-agents) and Persistent (more time on one message, for hours) besides the usual five.
+    efforts: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'],
   },
   {
     id: 'gpt-6.2-astra',
@@ -240,6 +244,36 @@ export const runModel = (harness: TeammateHarness, model: string | null) =>
         ? ANTIGRAVITY_DEFAULT_MODEL
         : null)
 
+/** The efforts every model takes, unless its own list says otherwise: Low to Max. */
+export const USUAL_EFFORTS = [
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+] as const satisfies readonly Effort[]
+
+/** One of those: what a harness takes when no model of it takes Ultra or Persistent. */
+export type UsualEffort = (typeof USUAL_EFFORTS)[number]
+
+/** The efforts a model takes: its own list, else the usual five (also for a model not listed). */
+const effortsOf = (model: HarnessModel | undefined): readonly Effort[] =>
+  model?.efforts?.length ? model.efforts : USUAL_EFFORTS
+
+/**
+ * The levels the effort slider offers for a thread on this model: Low to Max, and Ultra and
+ * Persistent where the model takes them. A model with fewer levels of its own (Antigravity's) still
+ * shows all five, and runs the nearest it takes.
+ */
+export const effortLevels = (harness: TeammateHarness, model: string | null): readonly Effort[] => {
+  const id = runModel(harness, model)
+  const models: readonly HarnessModel[] = HARNESS_MODELS[harness]
+  const takes = effortsOf(models.find((m) => m.id === id))
+  return EFFORTS.map((e) => e.id).filter(
+    (e) => (USUAL_EFFORTS as readonly Effort[]).includes(e) || takes.includes(e),
+  )
+}
+
 /**
  * The effort a model runs at: the one asked for where it takes it, else the nearest it takes (a
  * tie goes to the lower), and its own when none is asked for.
@@ -253,9 +287,10 @@ export const modelEffort = (
   const models: readonly HarnessModel[] = HARNESS_MODELS[harness]
   const known = models.find((m) => m.id === id)
   const wanted = effort ?? known?.effort ?? null
-  if (!wanted || !known?.efforts?.length || known.efforts.includes(wanted)) return wanted
+  const takes = effortsOf(known)
+  if (!wanted || takes.includes(wanted)) return wanted
   const rank = (e: Effort) => EFFORTS.findIndex((x) => x.id === e)
-  return [...known.efforts].sort(
+  return [...takes].sort(
     (a, b) =>
       Math.abs(rank(a) - rank(wanted)) - Math.abs(rank(b) - rank(wanted)) || rank(a) - rank(b),
   )[0]!
@@ -384,6 +419,8 @@ export const EFFORTS = [
   { id: 'high', label: 'High' },
   { id: 'xhigh', label: 'Extra high' },
   { id: 'max', label: 'Max' },
+  { id: 'ultra', label: 'Ultra' },
+  { id: 'persistent', label: 'Persistent' },
 ] as const satisfies readonly { id: Effort; label: string }[]
 
 /** An effort's name, or Default for none. */
