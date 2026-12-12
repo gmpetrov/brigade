@@ -56,6 +56,7 @@ export const ModelName = {
   DownloadSource: 'DownloadSource',
   AdConversion: 'AdConversion',
   BillingSubscription: 'BillingSubscription',
+  BillingTrial: 'BillingTrial',
   AuthSession: 'AuthSession',
   AuthAccount: 'AuthAccount',
   Verification: 'Verification',
@@ -265,11 +266,28 @@ export const BillingSubscriptionScalarFieldEnum = {
   cancelAt: 'cancelAt',
   canceledAt: 'canceledAt',
   endedAt: 'endedAt',
+  includedAiPeriodStart: 'includedAiPeriodStart',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type BillingSubscriptionScalarFieldEnum = (typeof BillingSubscriptionScalarFieldEnum)[keyof typeof BillingSubscriptionScalarFieldEnum]
+
+
+export const BillingTrialScalarFieldEnum = {
+  id: 'id',
+  workspaceId: 'workspaceId',
+  organizationId: 'organizationId',
+  userId: 'userId',
+  emailHash: 'emailHash',
+  aiHash: 'aiHash',
+  createdAt: 'createdAt',
+  startedAt: 'startedAt',
+  endedAt: 'endedAt',
+  endReason: 'endReason'
+} as const
+
+export type BillingTrialScalarFieldEnum = (typeof BillingTrialScalarFieldEnum)[keyof typeof BillingTrialScalarFieldEnum]
 
 
 export const AuthSessionScalarFieldEnum = {

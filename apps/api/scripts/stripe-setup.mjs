@@ -1,9 +1,10 @@
 // What billing (src/billing.ts) needs in a Stripe account, made once, safe to run again: the
 // Brigade Max product and its monthly price ($99, with €99 for euro customers) found by the
 // lookup key brigade_cloud_monthly; the Brigade Starter product and its monthly price
-// ($15 / €15, lookup key brigade_cloud_starter_monthly), each product named as people see the
-// plan (renamed if it was made under another name); and Brigade's own customer portal
-// settings, where a subscription moves between the two. With STRIPE_SECRET_KEY; a live key
+// ($15 / €15, lookup key brigade_cloud_starter_monthly); the Brigade AI included product and its
+// monthly price ($29 / €29, lookup key brigade_cloud_included_monthly), each product named as
+// people see the plan (renamed if it was made under another name); and Brigade's own customer
+// portal settings, where a subscription moves between them. With STRIPE_SECRET_KEY; a live key
 // only with --live. `pnpm --filter @brigade/api stripe:setup`.
 // The webhook is not made here: see STRIPE_WEBHOOK_SECRET in src/config.ts.
 import Stripe from 'stripe'
@@ -41,6 +42,16 @@ const PLANS = [
     lookupKey: 'brigade_cloud_starter_monthly',
     amount: 1500,
     nickname: 'Brigade Starter monthly ($15 / €15)',
+  },
+  {
+    product: 'brigade_cloud_included',
+    name: 'Brigade AI included',
+    description:
+      'Brigade’s cloud computer for one workspace, 100 hours a month, with $10 of AI each month: no AI account of your own needed.',
+    tier: 'included',
+    lookupKey: 'brigade_cloud_included_monthly',
+    amount: 2900,
+    nickname: 'Brigade AI included monthly ($29 / €29)',
   },
 ]
 
@@ -80,7 +91,7 @@ for (const plan of PLANS) {
   prices.push({ product: product.id, price: price.id, lookupKey: plan.lookupKey })
 }
 
-// Moving between Starter and Max: the portal changes the subscription's price, charging the
+// Moving between Starter, AI included and Max: the portal changes the subscription's price, charging the
 // difference for the rest of the period at once (src/billing.ts startUpgrade). One plan per
 // workspace: its quantity stays 1 (Stripe lets customers change it unless told not to).
 const subscriptionUpdate = {
@@ -119,7 +130,7 @@ if (!portal) {
     prices.some(({ price }) => !has.has(price)) ||
     products.some((p) => p.adjustable_quantity?.enabled)
   ) {
-    console.log('Letting Brigade’s customer portal move between Starter and Max')
+    console.log('Letting Brigade’s customer portal move between Starter, AI included and Max')
     await stripe.billingPortal.configurations.update(portal.id, {
       features: { subscription_update: subscriptionUpdate },
     })

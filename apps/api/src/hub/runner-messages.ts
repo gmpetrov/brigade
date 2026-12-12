@@ -56,6 +56,7 @@ import { handlePreviewMachine } from '../preview-machines.js'
 import { messagesToRequeue, turnsToResume } from '../recovery.js'
 import { runnerBundle } from '../routes/runner-install.js'
 import { handleScheduleCall } from '../schedules.js'
+import { noteAiConnected } from '../trial.js'
 import { packCommand, takesParts } from '../spec-parts.js'
 import { readableEvents, storableForms, storableJson } from '../storable-json.js'
 import { handleTaskCall } from '../legacy-tasks.js'
@@ -690,7 +691,13 @@ export async function finishLogin(
     }))
   }
   if (!count) return false
-  if (becameReady) trackAccountConnected(login, 'sign_in')
+  if (becameReady) {
+    trackAccountConnected(login, 'sign_in')
+    // The free trial's clock starts with the first AI account connected (src/trial.ts).
+    void noteAiConnected(hub.workspaceId).catch((error: unknown) =>
+      console.error(`trial: starting ${hub.workspaceId}'s clock failed`, error),
+    )
+  }
   if (message.ok) {
     const resolved = await prisma.ticket.updateManyAndReturn({
       where: {

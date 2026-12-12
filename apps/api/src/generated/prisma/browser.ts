@@ -52,6 +52,15 @@ export type AdConversion = Prisma.AdConversionModel
  */
 export type BillingSubscription = Prisma.BillingSubscriptionModel
 /**
+ * Model BillingTrial
+ * A workspace's free trial of the cloud computer, without a card (src/trial.ts): reserved
+ * (`createdAt`), started when a Claude or ChatGPT account is first connected on its cloud
+ * computer (`startedAt`), over at `endedAt`. One per workspace, organization, person, email and
+ * AI account, ever: rows outlive their workspace (no link), so deleting one gives no new trial.
+ * Emails are kept only as hashes.
+ */
+export type BillingTrial = Prisma.BillingTrialModel
+/**
  * Model AuthSession
  * A signed-in browser session (better-auth "session"). Not a thread.
  */

@@ -3,19 +3,24 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { audit } from '../audit.js'
 import {
+  applyPlan,
   billingEnabled,
   entitles,
+  hoursOfTier,
+  includedHooks,
   portalConfiguration,
   refreshPlan,
   startCheckout,
   startUpgrade,
   starterUsage,
   stripeClient,
+  tierOf,
   workspaceCustomerId,
 } from '../billing.js'
 import { env } from '../config.js'
 import { prisma } from '../db.js'
-import { requireSavedAccount } from '../guests.js'
+import { isGuest, requireSavedAccount } from '../guests.js'
+import { reserveTrial, trialAvailable, trialOf } from '../trial.js'
 import { parseBody, requireRole, requireUser, requireWorkspace, type AppEnv } from '../scope.js'
 
 const billingPage = () => `${env.WEB_URL[0]}/app/billing`
@@ -27,15 +32,32 @@ export const billing = new Hono<AppEnv>()
 
   .get('/', async (c) => {
     if (!billingEnabled()) return c.json<BillingResponse>({ enabled: false, plan: null })
-    const plan = await refreshPlan(c.var.scope.workspaceId)
+    const { workspaceId, role } = c.var.scope
+    const plan = await refreshPlan(workspaceId)
     const active = !!plan && entitles(plan.status)
-    const tier = plan?.tier === 'starter' ? 'starter' : 'cloud'
+    const tier = tierOf(plan?.tier)
     const usage =
-      plan && active && tier === 'starter'
-        ? await starterUsage(c.var.scope.workspaceId, plan)
-        : null
+      plan && active && hoursOfTier(tier) !== null ? await starterUsage(workspaceId, plan) : null
+    const trial = await trialOf(workspaceId)
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: c.var.userId } })
+    // Only an owner or admin starts it, and not as a guest.
+    const trialOpen =
+      !active &&
+      !trial &&
+      (role === 'owner' || role === 'admin') &&
+      !(await isGuest(user.id)) &&
+      (await trialAvailable(workspaceId, user))
     return c.json<BillingResponse>({
       enabled: true,
+      trialAvailable: trialOpen,
+      aiIncludedAvailable: includedHooks.available(),
+      ...(trial && {
+        trial: {
+          status: trial.status,
+          endsAt: trial.endsAt?.toISOString() ?? null,
+          usedMinutes: trial.usedMinutes,
+        },
+      }),
       plan: plan && {
         tier,
         hours: usage && {
@@ -81,7 +103,34 @@ export const billing = new Hono<AppEnv>()
   })
 
   /**
-   * From Starter to Max: Stripe's portal at the confirmation of the new
+   * The free trial of the cloud computer (src/trial.ts), without a card: reserved for this
+   * workspace, and its cloud computer made, so a Claude or ChatGPT account can be connected on it,
+   * which starts its clock. Again on a trial that still runs: its computer is made if missing.
+   */
+  .post('/trial', async (c) => {
+    requireRole(c.var.scope, 'owner', 'admin')
+    await requireSavedAccount(c.var.userId, 'The free trial')
+    if (!billingEnabled())
+      throw new HTTPException(409, { message: 'Billing is off on this server' })
+    const { workspaceId } = c.var.scope
+    if ((await refreshPlan(workspaceId).then((plan) => plan && entitles(plan.status))) === true)
+      throw new HTTPException(409, { message: 'This workspace already has Brigade Cloud' })
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: c.var.userId } })
+    const before = await trialOf(workspaceId)
+    await reserveTrial(workspaceId, user)
+    await applyPlan(workspaceId)
+    if (!before)
+      await audit({
+        ...c.var.scope,
+        actor: { type: 'member', id: c.var.scope.memberId },
+        action: 'billing.trial_started',
+        target: { type: 'workspace', id: workspaceId },
+      })
+    return c.json({ ok: true as const })
+  })
+
+  /**
+   * From Starter or AI included to Max: Stripe's portal at the confirmation of the new
    * price, for the workspace's own subscription. Its address, to open.
    */
   .post('/upgrade', async (c) => {
