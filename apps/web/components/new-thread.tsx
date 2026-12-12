@@ -787,14 +787,14 @@ export function NewThread({
   if (loaded && !computer && hoursUsedUp)
     notice = (
       <>
-        This month’s Starter hours are used up: the cloud computer sleeps until{' '}
+        This month’s cloud hours are used up: the cloud computer sleeps until{' '}
         {new Date(hoursUsedUp).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}.{' '}
         <Link
           href="/app/billing"
           onClick={(e) => clickSettings(e, '/app/billing')}
           className={link}
         >
-          Upgrade to Max
+          See your plan
         </Link>{' '}
         to keep going.
       </>
