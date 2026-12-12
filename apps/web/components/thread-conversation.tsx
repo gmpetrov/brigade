@@ -197,7 +197,14 @@ import { ThreadItemsCard } from '@/components/list-items'
 import { changeControl, inControlOrder, useControlled, useControlPending } from '@/lib/control'
 import { useChangesCount } from '@/lib/code-changes'
 import { openCodeTab, setCodePanel } from '@/lib/code-tabs'
-import { useReplyDraft } from '@/lib/reply-drafts'
+import { MessageSelection } from '@/components/message-selection'
+import {
+  useReplyDraft,
+  addExcerpt,
+  setExcerpts,
+  takeExcerpts,
+  useExcerpts,
+} from '@/lib/reply-drafts'
 import {
   activeTab,
   EMPTY_SIDE,
@@ -461,6 +468,7 @@ export function ThreadConversation({
   // The turn asked to stop, until it ends: a tool can take a moment to give up.
   const [stopping, setStopping] = useState<string>()
   // Text added from elsewhere (a document's Ask) lands here with the cursor after it.
+  const excerpts = useExcerpts(id)
   const [text, setText] = useReplyDraft(id, () => focusComposer())
   // Once the message wraps, it takes the box's whole width, its controls on a line below.
   const row = useStackedRow(text)
@@ -1145,6 +1153,10 @@ export function ThreadConversation({
     if (sideChatIds === undefined) return
     setSide((s) => sideChatsKept(s, sideChatIds ? sideChatIds.split(' ') : []))
   }, [sideChatIds])
+  const focusExcerpt = !!thread.data && !!embedded && excerpts.length > 0
+  useEffect(() => {
+    if (focusExcerpt) focusComposer()
+  }, [focusExcerpt])
   if (!thread.data)
     return thread.error ? (
       <p className={cn(column, 'pt-6 text-sm text-destructive-text')}>{thread.error.message}</p>
@@ -1166,6 +1178,7 @@ export function ThreadConversation({
     !busy &&
     current !== 'waiting' &&
     !replyTo &&
+    excerpts.length === 0 &&
     files.uploads.length === 0
       ? guess.text
       : undefined
@@ -1464,6 +1477,7 @@ export function ThreadConversation({
 
   const ready =
     (text.trim() ||
+      excerpts.length > 0 ||
       files.ids.length > 0 ||
       elements.length > 0 ||
       designEdits.length > 0 ||
@@ -1499,6 +1513,10 @@ export function ThreadConversation({
       modelSaving.current = undefined
       if (!saved) return
     }
+    if (!takeExcerpts(id, excerpts)) {
+      setError('The selection changed. Review your message and send again.')
+      return
+    }
     const written = text.trim()
     const replying = replyTo
     const moving = moveTo
@@ -1507,6 +1525,7 @@ export function ThreadConversation({
     if (
       moving &&
       !written &&
+      excerpts.length === 0 &&
       files.ids.length === 0 &&
       picked.length === 0 &&
       commented.length === 0
@@ -1518,6 +1537,7 @@ export function ThreadConversation({
     // in the order they were made.
     const sending = [
       written,
+      ...excerpts.map((text) => text.replace(/^/gm, '> ')),
       ...pendingEdits.map(({ element: e, design: d }) =>
         e
           ? formatPreviewElement({ ...e.element, ...(e.note?.trim() && { note: e.note }) })
@@ -1539,6 +1559,7 @@ export function ThreadConversation({
       // Not through, and edited: back in the composer, as it was.
       draft: {
         text: written,
+        excerpts,
         ...(replying ? { replyTo: replying } : {}),
         ...(moving ? { moveTo: moving } : {}),
         elements: picked,
@@ -1647,6 +1668,7 @@ export function ThreadConversation({
     const draft = m.draft
     if (draft) {
       setText((current) => current || draft.text)
+      if (draft.excerpts?.length) setExcerpts(id, [...draft.excerpts, ...excerpts])
       files.put(m.uploads)
       setReplyTo((current) => current ?? draft.replyTo)
       setMoveTo((current) => current ?? draft.moveTo)
@@ -1907,8 +1929,8 @@ export function ThreadConversation({
     }
   }
   /** A new side chat beside it (docs/side-panel.md), in front: a thread of its own, no message yet. */
-  const openSideChat = async () => {
-    if (openingSideChat) return
+  const openSideChat = async (excerpt?: string) => {
+    if (openingSideChat) return false
     setOpeningSideChat(true)
     setError(undefined)
     try {
@@ -1919,9 +1941,12 @@ export function ThreadConversation({
         body: { open },
       })
       await thread.reload()
+      if (excerpt) addExcerpt(chat.id, excerpt)
       openTab({ kind: 'side-chat', id: chat.id })
+      return true
     } catch (e) {
       setError((e as Error).message)
+      return false
     } finally {
       setOpeningSideChat(false)
     }
@@ -2313,6 +2338,16 @@ export function ThreadConversation({
         {...(t.mayPrompt && !t.controlledByMemberId ? drop.props : {})}
       >
         {drop.dragging && <DropOverlay />}
+        {t.mayPrompt && !t.controlledByMemberId && (
+          <MessageSelection
+            view={scroller}
+            add={(text) => {
+              addExcerpt(id, text)
+              focusComposer()
+            }}
+            {...(!embedded && !t.side && { ask: openSideChat })}
+          />
+        )}
         {top}
         {corner}
         {expanded && eventsLoaded && (
@@ -2631,6 +2666,32 @@ export function ThreadConversation({
                     drop.dragging && 'border-primary',
                   )}
                 >
+                  {excerpts.map((excerpt, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center gap-2 pl-2 text-sm text-muted-foreground"
+                    >
+                      <Reply className="size-4 shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate" title={excerpt}>
+                        “{excerpt}”
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        className="shrink-0 rounded-full"
+                        aria-label="Remove selection"
+                        onClick={() =>
+                          setExcerpts(
+                            id,
+                            excerpts.filter((_, i) => i !== index),
+                          )
+                        }
+                      >
+                        <X aria-hidden />
+                      </Button>
+                    </div>
+                  ))}
                   {replyTo && (
                     <div className="flex items-center gap-2 pl-2 text-sm text-muted-foreground">
                       <Reply className="size-4 shrink-0" aria-hidden />
@@ -2803,7 +2864,11 @@ export function ThreadConversation({
                         Use
                       </Button>
                     )}
-                    {(text.trim() || files.uploads.length > 0 || editRows.length > 0 || moveTo) && (
+                    {(text.trim() ||
+                      excerpts.length > 0 ||
+                      files.uploads.length > 0 ||
+                      editRows.length > 0 ||
+                      moveTo) && (
                       <Button
                         size="icon-sm"
                         className="mb-1 rounded-full [&_svg:not([class*='size-'])]:size-5"
