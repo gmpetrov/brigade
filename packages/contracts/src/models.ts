@@ -165,6 +165,12 @@ const OPENROUTER_MODELS = [
     efforts: ['low', 'medium', 'high'],
   },
   {
+    id: 'openrouter/google/gemini-3.8-flash',
+    label: 'Gemini 3.8 Flash (OpenRouter)',
+    description: 'Google’s fast Gemini for everyday coding and agent work.',
+    efforts: ['low', 'medium', 'high'],
+  },
+  {
     id: 'openrouter/deepseek/deepseek-v4.1-flash',
     label: 'DeepSeek V4.1 Flash',
     description: 'Very fast and very cheap, for simple tasks.',
