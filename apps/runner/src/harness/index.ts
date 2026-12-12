@@ -2857,6 +2857,9 @@ export class HarnessThread {
       ...(this.saved?.later?.length ? { later: this.saved.later } : {}),
       // The turn goes on there: its answer to the message steered in last still answers it.
       ...(this.saved?.steered ? { steered: this.saved.steered } : {}),
+      // The thread's arrival here, taken in already: without it, the next turn would take it in
+      // again (arrive), and start over from what was said before it, all since forgotten.
+      ...(this.saved?.movedAt ? { movedAt: this.saved.movedAt } : {}),
       accountId: account.id,
       transcript: this.saved?.transcript ?? [],
     }
@@ -2876,6 +2879,8 @@ export class HarnessThread {
       ...(this.saved?.recoveries ? { recoveries: this.saved.recoveries } : {}),
       ...(this.saved?.later?.length ? { later: this.saved.later } : {}),
       ...(this.saved?.steered ? { steered: this.saved.steered } : {}),
+      // Taken in already, as in switchTo.
+      ...(this.saved?.movedAt ? { movedAt: this.saved.movedAt } : {}),
       accountId: spec.account.id,
       transcript: this.saved?.transcript ?? [],
     }
