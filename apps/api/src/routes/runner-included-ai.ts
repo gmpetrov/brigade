@@ -534,9 +534,7 @@ async function relay(c: Ctx, protocol: IncludedProtocol) {
     await settle({ costUsd: 0 })
     if (answer.status === 401 || answer.status === 402 || answer.status === 403) {
       // Brigade's own key or credits: never the workspace's out of credits.
-      console.error(
-        `included-ai: OpenRouter refused Brigade's key (${answer.status}): ${error.slice(0, 300)}`,
-      )
+      console.error(`included-ai: OpenRouter refused Brigade's key (${answer.status})`)
       return fail(503, UNAVAILABLE)
     }
     return new Response(

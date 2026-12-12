@@ -1,11 +1,11 @@
 # AI included
 
 The AI included plan ($29 a month) comes with $10 of AI credits a billing period
-(`INCLUDED_AI_CREDIT_USD`), with no overage: teammates run on Pi, on a few open-weight models
+(`INCLUDED_AI_CREDIT_USD`), with no overage: teammates use Claude Code, Codex or Pi
 through Brigade's own OpenRouter key, with no Claude or ChatGPT account to connect. Billing owns
 the plan (`apps/api/src/billing.ts`); this is the rest: `apps/api/src/included-ai.ts`, the proxy
 `apps/api/src/routes/runner-included-ai.ts`, and the runner's side, `apps/runner/src/included-ai.ts`
-and `harness/pi.ts`.
+and `harness/{included,pi}.ts`.
 
 ## No key on the computer
 
@@ -19,7 +19,10 @@ it the offer is off (`includedAvailable()` false). It never leaves the API:
   the API's proxy: `providers.openrouter.baseUrl` is `<API_URL>/runner/included-ai/v1`, and its
   credential is the runner's own token, which Pi holds in the runner like its config. Nothing of
   it reaches a teammate's sandbox, environment or files.
-- The proxy (`POST /runner/included-ai/v1/chat/completions`) authenticates the runner token, takes
+- Claude Code and Codex each use a local relay with a temporary token scoped to the session's
+  model and protocol. The relay authenticates to Brigade with the runner token. Native clients
+  use separate config directories so their requests stay separate from personal subscriptions.
+- The proxy under `/runner/included-ai/v1` authenticates the runner token, takes
   only the workspace's **cloud computer** (a member's machine could read its runner's token), adds
   Brigade's key and forwards to OpenRouter.
 - Nobody signs it in or removes it: the accounts routes answer 409 (`refuseIncluded`).

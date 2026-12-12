@@ -65,6 +65,7 @@ import {
   PLAN_INFO,
   TRIAL_DAYS,
   TRIAL_HOURS,
+  INCLUDED_CREDITS,
   trialOf,
   type PlanStep,
 } from '@/lib/plans'
@@ -1306,7 +1307,11 @@ function ConnectAI({
             {
               key: 'included' as const,
               icon: <Layers />,
-              features: ['No AI account needed', 'Monthly AI credits', 'No automatic overages'],
+              features: [
+                'No AI account needed',
+                `$${INCLUDED_CREDITS} in monthly AI credits`,
+                'No automatic overages',
+              ],
               action: (
                 <Button size="lg" disabled={busy} onClick={() => subscribe('included')}>
                   {opening === 'included' && <ActivityIndicator label="Opening Stripe" />}
