@@ -33,6 +33,23 @@ spend $10 in a few turns: the proxy refuses any model not listed (400), and a me
 account of their own for those. Each model has a `maxPrice` (about 1.5× OpenRouter's list price)
 and a `maxOutput`.
 
+### Which account runs what
+
+The included account runs only the included models, each on its own harness
+(`packages/contracts/src/included-runs.ts`: `includedHarness`, `includedRuns`): OpenRouter's ids
+(`openrouter/…`, GLM 5.3, Kimi, DeepSeek, Gemini 3.8 Flash) on Pi, and the native ids as teammates
+name them, `claude-haiku-5-5` on Claude Code and `gpt-6-luna` on Codex, though its provider is
+OpenRouter. Never Claude Code's or Codex's Default, never Pi on a Claude or GPT model, never a
+model it does not list: those need an account of their own login. `accountRuns` says so for any
+account, and `runningAccounts` keeps the accounts a turn may run on, as the API's
+`usableAccounts` and the dashboard's pickers read them: on Claude Code and Codex the included
+account stands in only where no account of that login is on the computer (a person's own plan
+comes first, and the two are never fallbacks of each other in one turn); on Pi it is one
+OpenRouter account among the others. Teammates whose model it runs on their harness keep it at
+provisioning (`provisionTeammates`); GLM 5.3 stays the default the others move to. Once the plan
+ends the account stays, and the proxy answers 402 (`INCLUDED_NO_PLAN`): its threads pause, and
+none falls back to another login.
+
 ## Strict credits
 
 Each call, before it goes out (`reserveCall`), under a row lock on the workspace's period

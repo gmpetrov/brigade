@@ -15,7 +15,7 @@ import {
   INCLUDED_DEFAULT_MODEL,
   INCLUDED_MODELS,
   includedModel,
-  loginOf,
+  accountRuns,
   teammateHarness,
   type IncludedAiStatus,
   type IncludedModel,
@@ -326,8 +326,8 @@ const INCLUDED_EMAIL = 'Included with your plan'
  * - the included account on it (Account.included, provider openrouter), the workspace's, shared by
  *   every member as every account of the cloud computer is, added by its owner;
  * - Pi, on API keys, for the workspace (the pi_api_keys feature), which the included models need;
- * - teammates whose own login nobody in the workspace has (a Chief on Claude Code with no Claude
- *   account, say) move to Pi on INCLUDED_DEFAULT_MODEL, so the Chief and the team it proposes run;
+ * - teammates that no account in the workspace runs (a Chief on Claude Code's Default with no
+ *   Claude account, say) move to Pi on INCLUDED_DEFAULT_MODEL, so the Chief and the team it proposes run;
  * - the period's credits; on renewal, the account's out-of-usage mark is lifted and the threads it
  *   paused resume.
  */
@@ -433,9 +433,10 @@ async function openPi(workspaceId: string) {
 }
 
 /**
- * The workspace's teammates that no account in it can run (their login, loginOf, has no working
- * account anywhere in the workspace: a Chief on Claude Code while nobody connected Claude) move to
- * Pi on INCLUDED_DEFAULT_MODEL. A teammate whose login someone has keeps it. Each in one statement,
+ * The workspace's teammates that no account in it can run (no working account anywhere in the
+ * workspace runs their harness and model, accountRuns: a Chief on Claude Code's Default while nobody
+ * connected Claude) move to Pi on INCLUDED_DEFAULT_MODEL. A teammate whose login someone has, or
+ * whose model AI included runs on its harness (Claude Code on Haiku 5.5), keeps it. Each in one statement,
  * as it was read: a person changing it meanwhile wins. The ids moved.
  */
 export async function provisionTeammates(workspace: { id: string; organizationId: string }) {
@@ -446,14 +447,15 @@ export async function provisionTeammates(workspace: { id: string; organizationId
     }),
     prisma.account.findMany({
       where: { workspaceId: workspace.id, status: { in: [...WORKS] } },
-      select: { provider: true },
+      select: { id: true, provider: true, included: true },
     }),
   ])
-  const logins = new Set<string>(accounts.map((a) => a.provider))
   const moved: string[] = []
   for (const t of team) {
-    const login = loginOf(teammateHarness(t.harness), t.model)
-    if (logins.has(login)) continue
+    // Its login's account, or AI included's where it runs the teammate's model (accountRuns):
+    // Claude Code on Haiku, Codex on GPT-6 Luna or Pi on an included model keeps it.
+    const harness = teammateHarness(t.harness)
+    if (accounts.some((a) => accountRuns(a, harness, t.model))) continue
     const { count } = await prisma.teammate.updateMany({
       where: { id: t.id, harness: t.harness, model: t.model },
       data: { harness: 'pi', model: INCLUDED_DEFAULT_MODEL },

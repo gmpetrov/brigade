@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { defaultAccount, pickAccount, pickComputer } from '../lib/account-pick'
-import { accountRuns, endpointModel } from '@brigade/contracts'
+import { accountRuns, endpointModel, runningAccounts } from '@brigade/contracts'
 
 // Ada's default on the cloud computer was added first; Bob's own came later.
 const adas = { id: 'ada', mine: false, isDefault: true }
@@ -50,4 +50,33 @@ test("an endpoint's model goes to the computer of its own endpoint, not the firs
   assert.ok(runs(b))
   // With B gone, no computer has it: the first, where the box says it has no account.
   assert.equal(pickComputer([cloud, mac], [a], runs)?.id, 'cloud')
+})
+
+test("AI included's account runs Claude Code on Haiku only where no Claude account is", () => {
+  const cloud = { id: 'cloud' }
+  const included = {
+    id: 'inc',
+    computer: cloud,
+    provider: 'openrouter',
+    included: true,
+    mine: false,
+    isDefault: true,
+  }
+  const claude = {
+    id: 'claude',
+    computer: cloud,
+    provider: 'claude_code',
+    mine: true,
+    isDefault: true,
+  }
+  const pick = (accounts: (typeof included | typeof claude)[], model: string | null) =>
+    pickAccount(runningAccounts(accounts, 'claude_code', model))?.id
+  assert.equal(pick([included], 'claude-haiku-5-5'), 'inc')
+  assert.equal(pick([included, claude], 'claude-haiku-5-5'), 'claude')
+  // Claude Code's Default and a model AI included does not run need a Claude account.
+  assert.equal(pick([included], null), undefined)
+  assert.equal(pick([included], 'claude-opus-5-5'), undefined)
+  const runs = (a: { id: string; provider: string; included?: boolean }) =>
+    accountRuns(a, 'claude_code', 'claude-haiku-5-5')
+  assert.equal(pickComputer([{ id: 'mac' }, cloud], [included], runs)?.id, 'cloud')
 })

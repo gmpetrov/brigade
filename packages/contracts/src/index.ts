@@ -24,6 +24,7 @@ export * from './goals.js'
 export * from './themes.js'
 export * from './inbox.js'
 export * from './included-ai.js'
+export * from './included-runs.js'
 export * from './initiatives.js'
 export * from './events.js'
 export * from './handback.js'
@@ -170,8 +171,9 @@ export * from './widgets.js'
  * 67: Ultra and Persistent efforts (EFFORT_PROTOCOL): ThreadSpec.effort may be `ultra` or
  *     `persistent`, which the runner gives only to a model that takes it (modelEffort).
  * 68: AI included (INCLUDED_AI_PROTOCOL, docs/included-ai.md): an OpenRouter account may be
- *     `included` (AccountRef.included), which Pi runs through the API's proxy with the runner's own
- *     token, never a key on the computer.
+ *     `included` (AccountRef.included), run through the API's proxy with the runner's own token,
+ *     never a key on the computer: by Pi on its OpenRouter models, and by Claude Code and Codex on
+ *     their own included model (includedRuns), though the account's provider is OpenRouter.
  */
 export const PROTOCOL_VERSION = 68
 /**

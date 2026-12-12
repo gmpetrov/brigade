@@ -2,7 +2,7 @@
 // Starting a thread with a teammate without the new-thread box: on the computer and account the
 // box would pick by default (components/new-thread.tsx), for a message written elsewhere, such
 // as comments on a design. Why it cannot start, when it cannot, so the box can be offered instead.
-import { accountRuns, loginName, loginOf } from '@brigade/contracts'
+import { accountRuns, loginName, loginOf, runningAccounts } from '@brigade/contracts'
 import { pickAccount, pickComputer } from '@/lib/account-pick'
 import {
   api,
@@ -26,7 +26,16 @@ export function useStartThread(teammate: Teammate | undefined) {
     !(a.exhaustedUntil && new Date(a.exhaustedUntil) > new Date())
   const computer = pickComputer(usableComputers(computers.data), accounts.data, runs)
   if (!computer) return { why: 'No computer is online.' }
-  const account = pickAccount(accounts.data.filter((a) => a.computer.id === computer.id && runs(a)))
+  // As the API keeps them (runningAccounts): AI included's only where no account of the login is.
+  const account = pickAccount(
+    runningAccounts(
+      accounts.data.filter(
+        (a) => a.computer.id === computer.id && (a.status === 'ready' || a.status === 'unverified'),
+      ),
+      teammate.harness,
+      teammate.model,
+    ).filter(runs),
+  )
   if (!account) return { why: `No ${loginName(login)} account on ${computerName(computer)} yet.` }
   return {
     start: (text: string, projectId?: string) =>
