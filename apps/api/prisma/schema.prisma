@@ -396,6 +396,8 @@ model Workspace {
   tokenUsage            TokenUsage[]
   threadSeats           ThreadTeammate[]
   accounts              Account[]
+  includedAiPeriods     IncludedAiPeriod[]
+  includedAiCalls       IncludedAiCall[]
   comments              Comment[]
   connections           Connection[]
   apps                  App[]
@@ -1564,6 +1566,9 @@ model Account {
   /// The model Claude Code ran on this account when Brigade asked for none (its own default), as
   /// its latest such turn named it (src/usage.ts). Null until one ran.
   defaultModel   String?
+  /// AI included (src/included-ai.ts): an OpenRouter account that comes with the workspace's plan,
+  /// on its cloud computer, with no key of its own anywhere. Pi runs it through the API's proxy.
+  included       Boolean             @default(false)
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   sessions       Session[]
@@ -4257,4 +4262,50 @@ model InitiativeValue {
   at             DateTime   @default(now())
 
   @@index([initiativeId, at])
+}
+
+/// AI included (src/included-ai.ts, docs/included-ai.md): a workspace's credits for one billing
+/// period of its AI included plan, and what its calls spent of them. Calls under way hold what
+/// they may cost (IncludedAiCall), so that calls at once never spend more than is left.
+model IncludedAiPeriod {
+  id             String           @id @default(cuid())
+  organizationId String
+  workspaceId    String
+  workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// The paid period, as Stripe says (billing.ts includedPeriod).
+  start          DateTime
+  end            DateTime
+  /// What the period includes, and what settled calls cost, in millionths of a USD.
+  creditMicros   Int
+  spentMicros    Int              @default(0)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  calls          IncludedAiCall[]
+
+  @@unique([workspaceId, start])
+}
+
+/// One call through the AI included proxy: what it reserved before going out, then what it cost.
+/// One left unsettled (its Worker ended mid-answer) is charged what it reserved once stale.
+model IncludedAiCall {
+  id             String           @id @default(cuid())
+  organizationId String
+  workspaceId    String
+  workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  periodId       String
+  period         IncludedAiPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  computerId     String
+  /// OpenRouter's model id, and its generation id once its answer named it.
+  model          String
+  generationId   String?
+  reservedMicros Int
+  /// Null until settled.
+  costMicros     Int?
+  inputTokens    Int?
+  outputTokens   Int?
+  createdAt      DateTime         @default(now())
+  settledAt      DateTime?
+
+  @@index([periodId, settledAt])
+  @@index([workspaceId, createdAt])
 }

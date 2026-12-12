@@ -38,6 +38,8 @@ type AccountRow = {
   source: 'machine' | 'brigade'
   endpoint?: unknown
   removingAt?: Date | null
+  /** AI included's account (src/included-ai.ts): run through the API's proxy, no key of its own. */
+  included?: boolean
 }
 
 /** An endpoint account's address and models (Account.endpoint), as the API wrote them. */
@@ -56,7 +58,20 @@ export const accountRef = (a: AccountRow): AccountRef => ({
   id: a.id,
   provider: loginOfRow(a.provider),
   source: a.source,
+  ...(a.included ? { included: true } : {}),
 })
+
+/**
+ * AI included's account comes and goes with its plan (src/included-ai.ts): nobody signs it in or
+ * removes it, and it has no key to give.
+ */
+const refuseIncluded = (account: { included?: boolean }) => {
+  if (account.included)
+    throw new HTTPException(409, {
+      message:
+        'This account comes with the AI included plan: it needs no sign-in, and goes when the plan ends.',
+    })
+}
 
 /** An account row's login: claude_code for any other value, as before Antigravity. */
 const loginOfRow = (provider: string): HarnessId =>
@@ -368,6 +383,7 @@ export const accounts = new Hono<AppEnv>()
   .post('/:id/sign-in', async (c) => {
     const { scope, db } = c.var
     const account = await loadManaged(db, scope, c.req.param('id'), 'sign-in')
+    refuseIncluded(account)
     if (account.source === 'machine') {
       // Only a member's computer's own Claude login, with a runner that signs it in (its CLI, as
       // `claude auth login` in a terminal would); any other is signed in on the machine itself.
@@ -454,6 +470,7 @@ export const accounts = new Hono<AppEnv>()
   .delete('/:id', async (c) => {
     const { scope, db } = c.var
     const account = await loadManaged(db, scope, c.req.param('id'), 'remove')
+    refuseIncluded(account)
     const hub = hubs.get(scope.workspaceId)
     await requireKeyRunner(scope, account.computerId, account.provider, 'remove')
     await hub.cancelLogin(account.id)

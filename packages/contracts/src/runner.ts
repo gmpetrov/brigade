@@ -132,6 +132,12 @@ export const AccountRef = z.object({
   provider: HarnessId,
   /** machine: the login already on this machine. brigade: signed in through Brigade. */
   source: z.enum(['machine', 'brigade']),
+  /**
+   * AI included (INCLUDED_AI_PROTOCOL): an OpenRouter account that comes with the workspace's plan,
+   * with no key of its own on the computer. Pi runs it through the API's proxy, on the runner's
+   * token; the API meters it against the plan's credits.
+   */
+  included: z.boolean().optional(),
 })
 export type AccountRef = z.infer<typeof AccountRef>
 

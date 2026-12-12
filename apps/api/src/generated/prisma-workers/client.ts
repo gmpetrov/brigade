@@ -851,3 +851,16 @@ export type InitiativeOutput = Prisma.InitiativeOutputModel
  * Brigade's own and read from GoalMeasurement instead.
  */
 export type InitiativeValue = Prisma.InitiativeValueModel
+/**
+ * Model IncludedAiPeriod
+ * AI included (src/included-ai.ts, docs/included-ai.md): a workspace's credits for one billing
+ * period of its AI included plan, and what its calls spent of them. Calls under way hold what
+ * they may cost (IncludedAiCall), so that calls at once never spend more than is left.
+ */
+export type IncludedAiPeriod = Prisma.IncludedAiPeriodModel
+/**
+ * Model IncludedAiCall
+ * One call through the AI included proxy: what it reserved before going out, then what it cost.
+ * One left unsettled (its Worker ended mid-answer) is charged what it reserved once stale.
+ */
+export type IncludedAiCall = Prisma.IncludedAiCallModel
