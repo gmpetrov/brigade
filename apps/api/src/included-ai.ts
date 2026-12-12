@@ -34,10 +34,8 @@ export type IncludedPeriod = { start: Date; end: Date }
 export const includedSource = {
   key: (): string | undefined => env.OPENROUTER_API_KEY,
   period: async (workspaceId: string): Promise<IncludedPeriod | null> => {
-    const billing = (await import('./billing.js')) as unknown as {
-      includedPeriod?: (workspaceId: string) => Promise<IncludedPeriod | null>
-    }
-    return billing.includedPeriod ? billing.includedPeriod(workspaceId) : null
+    const { includedPeriod } = await import('./billing.js')
+    return includedPeriod(workspaceId)
   },
 }
 
@@ -53,25 +51,8 @@ export const CREDIT_MICROS = INCLUDED_AI_CREDIT_USD * 1_000_000
 export const STALE_MS = 20 * 60_000
 /** A call that could not write this much is not worth starting: the credits are used up. */
 export const MIN_OUTPUT = 1_024
-/** A picture in a request, which the estimate counts as this many tokens rather than its bytes. */
-const IMAGE_TOKENS = 2_000
-
-/**
- * The most a request's input may count, in tokens: its JSON at 3 characters a token (English is
- * about 4, code about 3), each inline picture as IMAGE_TOKENS. Only to reserve: what it cost is
- * OpenRouter's to say.
- */
-export function estimateInputTokens(body: unknown) {
-  let images = 0
-  const text = JSON.stringify(body, (_key, value: unknown) => {
-    if (typeof value === 'string' && value.startsWith('data:') && value.length > 512) {
-      images++
-      return ''
-    }
-    return value
-  })
-  return Math.ceil((text?.length ?? 0) / 3) + images * IMAGE_TOKENS
-}
+/** Upper bound for all allowed models, including images and tool schemas. Recheck when adding models. */
+export const INCLUDED_CONTEXT_TOKENS = 1_048_576
 
 /** The most a call may cost: its input at the model's highest price, and its output. */
 export const callMicros = (model: IncludedModel, input: number, output: number) =>

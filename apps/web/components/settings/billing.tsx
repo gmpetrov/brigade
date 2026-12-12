@@ -5,7 +5,7 @@
 // hours with monthly AI credits and no AI account needed; Max without a limit of hours
 // (lib/plans.ts). Owners and admins subscribe through Stripe Checkout, move from Your own AI to
 // Max in Stripe's portal, and manage the subscription (card, invoices, cancel) there.
-import type { BillingResponse } from '@brigade/contracts'
+import type { BillingResponse, IncludedAiStatus } from '@brigade/contracts'
 import { Check, Cloud, Gauge, Laptop, Layers } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { isAdmin, useDashboard } from '@/components/dashboard'
@@ -305,8 +305,10 @@ export default function BillingPage() {
   const data = billing.data
   const plan = data?.plan
   const active = !!plan?.active
-  // Type-only until the page shows AI included (billing branch): it has Starter's hours.
-  const tier: Tier = plan?.tier === 'included' ? 'starter' : (plan?.tier ?? 'cloud')
+  const tier: Tier = plan?.tier ?? 'cloud'
+  const credits = useApi<IncludedAiStatus>(
+    active && tier === 'included' ? '/included-ai' : null,
+  ).data
   const currency = useCurrency()
   const trial = trialOf(data)
   // The trial's days go by without an event: read the time on each load.
@@ -350,9 +352,15 @@ export default function BillingPage() {
           {plan.hours && <Hours hours={plan.hours} tier={tier} />}
           {tier === 'included' && (
             <p className="text-[0.8125rem] leading-snug text-muted-foreground">
-              Includes ${INCLUDED_CREDITS} of AI credits each month, so teammates need no Claude or
-              ChatGPT account. When they run out, teammates’ work waits until they renew: never an
-              automatic overage.
+              {credits?.active ? (
+                <strong className="block text-foreground">
+                  ${Math.floor(credits.remainingUsd * 100) / 100} of ${credits.creditUsd} in AI
+                  credits left
+                </strong>
+              ) : (
+                <>Includes ${INCLUDED_CREDITS} of AI credits each month. </>
+              )}
+              When credits run out, work pauses until renewal. No automatic overages.
             </p>
           )}
           {admin && !plan.complimentary && (

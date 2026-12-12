@@ -36,10 +36,10 @@ export const INCLUDED_MODELS: readonly IncludedModel[] = [
     maxPrice: { input: 0.38, output: 13.2 },
     maxOutput: 32_768,
   },
-  // Very fast and nearly free, for simple tasks ($0.05 in, $0.48 out).
+  // Very fast and nearly free, for simple tasks ($0.15 in, $0.20 out).
   {
     id: 'openrouter/deepseek/deepseek-v4.1-flash',
-    maxPrice: { input: 0.08, output: 0.72 },
+    maxPrice: { input: 0.23, output: 0.72 },
     maxOutput: 32_768,
   },
 ]

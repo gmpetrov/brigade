@@ -48,23 +48,6 @@ test('the included models are Pi’s OpenRouter models, the default among them',
   assert.equal(includedModel('openrouter/anthropic/claude-opus-5.5'), undefined)
 })
 
-test('a request’s input is estimated from its text, a picture as a fixed count', () => {
-  const text = { messages: [{ role: 'user', content: 'x'.repeat(3000) }] }
-  assert.ok(ai.estimateInputTokens(text) >= 1000)
-  const picture = {
-    messages: [
-      {
-        role: 'user',
-        content: [
-          { type: 'image_url', image_url: { url: `data:image/png;base64,${'A'.repeat(900_000)}` } },
-        ],
-      },
-    ],
-  }
-  const estimate = ai.estimateInputTokens(picture)
-  assert.ok(estimate >= 2000 && estimate < 3000, String(estimate))
-})
-
 test('the used-up message says when the credits reset, as the runner reads it', () => {
   const now = Date.parse('2026-12-01T00:00:00Z')
   const at = new Date(now + (3 * 1440 + 4 * 60 + 5) * 60_000)
@@ -83,6 +66,8 @@ test('the request to OpenRouter runs only the model asked, within what was reser
       models: ['anthropic/claude-opus-5.5'],
       plugins: [{ id: 'web' }],
       n: 4,
+      web_search_options: {},
+      modalities: ['image'],
       provider: { sort: 'price' },
     },
     GLM,
@@ -94,6 +79,8 @@ test('the request to OpenRouter runs only the model asked, within what was reser
   assert.equal(body.models, undefined)
   assert.equal(body.plugins, undefined)
   assert.equal(body.n, undefined)
+  assert.equal(body.web_search_options, undefined)
+  assert.equal(body.modalities, undefined)
   assert.deepEqual(body.usage, { include: true })
   assert.deepEqual(body.stream_options, { include_usage: true })
   assert.deepEqual(body.provider, {

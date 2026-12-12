@@ -22,7 +22,7 @@ import { prisma } from '../db.js'
 import { authenticateRunner } from '../hub.js'
 import {
   callsUnderWay,
-  estimateInputTokens,
+  INCLUDED_CONTEXT_TOKENS,
   includedAvailable,
   includedSource,
   onThisClient,
@@ -62,19 +62,26 @@ export function upstreamBody(
   openRouterId: string,
   maxOutput: number,
 ) {
-  const {
-    models: _models,
-    route: _route,
-    plugins: _plugins,
-    n: _n,
-    max_tokens: _maxTokens,
-    max_completion_tokens: maxCompletion,
-    ...rest
-  } = body
-  const provider =
-    rest.provider && typeof rest.provider === 'object' && !Array.isArray(rest.provider)
-      ? (rest.provider as Record<string, unknown>)
-      : {}
+  // Keep the Pi chat fields only. An arbitrary runner request must never enable paid extras.
+  const allowed = [
+    'messages',
+    'tools',
+    'tool_choice',
+    'parallel_tool_calls',
+    'stream',
+    'temperature',
+    'top_p',
+    'stop',
+    'reasoning',
+    'response_format',
+    'seed',
+    'frequency_penalty',
+    'presence_penalty',
+  ]
+  const rest = Object.fromEntries(
+    allowed.filter((key) => Object.hasOwn(body, key)).map((key) => [key, body[key]]),
+  )
+  const maxCompletion = body.max_completion_tokens
   return {
     ...rest,
     model: openRouterId,
@@ -82,18 +89,9 @@ export function upstreamBody(
       ? { max_completion_tokens: maxOutput }
       : { max_tokens: maxOutput }),
     usage: { include: true },
-    ...(rest.stream === true
-      ? {
-          stream_options: {
-            ...(rest.stream_options && typeof rest.stream_options === 'object'
-              ? (rest.stream_options as Record<string, unknown>)
-              : {}),
-            include_usage: true,
-          },
-        }
-      : {}),
+    ...(rest.stream === true ? { stream_options: { include_usage: true } } : {}),
     provider: {
-      ...provider,
+      sort: 'price',
       max_price: { prompt: model.maxPrice.input, completion: model.maxPrice.output },
     },
   }
@@ -250,7 +248,7 @@ export const runnerIncludedAi = new Hono<{ Variables: { runner: Runner } }>()
       organizationId: runner.organizationId,
       computerId: runner.computerId,
       model,
-      inputTokens: estimateInputTokens(body),
+      inputTokens: INCLUDED_CONTEXT_TOKENS,
       ...((num(body.max_completion_tokens) ?? num(body.max_tokens))
         ? { requestedOutput: num(body.max_completion_tokens) ?? num(body.max_tokens) }
         : {}),

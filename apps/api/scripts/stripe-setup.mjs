@@ -57,8 +57,15 @@ const PLANS = [
 
 const prices = []
 for (const plan of PLANS) {
-  const product = await stripe.products.retrieve(plan.product).catch(async (error) => {
-    if (error?.code !== 'resource_missing') throw error
+  let [price] = (await stripe.prices.list({ lookup_keys: [plan.lookupKey], limit: 1 })).data
+  // The lookup key may already belong to a product created in the Stripe dashboard.
+  const productId = price
+    ? typeof price.product === 'string'
+      ? price.product
+      : price.product.id
+    : plan.product
+  const product = await stripe.products.retrieve(productId).catch(async (error) => {
+    if (price || error?.code !== 'resource_missing') throw error
     console.log(`Creating the product ${plan.product}`)
     return stripe.products.create({
       id: plan.product,
@@ -68,7 +75,6 @@ for (const plan of PLANS) {
       metadata: { brigade_plan: 'cloud', brigade_tier: plan.tier },
     })
   })
-  let [price] = (await stripe.prices.list({ lookup_keys: [plan.lookupKey], limit: 1 })).data
   if (!price) {
     console.log(`Creating the price ${plan.lookupKey}`)
     price = await stripe.prices.create({

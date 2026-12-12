@@ -42,8 +42,8 @@ Each call, before it goes out (`reserveCall`), under a row lock on the workspace
    they reserved.
 2. What is left is the credit, less what settled calls cost (`spentMicros`) and what calls under
    way hold (their `reservedMicros`).
-3. The call's input is estimated from its JSON at 3 characters a token (an inline picture 2,000
-   tokens) at the model's `maxPrice`. If what is left would not pay for that and 1,024 tokens of
+3. Each request reserves the full context window (1,048,576 input tokens) at the model's
+   maximum rate. If what is left would not pay for that and 1,024 tokens of
    answer, it is refused: 402 `Insufficient credits: … They reset in 3d 4h 5m.` The runner reads
    it as out of credits (the thread pauses at once) until then (`EventMapper.exhaustedBy`).
 4. Else the call may write as much as the rest pays for, up to what it asked and `maxOutput`: the
@@ -60,9 +60,8 @@ else all it reserved; what it held is let go. Settling twice changes nothing. A 
 costs nothing. OpenRouter refusing Brigade's own key or credits (401, 402, 403) answers 503, never
 the workspace's out of credits.
 
-Strict means calls at once never hold more than is left. The cost is known only once a call ends,
-so the last call of a period can go past the credits by what the input estimate missed (its output
-is capped); every later call is then refused until the period renews.
+Concurrent calls share the same limit. The last few cents may be unusable if the remaining
+balance cannot cover a reservation. Recheck the context window and price limits before adding models.
 
 After each settlement the included account's usage meter (`Account.lastUsage`, window
 `included_credits`) says the share spent, until the period's end.

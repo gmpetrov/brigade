@@ -30,8 +30,8 @@ export const TRIAL = {
 
 const DAY_MS = 24 * 60 * 60_000
 
-/** The harness logins whose connection starts the clock: Claude, ChatGPT (Codex), and Google's. */
-const AI_PROVIDERS = ['claude_code', 'codex', 'antigravity'] as const
+/** The harness logins whose connection starts the clock: Claude and ChatGPT (Codex). */
+const AI_PROVIDERS = ['claude_code', 'codex'] as const
 
 export type TrialStatus = 'pending' | 'active' | 'expired'
 
