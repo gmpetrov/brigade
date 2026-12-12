@@ -206,7 +206,12 @@ setup-token` (it never expires), else Claude Code's `.credentials.json` (an expi
   it is about to expire (`refreshCodexLogin`: `codex app-server`, `account/read` with
   `refreshToken`). Refresh tokens rotate, so one refresher per login keeps Claude Code and Codex
   signed in, and Brigade's backup of the login (`account-backups.ts`) the live copy.
-- **Tools.** Brigade's own tools are the agent's tools, as for the other harnesses. The teammate's
+- **Tools.** Brigade's own tools are the agent's tools, as for the other harnesses. Pi sends every
+  tool's description and schema with each request, and a teammate's connected Apps came to about
+  330k tokens, more than an endpoint's model held (it answered a word of its thinking, then
+  stopped): so the Apps' tools, their catalogs aside, go behind `brigade_tools` and `brigade_call`
+  as on Antigravity, their names listed in the instructions (`piToolProxy`, `piAppToolsNote`). The
+  teammate's
   browser is an MCP server Pi's own client starts (as the teammate's user, with no environment of
   the runner's): its tools keep Claude Code's names (`mcp__browser__browser_click`), and its
   screenshots reach the model as images. Skills are written in `.agents/skills` and listed to Pi.

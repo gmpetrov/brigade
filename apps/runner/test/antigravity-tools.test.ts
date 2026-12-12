@@ -7,8 +7,11 @@ import {
   BRIGADE_TOOLS_TOOL,
   antigravityToolProxy,
   antigravityToolsNote,
+  piAppToolsNote,
+  piToolProxy,
   unwrapProxyCall,
 } from '../src/harness/antigravity-tools.js'
+import { CATALOG_TOOL } from '../src/harness/tools.js'
 import { EventMapper } from '../src/harness/events.js'
 
 const opts = (toolCallId = 'tc-1'): ToolExecutionOptions => ({ toolCallId, messages: [] })
@@ -274,4 +277,60 @@ test('antigravityToolsNote lists available tools and proxy usage', () => {
   assert.match(note, /brigade_call/)
   assert.match(note, /github_create_pull_request, open_ticket/)
   assert.equal(antigravityToolsNote([]), '')
+})
+
+test('on Pi, App tools go behind the proxy; Brigade tools and App catalogs stay tools of their own', async () => {
+  const called: string[] = []
+  const make = (name: string) =>
+    tool({
+      description: `The ${name} tool.`,
+      inputSchema: jsonSchema<Record<string, unknown>>({ type: 'object', properties: {} }),
+      execute: async () => {
+        called.push(name)
+        return name
+      },
+    })
+  const catalog = make('posthog_find')
+  ;(catalog as unknown as Record<symbol, boolean>)[CATALOG_TOOL] = true
+  const apps = {
+    neon_run_sql: make('neon_run_sql'),
+    github_create_pull_request: make('github_create_pull_request'),
+    posthog_find: catalog,
+    // Replaced by a tool of Brigade's of the same name: that one stays.
+    search_workspace: make('app search_workspace'),
+  }
+  const own = { open_ticket: make('open_ticket'), search_workspace: make('search_workspace') }
+  const { tools, proxied } = piToolProxy({ ...apps, ...own }, apps)
+  assert.deepEqual(proxied, ['neon_run_sql', 'github_create_pull_request'])
+  assert.deepEqual(Object.keys(tools).sort(), [
+    BRIGADE_CALL_TOOL,
+    BRIGADE_TOOLS_TOOL,
+    'open_ticket',
+    'posthog_find',
+    'search_workspace',
+  ])
+  assert.equal(tools.search_workspace, own.search_workspace)
+  await tools[BRIGADE_CALL_TOOL]!.execute!({ name: 'neon_run_sql', input: {} }, opts())
+  assert.deepEqual(called, ['neon_run_sql'])
+  // Brigade's own tools are not reachable through the proxy: they are tools of their own.
+  await assert.rejects(
+    async () =>
+      tools[BRIGADE_CALL_TOOL]!.execute!({ name: 'open_ticket', input: {} }, opts('tc-2')),
+    /Unknown Brigade tool/,
+  )
+  const note = piAppToolsNote(proxied)
+  assert.match(note, /neon_run_sql, github_create_pull_request/)
+  assert.equal(piAppToolsNote([]), '')
+})
+
+test('on Pi with no App tool to proxy, the tools are left as they are', () => {
+  const own = {
+    open_ticket: tool({
+      description: 'Open a ticket.',
+      inputSchema: jsonSchema<Record<string, unknown>>({ type: 'object', properties: {} }),
+    }),
+  }
+  const { tools, proxied } = piToolProxy(own, {})
+  assert.equal(tools, own)
+  assert.deepEqual(proxied, [])
 })
