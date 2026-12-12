@@ -198,7 +198,13 @@ import { changeControl, inControlOrder, useControlled, useControlPending } from 
 import { useChangesCount } from '@/lib/code-changes'
 import { openCodeTab, setCodePanel } from '@/lib/code-tabs'
 import { MessageSelection } from '@/components/message-selection'
-import { useReplyDraft, addExcerpt, setExcerpts, useExcerpts } from '@/lib/reply-drafts'
+import {
+  useReplyDraft,
+  addExcerpt,
+  setExcerpts,
+  takeExcerpts,
+  useExcerpts,
+} from '@/lib/reply-drafts'
 import {
   activeTab,
   EMPTY_SIDE,
@@ -1471,6 +1477,7 @@ export function ThreadConversation({
 
   const ready =
     (text.trim() ||
+      excerpts.length > 0 ||
       files.ids.length > 0 ||
       elements.length > 0 ||
       designEdits.length > 0 ||
@@ -1506,6 +1513,10 @@ export function ThreadConversation({
       modelSaving.current = undefined
       if (!saved) return
     }
+    if (!takeExcerpts(id, excerpts)) {
+      setError('The selection changed. Review your message and send again.')
+      return
+    }
     const written = text.trim()
     const replying = replyTo
     const moving = moveTo
@@ -1514,6 +1525,7 @@ export function ThreadConversation({
     if (
       moving &&
       !written &&
+      excerpts.length === 0 &&
       files.ids.length === 0 &&
       picked.length === 0 &&
       commented.length === 0
@@ -1538,7 +1550,6 @@ export function ThreadConversation({
     // Its files leave the box with it, and show with it in the thread.
     const taken = files.take()
     setText('')
-    setExcerpts(id, [])
     setReplyTo(undefined)
     setMoveTo(undefined)
     setElements([])
@@ -1919,7 +1930,7 @@ export function ThreadConversation({
   }
   /** A new side chat beside it (docs/side-panel.md), in front: a thread of its own, no message yet. */
   const openSideChat = async (excerpt?: string) => {
-    if (openingSideChat) return
+    if (openingSideChat) return false
     setOpeningSideChat(true)
     setError(undefined)
     try {
@@ -1932,8 +1943,10 @@ export function ThreadConversation({
       await thread.reload()
       if (excerpt) addExcerpt(chat.id, excerpt)
       openTab({ kind: 'side-chat', id: chat.id })
+      return true
     } catch (e) {
       setError((e as Error).message)
+      return false
     } finally {
       setOpeningSideChat(false)
     }
@@ -2851,7 +2864,11 @@ export function ThreadConversation({
                         Use
                       </Button>
                     )}
-                    {(text.trim() || files.uploads.length > 0 || editRows.length > 0 || moveTo) && (
+                    {(text.trim() ||
+                      excerpts.length > 0 ||
+                      files.uploads.length > 0 ||
+                      editRows.length > 0 ||
+                      moveTo) && (
                       <Button
                         size="icon-sm"
                         className="mb-1 rounded-full [&_svg:not([class*='size-'])]:size-5"

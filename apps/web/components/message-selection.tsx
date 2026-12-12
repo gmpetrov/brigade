@@ -10,7 +10,7 @@ export function MessageSelection({
 }: {
   view: RefObject<HTMLDivElement | null>
   add: (text: string) => void
-  ask?: (text: string) => void
+  ask?: (text: string) => Promise<boolean>
 }) {
   const [picked, setPicked] = useState<{ text: string; rect: DOMRect }>()
   useEffect(() => {
@@ -68,7 +68,24 @@ export function MessageSelection({
         Add to chat
       </Button>
       {ask && (
-        <Button type="button" size="sm" variant="ghost" onClick={() => choose(ask)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={async () => {
+            const selection = window.getSelection()
+            const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined
+            if (await ask(text)) {
+              if (
+                selection?.rangeCount &&
+                selection.getRangeAt(0) === range &&
+                selection.toString().trim() === text
+              )
+                selection.removeAllRanges()
+              setPicked((current) => (current === picked ? undefined : current))
+            }
+          }}
+        >
           Ask in side chat
         </Button>
       )}

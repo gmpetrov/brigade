@@ -69,3 +69,11 @@ export function setExcerpts(id: string, next: string[]) {
 export function addExcerpt(id: string, text: string) {
   setExcerpts(id, [...(excerpts.get(id) ?? []), text])
 }
+
+// An in-flight send owns only the prefix present when the person pressed Send.
+export function takeExcerpts(id: string, submitted: string[]) {
+  const current = excerpts.get(id) ?? empty
+  if (!submitted.every((text, index) => current[index] === text)) return false
+  if (submitted.length) setExcerpts(id, current.slice(submitted.length))
+  return true
+}
