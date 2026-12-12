@@ -124,6 +124,8 @@ import { claudeSettingsEnv } from './claude-settings.js'
 import { CODEX_SETTINGS } from './codex-settings.js'
 import { harnessEnv } from './env.js'
 import { useSharedBridge } from '../shared-bridges.js'
+import { includedNativeModel, isIncluded, relayedHarness } from '../included-ai.js'
+import { includedSetup } from './included.js'
 import { reportRunUsage } from '../usage.js'
 import {
   answered,
@@ -403,6 +405,9 @@ function withModel(
 ) {
   if (teammate.harness === 'antigravity')
     return { model: antigravityModelId(teammate.model, effort ?? null) }
+  // AI included under Claude Code or Codex: its native model, never the vendor account's default.
+  const relayed = account && relayedHarness(account, teammate.harness)
+  if (relayed) return { model: includedNativeModel(relayed, teammate.model) }
   // Codex on Default: the model the account's ChatGPT plan has (codex-plan.ts).
   const model =
     teammate.harness === 'codex' && teammate.model === null
@@ -1296,7 +1301,11 @@ export class HarnessThread {
       }
       // Codex's harness reports no limits (nor Pi's on a Codex login): read once the turn is over,
       // without holding it up.
-      if (result && loginOf(spec.teammate.harness, spec.teammate.model) === 'codex') {
+      if (
+        result &&
+        loginOf(spec.teammate.harness, spec.teammate.model) === 'codex' &&
+        !isIncluded(this.current)
+      ) {
         const account = this.current
         void readCodexLimits(account).then((limits) => {
           if (limits?.length) this.emit({ type: 'usage.updated', accountId: account.id, limits })
@@ -1847,6 +1856,7 @@ export class HarnessThread {
       port: await freePort(),
       env,
       ...(this.runAs ? { runAs: this.runAs, thread: spec.sessionId } : {}),
+      ...(await relayedSandbox(live.account, spec.teammate.harness, this.runAs)),
     })
     try {
       const session = await agent.createSession({
@@ -1997,7 +2007,13 @@ export class HarnessThread {
     if (!saved || !handed) return []
     delete saved.handedOver
     for (const pgid of handed.groups) claimHandOver(pgid)
-    if (saved.accountId === account.id && (await this.bridgeAnswers(saved.resume))) {
+    // AI included's harness reached its relay through the runner before (harness/included.ts),
+    // gone with it: a new bridge starts, with a relay of this runner's.
+    if (
+      saved.accountId === account.id &&
+      !relayedHarness(account, this.spec.teammate.harness) &&
+      (await this.bridgeAnswers(saved.resume))
+    ) {
       // The turn goes on where it was: waiting on work in the background, if it was.
       this.waitingSince = handed.waitingSince
       this.background = handed.background ?? []
@@ -3198,6 +3214,7 @@ export class HarnessThread {
       ...(this.runAs ? { runAs: this.runAs, thread: this.spec.sessionId } : {}),
       // Pi's adapter runs bash in it (its file tools): dash, Ubuntu's sh, refuses that.
       ...(this.spec.teammate.harness === 'pi' ? { shell: 'bash' as const } : {}),
+      ...(await relayedSandbox(account, this.spec.teammate.harness, this.runAs)),
       // The harness the runner before handed over, which this session attaches to: stopped with it.
       ...(adopt.length ? { adopt } : {}),
     })
@@ -3632,6 +3649,18 @@ async function prepare(
   })
 }
 
+/**
+ * A sandbox's setup for AI included's account under Claude Code or Codex (harness/included.ts):
+ * its relay, and on a cloud computer the harness's bridge (prepare installs none for an OpenRouter
+ * account) and the tunnel into the thread's network. Nothing for any other account or harness.
+ */
+async function relayedSandbox(account: AccountRef, harness: string, runAs?: string) {
+  const relayed = relayedHarness(account, harness)
+  if (!relayed) return {}
+  if (runAs) await useSharedBridge(runAs, relayed === 'codex' ? 'codex' : 'claude-code')
+  return { setup: includedSetup(relayed, runAs ? teammateHome(runAs) : undefined) }
+}
+
 /** Most a teammate saves to the library in one call. */
 const READ_MAX = 10 * 1024 * 1024
 
@@ -3803,7 +3832,8 @@ async function runHolding(input: Parameters<typeof runOnce>[0], signal: AbortSig
             : createClaudeCode(settings),
     tools: {},
     ...(input.noTools ? { activeTools: [] } : {}),
-    ...(input.model
+    // AI included under Claude Code or Codex runs its one model whatever the run asks (withModel).
+    ...(input.model && !relayedHarness(spec.account, teammate.harness)
       ? { model: teammate.harness === 'pi' ? piModel(spec.account, input.model) : input.model }
       : withModel(teammate, spec.account)),
     // Nothing to do but answer; Codex cannot ask, so it gets an empty directory.
@@ -3816,6 +3846,7 @@ async function runHolding(input: Parameters<typeof runOnce>[0], signal: AbortSig
     port: await freePort(),
     env,
     ...(runAs ? { runAs, thread: spec.sessionId } : {}),
+    ...(await relayedSandbox(spec.account, teammate.harness, runAs)),
   })
   const session = await agent.createSession({
     sessionId: `${spec.sessionId}-${purpose}-${Date.now()}`,
@@ -3872,6 +3903,9 @@ export async function generateImage(input: {
   teammateId?: string
 }): Promise<{ savedPath: string; prompt?: string }> {
   const { account, runAs } = input
+  // AI included runs no image model: its relay takes only the included model's Responses calls.
+  if (isIncluded(account))
+    throw new Error('AI included cannot generate images: pick a ChatGPT account')
   // Its own empty folder: Codex runs without asking, and has nothing of the thread's to change.
   const dir = join(input.workDir, '.codex-image')
   const env = await prepare(dir, account, input.sessionId, runAs)
