@@ -10,6 +10,7 @@ import {
   INCLUDED_NO_PLAN,
   includedHarness,
   includedModel,
+  includedModelByOpenRouterId,
   includedUsedUp,
   isHarnessModel,
   loginOf,
@@ -52,6 +53,53 @@ test('the included models run on their own harness, GLM on Pi the default among 
   // Claude's frontier models would spend $10 in a few turns.
   assert.equal(includedModel('openrouter/anthropic/claude-opus-5.5'), undefined)
   assert.equal(includedHarness('claude-opus-5-5'), undefined)
+})
+
+test('the included models are their harness’s models, each on its own protocol', () => {
+  assert.ok(INCLUDED_MODELS.length > 0)
+  const protocols = { pi: 'chat', claude_code: 'messages', codex: 'responses' } as const
+  for (const m of INCLUDED_MODELS) {
+    assert.ok(isHarnessModel(m.harness, m.id), m.id)
+    assert.equal(m.protocol, protocols[m.harness], m.id)
+    assert.ok(m.maxPrice.input > 0 && m.maxPrice.output > 0)
+    assert.ok(m.contextTokens > 0 && m.contextTokens <= ai.INCLUDED_CONTEXT_TOKENS)
+    assert.equal(includedModelByOpenRouterId(m.openRouterId), m)
+    if (m.harness === 'pi') {
+      assert.equal(loginOf('pi', m.id), 'openrouter')
+      assert.equal(m.id, `openrouter/${m.openRouterId}`)
+    }
+  }
+  assert.equal(INCLUDED_MODELS[0]!.id, INCLUDED_DEFAULT_MODEL)
+  // Natively, by their harness's own ids.
+  assert.equal(includedModel('claude-haiku-5-5')?.openRouterId, 'anthropic/claude-haiku-5.5')
+  assert.equal(includedModel('gpt-6-luna')?.openRouterId, 'openai/gpt-6-luna')
+  assert.equal(includedModel('openrouter/google/gemini-3.8-flash')?.protocol, 'chat')
+  // Claude Opus through OpenRouter would spend $10 in a few turns.
+  assert.equal(includedModel('openrouter/anthropic/claude-opus-5.5'), undefined)
+  assert.equal(includedModel('claude-opus-5-5'), undefined)
+  assert.equal(includedModelByOpenRouterId('anthropic/claude-opus-5.5'), undefined)
+})
+
+test('each protocol runs only its own models', () => {
+  assert.equal(proxy.requestedModel('chat', 'z-ai/glm-5.3')?.id, INCLUDED_DEFAULT_MODEL)
+  assert.equal(
+    proxy.requestedModel('chat', 'google/gemini-3.8-flash')?.id,
+    'openrouter/google/gemini-3.8-flash',
+  )
+  assert.equal(proxy.requestedModel('messages', 'claude-haiku-5-5')?.id, 'claude-haiku-5-5')
+  assert.equal(
+    proxy.requestedModel('messages', 'anthropic/claude-haiku-5.5')?.id,
+    'claude-haiku-5-5',
+  )
+  assert.equal(proxy.requestedModel('responses', 'gpt-6-luna')?.id, 'gpt-6-luna')
+  assert.equal(proxy.requestedModel('responses', 'openai/gpt-6-luna')?.id, 'gpt-6-luna')
+  // Not across protocols, nor a teammate's id on chat completions.
+  assert.equal(proxy.requestedModel('chat', 'anthropic/claude-haiku-5.5'), undefined)
+  assert.equal(proxy.requestedModel('chat', 'openrouter/z-ai/glm-5.3'), undefined)
+  assert.equal(proxy.requestedModel('messages', 'gpt-6-luna'), undefined)
+  assert.equal(proxy.requestedModel('responses', 'claude-haiku-5-5'), undefined)
+  assert.equal(proxy.requestedModel('messages', 'claude-sonnet-5-5'), undefined)
+  assert.equal(proxy.requestedModel('responses', 'gpt-6.2-sol'), undefined)
 })
 
 test('the used-up message says when the credits reset, as the runner reads it', () => {
@@ -170,6 +218,232 @@ test('a call’s cost: OpenRouter’s, else its tokens at the highest price, els
     ai.callMicros(GLM, 1000, 100),
   )
   assert.equal(ai.costOf({ reservedMicros: 900 }, GLM, {}), 900)
+})
+
+const HAIKU = includedModel('claude-haiku-5-5')!
+const LUNA = includedModel('gpt-6-luna')!
+
+test('server tools and other paid extras are refused, the harness’s own tools pass', () => {
+  assert.equal(proxy.refusedTool(undefined, ['function']), undefined)
+  assert.equal(
+    proxy.refusedTool([{ type: 'function', function: { name: 'x' } }], ['function']),
+    undefined,
+  )
+  assert.equal(
+    proxy.refusedTool([{ type: 'openrouter:web_search' }], ['function']),
+    'openrouter:web_search',
+  )
+  assert.equal(
+    proxy.refusedTool([{ name: 'Bash', input_schema: {} }], [undefined, 'custom']),
+    undefined,
+  )
+  assert.equal(
+    proxy.refusedTool(
+      [{ name: 'Bash' }, { type: 'web_search_20250305', name: 'web_search' }],
+      [undefined, 'custom'],
+    ),
+    'web_search_20250305',
+  )
+  assert.equal(
+    proxy.refusedTool([{ type: 'web_search' }], ['function', 'custom', 'local_shell']),
+    'web_search',
+  )
+  assert.equal(proxy.refusedTool('nope', ['function']), 'tools')
+  assert.equal(proxy.refusedTool([null], ['function']), 'tools')
+})
+
+test('a Messages request runs Haiku on OpenRouter within what was reserved, without extras', () => {
+  const body = proxy.messagesBody(
+    {
+      model: 'claude-haiku-5-5',
+      messages: [{ role: 'user', content: 'hi' }],
+      system: [{ type: 'text', text: 'You are Claude Code', cache_control: { type: 'ephemeral' } }],
+      stream: true,
+      max_tokens: 64_000,
+      tools: [{ name: 'Bash', input_schema: { type: 'object' } }],
+      thinking: { type: 'enabled', budget_tokens: 40_000 },
+      output_config: { effort: 'low', task_budget: 9 },
+      metadata: { user_id: 'u' },
+      speed: 'fast',
+      service_tier: 'priority',
+      models: ['anthropic/claude-opus-5.5'],
+      fallbacks: ['anthropic/claude-opus-5.5'],
+      plugins: [{ id: 'web' }],
+      mcp_servers: [{ url: 'https://x' }],
+      provider: { sort: 'latency' },
+    },
+    HAIKU,
+    5_000,
+  ) as Record<string, unknown>
+  assert.equal(body.model, 'anthropic/claude-haiku-5.5')
+  assert.equal(body.max_tokens, 5_000)
+  assert.equal(body.stream, true)
+  assert.deepEqual(body.thinking, { type: 'enabled', budget_tokens: 4_999 })
+  assert.deepEqual(body.output_config, { effort: 'low' })
+  for (const key of ['speed', 'service_tier', 'models', 'fallbacks', 'plugins', 'mcp_servers'])
+    assert.equal(body[key], undefined, key)
+  assert.deepEqual(body.provider, {
+    sort: 'price',
+    max_price: { prompt: HAIKU.maxPrice.input, completion: HAIKU.maxPrice.output },
+  })
+  // Too little left for thinking's least budget: without thinking.
+  const small = proxy.messagesBody(
+    { model: 'claude-haiku-5-5', thinking: { type: 'enabled', budget_tokens: 2_000 } },
+    HAIKU,
+    1_024,
+  ) as Record<string, unknown>
+  assert.deepEqual(small.thinking, { type: 'disabled' })
+  // Only harmless beta flags go on.
+  assert.equal(
+    proxy.anthropicBetas(
+      'claude-code-20250219, interleaved-thinking-2025-05-14,web-fetch-2025-09-10, mcp-client-2025-04-04,context-1m-2025-08-07',
+    ),
+    'claude-code-20250219,interleaved-thinking-2025-05-14,context-1m-2025-08-07',
+  )
+  assert.equal(proxy.anthropicBetas(undefined), '')
+})
+
+test('a Responses request runs GPT-6 Luna on OpenRouter, stores nothing, without extras', () => {
+  const body = proxy.responsesBody(
+    {
+      model: 'gpt-6-luna',
+      instructions: 'You are Codex',
+      input: [{ role: 'user', content: [{ type: 'input_text', text: 'hi' }] }],
+      tools: [{ type: 'function', name: 'shell', parameters: {} }],
+      tool_choice: 'auto',
+      parallel_tool_calls: false,
+      reasoning: { effort: 'medium', summary: 'auto' },
+      store: true,
+      stream: true,
+      include: ['reasoning.encrypted_content', 'web_search_call.results'],
+      prompt_cache_key: 'thread-1',
+      service_tier: 'priority',
+      background: true,
+      previous_response_id: 'resp_1',
+      max_tool_calls: 9,
+      plugins: [{ id: 'web' }],
+      models: ['openai/gpt-6.3-astra'],
+      max_output_tokens: 99_999,
+    },
+    LUNA,
+    3_000,
+  ) as Record<string, unknown>
+  assert.equal(body.model, 'openai/gpt-6-luna')
+  assert.equal(body.max_output_tokens, 3_000)
+  assert.equal(body.store, false)
+  assert.deepEqual(body.include, ['reasoning.encrypted_content'])
+  assert.equal(body.prompt_cache_key, 'thread-1')
+  for (const key of [
+    'service_tier',
+    'background',
+    'previous_response_id',
+    'max_tool_calls',
+    'plugins',
+    'models',
+  ])
+    assert.equal(body[key], undefined, key)
+  assert.deepEqual(body.provider, {
+    sort: 'price',
+    max_price: { prompt: LUNA.maxPrice.input, completion: LUNA.maxPrice.output },
+  })
+})
+
+test('a streamed Messages answer: its id, cost and tokens, cache included, read on the way', async () => {
+  const events = [
+    {
+      type: 'message_start',
+      message: {
+        id: 'gen-m1',
+        usage: {
+          input_tokens: 10,
+          cache_creation_input_tokens: 200,
+          cache_read_input_tokens: 3000,
+          output_tokens: 1,
+        },
+      },
+    },
+    {
+      type: 'content_block_delta',
+      index: 0,
+      delta: { type: 'text_delta', text: 'say "usage" ok' },
+    },
+    {
+      type: 'message_delta',
+      delta: { stop_reason: 'end_turn' },
+      usage: { output_tokens: 42, cost: 0.00031 },
+    },
+    { type: 'message_stop' },
+  ]
+  let seen: unknown
+  const out = proxy.metered(sse(events), (s) => (seen = s))
+  const text = await new Response(out).text()
+  assert.ok(text.includes('message_stop'))
+  assert.deepEqual(seen, {
+    generationId: 'gen-m1',
+    costUsd: 0.00031,
+    inputTokens: 3210,
+    outputTokens: 42,
+  })
+})
+
+test('a streamed Responses answer: its cost from response.completed, the id from OpenRouter’s header', async () => {
+  const events = [
+    { type: 'response.created', response: { id: 'resp_abc', usage: null } },
+    { type: 'response.output_text.delta', delta: 'hi' },
+    {
+      type: 'response.completed',
+      response: {
+        id: 'resp_abc',
+        usage: {
+          input_tokens: 900,
+          input_tokens_details: { cached_tokens: 800 },
+          output_tokens: 12,
+          cost: 0.000096,
+        },
+      },
+    },
+  ]
+  let seen: unknown
+  const out = proxy.metered(sse(events), (s) => (seen = s), { generationId: 'gen-r1' })
+  await new Response(out).text()
+  assert.deepEqual(seen, {
+    generationId: 'gen-r1',
+    costUsd: 0.000096,
+    inputTokens: 900,
+    outputTokens: 12,
+  })
+})
+
+test('errors in each protocol’s own shape', () => {
+  assert.deepEqual(proxy.failureBody('messages', 402, 'Insufficient credits: x'), {
+    type: 'error',
+    error: { type: 'billing_error', message: 'Insufficient credits: x' },
+  })
+  assert.deepEqual(proxy.failureBody('responses', 402, 'm'), { error: { message: 'm', code: 402 } })
+  assert.equal(proxy.failureBody('messages', 500, 'm').error.type, 'api_error')
+})
+
+test('the runner’s token: Bearer everywhere, x-api-key on Messages only', () => {
+  const h = (init: Record<string, string>) => new Headers(init)
+  assert.equal(
+    proxy.runnerAuthorization('/runner/included-ai/v1/messages', h({ 'x-api-key': 'tok' })),
+    'Bearer tok',
+  )
+  assert.equal(
+    proxy.runnerAuthorization('/runner/included-ai/v1/responses', h({ 'x-api-key': 'tok' })),
+    undefined,
+  )
+  assert.equal(
+    proxy.runnerAuthorization('/runner/included-ai/v1/chat/completions', h({ 'x-api-key': 'tok' })),
+    undefined,
+  )
+  assert.equal(
+    proxy.runnerAuthorization(
+      '/runner/included-ai/v1/responses',
+      h({ authorization: 'Bearer tok' }),
+    ),
+    'Bearer tok',
+  )
 })
 
 describe('AI included credits', { skip: !database && 'no database answers' }, () => {
@@ -314,16 +588,205 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     paid = true
   })
 
-  const post = async (body: unknown, token = runnerToken) => {
+  const post = async (
+    body: unknown,
+    token = runnerToken,
+    path = '/v1/chat/completions',
+    headers: Record<string, string> = { authorization: `Bearer ${token}` },
+  ) => {
     const { app } = await import('../src/app.js')
     return app.fetch(
-      new Request('http://api.test/runner/included-ai/v1/chat/completions', {
+      new Request(`http://api.test/runner/included-ai${path}`, {
         method: 'POST',
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        headers: { ...headers, 'content-type': 'application/json' },
         body: JSON.stringify(body),
       }),
     )
   }
+
+  /** OpenRouter's answers, made here; what was sent to it. */
+  const fakeOpenRouter = (answer: () => Response) => {
+    const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = []
+    const before = proxy.upstream.fetch
+    proxy.upstream.fetch = async (url, init) => {
+      sent.push({
+        url: String(url),
+        headers: new Headers(init?.headers),
+        body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+      })
+      return answer()
+    }
+    return { sent, restore: () => (proxy.upstream.fetch = before) }
+  }
+
+  const settled = async () => {
+    for (let i = 0; i < 50; i++) {
+      const call = await prisma.includedAiCall.findFirst({
+        where: { workspaceId, settledAt: { not: null } },
+      })
+      if (call) return call
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    return prisma.includedAiCall.findFirstOrThrow({ where: { workspaceId } })
+  }
+
+  test('Claude Code’s Messages: on x-api-key, streamed from OpenRouter’s Messages, settled at its cost', async () => {
+    const fake = fakeOpenRouter(
+      () =>
+        new Response(
+          sse([
+            {
+              type: 'message_start',
+              message: { id: 'gen-h', usage: { input_tokens: 50, output_tokens: 1 } },
+            },
+            { type: 'message_delta', delta: {}, usage: { output_tokens: 7, cost: 0.00004 } },
+            { type: 'message_stop' },
+          ]),
+          { headers: { 'content-type': 'text/event-stream', 'x-generation-id': 'gen-h' } },
+        ),
+    )
+    try {
+      const response = await post(
+        {
+          model: 'claude-haiku-5-5',
+          max_tokens: 8_000,
+          stream: true,
+          messages: [{ role: 'user', content: 'hi' }],
+          tools: [{ name: 'Bash', input_schema: { type: 'object' } }],
+        },
+        runnerToken,
+        '/v1/messages?beta=true',
+        {
+          'x-api-key': runnerToken,
+          'anthropic-beta': 'claude-code-20250219,mcp-client-2025-04-04',
+        },
+      )
+      assert.equal(response.status, 200)
+      assert.ok((await response.text()).includes('message_stop'))
+      assert.equal(fake.sent[0]!.url, 'https://openrouter.ai/api/v1/messages')
+      assert.equal(fake.sent[0]!.headers.get('authorization'), 'Bearer sk-or-test')
+      assert.equal(fake.sent[0]!.headers.get('x-api-key'), null)
+      assert.equal(fake.sent[0]!.headers.get('anthropic-beta'), 'claude-code-20250219')
+      assert.equal(fake.sent[0]!.body.model, 'anthropic/claude-haiku-5.5')
+      assert.equal(fake.sent[0]!.body.max_tokens, 8_000)
+      const call = await settled()
+      assert.equal(call.model, 'claude-haiku-5-5')
+      assert.equal(call.costMicros, 40)
+      assert.equal(call.generationId, 'gen-h')
+      // Its whole context window was reserved at Haiku's highest price.
+      assert.ok(call.reservedMicros >= ai.callMicros(HAIKU, HAIKU.contextTokens, 8_000))
+    } finally {
+      fake.restore()
+    }
+  })
+
+  test('Codex’s Responses: streamed from OpenRouter’s Responses, settled at its cost', async () => {
+    const fake = fakeOpenRouter(
+      () =>
+        new Response(
+          sse([
+            { type: 'response.created', response: { id: 'gen-l', usage: null } },
+            {
+              type: 'response.completed',
+              response: {
+                id: 'gen-l',
+                usage: { input_tokens: 100, output_tokens: 9, cost: 0.00002 },
+              },
+            },
+          ]),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+    )
+    try {
+      const response = await post(
+        { model: 'gpt-6-luna', stream: true, input: 'hi', store: true },
+        runnerToken,
+        '/v1/responses',
+      )
+      assert.equal(response.status, 200)
+      await response.text()
+      assert.equal(fake.sent[0]!.url, 'https://openrouter.ai/api/v1/responses')
+      assert.equal(fake.sent[0]!.body.model, 'openai/gpt-6-luna')
+      assert.equal(fake.sent[0]!.body.store, false)
+      assert.equal(fake.sent[0]!.body.max_output_tokens, LUNA.maxOutput)
+      const call = await settled()
+      assert.equal(call.model, 'gpt-6-luna')
+      assert.equal(call.costMicros, 20)
+    } finally {
+      fake.restore()
+    }
+  })
+
+  test('the native protocols refuse other models, server tools, x-api-key elsewhere, and spent credits', async () => {
+    const fake = fakeOpenRouter(() => new Response('{}', { status: 500 }))
+    try {
+      const sonnet = await post(
+        { model: 'claude-sonnet-5-5', max_tokens: 10, messages: [] },
+        runnerToken,
+        '/v1/messages',
+      )
+      assert.equal(sonnet.status, 400)
+      assert.equal(((await sonnet.json()) as { type: string }).type, 'error')
+      assert.equal(
+        (await post({ model: 'gpt-6.2-sol', input: 'x' }, runnerToken, '/v1/responses')).status,
+        400,
+      )
+      assert.equal(
+        (await post({ model: 'gpt-6-luna', input: 'x' }, runnerToken, '/v1/messages')).status,
+        400,
+      )
+      const search = await post(
+        {
+          model: 'claude-haiku-5-5',
+          max_tokens: 10,
+          messages: [],
+          tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        },
+        runnerToken,
+        '/v1/messages',
+      )
+      assert.equal(search.status, 400)
+      assert.equal(
+        (
+          await post(
+            { model: 'gpt-6-luna', input: 'x', tools: [{ type: 'image_generation' }] },
+            runnerToken,
+            '/v1/responses',
+          )
+        ).status,
+        400,
+      )
+      assert.equal(
+        (
+          await post({ model: 'gpt-6-luna', input: 'x' }, runnerToken, '/v1/responses', {
+            'x-api-key': runnerToken,
+          })
+        ).status,
+        401,
+      )
+      const nobody = await post({ model: 'claude-haiku-5-5' }, 'nobody', '/v1/messages', {
+        'x-api-key': 'nobody',
+      })
+      assert.equal(nobody.status, 401)
+      assert.equal(
+        ((await nobody.json()) as { error: { type: string } }).error.type,
+        'authentication_error',
+      )
+      assert.equal(fake.sent.length, 0)
+      await leave(100)
+      const spent = await post(
+        { model: 'claude-haiku-5-5', max_tokens: 10, messages: [] },
+        runnerToken,
+        '/v1/messages',
+      )
+      assert.equal(spent.status, 402)
+      const body = (await spent.json()) as { error: { type: string; message: string } }
+      assert.equal(body.error.type, 'billing_error')
+      assert.match(body.error.message, /^Insufficient credits: .* reset in /)
+    } finally {
+      fake.restore()
+    }
+  })
 
   test('the proxy streams OpenRouter’s answer on Brigade’s key and settles it at its cost', async () => {
     const sent: { url: string; auth: string | null; body: Record<string, unknown> }[] = []

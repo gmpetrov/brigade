@@ -26,12 +26,42 @@ it the offer is off (`includedAvailable()` false). It never leaves the API:
 
 ## Models
 
-`INCLUDED_MODELS` in `packages/contracts/src/included-ai.ts`: GLM 5.3 (the default,
-`INCLUDED_DEFAULT_MODEL`), Kimi K3.1 Pro and DeepSeek V4.1 Flash, all on OpenRouter's chat
-completions. Claude, GPT, Gemini and Grok through OpenRouter cost 10 to 50 times more and would
-spend $10 in a few turns: the proxy refuses any model not listed (400), and a member brings an
-account of their own for those. Each model has a `maxPrice` (about 1.5× OpenRouter's list price)
-and a `maxOutput`.
+`INCLUDED_MODELS` in `packages/contracts/src/included-ai.ts`, each with its harness, its protocol
+and OpenRouter's id (`openRouterId`); `includedModel(id)` finds one by the teammate's id (the
+harness's own), `includedModelByOpenRouterId(id)` by OpenRouter's:
+
+| Teammate model id                                             | Harness          | Proxy path (`/runner/included-ai/v1…`) | OpenRouter                     |
+| ------------------------------------------------------------- | ---------------- | -------------------------------------- | ------------------------------ |
+| `openrouter/z-ai/glm-5.3` (default, `INCLUDED_DEFAULT_MODEL`) | Pi               | `/chat/completions`                    | `z-ai/glm-5.3`                 |
+| `openrouter/moonshotai/kimi-k3.1-pro`                         | Pi               | `/chat/completions`                    | `moonshotai/kimi-k3.1-pro`     |
+| `openrouter/deepseek/deepseek-v4.1-flash`                     | Pi               | `/chat/completions`                    | `deepseek/deepseek-v4.1-flash` |
+| `openrouter/google/gemini-3.8-flash`                          | Pi               | `/chat/completions`                    | `google/gemini-3.8-flash`      |
+| `claude-haiku-5-5`                                            | Claude Code      | `/messages` (Anthropic's Messages)     | `anthropic/claude-haiku-5.5`   |
+| `gpt-6-luna`                                                  | Codex app-server | `/responses` (OpenAI's Responses)      | `openai/gpt-6-luna`            |
+
+Each path runs only its own protocol's models (Pi's requests name OpenRouter's id; Claude Code's
+and Codex's their own, or OpenRouter's), and goes to the same OpenRouter endpoint
+(`/api/v1/chat/completions`, `/api/v1/messages`, `/api/v1/responses`). Larger Claude, GPT and
+Gemini models cost 10 to 50 times more and would spend $10 in a few turns: the proxy refuses any
+model not listed (400), and a member brings an account of their own for those. Each model has a
+`maxPrice` (about 1.5× OpenRouter's list price, and never below its dearest rate: a long-context
+tier, a cache write), a `maxOutput` and its `contextTokens`.
+
+Paid extras are refused or dropped, whatever the protocol: a server tool (web search, web fetch,
+code execution, MCP, image generation, OpenRouter's `openrouter:*`) is refused (400), only the
+harness's own tools pass (`function` on chat; custom tools on Messages; `function`, `custom` and
+`local_shell` on Responses); fallback models (`models`, `fallbacks`), `plugins`, `provider`,
+`route`, `n`, faster tiers (`speed`, `service_tier`), `mcp_servers`, `background`,
+`previous_response_id` and `max_tool_calls` are dropped; Responses are never stored (`store:
+false`) and `include` keeps only `reasoning.encrypted_content`; on Messages, only Anthropic beta
+flags that change nothing of the price go on (`anthropicBetas`), and a thinking budget is kept
+under the reserved `max_tokens`.
+
+The runner's token comes as `authorization: Bearer`, or on `/messages` as `x-api-key`, as
+Anthropic's clients send it. Errors come in the protocol's own shape: Anthropic's (`type:
+"error"`, `error.type`, `billing_error` for out of credits) on `/messages`, OpenAI's elsewhere. The
+runner never hands its token to Claude Code or Codex: it relays them locally on a token of their
+own.
 
 ### Which account runs what
 
@@ -59,19 +89,20 @@ Each call, before it goes out (`reserveCall`), under a row lock on the workspace
    they reserved.
 2. What is left is the credit, less what settled calls cost (`spentMicros`) and what calls under
    way hold (their `reservedMicros`).
-3. Each request reserves the full context window (1,048,576 input tokens) at the model's
-   maximum rate. If what is left would not pay for that and 1,024 tokens of
+3. Each request reserves its model's full context window (`contextTokens`) at the model's
+   maximum input rate. If what is left would not pay for that and 1,024 tokens of
    answer, it is refused: 402 `Insufficient credits: … They reset in 3d 4h 5m.` The runner reads
    it as out of credits (the thread pauses at once) until then (`EventMapper.exhaustedBy`).
 4. Else the call may write as much as the rest pays for, up to what it asked and `maxOutput`: the
-   proxy sets `max_tokens` (or `max_completion_tokens`) to that, and reserves its cost
+   proxy sets `max_tokens` (or `max_completion_tokens`, or Responses' `max_output_tokens`) to that, and reserves its cost
    (`IncludedAiCall`).
 
 The request goes to OpenRouter with `provider.max_price` at the model's `maxPrice`, so no provider
 costs more per token than was reserved, `usage: { include: true }` (and `stream_options`), and
 without `models` (fallbacks to other models), `plugins` (web search is billed apart), `route` or
-`n`. Its answer streams back unchanged; its events are read on the way for the generation's id and
-`usage.cost`. Once it ends (`settleCall`, under the same lock), the call is charged that cost, or
+`n`. Its answer streams back unchanged; its events are read on the way for the generation's id (or
+OpenRouter's `X-Generation-Id` header) and `usage.cost` (the last chat chunk, Messages'
+`message_delta`, Responses' `response.completed`). Once it ends (`settleCall`, under the same lock), the call is charged that cost, or
 its tokens at `maxPrice` without one, or OpenRouter's `/generation` figure for an answer cut short,
 else all it reserved; what it held is let go. Settling twice changes nothing. A refused request
 costs nothing. OpenRouter refusing Brigade's own key or credits (401, 402, 403) answers 503, never

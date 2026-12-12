@@ -1,5 +1,5 @@
 // AI included (docs/included-ai.md): the AI included plan's monthly credits, spent by teammates on
-// Pi through Brigade's own OpenRouter key (the Worker's OPENROUTER_API_KEY), which never leaves
+// Pi, Claude Code (Claude Haiku) and Codex (GPT-6 Luna) through Brigade's own OpenRouter key (the Worker's OPENROUTER_API_KEY), which never leaves
 // the API. A cloud computer's runner calls the API's proxy (routes/runner-included-ai.ts) with its
 // own token; each call reserves, before it goes out, the most it may cost, under a lock on the
 // workspace's period, so calls at once never spend more than is left; it is settled at what
@@ -51,8 +51,11 @@ export const CREDIT_MICROS = INCLUDED_AI_CREDIT_USD * 1_000_000
 export const STALE_MS = 20 * 60_000
 /** A call that could not write this much is not worth starting: the credits are used up. */
 export const MIN_OUTPUT = 1_024
-/** Upper bound for all allowed models, including images and tool schemas. Recheck when adding models. */
-export const INCLUDED_CONTEXT_TOKENS = 1_048_576
+/**
+ * The largest context window of the included models: the most input any call may bill. Each call
+ * reserves its own model's (IncludedModel.contextTokens), images and tool schemas included.
+ */
+export const INCLUDED_CONTEXT_TOKENS = Math.max(...INCLUDED_MODELS.map((m) => m.contextTokens))
 
 /** The most a call may cost: its input at the model's highest price, and its output. */
 export const callMicros = (model: IncludedModel, input: number, output: number) =>
