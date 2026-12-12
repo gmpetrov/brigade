@@ -1,7 +1,6 @@
 import {
   APP_FEATURES,
   BROWSER_PROFILE_PROTOCOL,
-  EFFORT_PROTOCOL,
   Effort,
   type Feature,
   loginOf,
@@ -37,6 +36,7 @@ import { isMcp } from './mcp-tools.js'
 import { catalogVersion, grantOperations, takesCatalogs } from './catalogs.js'
 import { threadAttachments } from './attachments.js'
 import { chiefRoster } from './chief.js'
+import { runnerEffort } from './runner-effort.js'
 import { prisma, type ScopedDb } from './db.js'
 import type { WorkspaceScope } from './scope.js'
 import type { ConnectorKind } from './connectors/types.js'
@@ -853,15 +853,3 @@ export function requireMayPrompt(
     })
   }
 }
-
-/**
- * The thread's effort as its runner takes it: Ultra and Persistent go to a runner older than
- * EFFORT_PROTOCOL as Max, the highest it knows, which its spec would refuse otherwise. An unknown
- * protocol passes, as for the other gates of this file.
- */
-export const runnerEffort = (effort: Effort | null, protocol: number | undefined): Effort | null =>
-  (effort === 'ultra' || effort === 'persistent') &&
-  protocol !== undefined &&
-  protocol < EFFORT_PROTOCOL
-    ? 'max'
-    : effort
