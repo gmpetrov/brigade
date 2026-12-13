@@ -213,7 +213,8 @@ test('host-bridge policy denies cookie extraction and browser-wide destructive C
   assert.equal(isHostBridgeInitMethod('Target.createTarget'), false)
 })
 
-test('host-bridge denies cookie/close calls and enforces exclusive lock across turns on an open socket', async () => {
+test('host-bridge denies cookie/close calls and enforces exclusive lock across turns on an open socket', async (t) => {
+  if (process.platform === 'win32') return t.skip('Cloud bridge requires a Unix domain socket')
   const dir = mkdtempSync(join(tmpdir(), 'brigade-host-bridge-'))
   const upstreamSeen: string[] = []
   const cdpHttp = createServer((req, res) => {

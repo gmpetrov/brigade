@@ -310,6 +310,20 @@ function isProcessAlive(pid: number): boolean {
 
 async function psCommand(pid: number): Promise<string> {
   try {
+    if (process.platform === 'win32') {
+      if (!Number.isSafeInteger(pid) || pid <= 1) return ''
+      const { stdout } = await run(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          `(Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}").CommandLine`,
+        ],
+        { timeout: 5_000 },
+      )
+      return stdout.trim()
+    }
     const { stdout } = await run('ps', ['-o', 'command=', '-p', String(pid)], { timeout: 5_000 })
     return stdout.trim()
   } catch {

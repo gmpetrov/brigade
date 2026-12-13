@@ -67,7 +67,7 @@ test("a thread's own turn starts or resumes its thread as before, and is not mad
 // The state database of a Codex home of Brigade's own (codex-home.ts): a sqlite_home in the
 // person's config.toml wins over CODEX_SQLITE_HOME, so the bridge starts Codex with it.
 test('Brigade’s Codex home keeps its state database there, over the person’s config', async () => {
-  const own = '/Users/someone/.brigade/codex-home'
+  const own = resolve('fixture', '.brigade', 'codex-home')
   const started = (requests: { method: string; params: any }[]) =>
     requests.find((r) => r.method === 'process/start')?.params as string[]
   const { requests } = await codexBridgeTurn({ env: { BRIGADE_CODEX_SQLITE_HOME: own } })

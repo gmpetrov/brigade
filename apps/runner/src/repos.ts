@@ -154,6 +154,10 @@ const backupFolder = (dir: string) =>
 const wipBranch = (spec: ThreadSpec, folder: string) =>
   `brigade/wip/${spec.sessionId}/${slug(spec.teammate.name)}/${folder}`
 
+// Git writes forward slashes in alternates, even when find and Node use native paths.
+const cacheIdentity = (path: string) =>
+  process.platform === 'win32' ? path.replaceAll('\\', '/').toLowerCase() : path
+
 const cacheRoot = (runAs?: string) =>
   runAs ? `${teammateHome(runAs)}/.repos` : join(HOME, 'repos')
 const cachePath = (repository: string, runAs?: string) => `${cacheRoot(runAs)}/${repository}.git`
@@ -869,9 +873,10 @@ export async function repairCaches(
         const repository = url.slice(access.url.length).replace(/\.git$/, '')
         if (!REPO.test(repository)) continue
         const ours = cachePath(repository.toLowerCase(), runAs)
-        if (ours !== cache && !moved) continue
+        const relocated = cacheIdentity(ours) !== cacheIdentity(cache)
+        if (relocated && !moved) continue
         await refreshCache(ours, `${access.url}${repository}.git`, access, runAs)
-        if (ours !== cache) {
+        if (relocated) {
           lines[i] = `${ours}/objects`
           changed = true
         }
@@ -904,7 +909,7 @@ export async function profileOwners(): Promise<string[]> {
 const findAs = async (runAs: string | undefined, args: string[]) =>
   (await run('find', args, { runAs }).catch(() => Buffer.alloc(0)))
     .toString()
-    .split('\n')
+    .split(/\r?\n/)
     .filter(Boolean)
 
 /**
@@ -972,7 +977,7 @@ export async function sweep(inUse: (sessionId: string) => boolean) {
         () => Buffer.alloc(0),
       )
       for (const line of alternates.toString().split('\n'))
-        if (line.trim()) borrowed.add(line.trim().replace(/\/objects\/?$/, ''))
+        if (line.trim()) borrowed.add(cacheIdentity(line.trim()).replace(/\/objects\/?$/, ''))
     }
     const root = cacheRoot(runAs)
     for (const cache of await findAs(runAs, [
@@ -986,7 +991,7 @@ export async function sweep(inUse: (sessionId: string) => boolean) {
       '-type',
       'd',
     ])) {
-      if (borrowed.has(cache)) continue
+      if (borrowed.has(cacheIdentity(cache))) continue
       const recent = await findAs(runAs, [
         cache,
         '-maxdepth',
@@ -1023,7 +1028,7 @@ export async function sweep(inUse: (sessionId: string) => boolean) {
       '-mtime',
       '+0',
     ])) {
-      if (borrowed.has(leftover)) continue
+      if (borrowed.has(cacheIdentity(leftover))) continue
       await removeDir(leftover, runAs).catch(() => undefined)
       removed.push(leftover)
     }
