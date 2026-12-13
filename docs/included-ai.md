@@ -9,8 +9,9 @@ and `harness/{included,pi}.ts`.
 
 ## No key on the computer
 
-Brigade's key is the API Worker's `OPENROUTER_API_KEY` (already a secret, for dictation). Without
-it the offer is off (`includedAvailable()` false). It never leaves the API:
+Set the API Worker's `INCLUDED_OPENROUTER_API_KEY` secret to a dedicated key with a provider
+spending limit. Without it, the proxy uses `OPENROUTER_API_KEY`, which dictation can also use.
+Dictation is outside this ledger. Without either key, the offer is off. Only the API has the key.
 
 - The workspace's **included account** is an OpenRouter account (`Account.provider` `openrouter`,
   `Account.included`) on its cloud computer, shared by every member as every account there is.
@@ -101,22 +102,46 @@ Each call, before it goes out (`reserveCall`), under a row lock on the workspace
    proxy sets `max_tokens` (or `max_completion_tokens`, or Responses' `max_output_tokens`) to that, and reserves its cost
    (`IncludedAiCall`).
 
-The request goes to OpenRouter with `provider.max_price` at the model's `maxPrice`, so no provider
-costs more per token than was reserved, `usage: { include: true }` (and `stream_options`), and
-without `models` (fallbacks to other models), `plugins` (web search is billed apart), `route` or
-`n`. Its answer streams back unchanged; its events are read on the way for the generation's id (or
-OpenRouter's `X-Generation-Id` header) and `usage.cost` (the last chat chunk, Messages'
-`message_delta`, Responses' `response.completed`). Once it ends (`settleCall`, under the same lock), the call is charged that cost, or
-its tokens at `maxPrice` without one, or OpenRouter's `/generation` figure for an answer cut short,
-else all it reserved; what it held is let go. Settling twice changes nothing. A refused request
-costs nothing. OpenRouter refusing Brigade's own key or credits (401, 402, 403) answers 503, never
-the workspace's out of credits.
+OpenRouter's `provider.max_price` filters routes by token price and excludes per-request fees.
+For images the proxy also excludes per-image fees. It rejects document, audio and video processing.
+Before adding a model or changing prices, check the context window, cache writes and long-context
+rates against the reservation. A routing filter cannot guarantee the final invoice.
 
-Concurrent calls share the same limit. The last few cents may be unusable if the remaining
-balance cannot cover a reservation. Recheck the context window and price limits before adding models.
+Settlement takes the same period lock. The proxy uses a positive final `usage.cost` from a
+complete response or looks up the generation by ID on OpenRouter. A partial stream can contain
+only initial input counts. The proxy never releases credit based on those counts. A clear
+pre-generation rejection releases the hold. A timeout, missing price or ambiguous failure
+without a confirmed cost consumes the full reservation. This can temporarily exhaust a customer's
+balance even when the provider charged less. There is no automatic refund or later reconciliation.
+Repeated settlement leaves the ledger unchanged.
 
-After each settlement the included account's usage meter (`Account.lastUsage`, window
-`included_credits`) says the share spent, until the period's end.
+Each debit is capped at the reservation. If the reported cost exceeds it, the API logs the
+overrun, saves the reported amount separately and blocks new calls for the workspace until the
+period ends. Calls already in flight can still cost money. A provider key limit protects the
+aggregate budget across customers and may reset on a different date from a Stripe period.
+The last few cents may be unusable when no model fits. The included account's `included_credits`
+meter shows the share spent after settlement and reads full when the period is blocked.
+
+### Investigating a customer
+
+Apply the additive cost evidence migration first. From `apps/api` with a read-only
+`DATABASE_URL`, run either command with the actual IDs.
+
+```sh
+node scripts/included-usage.mjs --customer cus_EXAMPLE --calls
+node scripts/included-usage.mjs --workspace WORKSPACE_ID --period PERIOD_ID --calls
+```
+
+The report covers the latest 12 periods by default, grouped by UTC day, model and settlement
+source. Amounts are millionths of a dollar, rounded up per call. Compare `spentMicros` (credits
+debited), `heldMicros` (outstanding reservations) and `knownProviderMicros` (recorded cost only).
+When `unconfirmedCalls` is positive, the recorded cost is incomplete. Older rows lack provider
+evidence. A nonzero `ledgerDifferenceMicros` means the period and call debits disagree.
+
+Use `--calls` for the latest 100 calls per period. Check `blockedAt`, overruns and stale holds
+first. Match `generationId` to OpenRouter activity before adjusting any balance. If no ID came
+back, use timestamps and model as clues only. The report excludes prompts, credentials and
+individual member identities. It cannot attribute an anonymous upstream charge with certainty.
 
 ## On Cloudflare
 

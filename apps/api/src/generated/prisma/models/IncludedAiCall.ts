@@ -30,6 +30,8 @@ export type AggregateIncludedAiCall = {
 export type IncludedAiCallAvgAggregateOutputType = {
   reservedMicros: number | null
   costMicros: number | null
+  providerCostMicros: number | null
+  upstreamStatus: number | null
   inputTokens: number | null
   outputTokens: number | null
 }
@@ -37,6 +39,8 @@ export type IncludedAiCallAvgAggregateOutputType = {
 export type IncludedAiCallSumAggregateOutputType = {
   reservedMicros: number | null
   costMicros: number | null
+  providerCostMicros: bigint | null
+  upstreamStatus: number | null
   inputTokens: number | null
   outputTokens: number | null
 }
@@ -51,6 +55,9 @@ export type IncludedAiCallMinAggregateOutputType = {
   generationId: string | null
   reservedMicros: number | null
   costMicros: number | null
+  settlement: string | null
+  providerCostMicros: bigint | null
+  upstreamStatus: number | null
   inputTokens: number | null
   outputTokens: number | null
   createdAt: Date | null
@@ -67,6 +74,9 @@ export type IncludedAiCallMaxAggregateOutputType = {
   generationId: string | null
   reservedMicros: number | null
   costMicros: number | null
+  settlement: string | null
+  providerCostMicros: bigint | null
+  upstreamStatus: number | null
   inputTokens: number | null
   outputTokens: number | null
   createdAt: Date | null
@@ -83,6 +93,9 @@ export type IncludedAiCallCountAggregateOutputType = {
   generationId: number
   reservedMicros: number
   costMicros: number
+  settlement: number
+  providerCostMicros: number
+  upstreamStatus: number
   inputTokens: number
   outputTokens: number
   createdAt: number
@@ -94,6 +107,8 @@ export type IncludedAiCallCountAggregateOutputType = {
 export type IncludedAiCallAvgAggregateInputType = {
   reservedMicros?: true
   costMicros?: true
+  providerCostMicros?: true
+  upstreamStatus?: true
   inputTokens?: true
   outputTokens?: true
 }
@@ -101,6 +116,8 @@ export type IncludedAiCallAvgAggregateInputType = {
 export type IncludedAiCallSumAggregateInputType = {
   reservedMicros?: true
   costMicros?: true
+  providerCostMicros?: true
+  upstreamStatus?: true
   inputTokens?: true
   outputTokens?: true
 }
@@ -115,6 +132,9 @@ export type IncludedAiCallMinAggregateInputType = {
   generationId?: true
   reservedMicros?: true
   costMicros?: true
+  settlement?: true
+  providerCostMicros?: true
+  upstreamStatus?: true
   inputTokens?: true
   outputTokens?: true
   createdAt?: true
@@ -131,6 +151,9 @@ export type IncludedAiCallMaxAggregateInputType = {
   generationId?: true
   reservedMicros?: true
   costMicros?: true
+  settlement?: true
+  providerCostMicros?: true
+  upstreamStatus?: true
   inputTokens?: true
   outputTokens?: true
   createdAt?: true
@@ -147,6 +170,9 @@ export type IncludedAiCallCountAggregateInputType = {
   generationId?: true
   reservedMicros?: true
   costMicros?: true
+  settlement?: true
+  providerCostMicros?: true
+  upstreamStatus?: true
   inputTokens?: true
   outputTokens?: true
   createdAt?: true
@@ -250,6 +276,9 @@ export type IncludedAiCallGroupByOutputType = {
   generationId: string | null
   reservedMicros: number
   costMicros: number | null
+  settlement: string | null
+  providerCostMicros: bigint | null
+  upstreamStatus: number | null
   inputTokens: number | null
   outputTokens: number | null
   createdAt: Date
@@ -289,6 +318,9 @@ export type IncludedAiCallWhereInput = {
   generationId?: Prisma.StringNullableFilter<"IncludedAiCall"> | string | null
   reservedMicros?: Prisma.IntFilter<"IncludedAiCall"> | number
   costMicros?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
+  settlement?: Prisma.StringNullableFilter<"IncludedAiCall"> | string | null
+  providerCostMicros?: Prisma.BigIntNullableFilter<"IncludedAiCall"> | bigint | number | null
+  upstreamStatus?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
   inputTokens?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
   outputTokens?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
   createdAt?: Prisma.DateTimeFilter<"IncludedAiCall"> | Date | string
@@ -307,6 +339,9 @@ export type IncludedAiCallOrderByWithRelationInput = {
   generationId?: Prisma.SortOrderInput | Prisma.SortOrder
   reservedMicros?: Prisma.SortOrder
   costMicros?: Prisma.SortOrderInput | Prisma.SortOrder
+  settlement?: Prisma.SortOrderInput | Prisma.SortOrder
+  providerCostMicros?: Prisma.SortOrderInput | Prisma.SortOrder
+  upstreamStatus?: Prisma.SortOrderInput | Prisma.SortOrder
   inputTokens?: Prisma.SortOrderInput | Prisma.SortOrder
   outputTokens?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -328,6 +363,9 @@ export type IncludedAiCallWhereUniqueInput = Prisma.AtLeast<{
   generationId?: Prisma.StringNullableFilter<"IncludedAiCall"> | string | null
   reservedMicros?: Prisma.IntFilter<"IncludedAiCall"> | number
   costMicros?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
+  settlement?: Prisma.StringNullableFilter<"IncludedAiCall"> | string | null
+  providerCostMicros?: Prisma.BigIntNullableFilter<"IncludedAiCall"> | bigint | number | null
+  upstreamStatus?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
   inputTokens?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
   outputTokens?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
   createdAt?: Prisma.DateTimeFilter<"IncludedAiCall"> | Date | string
@@ -346,6 +384,9 @@ export type IncludedAiCallOrderByWithAggregationInput = {
   generationId?: Prisma.SortOrderInput | Prisma.SortOrder
   reservedMicros?: Prisma.SortOrder
   costMicros?: Prisma.SortOrderInput | Prisma.SortOrder
+  settlement?: Prisma.SortOrderInput | Prisma.SortOrder
+  providerCostMicros?: Prisma.SortOrderInput | Prisma.SortOrder
+  upstreamStatus?: Prisma.SortOrderInput | Prisma.SortOrder
   inputTokens?: Prisma.SortOrderInput | Prisma.SortOrder
   outputTokens?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -370,6 +411,9 @@ export type IncludedAiCallScalarWhereWithAggregatesInput = {
   generationId?: Prisma.StringNullableWithAggregatesFilter<"IncludedAiCall"> | string | null
   reservedMicros?: Prisma.IntWithAggregatesFilter<"IncludedAiCall"> | number
   costMicros?: Prisma.IntNullableWithAggregatesFilter<"IncludedAiCall"> | number | null
+  settlement?: Prisma.StringNullableWithAggregatesFilter<"IncludedAiCall"> | string | null
+  providerCostMicros?: Prisma.BigIntNullableWithAggregatesFilter<"IncludedAiCall"> | bigint | number | null
+  upstreamStatus?: Prisma.IntNullableWithAggregatesFilter<"IncludedAiCall"> | number | null
   inputTokens?: Prisma.IntNullableWithAggregatesFilter<"IncludedAiCall"> | number | null
   outputTokens?: Prisma.IntNullableWithAggregatesFilter<"IncludedAiCall"> | number | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"IncludedAiCall"> | Date | string
@@ -384,6 +428,9 @@ export type IncludedAiCallCreateInput = {
   generationId?: string | null
   reservedMicros: number
   costMicros?: number | null
+  settlement?: string | null
+  providerCostMicros?: bigint | number | null
+  upstreamStatus?: number | null
   inputTokens?: number | null
   outputTokens?: number | null
   createdAt?: Date | string
@@ -402,6 +449,9 @@ export type IncludedAiCallUncheckedCreateInput = {
   generationId?: string | null
   reservedMicros: number
   costMicros?: number | null
+  settlement?: string | null
+  providerCostMicros?: bigint | number | null
+  upstreamStatus?: number | null
   inputTokens?: number | null
   outputTokens?: number | null
   createdAt?: Date | string
@@ -416,6 +466,9 @@ export type IncludedAiCallUpdateInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -434,6 +487,9 @@ export type IncludedAiCallUncheckedUpdateInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -450,6 +506,9 @@ export type IncludedAiCallCreateManyInput = {
   generationId?: string | null
   reservedMicros: number
   costMicros?: number | null
+  settlement?: string | null
+  providerCostMicros?: bigint | number | null
+  upstreamStatus?: number | null
   inputTokens?: number | null
   outputTokens?: number | null
   createdAt?: Date | string
@@ -464,6 +523,9 @@ export type IncludedAiCallUpdateManyMutationInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -480,6 +542,9 @@ export type IncludedAiCallUncheckedUpdateManyInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -506,6 +571,9 @@ export type IncludedAiCallCountOrderByAggregateInput = {
   generationId?: Prisma.SortOrder
   reservedMicros?: Prisma.SortOrder
   costMicros?: Prisma.SortOrder
+  settlement?: Prisma.SortOrder
+  providerCostMicros?: Prisma.SortOrder
+  upstreamStatus?: Prisma.SortOrder
   inputTokens?: Prisma.SortOrder
   outputTokens?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -515,6 +583,8 @@ export type IncludedAiCallCountOrderByAggregateInput = {
 export type IncludedAiCallAvgOrderByAggregateInput = {
   reservedMicros?: Prisma.SortOrder
   costMicros?: Prisma.SortOrder
+  providerCostMicros?: Prisma.SortOrder
+  upstreamStatus?: Prisma.SortOrder
   inputTokens?: Prisma.SortOrder
   outputTokens?: Prisma.SortOrder
 }
@@ -529,6 +599,9 @@ export type IncludedAiCallMaxOrderByAggregateInput = {
   generationId?: Prisma.SortOrder
   reservedMicros?: Prisma.SortOrder
   costMicros?: Prisma.SortOrder
+  settlement?: Prisma.SortOrder
+  providerCostMicros?: Prisma.SortOrder
+  upstreamStatus?: Prisma.SortOrder
   inputTokens?: Prisma.SortOrder
   outputTokens?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -545,6 +618,9 @@ export type IncludedAiCallMinOrderByAggregateInput = {
   generationId?: Prisma.SortOrder
   reservedMicros?: Prisma.SortOrder
   costMicros?: Prisma.SortOrder
+  settlement?: Prisma.SortOrder
+  providerCostMicros?: Prisma.SortOrder
+  upstreamStatus?: Prisma.SortOrder
   inputTokens?: Prisma.SortOrder
   outputTokens?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -554,6 +630,8 @@ export type IncludedAiCallMinOrderByAggregateInput = {
 export type IncludedAiCallSumOrderByAggregateInput = {
   reservedMicros?: Prisma.SortOrder
   costMicros?: Prisma.SortOrder
+  providerCostMicros?: Prisma.SortOrder
+  upstreamStatus?: Prisma.SortOrder
   inputTokens?: Prisma.SortOrder
   outputTokens?: Prisma.SortOrder
 }
@@ -642,6 +720,14 @@ export type IncludedAiCallUncheckedUpdateManyWithoutPeriodNestedInput = {
   deleteMany?: Prisma.IncludedAiCallScalarWhereInput | Prisma.IncludedAiCallScalarWhereInput[]
 }
 
+export type NullableBigIntFieldUpdateOperationsInput = {
+  set?: bigint | number | null
+  increment?: bigint | number
+  decrement?: bigint | number
+  multiply?: bigint | number
+  divide?: bigint | number
+}
+
 export type IncludedAiCallCreateWithoutWorkspaceInput = {
   id?: string
   organizationId: string
@@ -650,6 +736,9 @@ export type IncludedAiCallCreateWithoutWorkspaceInput = {
   generationId?: string | null
   reservedMicros: number
   costMicros?: number | null
+  settlement?: string | null
+  providerCostMicros?: bigint | number | null
+  upstreamStatus?: number | null
   inputTokens?: number | null
   outputTokens?: number | null
   createdAt?: Date | string
@@ -666,6 +755,9 @@ export type IncludedAiCallUncheckedCreateWithoutWorkspaceInput = {
   generationId?: string | null
   reservedMicros: number
   costMicros?: number | null
+  settlement?: string | null
+  providerCostMicros?: bigint | number | null
+  upstreamStatus?: number | null
   inputTokens?: number | null
   outputTokens?: number | null
   createdAt?: Date | string
@@ -711,6 +803,9 @@ export type IncludedAiCallScalarWhereInput = {
   generationId?: Prisma.StringNullableFilter<"IncludedAiCall"> | string | null
   reservedMicros?: Prisma.IntFilter<"IncludedAiCall"> | number
   costMicros?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
+  settlement?: Prisma.StringNullableFilter<"IncludedAiCall"> | string | null
+  providerCostMicros?: Prisma.BigIntNullableFilter<"IncludedAiCall"> | bigint | number | null
+  upstreamStatus?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
   inputTokens?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
   outputTokens?: Prisma.IntNullableFilter<"IncludedAiCall"> | number | null
   createdAt?: Prisma.DateTimeFilter<"IncludedAiCall"> | Date | string
@@ -725,6 +820,9 @@ export type IncludedAiCallCreateWithoutPeriodInput = {
   generationId?: string | null
   reservedMicros: number
   costMicros?: number | null
+  settlement?: string | null
+  providerCostMicros?: bigint | number | null
+  upstreamStatus?: number | null
   inputTokens?: number | null
   outputTokens?: number | null
   createdAt?: Date | string
@@ -741,6 +839,9 @@ export type IncludedAiCallUncheckedCreateWithoutPeriodInput = {
   generationId?: string | null
   reservedMicros: number
   costMicros?: number | null
+  settlement?: string | null
+  providerCostMicros?: bigint | number | null
+  upstreamStatus?: number | null
   inputTokens?: number | null
   outputTokens?: number | null
   createdAt?: Date | string
@@ -782,6 +883,9 @@ export type IncludedAiCallCreateManyWorkspaceInput = {
   generationId?: string | null
   reservedMicros: number
   costMicros?: number | null
+  settlement?: string | null
+  providerCostMicros?: bigint | number | null
+  upstreamStatus?: number | null
   inputTokens?: number | null
   outputTokens?: number | null
   createdAt?: Date | string
@@ -796,6 +900,9 @@ export type IncludedAiCallUpdateWithoutWorkspaceInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -812,6 +919,9 @@ export type IncludedAiCallUncheckedUpdateWithoutWorkspaceInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -827,6 +937,9 @@ export type IncludedAiCallUncheckedUpdateManyWithoutWorkspaceInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -842,6 +955,9 @@ export type IncludedAiCallCreateManyPeriodInput = {
   generationId?: string | null
   reservedMicros: number
   costMicros?: number | null
+  settlement?: string | null
+  providerCostMicros?: bigint | number | null
+  upstreamStatus?: number | null
   inputTokens?: number | null
   outputTokens?: number | null
   createdAt?: Date | string
@@ -856,6 +972,9 @@ export type IncludedAiCallUpdateWithoutPeriodInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -872,6 +991,9 @@ export type IncludedAiCallUncheckedUpdateWithoutPeriodInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -887,6 +1009,9 @@ export type IncludedAiCallUncheckedUpdateManyWithoutPeriodInput = {
   generationId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reservedMicros?: Prisma.IntFieldUpdateOperationsInput | number
   costMicros?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  settlement?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerCostMicros?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  upstreamStatus?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   inputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   outputTokens?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -905,6 +1030,9 @@ export type IncludedAiCallSelect<ExtArgs extends runtime.Types.Extensions.Intern
   generationId?: boolean
   reservedMicros?: boolean
   costMicros?: boolean
+  settlement?: boolean
+  providerCostMicros?: boolean
+  upstreamStatus?: boolean
   inputTokens?: boolean
   outputTokens?: boolean
   createdAt?: boolean
@@ -923,6 +1051,9 @@ export type IncludedAiCallSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   generationId?: boolean
   reservedMicros?: boolean
   costMicros?: boolean
+  settlement?: boolean
+  providerCostMicros?: boolean
+  upstreamStatus?: boolean
   inputTokens?: boolean
   outputTokens?: boolean
   createdAt?: boolean
@@ -941,6 +1072,9 @@ export type IncludedAiCallSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   generationId?: boolean
   reservedMicros?: boolean
   costMicros?: boolean
+  settlement?: boolean
+  providerCostMicros?: boolean
+  upstreamStatus?: boolean
   inputTokens?: boolean
   outputTokens?: boolean
   createdAt?: boolean
@@ -959,13 +1093,16 @@ export type IncludedAiCallSelectScalar = {
   generationId?: boolean
   reservedMicros?: boolean
   costMicros?: boolean
+  settlement?: boolean
+  providerCostMicros?: boolean
+  upstreamStatus?: boolean
   inputTokens?: boolean
   outputTokens?: boolean
   createdAt?: boolean
   settledAt?: boolean
 }
 
-export type IncludedAiCallOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "periodId" | "computerId" | "model" | "generationId" | "reservedMicros" | "costMicros" | "inputTokens" | "outputTokens" | "createdAt" | "settledAt", ExtArgs["result"]["includedAiCall"]>
+export type IncludedAiCallOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "periodId" | "computerId" | "model" | "generationId" | "reservedMicros" | "costMicros" | "settlement" | "providerCostMicros" | "upstreamStatus" | "inputTokens" | "outputTokens" | "createdAt" | "settledAt", ExtArgs["result"]["includedAiCall"]>
 export type IncludedAiCallInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   period?: boolean | Prisma.IncludedAiPeriodDefaultArgs<ExtArgs>
@@ -1001,6 +1138,12 @@ export type $IncludedAiCallPayload<ExtArgs extends runtime.Types.Extensions.Inte
      * Null until settled.
      */
     costMicros: number | null
+    /**
+     * Evidence for support. Provider spend can exceed the capped workspace debit.
+     */
+    settlement: string | null
+    providerCostMicros: bigint | null
+    upstreamStatus: number | null
     inputTokens: number | null
     outputTokens: number | null
     createdAt: Date
@@ -1439,6 +1582,9 @@ export interface IncludedAiCallFieldRefs {
   readonly generationId: Prisma.FieldRef<"IncludedAiCall", 'String'>
   readonly reservedMicros: Prisma.FieldRef<"IncludedAiCall", 'Int'>
   readonly costMicros: Prisma.FieldRef<"IncludedAiCall", 'Int'>
+  readonly settlement: Prisma.FieldRef<"IncludedAiCall", 'String'>
+  readonly providerCostMicros: Prisma.FieldRef<"IncludedAiCall", 'BigInt'>
+  readonly upstreamStatus: Prisma.FieldRef<"IncludedAiCall", 'Int'>
   readonly inputTokens: Prisma.FieldRef<"IncludedAiCall", 'Int'>
   readonly outputTokens: Prisma.FieldRef<"IncludedAiCall", 'Int'>
   readonly createdAt: Prisma.FieldRef<"IncludedAiCall", 'DateTime'>

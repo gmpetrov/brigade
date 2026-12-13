@@ -5,7 +5,7 @@
 //   POST /runner/included-ai/v1/responses          Codex (OpenAI's Responses)
 // authenticated by the runner's own token (`authorization: Bearer`, or `x-api-key` on Messages,
 // as Anthropic's clients send it). The runner never hands that token to a harness's process: it
-// relays them locally on a token of their own. Brigade's OpenRouter key (OPENROUTER_API_KEY) is
+// relays them locally on a token of their own. Brigade's OpenRouter key is
 // added here and never leaves the API. Each call:
 // - runs only an included model, on its own protocol (INCLUDED_MODELS), never a fallback list, a
 //   plugin, a server tool (web search, code execution…), a faster tier or several answers, routed
@@ -79,7 +79,7 @@ const num = (value: unknown) =>
 /** Only providers at the model's highest price, the cheapest first. */
 const providerLimit = (model: IncludedModel) => ({
   sort: 'price',
-  max_price: { prompt: model.maxPrice.input, completion: model.maxPrice.output },
+  max_price: { request: 0, prompt: model.maxPrice.input, completion: model.maxPrice.output },
 })
 
 const pick = (body: Record<string, unknown>, keys: readonly string[]) =>
@@ -345,11 +345,13 @@ export function metered(
   const reader = upstream.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
+  let terminal = false
+  let finalUsage = false
   let ended = false
   const end = (complete: boolean) => {
     if (ended) return
     ended = true
-    onEnd(seen, complete)
+    onEnd(seen, complete && terminal && finalUsage)
   }
   const scan = (text: string) => {
     buffer += text
@@ -359,11 +361,30 @@ export function metered(
       buffer = buffer.slice(at + 1)
       if (!line.startsWith('data:')) continue
       const data = line.slice(5).trim()
-      if (data === '[DONE]') continue
-      // Only the first event (its id) and those with usage (the last) are parsed.
-      if (seen.generationId && !data.includes('"usage"')) continue
+      if (data === '[DONE]') {
+        terminal = true
+        continue
+      }
+      if (
+        seen.generationId &&
+        !data.includes('"usage"') &&
+        !data.includes('message_stop') &&
+        !data.includes('response.completed')
+      )
+        continue
       try {
-        readUsage(JSON.parse(data), seen)
+        const event = JSON.parse(data)
+        if (event?.type === 'message_stop' || event?.type === 'response.completed') terminal = true
+        // Initial Messages counters describe only the first token. Never use them as a final bill.
+        if (
+          event?.type === 'response.completed' ||
+          event?.type === 'message_delta' ||
+          (Array.isArray(event?.choices) && event.usage)
+        ) {
+          delete seen.costUsd
+          finalUsage = !!(event.usage ?? event.response?.usage)
+        }
+        readUsage(event, seen)
       } catch {
         // Not JSON (a comment, a keep-alive): passed on as it is.
       }
@@ -409,6 +430,7 @@ export async function generationCost(
     await new Promise((resolve) => setTimeout(resolve, options.waitMs ?? 2_000))
     const response = await fetcher(`${OPENROUTER}/generation?id=${encodeURIComponent(id)}`, {
       headers: { authorization: `Bearer ${key}` },
+      redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     }).catch(() => null)
     if (!response?.ok) continue
@@ -487,6 +509,38 @@ async function relay(c: Ctx, protocol: IncludedProtocol) {
       400,
       `AI included does not run the ${tool} tool: only the tools the teammate runs itself. Connect an account of your own for it.`,
     )
+  // Document processing and audio/video can carry separate fees. Inspect content blocks,
+  // including nested tool results, without walking user-defined function schemas.
+  const parts: unknown[] = [body.input, body.messages, body.system]
+  let image = false
+  while (parts.length) {
+    const part = parts.pop()
+    if (Array.isArray(part)) {
+      for (const item of part) parts.push(item)
+      continue
+    }
+    if (!part || typeof part !== 'object') continue
+    const block = part as Record<string, unknown>
+    if (
+      typeof block.type === 'string' &&
+      [
+        'file',
+        'input_file',
+        'document',
+        'audio',
+        'input_audio',
+        'video',
+        'video_url',
+        'input_video',
+      ].includes(block.type)
+    )
+      return fail(
+        400,
+        'Use text or images for AI included. File, audio and video processing are not included.',
+      )
+    if (['image', 'image_url', 'input_image'].includes(String(block.type))) image = true
+    parts.push(block.content, block.output)
+  }
   const asked = requestedOutput(protocol, body)
   const reservation = await reserveCall({
     workspaceId: runner.workspaceId,
@@ -513,9 +567,33 @@ async function relay(c: Ctx, protocol: IncludedProtocol) {
     later(() => settleCall(reservation.callId, result)).catch((error: unknown) =>
       console.error(`included-ai: call ${reservation.callId} not settled: ${String(error)}`),
     )
+  // An incomplete response has no trustworthy final token count. Try the provider's
+  // generation record, then keep the entire hold if the charge is still unknown.
+  async function finish(seen: CallResult, complete: boolean, upstreamStatus: number) {
+    const result = { ...seen, upstreamStatus }
+    if (
+      complete &&
+      typeof result.costUsd === 'number' &&
+      Number.isFinite(result.costUsd) &&
+      result.costUsd > 0
+    )
+      return settle(result)
+    if (result.generationId) {
+      const cost = await generationCost(result.generationId, key!, { fetcher: upstream.fetch })
+      if (cost !== undefined && Number.isFinite(cost) && cost > 0)
+        return settle({ ...result, costUsd: cost, source: 'generation' })
+    }
+    return settle({
+      generationId: result.generationId,
+      upstreamStatus,
+      source: complete ? 'unknown' : 'interrupted',
+    })
+  }
   const betas = protocol === 'messages' ? anthropicBetas(c.req.header('anthropic-beta')) : ''
   let answer: Response
   try {
+    const payload = buildUpstream(protocol, body, model, reservation.maxOutput)
+    if (image) Object.assign(payload.provider.max_price, { image: 0 })
     answer = await upstream.fetch(`${upstream.url}${INCLUDED_PROTOCOL_PATHS[protocol]}`, {
       method: 'POST',
       headers: {
@@ -527,17 +605,23 @@ async function relay(c: Ctx, protocol: IncludedProtocol) {
         ...(protocol === 'messages' ? { 'anthropic-version': '2023-06-01' } : {}),
         ...(betas ? { 'anthropic-beta': betas } : {}),
       },
-      body: JSON.stringify(buildUpstream(protocol, body, model, reservation.maxOutput)),
+      body: JSON.stringify(payload),
+      redirect: 'error',
       signal: AbortSignal.timeout(START_MS),
     })
   } catch {
-    await settle({ costUsd: 0 })
+    await settle({ source: 'transport' })
     return fail(502, 'OpenRouter could not be reached. Try again in a moment.')
   }
   if (!answer.ok) {
-    // A refused request costs nothing.
+    // Only explicit pre-generation refusals release the hold. A gateway error can
+    // arrive after the upstream provider accepted the call.
     const error = await answer.text().catch(() => '')
-    await settle({ costUsd: 0 })
+    const generationId = answer.headers.get('x-generation-id') ?? undefined
+    if (!generationId && [400, 401, 402, 403, 404, 413, 422, 429].includes(answer.status))
+      await settle({ costUsd: 0, source: 'refused', upstreamStatus: answer.status })
+    else if (generationId) await finish({ generationId }, false, answer.status)
+    else await settle({ source: 'upstream', upstreamStatus: answer.status })
     if (answer.status === 401 || answer.status === 402 || answer.status === 403) {
       // Brigade's own key or credits: never the workspace's out of credits.
       console.error(`included-ai: OpenRouter refused Brigade's key (${answer.status})`)
@@ -561,7 +645,7 @@ async function relay(c: Ctx, protocol: IncludedProtocol) {
     const result: CallResult = { ...known }
     const json = (await answer.json().catch(() => null)) as unknown
     readUsage(json, result)
-    await settle(result)
+    await finish(result, !!json, answer.status)
     return json ? c.json(json, 200) : fail(502, 'OpenRouter gave no answer')
   }
   // Streamed: settled once it ends, cut or not; the API Worker keeps its client until then.
@@ -569,15 +653,8 @@ async function relay(c: Ctx, protocol: IncludedProtocol) {
   callsUnderWay.set(c.req.raw, new Promise<void>((resolve) => (done = resolve)))
   const stream = metered(
     answer.body,
-    (seen) => {
-      void (async () => {
-        const result = { ...seen }
-        if (result.costUsd === undefined && result.generationId) {
-          const cost = await generationCost(result.generationId, key)
-          if (cost !== undefined) result.costUsd = cost
-        }
-        await settle(result)
-      })().finally(done)
+    (seen, complete) => {
+      void finish(seen, complete, answer.status).finally(done)
     },
     known,
   )

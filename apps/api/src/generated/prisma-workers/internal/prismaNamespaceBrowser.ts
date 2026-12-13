@@ -2448,6 +2448,7 @@ export const IncludedAiPeriodScalarFieldEnum = {
   end: 'end',
   creditMicros: 'creditMicros',
   spentMicros: 'spentMicros',
+  blockedAt: 'blockedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2465,6 +2466,9 @@ export const IncludedAiCallScalarFieldEnum = {
   generationId: 'generationId',
   reservedMicros: 'reservedMicros',
   costMicros: 'costMicros',
+  settlement: 'settlement',
+  providerCostMicros: 'providerCostMicros',
+  upstreamStatus: 'upstreamStatus',
   inputTokens: 'inputTokens',
   outputTokens: 'outputTokens',
   createdAt: 'createdAt',

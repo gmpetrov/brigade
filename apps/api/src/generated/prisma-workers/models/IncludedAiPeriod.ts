@@ -46,6 +46,7 @@ export type IncludedAiPeriodMinAggregateOutputType = {
   end: Date | null
   creditMicros: number | null
   spentMicros: number | null
+  blockedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -58,6 +59,7 @@ export type IncludedAiPeriodMaxAggregateOutputType = {
   end: Date | null
   creditMicros: number | null
   spentMicros: number | null
+  blockedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -70,6 +72,7 @@ export type IncludedAiPeriodCountAggregateOutputType = {
   end: number
   creditMicros: number
   spentMicros: number
+  blockedAt: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -94,6 +97,7 @@ export type IncludedAiPeriodMinAggregateInputType = {
   end?: true
   creditMicros?: true
   spentMicros?: true
+  blockedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -106,6 +110,7 @@ export type IncludedAiPeriodMaxAggregateInputType = {
   end?: true
   creditMicros?: true
   spentMicros?: true
+  blockedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -118,6 +123,7 @@ export type IncludedAiPeriodCountAggregateInputType = {
   end?: true
   creditMicros?: true
   spentMicros?: true
+  blockedAt?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -217,6 +223,7 @@ export type IncludedAiPeriodGroupByOutputType = {
   end: Date
   creditMicros: number
   spentMicros: number
+  blockedAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: IncludedAiPeriodCountAggregateOutputType | null
@@ -252,6 +259,7 @@ export type IncludedAiPeriodWhereInput = {
   end?: Prisma.DateTimeFilter<"IncludedAiPeriod"> | Date | string
   creditMicros?: Prisma.IntFilter<"IncludedAiPeriod"> | number
   spentMicros?: Prisma.IntFilter<"IncludedAiPeriod"> | number
+  blockedAt?: Prisma.DateTimeNullableFilter<"IncludedAiPeriod"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"IncludedAiPeriod"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"IncludedAiPeriod"> | Date | string
   workspace?: Prisma.XOR<Prisma.WorkspaceScalarRelationFilter, Prisma.WorkspaceWhereInput>
@@ -266,6 +274,7 @@ export type IncludedAiPeriodOrderByWithRelationInput = {
   end?: Prisma.SortOrder
   creditMicros?: Prisma.SortOrder
   spentMicros?: Prisma.SortOrder
+  blockedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   workspace?: Prisma.WorkspaceOrderByWithRelationInput
@@ -284,6 +293,7 @@ export type IncludedAiPeriodWhereUniqueInput = Prisma.AtLeast<{
   end?: Prisma.DateTimeFilter<"IncludedAiPeriod"> | Date | string
   creditMicros?: Prisma.IntFilter<"IncludedAiPeriod"> | number
   spentMicros?: Prisma.IntFilter<"IncludedAiPeriod"> | number
+  blockedAt?: Prisma.DateTimeNullableFilter<"IncludedAiPeriod"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"IncludedAiPeriod"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"IncludedAiPeriod"> | Date | string
   workspace?: Prisma.XOR<Prisma.WorkspaceScalarRelationFilter, Prisma.WorkspaceWhereInput>
@@ -298,6 +308,7 @@ export type IncludedAiPeriodOrderByWithAggregationInput = {
   end?: Prisma.SortOrder
   creditMicros?: Prisma.SortOrder
   spentMicros?: Prisma.SortOrder
+  blockedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.IncludedAiPeriodCountOrderByAggregateInput
@@ -318,6 +329,7 @@ export type IncludedAiPeriodScalarWhereWithAggregatesInput = {
   end?: Prisma.DateTimeWithAggregatesFilter<"IncludedAiPeriod"> | Date | string
   creditMicros?: Prisma.IntWithAggregatesFilter<"IncludedAiPeriod"> | number
   spentMicros?: Prisma.IntWithAggregatesFilter<"IncludedAiPeriod"> | number
+  blockedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"IncludedAiPeriod"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"IncludedAiPeriod"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"IncludedAiPeriod"> | Date | string
 }
@@ -329,6 +341,7 @@ export type IncludedAiPeriodCreateInput = {
   end: Date | string
   creditMicros: number
   spentMicros?: number
+  blockedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutIncludedAiPeriodsInput
@@ -343,6 +356,7 @@ export type IncludedAiPeriodUncheckedCreateInput = {
   end: Date | string
   creditMicros: number
   spentMicros?: number
+  blockedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   calls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutPeriodInput
@@ -355,6 +369,7 @@ export type IncludedAiPeriodUpdateInput = {
   end?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditMicros?: Prisma.IntFieldUpdateOperationsInput | number
   spentMicros?: Prisma.IntFieldUpdateOperationsInput | number
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutIncludedAiPeriodsNestedInput
@@ -369,6 +384,7 @@ export type IncludedAiPeriodUncheckedUpdateInput = {
   end?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditMicros?: Prisma.IntFieldUpdateOperationsInput | number
   spentMicros?: Prisma.IntFieldUpdateOperationsInput | number
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   calls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutPeriodNestedInput
@@ -382,6 +398,7 @@ export type IncludedAiPeriodCreateManyInput = {
   end: Date | string
   creditMicros: number
   spentMicros?: number
+  blockedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -393,6 +410,7 @@ export type IncludedAiPeriodUpdateManyMutationInput = {
   end?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditMicros?: Prisma.IntFieldUpdateOperationsInput | number
   spentMicros?: Prisma.IntFieldUpdateOperationsInput | number
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -405,6 +423,7 @@ export type IncludedAiPeriodUncheckedUpdateManyInput = {
   end?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditMicros?: Prisma.IntFieldUpdateOperationsInput | number
   spentMicros?: Prisma.IntFieldUpdateOperationsInput | number
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -432,6 +451,7 @@ export type IncludedAiPeriodCountOrderByAggregateInput = {
   end?: Prisma.SortOrder
   creditMicros?: Prisma.SortOrder
   spentMicros?: Prisma.SortOrder
+  blockedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -449,6 +469,7 @@ export type IncludedAiPeriodMaxOrderByAggregateInput = {
   end?: Prisma.SortOrder
   creditMicros?: Prisma.SortOrder
   spentMicros?: Prisma.SortOrder
+  blockedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -461,6 +482,7 @@ export type IncludedAiPeriodMinOrderByAggregateInput = {
   end?: Prisma.SortOrder
   creditMicros?: Prisma.SortOrder
   spentMicros?: Prisma.SortOrder
+  blockedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -538,6 +560,7 @@ export type IncludedAiPeriodCreateWithoutWorkspaceInput = {
   end: Date | string
   creditMicros: number
   spentMicros?: number
+  blockedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   calls?: Prisma.IncludedAiCallCreateNestedManyWithoutPeriodInput
@@ -550,6 +573,7 @@ export type IncludedAiPeriodUncheckedCreateWithoutWorkspaceInput = {
   end: Date | string
   creditMicros: number
   spentMicros?: number
+  blockedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   calls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutPeriodInput
@@ -592,6 +616,7 @@ export type IncludedAiPeriodScalarWhereInput = {
   end?: Prisma.DateTimeFilter<"IncludedAiPeriod"> | Date | string
   creditMicros?: Prisma.IntFilter<"IncludedAiPeriod"> | number
   spentMicros?: Prisma.IntFilter<"IncludedAiPeriod"> | number
+  blockedAt?: Prisma.DateTimeNullableFilter<"IncludedAiPeriod"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"IncludedAiPeriod"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"IncludedAiPeriod"> | Date | string
 }
@@ -603,6 +628,7 @@ export type IncludedAiPeriodCreateWithoutCallsInput = {
   end: Date | string
   creditMicros: number
   spentMicros?: number
+  blockedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   workspace: Prisma.WorkspaceCreateNestedOneWithoutIncludedAiPeriodsInput
@@ -616,6 +642,7 @@ export type IncludedAiPeriodUncheckedCreateWithoutCallsInput = {
   end: Date | string
   creditMicros: number
   spentMicros?: number
+  blockedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -643,6 +670,7 @@ export type IncludedAiPeriodUpdateWithoutCallsInput = {
   end?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditMicros?: Prisma.IntFieldUpdateOperationsInput | number
   spentMicros?: Prisma.IntFieldUpdateOperationsInput | number
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutIncludedAiPeriodsNestedInput
@@ -656,6 +684,7 @@ export type IncludedAiPeriodUncheckedUpdateWithoutCallsInput = {
   end?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditMicros?: Prisma.IntFieldUpdateOperationsInput | number
   spentMicros?: Prisma.IntFieldUpdateOperationsInput | number
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -667,6 +696,7 @@ export type IncludedAiPeriodCreateManyWorkspaceInput = {
   end: Date | string
   creditMicros: number
   spentMicros?: number
+  blockedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -678,6 +708,7 @@ export type IncludedAiPeriodUpdateWithoutWorkspaceInput = {
   end?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditMicros?: Prisma.IntFieldUpdateOperationsInput | number
   spentMicros?: Prisma.IntFieldUpdateOperationsInput | number
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   calls?: Prisma.IncludedAiCallUpdateManyWithoutPeriodNestedInput
@@ -690,6 +721,7 @@ export type IncludedAiPeriodUncheckedUpdateWithoutWorkspaceInput = {
   end?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditMicros?: Prisma.IntFieldUpdateOperationsInput | number
   spentMicros?: Prisma.IntFieldUpdateOperationsInput | number
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   calls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutPeriodNestedInput
@@ -702,6 +734,7 @@ export type IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceInput = {
   end?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditMicros?: Prisma.IntFieldUpdateOperationsInput | number
   spentMicros?: Prisma.IntFieldUpdateOperationsInput | number
+  blockedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -745,6 +778,7 @@ export type IncludedAiPeriodSelect<ExtArgs extends runtime.Types.Extensions.Inte
   end?: boolean
   creditMicros?: boolean
   spentMicros?: boolean
+  blockedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
@@ -760,6 +794,7 @@ export type IncludedAiPeriodSelectCreateManyAndReturn<ExtArgs extends runtime.Ty
   end?: boolean
   creditMicros?: boolean
   spentMicros?: boolean
+  blockedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
@@ -773,6 +808,7 @@ export type IncludedAiPeriodSelectUpdateManyAndReturn<ExtArgs extends runtime.Ty
   end?: boolean
   creditMicros?: boolean
   spentMicros?: boolean
+  blockedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
@@ -786,11 +822,12 @@ export type IncludedAiPeriodSelectScalar = {
   end?: boolean
   creditMicros?: boolean
   spentMicros?: boolean
+  blockedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type IncludedAiPeriodOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "start" | "end" | "creditMicros" | "spentMicros" | "createdAt" | "updatedAt", ExtArgs["result"]["includedAiPeriod"]>
+export type IncludedAiPeriodOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "start" | "end" | "creditMicros" | "spentMicros" | "blockedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["includedAiPeriod"]>
 export type IncludedAiPeriodInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   calls?: boolean | Prisma.IncludedAiPeriod$callsArgs<ExtArgs>
@@ -823,6 +860,10 @@ export type $IncludedAiPeriodPayload<ExtArgs extends runtime.Types.Extensions.In
      */
     creditMicros: number
     spentMicros: number
+    /**
+     * Stop new reservations if a provider billed more than the call held.
+     */
+    blockedAt: Date | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["includedAiPeriod"]>
@@ -1257,6 +1298,7 @@ export interface IncludedAiPeriodFieldRefs {
   readonly end: Prisma.FieldRef<"IncludedAiPeriod", 'DateTime'>
   readonly creditMicros: Prisma.FieldRef<"IncludedAiPeriod", 'Int'>
   readonly spentMicros: Prisma.FieldRef<"IncludedAiPeriod", 'Int'>
+  readonly blockedAt: Prisma.FieldRef<"IncludedAiPeriod", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"IncludedAiPeriod", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"IncludedAiPeriod", 'DateTime'>
 }

@@ -36,6 +36,23 @@ const database = await Promise.race([
   new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000)),
 ]).catch(() => false)
 
+test('a dedicated included key takes precedence without changing the dictation key', async () => {
+  const { env } = await import('../src/config.js')
+  const original = env.INCLUDED_OPENROUTER_API_KEY
+  const shared = env.OPENROUTER_API_KEY
+  try {
+    env.OPENROUTER_API_KEY = 'test-dictation'
+    env.INCLUDED_OPENROUTER_API_KEY = 'test-included'
+    assert.equal(ai.includedSource.key(), 'test-included')
+    assert.equal(env.OPENROUTER_API_KEY, 'test-dictation')
+    env.INCLUDED_OPENROUTER_API_KEY = undefined
+    assert.equal(ai.includedSource.key(), 'test-dictation')
+  } finally {
+    env.INCLUDED_OPENROUTER_API_KEY = original
+    env.OPENROUTER_API_KEY = shared
+  }
+})
+
 const GLM = includedModel(INCLUDED_DEFAULT_MODEL)!
 
 test('the included models run on their own harness, GLM on Pi the default among them', () => {
@@ -139,7 +156,7 @@ test('the request to OpenRouter runs only the model asked, within what was reser
   assert.deepEqual(body.stream_options, { include_usage: true })
   assert.deepEqual(body.provider, {
     sort: 'price',
-    max_price: { prompt: GLM.maxPrice.input, completion: GLM.maxPrice.output },
+    max_price: { request: 0, prompt: GLM.maxPrice.input, completion: GLM.maxPrice.output },
   })
   // A request that names max_completion_tokens keeps that name.
   const other = proxy.upstreamBody(
@@ -284,7 +301,7 @@ test('a Messages request runs Haiku on OpenRouter within what was reserved, with
     assert.equal(body[key], undefined, key)
   assert.deepEqual(body.provider, {
     sort: 'price',
-    max_price: { prompt: HAIKU.maxPrice.input, completion: HAIKU.maxPrice.output },
+    max_price: { request: 0, prompt: HAIKU.maxPrice.input, completion: HAIKU.maxPrice.output },
   })
   // Too little left for thinking's least budget: without thinking.
   const small = proxy.messagesBody(
@@ -344,7 +361,7 @@ test('a Responses request runs GPT-6 Luna on OpenRouter, stores nothing, without
     assert.equal(body[key], undefined, key)
   assert.deepEqual(body.provider, {
     sort: 'price',
-    max_price: { prompt: LUNA.maxPrice.input, completion: LUNA.maxPrice.output },
+    max_price: { request: 0, prompt: LUNA.maxPrice.input, completion: LUNA.maxPrice.output },
   })
 })
 
@@ -629,6 +646,175 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     }
     return prisma.includedAiCall.findFirstOrThrow({ where: { workspaceId } })
   }
+
+  test('a lost reply and an upstream timeout keep their reservations spent across retries', async () => {
+    const fake = fakeOpenRouter(() => {
+      if (fake.sent.length === 1) throw new Error('lost reply')
+      return new Response('timeout', { status: 504 })
+    })
+    try {
+      const request = () => post({ model: LUNA.id, input: 'hi' }, runnerToken, '/v1/responses')
+      await leave(2 * ai.callMicros(LUNA, LUNA.contextTokens, LUNA.maxOutput))
+      assert.equal((await request()).status, 502)
+      assert.equal((await request()).status, 504)
+      assert.equal((await request()).status, 402)
+      assert.equal(fake.sent.length, 2)
+      const calls = await prisma.includedAiCall.findMany({ where: { workspaceId } })
+      assert.equal(calls.length, 2)
+      for (const call of calls) assert.equal(call.costMicros, call.reservedMicros)
+      assert.deepEqual(calls.map((c) => c.settlement).sort(), ['transport', 'upstream'])
+    } finally {
+      fake.restore()
+    }
+  })
+
+  test('a clean EOF with only an initial Messages usage report cannot free the reservation', async () => {
+    const fake = fakeOpenRouter(
+      () =>
+        new Response(
+          sse([
+            {
+              type: 'message_start',
+              message: { usage: { input_tokens: 1, output_tokens: 1, cost: 0 } },
+            },
+          ]),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+    )
+    try {
+      const response = await post(
+        { model: HAIKU.id, stream: true, messages: [] },
+        runnerToken,
+        '/v1/messages',
+      )
+      await response.text()
+      const call = await settled()
+      assert.equal(call.costMicros, call.reservedMicros)
+      assert.equal(call.settlement, 'interrupted')
+      assert.equal(call.providerCostMicros, null)
+    } finally {
+      fake.restore()
+    }
+  })
+
+  test('a provider overrun stays visible, caps the customer debit and stops further calls', async () => {
+    const call = await reserve()
+    assert.ok(call.ok)
+    await ai.settleCall(call.callId, { costUsd: 0.5, generationId: 'gen-over' })
+    const saved = await prisma.includedAiCall.findUniqueOrThrow({ where: { id: call.callId } })
+    assert.equal(saved.costMicros, call.reservedMicros)
+    assert.equal(saved.providerCostMicros, 500000n)
+    assert.equal(saved.generationId, 'gen-over')
+    assert.equal((await reserve()).ok, false)
+    assert.equal((await ai.includedStatus(workspaceId)).remainingUsd, 0)
+  })
+
+  test('the last available GPT reservation is granted once, even with simultaneous retries', async () => {
+    const left = ai.callMicros(LUNA, LUNA.contextTokens, 1024)
+    await leave(left)
+    const fake = fakeOpenRouter(() => new Response(JSON.stringify({ usage: { cost: left / 1e6 } })))
+    try {
+      const responses = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          post({ model: LUNA.id, input: 'hi' }, runnerToken, '/v1/responses'),
+        ),
+      )
+      assert.equal(fake.sent.length, 1)
+      assert.equal(responses.filter((r) => r.ok).length, 1)
+      assert.equal(fake.sent[0]!.body.max_output_tokens, 1024)
+      assert.equal((await ai.includedStatus(workspaceId)).remainingUsd, 0)
+    } finally {
+      fake.restore()
+    }
+  })
+  test('a customer report separates confirmed cost, holds and uncertain debits by workspace', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const { fileURLToPath } = await import('node:url')
+    const customer = 'cus_' + suffix
+    await prisma.workspace.update({
+      where: { id: workspaceId },
+      data: { stripeCustomerId: customer },
+    })
+    const confirmed = await reserve(),
+      held = await reserve(),
+      lost = await reserve()
+    assert.ok(confirmed.ok && held.ok && lost.ok)
+    await ai.settleCall(confirmed.callId, {
+      generationId: 'gen-support',
+      costUsd: 0.003,
+      inputTokens: 12,
+      outputTokens: 20,
+      upstreamStatus: 200,
+    })
+    await ai.settleCall(lost.callId, { source: 'transport' })
+    const report = (...args: string[]) =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [fileURLToPath(new URL('../scripts/included-usage.mjs', import.meta.url)), ...args],
+          { encoding: 'utf8', timeout: 15000, env: { DATABASE_URL: process.env.DATABASE_URL } },
+        ),
+      )
+    const [period] = report('--customer', customer, '--calls').periods
+    assert.equal(period.knownProviderMicros, 3000)
+    assert.equal(period.heldMicros, held.reservedMicros)
+    assert.equal(period.spentMicros, lost.reservedMicros + 3000)
+    assert.equal(period.ledgerDifferenceMicros, 0)
+    assert.equal(period.unconfirmedCalls, 2)
+    assert.equal(
+      period.latestCalls.find((c: { id: string }) => c.id === confirmed.callId).generationId,
+      'gen-support',
+    )
+    assert.equal(
+      report('--workspace', workspaceId, '--period', period.id).periods[0].remainingMicros,
+      ai.CREDIT_MICROS - period.spentMicros - period.heldMicros,
+    )
+    assert.throws(() => report('--workspace', workspaceId, '--period', 'absent'))
+  })
+
+  test('paid file processing is refused before a reservation and per-image fees are excluded', async () => {
+    const fake = fakeOpenRouter(() => new Response(JSON.stringify({ usage: { cost: 0.001 } })))
+    try {
+      const request = (type: string) =>
+        post(
+          { model: LUNA.id, input: [{ role: 'user', content: [{ type }] }] },
+          runnerToken,
+          '/v1/responses',
+        )
+      assert.equal((await request('input_file')).status, 400)
+      assert.equal(await prisma.includedAiCall.count({ where: { workspaceId } }), 0)
+      assert.equal((await request('input_image')).status, 200)
+      assert.equal(fake.sent.length, 1)
+      assert.deepEqual((fake.sent[0]!.body.provider as { max_price: object }).max_price, {
+        request: 0,
+        image: 0,
+        prompt: LUNA.maxPrice.input,
+        completion: LUNA.maxPrice.output,
+      })
+    } finally {
+      fake.restore()
+    }
+  })
+
+  test('a missing final price can be reconciled to the generation without trusting partial usage', async () => {
+    const before = proxy.upstream.fetch
+    proxy.upstream.fetch = async (url) =>
+      String(url).includes('/generation?')
+        ? Response.json({ data: { total_cost: 0.0012 } })
+        : Response.json({ id: 'gen-reconcile', usage: { input_tokens: 1, output_tokens: 1 } })
+    try {
+      assert.equal(
+        (await post({ model: LUNA.id, input: 'hi' }, runnerToken, '/v1/responses')).status,
+        200,
+      )
+      const row = await settled()
+      assert.equal(row.costMicros, 1200)
+      assert.equal(row.settlement, 'generation')
+      assert.equal(row.providerCostMicros, 1200n)
+    } finally {
+      proxy.upstream.fetch = before
+    }
+  })
 
   test('Claude Code’s Messages: on x-api-key, streamed from OpenRouter’s Messages, settled at its cost', async () => {
     const fake = fakeOpenRouter(
@@ -975,7 +1161,13 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     assert.equal(luna.length, 1)
     assert.ok(!luna.includes(accounts[0]!.id))
     // A settled call shows on its usage meter.
-    const call = await reserve(10, 100)
+    const call = await ai.reserveCall({
+      workspaceId,
+      organizationId: org,
+      computerId: cloud,
+      model: HAIKU,
+      inputTokens: HAIKU.contextTokens,
+    })
     assert.ok(call.ok)
     await ai.settleCall(call.callId, { costUsd: 1 })
     const account = await prisma.account.findUniqueOrThrow({ where: { id: accounts[0]!.id } })
