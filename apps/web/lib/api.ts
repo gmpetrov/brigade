@@ -941,6 +941,11 @@ export type Account = {
   source: 'machine' | 'brigade'
   /** An OpenAI-compatible endpoint's address and the models it listed at its sign-in. */
   endpoint?: { baseUrl: string; models: string[] } | null
+  /**
+   * AI included's account (provider openrouter): it runs the included models only, Claude Code's
+   * and Codex's own included model too (accountRuns, runningAccounts).
+   */
+  included?: boolean
   label: string
   email: string | null
   plan: string | null
@@ -1017,13 +1022,23 @@ export async function openStripe(address: () => Promise<string>) {
   }
 }
 
-/** Stripe Checkout for the workspace's Cloud plan: opens it, coming back to `from` after. */
+/**
+ * Stripe Checkout for the workspace's Cloud plan: opens it, coming back to `from` after. Max
+ * (`cloud`), Your own AI (`starter`) or AI included (`included`).
+ */
 export function subscribeToCloud(
   from: 'billing' | 'onboarding' = 'billing',
-  tier: 'cloud' | 'starter' = 'cloud',
+  tier: 'cloud' | 'starter' | 'included' = 'cloud',
 ) {
   return openStripe(
     async () => (await api<{ url: string }>('/billing/checkout', { body: { from, tier } })).url,
+  )
+}
+
+// Stripe collects the card before the trial starts. Open the tab during the click.
+export function startTrial(from: 'billing' | 'onboarding') {
+  return openStripe(
+    async () => (await api<{ url: string }>(`/billing/trial?from=${from}`, { method: 'POST' })).url,
   )
 }
 

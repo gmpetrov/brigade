@@ -149,6 +149,12 @@ const processClient = newPrismaClient(env.DATABASE_URL)
  */
 const objectClients = new AsyncLocalStorage<PrismaClient>()
 
+/**
+ * The client `prisma` stands for here and now: for work that outlives the request's context, such
+ * as a streamed answer's end (src/included-ai.ts), which runs it again with withPrismaClient.
+ */
+export const currentPrisma = (): PrismaClient => objectClients.getStore() ?? processClient
+
 /** Run `fn` with this client as `prisma`. */
 export const withPrismaClient = <T>(client: PrismaClient, fn: () => T): T =>
   objectClients.run(client, fn)

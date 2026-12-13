@@ -1,10 +1,14 @@
 'use client'
+import type { BillingResponse } from '@brigade/contracts'
 import {
+  ArrowLeft,
+  ArrowRight,
   Check,
   ChevronDown,
   Cloud,
   ExternalLink,
   Laptop,
+  Layers,
   LoaderCircle,
   Mail,
   Moon,
@@ -18,6 +22,7 @@ import { AccountCard, machineName } from '@/components/account-card'
 import { HarnessLogo } from '@/components/harness-logo'
 import { StatusBadge } from '@/components/status-badge'
 import { SetupWorkspaceSwitcher } from '@/components/workspace-switcher'
+import { ActivityIndicator } from '@/components/ui/activity-indicator'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -33,6 +38,8 @@ import { Label } from '@/components/ui/label'
 import {
   api,
   ApiError,
+  openStripe,
+  startTrial,
   subscribeToCloud,
   useApi,
   usableComputers,
@@ -52,6 +59,15 @@ import { MAC_APP_URL } from '@/lib/mac-app'
 import { useWindowsAppReady, WINDOWS_APP_URL } from '@/lib/windows-app'
 import { markSignedIn, markSignedOut } from '@/lib/signed-in'
 import { heardLogins } from '@/lib/thread-sign-in'
+import {
+  firstPlanStep,
+  includedActive,
+  PLAN_INFO,
+  TRIAL_DAYS,
+  TRIAL_HOURS,
+  trialOf,
+  type PlanStep,
+} from '@/lib/plans'
 import { useLive } from '@/lib/use-live'
 import { cn } from '@/lib/utils'
 import { Questions } from './questions'
@@ -91,7 +107,11 @@ export default function Onboarding() {
         .then((next) => {
           setMe(next)
           markSignedIn()
-          setAdding((was) => was ?? (!!next.activeWorkspaceId && next.aiReady))
+          // Back from Stripe Checkout (/onboarding?subscribed=1): never to adding a workspace,
+          // even once the plan (AI included) made this one ready, but to the dashboard.
+          const back = new URLSearchParams(location.search).has('subscribed')
+          if (back && next.activeWorkspaceId && next.aiReady) router.replace('/app')
+          setAdding((was) => was ?? (!back && !!next.activeWorkspaceId && next.aiReady))
           return next
         })
         .catch((e) => {
@@ -471,6 +491,8 @@ function ConnectAI({
   const router = useRouter()
   const accounts = useApi<Account[]>('/accounts')
   const computers = useApi<ComputersResponse>('/computers')
+  // The plans billing offers (lib/plans.ts); refused by an older API: the steps before them.
+  const billing = useApi<BillingResponse>('/billing')
   const [logins, setLogins] = useState<Record<string, AccountLogin>>({})
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -555,16 +577,27 @@ function ConnectAI({
   // A linked machine's own login shows up when its runner connects.
   const reloadAccounts = accounts.reload
   const reloadComputers = computers.reload
+  const reloadBilling = billing.reload
   useEffect(() => {
     void check()
     const timer = setInterval(() => {
       void reloadAccounts()
       void reloadComputers()
+      void reloadBilling()
       void check()
       setNow(Date.now())
     }, 5000)
     return () => clearInterval(timer)
-  }, [reloadAccounts, reloadComputers, check])
+  }, [reloadAccounts, reloadComputers, reloadBilling, check])
+
+  // AI included needs no AI account of theirs: once it is paid, the dashboard.
+  const included = includedActive(billing.data)
+  const leaving = useRef(false)
+  useEffect(() => {
+    if (!included || leaving.current) return
+    leaving.current = true
+    router.replace('/app')
+  }, [included, router])
 
   useEffect(() => setDevice(detectDevice(navigator.userAgent, navigator.maxTouchPoints)), [])
   // Windows gets Brigade.app's download once the latest release runs teammates there.
@@ -620,6 +653,35 @@ function ConnectAI({
   // the start, where this computer is the way in.
   const cloudCompact = planNeeded && (inApp || !!link || !!machine)
 
+  /**
+   * With billing on and no plan yet, the plans come first (docs/billing.md): Your own AI's free
+   * trial or subscription, AI included through Checkout, or their own computer for free. A confirmed
+   * Stripe trial goes straight to AI sign-in.
+   */
+  const trial = trialOf(billing.data)
+  const trialPending = trial?.status === 'pending'
+  const stripeTrial =
+    billing.data?.plan?.status === 'trialing' && billing.data.plan.tier === 'starter'
+  const planFlow =
+    offerCloud &&
+    !!billing.data?.enabled &&
+    !included &&
+    (stripeTrial || trialPending || (planNeeded && !billing.data.plan?.active))
+  // Their pick, else where they are: their computer in Brigade.app or once linked.
+  const [chosen, setChosen] = useState<PlanStep>()
+  const step: PlanStep | null = planFlow
+    ? stripeTrial
+      ? 'trial'
+      : (chosen ?? firstPlanStep({ trial: null, inApp, machineLinked: !!machine || !!link }))
+    : null
+  // Billing not read yet, where it may ask for a plan: nothing to show before it.
+  const planUnknown = planNeeded && !billing.data && !billing.error
+  // Back from Checkout, the plan on its way (Stripe's webhook): wait for it rather than offer it again.
+  const [subscribedBack, setSubscribedBack] = useState(false)
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('subscribed')) setSubscribedBack(true)
+  }, [])
+
   // In Brigade.app, this computer links at once, once: the app asks before it connects
   // (apps/desktop/src/links.ts). Not when it runs another workspace's teammates already: the link
   // would stop them, so it links by the button, which the app asks about first (docs/guests.md).
@@ -636,10 +698,12 @@ function ConnectAI({
   const linuxLink = useRef(false)
   useEffect(() => {
     if (device !== 'chromeos' || !computers.data || machine) return
+    // Not while the plans are read or offered: once they choose their own computer.
+    if (planUnknown || (step && step !== 'computer')) return
     if (linuxLink.current) return
     linuxLink.current = true
     void getLink()
-  }, [device, computers.data, machine, getLink])
+  }, [device, computers.data, machine, getLink, planUnknown, step])
 
   // On a phone, where no teammate runs: the link to finish on a computer, mailed on request, and
   // one reminder a day later unless they are set up by then (the API's finish-on-computer.ts).
@@ -648,9 +712,11 @@ function ConnectAI({
   const remindLater = useRef(false)
   useEffect(() => {
     if (device !== 'phone' || guest || remindLater.current) return
+    // A phone can take a plan of the cloud: the reminder once they choose their own computer.
+    if (planUnknown || (step && step !== 'computer')) return
     remindLater.current = true
     void api('/me/finish-on-computer', { body: { send: false } }).catch(() => undefined)
-  }, [device, guest])
+  }, [device, guest, planUnknown, step])
   async function mailLink() {
     setMailing(true)
     setError(undefined)
@@ -689,9 +755,23 @@ function ConnectAI({
     }
   }
 
-  function subscribe(tier: 'cloud' | 'starter' = 'cloud') {
+  // The plan button at work: its spinner, and the other buttons off meanwhile.
+  const [opening, setOpening] = useState<'trial' | 'starter' | 'included'>()
+  function subscribe(tier: 'cloud' | 'starter' | 'included' = 'cloud') {
     setBusy(true)
-    void act(subscribeToCloud('onboarding', tier)).then(() => setBusy(false))
+    if (tier !== 'cloud') setOpening(tier)
+    void act(subscribeToCloud('onboarding', tier)).then(() => {
+      setBusy(false)
+      setOpening(undefined)
+    })
+  }
+
+  async function beginTrial() {
+    setBusy(true)
+    setOpening('trial')
+    await act(startTrial('onboarding'))
+    setBusy(false)
+    setOpening(undefined)
   }
 
   if (finishing)
@@ -707,7 +787,8 @@ function ConnectAI({
       </Shell>
     )
 
-  const signInButtons = (computerId: string) =>
+  /** Sign-in on a computer; `connect`: the trial's wording, "Connect Claude". */
+  const signInButtons = (computerId: string, connect = false) =>
     !signingInOn(computerId) && (
       <div className="flex flex-col gap-2.5">
         <Button
@@ -717,7 +798,8 @@ function ConnectAI({
           onClick={() => void signIn(computerId, 'claude_code')}
         >
           <HarnessLogo harness="claude_code" />
-          Sign in with Claude
+          {connect ? 'Connect Claude' : 'Sign in with Claude'}
+          {connect && <ArrowRight aria-hidden />}
         </Button>
         <Button
           size="lg"
@@ -726,7 +808,8 @@ function ConnectAI({
           onClick={() => void signIn(computerId, 'codex')}
         >
           <HarnessLogo harness="codex" />
-          Sign in with ChatGPT (Codex)
+          {connect ? 'Connect ChatGPT' : 'Sign in with ChatGPT (Codex)'}
+          {connect && <ArrowRight aria-hidden />}
         </Button>
       </div>
     )
@@ -915,7 +998,7 @@ function ConnectAI({
           icon={<Laptop />}
           title="Run them on your computer"
           meta="Free · works while your computer is on"
-          aside={cloudCard ? undefined : free}
+          aside={cloudCard && !planFlow ? undefined : free}
         />
         {inApp && !terminal ? (
           <>
@@ -1139,6 +1222,221 @@ function ConnectAI({
       </CardContent>
     </Card>
   ) : null
+
+  const accountCards = signingIn.map((a) => (
+    <AccountCard key={a.id} account={a} login={logins[a.id] ?? a.login} onAct={act} />
+  ))
+  const errorLine = error && <p className="text-center text-sm text-destructive-text">{error}</p>
+
+  if (
+    included ||
+    planUnknown ||
+    (subscribedBack && planFlow && step === 'plans' && !billing.data?.plan?.active)
+  )
+    return (
+      <Shell>
+        <p className="flex items-center justify-center gap-2.5 text-sm text-muted-foreground">
+          <ActivityIndicator />
+          {planUnknown ? 'Loading…' : 'Setting up your plan…'}
+        </p>
+        {subscribedBack && !included && !planUnknown && (
+          <Button variant="ghost" className="self-center" onClick={() => setSubscribedBack(false)}>
+            <ArrowLeft aria-hidden />
+            Back to plans
+          </Button>
+        )}
+      </Shell>
+    )
+
+  // Brigade.app, or a computer linked already, starts on it: the plans are news there.
+  const seenPlans = !!chosen || step === 'trial'
+  const backToPlans = (
+    <Button
+      variant="ghost"
+      className="self-center"
+      disabled={busy}
+      onClick={() => {
+        setError(undefined)
+        setChosen('plans')
+      }}
+    >
+      {seenPlans ? <ArrowLeft aria-hidden /> : <Cloud aria-hidden />}
+      {seenPlans ? 'Back to plans' : 'See cloud plans'}
+    </Button>
+  )
+
+  if (step === 'plans') {
+    const billingData = billing.data!
+    const withIncluded = !!billingData.aiIncludedAvailable
+    const features = [
+      'Bots and browser automation',
+      'Scheduled routines',
+      'Web, desktop and mobile',
+    ]
+    const offers = [
+      {
+        key: 'starter' as const,
+        icon: <Cloud />,
+        label: 'Works with your ChatGPT or Claude plan.',
+        features,
+        action:
+          trialPending || billingData.trialAvailable ? (
+            <Button size="lg" variant="outline" disabled={busy} onClick={() => void beginTrial()}>
+              {opening === 'trial' && <ActivityIndicator label="Opening Stripe" />}
+              {trialPending ? 'Continue free trial' : `Start ${TRIAL_DAYS}-day free trial`}
+            </Button>
+          ) : (
+            <Button
+              size="lg"
+              variant={withIncluded ? 'outline' : 'default'}
+              disabled={busy}
+              onClick={() => subscribe('starter')}
+            >
+              {opening === 'starter' && <ActivityIndicator label="Opening Stripe" />}
+              Subscribe
+            </Button>
+          ),
+      },
+      ...(withIncluded
+        ? [
+            {
+              key: 'included' as const,
+              icon: <Layers />,
+              label: 'No API key needed. AI usage included.',
+              features: ['Claude, GPT, Gemini and more in one subscription.', ...features],
+              action: (
+                <Button size="lg" disabled={busy} onClick={() => subscribe('included')}>
+                  {opening === 'included' && <ActivityIndicator label="Opening Stripe" />}
+                  Subscribe
+                </Button>
+              ),
+            },
+          ]
+        : []),
+    ]
+    return (
+      <Shell wide={withIncluded} title="How would you like to use Brigade?">
+        {accountCards}
+        <div className={cn('grid gap-x-3 gap-y-4', withIncluded && 'sm:grid-cols-2')}>
+          {offers.map((offer) => {
+            const featured = offer.key === 'included'
+            return (
+              <Card
+                key={offer.key}
+                className={cn(
+                  'gap-4 px-5 py-5',
+                  withIncluded && 'sm:row-span-4 sm:grid sm:grid-rows-subgrid',
+                  featured && 'border-primary/50',
+                )}
+              >
+                <div className="flex items-center gap-2.5 text-base font-semibold">
+                  <Tile violet={featured}>{offer.icon}</Tile>
+                  {PLAN_INFO[offer.key].name}
+                </div>
+                <div className="flex flex-col gap-1">
+                  <p className="flex items-baseline gap-1">
+                    <span className="text-3xl font-extrabold tracking-tight">
+                      ${PLAN_INFO[offer.key].amount}
+                    </span>
+                    <span className="text-sm text-muted-foreground">/ month</span>
+                  </p>
+                  <p className="text-sm text-muted-foreground">{offer.label}</p>
+                </div>
+                <ul className="flex flex-col gap-2 text-sm">
+                  {offer.features.map((feature) => (
+                    <li key={feature} className="flex items-center gap-2">
+                      <Check aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+                {offer.action}
+              </Card>
+            )
+          })}
+        </div>
+        {errorLine}
+      </Shell>
+    )
+  }
+
+  // Stripe has confirmed the trial. The computer can still be starting.
+  const trialCloud =
+    cloudUsable ??
+    (cloud && ['running', 'stopped', 'starting'].includes(cloud.status) ? cloud : undefined)
+  if (step === 'trial')
+    return (
+      <Shell title="Connect your AI account" description="Your free trial has started.">
+        {accountCards}
+        <Card>
+          <CardContent className="flex flex-col gap-4">
+            {trialCloud ? (
+              <>
+                {cloudHead(<StatusBadge status={trialCloud.online ? 'online' : 'starting'} />)}
+                {!signingInOn(trialCloud.id) && <p className="font-semibold">Choose an account</p>}
+                {signInButtons(trialCloud.id, true)}
+              </>
+            ) : failed ? (
+              <>
+                {cloudHead(<StatusBadge status="error" />)}
+                <p className="text-sm text-muted-foreground">
+                  Your cloud computer could not be set up. Try again, or use your own computer.
+                </p>
+                <Button
+                  variant="outline"
+                  className="self-start"
+                  onClick={() =>
+                    void act(api(`/computers/${cloud!.id}/start`, { method: 'POST' })).then(() =>
+                      computers.reload(),
+                    )
+                  }
+                >
+                  Try again
+                </Button>
+              </>
+            ) : (
+              <>
+                {cloudHead(<StatusBadge status="active" />)}
+                <Waiting title="Getting your cloud computer ready…">
+                  A few minutes the first time. Sign-in opens here as soon as it is up.
+                </Waiting>
+              </>
+            )}
+            <p className="text-sm text-muted-foreground">
+              Your trial includes {TRIAL_HOURS} cloud hours. If you use them early, work pauses
+              until the paid plan starts.
+            </p>
+          </CardContent>
+        </Card>
+        {errorLine}
+        <Button
+          variant="ghost"
+          onClick={() =>
+            void act(
+              openStripe(
+                async () => (await api<{ url: string }>('/billing/portal', { method: 'POST' })).url,
+              ),
+            )
+          }
+        >
+          Manage billing
+        </Button>
+      </Shell>
+    )
+
+  if (step === 'computer')
+    return (
+      <Shell title="Use your computer" description="Free while your computer is awake.">
+        {accountCards}
+        {!computers.data ? (
+          <p className="text-center text-sm text-muted-foreground">Loading…</p>
+        ) : (
+          machineCard
+        )}
+        {errorLine}
+        {backToPlans}
+      </Shell>
+    )
 
   return (
     <Shell title="Give your teammates a computer">

@@ -62,6 +62,9 @@ const preflights = new Hono<{ Bindings: Env }>().options('/api/*', (c, next) =>
  */
 const ALWAYS_STATELESS = '/runner/catalogs,/runner/bundle.tgz'
 
+/** AI included's proxy, whose calls run in brigade-api's own isolates (writes, but streamed). */
+const INCLUDED_AI_PREFIX = '/runner/included-ai/'
+
 /** Where each workspace's sockets went lately, in this isolate: so most go there at once. */
 const ROUTE_MS = 30_000
 const routes = new Map<string, { to: 'api' | 'object'; at: number }>()
@@ -229,6 +232,19 @@ export default {
       (pathname === '/runner/ws' || pathname === '/api/ws')
     )
       return socket(request, { ...env, HUBS: env.HUBS })
+    // AI included's calls (src/routes/runner-included-ai.ts) stream for minutes, each with a request
+    // of megabytes: never through the one Api object, which runs the whole API. Not sent twice.
+    if (env.API_WORKER && request.method === 'POST' && pathname.startsWith(INCLUDED_AI_PREFIX)) {
+      const forwarded = new Request(request)
+      forwarded.headers.set(STATELESS_HEADER, '1')
+      return env.API_WORKER.fetch(forwarded).catch(
+        () =>
+          new Response(
+            JSON.stringify({ error: { message: 'Brigade could not take this call. Try again.' } }),
+            { status: 503, headers: { 'content-type': 'application/json' } },
+          ),
+      )
+    }
     // Reads that need no socket run in brigade-api's own isolates, next to the database: not
     // through the one Api object (docs/workspace-hubs-plan.md, Phase 4).
     if (

@@ -371,8 +371,9 @@ const described = (message: DurableCommand) => {
 }
 
 /**
- * Cloud computers with commands waiting past GIVE_UP_MS whose workspace's Starter hours are used
- * up (src/billing.ts cloudAccess): marked held now. They sleep until the hours come back, or the
+ * Cloud computers with commands waiting past GIVE_UP_MS whose workspace's Starter (or AI
+ * included) hours are used up, or whose free trial is over (src/billing.ts cloudAccess): marked
+ * held now. They sleep until the hours come back, or the
  * plan moves to Max, and their commands wait for them, in order, rather than fail: the minute's
  * resend starts the computer once it may run (resendCommands).
  */
@@ -386,7 +387,8 @@ async function holdForHours(cutoff: Date, now: number) {
   const { cloudAccess } = await import('./billing.js')
   for (const [workspaceId, rows] of Map.groupBy(waiting, (r) => r.workspaceId)) {
     const access = await cloudAccess(workspaceId, new Date(now))
-    if (access.ok || access.reason !== 'hours') continue
+    // Starter's or AI included's hours, or the free trial, over: paused until a plan or a period.
+    if (access.ok || access.reason === 'plan') continue
     await prisma.computer.updateMany({
       where: { id: { in: rows.map((r) => r.computerId) } },
       data: { hoursHeldAt: new Date(now) },

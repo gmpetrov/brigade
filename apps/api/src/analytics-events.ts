@@ -46,7 +46,7 @@ export const SAFE_KEYS = new Set([
   'kind',
   'provider',
   'plan',
-  // Which Cloud plan: cloud or starter (src/billing.ts PLANS).
+  // Which Cloud plan: cloud, starter or included (src/billing.ts PLANS).
   'tier',
   'os',
   'via',
@@ -154,6 +154,11 @@ export const AUDIT_EVENTS: Record<string, Rule> = {
           },
         ]
       : []),
+  ],
+  // The free trial (src/trial.ts), reserved from onboarding: choosing the cloud computer too.
+  'billing.trial_started': () => [
+    { event: 'trial_started', feature: 'billing' },
+    { event: 'computer_chosen', feature: 'onboarding', properties: { kind: 'cloud', from: '' } },
   ],
   // Threads
   'thread.started': (_, { track }) => [

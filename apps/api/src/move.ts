@@ -107,29 +107,26 @@ async function checkTarget(db: ScopedDb, thread: LoadedThread, computerId: strin
   // A runner there that may be too old for the thread's own model (THREAD_RUN_PROTOCOL) runs the
   // teammate's own: an account for both, so the message waits for neither.
   const old = thread.harness ? await runnerTooOldOrUnknown(thread.workspaceId, computerId) : false
-  // By login, and for an endpoint's model, its account's (usableAccounts).
+  // By harness and model: an endpoint's model runs on its own account, AI included's on its
+  // models only (usableAccounts).
   const needs = new Map(
     (thread.teammates.length ? thread.teammates.map((t) => t.teammate) : [thread.teammate])
       .flatMap((t) => {
         const run = t.id === thread.teammateId ? threadRun(t, thread) : t
         return [run, ...(old ? [t] : [])]
       })
-      .map((run) => {
-        const provider = loginOf(run.harness, run.model)
-        const model = provider === 'endpoint' ? run.model : null
-        return [`${provider}:${model ?? ''}`, { provider, model }] as const
-      }),
+      .map(({ harness, model }) => [`${harness}:${model ?? ''}`, { harness, model }] as const),
   )
-  for (const { provider, model } of needs.values()) {
+  for (const { harness, model } of needs.values()) {
     const [account] = await usableAccounts(db, {
       memberId: thread.startedByMemberId,
       computerId,
-      provider,
+      harness,
       model,
     })
     if (!account)
       throw new HTTPException(409, {
-        message: `No ${loginName(provider)} account you can use on ${label(computer)} is ready. Add or sign in to one under Accounts.`,
+        message: `No ${loginName(loginOf(harness, model))} account you can use on ${label(computer)} is ready. Add or sign in to one under Accounts.`,
       })
   }
   // A runner too old to take a thread in is no reason to refuse: the thread waits for its update (deliver).

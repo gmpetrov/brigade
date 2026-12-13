@@ -144,7 +144,7 @@ export default function Computers() {
   const menuItems: { label: string; onSelect: () => void; danger?: boolean }[] = []
   // With billing on, the cloud computer comes with the workspace's Cloud plan.
   const planNeeded = !!computers.data?.billing && !computers.data.cloudEntitled
-  // On Starter, with this period's hours used up: asleep until it renews.
+  // On a plan with hours (Your own AI, AI included), this period's used up: asleep until it renews.
   const hoursUsedUp = computers.data?.cloudHoursUsedUp
   if (cloud?.status === 'stopped' && !planNeeded)
     menuItems.push({
@@ -208,7 +208,7 @@ export default function Computers() {
                       : cloud.status === 'running'
                         ? 'Not connected'
                         : hoursUsedUp && cloud.status === 'stopped'
-                          ? `Asleep · Starter’s hours are used up until ${new Date(hoursUsedUp).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}`
+                          ? `Asleep · This month’s cloud hours are used up until ${new Date(hoursUsedUp).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}`
                           : planNeeded && cloud.status === 'stopped'
                             ? 'Asleep · its Brigade Cloud plan ended'
                             : STATUS[cloud.status],

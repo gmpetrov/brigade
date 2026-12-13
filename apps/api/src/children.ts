@@ -31,6 +31,7 @@ import {
   WAKEUPS_IN_A_ROW,
   wakesParent,
   loginOf,
+  type StoredHarness,
   loginName,
   SUBTHREAD_DEPTH,
   SUBTHREADS_AT_WORK,
@@ -1875,15 +1876,7 @@ export async function handleChildCall(
   const parent = await loadThread(db, session.id)
   const login = loginOf(assignee.harness, assignee.model)
   // Where it runs: its parent's computer, or one chosen, refused at once with why.
-  const target = await childComputer(
-    db,
-    scope,
-    session,
-    parent.computer,
-    op.computer,
-    login,
-    assignee.model,
-  )
+  const target = await childComputer(db, scope, session, parent.computer, op.computer, assignee)
   if ('error' in target) return target
   // The files it is handed: its parent's runner sent them first, from this thread.
   const files = op.files?.length ? [...new Set(op.files)] : []
@@ -2075,9 +2068,8 @@ async function childComputer(
   session: Session,
   parentComputer: ComputerRow,
   choice: SubthreadComputer | undefined,
-  login: Parameters<typeof loginName>[0],
-  /** The model it runs: an endpoint's names its account (usableAccounts). */
-  model: string | null,
+  /** What it runs: an endpoint's model names its account, AI included runs its own (usableAccounts). */
+  run: { harness: StoredHarness; model: string | null },
 ): Promise<{ computer: ComputerRow } | { error: string }> {
   if (!choice || choice === 'same') return { computer: parentComputer }
   let computer: ComputerRow | null
@@ -2138,12 +2130,12 @@ async function childComputer(
   const accounts = await usableAccounts(db, {
     memberId: session.startedByMemberId,
     computerId: computer.id,
-    provider: login,
-    model,
+    harness: run.harness,
+    model: run.model,
   })
   if (!accounts.length)
     return {
-      error: `No ${loginName(login)} account is signed in on ${computer.name} for this teammate. Run it elsewhere, or ask the person to sign in there under Accounts.`,
+      error: `No ${loginName(loginOf(run.harness, run.model))} account is signed in on ${computer.name} for this teammate. Run it elsewhere, or ask the person to sign in there under Accounts.`,
     }
   return { computer }
 }

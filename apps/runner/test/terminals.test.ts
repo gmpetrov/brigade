@@ -67,7 +67,7 @@ test('zsh runs through Brigade’s startup files, bash through its rcfile, other
   )
   assert.deepEqual(shellLaunch('/usr/local/bin/bash', '/r', {}).args, [
     '--rcfile',
-    '/r/bashrc',
+    join('/r', 'bashrc'),
     '-i',
   ])
   assert.deepEqual(shellLaunch('/usr/bin/fish', '/r', {}), { args: ['-l'], env: {} })
@@ -100,7 +100,8 @@ test('script is BSD’s on a Mac and util-linux’s on Linux', () => {
   assert.deepEqual(linux.env, { SHELL: '/bin/sh' })
 })
 
-test("on a Mac, the shell's end ends the cat feeding script at once, with its status", async () => {
+test("on a Mac, the shell's end ends the cat feeding script at once, with its status", async (t) => {
+  if (process.platform === 'win32') return t.skip('Requires /bin/sh on a Unix terminal host')
   // The same wrapper around a command that exits on its own, no key sent after.
   const args = scriptCommand('darwin', ['x']).args[1]!.replace('script -q /dev/null ', '')
   const child = spawn('/bin/sh', ['-c', args, 'sh', '/bin/sh', '-c', 'exit 3'], {
@@ -110,7 +111,8 @@ test("on a Mac, the shell's end ends the cat feeding script at once, with its st
   assert.equal(code, 3)
 })
 
-test("a shell opens in the thread's repository when it has one only, else in its folder", async () => {
+test("a shell opens in the thread's repository when it has one only, else in its folder", async (t) => {
+  if (process.platform === 'win32') return t.skip('Requires /bin/sh on a Unix terminal host')
   const dir = await mkdtemp(join(tmpdir(), 'brigade-into-'))
   const where = () =>
     execFileSync('/bin/sh', ['-c', `${INTO_REPOSITORY}pwd`], { cwd: dir })

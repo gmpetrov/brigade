@@ -5,7 +5,7 @@
 // checkouts that hold nothing GitHub does not have.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { lstat, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
+import { lstat, mkdir, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import type { GitAccess, ThreadSpec } from '@brigade/contracts'
@@ -153,6 +153,17 @@ const backupFolder = (dir: string) =>
 /** Where a checkout's backup goes on GitHub. */
 const wipBranch = (spec: ThreadSpec, folder: string) =>
   `brigade/wip/${spec.sessionId}/${slug(spec.teammate.name)}/${folder}`
+
+// Git can expand an 8.3 path (RUNNER~1) and use different separators from Node.
+// Compare the same physical directory during both repair and cleanup.
+const cacheIdentity = async (path: string) => {
+  if (process.platform !== 'win32') return path
+  const canonical = await realpath(path).catch(() => path)
+  return canonical.replaceAll('\\', '/').toLowerCase()
+}
+
+const alternateCache = (line: string) =>
+  (process.platform === 'win32' ? line.replaceAll('\\', '/') : line).replace(/\/objects\/?$/, '')
 
 const cacheRoot = (runAs?: string) =>
   runAs ? `${teammateHome(runAs)}/.repos` : join(HOME, 'repos')
@@ -859,7 +870,7 @@ export async function repairCaches(
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean)
-    const borrowed = lines.map((line) => line.replace(/\/objects\/?$/, ''))
+    const borrowed = lines.map(alternateCache)
     let changed = false
     for (const [i, cache] of borrowed.entries()) {
       if ((await pathExists(cache, runAs)) && (await packsIntact(cache, runAs))) continue
@@ -869,9 +880,10 @@ export async function repairCaches(
         const repository = url.slice(access.url.length).replace(/\.git$/, '')
         if (!REPO.test(repository)) continue
         const ours = cachePath(repository.toLowerCase(), runAs)
-        if (ours !== cache && !moved) continue
+        const relocated = (await cacheIdentity(ours)) !== (await cacheIdentity(cache))
+        if (relocated && !moved) continue
         await refreshCache(ours, `${access.url}${repository}.git`, access, runAs)
-        if (ours !== cache) {
+        if (relocated) {
           lines[i] = `${ours}/objects`
           changed = true
         }
@@ -904,7 +916,7 @@ export async function profileOwners(): Promise<string[]> {
 const findAs = async (runAs: string | undefined, args: string[]) =>
   (await run('find', args, { runAs }).catch(() => Buffer.alloc(0)))
     .toString()
-    .split('\n')
+    .split(/\r?\n/)
     .filter(Boolean)
 
 /**
@@ -972,7 +984,7 @@ export async function sweep(inUse: (sessionId: string) => boolean) {
         () => Buffer.alloc(0),
       )
       for (const line of alternates.toString().split('\n'))
-        if (line.trim()) borrowed.add(line.trim().replace(/\/objects\/?$/, ''))
+        if (line.trim()) borrowed.add(await cacheIdentity(alternateCache(line.trim())))
     }
     const root = cacheRoot(runAs)
     for (const cache of await findAs(runAs, [
@@ -986,7 +998,7 @@ export async function sweep(inUse: (sessionId: string) => boolean) {
       '-type',
       'd',
     ])) {
-      if (borrowed.has(cache)) continue
+      if (borrowed.has(await cacheIdentity(cache))) continue
       const recent = await findAs(runAs, [
         cache,
         '-maxdepth',
@@ -1023,7 +1035,7 @@ export async function sweep(inUse: (sessionId: string) => boolean) {
       '-mtime',
       '+0',
     ])) {
-      if (borrowed.has(leftover)) continue
+      if (borrowed.has(await cacheIdentity(leftover))) continue
       await removeDir(leftover, runAs).catch(() => undefined)
       removed.push(leftover)
     }

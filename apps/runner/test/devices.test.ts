@@ -4,7 +4,7 @@ import { execFile, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 import {
@@ -74,7 +74,8 @@ test('devices manifest pins expo-device-hub and agent-device with lockfile integ
   const dir1 = await deviceInstallDir(DEVICE_MANIFEST_DIR, '/tmp/brigade-test-devices')
   const dir2 = await deviceInstallDir(DEVICE_MANIFEST_DIR, '/tmp/brigade-test-devices')
   assert.deepEqual(dir1, dir2)
-  assert.match(dir1.dir, /^\/tmp\/brigade-test-devices\/[a-f0-9]{16}$/)
+  assert.match(dir1.lockHash, /^[a-f0-9]{16}$/)
+  assert.equal(dir1.dir, join('/tmp/brigade-test-devices', dir1.lockHash))
 })
 
 test('CaffeinateLock reference-counts macOS sleep locks and stays idle on Linux', async () => {
@@ -154,7 +155,7 @@ test('agent-device launcher binds session/device flags, strips env, blocks daemo
       token: 'secret-token',
     })
     const cfgStat = await stat(configPath)
-    assert.equal(cfgStat.mode & 0o777, 0o600)
+    if (process.platform !== 'win32') assert.equal(cfgStat.mode & 0o777, 0o600)
 
     // Fake agent-device CLI that echoes its argv and env as JSON.
     const fakeEntry = join(root, 'fake-agent-device.mjs')
@@ -173,8 +174,17 @@ test('agent-device launcher binds session/device flags, strips env, blocks daemo
       deviceId: 'ABC-123',
     })
 
+    // Node cannot execFile a .cmd directly. Run its bound JS entry on Windows.
+    const launch = (args: string[], options: { env?: NodeJS.ProcessEnv } = {}) =>
+      process.platform === 'win32'
+        ? execFileAsync(
+            process.execPath,
+            [join(dirname(launcher), 'agent-device-launcher.mjs'), ...args],
+            options,
+          )
+        : execFileAsync(launcher, args, options)
     // Normal command forwards pre-bound flags and strips ambient AGENT_DEVICE_* env vars.
-    const ok = await execFileAsync(launcher, ['snapshot', '-i', '-d', '4', '-s', 'Settings'], {
+    const ok = await launch(['snapshot', '-i', '-d', '4', '-s', 'Settings'], {
       env: { ...process.env, AGENT_DEVICE_TOKEN: 'leaked', AGENT_DEVICE_SESSION: 'evil' },
     })
     const parsed = JSON.parse(ok.stdout) as { argv: string[]; env: string[] }
@@ -197,7 +207,7 @@ test('agent-device launcher binds session/device flags, strips env, blocks daemo
     ])
 
     // Managed subcommand is blocked with non-zero exit code.
-    await assert.rejects(() => execFileAsync(launcher, ['daemon', 'stop']), /Brigade manages/i)
+    await assert.rejects(() => launch(['daemon', 'stop']), /Brigade manages/i)
 
     // Locked session/device/daemon flags cannot be overridden by the agent.
     for (const badArgs of [
@@ -211,7 +221,7 @@ test('agent-device launcher binds session/device flags, strips env, blocks daemo
       ['snapshot', '--config', '/tmp/evil.json'],
       ['snapshot', '--state-dir', '/tmp/other'],
     ]) {
-      await assert.rejects(() => execFileAsync(launcher, badArgs), /Brigade binds/i)
+      await assert.rejects(() => launch(badArgs), /Brigade binds/i)
     }
 
     // Pruning keeps active sessions and removes stale ones.
@@ -578,7 +588,13 @@ test('LocalDeviceHost.reapOrphans closes Brigade daemon sessions over RPC, termi
     // Fresh LocalDeviceHost has no cached toolchain, matching runner startup after a crash.
     const host = new LocalDeviceHost(root)
     await host.reapOrphans()
-    await exited
+    const timeout = setTimeout(() => child.kill('SIGKILL'), 15000)
+    try {
+      await exited
+      assert.notEqual(child.signalCode, 'SIGKILL', 'daemon did not stop gracefully')
+    } finally {
+      clearTimeout(timeout)
+    }
     await assert.rejects(() => stat(join(daemonDir, 'daemon.json')))
     assert.deepEqual(rpcCalls, [
       { command: 'session_list', session: undefined },
@@ -1533,7 +1549,8 @@ test('DeviceManager closes restored devices nobody claims, retries the deletion 
   }
 })
 
-test('Android is offered only with the SDK command-line tools and an emulator that takes a camera image', async () => {
+test('Android is offered only with the SDK command-line tools and an emulator that takes a camera image', async (t) => {
+  if (process.platform === 'win32') return t.skip('Linux SDK fixtures use executable shell scripts')
   const root = await mkdtemp(join(tmpdir(), 'brigade-sdk-'))
   const sdk = join(root, 'sdk')
   const script = (path: string, body: string) =>
@@ -1875,7 +1892,8 @@ test('parseSimctlCatalog orders by lastUsedAt and Android parsers parse adb outp
   assert.equal(parseEmuAvdName('KO: could not get AVD name\n'), null)
 })
 
-test('LocalDeviceHost.listDevices probes Android directly with per-device isolation and never spawns the hub', async () => {
+test('LocalDeviceHost.listDevices probes Android directly with per-device isolation and never spawns the hub', async (t) => {
+  if (process.platform === 'win32') return t.skip('Linux SDK fixtures use executable shell scripts')
   const root = await mkdtemp(join(tmpdir(), 'brigade-direct-list-'))
   const sdk = join(root, 'sdk')
   const script = (path: string, body: string) =>

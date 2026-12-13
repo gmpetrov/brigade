@@ -92,6 +92,7 @@ import { Updater } from './updater.js'
 import { sendUsageRunsTo } from './usage.js'
 import { UsageLogs } from './usage-logs.js'
 import { noteHandOver, takeHandOver } from './hand-over.js'
+import { configureIncludedAi } from './included-ai.js'
 
 /** While an update hands its turns over, how long the calls under way get to finish on the connection. */
 const CALLS_GRACE_MS = 8_000
@@ -178,6 +179,8 @@ async function start() {
     )
     process.exit(1)
   }
+  // AI included's account runs through the API's proxy, on this runner's token (included-ai.ts).
+  configureIncludedAi(config)
   const other = await claimRunner()
   if (other) {
     console.error(`A runner is already running from ${HOME} (pid ${other}). Stop it first.`)

@@ -138,6 +138,7 @@ test('OpenRouter out of credits ends the turn as out of usage, not as a failure'
   })
   const { mapper } = await turn('Say hello.', 'openrouter/z-ai/glm-5.3')
   assert.ok(sent.length >= 1)
-  assert.deepEqual(mapper.exhausted, { resetsAt: null })
+  assert.equal(mapper.exhausted?.resetsAt, null)
+  assert.match(mapper.exhausted?.message ?? '', /Insufficient credits/)
   assert.equal(mapper.error, undefined)
 })
