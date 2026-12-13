@@ -17,6 +17,7 @@
 import { randomBytes } from 'node:crypto'
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -444,21 +445,42 @@ async function mainSocket() {
     const early: Buffer[] = []
     const keep = (raw: Buffer) => early.push(raw)
     client.on('message', keep)
-    const upstream = new WebSocket(`ws+unix://${socketPath}:/`)
-    upstream.once('open', () => {
-      client.off('message', keep)
-      const forward = (raw: Buffer) =>
-        upstream.readyState === WebSocket.OPEN && upstream.send(String(raw))
-      client.on('message', forward)
-      early.forEach(forward)
-    })
-    upstream.on('message', (raw) => {
-      if (client.readyState === WebSocket.OPEN) client.send(String(raw))
-    })
-    client.on('close', () => upstream.close())
-    upstream.on('close', () => client.close())
-    client.on('error', () => client.close())
-    upstream.on('error', () => client.close())
+    const waitSocket = async () => {
+      const deadline = Date.now() + START_MS
+      while (!existsSync(socketPath)) {
+        if (Date.now() > deadline) throw new Error('Shared browser relay did not start in time')
+        await new Promise((resolve) => setTimeout(resolve, 150))
+      }
+    }
+    void waitSocket().then(
+      () => {
+        if (client.readyState !== WebSocket.OPEN) return
+        const upstream = new WebSocket(`ws+unix://${socketPath}:/`)
+        upstream.once('open', () => {
+          client.off('message', keep)
+          const forward = (raw: Buffer) =>
+            upstream.readyState === WebSocket.OPEN && upstream.send(String(raw))
+          client.on('message', forward)
+          early.forEach(forward)
+        })
+        upstream.on('message', (raw) => {
+          if (client.readyState === WebSocket.OPEN) client.send(String(raw))
+        })
+        client.on('close', () => upstream.close())
+        upstream.on('close', () => client.close())
+        client.on('error', () => client.close())
+        upstream.on('error', () => client.close())
+      },
+      (error) => {
+        const message = error instanceof Error ? error.message : String(error)
+        for (const raw of early) {
+          const m = JSON.parse(String(raw)) as Message
+          if (m.id !== undefined)
+            client.send(JSON.stringify({ id: m.id, error: { code: -32000, message } }))
+        }
+        client.close()
+      },
+    )
   })
   const { port } = server.address() as { port: number }
   const settings = Object.entries(process.env)

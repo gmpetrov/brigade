@@ -8,6 +8,7 @@
 // edited when a person wrote it.
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises'
+import { totalmem } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
@@ -123,14 +124,23 @@ export const steeredText = (text: string, fromPerson: boolean) =>
 const AUTO_STEER_WAIT_MS = Number(process.env.BRIGADE_AUTO_STEER_WAIT_MS) || 60_000
 /** Park an idle harness session after this long; the next message resumes it. */
 const PARK_AFTER_MS = 5 * 60_000
+const GB = 1024 ** 3
 /**
  * Idle harness sessions kept running at most, the latest to have answered: the others park now.
  * A kept Claude Code session holds its process (250 to 430 MB) besides its bridge, for its next
- * turn to start at once; a computer short of memory parks them all (coolDown).
+ * turn to start at once; scaled to the computer's total memory so 8 GB cloud computers do not hold
+ * three idle harnesses (~1 GB) at once, and a computer short of memory parks them all (coolDown).
  */
-const WARM_SEATS = Number.isFinite(Number(process.env.BRIGADE_WARM_SEATS))
-  ? Number(process.env.BRIGADE_WARM_SEATS || 3)
-  : 3
+export function warmSeats(memory = totalmem(), override = process.env.BRIGADE_WARM_SEATS): number {
+  if (override !== undefined && override !== '') {
+    const parsed = Number(override)
+    if (Number.isFinite(parsed)) return Math.max(0, Math.floor(parsed))
+  }
+  if (memory <= 4.5 * GB) return 0
+  if (memory <= 10 * GB) return 1
+  if (memory <= 20 * GB) return 2
+  return 3
+}
 /** A background thread's idle session parks this soon: nobody waits on its next turn. */
 const BACKGROUND_PARK_MS = Number(process.env.BRIGADE_BACKGROUND_PARK_MS) || 10_000
 /**
@@ -292,6 +302,8 @@ type Seat = {
    */
   files?: Map<string, ThreadAttachmentRef>
   parkTimer: NodeJS.Timeout | undefined
+  /** True while park() and backup() are in flight, so the thread is not evicted before they finish. */
+  parking?: boolean
   /** When its last turn ended idle, while its session stays running for the next (coolDown). */
   idleSince?: number
   /** The running turn's messages and steps: its answer is what hands it on (handOn). */
@@ -983,6 +995,45 @@ export class Threads {
     )
   }
 
+  /** Number of threads currently tracked in memory (for diagnostics and tests). */
+  get trackedCount() {
+    return this.threads.size
+  }
+
+  /**
+   * Drop a thread's in-memory record once it is completely idle, all its seats are parked and its
+   * quiet memory pass is done. Durable state (team log and harness resume state) lives on disk and
+   * is reloaded on the next message.
+   */
+  private evictIfIdle(sessionId: string) {
+    const thread = this.threads.get(sessionId)
+    if (!thread) return
+    if (
+      thread.running ||
+      thread.controller ||
+      thread.slotWait ||
+      thread.memorizing ||
+      this.memoryRunWaits.has(sessionId) ||
+      thread.quietTimer !== undefined ||
+      thread.takeover ||
+      thread.failed ||
+      thread.messages.size > 0 ||
+      thread.sideLog.size > 0 ||
+      thread.next.length > 0 ||
+      thread.answers.size > 0 ||
+      [...thread.waiting.values()].some((n) => n > 0) ||
+      [...thread.harnesses.values()].some(
+        (seat) => seat.parkTimer !== undefined || seat.parking || seat.harness.active,
+      )
+    )
+      return
+    for (const parent of this.sideParents.values()) if (parent === sessionId) return
+    this.threads.delete(sessionId)
+    const parent = this.sideParents.get(sessionId)
+    this.sideParents.delete(sessionId)
+    if (parent) this.evictIfIdle(parent)
+  }
+
   /**
    * The thread came here from another computer (ThreadSpec.moved): what this
    * runner kept of it from before it left is out of date. Each teammate's
@@ -1182,6 +1233,7 @@ export class Threads {
     seat.parkTimer = undefined
     seat.idleSince = undefined
     clearTimeout(thread.quietTimer)
+    thread.quietTimer = undefined
     this.pending++
     const me = spec.teammate.id
     thread.waiting.set(me, (thread.waiting.get(me) ?? 0) + 1)
@@ -1376,13 +1428,16 @@ export class Threads {
           // Kept warm for a person's next message; work in the background gives its memory back.
           const background = inBackground(spec)
           seat.parkTimer = setTimeout(
-            () => this.parkNow(seat),
+            () => this.parkNow(spec.sessionId, seat),
             background ? BACKGROUND_PARK_MS : PARK_AFTER_MS,
           )
           if (!background) seat.idleSince = Date.now()
           thread.lastSpec = spec
           clearTimeout(thread.quietTimer)
-          thread.quietTimer = setTimeout(() => this.memorize(spec.sessionId), QUIET_AFTER_MS)
+          thread.quietTimer = setTimeout(() => {
+            thread.quietTimer = undefined
+            this.memorize(spec.sessionId)
+          }, QUIET_AFTER_MS)
           if (!controller.signal.aborted && !thread.takeover)
             this.handOn(thread, spec, answerOf(seat.turn))
         }
@@ -2232,8 +2287,11 @@ export class Threads {
     if (this.memoryRunWaits.has(sessionId)) return
     this.memoryRunWaits.add(sessionId)
     void this.backgroundRoom()
-      .then((room) => room && this.memorizeNow(sessionId))
-      .finally(() => this.memoryRunWaits.delete(sessionId))
+      .then((room) => (room ? this.memorizeNow(sessionId) : undefined))
+      .finally(() => {
+        this.memoryRunWaits.delete(sessionId)
+        this.evictIfIdle(sessionId)
+      })
   }
 
   private memorizeNow(sessionId: string) {
@@ -2288,6 +2346,7 @@ export class Threads {
       } finally {
         thread.memorizing = false
         this.pending--
+        this.evictIfIdle(sessionId)
       }
     })
   }
@@ -2725,27 +2784,34 @@ export class Threads {
   }
 
   /** Park an idle seat's session now, then put what it has not pushed on GitHub. */
-  private parkNow(seat: Seat) {
+  private parkNow(sessionId: string, seat: Seat) {
     clearTimeout(seat.parkTimer)
     seat.parkTimer = undefined
     seat.idleSince = undefined
+    seat.turn = []
+    seat.parking = true
     void seat.harness
       .park()
       .then(() => seat.harness.backup())
       .catch(console.error)
+      .finally(() => {
+        seat.parking = false
+        this.evictIfIdle(sessionId)
+      })
   }
 
   /**
-   * Idle sessions past the WARM_SEATS latest park now; all of them when the computer is short
+   * Idle sessions past warmSeats() latest park now; all of them when the computer is short
    * of memory (`short`), but those of the thread about to run (`keep`).
    */
   private coolDown(short = false, keep?: string) {
     const idle = [...this.threads.entries()]
       .filter(([sessionId, t]) => !t.running && sessionId !== keep)
-      .flatMap(([, t]) => [...t.harnesses.values()])
-      .filter((seat) => seat.parkTimer !== undefined && seat.idleSince !== undefined)
-      .sort((a, b) => b.idleSince! - a.idleSince!)
-    for (const seat of idle.slice(short ? 0 : Math.max(0, WARM_SEATS))) this.parkNow(seat)
+      .flatMap(([sessionId, t]) => [...t.harnesses.values()].map((seat) => ({ sessionId, seat })))
+      .filter(({ seat }) => seat.parkTimer !== undefined && seat.idleSince !== undefined)
+      .sort((a, b) => b.seat.idleSince! - a.seat.idleSince!)
+    const keepSeats = short ? 0 : Math.max(0, warmSeats())
+    for (const { sessionId, seat } of idle.slice(keepSeats)) this.parkNow(sessionId, seat)
   }
 
   /**

@@ -1022,3 +1022,123 @@ test('shared browser profile helper commands validate bp- users and reject bad n
   )
   assert.match(TEAMMATE_HELPER, /chmod 2750 "\/run\/brigade-browser\/\$2\/\$3"/)
 })
+
+test('setup bounds runner daemon memory and masks PipeWire/WirePlumber for teammate users', () => {
+  const setup = setupScript()
+  assert.match(setup, /brigade-runner\.service\.d\/memory\.conf/)
+  assert.match(setup, /Environment=MALLOC_ARENA_MAX=2/)
+  assert.match(setup, /Environment=NODE_OPTIONS=--max-old-space-size=384/)
+  assert.match(setup, /Environment=BRIGADE_RUNNER_MEMORY_ENV=1/)
+  assert.match(setup, /pipewire\.service pipewire\.socket pipewire-pulse\.service/)
+  assert.match(TEAMMATE_HELPER, /pipewire\.service pipewire\.socket pipewire-pulse\.service/)
+})
+
+test(
+  'shared Docker proxy runs one system unit across teammates without enabling linger at thread start',
+  { skip: !canRun('flock', 'python3') && 'no flock or python3 here' },
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), 'thread-docker-shared-'))
+    try {
+      const bin = join(dir, 'bin')
+      for (const sub of ['bin', 'state', 'netns', 'run', 'user/1500'])
+        mkdirSync(join(dir, sub), { recursive: true })
+      writeFileSync(join(dir, 'subuid'), 'bt-alice:100000:65536\nbt-bob:165536:65536\n')
+      writeFileSync(join(dir, 'docker-proxy.js'), '// supports --shared\n')
+      const stub = (name: string, body: string) =>
+        writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+      stub('id', 'case "$1" in -u) echo 1500 ;; *) exit 0 ;; esac')
+      stub('dockerd-rootless.sh', 'exit 0')
+      stub('newuidmap', 'exit 0')
+      stub('loginctl', 'echo "loginctl $*" >>"$LOG"')
+      stub('chown', 'exit 0')
+      stub(
+        'runuser',
+        [
+          'while [ "$1" != -- ]; do shift; done; shift',
+          '[ "$1" = env ] && shift && [ "$1" = -i ] && shift',
+          'while case "$1" in *=*) true ;; *) false ;; esac; do shift; done',
+          'exec "$@"',
+        ].join('\n'),
+      )
+      stub('docker', 'exit 0')
+      stub('iptables', 'echo "host $*" >>"$LOG"; case "$*" in *" -C "*|"-C "*) exit 1 ;; esac')
+      stub(
+        'ip',
+        'if [ "$1 $2" = "netns exec" ]; then N=$3; shift 4; echo "netns $N $*" >>"$LOG"; case "$*" in *" -C "*|"-C "*) exit 1 ;; esac; fi',
+      )
+      stub(
+        'install',
+        'A=""; while [ $# -gt 0 ]; do case "$1" in -o|-g) shift ;; *) A="$A $1" ;; esac; shift; done; exec /usr/bin/install $A',
+      )
+      const listen = `for D in "$DIR"/run/*/bt-*; do [ -d "$D" ] || continue; [ -S "$D/docker.sock" ] || python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$D/docker.sock"; done`
+      stub(
+        'systemctl',
+        `echo "systemctl $*" >>"$LOG"; case "$*" in *is-active*) [ -e "$DIR/proxy-up" ] ;; *"kill -s HUP"*) ${listen} ;; esac`,
+      )
+      stub('systemd-run', `echo "systemd-run $*" >>"$LOG"; : >"$DIR/proxy-up"; ${listen}`)
+      writeFileSync(
+        join(dir, 'brigade-runner'),
+        `#!/bin/sh\nwhile :; do\n  "${bin}/node" "/opt/brigade/runner/dist/index.js" "$@"\ndone\n`,
+      )
+      stub('node', 'exit 0')
+
+      const helper = THREAD_HELPER.replace('STATE=/run/brigade-threads', `STATE=${dir}/state`)
+        .replace('DOCKER_RUN=/run/brigade-docker', `DOCKER_RUN=${dir}/run`)
+        .replace(
+          'DOCKER_PROXY=/opt/brigade/runner/dist/docker-proxy.js',
+          `DOCKER_PROXY=${dir}/docker-proxy.js`,
+        )
+        .replace('RUNNER=/opt/brigade/bin/brigade-runner', `RUNNER=${dir}/brigade-runner`)
+        .replaceAll('/run/netns/', `${dir}/netns/`)
+        .replaceAll('/run/user/', `${dir}/user/`)
+        .replaceAll('/etc/subuid', `${dir}/subuid`)
+      const log = join(dir, 'log')
+      const call = (args: string[]) => {
+        writeFileSync(log, '')
+        const result = spawnSync('sh', ['-c', helper, 'brigade-thread', ...args], {
+          env: { PATH: `${bin}:/usr/bin:/bin`, LOG: log, DIR: dir },
+          encoding: 'utf8',
+        })
+        return { ...result, log: readFileSync(log, 'utf8') }
+      }
+      writeFileSync(join(dir, 'state', 'cmthread1'), '7\n')
+      writeFileSync(join(dir, 'netns', 'bt-cmthread1'), '')
+      writeFileSync(join(dir, 'state', 'cmthread2'), '8\n')
+      writeFileSync(join(dir, 'netns', 'bt-cmthread2'), '')
+
+      // First teammate starts ONE shared system proxy and does NOT call loginctl enable-linger.
+      const first = call(['docker', 'cmthread1', 'bt-alice'])
+      assert.equal(first.status, 0, first.stderr)
+      assert.equal(first.stdout.trim(), `${dir}/run/cmthread1/bt-alice/docker.sock`)
+      assert.doesNotMatch(first.log, /loginctl/)
+      assert.match(
+        first.log,
+        new RegExp(
+          `systemd-run --quiet --collect --unit=brigade-docker-proxy\\.service -p Restart=on-failure -p Environment=MALLOC_ARENA_MAX=2 ${bin}/node ${dir}/docker-proxy\\.js --shared`,
+        ),
+      )
+
+      // Second teammate reuses the same shared system proxy via SIGHUP (no second process!).
+      const second = call(['docker', 'cmthread2', 'bt-bob'])
+      assert.equal(second.status, 0, second.stderr)
+      assert.doesNotMatch(second.log, /systemd-run/)
+      assert.doesNotMatch(second.log, /loginctl/)
+      assert.match(second.log, /systemctl kill -s HUP brigade-docker-proxy\.service/)
+
+      // browser-mcp bridges the shared MCP hub port into the thread namespace for that teammate only.
+      const mcp = call(['browser-mcp', 'cmthread1', 'bt-alice', '20999'])
+      assert.equal(mcp.status, 0, mcp.stderr)
+      assert.match(
+        mcp.log,
+        /netns bt-cmthread1 -t nat -A OUTPUT -d 127\.0\.0\.1 -p tcp --dport 20999 -m owner --uid-owner bt-alice -j DNAT --to-destination 10\.231\.0\.29/,
+      )
+      assert.match(
+        mcp.log,
+        /host -t nat -A PREROUTING -i btn7 -d 10\.231\.0\.29 -p tcp --dport 20999 -j DNAT --to-destination 127\.0\.0\.1/,
+      )
+      assert.equal(call(['browser-mcp', 'cmthread1', 'bt-alice', '80']).status, 2)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)

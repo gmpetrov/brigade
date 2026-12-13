@@ -10,8 +10,10 @@ import {
   type ContainerCreate,
   dechunk,
   DockerProxy,
+  lookupPasswd,
   publishesAll,
   rewriteCreate,
+  SharedDockerProxy,
   THREAD_LABEL,
 } from '../src/docker-proxy.js'
 
@@ -467,4 +469,118 @@ test('the proxy follows its threads: a new folder gets a socket, one gone loses 
   proxy.scan()
   assert.equal(empty, 1)
   proxy.close()
+})
+
+test('SharedDockerProxy serves multiple teammates from one process with isolated upstreams and ownership', async (t) => {
+  // Keep Unix socket path under macOS's 104-byte sun_path limit.
+  const base = statSync('/dev/shm', { throwIfNoEntry: false })?.isDirectory() ? '/dev/shm' : '/tmp'
+  const root = mkdtempSync(join(base, 'sdp-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+
+  // Two teammates, two threads on the same host port 5432 with different loopback addresses.
+  mkdirSync(join(root, 't1', 'bt-alice'), { recursive: true })
+  writeFileSync(join(root, 't1', 'bt-alice.address'), '127.231.0.7\n')
+  mkdirSync(join(root, 't2', 'bt-bob'), { recursive: true })
+  writeFileSync(join(root, 't2', 'bt-bob.address'), '127.231.0.8\n')
+
+  const aliceUp = join(root, 'a.sock')
+  const bobUp = join(root, 'b.sock')
+  const aliceDocker = await fakeDocker(aliceUp)
+  const bobDocker = await fakeDocker(bobUp)
+  t.after(() => {
+    aliceDocker.server.close()
+    bobDocker.server.close()
+  })
+
+  const chowned: Array<{ path: string; uid: number; gid: number }> = []
+  const published: Array<{ thread: string; user: string }> = []
+  const started: string[] = []
+  let empty = 0
+
+  const shared = new SharedDockerProxy({
+    root,
+    userInfo: (user) =>
+      user === 'bt-alice'
+        ? { uid: 1003, gid: 1003, upstream: aliceUp }
+        : user === 'bt-bob'
+          ? { uid: 1004, gid: 1004, upstream: bobUp }
+          : null,
+    startDocker: async (user) => {
+      started.push(user)
+    },
+    publish: async (thread, user) => {
+      published.push({ thread, user })
+    },
+    chown: (path, uid, gid) => chowned.push({ path, uid, gid }),
+    onEmpty: () => empty++,
+  })
+  t.after(() => shared.close())
+
+  shared.scan()
+  assert.deepEqual(shared.users().sort(), ['bt-alice', 'bt-bob'])
+  const aliceSock = join(root, 't1', 'bt-alice', 'docker.sock')
+  const bobSock = join(root, 't2', 'bt-bob', 'docker.sock')
+  await listening(aliceSock)
+  await listening(bobSock)
+  await sleep(20)
+  assert.ok(chowned.some((c) => c.path === aliceSock && c.uid === 1003 && c.gid === 1003))
+  assert.ok(chowned.some((c) => c.path === bobSock && c.uid === 1004 && c.gid === 1004))
+
+  // Each teammate creates a container on port 5432; each reaches only its own upstream Docker with its own loopback address.
+  const body = JSON.stringify({
+    Image: 'postgres:17',
+    HostConfig: { PortBindings: { '5432/tcp': [{ HostPort: '5432' }] } },
+  })
+  const post = (sock: string) =>
+    new Promise<number>((resolve, reject) => {
+      const req = request(
+        {
+          socketPath: sock,
+          method: 'POST',
+          path: '/v1.45/containers/create',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(body),
+          },
+        },
+        (res) => {
+          res.resume()
+          res.on('end', () => resolve(res.statusCode ?? 0))
+        },
+      )
+      req.on('error', reject)
+      req.end(body)
+    })
+  assert.equal(await post(aliceSock), 201)
+  assert.equal(await post(bobSock), 201)
+  assert.equal(aliceDocker.seen.creates.length, 1)
+  assert.equal(bobDocker.seen.creates.length, 1)
+  assert.equal(
+    aliceDocker.seen.creates[0]!.HostConfig?.PortBindings?.['5432/tcp']?.[0]?.HostIp,
+    '127.231.0.7',
+  )
+  assert.equal(
+    bobDocker.seen.creates[0]!.HostConfig?.PortBindings?.['5432/tcp']?.[0]?.HostIp,
+    '127.231.0.8',
+  )
+  assert.equal(started.length, 0)
+
+  // Removing alice's thread removes only alice; removing bob's triggers onEmpty.
+  rmSync(join(root, 't1'), { recursive: true })
+  shared.scan()
+  assert.deepEqual(shared.users(), ['bt-bob'])
+  assert.equal(empty, 0)
+  rmSync(join(root, 't2'), { recursive: true })
+  shared.scan()
+  assert.deepEqual(shared.users(), [])
+  assert.equal(empty, 1)
+
+  // lookupPasswd parses /etc/passwd format cleanly.
+  const passwd = join(root, 'passwd')
+  writeFileSync(
+    passwd,
+    'root:x:0:0:root:/root:/bin/bash\nbt-alice:x:1003:1004::/home/bt-alice:/bin/bash\n',
+  )
+  assert.deepEqual(lookupPasswd('bt-alice', passwd), { uid: 1003, gid: 1004 })
+  assert.equal(lookupPasswd('bt-missing', passwd), null)
 })

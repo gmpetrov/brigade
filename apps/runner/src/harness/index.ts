@@ -53,11 +53,13 @@ import {
   ensureBrowser,
   exclusiveBrowsers,
   isBrowserTool,
+  prepareProfileRelay,
   startProfileRelay,
   stopProfileRelay,
   threadTabsFile,
   touchBrowser,
 } from '../browsers.js'
+import { browserMcpHub, type BrowserMcpRegistration } from '../browser-mcp-hub.js'
 import { ensureAgentDesktop } from '../agent-desktop.js'
 import { ComputerUseError, computerUseApp, computerUseClient } from '../computer-use.js'
 import { CLOUD } from '../config.js'
@@ -141,7 +143,7 @@ import { createLocalSandboxSession, freePort, stopGroup } from './local-sandbox.
 import { toNative, WINDOWS } from '../windows.js'
 import { SIDE_CHAT_ENV, SIDE_REPLY_ENV } from './side-reply-env.js'
 import { claimHandOver, type HandedOver } from '../hand-over.js'
-import { asTeammate, bridgeBrowser, threadNet } from '../thread-net.js'
+import { asTeammate, bridgeBrowser, bridgeBrowserMcp, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
 import { createPiHarness, endpointOf, piModel, piSkills } from './pi.js'
 import { keyLimits } from '../openrouter.js'
@@ -263,7 +265,7 @@ export type ThreadContext = {
 }
 export type { CredentialRequester } from '../credentials.js'
 
-export { stripApiKeys, usePersonPath } from './env.js'
+export { stripApiKeys, stripRunnerMemoryEnv, usePersonPath } from './env.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -1016,6 +1018,8 @@ export class HarnessThread {
   private readonly given = new Set<string>()
   /** The teammate's browser is being started for this thread (browserUsed). */
   private browserStarting = false
+  /** Lazily starts the host-side filtered CDP relay for a shared browser profile on first use. */
+  private ensureProfileRelay: (() => Promise<void>) | undefined
   private saved: SavedState | undefined
   /**
    * A side chat's first session: the parent's conversation it forks (sideStart), until it has
@@ -2990,6 +2994,7 @@ export class HarnessThread {
     const start = async () => {
       if (profile?.oneThreadAtATime)
         await exclusiveBrowsers.acquire(profile.id, this.spec.sessionId)
+      await this.ensureProfileRelay?.()
       await ensureBrowser(target)
     }
     void start()
@@ -3032,21 +3037,46 @@ export class HarnessThread {
     let credentialBrowser: { port: number; tabsFile: string; runAs?: string } | undefined
     let mcpCacheTabsFile: string | undefined
     let hasProfileRelay = false
+    let ensureProfileRelay: (() => Promise<void>) | undefined
     if (this.runAs) {
       if (sharedProfile) {
         try {
           const port = await browserPort(sharedProfile.id, 'profile')
-          const relay = await startProfileRelay({
+          const preparedRelay = await prepareProfileRelay({
             profileId: sharedProfile.id,
             sessionId: this.spec.sessionId,
             teammateUser: this.runAs,
-            chromePort: port,
-            oneThreadAtATime: sharedProfile.oneThreadAtATime,
           })
+          const relayUser = this.runAs
+          const relaySession = this.spec.sessionId
+          let relayStart: Promise<void> | undefined
+          ensureProfileRelay = () => {
+            if (!relayStart) {
+              relayStart = startProfileRelay({
+                profileId: sharedProfile.id,
+                sessionId: relaySession,
+                teammateUser: relayUser,
+                chromePort: port,
+                oneThreadAtATime: sharedProfile.oneThreadAtATime,
+              }).then(
+                () => undefined,
+                (error) => {
+                  relayStart = undefined
+                  throw error
+                },
+              )
+            }
+            return relayStart
+          }
+          this.ensureProfileRelay = ensureProfileRelay
           hasProfileRelay = true
-          browserTarget = { socket: relay.socketPath }
+          browserTarget = { socket: preparedRelay.socketPath }
           mcpCacheTabsFile = threadTabsFile(this.runAs, this.spec.sessionId)
-          credentialBrowser = { port, tabsFile: relay.tabsFile, runAs: relay.profileUser }
+          credentialBrowser = {
+            port,
+            tabsFile: preparedRelay.tabsFile,
+            runAs: preparedRelay.profileUser,
+          }
         } catch (error) {
           browserError = errorMessage(error)
           console.warn(`no shared browser ${sharedProfile.id} for ${this.runAs}: ${browserError}`)
@@ -3117,25 +3147,78 @@ export class HarnessThread {
       readFile: (file) => this.readFile(file, 1024 * 1024, 'A secret file'),
     })
     const computer = this.computerUse()
+    // For Codex (which has no bridge-level `lazy` flag for stdio MCP), route browser MCP through
+    // the runner's single shared HTTP hub so turns that never browse spawn zero browser-relay
+    // processes. Falls back transparently to stdio when an older thread helper lacks `browser-mcp`.
+    let browserMcpReg: BrowserMcpRegistration | undefined
+    let browserMcpConfig: Record<string, unknown> | undefined
+    if (browserTarget && tabsFile) {
+      if (onPi) {
+        browserMcpConfig = await piMcpServer(
+          browserMcpServer(browserTarget, tabsFile),
+          this.runAs,
+          this.spec.sessionId,
+        )
+      } else if (this.runAs && this.spec.teammate.harness === 'codex') {
+        const stdioServer = browserMcpServer(browserTarget, tabsFile)
+        try {
+          const net = await threadNet(this.spec.sessionId)
+          const hubPort = await browserMcpHub.port()
+          const bridged = net ? await bridgeBrowserMcp(net, this.runAs, hubPort) : true
+          if (bridged) {
+            const runAs = this.runAs
+            const relayEnv = { ...env, HOME: teammateHome(runAs) }
+            const relayEnsure = ensureProfileRelay
+            browserMcpReg = await browserMcpHub.register({
+              cacheDir: join(dirname(this.stateFile), 'browser-mcp'),
+              identity: [
+                stdioServer.command,
+                stdioServer.args[0],
+                stdioServer.args[stdioServer.args.length - 1],
+                typeof browserTarget === 'number' ? 'direct' : 'socket',
+              ],
+              ...(relayEnsure ? { beforeStart: relayEnsure } : {}),
+              spawn: async () => {
+                const { file, args } = asTeammate(runAs, net)
+                return spawn(file, [...args, stdioServer.command, ...stdioServer.args], {
+                  cwd: '/',
+                  env: relayEnv,
+                  stdio: ['pipe', 'pipe', 'pipe'],
+                  detached: true,
+                })
+              },
+              stop: (child) => {
+                try {
+                  child.stdin?.end()
+                } catch {}
+                const timer = setTimeout(() => {
+                  if (child.exitCode === null && child.pid) void stopGroup(child.pid, runAs)
+                }, 2_000)
+                timer.unref?.()
+              },
+            })
+            browserMcpConfig = { url: browserMcpReg.url }
+          } else {
+            browserMcpConfig = stdioServer
+          }
+        } catch (error) {
+          console.warn(
+            `browser MCP hub unavailable for ${this.runAs}, falling back to stdio: ${errorMessage(error)}`,
+          )
+          browserMcpConfig = stdioServer
+        }
+      } else {
+        browserMcpConfig = browserMcpServer(browserTarget, tabsFile, {
+          lazy:
+            this.spec.teammate.harness !== 'codex' && this.spec.teammate.harness !== 'antigravity',
+        })
+      }
+    }
     const { agent, tools, specs, apps, made, model } = createAgent(
       this.spec,
       (call) => this.callWithFiles(call),
       credentials,
-      browserTarget && tabsFile
-        ? {
-            browser: onPi
-              ? await piMcpServer(
-                  browserMcpServer(browserTarget, tabsFile),
-                  this.runAs,
-                  this.spec.sessionId,
-                )
-              : browserMcpServer(browserTarget, tabsFile, {
-                  lazy:
-                    this.spec.teammate.harness !== 'codex' &&
-                    this.spec.teammate.harness !== 'antigravity',
-                }),
-          }
-        : {},
+      browserMcpConfig ? { browser: browserMcpConfig } : {},
       {
         access: this.spec.library,
         folders: this.spec.libraryFolders,
@@ -3264,16 +3347,21 @@ export class HarnessThread {
       // The harness the runner before handed over, which this session attaches to: stopped with it.
       ...(adopt.length ? { adopt } : {}),
     })
-    if (release || hasProfileRelay) {
+    if (release || hasProfileRelay || browserMcpReg) {
       const destroy = sandbox.destroy.bind(sandbox)
       const relayUser = hasProfileRelay ? this.runAs : undefined
       const relaySession = this.spec.sessionId
+      const mcpReg = browserMcpReg
+      const clearEnsure = ensureProfileRelay
       // Its own object (createLocalSandboxSession), whose type says its methods are read-only.
       ;(sandbox as unknown as { destroy: () => Promise<void> }).destroy = async () => {
         try {
           return await destroy()
         } finally {
           release?.()
+          mcpReg?.dispose()
+          if (clearEnsure && this.ensureProfileRelay === clearEnsure)
+            this.ensureProfileRelay = undefined
           if (relayUser) await stopProfileRelay(relaySession, relayUser).catch(() => undefined)
         }
       }
@@ -3285,11 +3373,17 @@ export class HarnessThread {
           tools,
         )
       : undefined
-    const session = await agent.createSession({
-      sessionId: this.key,
-      sandboxSession: sandbox,
-      ...(resume ? { resumeFrom: resume as never } : {}),
-    })
+    let session: HarnessAgentSession
+    try {
+      session = await agent.createSession({
+        sessionId: this.key,
+        sandboxSession: sandbox,
+        ...(resume ? { resumeFrom: resume as never } : {}),
+      })
+    } catch (error) {
+      browserMcpReg?.dispose()
+      throw error
+    }
     // A Google account removed while the session started (account.remove): it does not go on.
     if (account.provider === 'antigravity' && isRemoved(account.id)) {
       await session.destroy().catch(() => undefined)

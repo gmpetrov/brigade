@@ -21,7 +21,15 @@
 // exec, BuildKit's session) included. Only the requests on a connection are
 // read, never the responses, which are relayed as they come.
 import { execFile } from 'node:child_process'
-import { chmodSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs'
+import {
+  chmodSync,
+  chownSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+} from 'node:fs'
 import { request } from 'node:http'
 import { connect, createServer, type Server, type Socket } from 'node:net'
 import { userInfo } from 'node:os'
@@ -30,6 +38,7 @@ import { pathToFileURL } from 'node:url'
 
 export const THREAD_LABEL = 'brigade.thread'
 const THREAD = /^[A-Za-z0-9_-]{1,64}$/
+const USER = /^bt-[a-z0-9]{1,28}$/
 const LOOPBACK = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
 const CREATE = /^(?:\/v[\d.]+)?\/containers\/create(?:\?|$)/
 const STARTS = /^(?:\/v[\d.]+)?\/containers\/[^/?]+\/(?:start|restart)(?:\?|$)/
@@ -336,6 +345,10 @@ export type ProxyOptions = {
   onEmpty?(): void
   /** How long to wait for Docker to answer once started. */
   startTimeoutMs?: number
+  /** File mode applied to each thread socket (default 0o600). */
+  socketMode?: number
+  /** Called once a thread socket is created (e.g. chown to the teammate in shared mode). */
+  onListen?(path: string): void
 }
 
 /** A thread's socket: the file it bound, once bound. */
@@ -372,7 +385,7 @@ export class DockerProxy {
       } catch {
         continue
       }
-      if (!LOOPBACK.test(address) || !statSync(dir, { throwIfNoEntry: false })?.isDirectory())
+      if (!LOOPBACK.test(address) || !lstatSync(dir, { throwIfNoEntry: false })?.isDirectory())
         continue
       seen.add(thread)
       const current = this.servers.get(thread)
@@ -424,7 +437,8 @@ export class DockerProxy {
     server.listen(path, () => {
       try {
         listener.inode = statSync(path).ino
-        chmodSync(path, 0o600)
+        chmodSync(path, this.options.socketMode ?? 0o600)
+        this.options.onListen?.(path)
       } catch {
         // Gone already: bound again at the next scan.
         listener.failed = true
@@ -635,8 +649,152 @@ const run = (file: string, args: string[]) =>
     ),
   )
 
+export type SharedProxyOptions = {
+  /** Where the thread helper makes threads' folders (/run/brigade-docker). */
+  root: string
+  /** Resolve a teammate username to its Linux uid/gid and upstream Docker socket, or null. */
+  userInfo(user: string): { uid: number; gid: number; upstream: string } | null
+  /** Start that teammate's rootless Docker on first use. */
+  startDocker(user: string): Promise<void>
+  /** Make a thread's published ports its own (the thread helper's docker-ports). */
+  publish(thread: string, user: string): Promise<void>
+  /** No thread left for any teammate: the shared proxy has nothing to do. */
+  onEmpty?(): void
+  /** How long to wait for Docker to answer once started. */
+  startTimeoutMs?: number
+  /** Custom socket ownership setter (default fs.chownSync; injectable for tests). */
+  chown?: (path: string, uid: number, gid: number) => void
+}
+
+/**
+ * One Docker proxy shared by every teammate on a cloud computer (`--shared`): avoids running one
+ * Node.js process per teammate 24/7. Each teammate still keeps its own rootless Docker daemon,
+ * event stream and per-thread sockets (chowned to `<user>:<user>` 0600 inside root:<user> 0750
+ * directories, so teammates can never reach or replace each other's sockets).
+ */
+export class SharedDockerProxy {
+  private readonly proxies = new Map<string, DockerProxy>()
+
+  constructor(private readonly options: SharedProxyOptions) {}
+
+  scan() {
+    const { root } = this.options
+    const seenUsers = new Set<string>()
+    let threads: string[] = []
+    try {
+      threads = readdirSync(root)
+    } catch {
+      // None yet.
+    }
+    for (const thread of threads) {
+      if (!THREAD.test(thread)) continue
+      let entries: string[] = []
+      try {
+        entries = readdirSync(join(root, thread))
+      } catch {
+        continue
+      }
+      for (const entry of entries) {
+        if (!entry.endsWith('.address')) continue
+        const user = entry.slice(0, -'.address'.length)
+        if (!USER.test(user)) continue
+        const dir = join(root, thread, user)
+        if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) continue
+        seenUsers.add(user)
+      }
+    }
+    const setOwner = this.options.chown ?? chownSync
+    for (const user of seenUsers) {
+      let proxy = this.proxies.get(user)
+      if (!proxy) {
+        const info = this.options.userInfo(user)
+        if (!info) continue
+        proxy = new DockerProxy({
+          user,
+          root,
+          upstream: info.upstream,
+          startDocker: () => this.options.startDocker(user),
+          publish: (thread) => this.options.publish(thread, user),
+          ...(this.options.startTimeoutMs !== undefined
+            ? { startTimeoutMs: this.options.startTimeoutMs }
+            : {}),
+          socketMode: 0o600,
+          onListen: (path) => setOwner(path, info.uid, info.gid),
+        })
+        this.proxies.set(user, proxy)
+      }
+      proxy.scan()
+      if (proxy.threads().length === 0) {
+        proxy.close()
+        this.proxies.delete(user)
+      }
+    }
+    for (const [user, proxy] of this.proxies) {
+      if (!seenUsers.has(user)) {
+        proxy.close()
+        this.proxies.delete(user)
+      }
+    }
+    if (this.proxies.size === 0) this.options.onEmpty?.()
+  }
+
+  users() {
+    return [...this.proxies.keys()]
+  }
+
+  threads(user?: string) {
+    if (user !== undefined) return this.proxies.get(user)?.threads() ?? []
+    return [...this.proxies.values()].flatMap((p) => p.threads())
+  }
+
+  close() {
+    for (const proxy of this.proxies.values()) proxy.close()
+    this.proxies.clear()
+  }
+}
+
+/** Look up a Linux user's uid and gid from /etc/passwd without forking. */
+export function lookupPasswd(
+  user: string,
+  passwdPath = '/etc/passwd',
+): { uid: number; gid: number } | null {
+  try {
+    const text = readFileSync(passwdPath, 'utf8')
+    const prefix = `${user}:`
+    for (const line of text.split('\n')) {
+      if (!line.startsWith(prefix)) continue
+      const parts = line.split(':')
+      const uid = Number(parts[2])
+      const gid = Number(parts[3])
+      if (Number.isInteger(uid) && Number.isInteger(gid)) return { uid, gid }
+    }
+  } catch {
+    // Missing or unreadable passwd.
+  }
+  return null
+}
+
+/** One shared system unit (`brigade-docker-proxy.service`) serving all teammates until empty. */
+function mainShared() {
+  const shared = new SharedDockerProxy({
+    root: '/run/brigade-docker',
+    userInfo: (user) => {
+      const ids = lookupPasswd(user)
+      return ids ? { ...ids, upstream: `/run/user/${ids.uid}/docker.sock` } : null
+    },
+    startDocker: (user) => run('/usr/local/sbin/brigade-thread', ['docker-start', user]),
+    publish: (thread, user) =>
+      run('/usr/local/sbin/brigade-thread', ['docker-ports', thread, user]),
+    onEmpty: () => process.exit(0),
+  })
+  process.on('SIGHUP', () => shared.scan())
+  setInterval(() => shared.scan(), 60_000).unref()
+  shared.scan()
+}
+
 /** As the teammate's user unit (the thread helper's `docker` starts it): until no thread is left. */
 function main() {
+  if (process.argv.includes('--shared')) return mainShared()
   const user = userInfo().username
   const runtime = process.env.XDG_RUNTIME_DIR || `/run/user/${userInfo().uid}`
   const path = '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'
