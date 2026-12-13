@@ -32,7 +32,10 @@ export type IncludedPeriod = { start: Date; end: Date }
  * billing.ts's paid period. billing.ts imports this module (ensureIncludedAI), so it is read lazily.
  */
 export const includedSource = {
-  key: (): string | undefined => env.INCLUDED_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY,
+  key: (): string | undefined => {
+    const key = env.INCLUDED_OPENROUTER_API_KEY?.trim()
+    return key && key !== env.OPENROUTER_API_KEY?.trim() ? key : undefined
+  },
   period: async (workspaceId: string): Promise<IncludedPeriod | null> => {
     const { includedPeriod } = await import('./billing.js')
     return includedPeriod(workspaceId)

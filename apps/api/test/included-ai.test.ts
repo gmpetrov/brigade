@@ -36,7 +36,7 @@ const database = await Promise.race([
   new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000)),
 ]).catch(() => false)
 
-test('a dedicated included key takes precedence without changing the dictation key', async () => {
+test('AI included stays off without a dedicated key distinct from dictation', async () => {
   const { env } = await import('../src/config.js')
   const original = env.INCLUDED_OPENROUTER_API_KEY
   const shared = env.OPENROUTER_API_KEY
@@ -46,7 +46,11 @@ test('a dedicated included key takes precedence without changing the dictation k
     assert.equal(ai.includedSource.key(), 'test-included')
     assert.equal(env.OPENROUTER_API_KEY, 'test-dictation')
     env.INCLUDED_OPENROUTER_API_KEY = undefined
-    assert.equal(ai.includedSource.key(), 'test-dictation')
+    assert.equal(ai.includedAvailable(), false)
+    env.INCLUDED_OPENROUTER_API_KEY = ' test-dictation '
+    assert.equal(ai.includedAvailable(), false)
+    env.INCLUDED_OPENROUTER_API_KEY = '  '
+    assert.equal(ai.includedAvailable(), false)
   } finally {
     env.INCLUDED_OPENROUTER_API_KEY = original
     env.OPENROUTER_API_KEY = shared
@@ -637,7 +641,7 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
   }
 
   const settled = async () => {
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 250; i++) {
       const call = await prisma.includedAiCall.findFirst({
         where: { workspaceId, settledAt: { not: null } },
       })
@@ -793,6 +797,36 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
       })
     } finally {
       fake.restore()
+    }
+  })
+
+  test('an interrupted stream with a recovered price never reports initial token counts as totals', async () => {
+    const before = proxy.upstream.fetch
+    proxy.upstream.fetch = async (url) =>
+      String(url).includes('/generation?')
+        ? Response.json({ data: { total_cost: 0.0012 } })
+        : new Response(
+            sse([
+              {
+                type: 'message_start',
+                message: { id: 'gen-cut', usage: { input_tokens: 5, output_tokens: 1 } },
+              },
+            ]),
+            { headers: { 'content-type': 'text/event-stream' } },
+          )
+    try {
+      const response = await post(
+        { model: HAIKU.id, stream: true, messages: [] },
+        runnerToken,
+        '/v1/messages',
+      )
+      await response.text()
+      const row = await settled()
+      assert.equal(row.providerCostMicros, 1200n)
+      assert.equal(row.inputTokens, null)
+      assert.equal(row.outputTokens, null)
+    } finally {
+      proxy.upstream.fetch = before
     }
   })
 
@@ -1011,7 +1045,7 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
       assert.equal(sent[0]!.auth, 'Bearer sk-or-test')
       assert.equal(sent[0]!.body.max_tokens, GLM.maxOutput)
       // Settled once the stream ended (in the same tick here, after the last read).
-      for (let i = 0; i < 50; i++) {
+      for (let i = 0; i < 250; i++) {
         const call = await prisma.includedAiCall.findFirst({
           where: { workspaceId, settledAt: { not: null } },
         })

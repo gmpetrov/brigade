@@ -112,7 +112,9 @@ A Checkout reservation locks the workspace, organization, person and normalized 
 duplicate claims. It grants no compute. The same person can retry in the same workspace after
 abandoning Checkout. The Stripe return and webhook reconcile the subscription under the workspace
 billing lock. While `trialing`, Starter gets 10 cloud hours. Exhaustion pauses work without
-advancing the first charge. The first paid period starts with 100 hours. AI included and Max
+advancing the first charge. A failed first charge keeps Cloud paused. Brigade stores this
+as `trial_payment_due` and reports `past_due` with `active: false` until Stripe confirms payment.
+Later renewals retain the normal retry grace period. The first paid period starts with 100 hours. AI included and Max
 keep their immediate paid Checkout. Legacy reservations have their own clock in `src/trial.ts`.
 
 ## AI included

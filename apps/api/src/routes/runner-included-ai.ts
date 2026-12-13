@@ -581,7 +581,14 @@ async function relay(c: Ctx, protocol: IncludedProtocol) {
     if (result.generationId) {
       const cost = await generationCost(result.generationId, key!, { fetcher: upstream.fetch })
       if (cost !== undefined && Number.isFinite(cost) && cost > 0)
-        return settle({ ...result, costUsd: cost, source: 'generation' })
+        return settle({
+          generationId: result.generationId,
+          upstreamStatus,
+          costUsd: cost,
+          source: 'generation',
+          // A recovered charge does not make an interrupted stream's counters final.
+          ...(complete && { inputTokens: result.inputTokens, outputTokens: result.outputTokens }),
+        })
     }
     return settle({
       generationId: result.generationId,

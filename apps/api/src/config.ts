@@ -187,7 +187,7 @@ const Env = z.object({
    * provider's transcription models (OpenRouter's x-ai/grok-stt-1.0, say).
    */
   OPENROUTER_API_KEY: z.string().optional(),
-  /** Optional dedicated key with its own provider spending limit for AI included. */
+  /** Dedicated key required with its own provider spending limit for AI included. */
   INCLUDED_OPENROUTER_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   DICTATION_MODEL: z.string().optional(),

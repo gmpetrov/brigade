@@ -10,8 +10,8 @@ and `harness/{included,pi}.ts`.
 ## No key on the computer
 
 Set the API Worker's `INCLUDED_OPENROUTER_API_KEY` secret to a dedicated key with a provider
-spending limit. Without it, the proxy uses `OPENROUTER_API_KEY`, which dictation can also use.
-Dictation is outside this ledger. Without either key, the offer is off. Only the API has the key.
+spending limit. The offer and proxy stay off if the key is missing or matches the dictation
+key (`OPENROUTER_API_KEY`). Dictation is outside this ledger. Only the API has the key.
 
 - The workspace's **included account** is an OpenRouter account (`Account.provider` `openrouter`,
   `Account.included`) on its cloud computer, shared by every member as every account there is.

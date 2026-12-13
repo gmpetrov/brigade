@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { audit } from '../audit.js'
 import {
+  TRIAL_PAYMENT_DUE,
   billingEnabled,
   entitles,
   hoursOfTier,
@@ -64,7 +65,7 @@ export const billing = new Hono<AppEnv>()
           included: usage.includedHours,
           resetsAt: usage.resetsAt.toISOString(),
         },
-        status: plan.status,
+        status: plan.status === TRIAL_PAYMENT_DUE ? 'past_due' : plan.status,
         active,
         // Given by hand, with no Stripe subscription behind it: nothing to manage.
         complimentary: !plan.stripeSubscriptionId,

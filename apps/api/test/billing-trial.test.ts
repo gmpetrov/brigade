@@ -358,9 +358,16 @@ test(
       (await billing.cloudAccess(workspaceId, new Date((nowS + 8 * 86400) * 1000))).ok,
       false,
     )
-    sub.status = 'active'
+    sub.status = 'past_due'
+    sub.trial_end = nowS
     sub.items.data[0].current_period_start = nowS
     sub.items.data[0].current_period_end = nowS + 30 * 86400
+    for (let retry = 0; retry < 2; retry++) {
+      await sync()
+      assert.equal(await billing.cloudEntitled(workspaceId), false)
+      assert.equal(await billing.planEntitled(workspaceId), false)
+    }
+    sub.status = 'active'
     await sync()
     assert.equal(await billing.cloudEntitled(workspaceId), true)
     const usage = await billing.starterUsage(
@@ -370,6 +377,10 @@ test(
     )
     assert.equal(usage.includedHours, 100)
     assert.equal(usage.usedHours, 0)
+    // An established subscriber keeps the normal grace period for later renewals.
+    sub.status = 'past_due'
+    await sync()
+    assert.equal(await billing.cloudEntitled(workspaceId), true)
   },
 )
 

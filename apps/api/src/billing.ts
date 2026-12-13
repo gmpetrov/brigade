@@ -98,10 +98,9 @@ export const includedHooks = {
   ensure: (workspaceId: string) => ensureIncludedAI(workspaceId),
 }
 
-/**
- * The statuses that keep the cloud computer. past_due too: Stripe retries the payment for a
- * while, and only once it gives up (unpaid or canceled) does the workspace lose it.
- */
+// Stripe retries renewals with a grace period. A failed first charge after a trial
+// must stay distinct across webhook retries until the subscription becomes active.
+export const TRIAL_PAYMENT_DUE = 'trial_payment_due'
 const ENTITLED = ['active', 'trialing', 'past_due']
 
 export const entitles = (status: string) => ENTITLED.includes(status)
@@ -123,6 +122,8 @@ export async function workspacePlan(workspaceId: string, db: Db = prisma) {
 export function pickPlan<T extends { status: string; periodStart: Date | null }>(rows: T[]) {
   const entitled = rows.find((row) => entitles(row.status))
   if (entitled) return entitled
+  const retrying = rows.find((row) => row.status === TRIAL_PAYMENT_DUE)
+  if (retrying) return retrying
   const ended = rows.filter((row) => row.status !== 'incomplete')
   return (
     ended.sort((a, b) => (b.periodStart?.getTime() ?? 0) - (a.periodStart?.getTime() ?? 0))[0] ??
@@ -397,10 +398,18 @@ export async function savePlan(
           where: { id: rowId, workspaceId, stripeSubscriptionId: null },
         })
       : null)
-  const saved = await (row
-    ? tx.billingSubscription.update({ where: { id: row.id }, data: state })
-    : tx.billingSubscription.create({ data: { workspaceId, plan: CLOUD_PLAN.name, ...state } }))
+  // The first event we receive may already be past_due. Stripe retains trial_end
+  // on renewals, so an observed active subscription takes precedence.
   const before = row?.status ?? null
+  const awaitingFirstPayment =
+    subscription.status === 'past_due' &&
+    (before === 'trialing' ||
+      before === TRIAL_PAYMENT_DUE ||
+      ((!before || before === 'incomplete') && !!subscription.trial_end))
+  const stored = awaitingFirstPayment ? { ...state, status: TRIAL_PAYMENT_DUE } : state
+  const saved = await (row
+    ? tx.billingSubscription.update({ where: { id: row.id }, data: stored })
+    : tx.billingSubscription.create({ data: { workspaceId, plan: CLOUD_PLAN.name, ...stored } }))
   // A plan takes over from the free trial for good.
   if (entitles(subscription.status)) await endTrialForPlan(tx, workspaceId)
   // Of a person who came from a Google ad: Google Ads' conversion, with its price, kept with
@@ -431,7 +440,7 @@ function trackPlanChange(
   subscription: Stripe.Subscription,
 ) {
   const after = subscription.status
-  if (before === after) return
+  if (before === after || (before === TRIAL_PAYMENT_DUE && after === 'past_due')) return
   identifyWorkspace(workspaceId)
   const event =
     after === 'trialing'
@@ -732,6 +741,10 @@ export async function startCheckout(input: {
       if (await beingDeleted(tx, organizationId, workspaceId))
         throw new HTTPException(409, { message: 'This workspace is being deleted' })
       const current = await workspacePlan(workspaceId, tx)
+      if (current?.status === TRIAL_PAYMENT_DUE)
+        throw new HTTPException(409, {
+          message: 'Update your card in Manage billing to start your paid plan',
+        })
       if (current && entitles(current.status))
         throw new HTTPException(409, { message: 'This workspace already has Brigade Cloud' })
       if (input.trial) {
