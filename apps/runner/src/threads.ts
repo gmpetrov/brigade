@@ -1020,7 +1020,6 @@ export class Threads {
       thread.messages.size > 0 ||
       thread.sideLog.size > 0 ||
       thread.next.length > 0 ||
-      thread.answers.size > 0 ||
       [...thread.waiting.values()].some((n) => n > 0) ||
       [...thread.harnesses.values()].some(
         (seat) => seat.parkTimer !== undefined || seat.parking || seat.harness.active,

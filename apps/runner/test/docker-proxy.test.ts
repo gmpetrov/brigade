@@ -10,6 +10,7 @@ import {
   type ContainerCreate,
   dechunk,
   DockerProxy,
+  isSafeSharedDir,
   lookupPasswd,
   publishesAll,
   rewriteCreate,
@@ -480,21 +481,43 @@ test('SharedDockerProxy serves multiple teammates from one process with isolated
   // Two teammates, two threads on the same host port 5432 with different loopback addresses.
   mkdirSync(join(root, 't1', 'bt-alice'), { recursive: true })
   writeFileSync(join(root, 't1', 'bt-alice.address'), '127.231.0.7\n')
+  writeFileSync(join(root, 't1', 'bt-alice.shared'), '')
   mkdirSync(join(root, 't2', 'bt-bob'), { recursive: true })
   writeFileSync(join(root, 't2', 'bt-bob.address'), '127.231.0.8\n')
+  writeFileSync(join(root, 't2', 'bt-bob.shared'), '')
+  // A third legacy teammate folder (no `.shared` marker) still served by a per-user proxy.
+  mkdirSync(join(root, 't3', 'bt-legacy'), { recursive: true })
+  writeFileSync(join(root, 't3', 'bt-legacy.address'), '127.231.0.9\n')
 
   const aliceUp = join(root, 'a.sock')
   const bobUp = join(root, 'b.sock')
+  const legacyUp = join(root, 'l.sock')
   const aliceDocker = await fakeDocker(aliceUp)
   const bobDocker = await fakeDocker(bobUp)
+  const legacyDocker = await fakeDocker(legacyUp)
   t.after(() => {
     aliceDocker.server.close()
     bobDocker.server.close()
+    legacyDocker.server.close()
   })
+
+  const legacyProxy = new DockerProxy({
+    user: 'bt-legacy',
+    root,
+    upstream: legacyUp,
+    startDocker: async () => undefined,
+    publish: async () => undefined,
+  })
+  t.after(() => legacyProxy.close())
+  legacyProxy.scan()
+  const legacySock = join(root, 't3', 'bt-legacy', 'docker.sock')
+  await listening(legacySock)
+  const legacyInodeBefore = statSync(legacySock).ino
 
   const chowned: Array<{ path: string; uid: number; gid: number }> = []
   const published: Array<{ thread: string; user: string }> = []
   const started: string[] = []
+  const upstreamUsers: string[] = []
   let empty = 0
 
   const shared = new SharedDockerProxy({
@@ -504,7 +527,13 @@ test('SharedDockerProxy serves multiple teammates from one process with isolated
         ? { uid: 1003, gid: 1003, upstream: aliceUp }
         : user === 'bt-bob'
           ? { uid: 1004, gid: 1004, upstream: bobUp }
-          : null,
+          : user === 'bt-legacy'
+            ? { uid: 1005, gid: 1005, upstream: legacyUp }
+            : null,
+    connectUpstream: (user, info) => {
+      upstreamUsers.push(user)
+      return connect({ path: info.upstream, allowHalfOpen: true })
+    },
     startDocker: async (user) => {
       started.push(user)
     },
@@ -517,7 +546,9 @@ test('SharedDockerProxy serves multiple teammates from one process with isolated
   t.after(() => shared.close())
 
   shared.scan()
+  // Legacy teammate without `.shared` marker is untouched (not claimed, socket inode preserved).
   assert.deepEqual(shared.users().sort(), ['bt-alice', 'bt-bob'])
+  assert.equal(statSync(legacySock).ino, legacyInodeBefore)
   const aliceSock = join(root, 't1', 'bt-alice', 'docker.sock')
   const bobSock = join(root, 't2', 'bt-bob', 'docker.sock')
   await listening(aliceSock)
@@ -525,6 +556,12 @@ test('SharedDockerProxy serves multiple teammates from one process with isolated
   await sleep(20)
   assert.ok(chowned.some((c) => c.path === aliceSock && c.uid === 1003 && c.gid === 1003))
   assert.ok(chowned.some((c) => c.path === bobSock && c.uid === 1004 && c.gid === 1004))
+
+  // Closing the legacy proxy removes only its own socket, never touching shared sockets.
+  legacyProxy.close()
+  await sleep(20)
+  assert.ok(statSync(aliceSock).isSocket())
+  assert.ok(statSync(bobSock).isSocket())
 
   // Each teammate creates a container on port 5432; each reaches only its own upstream Docker with its own loopback address.
   const body = JSON.stringify({
@@ -553,6 +590,8 @@ test('SharedDockerProxy serves multiple teammates from one process with isolated
     })
   assert.equal(await post(aliceSock), 201)
   assert.equal(await post(bobSock), 201)
+  assert.ok(upstreamUsers.includes('bt-alice'))
+  assert.ok(upstreamUsers.includes('bt-bob'))
   assert.equal(aliceDocker.seen.creates.length, 1)
   assert.equal(bobDocker.seen.creates.length, 1)
   assert.equal(
@@ -564,6 +603,14 @@ test('SharedDockerProxy serves multiple teammates from one process with isolated
     '127.231.0.8',
   )
   assert.equal(started.length, 0)
+
+  // isSafeSharedDir enforces root ownership when requireRoot is true (non-root temp dir is rejected).
+  if (process.getuid?.() !== 0) {
+    assert.equal(
+      isSafeSharedDir(join(root, 't1', 'bt-alice'), join(root, 't1', 'bt-alice.shared'), true),
+      false,
+    )
+  }
 
   // Removing alice's thread removes only alice; removing bob's triggers onEmpty.
   rmSync(join(root, 't1'), { recursive: true })

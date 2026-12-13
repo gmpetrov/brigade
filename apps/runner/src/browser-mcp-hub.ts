@@ -10,7 +10,7 @@
 // inside the thread's namespaces, replays the handshake, and forwards JSON-RPC requests until the
 // turn ends.
 import type { ChildProcess } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import {
   mkdirSync,
   readdirSync,
@@ -43,8 +43,14 @@ type Handshake = {
 export type BrowserMcpSlot = {
   /** What the tool list depends on besides the handshake (binary, relay path, target kind). */
   identity: unknown
-  /** Where cached handshakes are stored (shared across turns/teammates in runner state). */
+  /** Where cached handshakes (and the hub's HMAC secret) are stored in runner state. */
   cacheDir?: string
+  /**
+   * Stable per-session key (e.g. HarnessThread's `key`). When set with `cacheDir`, the route token
+   * is HMAC-derived from a runner-private secret so a live Codex bridge handed over across a runner
+   * restart keeps reaching the same `/mcp/<token>` route on the new runner.
+   */
+  tokenKey?: string
   /** Optional async hook run once right before spawning the child (e.g. lazy profile relay). */
   beforeStart?: () => Promise<void>
   /** Spawn the stdio MCP child (e.g. `browser-relay.js` as the teammate in the thread's netns). */
@@ -93,6 +99,30 @@ function readHandshake(file: string): Handshake | undefined {
   }
 }
 
+const SECRET_FILE = '.secret'
+
+function loadOrCreateSecret(dir: string): Buffer {
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const file = join(dir, SECRET_FILE)
+  try {
+    const existing = readFileSync(file)
+    if (existing.length >= 32) return existing
+  } catch {
+    // Not created yet.
+  }
+  const fresh = randomBytes(32)
+  try {
+    writeFileSync(file, fresh, { mode: 0o600, flag: 'wx' })
+    return fresh
+  } catch {
+    // Another concurrent caller created it first (EEXIST).
+    const loaded = readFileSync(file)
+    if (loaded.length >= 32) return loaded
+    writeFileSync(file, fresh, { mode: 0o600 })
+    return fresh
+  }
+}
+
 function keepHandshake(dir: string, file: string, handshake: Handshake) {
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -100,6 +130,7 @@ function keepHandshake(dir: string, file: string, handshake: Handshake) {
     writeFileSync(partial, JSON.stringify(handshake), { mode: 0o600 })
     renameSync(partial, file)
     for (const name of readdirSync(dir)) {
+      if (name === SECRET_FILE) continue
       const other = join(dir, name)
       if (Date.now() - statSync(other).mtimeMs > HANDSHAKE_KEEP_MS) rmSync(other, { force: true })
     }
@@ -219,8 +250,20 @@ class SlotState {
       ) {
         return { jsonrpc: '2.0', id, result: this.known.tools }
       }
-      // First real call (e.g. tools/call) after a cached handshake: lazy-start and replay init.
-      return this.forward(message, Boolean(this.initializeReq))
+      // First real call (e.g. tools/call) after a cached handshake — or after a live runner
+      // handover where the harness already ran `initialize` against the previous runner.
+      if (!this.initializeReq) {
+        this.initializeReq = {
+          jsonrpc: '2.0',
+          method: 'initialize',
+          params: {
+            protocolVersion: '2025-03-26',
+            capabilities: {},
+            clientInfo: { name: 'brigade-hub', version: '1' },
+          },
+        }
+      }
+      return this.forward(message, true)
     }
 
     // Backend already running (or starting).
@@ -515,7 +558,15 @@ export class BrowserMcpHub {
   /** Register a turn's browser MCP route; returns its loopback URL and a dispose callback. */
   async register(slot: BrowserMcpSlot): Promise<BrowserMcpRegistration> {
     const port = await this.port()
-    const token = randomBytes(24).toString('hex')
+    const token =
+      slot.tokenKey && slot.cacheDir
+        ? createHmac('sha256', loadOrCreateSecret(slot.cacheDir))
+            .update(slot.tokenKey)
+            .digest('hex')
+            .slice(0, 48)
+        : randomBytes(24).toString('hex')
+    const prev = this.slots.get(token)
+    if (prev) prev.dispose()
     const state = new SlotState(slot)
     this.slots.set(token, state)
     return {

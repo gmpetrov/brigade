@@ -198,6 +198,58 @@ test('BrowserMcpHub caches handshake across turns, spawns zero processes when id
   turn2.dispose()
 })
 
+test('BrowserMcpHub preserves session URL across runner handover and replays initialize on tools/call', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'browser-mcp-handover-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const cacheDir = join(dir, 'cache')
+  const fakeMcp = writeFakeMcpServer(dir)
+
+  // Runner v1 registers session with stable tokenKey, then stops (simulating runner handover).
+  const hub1 = new BrowserMcpHub()
+  const port = await hub1.port()
+  const reg1 = await hub1.register({
+    tokenKey: 'sess-handover-1',
+    identity: ['fake-mcp', 'v1'],
+    cacheDir,
+    spawn: async () => spawn(process.execPath, [fakeMcp], { stdio: ['pipe', 'pipe', 'pipe'] }),
+  })
+  await hub1.close()
+
+  // Runner v2 binds the same port and re-registers the adopted session with the same tokenKey.
+  const hub2 = new BrowserMcpHub({ preferredPort: port })
+  t.after(() => hub2.close())
+  let spawns = 0
+  const reg2 = await hub2.register({
+    tokenKey: 'sess-handover-1',
+    identity: ['fake-mcp', 'v1'],
+    cacheDir,
+    spawn: async () => {
+      spawns++
+      return spawn(process.execPath, [fakeMcp], { stdio: ['pipe', 'pipe', 'pipe'] })
+    },
+  })
+  assert.equal(
+    reg2.url,
+    reg1.url,
+    'adopted session must keep the exact same MCP URL across restart',
+  )
+
+  // Live Codex bridge calls tools/call directly on the old URL without sending a fresh initialize.
+  const call = await postRpc(reg1.url, {
+    jsonrpc: '2.0',
+    id: 99,
+    method: 'tools/call',
+    params: { name: 'browser_snapshot', arguments: {} },
+  })
+  assert.equal(call.status, 200)
+  assert.equal(spawns, 1)
+  assert.equal(
+    (call.body?.result as { content: { text: string }[] }).content[0]?.text,
+    'ok:browser_snapshot:init=true',
+  )
+  reg2.dispose()
+})
+
 test('Threads evicts completely idle threads after parking and quiet pass finish', async () => {
   const home = mkdtempSync(join(tmpdir(), 'brigade-evict-'))
   const prevHome = process.env.BRIGADE_HOME
@@ -273,18 +325,31 @@ test('Threads evicts completely idle threads after parking and quiet pass finish
     // Trigger park + quiet memorize manually so the test doesn't wait 5 minutes for module-level constants.
     await new Promise((r) => setTimeout(r, 120))
     const internals = threads as unknown as {
-      threads: Map<string, { quietTimer?: NodeJS.Timeout; harnesses: Map<string, unknown> }>
+      threads: Map<
+        string,
+        {
+          quietTimer?: NodeJS.Timeout
+          harnesses: Map<string, unknown>
+          answers: Map<string, number>
+        }
+      >
       parkNow: (sessionId: string, seat: unknown) => void
       memorize: (sessionId: string) => void
     }
     const t = internals.threads.get('evict-me')
     assert.ok(t, 'thread is still tracked before quiet pass finishes')
+    // Simulate a previously answered question/ticket (answers counter stays non-zero).
+    t.answers.set('mark', 1)
     clearTimeout(t.quietTimer)
     t.quietTimer = undefined
     internals.parkNow('evict-me', t.harnesses.get('mark'))
     internals.memorize('evict-me')
     await new Promise((r) => setTimeout(r, 100))
-    assert.equal(threads.trackedCount, 0, 'idle thread should be evicted once parked and memorized')
+    assert.equal(
+      threads.trackedCount,
+      0,
+      'idle thread should be evicted once parked and memorized, even after answered asks',
+    )
   } finally {
     if (prevHome === undefined) delete process.env.BRIGADE_HOME
     else process.env.BRIGADE_HOME = prevHome

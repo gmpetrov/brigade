@@ -1110,6 +1110,7 @@ test(
       const first = call(['docker', 'cmthread1', 'bt-alice'])
       assert.equal(first.status, 0, first.stderr)
       assert.equal(first.stdout.trim(), `${dir}/run/cmthread1/bt-alice/docker.sock`)
+      assert.equal(existsSync(join(dir, 'run', 'cmthread1', 'bt-alice.shared')), true)
       assert.doesNotMatch(first.log, /loginctl/)
       assert.match(
         first.log,

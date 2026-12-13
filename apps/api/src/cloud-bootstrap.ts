@@ -834,6 +834,24 @@ case "\${1:-}" in
     R="$DOCKER_RUN/$2/$3"
     install -d -m 755 "$DOCKER_RUN" "$DOCKER_RUN/$2"
     if shared_proxy; then
+      # Stop any legacy per-user proxy of this teammate first so it cannot unlink the shared
+      # proxy's sockets, then migrate this teammate's own legacy folders to root-owned 0750 dirs
+      # marked .shared. Other teammates' legacy folders have no .shared marker and stay untouched.
+      if [ -S "/run/user/$(id -u "$3")/bus" ]; then
+        as_user "$3" systemctl --user stop brigade-docker-proxy.service 2>/dev/null || true
+      fi
+      for AF in "$DOCKER_RUN"/*/"$3".address; do
+        [ -f "$AF" ] || continue
+        MT=\${AF#"$DOCKER_RUN/"}
+        MT=\${MT%%/*}
+        MD="$DOCKER_RUN/$MT/$3"
+        [ -d "$MD" ] && [ ! -L "$MD" ] || continue
+        [ -f "$DOCKER_RUN/$MT/$3.shared" ] && continue
+        chown root:"$3" "$MD" 2>/dev/null || true
+        chmod 750 "$MD"
+        rm -f "$MD/docker.sock"
+        : >"$DOCKER_RUN/$MT/$3.shared"
+      done
       # Owned by root:<user> (0750): the teammate reaches its socket inside, never replaces it.
       install -d -o root -g "$3" -m 750 "$R"
       chown root:"$3" "$R" 2>/dev/null || true
@@ -841,10 +859,7 @@ case "\${1:-}" in
       # Beside the teammate's folder, never in it: root writes no file the teammate could have
       # made a link to another.
       loop_addr "$(index "$2")" >"$DOCKER_RUN/$2/$3.address"
-      # Stop any legacy per-user proxy left from before the runner updated to --shared.
-      if [ -S "/run/user/$(id -u "$3")/bus" ]; then
-        as_user "$3" systemctl --user stop brigade-docker-proxy.service 2>/dev/null || true
-      fi
+      : >"$DOCKER_RUN/$2/$3.shared"
       docker_proxy_shared "$R"
     else
       user_session "$3"
@@ -896,7 +911,7 @@ case "\${1:-}" in
     thread_ok "$2"
     user_ok "$3"
     docker_lock "$3"
-    rm -rf "\${DOCKER_RUN:?}/$2/$3" "$DOCKER_RUN/$2/$3.address"
+    rm -rf "\${DOCKER_RUN:?}/$2/$3" "$DOCKER_RUN/$2/$3.address" "$DOCKER_RUN/$2/$3.shared"
     rmdir "$DOCKER_RUN/$2" 2>/dev/null || true
     systemctl kill -s HUP brigade-docker-proxy.service 2>/dev/null || true
     if [ -S "/run/user/$(id -u "$3")/bus" ]; then

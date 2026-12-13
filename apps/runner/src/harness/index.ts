@@ -3171,6 +3171,7 @@ export class HarnessThread {
             const relayEnsure = ensureProfileRelay
             browserMcpReg = await browserMcpHub.register({
               cacheDir: join(dirname(this.stateFile), 'browser-mcp'),
+              tokenKey: this.key,
               identity: [
                 stdioServer.command,
                 stdioServer.args[0],
