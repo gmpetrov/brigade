@@ -1035,12 +1035,11 @@ export function subscribeToCloud(
   )
 }
 
-/**
- * The free trial of Your own AI (no card): reserves it and gets the cloud computer ready for the
- * person to connect Claude or ChatGPT there; its days and hours start once they do.
- */
-export async function startTrial() {
-  await api<{ ok: true }>('/billing/trial', { method: 'POST' })
+// Stripe collects the card before the trial starts. Open the tab during the click.
+export function startTrial(from: 'billing' | 'onboarding') {
+  return openStripe(
+    async () => (await api<{ url: string }>(`/billing/trial?from=${from}`, { method: 'POST' })).url,
+  )
 }
 
 /** From Starter to Max, confirmed in Stripe's portal. Call it on a click. */

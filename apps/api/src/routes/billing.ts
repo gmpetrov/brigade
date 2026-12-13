@@ -3,7 +3,6 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { audit } from '../audit.js'
 import {
-  applyPlan,
   billingEnabled,
   entitles,
   hoursOfTier,
@@ -20,7 +19,7 @@ import {
 import { env } from '../config.js'
 import { prisma } from '../db.js'
 import { isGuest, requireSavedAccount } from '../guests.js'
-import { reserveTrial, trialAvailable, trialOf } from '../trial.js'
+import { trialAvailable, trialOf } from '../trial.js'
 import { parseBody, requireRole, requireUser, requireWorkspace, type AppEnv } from '../scope.js'
 
 const billingPage = () => `${env.WEB_URL[0]}/app/billing`
@@ -102,31 +101,23 @@ export const billing = new Hono<AppEnv>()
     return c.json({ url })
   })
 
-  /**
-   * The free trial of the cloud computer (src/trial.ts), without a card: reserved for this
-   * workspace, and its cloud computer made, so a Claude or ChatGPT account can be connected on it,
-   * which starts its clock. Again on a trial that still runs: its computer is made if missing.
-   */
+  /** A trial is a Starter Checkout. Only Stripe's confirmed subscription grants Cloud. */
   .post('/trial', async (c) => {
     requireRole(c.var.scope, 'owner', 'admin')
     await requireSavedAccount(c.var.userId, 'The free trial')
     if (!billingEnabled())
       throw new HTTPException(409, { message: 'Billing is off on this server' })
-    const { workspaceId } = c.var.scope
-    if ((await refreshPlan(workspaceId).then((plan) => plan && entitles(plan.status))) === true)
-      throw new HTTPException(409, { message: 'This workspace already has Brigade Cloud' })
+    const from = c.req.query('from') === 'billing' ? 'billing' : 'onboarding'
     const user = await prisma.user.findUniqueOrThrow({ where: { id: c.var.userId } })
-    const before = await trialOf(workspaceId)
-    await reserveTrial(workspaceId, user)
-    await applyPlan(workspaceId)
-    if (!before)
-      await audit({
-        ...c.var.scope,
-        actor: { type: 'member', id: c.var.scope.memberId },
-        action: 'billing.trial_started',
-        target: { type: 'workspace', id: workspaceId },
-      })
-    return c.json({ ok: true as const })
+    const url = await startCheckout({
+      workspaceId: c.var.scope.workspaceId,
+      user,
+      from,
+      cancelUrl: pageOf[from](),
+      tier: 'starter',
+      trial: true,
+    })
+    return c.json({ url })
   })
 
   /**

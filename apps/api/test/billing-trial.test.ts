@@ -301,6 +301,77 @@ after(async () => {
 })
 
 // --- Tests: the trial ----------------------------------------------------------------------
+test(
+  'Starter trial requires a card, grants nothing before Stripe and pauses after ten hours',
+  { skip },
+  async () => {
+    const user = await person()
+    const workspace = await workspaceOf(user)
+    const workspaceId = workspace.id
+    const start = () =>
+      billing.startCheckout({
+        workspaceId,
+        user,
+        from: 'onboarding',
+        cancelUrl: 'http://localhost:3000/onboarding',
+        tier: 'starter',
+        trial: true,
+      })
+    await trial.reserveTrial(workspaceId, user)
+    await start()
+    const first = fake.sessions.at(-1)!
+    assert.equal(first.payment_method_collection, 'always')
+    assert.deepEqual(first.payment_method_types, ['card'])
+    assert.deepEqual(first.line_items, [{ price: 'price_starter', quantity: 1 }])
+    assert.equal(first.subscription_data.trial_period_days, 7)
+    assert.equal(
+      first.subscription_data.trial_settings.end_behavior.missing_payment_method,
+      'cancel',
+    )
+    assert.equal(await billing.cloudEntitled(workspaceId), false)
+    assert.equal(await trial.trialAvailable(workspaceId, user), true)
+    first.status = 'expired'
+    await start()
+    const other = await workspaceOf(user)
+    assert.equal(await trial.trialAvailable(other.id, user), false)
+    const session = fake.sessions.at(-1)!
+    const sub = subscription(workspaceId, prices.starter, {
+      start: nowS - 86400,
+      end: nowS + 6 * 86400,
+    })
+    Object.assign(sub, {
+      status: 'trialing',
+      customer: session.customer,
+      metadata: session.metadata,
+    })
+    fake.subscriptions.set(sub.id, sub)
+    const sync = () =>
+      billing.reconcile({ workspaceId, subscriptionId: sub.id, rowId: session.metadata.rowId })
+    await sync()
+    assert.equal(await trial.trialAvailable(workspaceId, user), false)
+    assert.equal(await billing.cloudEntitled(workspaceId), true)
+    assert.equal(await billing.planEntitled(workspaceId), false)
+    await run(workspace, new Date((nowS - 86400) * 1000), 10)
+    const access = await billing.cloudAccess(workspaceId)
+    assert.equal(!access.ok && access.reason, 'hours')
+    assert.equal(
+      (await billing.cloudAccess(workspaceId, new Date((nowS + 8 * 86400) * 1000))).ok,
+      false,
+    )
+    sub.status = 'active'
+    sub.items.data[0].current_period_start = nowS
+    sub.items.data[0].current_period_end = nowS + 30 * 86400
+    await sync()
+    assert.equal(await billing.cloudEntitled(workspaceId), true)
+    const usage = await billing.starterUsage(
+      workspaceId,
+      (await billing.workspacePlan(workspaceId))!,
+      new Date(nowS * 1000),
+    )
+    assert.equal(usage.includedHours, 100)
+    assert.equal(usage.usedHours, 0)
+  },
+)
 
 test('emails are one mailbox whatever their dots, case or +tag', () => {
   assert.equal(trial.emailKey('A.Da+trial@Gmail.com'), 'ada@gmail.com')
@@ -623,7 +694,7 @@ test('work sent while the trial is over waits for a plan rather than fail', { sk
 // --- Tests: the routes ---------------------------------------------------------------------
 
 test(
-  'POST /trial reserves and makes the cloud computer; GET / says where it stands',
+  'POST /trial opens Stripe and only a confirmed trial makes the cloud computer',
   { skip },
   async () => {
     const user = await person()
@@ -649,7 +720,25 @@ test(
       const createdBefore = boat.created
       res = await app.request('/api/billing/trial', { method: 'POST' })
       assert.equal(res.status, 200, await res.clone().text())
-      assert.deepEqual(await res.json(), { ok: true })
+      const session = fake.sessions.at(-1)!
+      assert.deepEqual(await res.json(), { url: session.url })
+      assert.equal(boat.created, createdBefore)
+      assert.equal(
+        await prisma.computer.count({ where: { workspaceId: workspace.id, kind: 'cloud' } }),
+        0,
+      )
+      const sub = subscription(workspace.id, prices.starter, { start: nowS, end: nowS + 7 * 86400 })
+      Object.assign(sub, {
+        status: 'trialing',
+        customer: session.customer,
+        metadata: session.metadata,
+      })
+      fake.subscriptions.set(sub.id, sub)
+      await billing.reconcile({
+        workspaceId: workspace.id,
+        subscriptionId: sub.id,
+        rowId: session.metadata.rowId,
+      })
       const computer = await prisma.computer.findFirst({
         where: { workspaceId: workspace.id, kind: 'cloud' },
       })
@@ -670,11 +759,11 @@ test(
       res = await app.request('/api/billing')
       body = (await res.json()) as Fake
       assert.equal(body.trialAvailable, false)
-      assert.deepEqual(body.trial, { status: 'pending', endsAt: null, usedMinutes: 0 })
-      assert.equal(body.plan, null)
-      // Again: still fine, nothing new.
+      assert.equal(body.trial, undefined)
+      assert.equal(body.plan.status, 'trialing')
+      assert.equal(body.plan.hours.included, 10)
       res = await app.request('/api/billing/trial', { method: 'POST' })
-      assert.equal(res.status, 200)
+      assert.equal(res.status, 409)
     } finally {
       ;(auth.api as { getSession: unknown }).getSession = getSession
     }
@@ -732,6 +821,7 @@ test(
       assert.match(await start(), /^https:\/\/checkout\.test\//)
       assert.deepEqual(fake.looked, ['brigade_cloud_included_monthly'])
       assert.deepEqual(fake.sessions.at(-1)!.line_items, [{ price: 'price_included', quantity: 1 }])
+      assert.equal(fake.sessions.at(-1)!.subscription_data.trial_period_days, undefined)
     } finally {
       billing.includedHooks.available = available
     }

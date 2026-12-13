@@ -72,12 +72,7 @@ export const BillingCheckout = z.object({
   tier: z.enum(['cloud', 'starter', 'included']).default('cloud'),
 })
 
-/**
- * The free trial of the cloud computer (POST /api/billing/trial, no body), without a card:
- * `pending` once reserved, its cloud computer made so a Claude or ChatGPT account can be
- * connected on it; `active` from that connection, for 7 days or 10 hours of the computer,
- * whichever ends first; then `expired`: the computer sleeps until a plan is subscribed.
- */
+// Legacy reservations only. New trials are Stripe Starter plans with status trialing.
 export type BillingTrial = {
   status: 'pending' | 'active' | 'expired'
   /** When it ends at the latest, once active: 7 days after the AI account was connected. */

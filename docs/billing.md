@@ -103,36 +103,17 @@ on the same row, at the next reconcile.
 
 ## Free trial
 
-Onboarding offers the cloud computer free, without a card (`src/trial.ts`, a `BillingTrial` row):
+Onboarding and Billing offer eligible owners and admins a seven-day Starter trial.
+`POST /api/billing/trial?from=onboarding` (or `from=billing`) returns the Stripe Checkout URL.
+Stripe requires a card and starts the clock at Checkout completion. The subscription renews at
+the monthly Starter price unless canceled before the trial ends. Manage it in Settings › Billing.
 
-- **Reserved** by an owner or admin (`POST /api/billing/trial`, no body, `{ ok: true }`): the trial
-  is `pending`, and the workspace's cloud computer is made so a Claude or ChatGPT account can be
-  connected on it.
-- **Started** when the first AI account (Claude Code, Codex or Antigravity) is ready on the
-  workspace's cloud computer: from then on it is `active` for 7 days or 10 hours of the computer
-  (its running time since the reservation, as Starter's hours are counted), whichever ends first.
-  The connection starts it at once (`noteAiConnected`, from the sign-in and the runner's hello);
-  any read of the trial would start it too.
-- **Pending is short:** 48 hours, or 2 hours of the computer, without an AI account connected, and
-  it is over. An AI account connected later does not bring it back.
-- **Over** (`expired`), the computer may not run: `cloudAccess` answers `trial`, so the minute's
-  check stops it even while it works (`enforcePlans`, forced), `requireCloudPlan` answers 402, and
-  the work sent to it waits, as when Starter's hours are used up (`holdForHours`), until a plan is
-  subscribed. Its disk stays.
-- **A plan ends it for good** (`savePlan`, `endReason: subscribed`): a plan canceled later does not
-  bring it back.
-- It gives the cloud computer only: no email addresses, Inbox or dictation (`planEntitled` stays
-  false), and no threads' own machines (`threadMachinesAllowed`).
-- **Against abuse**, one trial ever per workspace, organization, person (the one who reserves it),
-  email address (normalized: case, `+tag`, and Gmail's dots, so aliases are one) and AI account
-  (its email, else its vendor organization): an AI account that already ran another workspace's
-  trial ends this one as it starts (`ai_reused`). Never for a workspace that has or had a paid
-  plan. Rows outlive their workspace (no link), so deleting one gives no new trial; emails are
-  kept only as sha256 hashes. Reservations take advisory locks on the person, the email and the
-  organization, so two at once make one.
-- `GET /api/billing` gives `trialAvailable` (this person may start it now), and `trial`
-  (`status`, `endsAt` once active, `usedMinutes`) once reserved. Its state is worked out at each
-  read: the clock started or the trial ended on the way, and written.
+A Checkout reservation locks the workspace, organization, person and normalized email against
+duplicate claims. It grants no compute. The same person can retry in the same workspace after
+abandoning Checkout. The Stripe return and webhook reconcile the subscription under the workspace
+billing lock. While `trialing`, Starter gets 10 cloud hours. Exhaustion pauses work without
+advancing the first charge. The first paid period starts with 100 hours. AI included and Max
+keep their immediate paid Checkout. Legacy reservations have their own clock in `src/trial.ts`.
 
 ## AI included
 

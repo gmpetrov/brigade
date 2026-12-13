@@ -1,7 +1,7 @@
 // Billing: a Brigade Cloud plan, subscribed per workspace, which gives the workspace its cloud
 // computer: Max ($99, tier `cloud`), Starter ("Your own AI", $15, with a monthly allowance of
 // cloud computer hours) or AI included ($29, the same hours and monthly AI credits,
-// src/included-ai.ts). A free trial without a card comes before them (src/trial.ts). Brigade
+// src/included-ai.ts). Starter offers a card-backed Stripe trial (src/trial.ts). Brigade
 // itself stays free on members' own machines. Stripe holds the subscription;
 // BillingSubscription rows follow it. Without STRIPE_SECRET_KEY billing is off and every
 // workspace has the cloud computer, as on a self-hosted Brigade.
@@ -19,7 +19,7 @@ import { prisma, type Prisma } from './db.js'
 import { noteFailure } from './ops/failures.js'
 import { recordAdConversion } from './google-ads.js'
 import { ensureIncludedAI, includedAvailable } from './included-ai.js'
-import { endTrialForPlan, TRIAL_OVER, trialOf } from './trial.js'
+import { endTrialForPlan, reserveCheckout, TRIAL, TRIAL_OVER, trialOf } from './trial.js'
 import { usedBy } from './vm-costs.js'
 
 export const billingEnabled = () => !!env.STRIPE_SECRET_KEY
@@ -197,7 +197,8 @@ export async function grantIncludedAI(workspaceId: string) {
 
 /** Whether the workspace has a Cloud plan (either tier): always, unless billing is on. */
 export async function planEntitled(workspaceId: string) {
-  return (await planOf(workspaceId)).entitled
+  const { entitled, plan } = await planOf(workspaceId)
+  return entitled && plan?.status !== 'trialing'
 }
 
 const DAY_MS = 24 * 60 * 60_000
@@ -239,9 +240,19 @@ export type StarterUsage = {
  */
 export async function starterUsage(
   workspaceId: string,
-  plan: { periodStart: Date | null; periodEnd: Date | null; tier?: string },
+  plan: { periodStart: Date | null; periodEnd: Date | null; tier?: string; status?: string },
   now = new Date(),
 ): Promise<StarterUsage> {
+  if (plan.status === 'trialing' && plan.tier === 'starter') {
+    // Never reset the free allowance while a renewal webhook is outstanding.
+    const valid =
+      plan.periodStart && plan.periodEnd && plan.periodStart <= now && now < plan.periodEnd
+    return {
+      usedHours: valid ? await computerHours(workspaceId, plan.periodStart!, now) : TRIAL.hours,
+      includedHours: TRIAL.hours,
+      resetsAt: plan.periodEnd ?? now,
+    }
+  }
   const current =
     plan.periodStart &&
     plan.periodEnd &&
@@ -294,7 +305,10 @@ export async function cloudAccess(workspaceId: string, now = new Date()): Promis
   return {
     ok: false,
     reason: 'hours',
-    message: hoursUsedUp(usage.resetsAt, tier),
+    message:
+      plan.status === 'trialing'
+        ? 'Your trial’s cloud hours are over. Work resumes when the paid plan starts.'
+        : hoursUsedUp(usage.resetsAt, tier),
     resetsAt: usage.resetsAt,
   }
 }
@@ -404,7 +418,7 @@ export async function savePlan(
 
 /** A subscription that gives the plan now, and did not before: it started. */
 function startedNow(before: string | null, after: string) {
-  return !(before && entitles(before)) && (after === 'active' || after === 'trialing')
+  return after === 'active' && (before === 'trialing' || !(before && entitles(before)))
 }
 
 /**
@@ -419,13 +433,16 @@ function trackPlanChange(
   const after = subscription.status
   if (before === after) return
   identifyWorkspace(workspaceId)
-  const event = startedNow(before, after)
-    ? 'subscription_started'
-    : after === 'canceled'
-      ? 'subscription_canceled'
-      : after === 'past_due' || after === 'unpaid'
-        ? 'payment_failed'
-        : null
+  const event =
+    after === 'trialing'
+      ? 'trial_started'
+      : startedNow(before, after)
+        ? 'subscription_started'
+        : after === 'canceled'
+          ? 'subscription_canceled'
+          : after === 'past_due' || after === 'unpaid'
+            ? 'payment_failed'
+            : null
   if (!event) return
   const userId = subscription.metadata?.userId
   const price = subscription.items.data[0]?.price
@@ -701,6 +718,7 @@ export async function startCheckout(input: {
   cancelUrl: string
   /** Which plan: Max by default. */
   tier?: Tier
+  trial?: boolean
 }) {
   const stripe = stripeClient!
   const { workspaceId, user } = input
@@ -716,6 +734,11 @@ export async function startCheckout(input: {
       const current = await workspacePlan(workspaceId, tx)
       if (current && entitles(current.status))
         throw new HTTPException(409, { message: 'This workspace already has Brigade Cloud' })
+      if (input.trial) {
+        if (input.tier !== 'starter')
+          throw new HTTPException(400, { message: 'Only Starter offers a trial' })
+        await reserveCheckout(tx, { id: workspaceId, organizationId }, user)
+      }
       const customer = await workspaceCustomer(tx, workspaceId, user)
       await closeOpenCheckouts(customer)
       const known = await liveSubscription(customer, workspaceId)
@@ -756,7 +779,14 @@ export async function startCheckout(input: {
         allow_promotion_codes: true,
         billing_address_collection: 'auto',
         tax_id_collection: { enabled: true },
-        subscription_data: { metadata },
+        ...(input.trial && { payment_method_collection: 'always', payment_method_types: ['card'] }),
+        subscription_data: {
+          metadata,
+          ...(input.trial && {
+            trial_period_days: TRIAL.days,
+            trial_settings: { end_behavior: { missing_payment_method: 'cancel' } },
+          }),
+        },
         metadata,
         // Stripe fills in the session's id; not encoded, or it would not.
         success_url: `${back}&session={CHECKOUT_SESSION_ID}`,

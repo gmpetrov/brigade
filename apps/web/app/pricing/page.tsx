@@ -45,8 +45,8 @@ const ROWS: { label: string; cells: [Cell, Cell, Cell]; strong?: boolean }[] = [
 /** The questions asked before paying: shown below, and given to search engines as an FAQPage. */
 const QUESTIONS: { q: string; a: string }[] = [
   {
-    q: 'Can I try Cloud without a card?',
-    a: 'Eligible workspaces can try Starter under Your own AI for 7 days or 10 cloud hours, whichever comes first. Connect Claude or ChatGPT to start. Work pauses when the trial ends.',
+    q: 'How does the Cloud trial work?',
+    a: 'Enter a card in Stripe to try Your own AI for 7 days. The trial includes 10 cloud hours. If you use them early, work pauses until day 7. Unless you cancel before the trial ends, your subscription starts automatically at $15 a month.',
   },
   {
     q: 'What counts as a cloud hour?',
