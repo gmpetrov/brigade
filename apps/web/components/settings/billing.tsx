@@ -134,7 +134,10 @@ const day = (iso: string) =>
 /** What the plan's status means for the workspace, in a line. */
 function standing(plan: NonNullable<BillingResponse['plan']>) {
   if (plan.complimentary) return 'Included by Brigade'
-  if (plan.status === 'past_due') return 'Payment failed: update your card to keep it'
+  if (plan.status === 'past_due')
+    return plan.active
+      ? 'Payment failed. Update your card to keep Cloud running.'
+      : 'Cloud is paused. Update your card to complete your first payment.'
   if (plan.cancelAt) return `Ends on ${day(plan.cancelAt)}`
   if (plan.status === 'trialing' && plan.periodEnd)
     return `Trial ends and billing starts on ${day(plan.periodEnd)}`
@@ -347,9 +350,9 @@ export default function BillingPage() {
         <Card className="max-w-xl px-6 py-5 text-sm text-muted-foreground">
           Billing is off on this Brigade server: the cloud computer, when there is one, is included.
         </Card>
-      ) : active ? (
+      ) : plan && (active || plan.status === 'past_due') ? (
         <Card className="max-w-xl gap-5 px-6 py-5">
-          <PlanHead tier={tier} line={standing(plan)} dot />
+          <PlanHead tier={tier} line={standing(plan)} dot={active} />
           {plan.hours && <Hours hours={plan.hours} tier={tier} />}
           {tier === 'included' && (
             <p className="text-[0.8125rem] leading-snug text-muted-foreground">
@@ -366,7 +369,7 @@ export default function BillingPage() {
           )}
           {admin && !plan.complimentary && (
             <div className="flex flex-wrap gap-2">
-              {tier === 'starter' && (
+              {active && tier === 'starter' && (
                 <Button disabled={busy} onClick={() => void go('upgrade', () => upgradeToCloud())}>
                   {opening === 'upgrade' && <ActivityIndicator label="Opening Stripe" />}
                   Upgrade to Max · $99
