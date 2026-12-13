@@ -21,7 +21,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AccountCard, machineName } from '@/components/account-card'
 import { HarnessLogo } from '@/components/harness-logo'
 import { StatusBadge } from '@/components/status-badge'
-import { SetupWorkspaceSwitcher } from '@/components/workspace-switcher'
+import { SetupAccountMenu } from '@/components/workspace-switcher'
 import { ActivityIndicator } from '@/components/ui/activity-indicator'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -209,26 +209,86 @@ export default function Onboarding() {
     return (
       <Shell>
         {error ? (
-          <p className="text-center text-sm text-destructive-text">{error}</p>
+          // Who is signed in is not known yet, so no account menu: trying again is the way on.
+          <div className="flex flex-col items-center gap-3">
+            <p className="text-center text-sm text-destructive-text">{error}</p>
+            <Button
+              onClick={() => {
+                setError(undefined)
+                void reload()
+              }}
+            >
+              Try again
+            </Button>
+          </div>
         ) : (
           <p className="text-center text-sm text-muted-foreground">Loading…</p>
         )}
       </Shell>
     )
 
-  if (!me.activeOrganizationId) {
-    if (invitations === 'failed')
+  // Signed in from here on: who it is, and the way out, at the top left of every step.
+  const step = (me: Me) => {
+    if (!me.activeOrganizationId) {
+      if (invitations === 'failed')
+        return (
+          <Shell>
+            <div className="flex flex-col items-center gap-3">
+              <p className="text-center text-sm text-destructive-text">
+                Could not reach Brigade. Check your connection and try again.
+              </p>
+              <Button onClick={readInvitations}>Try again</Button>
+            </div>
+          </Shell>
+        )
+      if (!invitations?.length)
+        return (
+          <Shell>
+            {error ? (
+              <div className="flex flex-col items-center gap-3">
+                <p className="text-center text-sm text-destructive-text">{error}</p>
+                <Button disabled={busy} onClick={() => void createProject()}>
+                  Try again
+                </Button>
+              </div>
+            ) : (
+              <p className="text-center text-sm text-muted-foreground">
+                Setting up your workspace…
+              </p>
+            )}
+          </Shell>
+        )
       return (
-        <Shell>
-          <div className="flex flex-col items-center gap-3">
-            <p className="text-center text-sm text-destructive-text">
-              Could not reach Brigade. Check your connection and try again.
-            </p>
-            <Button onClick={readInvitations}>Try again</Button>
-          </div>
+        <Shell
+          title="You were invited"
+          description="Join your team, or start a workspace of your own."
+        >
+          <Card>
+            <CardContent className="flex flex-col gap-4">
+              {invitations.map((i) => (
+                <div key={i.id} className="flex items-center gap-3">
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-semibold">{i.organization}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      Invited by {i.invitedBy}
+                    </span>
+                  </div>
+                  <Button disabled={busy} onClick={() => void join(i)}>
+                    Join
+                  </Button>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+          {error && <p className="text-center text-sm text-destructive-text">{error}</p>}
+          <Button variant="ghost" disabled={busy} onClick={() => void createProject()}>
+            Start my own workspace
+          </Button>
         </Shell>
       )
-    if (!invitations?.length)
+    }
+
+    if (me.setupPending)
       return (
         <Shell>
           {error ? (
@@ -243,74 +303,21 @@ export default function Onboarding() {
           )}
         </Shell>
       )
-    return (
-      <Shell
-        title="You were invited"
-        description="Join your team, or start a workspace of your own."
-      >
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            {invitations.map((i) => (
-              <div key={i.id} className="flex items-center gap-3">
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold">{i.organization}</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    Invited by {i.invitedBy}
-                  </span>
-                </div>
-                <Button disabled={busy} onClick={() => void join(i)}>
-                  Join
-                </Button>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        {error && <p className="text-center text-sm text-destructive-text">{error}</p>}
-        <Button variant="ghost" disabled={busy} onClick={() => void createProject()}>
-          Start my own workspace
-        </Button>
-      </Shell>
-    )
-  }
 
-  if (me.setupPending)
-    return (
-      <Shell>
-        {error ? (
-          <div className="flex flex-col items-center gap-3">
-            <p className="text-center text-sm text-destructive-text">{error}</p>
-            <Button disabled={busy} onClick={() => void createProject()}>
-              Try again
-            </Button>
-          </div>
-        ) : (
-          <p className="text-center text-sm text-muted-foreground">Setting up your workspace…</p>
-        )}
-      </Shell>
-    )
+    if (me.activeWorkspaceId && !adding && asking)
+      return (
+        <Questions
+          onDone={() => {
+            setAsking(false)
+            void reload()
+          }}
+        />
+      )
 
-  if (me.activeWorkspaceId && !adding && asking)
-    return (
-      <Questions
-        onDone={() => {
-          setAsking(false)
-          void reload()
-        }}
-      />
-    )
+    // Stays up once the account works, while the chief's thread starts.
+    if (me.activeWorkspaceId && !adding) return <ConnectAI onReady={reload} guest={!!me.guest} />
 
-  // Stays up once the account works, while the chief's thread starts.
-  if (me.activeWorkspaceId && !adding)
     return (
-      <>
-        <SetupWorkspaceSwitcher me={me} />
-        <ConnectAI onReady={reload} guest={!!me.guest} />
-      </>
-    )
-
-  return (
-    <>
-      <SetupWorkspaceSwitcher me={me} />
       <Shell
         title="Create a workspace"
         description="A workspace is one business or project. It has its own AI teammates, computer and run log."
@@ -340,6 +347,13 @@ export default function Onboarding() {
           </CardContent>
         </Card>
       </Shell>
+    )
+  }
+
+  return (
+    <>
+      <SetupAccountMenu me={me} onSaved={() => void reload()} />
+      {step(me)}
     </>
   )
 }

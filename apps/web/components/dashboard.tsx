@@ -128,10 +128,10 @@ import { APP_WINDOW, DESKTOP_SIGN_IN, inCaptureWindow } from '@/lib/brigade-app'
 import { appWindowBridge } from '@/lib/desktop-bridge'
 import { useDesktopFrame } from '@/lib/desktop-frame'
 import { WorkspaceMark, WorkspaceMenuContent } from '@/components/workspace-switcher'
-import { authClient } from '@/lib/auth-client'
 import { DEMO, signUp } from '@/lib/demo/flag'
 import { setDocumentScope } from '@/lib/prepare-document'
-import { markSignedIn, clearBrowserData, markSignedOut } from '@/lib/signed-in'
+import { endSession } from '@/lib/sign-out'
+import { markSignedIn, markSignedOut } from '@/lib/signed-in'
 import { isMac, useIsMac } from '@/lib/platform'
 import { openSettings, SETTINGS_SECTIONS, settingsHref } from '@/lib/settings-dialog'
 import { cn } from '@/lib/utils'
@@ -495,9 +495,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     // The demo has no account to leave: the way out is signing up for real.
     if (DEMO) return signUp()
     if (data?.guest && !confirmed) return setSaving('leave')
-    await authClient.signOut()
-    markSignedOut()
-    await clearBrowserData()
+    try {
+      await endSession()
+    } catch {
+      // Still signed in: nothing was cleared, so the member stays where they were.
+      window.alert('Could not sign out. Check your connection and try again.')
+      return
+    }
     setDocumentScope(undefined)
     keepShownFor(undefined)
     // A full load, not the router: drafts and other state kept in memory (reply and code drafts,
