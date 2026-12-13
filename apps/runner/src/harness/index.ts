@@ -304,6 +304,12 @@ type SavedState = {
   movedAt?: string
   /** It arrived from this computer, and no turn has run here since: the next starts from the transcript. */
   arrivedFrom?: string
+  /**
+   * Why a new session (switchTo, newHarness) is still to be told the conversation so far: set until
+   * a prompt reached it (turn), so a session that never got one (its start failed, or a stop came
+   * first) does not leave the next one to start from the person's message alone.
+   */
+  untold?: string
   /** A turn was running when this was written: found on start, the process stopped without parking. */
   inTurn?: boolean
   /**
@@ -356,6 +362,14 @@ type SavedState = {
 }
 
 const TRANSCRIPT_CHARS = 40_000
+/**
+ * A turn's parts the agent gives whether or not its prompt reached the model (a stream stopped
+ * before Codex's bridge sent it gives these alone): a pending handoff (untold) is not told by them.
+ * An error is one too: a usage limit says nothing of whether the prompt was kept.
+ */
+const UNHEARD = new Set(['start', 'finish', 'error', 'abort'])
+const SWITCHED =
+  'This conversation continues in a new session because the previous one could not go on (its account ran out of usage).'
 /** A turn cut off by this many restarts in a row is not continued again: it may be what stops the computer. */
 const MAX_RECOVERIES = 3
 /** What a turn's limit error keeps of the provider's words, in the thread and on its pause. */
@@ -1138,8 +1152,16 @@ export class HarnessThread {
       handoff = [await this.newHarness(spec), input.text].filter(Boolean).join('\n\n')
     }
     // A new prompt runs on the account the API chose; an approval stays on the live session.
+    // The new session is told the message too, as after a move to another harness.
     else if (input.kind === 'prompt' && this.saved && this.saved.accountId !== spec.account.id) {
-      handoff = await this.switchTo(spec.account, 'unavailable', null)
+      handoff = [await this.switchTo(spec.account, 'unavailable', null), input.text]
+        .filter(Boolean)
+        .join('\n\n')
+    }
+    // A new session that was to be told the conversation so far was never given a prompt (its
+    // start failed, or a stop came first): told it now, whether that session is still live or not.
+    else if (input.kind === 'prompt' && this.saved?.untold) {
+      handoff = [this.handoff(this.saved.untold), input.text].filter(Boolean).join('\n\n')
     }
     if (input.kind === 'prompt') {
       this.remember('user', input.text)
@@ -2299,11 +2321,17 @@ export class HarnessThread {
           : input.kind === 'approval'
             ? this.approvals.get(input.approvalId)
             : undefined
+      /** This turn's prompt carries a pending handoff (untold) the session has not answered yet. */
+      let telling = false
       const consume = async (stream: TurnStream) => {
         const read = watch.streaming()
         try {
           for await (const part of stream) {
             watch.heard()
+            if (telling && !UNHEARD.has((part as { type?: string }).type ?? '')) {
+              telling = false
+              if (this.saved) delete this.saved.untold
+            }
             mapper.map(part)
             // A message given to the turn is read once the step's results went back and the
             // model writes again (arrivals.ts).
@@ -2416,11 +2444,20 @@ export class HarnessThread {
                   abortSignal: streamSignal(),
                 })
               : input.kind === 'prompt' || input.kind === 'resume'
-                ? await live.agent.stream({
-                    session: live.session,
-                    prompt: withToolChanges(live, say(text!)),
-                    abortSignal: streamSignal(),
-                  })
+                ? await live.agent
+                    .stream({
+                      session: live.session,
+                      prompt: withToolChanges(live, say(text!)),
+                      abortSignal: streamSignal(),
+                    })
+                    .then((stream) => {
+                      // The conversation so far reaches the new session with this prompt (run),
+                      // once the model answers anything (consume, UNHEARD): a stream given back
+                      // before the prompt went out (Codex's bridge sends it on a timer) and
+                      // stopped then never told it.
+                      telling = true
+                      return stream
+                    })
                 : input.kind === 'answer' || input.kind === 'ticket'
                   ? await live.agent.continueStream({
                       session: live.session,
@@ -2857,13 +2894,15 @@ export class HarnessThread {
       ...(this.saved?.later?.length ? { later: this.saved.later } : {}),
       // The turn goes on there: its answer to the message steered in last still answers it.
       ...(this.saved?.steered ? { steered: this.saved.steered } : {}),
+      // The thread's arrival here, taken in already: without it, the next turn would take it in
+      // again (arrive), and start over from what was said before it, all since forgotten.
+      ...(this.saved?.movedAt ? { movedAt: this.saved.movedAt } : {}),
       accountId: account.id,
       transcript: this.saved?.transcript ?? [],
+      untold: SWITCHED,
     }
     await this.persist()
-    return this.handoff(
-      'This conversation continues in a new session because the previous one could not go on (its account ran out of usage).',
-    )
+    return this.handoff(SWITCHED)
   }
 
   /**
@@ -2876,13 +2915,14 @@ export class HarnessThread {
       ...(this.saved?.recoveries ? { recoveries: this.saved.recoveries } : {}),
       ...(this.saved?.later?.length ? { later: this.saved.later } : {}),
       ...(this.saved?.steered ? { steered: this.saved.steered } : {}),
+      // Taken in already, as in switchTo.
+      ...(this.saved?.movedAt ? { movedAt: this.saved.movedAt } : {}),
       accountId: spec.account.id,
       transcript: this.saved?.transcript ?? [],
+      untold: `This conversation continues in a new session because you now run on ${harnessName(spec.teammate.harness)}.`,
     }
     await this.persist()
-    return this.handoff(
-      `This conversation continues in a new session because you now run on ${harnessName(spec.teammate.harness)}.`,
-    )
+    return this.handoff(this.saved.untold!)
   }
 
   /**
