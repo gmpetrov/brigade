@@ -148,13 +148,21 @@ export function WorkspaceMenuContent({
 export function SetupAccountMenu({ me, onSaved }: { me: Me; onSaved: () => void }) {
   const frame = useDesktopFrame()
   const [saving, setSaving] = useState<'save' | 'leave'>()
+  const [failed, setFailed] = useState(false)
   const switching =
     !!me.activeOrganizationId && me.workspaces.length + otherOrganizations(me).length >= 2
 
   async function signOut(confirmed = false) {
     if (DEMO) return signUp()
     if (me.guest && !confirmed) return setSaving('leave')
-    await endSession()
+    setFailed(false)
+    try {
+      await endSession()
+    } catch {
+      // Still signed in, nothing cleared: said under the menu, which signs out again.
+      setFailed(true)
+      return
+    }
     location.replace('/sign-in')
   }
 
@@ -206,6 +214,11 @@ export function SetupAccountMenu({ me, onSaved }: { me: Me; onSaved: () => void 
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {failed && (
+        <p role="alert" className="mt-1 px-2 text-xs text-destructive-text">
+          Could not sign out. Check your connection and try again.
+        </p>
+      )}
       {me.guest && (
         <SaveAccountDialog
           open={!!saving}

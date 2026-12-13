@@ -209,7 +209,18 @@ export default function Onboarding() {
     return (
       <Shell>
         {error ? (
-          <p className="text-center text-sm text-destructive-text">{error}</p>
+          // Who is signed in is not known yet, so no account menu: trying again is the way on.
+          <div className="flex flex-col items-center gap-3">
+            <p className="text-center text-sm text-destructive-text">{error}</p>
+            <Button
+              onClick={() => {
+                setError(undefined)
+                void reload()
+              }}
+            >
+              Try again
+            </Button>
+          </div>
         ) : (
           <p className="text-center text-sm text-muted-foreground">Loading…</p>
         )}
