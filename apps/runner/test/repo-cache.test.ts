@@ -261,6 +261,10 @@ test('repairCaches rebuilds a cache directory whose .pack went missing', async (
   assert.throws(() => git(out.directory, 'cat-file', '-p', 'HEAD'), 'broken without cache .pack')
 
   await repairCaches(workDir, access)
+  assert.ok(
+    (await readdir(packDir)).some((name) => name.endsWith('.pack')),
+    'repair must restore the missing pack in the original cache',
+  )
   assert.equal(git(out.directory, 'log', '-1', '--format=%s'), 'initial')
 })
 
