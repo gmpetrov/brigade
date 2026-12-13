@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -198,15 +199,27 @@ test('BrowserMcpHub caches handshake across turns, spawns zero processes when id
   turn2.dispose()
 })
 
-test('BrowserMcpHub preserves session URL across runner handover and replays initialize on tools/call', async (t) => {
+test('BrowserMcpHub preserves fallback port and URL across runner handover and replays initialize on tools/call', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'browser-mcp-handover-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const cacheDir = join(dir, 'cache')
   const fakeMcp = writeFakeMcpServer(dir)
 
-  // Runner v1 registers session with stable tokenKey, then stops (simulating runner handover).
-  const hub1 = new BrowserMcpHub()
-  const port = await hub1.port()
+  // Occupy preferredPort during runner v1 startup so hub1 falls back to an ephemeral port.
+  const blocker = createServer()
+  const preferredPort = await new Promise<number>((resolve, reject) => {
+    blocker.once('error', reject)
+    blocker.listen(0, '127.0.0.1', () => {
+      const addr = blocker.address()
+      resolve(typeof addr === 'object' && addr ? addr.port : 0)
+    })
+  })
+  t.after(() => blocker.close())
+
+  // Runner v1 starts with preferredPort occupied -> binds an ephemeral port and persists it.
+  const hub1 = new BrowserMcpHub({ preferredPort })
+  const actualPort = await hub1.port(cacheDir)
+  assert.notEqual(actualPort, preferredPort, 'hub1 should fall back when preferredPort is busy')
   const reg1 = await hub1.register({
     tokenKey: 'sess-handover-1',
     identity: ['fake-mcp', 'v1'],
@@ -214,9 +227,12 @@ test('BrowserMcpHub preserves session URL across runner handover and replays ini
     spawn: async () => spawn(process.execPath, [fakeMcp], { stdio: ['pipe', 'pipe', 'pipe'] }),
   })
   await hub1.close()
+  // Release preferredPort so it is now free when runner v2 starts (the exact handover race).
+  await new Promise<void>((resolve) => blocker.close(() => resolve()))
 
-  // Runner v2 binds the same port and re-registers the adopted session with the same tokenKey.
-  const hub2 = new BrowserMcpHub({ preferredPort: port })
+  // Runner v2 starts with the SAME preferredPort (NOT passing actualPort): it must reclaim
+  // actualPort from cacheDir/.port first so the adopted Codex bridge keeps a live URL.
+  const hub2 = new BrowserMcpHub({ preferredPort })
   t.after(() => hub2.close())
   let spawns = 0
   const reg2 = await hub2.register({
@@ -231,7 +247,7 @@ test('BrowserMcpHub preserves session URL across runner handover and replays ini
   assert.equal(
     reg2.url,
     reg1.url,
-    'adopted session must keep the exact same MCP URL across restart',
+    'adopted session must keep the exact same host:port/token across restart',
   )
 
   // Live Codex bridge calls tools/call directly on the old URL without sending a fresh initialize.

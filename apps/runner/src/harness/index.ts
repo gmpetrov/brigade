@@ -360,6 +360,8 @@ type SavedState = {
     background?: BackgroundWork[]
     quietSince?: number
     steered?: boolean
+    /** The shared browser MCP hub URL given to this handed-over bridge (Codex), if any. */
+    browserMcpUrl?: string
   }
 }
 
@@ -748,6 +750,8 @@ type Live = {
   made: string
   /** The model it was made to run (withModel), when Brigade set one. */
   model?: string
+  /** The shared browser MCP hub URL given to this session's bridge (Codex), if any. */
+  browserMcpUrl?: string
   /**
    * Its tools' definitions (toolDigests), and those changed since the conversation was given
    * them, which the next message tells it (withToolChanges): emptied once told.
@@ -2006,6 +2010,7 @@ export class HarnessThread {
         texts: [...this.texts],
         textIds: [...this.textIds],
         reasoning: [...this.reasoning],
+        ...(live.browserMcpUrl ? { browserMcpUrl: live.browserMcpUrl } : {}),
         // The bridge said so before the update, and says it only once: the next runner keeps it.
         ...(this.waitingSince !== undefined
           ? {
@@ -2027,13 +2032,17 @@ export class HarnessThread {
    * the session attaches to it and stops it with its sandbox; gone, or left on another account,
    * the session starts a new one, rather than wait on its port (withoutBridge).
    */
-  private async takeHandedOver(account: AccountRef): Promise<number[]> {
+  private async takeHandedOver(account: AccountRef, browserMcpUrl?: string): Promise<number[]> {
     const saved = this.saved
     const handed = saved?.handedOver
     if (!saved || !handed) return []
     delete saved.handedOver
     for (const pgid of handed.groups) claimHandOver(pgid)
-    if (saved.accountId === account.id && (await this.bridgeAnswers(saved.resume))) {
+    // If the live bridge was given a shared browser MCP hub URL whose port/token changed across
+    // restart (e.g. its port was stolen before the new runner bound), start a fresh bridge instead
+    // of adopting one that would fail browser calls with ECONNREFUSED/404.
+    const mcpOk = !handed.browserMcpUrl || handed.browserMcpUrl === browserMcpUrl
+    if (saved.accountId === account.id && mcpOk && (await this.bridgeAnswers(saved.resume))) {
       // The turn goes on where it was: waiting on work in the background, if it was.
       this.waitingSince = handed.waitingSince
       this.background = handed.background ?? []
@@ -3161,16 +3170,17 @@ export class HarnessThread {
         )
       } else if (this.runAs && this.spec.teammate.harness === 'codex') {
         const stdioServer = browserMcpServer(browserTarget, tabsFile)
+        const browserMcpCacheDir = join(dirname(this.stateFile), 'browser-mcp')
         try {
           const net = await threadNet(this.spec.sessionId)
-          const hubPort = await browserMcpHub.port()
+          const hubPort = await browserMcpHub.port(browserMcpCacheDir)
           const bridged = net ? await bridgeBrowserMcp(net, this.runAs, hubPort) : true
           if (bridged) {
             const runAs = this.runAs
             const relayEnv = { ...env, HOME: teammateHome(runAs) }
             const relayEnsure = ensureProfileRelay
             browserMcpReg = await browserMcpHub.register({
-              cacheDir: join(dirname(this.stateFile), 'browser-mcp'),
+              cacheDir: browserMcpCacheDir,
               tokenKey: this.key,
               identity: [
                 stdioServer.command,
@@ -3323,7 +3333,7 @@ export class HarnessThread {
       // Its latest spec's: an agent kept across turns sees a flag changed since it was made.
       () => this.spec.closedApps,
     )
-    const adopt = await this.takeHandedOver(account)
+    const adopt = await this.takeHandedOver(account, browserMcpReg?.url)
     const sandbox = createLocalSandboxSession({
       id: this.key,
       workingDirectory: this.workDir,
@@ -3405,6 +3415,7 @@ export class HarnessThread {
         harness: this.spec.teammate.harness,
         made,
         ...(model ? { model } : {}),
+        ...(browserMcpReg ? { browserMcpUrl: browserMcpReg.url } : {}),
       },
       specs,
       resume,

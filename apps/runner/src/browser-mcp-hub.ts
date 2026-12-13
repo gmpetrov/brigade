@@ -100,6 +100,30 @@ function readHandshake(file: string): Handshake | undefined {
 }
 
 const SECRET_FILE = '.secret'
+const PORT_FILE = '.port'
+
+function readSavedPort(dir: string | undefined): number | undefined {
+  if (!dir) return undefined
+  try {
+    const value = Number(readFileSync(join(dir, PORT_FILE), 'utf8').trim())
+    return Number.isInteger(value) && value >= 1024 && value <= 65535 ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function writeSavedPort(dir: string | undefined, port: number) {
+  if (!dir) return
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    const file = join(dir, PORT_FILE)
+    const partial = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
+    writeFileSync(partial, `${port}\n`, { mode: 0o600 })
+    renameSync(partial, file)
+  } catch {
+    // Best-effort port persistence.
+  }
+}
 
 function loadOrCreateSecret(dir: string): Buffer {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -130,7 +154,7 @@ function keepHandshake(dir: string, file: string, handshake: Handshake) {
     writeFileSync(partial, JSON.stringify(handshake), { mode: 0o600 })
     renameSync(partial, file)
     for (const name of readdirSync(dir)) {
-      if (name === SECRET_FILE) continue
+      if (name === SECRET_FILE || name === PORT_FILE) continue
       const other = join(dir, name)
       if (Date.now() - statSync(other).mtimeMs > HANDSHAKE_KEEP_MS) rmSync(other, { force: true })
     }
@@ -501,12 +525,17 @@ export class BrowserMcpHub {
   private listening: Promise<number> | undefined
   private readonly slots = new Map<string, SlotState>()
 
-  constructor(private readonly options: { preferredPort?: number } = {}) {}
+  constructor(private readonly options: { preferredPort?: number; portDir?: string } = {}) {}
 
-  /** Ensure the shared loopback HTTP server is listening and return its TCP port. */
-  port(): Promise<number> {
+  /**
+   * Ensure the shared loopback HTTP server is listening and return its TCP port.
+   * When `portDir` is given (or configured), tries the last bound port from `portDir/.port` first
+   * so a restarted runner reclaims the same port after a fallback, then `preferredPort`, then `0`.
+   */
+  port(portDir?: string): Promise<number> {
     if (!this.listening) {
-      this.listening = this.listen().catch((error) => {
+      const dir = portDir ?? this.options.portDir
+      this.listening = this.listen(dir).catch((error) => {
         this.listening = undefined
         throw error
       })
@@ -514,7 +543,7 @@ export class BrowserMcpHub {
     return this.listening
   }
 
-  private async listen(): Promise<number> {
+  private async listen(portDir?: string): Promise<number> {
     const server = createServer((req, res) => {
       void this.handleRequest(req, res).catch((error) => {
         if (!res.headersSent) {
@@ -540,16 +569,24 @@ export class BrowserMcpHub {
           resolve(typeof addr === 'object' && addr ? addr.port : port)
         })
       })
-    let bound: number
-    if (this.options.preferredPort) {
+    const saved = readSavedPort(portDir)
+    const candidates = [
+      ...new Set(
+        [saved, this.options.preferredPort, 0].filter((p): p is number => p !== undefined),
+      ),
+    ]
+    let bound: number | undefined
+    let lastError: unknown
+    for (const candidate of candidates) {
       try {
-        bound = await bind(this.options.preferredPort)
-      } catch {
-        bound = await bind(0)
+        bound = await bind(candidate)
+        break
+      } catch (error) {
+        lastError = error
       }
-    } else {
-      bound = await bind(0)
     }
+    if (bound === undefined) throw lastError
+    writeSavedPort(portDir, bound)
     server.unref()
     this.server = server
     return bound
@@ -557,7 +594,7 @@ export class BrowserMcpHub {
 
   /** Register a turn's browser MCP route; returns its loopback URL and a dispose callback. */
   async register(slot: BrowserMcpSlot): Promise<BrowserMcpRegistration> {
-    const port = await this.port()
+    const port = await this.port(slot.cacheDir)
     const token =
       slot.tokenKey && slot.cacheDir
         ? createHmac('sha256', loadOrCreateSecret(slot.cacheDir))
