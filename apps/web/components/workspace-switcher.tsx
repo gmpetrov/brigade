@@ -159,7 +159,9 @@ export function SetupAccountMenu({ me, onSaved }: { me: Me; onSaved: () => void 
     try {
       await endSession()
     } catch {
-      // Still signed in, nothing cleared: said under the menu, which signs out again.
+      // Still signed in, nothing cleared: said under the menu, which signs out again (a guest's
+      // dialog closes so they see it).
+      setSaving(undefined)
       setFailed(true)
       return
     }
