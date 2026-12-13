@@ -135,8 +135,9 @@ const day = (iso: string) =>
 function standing(plan: NonNullable<BillingResponse['plan']>) {
   if (plan.complimentary) return 'Included by Brigade'
   if (plan.status === 'past_due') return 'Payment failed: update your card to keep it'
-  if (plan.status === 'trialing' && plan.periodEnd) return `Trial until ${day(plan.periodEnd)}`
   if (plan.cancelAt) return `Ends on ${day(plan.cancelAt)}`
+  if (plan.status === 'trialing' && plan.periodEnd)
+    return `Trial ends and billing starts on ${day(plan.periodEnd)}`
   if (plan.active && plan.periodEnd) return `Renews on ${day(plan.periodEnd)}`
   if (plan.active) return 'Active'
   return 'Ended'
@@ -396,7 +397,7 @@ export default function BillingPage() {
               )}
             </p>
           )}
-          {trial && <TrialStatus trial={trial} now={now} />}
+          {trial && trial.status !== 'pending' && <TrialStatus trial={trial} now={now} />}
           <div
             className={cn(
               'grid gap-4',
@@ -457,21 +458,24 @@ export default function BillingPage() {
                         Current plan
                       </Button>
                     )
-                  ) : offer.key === 'starter' && admin && data.trialAvailable && !onTrial ? (
-                    <Button
-                      className="mt-auto"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() =>
-                        void go('trial', async () => {
-                          await startTrial()
-                          await billing.reload()
-                        })
-                      }
-                    >
-                      {opening === 'trial' && <ActivityIndicator />}
-                      Start {TRIAL_DAYS}-day free trial
-                    </Button>
+                  ) : offer.key === 'starter' &&
+                    admin &&
+                    (data.trialAvailable || trial?.status === 'pending') ? (
+                    <div className="mt-auto flex flex-col gap-2">
+                      <p className="text-xs text-muted-foreground">
+                        Card required. {currency}15/month after 7 days unless canceled. Includes 10
+                        trial hours.
+                      </p>
+                      <Button
+                        className="mt-auto"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void go('trial', () => startTrial('billing'))}
+                      >
+                        {opening === 'trial' && <ActivityIndicator />}
+                        Start {TRIAL_DAYS}-day free trial
+                      </Button>
+                    </div>
                   ) : (
                     admin && (
                       <Button

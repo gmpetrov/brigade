@@ -39,6 +39,7 @@ import { Label } from '@/components/ui/label'
 import {
   api,
   ApiError,
+  openStripe,
   startTrial,
   subscribeToCloud,
   useApi,
@@ -65,7 +66,6 @@ import {
   PLAN_INFO,
   TRIAL_DAYS,
   TRIAL_HOURS,
-  INCLUDED_CREDITS,
   trialOf,
   type PlanStep,
 } from '@/lib/plans'
@@ -656,17 +656,24 @@ function ConnectAI({
 
   /**
    * With billing on and no plan yet, the plans come first (docs/billing.md): Your own AI's free
-   * trial or subscription, AI included through Checkout, or their own computer for free. A trial
-   * reserved and not started yet comes back to its sign-in on the cloud computer.
+   * trial or subscription, AI included through Checkout, or their own computer for free. A confirmed
+   * Stripe trial goes straight to AI sign-in.
    */
   const trial = trialOf(billing.data)
   const trialPending = trial?.status === 'pending'
+  const stripeTrial =
+    billing.data?.plan?.status === 'trialing' && billing.data.plan.tier === 'starter'
   const planFlow =
-    offerCloud && !!billing.data?.enabled && !included && (planNeeded || trialPending)
+    offerCloud &&
+    !!billing.data?.enabled &&
+    !included &&
+    (stripeTrial || trialPending || (planNeeded && !billing.data.plan?.active))
   // Their pick, else where they are: their computer in Brigade.app or once linked.
   const [chosen, setChosen] = useState<PlanStep>()
   const step: PlanStep | null = planFlow
-    ? (chosen ?? firstPlanStep({ trial, inApp, machineLinked: !!machine || !!link }))
+    ? stripeTrial
+      ? 'trial'
+      : (chosen ?? firstPlanStep({ trial: null, inApp, machineLinked: !!machine || !!link }))
     : null
   // Billing not read yet, where it may ask for a plan: nothing to show before it.
   const planUnknown = planNeeded && !billing.data && !billing.error
@@ -760,18 +767,10 @@ function ConnectAI({
     })
   }
 
-  /** Your own AI's free trial: reserved, then its sign-in on the cloud computer. */
   async function beginTrial() {
     setBusy(true)
     setOpening('trial')
-    setError(undefined)
-    try {
-      await startTrial()
-      await Promise.all([billing.reload(), computers.reload()])
-      setChosen('trial')
-    } catch (e) {
-      setError((e as Error).message)
-    }
+    await act(startTrial('onboarding'))
     setBusy(false)
     setOpening(undefined)
   }
@@ -1270,48 +1269,42 @@ function ConnectAI({
   if (step === 'plans') {
     const billingData = billing.data!
     const withIncluded = !!billingData.aiIncludedAvailable
+    const features = [
+      'Bots and browser automation',
+      'Scheduled routines',
+      'Web, desktop and mobile',
+    ]
     const offers = [
       {
         key: 'starter' as const,
         icon: <Cloud />,
-        features: billingData.trialAvailable
-          ? [
-              'Use Claude or ChatGPT',
-              `${TRIAL_DAYS} days · ${TRIAL_HOURS} cloud hours`,
-              'No card required',
-            ]
-          : ['Use Claude or ChatGPT', '100 cloud hours a month', 'Works with your laptop closed'],
-        action: trialPending ? (
-          <Button size="lg" variant="outline" disabled={busy} onClick={() => setChosen('trial')}>
-            Continue free trial
-          </Button>
-        ) : billingData.trialAvailable ? (
-          <Button size="lg" variant="outline" disabled={busy} onClick={() => void beginTrial()}>
-            {opening === 'trial' && <ActivityIndicator />}
-            Start {TRIAL_DAYS}-day free trial
-          </Button>
-        ) : (
-          <Button
-            size="lg"
-            variant={withIncluded ? 'outline' : 'default'}
-            disabled={busy}
-            onClick={() => subscribe('starter')}
-          >
-            {opening === 'starter' && <ActivityIndicator label="Opening Stripe" />}
-            Subscribe
-          </Button>
-        ),
+        label: 'Works with your ChatGPT or Claude plan.',
+        features,
+        action:
+          trialPending || billingData.trialAvailable ? (
+            <Button size="lg" variant="outline" disabled={busy} onClick={() => void beginTrial()}>
+              {opening === 'trial' && <ActivityIndicator label="Opening Stripe" />}
+              {trialPending ? 'Continue free trial' : `Start ${TRIAL_DAYS}-day free trial`}
+            </Button>
+          ) : (
+            <Button
+              size="lg"
+              variant={withIncluded ? 'outline' : 'default'}
+              disabled={busy}
+              onClick={() => subscribe('starter')}
+            >
+              {opening === 'starter' && <ActivityIndicator label="Opening Stripe" />}
+              Subscribe
+            </Button>
+          ),
       },
       ...(withIncluded
         ? [
             {
               key: 'included' as const,
               icon: <Layers />,
-              features: [
-                'No AI account needed',
-                `$${INCLUDED_CREDITS} in monthly AI credits`,
-                'No automatic overages',
-              ],
+              label: 'No API key needed. AI usage included.',
+              features: ['Claude, GPT, Gemini and more in one subscription.', ...features],
               action: (
                 <Button size="lg" disabled={busy} onClick={() => subscribe('included')}>
                   {opening === 'included' && <ActivityIndicator label="Opening Stripe" />}
@@ -1328,30 +1321,37 @@ function ConnectAI({
         title="How would you like to use Brigade?"
         description={
           withIncluded
-            ? 'Both plans include 100 cloud computer hours a month.'
+            ? undefined
             : 'Your teammates keep working on a cloud computer, 100 hours a month.'
         }
       >
         {accountCards}
-        <div className={cn('grid gap-3', withIncluded && 'sm:grid-cols-2')}>
+        <div className={cn('grid gap-x-3 gap-y-4', withIncluded && 'sm:grid-cols-2')}>
           {offers.map((offer) => {
             const featured = offer.key === 'included'
             return (
               <Card
                 key={offer.key}
-                className={cn('gap-4 px-5 py-5', featured && 'border-primary/50')}
+                className={cn(
+                  'gap-4 px-5 py-5',
+                  withIncluded && 'sm:row-span-4 sm:grid sm:grid-rows-subgrid',
+                  featured && 'border-primary/50',
+                )}
               >
                 <div className="flex items-center gap-2.5 text-base font-semibold">
                   <Tile violet={featured}>{offer.icon}</Tile>
                   {PLAN_INFO[offer.key].name}
                 </div>
-                <p className="flex items-baseline gap-1">
-                  <span className="text-3xl font-extrabold tracking-tight">
-                    ${PLAN_INFO[offer.key].amount}
-                  </span>
-                  <span className="text-sm text-muted-foreground">/ month</span>
-                </p>
-                <ul className="flex grow flex-col gap-2 text-sm">
+                <div className="flex flex-col gap-1">
+                  <p className="flex items-baseline gap-1">
+                    <span className="text-3xl font-extrabold tracking-tight">
+                      ${PLAN_INFO[offer.key].amount}
+                    </span>
+                    <span className="text-sm text-muted-foreground">/ month</span>
+                  </p>
+                  <p className="text-sm text-muted-foreground">{offer.label}</p>
+                </div>
+                <ul className="flex flex-col gap-2 text-sm">
                   {offer.features.map((feature) => (
                     <li key={feature} className="flex items-center gap-2">
                       <Check aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -1382,16 +1382,13 @@ function ConnectAI({
     )
   }
 
-  // The trial's cloud computer, once made: its sign-in even before the API counts it entitled.
+  // Stripe has confirmed the trial. The computer can still be starting.
   const trialCloud =
     cloudUsable ??
     (cloud && ['running', 'stopped', 'starting'].includes(cloud.status) ? cloud : undefined)
   if (step === 'trial')
     return (
-      <Shell
-        title="Connect your AI account"
-        description={`Your ${TRIAL_DAYS} days start when you connect.`}
-      >
+      <Shell title="Connect your AI account" description="Your free trial has started.">
         {accountCards}
         <Card>
           <CardContent className="flex flex-col gap-4">
@@ -1428,13 +1425,24 @@ function ConnectAI({
               </>
             )}
             <p className="text-sm text-muted-foreground">
-              After {TRIAL_DAYS} days or {TRIAL_HOURS} cloud hours, work pauses until you subscribe
-              for ${PLAN_INFO.starter.amount}/month.
+              Your trial includes {TRIAL_HOURS} cloud hours. If you use them early, work pauses
+              until the paid plan starts.
             </p>
           </CardContent>
         </Card>
         {errorLine}
-        {backToPlans}
+        <Button
+          variant="ghost"
+          onClick={() =>
+            void act(
+              openStripe(
+                async () => (await api<{ url: string }>('/billing/portal', { method: 'POST' })).url,
+              ),
+            )
+          }
+        >
+          Manage billing
+        </Button>
       </Shell>
     )
 

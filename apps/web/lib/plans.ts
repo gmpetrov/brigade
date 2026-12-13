@@ -1,6 +1,6 @@
 // Brigade Cloud's offers as onboarding, Settings › Billing and the sidebar show them
 // (docs/billing.md): Your own AI ($15, the `starter` tier: the person's Claude or ChatGPT
-// plan, with a free trial of 7 days or 10 cloud hours that starts once they connect it), AI
+// plan, with a free trial of 7 days with 10 cloud hours after Stripe Checkout), AI
 // included ($29, the `included` tier: monthly AI credits, no AI account needed, no overage),
 // and Max ($99, the `cloud` tier, offered in Settings only). Pure, for the tests.
 import type { BillingResponse } from '@brigade/contracts'
