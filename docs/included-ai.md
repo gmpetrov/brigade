@@ -9,9 +9,14 @@ and `harness/{included,pi}.ts`.
 
 ## No key on the computer
 
-Set the API Worker's `INCLUDED_OPENROUTER_API_KEY` secret to a dedicated key with a provider
-spending limit. The offer and proxy stay off if the key is missing or matches the dictation
-key (`OPENROUTER_API_KEY`). Dictation is outside this ledger. Only the API has the key.
+The API Worker uses its `OPENROUTER_API_KEY` secret for AI included and OpenRouter dictation.
+With billing on, Brigade checks for an active recurring Stripe price (`brigade_cloud_included_monthly`)
+before showing the offer. It caches the result for one minute and checks again at Checkout.
+Existing subscribers retain access through their paid period even if the price is retired.
+Each paid workspace
+has its own monthly credits. Dictation never debits them. To route AI included separately,
+set `INCLUDED_OPENROUTER_API_KEY` as an optional override. With neither key, the offer and
+proxy stay off. Only the API has the key.
 
 - The workspace's **included account** is an OpenRouter account (`Account.provider` `openrouter`,
   `Account.included`) on its cloud computer, shared by every member as every account there is.
@@ -117,8 +122,8 @@ Repeated settlement leaves the ledger unchanged.
 
 Each debit is capped at the reservation. If the reported cost exceeds it, the API logs the
 overrun, saves the reported amount separately and blocks new calls for the workspace until the
-period ends. Calls already in flight can still cost money. A provider key limit protects the
-aggregate budget across customers and may reset on a different date from a Stripe period.
+period ends. Calls already in flight can still cost money. Any limit set on the shared key applies
+to every workspace and OpenRouter dictation together. Brigade enforces workspace credits independently.
 The last few cents may be unusable when no model fits. The included account's `included_credits`
 meter shows the share spent after settlement and reads full when the period is blocked.
 

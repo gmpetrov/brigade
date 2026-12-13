@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  ChevronRight,
   Cloud,
   ExternalLink,
   Laptop,
@@ -1316,15 +1315,7 @@ function ConnectAI({
         : []),
     ]
     return (
-      <Shell
-        wide={withIncluded}
-        title="How would you like to use Brigade?"
-        description={
-          withIncluded
-            ? undefined
-            : 'Your teammates keep working on a cloud computer, 100 hours a month.'
-        }
-      >
+      <Shell wide={withIncluded} title="How would you like to use Brigade?">
         {accountCards}
         <div className={cn('grid gap-x-3 gap-y-4', withIncluded && 'sm:grid-cols-2')}>
           {offers.map((offer) => {
@@ -1365,19 +1356,6 @@ function ConnectAI({
           })}
         </div>
         {errorLine}
-        <Button
-          variant="ghost"
-          className="self-center"
-          disabled={busy}
-          onClick={() => {
-            setError(undefined)
-            setChosen('computer')
-          }}
-        >
-          <Laptop aria-hidden />
-          Use your computer for free
-          <ChevronRight aria-hidden />
-        </Button>
       </Shell>
     )
   }

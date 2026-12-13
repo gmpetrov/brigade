@@ -98,6 +98,25 @@ export const includedHooks = {
   ensure: (workspaceId: string) => ensureIncludedAI(workspaceId),
 }
 
+// Billing is read throughout the dashboard. Cache only the catalog result briefly,
+// never a workspace's entitlement or a Stripe request across Worker contexts.
+let includedPrice: { available: boolean; until: number } | undefined
+export async function includedOfferAvailable(): Promise<boolean> {
+  if (!stripeClient || !includedHooks.available()) return false
+  if (includedPrice && includedPrice.until > Date.now()) return includedPrice.available
+  try {
+    const { data } = await stripeClient.prices.list(
+      { lookup_keys: [PLANS.included.lookupKey], active: true, type: 'recurring', limit: 1 },
+      { timeout: 2000, maxNetworkRetries: 0 },
+    )
+    includedPrice = { available: data.length > 0, until: Date.now() + 60_000 }
+    return includedPrice.available
+  } catch {
+    // Stripe outages must not prevent access to the rest of Billing.
+    return false
+  }
+}
+
 // Stripe retries renewals with a grace period. A failed first charge after a trial
 // must stay distinct across webhook retries until the subscription becomes active.
 export const TRIAL_PAYMENT_DUE = 'trial_payment_due'
@@ -763,8 +782,17 @@ export async function startCheckout(input: {
         throw new HTTPException(409, { message: 'AI included is not available yet' })
       const lookupKey = PLANS[input.tier ?? 'cloud'].lookupKey
       const [price] = (
-        await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 })
+        await stripe.prices.list({
+          lookup_keys: [lookupKey],
+          active: true,
+          limit: 1,
+          ...(input.tier === 'included' && { type: 'recurring' as const }),
+        })
       ).data
+      if (!price && input.tier === 'included') {
+        includedPrice = undefined
+        throw new HTTPException(409, { message: 'AI included is not available yet' })
+      }
       if (!price) throw new Error(`No Stripe price has the lookup key ${lookupKey}`)
       // The row Checkout completes: an abandoned one is used again.
       const pending =

@@ -7,7 +7,7 @@ import {
   billingEnabled,
   entitles,
   hoursOfTier,
-  includedHooks,
+  includedOfferAvailable,
   portalConfiguration,
   refreshPlan,
   startCheckout,
@@ -50,7 +50,7 @@ export const billing = new Hono<AppEnv>()
     return c.json<BillingResponse>({
       enabled: true,
       trialAvailable: trialOpen,
-      aiIncludedAvailable: includedHooks.available(),
+      aiIncludedAvailable: !active && (await includedOfferAvailable()),
       ...(trial && {
         trial: {
           status: trial.status,
