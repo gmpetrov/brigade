@@ -29,6 +29,8 @@ process.env.VAULT_KEY ??= Buffer.alloc(32).toString('base64')
 process.env.STRIPE_SECRET_KEY = 'sk_test_never_called'
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_billing_trial_test'
 process.env.BOAT_API_KEY = 'test'
+process.env.OPENROUTER_API_KEY = ''
+process.env.INCLUDED_OPENROUTER_API_KEY = ''
 
 async function reachable() {
   const client = new pg.Client({
@@ -703,6 +705,67 @@ test('work sent while the trial is over waits for a plan rather than fail', { sk
 })
 
 // --- Tests: the routes ---------------------------------------------------------------------
+
+test(
+  'a shared key only advertises AI included once Stripe has an active price',
+  { skip },
+  async ({ mock }) => {
+    mock.timers.enable({ apis: ['Date'], now: Date.now() })
+    const user = await person()
+    const workspace = await workspaceOf(user)
+    const { env } = await import('../src/config.js')
+    const getSession = auth.api.getSession
+    const list = stripe.prices.list
+    const key = env.OPENROUTER_API_KEY
+    ;(auth.api as { getSession: unknown }).getSession = sessionStub(() => ({
+      user: { id: user.id },
+      session: {
+        id: `session-${id}`,
+        activeOrganizationId: workspace.organizationId,
+        activeWorkspaceId: workspace.id,
+      },
+    }))
+    const app = new Hono().route('/api/billing', billingRoutes)
+    const offered = async () => {
+      const response = await app.request('/api/billing')
+      assert.equal(response.status, 200)
+      return ((await response.json()) as Fake).aiIncludedAvailable
+    }
+    try {
+      env.OPENROUTER_API_KEY = 'test-shared'
+      stripe.prices.list = (async () => ({ data: [] })) as never
+      assert.equal(await offered(), false)
+      mock.timers.tick(61_000)
+      stripe.prices.list = (async () => {
+        throw new Error('Stripe unavailable')
+      }) as never
+      assert.equal(await offered(), false)
+      stripe.prices.list = (async (params: Fake) => {
+        assert.equal(params.active, true)
+        assert.equal(params.type, 'recurring')
+        assert.deepEqual(params.lookup_keys, [prices.included.lookup_key])
+        return { data: [prices.included] }
+      }) as never
+      assert.equal(await offered(), true)
+      stripe.prices.list = (async () => ({ data: [] })) as never
+      await assert.rejects(
+        billing.startCheckout({
+          workspaceId: workspace.id,
+          user,
+          from: 'onboarding',
+          cancelUrl: 'http://localhost:3000/onboarding',
+          tier: 'included',
+        }),
+        conflict(/not available/),
+      )
+      assert.equal(await offered(), false)
+    } finally {
+      stripe.prices.list = list
+      env.OPENROUTER_API_KEY = key
+      ;(auth.api as { getSession: unknown }).getSession = getSession
+    }
+  },
+)
 
 test(
   'POST /trial opens Stripe and only a confirmed trial makes the cloud computer',

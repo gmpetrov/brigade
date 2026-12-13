@@ -10,7 +10,10 @@ and `harness/{included,pi}.ts`.
 ## No key on the computer
 
 The API Worker uses its `OPENROUTER_API_KEY` secret for AI included and OpenRouter dictation.
-Setting this key also enables the AI included offer when billing is on. Each paid workspace
+With billing on, Brigade checks for an active recurring Stripe price (`brigade_cloud_included_monthly`)
+before showing the offer. It caches the result for one minute and checks again at Checkout.
+Existing subscribers retain access through their paid period even if the price is retired.
+Each paid workspace
 has its own monthly credits. Dictation never debits them. To route AI included separately,
 set `INCLUDED_OPENROUTER_API_KEY` as an optional override. With neither key, the offer and
 proxy stay off. Only the API has the key.
