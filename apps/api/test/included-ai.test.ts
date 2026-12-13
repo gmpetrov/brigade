@@ -28,6 +28,9 @@ process.env.DATABASE_URL ??= 'postgresql://localhost:1/none'
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret'
 process.env.VAULT_KEY ??= Buffer.alloc(32).toString('base64')
 
+process.env.OPENROUTER_API_KEY = 'sk-or-test'
+process.env.INCLUDED_OPENROUTER_API_KEY = ''
+
 const { prisma, scoped } = await import('../src/db.js')
 const ai = await import('../src/included-ai.js')
 const proxy = await import('../src/routes/runner-included-ai.js')
@@ -36,7 +39,7 @@ const database = await Promise.race([
   new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000)),
 ]).catch(() => false)
 
-test('AI included stays off without a dedicated key distinct from dictation', async () => {
+test('AI included uses the shared key unless an override is set and stays off without either', async () => {
   const { env } = await import('../src/config.js')
   const original = env.INCLUDED_OPENROUTER_API_KEY
   const shared = env.OPENROUTER_API_KEY
@@ -45,11 +48,15 @@ test('AI included stays off without a dedicated key distinct from dictation', as
     env.INCLUDED_OPENROUTER_API_KEY = 'test-included'
     assert.equal(ai.includedSource.key(), 'test-included')
     assert.equal(env.OPENROUTER_API_KEY, 'test-dictation')
+    for (const override of [undefined, '  ', ' test-dictation ']) {
+      env.INCLUDED_OPENROUTER_API_KEY = override
+      assert.equal(ai.includedSource.key(), 'test-dictation')
+      assert.equal(ai.includedAvailable(), true)
+    }
     env.INCLUDED_OPENROUTER_API_KEY = undefined
+    env.OPENROUTER_API_KEY = '  '
     assert.equal(ai.includedAvailable(), false)
-    env.INCLUDED_OPENROUTER_API_KEY = ' test-dictation '
-    assert.equal(ai.includedAvailable(), false)
-    env.INCLUDED_OPENROUTER_API_KEY = '  '
+    env.OPENROUTER_API_KEY = undefined
     assert.equal(ai.includedAvailable(), false)
   } finally {
     env.INCLUDED_OPENROUTER_API_KEY = original
@@ -483,7 +490,6 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
   let flagBefore: Awaited<ReturnType<typeof prisma.featureFlag.findUnique>> = null
 
   before(async () => {
-    ai.includedSource.key = () => 'sk-or-test'
     ai.includedSource.period = async (id) => (paid && id === workspaceId ? { start, end } : null)
     await prisma.organization.create({ data: { id: org, name: 'Included', slug: org } })
     await prisma.user.create({ data: { id: userId, name: 'Ada', email: `${userId}@test.local` } })
@@ -551,6 +557,37 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     })
 
   beforeEach(() => leave(ai.CREDIT_MICROS))
+
+  test('exhausting one workspace leaves another on the same key its full budget', async () => {
+    const other = await prisma.workspace.create({ data: { organizationId: org, name: 'Other' } })
+    const period = ai.includedSource.period
+    try {
+      ai.includedSource.period = async (id) => (id === other.id ? { start, end } : period(id))
+      await leave(0)
+      assert.equal((await reserve()).ok, false)
+      assert.equal((await ai.includedStatus(workspaceId)).remainingUsd, 0)
+      const computer = await scoped({ organizationId: org, workspaceId: other.id }).computer.create(
+        {
+          data: { kind: 'cloud', name: 'Other cloud', status: 'running' },
+        } as never,
+      )
+      const call = await ai.reserveCall({
+        workspaceId: other.id,
+        organizationId: org,
+        computerId: computer.id,
+        model: GLM,
+        inputTokens: 1000,
+        requestedOutput: 2000,
+      })
+      assert.ok(call.ok)
+      await ai.settleCall(call.callId, { costUsd: 0.0005 })
+      assert.equal((await ai.includedStatus(other.id)).remainingUsd, 9.9995)
+      assert.equal((await ai.includedStatus(workspaceId)).remainingUsd, 0)
+    } finally {
+      ai.includedSource.period = period
+      await prisma.workspace.delete({ where: { id: other.id } })
+    }
+  })
 
   test('calls at once never hold more than is left', async () => {
     const left = 1_000_000
@@ -1218,7 +1255,7 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     paid = true
     ai.includedSource.key = () => undefined
     await ai.ensureIncludedAI(workspaceId)
-    ai.includedSource.key = () => 'sk-or-test'
+    ai.includedSource.key = sources.key
     assert.equal(await prisma.account.count({ where: { workspaceId, included: true } }), 0)
   })
 })
