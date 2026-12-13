@@ -162,7 +162,9 @@ test('drops Unix epoch resets on unused buckets, clamps fractions, and ignores m
   assert.deepEqual(antigravityLimits(null), [])
 })
 
-test('runs agy usage --json in a private HOME with the account token and throttles per account', async () => {
+test('runs agy usage --json in a private HOME with the account token and throttles per account', async (t) => {
+  if (process.platform === 'win32')
+    return t.skip('Antigravity CLI fixtures require Unix shell scripts')
   const { account, dir } = makeAccount('acct-u1', 'refresh-u1')
   const seenEnv = join(root, 'seen-env.txt')
   const bin = fakeAgy(
@@ -253,7 +255,9 @@ test('returns null without running agy when token or binary is missing, or when 
   assert.equal(await readAntigravityLimits(badJsonAccount, { bin: badJsonBin }), null)
 })
 
-test('a machine account runs in the machine home without creating a private usage home', async () => {
+test('a machine account runs in the machine home without creating a private usage home', async (t) => {
+  if (process.platform === 'win32')
+    return t.skip('Antigravity CLI fixtures require Unix shell scripts')
   const seenEnv = join(root, 'machine-home.txt')
   const bin = fakeAgy(
     'agy-machine',
@@ -268,7 +272,9 @@ printf '%s' ${JSON.stringify(JSON.stringify(REPLY))}`,
   assert.deepEqual(readFileSync(seenEnv, 'utf8').split('\n'), [process.env.HOME, 'unset'])
 })
 
-test('holds the account while reading and aborts cleanly if the account is removed mid-read', async () => {
+test('holds the account while reading and aborts cleanly if the account is removed mid-read', async (t) => {
+  if (process.platform === 'win32')
+    return t.skip('Antigravity CLI fixtures require Unix shell scripts')
   const { account, dir } = makeAccount('acct-rm', 'refresh-rm')
   const started = join(root, 'rm-started')
   const bin = fakeAgy('agy-slow', `touch ${JSON.stringify(started)}\nexec sleep 10`)
@@ -285,7 +291,9 @@ test('holds the account while reading and aborts cleanly if the account is remov
   assert.equal(existsSync(dir), false)
 })
 
-test('serializes concurrent reads across different accounts', async () => {
+test('serializes concurrent reads across different accounts', async (t) => {
+  if (process.platform === 'win32')
+    return t.skip('Antigravity CLI fixtures require Unix shell scripts')
   const { account: a1 } = makeAccount('acct-ser-1', 'refresh-s1')
   const { account: a2 } = makeAccount('acct-ser-2', 'refresh-s2')
   const logFile = join(root, 'serial.log')

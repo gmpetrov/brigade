@@ -1,5 +1,5 @@
-// The free trial of the cloud computer, without a card (docs/billing.md, Free trial). Reserved
-// from onboarding (POST /api/billing/trial): the workspace's cloud computer is made so a Claude
+// Stripe trials reserve eligibility only. Legacy trials without a card were reserved
+// from onboarding. The workspace’s cloud computer was made so a Claude
 // or ChatGPT account can be connected on it. That connection starts the clock: 7 days or 10
 // hours of the computer, whichever ends first. Then the computer sleeps, and the work sent to it
 // waits, until the workspace subscribes to a plan.
@@ -135,7 +135,7 @@ async function startClock(row: Row, now: Date) {
  */
 export async function trialOf(workspaceId: string, now = new Date()): Promise<TrialState | null> {
   let row = await prisma.billingTrial.findUnique({ where: { workspaceId } })
-  if (!row) return null
+  if (!row || row.endReason === 'checkout') return null
   if (!row.endedAt) {
     const minutes = await usedMinutes(workspaceId, row.createdAt, now)
     // Pending past its limits: over, whatever is connected since.
@@ -208,8 +208,15 @@ async function refusal(
   })
   if (plans.some((plan) => entitles(plan.status) || plan.stripeSubscriptionId))
     return 'This workspace already has, or had, a Brigade Cloud plan'
+  const own = await db.billingTrial.findUnique({ where: { workspaceId: workspace.id } })
+  if (
+    own &&
+    !(own.userId === user.id && !own.startedAt && (!own.endedAt || own.endReason === 'checkout'))
+  )
+    return 'The free trial was already used'
   const used = await db.billingTrial.findFirst({
     where: {
+      workspaceId: { not: workspace.id },
       OR: [
         { organizationId: workspace.organizationId },
         { userId: user.id },
@@ -227,7 +234,48 @@ export async function trialAvailable(workspaceId: string, user: Person) {
     where: { id: workspaceId },
     select: { id: true, organizationId: true },
   })
-  return !!workspace && !(await refusal(prisma, workspace, user))
+  if (!workspace) return false
+  const existing = await prisma.billingTrial.findUnique({ where: { workspaceId } })
+  if (existing && existing.endReason !== 'checkout') return false
+  return !(await refusal(prisma, workspace, user))
+}
+
+/** Under the workspace billing lock. A retry can replace its own abandoned Checkout.
+ * Mark the reservation closed to the legacy clock so it never grants access by itself. */
+export async function reserveCheckout(
+  tx: Prisma.TransactionClient,
+  workspace: { id: string; organizationId: string },
+  user: Person,
+) {
+  const emailHash = sha256(emailKey(user.email))
+  await lockIdentity(tx, user.id, emailHash, workspace.organizationId)
+  const refused = await refusal(tx, workspace, user)
+  if (refused) throw new HTTPException(409, { message: refused })
+  const data = { endedAt: new Date(), endReason: 'checkout', emailHash }
+  await tx.billingTrial.upsert({
+    where: { workspaceId: workspace.id },
+    create: {
+      workspaceId: workspace.id,
+      organizationId: workspace.organizationId,
+      userId: user.id,
+      ...data,
+    },
+    update: data,
+  })
+}
+
+async function lockIdentity(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  emailHash: string,
+  organizationId: string,
+) {
+  const keys = [
+    `trial:user:${userId}`,
+    `trial:email:${emailHash}`,
+    `trial:org:${organizationId}`,
+  ].sort()
+  for (const key of keys) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`
 }
 
 /**
@@ -249,13 +297,8 @@ export async function reserveTrial(workspaceId: string, user: Person) {
     select: { id: true, organizationId: true },
   })
   const emailHash = sha256(emailKey(user.email))
-  const keys = [
-    `trial:user:${user.id}`,
-    `trial:email:${emailHash}`,
-    `trial:org:${workspace.organizationId}`,
-  ].sort()
   await prisma.$transaction(async (tx) => {
-    for (const key of keys) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`
+    await lockIdentity(tx, user.id, emailHash, workspace.organizationId)
     if (await tx.billingTrial.findUnique({ where: { workspaceId } })) return
     const refused = await refusal(tx, workspace, user)
     if (refused) throw new HTTPException(409, { message: refused })

@@ -1,5 +1,5 @@
 // AI included (docs/included-ai.md): the AI included plan's monthly credits, spent by teammates on
-// Pi, Claude Code (Claude Haiku) and Codex (GPT-6 Luna) through Brigade's own OpenRouter key (the Worker's OPENROUTER_API_KEY), which never leaves
+// Pi, Claude Code (Claude Haiku) and Codex (GPT-6 Luna) through Brigade's own OpenRouter key, which never leaves
 // the API. A cloud computer's runner calls the API's proxy (routes/runner-included-ai.ts) with its
 // own token; each call reserves, before it goes out, the most it may cost, under a lock on the
 // workspace's period, so calls at once never spend more than is left; it is settled at what
@@ -32,7 +32,7 @@ export type IncludedPeriod = { start: Date; end: Date }
  * billing.ts's paid period. billing.ts imports this module (ensureIncludedAI), so it is read lazily.
  */
 export const includedSource = {
-  key: (): string | undefined => env.OPENROUTER_API_KEY,
+  key: (): string | undefined => env.INCLUDED_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY,
   period: async (workspaceId: string): Promise<IncludedPeriod | null> => {
     const { includedPeriod } = await import('./billing.js')
     return includedPeriod(workspaceId)
@@ -85,9 +85,9 @@ async function lockPeriod(
       ${period.start}, ${period.end}, ${CREDIT_MICROS}, now())
     ON CONFLICT ("workspaceId", "start") DO NOTHING`
   const [row] = await tx.$queryRaw<
-    { id: string; creditMicros: number; spentMicros: number; end: Date }[]
+    { id: string; creditMicros: number; spentMicros: number; end: Date; blockedAt: Date | null }[]
   >`
-    SELECT "id", "creditMicros", "spentMicros", "end" FROM "IncludedAiPeriod"
+    SELECT "id", "creditMicros", "spentMicros", "end", "blockedAt" FROM "IncludedAiPeriod"
     WHERE "workspaceId" = ${workspace.workspaceId} AND "start" = ${period.start}
     FOR UPDATE`
   return row!
@@ -99,7 +99,7 @@ async function lockPeriod(
  */
 async function settleStale(tx: Tx, periodId: string, now: Date) {
   const stale = await tx.$queryRaw<{ reserved: number }[]>`
-    UPDATE "IncludedAiCall" SET "settledAt" = ${now}, "costMicros" = "reservedMicros"
+    UPDATE "IncludedAiCall" SET "settledAt" = ${now}, "costMicros" = "reservedMicros", "settlement" = 'stale'
     WHERE "periodId" = ${periodId} AND "settledAt" IS NULL
       AND "createdAt" < ${new Date(now.getTime() - STALE_MS)}
     RETURNING "reservedMicros" AS reserved`
@@ -139,9 +139,11 @@ export async function reserveCall(input: {
   const period = await includedSource.period(input.workspaceId)
   if (!period) return { ok: false, reason: 'no_plan' }
   const now = input.now ?? new Date()
-  if (period.end <= now) return { ok: false, reason: 'no_plan' }
+  if (period.start > now || period.end <= now) return { ok: false, reason: 'no_plan' }
   return prisma.$transaction(async (tx) => {
     const row = await lockPeriod(tx, input, period)
+    if (row.blockedAt) return { ok: false, reason: 'used_up', resetsAt: period.end }
+    if (period.end <= (input.now ?? new Date())) return { ok: false, reason: 'no_plan' }
     const stale = await settleStale(tx, row.id, now)
     const balance = row.creditMicros - row.spentMicros - stale
     const left = balance - (await heldMicros(tx, row.id))
@@ -161,6 +163,8 @@ export async function reserveCall(input: {
         : input.model.maxOutput
     const maxOutput = Math.min(asked, input.model.maxOutput, affordable)
     const reservedMicros = callMicros(input.model, input.inputTokens, maxOutput)
+    if (!Number.isSafeInteger(reservedMicros) || reservedMicros <= 0 || reservedMicros > left)
+      throw new Error('Invalid included AI reservation')
     const call = await tx.includedAiCall.create({
       data: {
         organizationId: input.organizationId,
@@ -184,6 +188,8 @@ export type CallResult = {
   inputTokens?: number
   outputTokens?: number
   generationId?: string
+  upstreamStatus?: number
+  source?: 'generation' | 'refused' | 'transport' | 'upstream' | 'interrupted' | 'unknown'
 }
 
 /**
@@ -220,12 +226,36 @@ export async function settleCall(callId: string, result: CallResult, now = new D
       SELECT "reservedMicros", "model" FROM "IncludedAiCall"
       WHERE "id" = ${callId} AND "settledAt" IS NULL FOR UPDATE`
     if (!call) return null
-    const cost = costOf(call, includedModel(call.model), result)
+    const calculated = costOf(call, includedModel(call.model), result)
+    const reported =
+      typeof result.costUsd === 'number' && Number.isFinite(result.costUsd) && result.costUsd >= 0
+    const overrun = calculated > call.reservedMicros
+    const cost = Math.min(calculated, call.reservedMicros)
+    const settlement =
+      result.source ??
+      (reported
+        ? 'usage'
+        : result.inputTokens !== undefined && result.outputTokens !== undefined
+          ? 'tokens'
+          : 'unknown')
+    if (overrun)
+      console.error('included-ai: reservation exceeded', {
+        workspaceId: found.workspaceId,
+        callId,
+        model: call.model,
+        reservedMicros: call.reservedMicros,
+        calculated,
+      })
+
     await tx.includedAiCall.update({
       where: { id: callId },
       data: {
         settledAt: now,
         costMicros: cost,
+        settlement,
+        upstreamStatus: result.upstreamStatus,
+        providerCostMicros:
+          reported && Number.isSafeInteger(calculated) ? BigInt(calculated) : null,
         ...(result.inputTokens !== undefined ? { inputTokens: result.inputTokens } : {}),
         ...(result.outputTokens !== undefined ? { outputTokens: result.outputTokens } : {}),
         ...(result.generationId ? { generationId: result.generationId.slice(0, 200) } : {}),
@@ -233,8 +263,8 @@ export async function settleCall(callId: string, result: CallResult, now = new D
     })
     return tx.includedAiPeriod.update({
       where: { id: found.periodId },
-      data: { spentMicros: { increment: cost } },
-      select: { spentMicros: true, creditMicros: true, end: true },
+      data: { spentMicros: { increment: cost }, ...(overrun && { blockedAt: now }) },
+      select: { spentMicros: true, creditMicros: true, end: true, blockedAt: true },
     })
   })
   if (settled) await noteUsage(found.workspaceId, settled).catch(() => undefined)
@@ -247,9 +277,11 @@ export async function settleCall(callId: string, result: CallResult, now = new D
  */
 async function noteUsage(
   workspaceId: string,
-  period: { spentMicros: number; creditMicros: number; end: Date },
+  period: { spentMicros: number; creditMicros: number; end: Date; blockedAt: Date | null },
 ) {
-  const utilization = Math.min(1, Math.max(0, period.spentMicros / period.creditMicros))
+  const utilization = period.blockedAt
+    ? 1
+    : Math.min(1, Math.max(0, period.spentMicros / period.creditMicros))
   await prisma.account.updateMany({
     where: { workspaceId, included: true },
     data: {
@@ -299,7 +331,7 @@ export async function includedStatus(workspaceId: string, now = new Date()) {
   if (!period) return base
   const row = await prisma.includedAiPeriod.findUnique({
     where: { workspaceId_start: { workspaceId, start: period.start } },
-    select: { id: true, creditMicros: true, spentMicros: true },
+    select: { id: true, creditMicros: true, spentMicros: true, blockedAt: true },
   })
   if (!row) return base
   const calls = await prisma.includedAiCall.findMany({
@@ -320,7 +352,7 @@ export async function includedStatus(workspaceId: string, now = new Date()) {
     creditUsd: usd(row.creditMicros),
     spentUsd: usd(spent),
     reservedUsd: usd(held),
-    remainingUsd: usd(Math.max(0, row.creditMicros - spent - held)),
+    remainingUsd: row.blockedAt ? 0 : usd(Math.max(0, row.creditMicros - spent - held)),
   }
 }
 

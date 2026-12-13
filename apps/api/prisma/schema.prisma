@@ -4278,6 +4278,8 @@ model IncludedAiPeriod {
   /// What the period includes, and what settled calls cost, in millionths of a USD.
   creditMicros   Int
   spentMicros    Int              @default(0)
+  /// Stop new reservations if a provider billed more than the call held.
+  blockedAt      DateTime?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   calls          IncludedAiCall[]
@@ -4288,23 +4290,27 @@ model IncludedAiPeriod {
 /// One call through the AI included proxy: what it reserved before going out, then what it cost.
 /// One left unsettled (its Worker ended mid-answer) is charged what it reserved once stale.
 model IncludedAiCall {
-  id             String           @id @default(cuid())
-  organizationId String
-  workspaceId    String
-  workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  periodId       String
-  period         IncludedAiPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  computerId     String
+  id                 String           @id @default(cuid())
+  organizationId     String
+  workspaceId        String
+  workspace          Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  periodId           String
+  period             IncludedAiPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  computerId         String
   /// OpenRouter's model id, and its generation id once its answer named it.
-  model          String
-  generationId   String?
-  reservedMicros Int
+  model              String
+  generationId       String?
+  reservedMicros     Int
   /// Null until settled.
-  costMicros     Int?
-  inputTokens    Int?
-  outputTokens   Int?
-  createdAt      DateTime         @default(now())
-  settledAt      DateTime?
+  costMicros         Int?
+  /// Evidence for support. Provider spend can exceed the capped workspace debit.
+  settlement         String?
+  providerCostMicros BigInt?
+  upstreamStatus     Int?
+  inputTokens        Int?
+  outputTokens       Int?
+  createdAt          DateTime         @default(now())
+  settledAt          DateTime?
 
   @@index([periodId, settledAt])
   @@index([workspaceId, createdAt])
