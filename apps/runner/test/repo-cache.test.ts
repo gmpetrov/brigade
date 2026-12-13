@@ -15,7 +15,8 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, normalize } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 import type { ThreadSpec } from '@brigade/contracts'
 
@@ -57,7 +58,7 @@ async function makeRemote(name: string) {
   execFileSync('git', ['clone', '-q', '--bare', seed, origin])
   git(origin, 'gc', '-q')
   git(seed, 'remote', 'add', 'origin', origin)
-  const url = `file://${remotes}/`
+  const url = `${pathToFileURL(remotes).href}/`
   const access = { url, token: 'test', author: { name: 'Riley', email: 'riley@example.com' } }
   const spec = (sessionId: string) =>
     ({
@@ -260,6 +261,10 @@ test('repairCaches rebuilds a cache directory whose .pack went missing', async (
   assert.throws(() => git(out.directory, 'cat-file', '-p', 'HEAD'), 'broken without cache .pack')
 
   await repairCaches(workDir, access)
+  assert.ok(
+    (await readdir(packDir)).some((name) => name.endsWith('.pack')),
+    'repair must restore the missing pack in the original cache',
+  )
   assert.equal(git(out.directory, 'log', '-1', '--format=%s'), 'initial')
 })
 
@@ -399,7 +404,7 @@ test('sweep removes stale .brigade-cache-*.tmp staging folders without touching 
   await utimes(staleStaging, twoDaysAgo, twoDaysAgo)
 
   const removed = await sweep(() => false)
-  assert.ok(removed.includes(staleStaging), 'stale staging dir removed')
+  assert.ok(removed.map(normalize).includes(staleStaging), 'stale staging dir removed')
   assert.equal(
     await stat(cache).then(
       () => true,

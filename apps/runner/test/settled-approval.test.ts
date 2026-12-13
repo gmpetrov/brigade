@@ -69,8 +69,8 @@ function setup(sessionId: string) {
   ;(threads as unknown as { harness: () => unknown }).harness = () => seat
   const spec = {
     sessionId,
-    teammate: { id: 'riley', name: 'Riley', harness: 'claude-code' },
-    teammates: [{ id: 'riley', name: 'Riley', harness: 'claude-code' }],
+    teammate: { id: 'riley', name: 'Riley', harness: 'claude_code' },
+    teammates: [{ id: 'riley', name: 'Riley', harness: 'claude_code' }],
     account: { id: 'acct' },
     attachments: [],
   } as unknown as ThreadSpec

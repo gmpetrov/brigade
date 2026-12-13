@@ -14,6 +14,7 @@ import {
   type RunnerToApi,
   THREAD_RUN_PROTOCOL,
   OPENROUTER_PROTOCOL,
+  INCLUDED_AI_PROTOCOL,
   ENDPOINT_CLOUD_PROTOCOL,
   ENDPOINT_PROTOCOL,
 } from '@brigade/contracts'
@@ -682,6 +683,8 @@ export class WorkspaceHub {
         [spec.account, ...spec.fallbacks].some(
           (a) =>
             (a.provider === 'openrouter' && protocol < OPENROUTER_PROTOCOL) ||
+            // AI included's account, which an older runner would look for a key of.
+            (a.included === true && protocol < INCLUDED_AI_PROTOCOL) ||
             (a.provider === 'endpoint' && protocol < ENDPOINT_PROTOCOL),
         ),
       )

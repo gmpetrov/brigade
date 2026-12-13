@@ -343,7 +343,7 @@ async function pickReviewer(
       await usableAccounts(db, {
         memberId: input.memberId,
         computerId: input.computerId,
-        provider: loginOf(t.harness, t.model),
+        harness: t.harness,
         model: t.model,
       })
     ).length > 0

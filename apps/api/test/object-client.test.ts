@@ -19,11 +19,17 @@ const POOL = { max: 3, idleTimeoutMillis: 5_000 }
 const IDLE_MS = 5
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// Every client's disconnects, counted.
-let disconnects = 0
+// Idle timers from earlier tests may fire during a later assertion. Each query
+// extension exposes the base client that objectPrismaClient closes as $parent.
+const disconnects = new WeakMap<object, number>()
+function closed(client: ReturnType<typeof objectPrismaClient>) {
+  const base = Reflect.get(client, '$parent')
+  assert.ok(base)
+  return disconnects.get(base) ?? 0
+}
 const disconnect = PrismaClient.prototype.$disconnect
 PrismaClient.prototype.$disconnect = function (this: InstanceType<typeof PrismaClient>) {
-  disconnects++
+  disconnects.set(this, (disconnects.get(this) ?? 0) + 1)
   return disconnect.call(this)
 }
 
@@ -74,14 +80,13 @@ test('objects that wake once and go idle, then query again later, keep no compil
 
 test('a client is closed once idle, and again after a query that came later', async () => {
   const client = objectPrismaClient('hub-b', NOWHERE, POOL, IDLE_MS)
-  const start = disconnects
   await failure(client.$queryRawUnsafe('select 1'))
   await sleep(IDLE_MS * 4)
-  assert.equal(disconnects - start, 1, 'not closed once idle')
+  assert.equal(closed(client), 1, 'not closed once idle')
   // Connects again: the database out of reach, not a client that is done.
   assert.match(await failure(client.$queryRawUnsafe('select 1')), /can't reach database server/i)
   await sleep(IDLE_MS * 4)
-  assert.equal(disconnects - start, 2, 'not closed again after the query that came later')
+  assert.equal(closed(client), 2, 'not closed again after the query that came later')
 })
 
 test('a query still running past the idle time keeps its client open until it is done', async () => {
@@ -101,17 +106,19 @@ test('a query still running past the idle time keeps its client open until it is
       POOL,
       IDLE_MS,
     )
-    const start = disconnects
     const slow = failure(client.$queryRawUnsafe('select 1'))
+    // Another hub can be replaced while this query is running.
+    objectPrismaClient('other-hub', NOWHERE, POOL)
+    objectPrismaClient('other-hub', NOWHERE, POOL)
     await sleep(300)
     assert.ok(sockets.length > 0, 'the query never connected')
-    assert.equal(disconnects - start, 0, 'closed while its query ran')
+    assert.equal(closed(client), 0, 'closed while its query ran')
     // Cut, and refused when it is tried again (a read is, once, on another connection).
     answering = false
     for (const socket of sockets) socket.destroy()
     await slow
     await sleep(IDLE_MS * 4)
-    assert.equal(disconnects - start, 1, 'not closed once its query was done')
+    assert.equal(closed(client), 1, 'not closed once its query was done')
   } finally {
     answering = false
     for (const socket of sockets) socket.destroy()
@@ -120,11 +127,13 @@ test('a query still running past the idle time keeps its client open until it is
 })
 
 test("a wake closes only its own object's client before, not another's", async () => {
-  objectPrismaClient('object-a', NOWHERE, POOL, 3_000)
-  objectPrismaClient('object-b', NOWHERE, POOL, 3_000)
-  const start = disconnects
-  objectPrismaClient('object-a', NOWHERE, POOL, 3_000)
-  assert.equal(disconnects - start, 1)
+  const first = objectPrismaClient('object-a', NOWHERE, POOL, 3_000)
+  const other = objectPrismaClient('object-b', NOWHERE, POOL, 3_000)
+  const next = objectPrismaClient('object-a', NOWHERE, POOL, 3_000)
+  assert.equal(closed(first), 1)
+  assert.equal(closed(other), 0)
   objectPrismaClient('object-c', NOWHERE, POOL, 3_000)
-  assert.equal(disconnects - start, 1)
+  assert.equal(closed(first), 1)
+  assert.equal(closed(other), 0)
+  assert.equal(closed(next), 0)
 })

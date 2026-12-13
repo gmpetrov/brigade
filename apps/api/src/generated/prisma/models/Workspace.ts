@@ -227,6 +227,8 @@ export type WorkspaceWhereInput = {
   tokenUsage?: Prisma.TokenUsageListRelationFilter
   threadSeats?: Prisma.ThreadTeammateListRelationFilter
   accounts?: Prisma.AccountListRelationFilter
+  includedAiPeriods?: Prisma.IncludedAiPeriodListRelationFilter
+  includedAiCalls?: Prisma.IncludedAiCallListRelationFilter
   comments?: Prisma.CommentListRelationFilter
   connections?: Prisma.ConnectionListRelationFilter
   apps?: Prisma.AppListRelationFilter
@@ -327,6 +329,8 @@ export type WorkspaceOrderByWithRelationInput = {
   tokenUsage?: Prisma.TokenUsageOrderByRelationAggregateInput
   threadSeats?: Prisma.ThreadTeammateOrderByRelationAggregateInput
   accounts?: Prisma.AccountOrderByRelationAggregateInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodOrderByRelationAggregateInput
+  includedAiCalls?: Prisma.IncludedAiCallOrderByRelationAggregateInput
   comments?: Prisma.CommentOrderByRelationAggregateInput
   connections?: Prisma.ConnectionOrderByRelationAggregateInput
   apps?: Prisma.AppOrderByRelationAggregateInput
@@ -430,6 +434,8 @@ export type WorkspaceWhereUniqueInput = Prisma.AtLeast<{
   tokenUsage?: Prisma.TokenUsageListRelationFilter
   threadSeats?: Prisma.ThreadTeammateListRelationFilter
   accounts?: Prisma.AccountListRelationFilter
+  includedAiPeriods?: Prisma.IncludedAiPeriodListRelationFilter
+  includedAiCalls?: Prisma.IncludedAiCallListRelationFilter
   comments?: Prisma.CommentListRelationFilter
   connections?: Prisma.ConnectionListRelationFilter
   apps?: Prisma.AppListRelationFilter
@@ -561,6 +567,8 @@ export type WorkspaceCreateInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -660,6 +668,8 @@ export type WorkspaceUncheckedCreateInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -759,6 +769,8 @@ export type WorkspaceUpdateInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -858,6 +870,8 @@ export type WorkspaceUncheckedUpdateInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -2294,6 +2308,34 @@ export type WorkspaceUpdateOneRequiredWithoutInitiativeValuesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutInitiativeValuesInput, Prisma.WorkspaceUpdateWithoutInitiativeValuesInput>, Prisma.WorkspaceUncheckedUpdateWithoutInitiativeValuesInput>
 }
 
+export type WorkspaceCreateNestedOneWithoutIncludedAiPeriodsInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutIncludedAiPeriodsInput, Prisma.WorkspaceUncheckedCreateWithoutIncludedAiPeriodsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutIncludedAiPeriodsInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+}
+
+export type WorkspaceUpdateOneRequiredWithoutIncludedAiPeriodsNestedInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutIncludedAiPeriodsInput, Prisma.WorkspaceUncheckedCreateWithoutIncludedAiPeriodsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutIncludedAiPeriodsInput
+  upsert?: Prisma.WorkspaceUpsertWithoutIncludedAiPeriodsInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutIncludedAiPeriodsInput, Prisma.WorkspaceUpdateWithoutIncludedAiPeriodsInput>, Prisma.WorkspaceUncheckedUpdateWithoutIncludedAiPeriodsInput>
+}
+
+export type WorkspaceCreateNestedOneWithoutIncludedAiCallsInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutIncludedAiCallsInput, Prisma.WorkspaceUncheckedCreateWithoutIncludedAiCallsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutIncludedAiCallsInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+}
+
+export type WorkspaceUpdateOneRequiredWithoutIncludedAiCallsNestedInput = {
+  create?: Prisma.XOR<Prisma.WorkspaceCreateWithoutIncludedAiCallsInput, Prisma.WorkspaceUncheckedCreateWithoutIncludedAiCallsInput>
+  connectOrCreate?: Prisma.WorkspaceCreateOrConnectWithoutIncludedAiCallsInput
+  upsert?: Prisma.WorkspaceUpsertWithoutIncludedAiCallsInput
+  connect?: Prisma.WorkspaceWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.WorkspaceUpdateToOneWithWhereWithoutIncludedAiCallsInput, Prisma.WorkspaceUpdateWithoutIncludedAiCallsInput>, Prisma.WorkspaceUncheckedUpdateWithoutIncludedAiCallsInput>
+}
+
 export type WorkspaceCreateWithoutBillingSubscriptionsInput = {
   id?: string
   name: string
@@ -2313,6 +2355,8 @@ export type WorkspaceCreateWithoutBillingSubscriptionsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -2411,6 +2455,8 @@ export type WorkspaceUncheckedCreateWithoutBillingSubscriptionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -2525,6 +2571,8 @@ export type WorkspaceUpdateWithoutBillingSubscriptionsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -2623,6 +2671,8 @@ export type WorkspaceUncheckedUpdateWithoutBillingSubscriptionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -2720,6 +2770,8 @@ export type WorkspaceCreateWithoutOrganizationInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -2818,6 +2870,8 @@ export type WorkspaceUncheckedCreateWithoutOrganizationInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -2958,6 +3012,8 @@ export type WorkspaceCreateWithoutComputersInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -3056,6 +3112,8 @@ export type WorkspaceUncheckedCreateWithoutComputersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -3170,6 +3228,8 @@ export type WorkspaceUpdateWithoutComputersInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -3268,6 +3328,8 @@ export type WorkspaceUncheckedUpdateWithoutComputersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -3366,6 +3428,8 @@ export type WorkspaceCreateWithoutRunnersInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -3464,6 +3528,8 @@ export type WorkspaceUncheckedCreateWithoutRunnersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -3578,6 +3644,8 @@ export type WorkspaceUpdateWithoutRunnersInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -3676,6 +3744,8 @@ export type WorkspaceUncheckedUpdateWithoutRunnersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -3774,6 +3844,8 @@ export type WorkspaceCreateWithoutTeammatesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -3872,6 +3944,8 @@ export type WorkspaceUncheckedCreateWithoutTeammatesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -3986,6 +4060,8 @@ export type WorkspaceUpdateWithoutTeammatesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -4084,6 +4160,8 @@ export type WorkspaceUncheckedUpdateWithoutTeammatesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -4183,6 +4261,8 @@ export type WorkspaceCreateWithoutThreadReadsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -4281,6 +4361,8 @@ export type WorkspaceUncheckedCreateWithoutThreadReadsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -4395,6 +4477,8 @@ export type WorkspaceUpdateWithoutThreadReadsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -4493,6 +4577,8 @@ export type WorkspaceUncheckedUpdateWithoutThreadReadsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -4591,6 +4677,8 @@ export type WorkspaceCreateWithoutThreadPinsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -4689,6 +4777,8 @@ export type WorkspaceUncheckedCreateWithoutThreadPinsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -4803,6 +4893,8 @@ export type WorkspaceUpdateWithoutThreadPinsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -4901,6 +4993,8 @@ export type WorkspaceUncheckedUpdateWithoutThreadPinsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -4999,6 +5093,8 @@ export type WorkspaceCreateWithoutSidebarOrdersInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -5097,6 +5193,8 @@ export type WorkspaceUncheckedCreateWithoutSidebarOrdersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -5211,6 +5309,8 @@ export type WorkspaceUpdateWithoutSidebarOrdersInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -5309,6 +5409,8 @@ export type WorkspaceUncheckedUpdateWithoutSidebarOrdersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -5407,6 +5509,8 @@ export type WorkspaceCreateWithoutThreadLatersInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -5505,6 +5609,8 @@ export type WorkspaceUncheckedCreateWithoutThreadLatersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -5619,6 +5725,8 @@ export type WorkspaceUpdateWithoutThreadLatersInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -5717,6 +5825,8 @@ export type WorkspaceUncheckedUpdateWithoutThreadLatersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -5815,6 +5925,8 @@ export type WorkspaceCreateWithoutHomeDismissalsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -5913,6 +6025,8 @@ export type WorkspaceUncheckedCreateWithoutHomeDismissalsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -6027,6 +6141,8 @@ export type WorkspaceUpdateWithoutHomeDismissalsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -6125,6 +6241,8 @@ export type WorkspaceUncheckedUpdateWithoutHomeDismissalsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -6222,6 +6340,8 @@ export type WorkspaceCreateWithoutSessionsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -6320,6 +6440,8 @@ export type WorkspaceUncheckedCreateWithoutSessionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -6434,6 +6556,8 @@ export type WorkspaceUpdateWithoutSessionsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -6532,6 +6656,8 @@ export type WorkspaceUncheckedUpdateWithoutSessionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -6631,6 +6757,8 @@ export type WorkspaceCreateWithoutTasksInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -6729,6 +6857,8 @@ export type WorkspaceUncheckedCreateWithoutTasksInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -6843,6 +6973,8 @@ export type WorkspaceUpdateWithoutTasksInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -6941,6 +7073,8 @@ export type WorkspaceUncheckedUpdateWithoutTasksInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -7039,6 +7173,8 @@ export type WorkspaceCreateWithoutSchedulesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -7137,6 +7273,8 @@ export type WorkspaceUncheckedCreateWithoutSchedulesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -7251,6 +7389,8 @@ export type WorkspaceUpdateWithoutSchedulesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -7349,6 +7489,8 @@ export type WorkspaceUncheckedUpdateWithoutSchedulesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -7447,6 +7589,8 @@ export type WorkspaceCreateWithoutChiefDecisionsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -7545,6 +7689,8 @@ export type WorkspaceUncheckedCreateWithoutChiefDecisionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -7659,6 +7805,8 @@ export type WorkspaceUpdateWithoutChiefDecisionsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -7757,6 +7905,8 @@ export type WorkspaceUncheckedUpdateWithoutChiefDecisionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -7855,6 +8005,8 @@ export type WorkspaceCreateWithoutChiefPassesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -7953,6 +8105,8 @@ export type WorkspaceUncheckedCreateWithoutChiefPassesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -8067,6 +8221,8 @@ export type WorkspaceUpdateWithoutChiefPassesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -8165,6 +8321,8 @@ export type WorkspaceUncheckedUpdateWithoutChiefPassesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -8263,6 +8421,8 @@ export type WorkspaceCreateWithoutGoalsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -8361,6 +8521,8 @@ export type WorkspaceUncheckedCreateWithoutGoalsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -8475,6 +8637,8 @@ export type WorkspaceUpdateWithoutGoalsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -8573,6 +8737,8 @@ export type WorkspaceUncheckedUpdateWithoutGoalsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -8671,6 +8837,8 @@ export type WorkspaceCreateWithoutWakeupsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -8769,6 +8937,8 @@ export type WorkspaceUncheckedCreateWithoutWakeupsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -8883,6 +9053,8 @@ export type WorkspaceUpdateWithoutWakeupsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -8981,6 +9153,8 @@ export type WorkspaceUncheckedUpdateWithoutWakeupsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -9079,6 +9253,8 @@ export type WorkspaceCreateWithoutConnectorLeasesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -9177,6 +9353,8 @@ export type WorkspaceUncheckedCreateWithoutConnectorLeasesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -9291,6 +9469,8 @@ export type WorkspaceUpdateWithoutConnectorLeasesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -9389,6 +9569,8 @@ export type WorkspaceUncheckedUpdateWithoutConnectorLeasesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -9487,6 +9669,8 @@ export type WorkspaceCreateWithoutReplyWatchesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -9585,6 +9769,8 @@ export type WorkspaceUncheckedCreateWithoutReplyWatchesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -9699,6 +9885,8 @@ export type WorkspaceUpdateWithoutReplyWatchesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -9797,6 +9985,8 @@ export type WorkspaceUncheckedUpdateWithoutReplyWatchesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -9894,6 +10084,8 @@ export type WorkspaceCreateWithoutThreadSeatsInput = {
   sessionEvents?: Prisma.SessionEventCreateNestedManyWithoutWorkspaceInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -9992,6 +10184,8 @@ export type WorkspaceUncheckedCreateWithoutThreadSeatsInput = {
   sessionEvents?: Prisma.SessionEventUncheckedCreateNestedManyWithoutWorkspaceInput
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -10106,6 +10300,8 @@ export type WorkspaceUpdateWithoutThreadSeatsInput = {
   sessionEvents?: Prisma.SessionEventUpdateManyWithoutWorkspaceNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -10204,6 +10400,8 @@ export type WorkspaceUncheckedUpdateWithoutThreadSeatsInput = {
   sessionEvents?: Prisma.SessionEventUncheckedUpdateManyWithoutWorkspaceNestedInput
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -10302,6 +10500,8 @@ export type WorkspaceCreateWithoutSessionEventsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -10400,6 +10600,8 @@ export type WorkspaceUncheckedCreateWithoutSessionEventsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -10514,6 +10716,8 @@ export type WorkspaceUpdateWithoutSessionEventsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -10612,6 +10816,8 @@ export type WorkspaceUncheckedUpdateWithoutSessionEventsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -10711,6 +10917,8 @@ export type WorkspaceCreateWithoutEventDaysInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -10809,6 +11017,8 @@ export type WorkspaceUncheckedCreateWithoutEventDaysInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -10923,6 +11133,8 @@ export type WorkspaceUpdateWithoutEventDaysInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -11021,6 +11233,8 @@ export type WorkspaceUncheckedUpdateWithoutEventDaysInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -11118,6 +11332,8 @@ export type WorkspaceCreateWithoutTokenUsageInput = {
   sessionEvents?: Prisma.SessionEventCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -11216,6 +11432,8 @@ export type WorkspaceUncheckedCreateWithoutTokenUsageInput = {
   sessionEvents?: Prisma.SessionEventUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -11330,6 +11548,8 @@ export type WorkspaceUpdateWithoutTokenUsageInput = {
   sessionEvents?: Prisma.SessionEventUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -11428,6 +11648,8 @@ export type WorkspaceUncheckedUpdateWithoutTokenUsageInput = {
   sessionEvents?: Prisma.SessionEventUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -11526,6 +11748,8 @@ export type WorkspaceCreateWithoutAccountsInput = {
   sessionEvents?: Prisma.SessionEventCreateNestedManyWithoutWorkspaceInput
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -11624,6 +11848,8 @@ export type WorkspaceUncheckedCreateWithoutAccountsInput = {
   sessionEvents?: Prisma.SessionEventUncheckedCreateNestedManyWithoutWorkspaceInput
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -11738,6 +11964,8 @@ export type WorkspaceUpdateWithoutAccountsInput = {
   sessionEvents?: Prisma.SessionEventUpdateManyWithoutWorkspaceNestedInput
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -11836,6 +12064,8 @@ export type WorkspaceUncheckedUpdateWithoutAccountsInput = {
   sessionEvents?: Prisma.SessionEventUncheckedUpdateManyWithoutWorkspaceNestedInput
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -11935,6 +12165,8 @@ export type WorkspaceCreateWithoutPullRequestsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -12033,6 +12265,8 @@ export type WorkspaceUncheckedCreateWithoutPullRequestsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -12147,6 +12381,8 @@ export type WorkspaceUpdateWithoutPullRequestsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -12245,6 +12481,8 @@ export type WorkspaceUncheckedUpdateWithoutPullRequestsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -12343,6 +12581,8 @@ export type WorkspaceCreateWithoutPullRequestReviewsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -12441,6 +12681,8 @@ export type WorkspaceUncheckedCreateWithoutPullRequestReviewsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -12555,6 +12797,8 @@ export type WorkspaceUpdateWithoutPullRequestReviewsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -12653,6 +12897,8 @@ export type WorkspaceUncheckedUpdateWithoutPullRequestReviewsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -12751,6 +12997,8 @@ export type WorkspaceCreateWithoutCommentsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
@@ -12849,6 +13097,8 @@ export type WorkspaceUncheckedCreateWithoutCommentsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -12963,6 +13213,8 @@ export type WorkspaceUpdateWithoutCommentsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
@@ -13061,6 +13313,8 @@ export type WorkspaceUncheckedUpdateWithoutCommentsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -13159,6 +13413,8 @@ export type WorkspaceCreateWithoutAppsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
@@ -13257,6 +13513,8 @@ export type WorkspaceUncheckedCreateWithoutAppsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -13371,6 +13629,8 @@ export type WorkspaceUpdateWithoutAppsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
@@ -13469,6 +13729,8 @@ export type WorkspaceUncheckedUpdateWithoutAppsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -13567,6 +13829,8 @@ export type WorkspaceCreateWithoutConnectionsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
@@ -13665,6 +13929,8 @@ export type WorkspaceUncheckedCreateWithoutConnectionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
   vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -13779,6 +14045,8 @@ export type WorkspaceUpdateWithoutConnectionsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
@@ -13877,6 +14145,8 @@ export type WorkspaceUncheckedUpdateWithoutConnectionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
   vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -13975,6 +14245,8 @@ export type WorkspaceCreateWithoutVaultSecretsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -14073,6 +14345,8 @@ export type WorkspaceUncheckedCreateWithoutVaultSecretsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -14187,6 +14461,8 @@ export type WorkspaceUpdateWithoutVaultSecretsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -14285,6 +14561,8 @@ export type WorkspaceUncheckedUpdateWithoutVaultSecretsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -14383,6 +14661,8 @@ export type WorkspaceCreateWithoutCredentialsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -14481,6 +14761,8 @@ export type WorkspaceUncheckedCreateWithoutCredentialsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -14595,6 +14877,8 @@ export type WorkspaceUpdateWithoutCredentialsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -14693,6 +14977,8 @@ export type WorkspaceUncheckedUpdateWithoutCredentialsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -14791,6 +15077,8 @@ export type WorkspaceCreateWithoutCredentialGrantsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -14889,6 +15177,8 @@ export type WorkspaceUncheckedCreateWithoutCredentialGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -15003,6 +15293,8 @@ export type WorkspaceUpdateWithoutCredentialGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -15101,6 +15393,8 @@ export type WorkspaceUncheckedUpdateWithoutCredentialGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -15199,6 +15493,8 @@ export type WorkspaceCreateWithoutGrantsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -15297,6 +15593,8 @@ export type WorkspaceUncheckedCreateWithoutGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -15411,6 +15709,8 @@ export type WorkspaceUpdateWithoutGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -15509,6 +15809,8 @@ export type WorkspaceUncheckedUpdateWithoutGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -15607,6 +15909,8 @@ export type WorkspaceCreateWithoutConnectionCallsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -15705,6 +16009,8 @@ export type WorkspaceUncheckedCreateWithoutConnectionCallsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -15819,6 +16125,8 @@ export type WorkspaceUpdateWithoutConnectionCallsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -15917,6 +16225,8 @@ export type WorkspaceUncheckedUpdateWithoutConnectionCallsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -16015,6 +16325,8 @@ export type WorkspaceCreateWithoutTriggersInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -16113,6 +16425,8 @@ export type WorkspaceUncheckedCreateWithoutTriggersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -16227,6 +16541,8 @@ export type WorkspaceUpdateWithoutTriggersInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -16325,6 +16641,8 @@ export type WorkspaceUncheckedUpdateWithoutTriggersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -16423,6 +16741,8 @@ export type WorkspaceCreateWithoutSubscriptionsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -16521,6 +16841,8 @@ export type WorkspaceUncheckedCreateWithoutSubscriptionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -16635,6 +16957,8 @@ export type WorkspaceUpdateWithoutSubscriptionsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -16733,6 +17057,8 @@ export type WorkspaceUncheckedUpdateWithoutSubscriptionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -16831,6 +17157,8 @@ export type WorkspaceCreateWithoutTicketsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -16929,6 +17257,8 @@ export type WorkspaceUncheckedCreateWithoutTicketsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -17043,6 +17373,8 @@ export type WorkspaceUpdateWithoutTicketsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -17141,6 +17473,8 @@ export type WorkspaceUncheckedUpdateWithoutTicketsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -17239,6 +17573,8 @@ export type WorkspaceCreateWithoutDocumentsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -17337,6 +17673,8 @@ export type WorkspaceUncheckedCreateWithoutDocumentsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -17451,6 +17789,8 @@ export type WorkspaceUpdateWithoutDocumentsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -17549,6 +17889,8 @@ export type WorkspaceUncheckedUpdateWithoutDocumentsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -17647,6 +17989,8 @@ export type WorkspaceCreateWithoutListItemsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -17745,6 +18089,8 @@ export type WorkspaceUncheckedCreateWithoutListItemsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -17859,6 +18205,8 @@ export type WorkspaceUpdateWithoutListItemsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -17957,6 +18305,8 @@ export type WorkspaceUncheckedUpdateWithoutListItemsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -18055,6 +18405,8 @@ export type WorkspaceCreateWithoutListItemThreadsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -18153,6 +18505,8 @@ export type WorkspaceUncheckedCreateWithoutListItemThreadsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -18267,6 +18621,8 @@ export type WorkspaceUpdateWithoutListItemThreadsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -18365,6 +18721,8 @@ export type WorkspaceUncheckedUpdateWithoutListItemThreadsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -18463,6 +18821,8 @@ export type WorkspaceCreateWithoutListItemPullsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -18561,6 +18921,8 @@ export type WorkspaceUncheckedCreateWithoutListItemPullsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -18675,6 +19037,8 @@ export type WorkspaceUpdateWithoutListItemPullsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -18773,6 +19137,8 @@ export type WorkspaceUncheckedUpdateWithoutListItemPullsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -18871,6 +19237,8 @@ export type WorkspaceCreateWithoutListPinsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -18969,6 +19337,8 @@ export type WorkspaceUncheckedCreateWithoutListPinsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -19083,6 +19453,8 @@ export type WorkspaceUpdateWithoutListPinsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -19181,6 +19553,8 @@ export type WorkspaceUncheckedUpdateWithoutListPinsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -19279,6 +19653,8 @@ export type WorkspaceCreateWithoutDocumentPinsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -19377,6 +19753,8 @@ export type WorkspaceUncheckedCreateWithoutDocumentPinsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -19491,6 +19869,8 @@ export type WorkspaceUpdateWithoutDocumentPinsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -19589,6 +19969,8 @@ export type WorkspaceUncheckedUpdateWithoutDocumentPinsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -19687,6 +20069,8 @@ export type WorkspaceCreateWithoutLibraryFoldersInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -19785,6 +20169,8 @@ export type WorkspaceUncheckedCreateWithoutLibraryFoldersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -19899,6 +20285,8 @@ export type WorkspaceUpdateWithoutLibraryFoldersInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -19997,6 +20385,8 @@ export type WorkspaceUncheckedUpdateWithoutLibraryFoldersInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -20095,6 +20485,8 @@ export type WorkspaceCreateWithoutLibraryFolderGrantsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -20193,6 +20585,8 @@ export type WorkspaceUncheckedCreateWithoutLibraryFolderGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -20307,6 +20701,8 @@ export type WorkspaceUpdateWithoutLibraryFolderGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -20405,6 +20801,8 @@ export type WorkspaceUncheckedUpdateWithoutLibraryFolderGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -20503,6 +20901,8 @@ export type WorkspaceCreateWithoutLibrarySharesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -20601,6 +21001,8 @@ export type WorkspaceUncheckedCreateWithoutLibrarySharesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -20715,6 +21117,8 @@ export type WorkspaceUpdateWithoutLibrarySharesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -20813,6 +21217,8 @@ export type WorkspaceUncheckedUpdateWithoutLibrarySharesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -20911,6 +21317,8 @@ export type WorkspaceCreateWithoutToolStatesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -21009,6 +21417,8 @@ export type WorkspaceUncheckedCreateWithoutToolStatesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -21123,6 +21533,8 @@ export type WorkspaceUpdateWithoutToolStatesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -21221,6 +21633,8 @@ export type WorkspaceUncheckedUpdateWithoutToolStatesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -21319,6 +21733,8 @@ export type WorkspaceCreateWithoutThemesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -21417,6 +21833,8 @@ export type WorkspaceUncheckedCreateWithoutThemesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -21531,6 +21949,8 @@ export type WorkspaceUpdateWithoutThemesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -21629,6 +22049,8 @@ export type WorkspaceUncheckedUpdateWithoutThemesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -21727,6 +22149,8 @@ export type WorkspaceCreateWithoutThemeChangesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -21825,6 +22249,8 @@ export type WorkspaceUncheckedCreateWithoutThemeChangesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -21939,6 +22365,8 @@ export type WorkspaceUpdateWithoutThemeChangesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -22037,6 +22465,8 @@ export type WorkspaceUncheckedUpdateWithoutThemeChangesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -22135,6 +22565,8 @@ export type WorkspaceCreateWithoutToolAccountsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -22233,6 +22665,8 @@ export type WorkspaceUncheckedCreateWithoutToolAccountsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -22347,6 +22781,8 @@ export type WorkspaceUpdateWithoutToolAccountsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -22445,6 +22881,8 @@ export type WorkspaceUncheckedUpdateWithoutToolAccountsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -22543,6 +22981,8 @@ export type WorkspaceCreateWithoutAuditEntriesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -22641,6 +23081,8 @@ export type WorkspaceUncheckedCreateWithoutAuditEntriesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -22755,6 +23197,8 @@ export type WorkspaceUpdateWithoutAuditEntriesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -22853,6 +23297,8 @@ export type WorkspaceUncheckedUpdateWithoutAuditEntriesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -22951,6 +23397,8 @@ export type WorkspaceCreateWithoutAttachmentsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -23049,6 +23497,8 @@ export type WorkspaceUncheckedCreateWithoutAttachmentsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -23163,6 +23613,8 @@ export type WorkspaceUpdateWithoutAttachmentsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -23261,6 +23713,8 @@ export type WorkspaceUncheckedUpdateWithoutAttachmentsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -23359,6 +23813,8 @@ export type WorkspaceCreateWithoutThreadAttachmentsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -23457,6 +23913,8 @@ export type WorkspaceUncheckedCreateWithoutThreadAttachmentsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -23571,6 +24029,8 @@ export type WorkspaceUpdateWithoutThreadAttachmentsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -23669,6 +24129,8 @@ export type WorkspaceUncheckedUpdateWithoutThreadAttachmentsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -23767,6 +24229,8 @@ export type WorkspaceCreateWithoutFeedbackInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -23865,6 +24329,8 @@ export type WorkspaceUncheckedCreateWithoutFeedbackInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -23979,6 +24445,8 @@ export type WorkspaceUpdateWithoutFeedbackInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -24077,6 +24545,8 @@ export type WorkspaceUncheckedUpdateWithoutFeedbackInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -24175,6 +24645,8 @@ export type WorkspaceCreateWithoutDesignSystemsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -24273,6 +24745,8 @@ export type WorkspaceUncheckedCreateWithoutDesignSystemsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -24387,6 +24861,8 @@ export type WorkspaceUpdateWithoutDesignSystemsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -24485,6 +24961,8 @@ export type WorkspaceUncheckedUpdateWithoutDesignSystemsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -24583,6 +25061,8 @@ export type WorkspaceCreateWithoutSkillsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -24681,6 +25161,8 @@ export type WorkspaceUncheckedCreateWithoutSkillsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -24795,6 +25277,8 @@ export type WorkspaceUpdateWithoutSkillsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -24893,6 +25377,8 @@ export type WorkspaceUncheckedUpdateWithoutSkillsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -24991,6 +25477,8 @@ export type WorkspaceCreateWithoutSkillPacksInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -25089,6 +25577,8 @@ export type WorkspaceUncheckedCreateWithoutSkillPacksInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -25203,6 +25693,8 @@ export type WorkspaceUpdateWithoutSkillPacksInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -25301,6 +25793,8 @@ export type WorkspaceUncheckedUpdateWithoutSkillPacksInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -25399,6 +25893,8 @@ export type WorkspaceCreateWithoutPreviewRecipesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -25497,6 +25993,8 @@ export type WorkspaceUncheckedCreateWithoutPreviewRecipesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -25611,6 +26109,8 @@ export type WorkspaceUpdateWithoutPreviewRecipesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -25709,6 +26209,8 @@ export type WorkspaceUncheckedUpdateWithoutPreviewRecipesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -25807,6 +26309,8 @@ export type WorkspaceCreateWithoutVmRunsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -25905,6 +26409,8 @@ export type WorkspaceUncheckedCreateWithoutVmRunsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -26019,6 +26525,8 @@ export type WorkspaceUpdateWithoutVmRunsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -26117,6 +26625,8 @@ export type WorkspaceUncheckedUpdateWithoutVmRunsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -26215,6 +26725,8 @@ export type WorkspaceCreateWithoutPreviewVariablesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -26313,6 +26825,8 @@ export type WorkspaceUncheckedCreateWithoutPreviewVariablesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -26427,6 +26941,8 @@ export type WorkspaceUpdateWithoutPreviewVariablesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -26525,6 +27041,8 @@ export type WorkspaceUncheckedUpdateWithoutPreviewVariablesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -26623,6 +27141,8 @@ export type WorkspaceCreateWithoutProjectsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -26721,6 +27241,8 @@ export type WorkspaceUncheckedCreateWithoutProjectsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -26835,6 +27357,8 @@ export type WorkspaceUpdateWithoutProjectsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -26933,6 +27457,8 @@ export type WorkspaceUncheckedUpdateWithoutProjectsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -27031,6 +27557,8 @@ export type WorkspaceCreateWithoutProjectRepositoriesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -27129,6 +27657,8 @@ export type WorkspaceUncheckedCreateWithoutProjectRepositoriesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -27243,6 +27773,8 @@ export type WorkspaceUpdateWithoutProjectRepositoriesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -27341,6 +27873,8 @@ export type WorkspaceUncheckedUpdateWithoutProjectRepositoriesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -27439,6 +27973,8 @@ export type WorkspaceCreateWithoutPushNoticesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -27537,6 +28073,8 @@ export type WorkspaceUncheckedCreateWithoutPushNoticesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -27651,6 +28189,8 @@ export type WorkspaceUpdateWithoutPushNoticesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -27749,6 +28289,8 @@ export type WorkspaceUncheckedUpdateWithoutPushNoticesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -27847,6 +28389,8 @@ export type WorkspaceCreateWithoutPlaybookInstallationsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -27945,6 +28489,8 @@ export type WorkspaceUncheckedCreateWithoutPlaybookInstallationsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -28059,6 +28605,8 @@ export type WorkspaceUpdateWithoutPlaybookInstallationsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -28157,6 +28705,8 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookInstallationsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -28255,6 +28805,8 @@ export type WorkspaceCreateWithoutPlaybookActionsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -28353,6 +28905,8 @@ export type WorkspaceUncheckedCreateWithoutPlaybookActionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -28467,6 +29021,8 @@ export type WorkspaceUpdateWithoutPlaybookActionsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -28565,6 +29121,8 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookActionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -28663,6 +29221,8 @@ export type WorkspaceCreateWithoutPlaybookRunsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -28761,6 +29321,8 @@ export type WorkspaceUncheckedCreateWithoutPlaybookRunsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -28875,6 +29437,8 @@ export type WorkspaceUpdateWithoutPlaybookRunsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -28973,6 +29537,8 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookRunsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -29071,6 +29637,8 @@ export type WorkspaceCreateWithoutPlaybookDryRunsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -29169,6 +29737,8 @@ export type WorkspaceUncheckedCreateWithoutPlaybookDryRunsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -29283,6 +29853,8 @@ export type WorkspaceUpdateWithoutPlaybookDryRunsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -29381,6 +29953,8 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookDryRunsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -29479,6 +30053,8 @@ export type WorkspaceCreateWithoutThreadFollowsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -29577,6 +30153,8 @@ export type WorkspaceUncheckedCreateWithoutThreadFollowsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -29691,6 +30269,8 @@ export type WorkspaceUpdateWithoutThreadFollowsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -29789,6 +30369,8 @@ export type WorkspaceUncheckedUpdateWithoutThreadFollowsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -29887,6 +30469,8 @@ export type WorkspaceCreateWithoutMailProjectsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -29985,6 +30569,8 @@ export type WorkspaceUncheckedCreateWithoutMailProjectsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -30099,6 +30685,8 @@ export type WorkspaceUpdateWithoutMailProjectsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -30197,6 +30785,8 @@ export type WorkspaceUncheckedUpdateWithoutMailProjectsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -30295,6 +30885,8 @@ export type WorkspaceCreateWithoutMailAliasesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -30393,6 +30985,8 @@ export type WorkspaceUncheckedCreateWithoutMailAliasesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -30507,6 +31101,8 @@ export type WorkspaceUpdateWithoutMailAliasesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -30605,6 +31201,8 @@ export type WorkspaceUncheckedUpdateWithoutMailAliasesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -30703,6 +31301,8 @@ export type WorkspaceCreateWithoutMailMessagesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -30801,6 +31401,8 @@ export type WorkspaceUncheckedCreateWithoutMailMessagesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -30915,6 +31517,8 @@ export type WorkspaceUpdateWithoutMailMessagesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -31013,6 +31617,8 @@ export type WorkspaceUncheckedUpdateWithoutMailMessagesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -31111,6 +31717,8 @@ export type WorkspaceCreateWithoutMailDomainsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -31209,6 +31817,8 @@ export type WorkspaceUncheckedCreateWithoutMailDomainsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -31323,6 +31933,8 @@ export type WorkspaceUpdateWithoutMailDomainsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -31421,6 +32033,8 @@ export type WorkspaceUncheckedUpdateWithoutMailDomainsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -31519,6 +32133,8 @@ export type WorkspaceCreateWithoutContactsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -31617,6 +32233,8 @@ export type WorkspaceUncheckedCreateWithoutContactsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -31731,6 +32349,8 @@ export type WorkspaceUpdateWithoutContactsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -31829,6 +32449,8 @@ export type WorkspaceUncheckedUpdateWithoutContactsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -31927,6 +32549,8 @@ export type WorkspaceCreateWithoutMailMutesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -32025,6 +32649,8 @@ export type WorkspaceUncheckedCreateWithoutMailMutesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -32139,6 +32765,8 @@ export type WorkspaceUpdateWithoutMailMutesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -32237,6 +32865,8 @@ export type WorkspaceUncheckedUpdateWithoutMailMutesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -32335,6 +32965,8 @@ export type WorkspaceCreateWithoutContactHandlesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -32433,6 +33065,8 @@ export type WorkspaceUncheckedCreateWithoutContactHandlesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -32547,6 +33181,8 @@ export type WorkspaceUpdateWithoutContactHandlesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -32645,6 +33281,8 @@ export type WorkspaceUncheckedUpdateWithoutContactHandlesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -32743,6 +33381,8 @@ export type WorkspaceCreateWithoutHeldCallsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -32841,6 +33481,8 @@ export type WorkspaceUncheckedCreateWithoutHeldCallsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -32955,6 +33597,8 @@ export type WorkspaceUpdateWithoutHeldCallsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -33053,6 +33697,8 @@ export type WorkspaceUncheckedUpdateWithoutHeldCallsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -33151,6 +33797,8 @@ export type WorkspaceCreateWithoutRunnerCommandsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -33249,6 +33897,8 @@ export type WorkspaceUncheckedCreateWithoutRunnerCommandsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -33363,6 +34013,8 @@ export type WorkspaceUpdateWithoutRunnerCommandsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -33461,6 +34113,8 @@ export type WorkspaceUncheckedUpdateWithoutRunnerCommandsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -33559,6 +34213,8 @@ export type WorkspaceCreateWithoutSpecPartsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -33657,6 +34313,8 @@ export type WorkspaceUncheckedCreateWithoutSpecPartsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -33771,6 +34429,8 @@ export type WorkspaceUpdateWithoutSpecPartsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -33869,6 +34529,8 @@ export type WorkspaceUncheckedUpdateWithoutSpecPartsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -33967,6 +34629,8 @@ export type WorkspaceCreateWithoutTriggerDeliveriesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -34065,6 +34729,8 @@ export type WorkspaceUncheckedCreateWithoutTriggerDeliveriesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -34179,6 +34845,8 @@ export type WorkspaceUpdateWithoutTriggerDeliveriesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -34277,6 +34945,8 @@ export type WorkspaceUncheckedUpdateWithoutTriggerDeliveriesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -34375,6 +35045,8 @@ export type WorkspaceCreateWithoutBrowserProfilesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -34473,6 +35145,8 @@ export type WorkspaceUncheckedCreateWithoutBrowserProfilesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -34587,6 +35261,8 @@ export type WorkspaceUpdateWithoutBrowserProfilesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -34685,6 +35361,8 @@ export type WorkspaceUncheckedUpdateWithoutBrowserProfilesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -34783,6 +35461,8 @@ export type WorkspaceCreateWithoutBrowserProfileGrantsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -34881,6 +35561,8 @@ export type WorkspaceUncheckedCreateWithoutBrowserProfileGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -34995,6 +35677,8 @@ export type WorkspaceUpdateWithoutBrowserProfileGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -35093,6 +35777,8 @@ export type WorkspaceUncheckedUpdateWithoutBrowserProfileGrantsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -35191,6 +35877,8 @@ export type WorkspaceCreateWithoutBrowserProfileBackupsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -35289,6 +35977,8 @@ export type WorkspaceUncheckedCreateWithoutBrowserProfileBackupsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -35403,6 +36093,8 @@ export type WorkspaceUpdateWithoutBrowserProfileBackupsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -35501,6 +36193,8 @@ export type WorkspaceUncheckedUpdateWithoutBrowserProfileBackupsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -35599,6 +36293,8 @@ export type WorkspaceCreateWithoutSpecPullsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -35697,6 +36393,8 @@ export type WorkspaceUncheckedCreateWithoutSpecPullsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -35811,6 +36509,8 @@ export type WorkspaceUpdateWithoutSpecPullsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -35909,6 +36609,8 @@ export type WorkspaceUncheckedUpdateWithoutSpecPullsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -36007,6 +36709,8 @@ export type WorkspaceCreateWithoutInitiativesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -36105,6 +36809,8 @@ export type WorkspaceUncheckedCreateWithoutInitiativesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -36219,6 +36925,8 @@ export type WorkspaceUpdateWithoutInitiativesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -36317,6 +37025,8 @@ export type WorkspaceUncheckedUpdateWithoutInitiativesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -36415,6 +37125,8 @@ export type WorkspaceCreateWithoutInitiativeActionsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -36513,6 +37225,8 @@ export type WorkspaceUncheckedCreateWithoutInitiativeActionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -36627,6 +37341,8 @@ export type WorkspaceUpdateWithoutInitiativeActionsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -36725,6 +37441,8 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeActionsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -36823,6 +37541,8 @@ export type WorkspaceCreateWithoutInitiativeOutputsInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -36921,6 +37641,8 @@ export type WorkspaceUncheckedCreateWithoutInitiativeOutputsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -37035,6 +37757,8 @@ export type WorkspaceUpdateWithoutInitiativeOutputsInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -37133,6 +37857,8 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeOutputsInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -37231,6 +37957,8 @@ export type WorkspaceCreateWithoutInitiativeValuesInput = {
   tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
@@ -37329,6 +38057,8 @@ export type WorkspaceUncheckedCreateWithoutInitiativeValuesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
   threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
   comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
   connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
   apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
@@ -37443,6 +38173,8 @@ export type WorkspaceUpdateWithoutInitiativeValuesInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -37541,6 +38273,8 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeValuesInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -37620,6 +38354,838 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeValuesInput = {
   initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutWorkspaceNestedInput
 }
 
+export type WorkspaceCreateWithoutIncludedAiPeriodsInput = {
+  id?: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  organization: Prisma.OrganizationCreateNestedOneWithoutWorkspacesInput
+  computers?: Prisma.ComputerCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalCreateNestedManyWithoutWorkspaceInput
+  connectorLeases?: Prisma.ConnectorLeaseCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceUncheckedCreateWithoutIncludedAiPeriodsInput = {
+  id?: string
+  organizationId: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerUncheckedCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventUncheckedCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketUncheckedCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskUncheckedCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassUncheckedCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalUncheckedCreateNestedManyWithoutWorkspaceInput
+  connectorLeases?: Prisma.ConnectorLeaseUncheckedCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartUncheckedCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryUncheckedCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemUncheckedCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillUncheckedCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateUncheckedCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeUncheckedCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainUncheckedCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactUncheckedCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceCreateOrConnectWithoutIncludedAiPeriodsInput = {
+  where: Prisma.WorkspaceWhereUniqueInput
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutIncludedAiPeriodsInput, Prisma.WorkspaceUncheckedCreateWithoutIncludedAiPeriodsInput>
+}
+
+export type WorkspaceUpsertWithoutIncludedAiPeriodsInput = {
+  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutIncludedAiPeriodsInput, Prisma.WorkspaceUncheckedUpdateWithoutIncludedAiPeriodsInput>
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutIncludedAiPeriodsInput, Prisma.WorkspaceUncheckedCreateWithoutIncludedAiPeriodsInput>
+  where?: Prisma.WorkspaceWhereInput
+}
+
+export type WorkspaceUpdateToOneWithWhereWithoutIncludedAiPeriodsInput = {
+  where?: Prisma.WorkspaceWhereInput
+  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutIncludedAiPeriodsInput, Prisma.WorkspaceUncheckedUpdateWithoutIncludedAiPeriodsInput>
+}
+
+export type WorkspaceUpdateWithoutIncludedAiPeriodsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutWorkspacesNestedInput
+  computers?: Prisma.ComputerUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUpdateManyWithoutWorkspaceNestedInput
+  connectorLeases?: Prisma.ConnectorLeaseUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUpdateManyWithoutWorkspaceNestedInput
+}
+
+export type WorkspaceUncheckedUpdateWithoutIncludedAiPeriodsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUncheckedUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUncheckedUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connectorLeases?: Prisma.ConnectorLeaseUncheckedUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUncheckedUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUncheckedUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedUpdateManyWithoutWorkspaceNestedInput
+}
+
+export type WorkspaceCreateWithoutIncludedAiCallsInput = {
+  id?: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  organization: Prisma.OrganizationCreateNestedOneWithoutWorkspacesInput
+  computers?: Prisma.ComputerCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalCreateNestedManyWithoutWorkspaceInput
+  connectorLeases?: Prisma.ConnectorLeaseCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceUncheckedCreateWithoutIncludedAiCallsInput = {
+  id?: string
+  organizationId: string
+  name: string
+  logo?: string | null
+  stripeCustomerId?: string | null
+  hubMode?: $Enums.HubMode
+  deletingAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  builtinSkillsOff?: Prisma.WorkspaceCreatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedCreateNestedManyWithoutWorkspaceInput
+  runners?: Prisma.RunnerUncheckedCreateNestedManyWithoutWorkspaceInput
+  teammates?: Prisma.TeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutWorkspaceInput
+  sessionEvents?: Prisma.SessionEventUncheckedCreateNestedManyWithoutWorkspaceInput
+  tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutWorkspaceInput
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedCreateNestedManyWithoutWorkspaceInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutWorkspaceInput
+  connections?: Prisma.ConnectionUncheckedCreateNestedManyWithoutWorkspaceInput
+  apps?: Prisma.AppUncheckedCreateNestedManyWithoutWorkspaceInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentials?: Prisma.CredentialUncheckedCreateNestedManyWithoutWorkspaceInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedCreateNestedManyWithoutWorkspaceInput
+  grants?: Prisma.GrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggers?: Prisma.TriggerUncheckedCreateNestedManyWithoutWorkspaceInput
+  subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  tickets?: Prisma.TicketUncheckedCreateNestedManyWithoutWorkspaceInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedCreateNestedManyWithoutWorkspaceInput
+  attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedCreateNestedManyWithoutWorkspaceInput
+  feedback?: Prisma.FeedbackUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequests?: Prisma.PullRequestUncheckedCreateNestedManyWithoutWorkspaceInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedCreateNestedManyWithoutWorkspaceInput
+  tasks?: Prisma.TaskUncheckedCreateNestedManyWithoutWorkspaceInput
+  schedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutWorkspaceInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedCreateNestedManyWithoutWorkspaceInput
+  chiefPasses?: Prisma.ChiefPassUncheckedCreateNestedManyWithoutWorkspaceInput
+  goals?: Prisma.GoalUncheckedCreateNestedManyWithoutWorkspaceInput
+  connectorLeases?: Prisma.ConnectorLeaseUncheckedCreateNestedManyWithoutWorkspaceInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutWorkspaceInput
+  heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutWorkspaceInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutWorkspaceInput
+  specParts?: Prisma.SpecPartUncheckedCreateNestedManyWithoutWorkspaceInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedCreateNestedManyWithoutWorkspaceInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedCreateNestedManyWithoutWorkspaceInput
+  projects?: Prisma.ProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedCreateNestedManyWithoutWorkspaceInput
+  auditEntries?: Prisma.AuditEntryUncheckedCreateNestedManyWithoutWorkspaceInput
+  designSystems?: Prisma.DesignSystemUncheckedCreateNestedManyWithoutWorkspaceInput
+  skills?: Prisma.SkillUncheckedCreateNestedManyWithoutWorkspaceInput
+  skillPacks?: Prisma.SkillPackUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedCreateNestedManyWithoutWorkspaceInput
+  previewVariables?: Prisma.PreviewVariableUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadReads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadPins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  documentPins?: Prisma.DocumentPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  libraryShares?: Prisma.LibraryShareUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolStates?: Prisma.ToolStateUncheckedCreateNestedManyWithoutWorkspaceInput
+  themes?: Prisma.ThemeUncheckedCreateNestedManyWithoutWorkspaceInput
+  themeChanges?: Prisma.ThemeChangeUncheckedCreateNestedManyWithoutWorkspaceInput
+  toolAccounts?: Prisma.ToolAccountUncheckedCreateNestedManyWithoutWorkspaceInput
+  listPins?: Prisma.ListPinUncheckedCreateNestedManyWithoutWorkspaceInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadLaters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutWorkspaceInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedCreateNestedManyWithoutWorkspaceInput
+  pushNotices?: Prisma.PushNoticeUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookActions?: Prisma.PlaybookActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  threadFollows?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutWorkspaceInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailProjects?: Prisma.MailProjectUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailAliases?: Prisma.MailAliasUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMessages?: Prisma.MailMessageUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailDomains?: Prisma.MailDomainUncheckedCreateNestedManyWithoutWorkspaceInput
+  contacts?: Prisma.ContactUncheckedCreateNestedManyWithoutWorkspaceInput
+  contactHandles?: Prisma.ContactHandleUncheckedCreateNestedManyWithoutWorkspaceInput
+  mailMutes?: Prisma.MailMuteUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItems?: Prisma.ListItemUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedCreateNestedManyWithoutWorkspaceInput
+  listItemPulls?: Prisma.ListItemPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  specPulls?: Prisma.SpecPullUncheckedCreateNestedManyWithoutWorkspaceInput
+  vmRuns?: Prisma.VmRunUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiatives?: Prisma.InitiativeUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedCreateNestedManyWithoutWorkspaceInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedCreateNestedManyWithoutWorkspaceInput
+}
+
+export type WorkspaceCreateOrConnectWithoutIncludedAiCallsInput = {
+  where: Prisma.WorkspaceWhereUniqueInput
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutIncludedAiCallsInput, Prisma.WorkspaceUncheckedCreateWithoutIncludedAiCallsInput>
+}
+
+export type WorkspaceUpsertWithoutIncludedAiCallsInput = {
+  update: Prisma.XOR<Prisma.WorkspaceUpdateWithoutIncludedAiCallsInput, Prisma.WorkspaceUncheckedUpdateWithoutIncludedAiCallsInput>
+  create: Prisma.XOR<Prisma.WorkspaceCreateWithoutIncludedAiCallsInput, Prisma.WorkspaceUncheckedCreateWithoutIncludedAiCallsInput>
+  where?: Prisma.WorkspaceWhereInput
+}
+
+export type WorkspaceUpdateToOneWithWhereWithoutIncludedAiCallsInput = {
+  where?: Prisma.WorkspaceWhereInput
+  data: Prisma.XOR<Prisma.WorkspaceUpdateWithoutIncludedAiCallsInput, Prisma.WorkspaceUncheckedUpdateWithoutIncludedAiCallsInput>
+}
+
+export type WorkspaceUpdateWithoutIncludedAiCallsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutWorkspacesNestedInput
+  computers?: Prisma.ComputerUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUpdateManyWithoutWorkspaceNestedInput
+  connectorLeases?: Prisma.ConnectorLeaseUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUpdateManyWithoutWorkspaceNestedInput
+}
+
+export type WorkspaceUncheckedUpdateWithoutIncludedAiCallsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stripeCustomerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  hubMode?: Prisma.EnumHubModeFieldUpdateOperationsInput | $Enums.HubMode
+  deletingAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  builtinSkillsOff?: Prisma.WorkspaceUpdatebuiltinSkillsOffInput | string[]
+  computers?: Prisma.ComputerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runners?: Prisma.RunnerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  teammates?: Prisma.TeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sessionEvents?: Prisma.SessionEventUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vaultSecrets?: Prisma.VaultSecretUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentials?: Prisma.CredentialUncheckedUpdateManyWithoutWorkspaceNestedInput
+  credentialGrants?: Prisma.CredentialGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfiles?: Prisma.BrowserProfileUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileGrants?: Prisma.BrowserProfileGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  browserProfileBackups?: Prisma.BrowserProfileBackupUncheckedUpdateManyWithoutWorkspaceNestedInput
+  grants?: Prisma.GrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggers?: Prisma.TriggerUncheckedUpdateManyWithoutWorkspaceNestedInput
+  subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tickets?: Prisma.TicketUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolders?: Prisma.LibraryFolderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryFolderGrants?: Prisma.LibraryFolderGrantUncheckedUpdateManyWithoutWorkspaceNestedInput
+  attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadAttachments?: Prisma.ThreadAttachmentUncheckedUpdateManyWithoutWorkspaceNestedInput
+  feedback?: Prisma.FeedbackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequests?: Prisma.PullRequestUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pullRequestReviews?: Prisma.PullRequestReviewUncheckedUpdateManyWithoutWorkspaceNestedInput
+  tasks?: Prisma.TaskUncheckedUpdateManyWithoutWorkspaceNestedInput
+  schedules?: Prisma.ScheduleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  chiefPasses?: Prisma.ChiefPassUncheckedUpdateManyWithoutWorkspaceNestedInput
+  goals?: Prisma.GoalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  connectorLeases?: Prisma.ConnectorLeaseUncheckedUpdateManyWithoutWorkspaceNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutWorkspaceNestedInput
+  heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutWorkspaceNestedInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specParts?: Prisma.SpecPartUncheckedUpdateManyWithoutWorkspaceNestedInput
+  eventDays?: Prisma.WorkspaceEventDayUncheckedUpdateManyWithoutWorkspaceNestedInput
+  triggerDeliveries?: Prisma.TriggerDeliveryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projects?: Prisma.ProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  projectRepositories?: Prisma.ProjectRepositoryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  auditEntries?: Prisma.AuditEntryUncheckedUpdateManyWithoutWorkspaceNestedInput
+  designSystems?: Prisma.DesignSystemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skills?: Prisma.SkillUncheckedUpdateManyWithoutWorkspaceNestedInput
+  skillPacks?: Prisma.SkillPackUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewRecipes?: Prisma.PreviewRecipeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  previewVariables?: Prisma.PreviewVariableUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadReads?: Prisma.ThreadReadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadPins?: Prisma.ThreadPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  documentPins?: Prisma.DocumentPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  libraryShares?: Prisma.LibraryShareUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolStates?: Prisma.ToolStateUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themes?: Prisma.ThemeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  themeChanges?: Prisma.ThemeChangeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  toolAccounts?: Prisma.ToolAccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listPins?: Prisma.ListPinUncheckedUpdateManyWithoutWorkspaceNestedInput
+  sidebarOrders?: Prisma.SidebarOrderUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadLaters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutWorkspaceNestedInput
+  homeDismissals?: Prisma.HomeDismissalUncheckedUpdateManyWithoutWorkspaceNestedInput
+  pushNotices?: Prisma.PushNoticeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookInstallations?: Prisma.PlaybookInstallationUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookActions?: Prisma.PlaybookActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookRuns?: Prisma.PlaybookRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  threadFollows?: Prisma.ThreadFollowUncheckedUpdateManyWithoutWorkspaceNestedInput
+  billingSubscriptions?: Prisma.BillingSubscriptionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailProjects?: Prisma.MailProjectUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailAliases?: Prisma.MailAliasUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMessages?: Prisma.MailMessageUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailDomains?: Prisma.MailDomainUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contacts?: Prisma.ContactUncheckedUpdateManyWithoutWorkspaceNestedInput
+  contactHandles?: Prisma.ContactHandleUncheckedUpdateManyWithoutWorkspaceNestedInput
+  mailMutes?: Prisma.MailMuteUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItems?: Prisma.ListItemUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemThreads?: Prisma.ListItemThreadUncheckedUpdateManyWithoutWorkspaceNestedInput
+  listItemPulls?: Prisma.ListItemPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  specPulls?: Prisma.SpecPullUncheckedUpdateManyWithoutWorkspaceNestedInput
+  vmRuns?: Prisma.VmRunUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiatives?: Prisma.InitiativeUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutWorkspaceNestedInput
+  initiativeValues?: Prisma.InitiativeValueUncheckedUpdateManyWithoutWorkspaceNestedInput
+}
+
 export type WorkspaceCreateManyOrganizationInput = {
   id?: string
   name: string
@@ -37650,6 +39216,8 @@ export type WorkspaceUpdateWithoutOrganizationInput = {
   tokenUsage?: Prisma.TokenUsageUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUpdateManyWithoutWorkspaceNestedInput
@@ -37748,6 +39316,8 @@ export type WorkspaceUncheckedUpdateWithoutOrganizationInput = {
   tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutWorkspaceNestedInput
   threadSeats?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutWorkspaceNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiPeriods?: Prisma.IncludedAiPeriodUncheckedUpdateManyWithoutWorkspaceNestedInput
+  includedAiCalls?: Prisma.IncludedAiCallUncheckedUpdateManyWithoutWorkspaceNestedInput
   comments?: Prisma.CommentUncheckedUpdateManyWithoutWorkspaceNestedInput
   connections?: Prisma.ConnectionUncheckedUpdateManyWithoutWorkspaceNestedInput
   apps?: Prisma.AppUncheckedUpdateManyWithoutWorkspaceNestedInput
@@ -37854,6 +39424,8 @@ export type WorkspaceCountOutputType = {
   tokenUsage: number
   threadSeats: number
   accounts: number
+  includedAiPeriods: number
+  includedAiCalls: number
   comments: number
   connections: number
   apps: number
@@ -37943,6 +39515,8 @@ export type WorkspaceCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensi
   tokenUsage?: boolean | WorkspaceCountOutputTypeCountTokenUsageArgs
   threadSeats?: boolean | WorkspaceCountOutputTypeCountThreadSeatsArgs
   accounts?: boolean | WorkspaceCountOutputTypeCountAccountsArgs
+  includedAiPeriods?: boolean | WorkspaceCountOutputTypeCountIncludedAiPeriodsArgs
+  includedAiCalls?: boolean | WorkspaceCountOutputTypeCountIncludedAiCallsArgs
   comments?: boolean | WorkspaceCountOutputTypeCountCommentsArgs
   connections?: boolean | WorkspaceCountOutputTypeCountConnectionsArgs
   apps?: boolean | WorkspaceCountOutputTypeCountAppsArgs
@@ -38087,6 +39661,20 @@ export type WorkspaceCountOutputTypeCountThreadSeatsArgs<ExtArgs extends runtime
  */
 export type WorkspaceCountOutputTypeCountAccountsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.AccountWhereInput
+}
+
+/**
+ * WorkspaceCountOutputType without action
+ */
+export type WorkspaceCountOutputTypeCountIncludedAiPeriodsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.IncludedAiPeriodWhereInput
+}
+
+/**
+ * WorkspaceCountOutputType without action
+ */
+export type WorkspaceCountOutputTypeCountIncludedAiCallsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.IncludedAiCallWhereInput
 }
 
 /**
@@ -38656,6 +40244,8 @@ export type WorkspaceSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   tokenUsage?: boolean | Prisma.Workspace$tokenUsageArgs<ExtArgs>
   threadSeats?: boolean | Prisma.Workspace$threadSeatsArgs<ExtArgs>
   accounts?: boolean | Prisma.Workspace$accountsArgs<ExtArgs>
+  includedAiPeriods?: boolean | Prisma.Workspace$includedAiPeriodsArgs<ExtArgs>
+  includedAiCalls?: boolean | Prisma.Workspace$includedAiCallsArgs<ExtArgs>
   comments?: boolean | Prisma.Workspace$commentsArgs<ExtArgs>
   connections?: boolean | Prisma.Workspace$connectionsArgs<ExtArgs>
   apps?: boolean | Prisma.Workspace$appsArgs<ExtArgs>
@@ -38789,6 +40379,8 @@ export type WorkspaceInclude<ExtArgs extends runtime.Types.Extensions.InternalAr
   tokenUsage?: boolean | Prisma.Workspace$tokenUsageArgs<ExtArgs>
   threadSeats?: boolean | Prisma.Workspace$threadSeatsArgs<ExtArgs>
   accounts?: boolean | Prisma.Workspace$accountsArgs<ExtArgs>
+  includedAiPeriods?: boolean | Prisma.Workspace$includedAiPeriodsArgs<ExtArgs>
+  includedAiCalls?: boolean | Prisma.Workspace$includedAiCallsArgs<ExtArgs>
   comments?: boolean | Prisma.Workspace$commentsArgs<ExtArgs>
   connections?: boolean | Prisma.Workspace$connectionsArgs<ExtArgs>
   apps?: boolean | Prisma.Workspace$appsArgs<ExtArgs>
@@ -38888,6 +40480,8 @@ export type $WorkspacePayload<ExtArgs extends runtime.Types.Extensions.InternalA
     tokenUsage: Prisma.$TokenUsagePayload<ExtArgs>[]
     threadSeats: Prisma.$ThreadTeammatePayload<ExtArgs>[]
     accounts: Prisma.$AccountPayload<ExtArgs>[]
+    includedAiPeriods: Prisma.$IncludedAiPeriodPayload<ExtArgs>[]
+    includedAiCalls: Prisma.$IncludedAiCallPayload<ExtArgs>[]
     comments: Prisma.$CommentPayload<ExtArgs>[]
     connections: Prisma.$ConnectionPayload<ExtArgs>[]
     apps: Prisma.$AppPayload<ExtArgs>[]
@@ -39404,6 +40998,8 @@ export interface Prisma__WorkspaceClient<T, Null = never, ExtArgs extends runtim
   tokenUsage<T extends Prisma.Workspace$tokenUsageArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$tokenUsageArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TokenUsagePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   threadSeats<T extends Prisma.Workspace$threadSeatsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$threadSeatsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ThreadTeammatePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   accounts<T extends Prisma.Workspace$accountsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$accountsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccountPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  includedAiPeriods<T extends Prisma.Workspace$includedAiPeriodsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$includedAiPeriodsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncludedAiPeriodPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  includedAiCalls<T extends Prisma.Workspace$includedAiCallsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$includedAiCallsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IncludedAiCallPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   comments<T extends Prisma.Workspace$commentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$commentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CommentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   connections<T extends Prisma.Workspace$connectionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$connectionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConnectionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   apps<T extends Prisma.Workspace$appsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Workspace$appsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AppPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -40111,6 +41707,54 @@ export type Workspace$accountsArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   distinct?: Prisma.AccountScalarFieldEnum | Prisma.AccountScalarFieldEnum[]
+}
+
+/**
+ * Workspace.includedAiPeriods
+ */
+export type Workspace$includedAiPeriodsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncludedAiPeriod
+   */
+  select?: Prisma.IncludedAiPeriodSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the IncludedAiPeriod
+   */
+  omit?: Prisma.IncludedAiPeriodOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.IncludedAiPeriodInclude<ExtArgs> | null
+  where?: Prisma.IncludedAiPeriodWhereInput
+  orderBy?: Prisma.IncludedAiPeriodOrderByWithRelationInput | Prisma.IncludedAiPeriodOrderByWithRelationInput[]
+  cursor?: Prisma.IncludedAiPeriodWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.IncludedAiPeriodScalarFieldEnum | Prisma.IncludedAiPeriodScalarFieldEnum[]
+}
+
+/**
+ * Workspace.includedAiCalls
+ */
+export type Workspace$includedAiCallsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the IncludedAiCall
+   */
+  select?: Prisma.IncludedAiCallSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the IncludedAiCall
+   */
+  omit?: Prisma.IncludedAiCallOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.IncludedAiCallInclude<ExtArgs> | null
+  where?: Prisma.IncludedAiCallWhereInput
+  orderBy?: Prisma.IncludedAiCallOrderByWithRelationInput | Prisma.IncludedAiCallOrderByWithRelationInput[]
+  cursor?: Prisma.IncludedAiCallWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.IncludedAiCallScalarFieldEnum | Prisma.IncludedAiCallScalarFieldEnum[]
 }
 
 /**

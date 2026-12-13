@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto'
 import {
   type AgentEvent,
   type Effort,
-  type HarnessId,
   loginName,
   loginOf,
   type StoredHarness,
@@ -525,15 +524,14 @@ const childOf = (
  * Where a member's new thread runs when nothing else says (a list's lines handed over, a thread a
  * teammate starts for another on a computer that cannot run it): the workspace computer, else one
  * of their own machines that is online; the first where they have an account with usage left for
- * the teammate's login (loginOf).
+ * the teammate's harness and model (usableAccounts: its login's, or AI included's).
  */
 export async function computerFor(
   db: ScopedDb,
   memberId: string,
-  login: HarnessId,
-  /** The model it runs: an endpoint's names its account (usableAccounts). */
-  model: string | null = null,
+  run: { harness: StoredHarness; model: string | null },
 ) {
+  const { harness, model } = run
   const machines = await db.computer.findMany({
     where: { kind: 'member_machine', memberId },
     orderBy: { updatedAt: 'desc' },
@@ -554,14 +552,14 @@ export async function computerFor(
     const accounts = await usableAccounts(db, {
       memberId,
       computerId: computer.id,
-      provider: login,
+      harness,
       model,
     })
     if (accounts.some((a) => !a.exhaustedUntil || a.exhaustedUntil <= new Date())) return computer
     if (accounts.length) fallback ??= computer
   }
   if (fallback) return fallback
-  const name = loginName(login)
+  const name = loginName(loginOf(harness, model))
   throw new HTTPException(409, {
     message: candidates.length
       ? `No ${name} account you can use is ready on the computers it could run on. Add or sign in to one under Accounts.`
@@ -693,7 +691,7 @@ export async function startThread(
   const [account] = await usableAccounts(db, {
     memberId: input.memberId,
     computerId: input.computer.id,
-    provider: loginOf(runs.harness, runs.model),
+    harness: runs.harness,
     preferredId: input.accountId ?? null,
     model: runs.model,
   })

@@ -83,8 +83,8 @@ test("a side chat at work keeps its parent's folder in use", async () => {
     commandId: 'c1',
     thread: {
       sessionId: 'chat',
-      teammate: { id: 'mark', name: 'Mark', harness: 'claude-code' },
-      teammates: [{ id: 'mark', name: 'Mark', harness: 'claude-code' }],
+      teammate: { id: 'mark', name: 'Mark', harness: 'claude_code' },
+      teammates: [{ id: 'mark', name: 'Mark', harness: 'claude_code' }],
       account: { id: 'acct' },
       attachments: [],
       side: { parentId: 'parent', parentTitle: 'Fix the login', starter: true, digest: '' },
@@ -113,8 +113,8 @@ test("a thread's folder is handed over once the side chat taken in before has en
     commandId: 'c2',
     thread: {
       sessionId: 'chat',
-      teammate: { id: 'mark', name: 'Mark', harness: 'claude-code' },
-      teammates: [{ id: 'mark', name: 'Mark', harness: 'claude-code' }],
+      teammate: { id: 'mark', name: 'Mark', harness: 'claude_code' },
+      teammates: [{ id: 'mark', name: 'Mark', harness: 'claude_code' }],
       account: { id: 'acct' },
       attachments: [],
       side: { parentId: 'parent', parentTitle: 'Fix the login', starter: true, digest: '' },

@@ -235,6 +235,9 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   teammate row never holds `openrouter`: the database's `Harness` enum names both what runs a
   teammate and an account's login, so the API reads a teammate's as a `TeammateHarness`
   (`teammateHarness`) where it builds its spec.
+- **AI included** ([included-ai.md](included-ai.md)). The AI included plan's account is an
+  OpenRouter account with no key on the computer (`AccountRef.included`): Pi runs it at the API's
+  proxy, on the runner's own token, and the API meters each call against the plan's credits.
 - **OpenAI-compatible endpoints.** Likewise where Pi is open, from `ENDPOINT_PROTOCOL` on (on a
   cloud computer, from `ENDPOINT_CLOUD_PROTOCOL` on: the API adds none there, nor starts a turn on
   one, with an older runner, which refused them there). An account (`Account.provider` `endpoint`)

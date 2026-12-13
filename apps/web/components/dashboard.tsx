@@ -28,6 +28,7 @@ import {
   SquareKanban,
   Target,
 } from 'lucide-react'
+import type { BillingResponse } from '@brigade/contracts'
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
 import { usePathname, useRouter } from 'next/navigation'
@@ -121,6 +122,7 @@ import {
   type Ticket,
 } from '@/lib/api'
 import { setLiveWorkspace } from '@/lib/live-socket'
+import { includedActive } from '@/lib/plans'
 import { setThreadsShownScope } from '@/lib/use-thread-events'
 import { APP_WINDOW, DESKTOP_SIGN_IN, inCaptureWindow } from '@/lib/brigade-app'
 import { appWindowBridge } from '@/lib/desktop-bridge'
@@ -353,12 +355,35 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   // signs Brigade.app in from the browser: someone new is sent back to the app, where onboarding
   // links that computer, rather than through it here (it offers to download the app they come
   // from). Again on each route: leaving that page (⌘, to Settings) goes to onboarding.
+  // A workspace on AI included needs no AI account of the member's (lib/plans.ts): with none, its
+  // plan is read once per workspace, and only a workspace without it goes to onboarding.
+  const [aiIncluded, setAiIncluded] = useState<{ workspaceId: string; active: boolean }>()
+  const workspaceId = me.data?.activeWorkspaceId
+  const needsPlanCheck = !!me.data && !!workspaceId && !me.data.aiReady
+  useEffect(() => {
+    if (!needsPlanCheck || !workspaceId) return
+    let current = true
+    api<BillingResponse>('/billing')
+      .then((billing) => includedActive(billing))
+      // Unread (an older API, the network): onboarding, as before.
+      .catch(() => false)
+      .then((active) => {
+        if (current) setAiIncluded({ workspaceId, active })
+      })
+    return () => {
+      current = false
+    }
+  }, [needsPlanCheck, workspaceId])
+  const included = !!workspaceId && aiIncluded?.workspaceId === workspaceId && aiIncluded.active
+  const planChecked = !needsPlanCheck || aiIncluded?.workspaceId === workspaceId
+  const aiReady = !!me.data?.aiReady || included
+
   useEffect(() => {
     // Nor in an installed app's window: an app needs no AI account of the person's to open.
     if (pathname === APP_WINDOW) return
-    if (me.data && (!me.data.activeWorkspaceId || !me.data.aiReady) && pathname !== DESKTOP_SIGN_IN)
-      router.replace('/onboarding')
-  }, [me.data, pathname, router])
+    if (!me.data || pathname === DESKTOP_SIGN_IN) return
+    if (!me.data.activeWorkspaceId || (planChecked && !aiReady)) router.replace('/onboarding')
+  }, [me.data, pathname, router, planChecked, aiReady])
 
   // Opened from a notification about another of the member's workspaces: switch to it.
   useEffect(() => {
@@ -415,7 +440,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   if (
     !me.data ||
     (pathname !== DESKTOP_SIGN_IN && !me.data.activeWorkspaceId) ||
-    (pathname !== DESKTOP_SIGN_IN && pathname !== APP_WINDOW && !me.data.aiReady)
+    (pathname !== DESKTOP_SIGN_IN && pathname !== APP_WINDOW && !aiReady)
   )
     return <AppLoader note={unreachable ? 'Cannot reach Brigade. Trying again…' : undefined} />
   const data = me.data

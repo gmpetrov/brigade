@@ -123,6 +123,10 @@ export class Terminals {
     child.stdout!.on('data', (d: Buffer) => this.send.output(terminalId, d.toString('utf8')))
     child.stderr!.on('data', (d: Buffer) => this.send.output(terminalId, d.toString('utf8')))
     child.on('error', (error) => this.send.output(terminalId, `\r\n${String(error)}\r\n`))
+    // SIGHUP may close the shell before the final write. stdin emits its own error.
+    child.stdin?.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EPIPE') this.send.output(terminalId, `\r\n${String(error)}\r\n`)
+    })
     child.on('close', (code) => {
       this.open.delete(terminalId)
       this.send.exit(terminalId, code)

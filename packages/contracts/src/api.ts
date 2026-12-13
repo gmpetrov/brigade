@@ -64,12 +64,22 @@ export const DeleteAccount = AccountDeletionCode.extend({ code: z.string().max(2
 
 /**
  * Checkout for a Cloud plan, from Settings › Billing or onboarding, where it comes back to:
- * Brigade Cloud, or Brigade Cloud Starter (`tier: 'starter'`).
+ * Max (`tier: 'cloud'`), Starter, the "Your own AI" plan (`tier: 'starter'`), or AI included
+ * (`tier: 'included'`, only while `BillingResponse.aiIncludedAvailable`).
  */
 export const BillingCheckout = z.object({
   from: z.enum(['billing', 'onboarding']).default('billing'),
-  tier: z.enum(['cloud', 'starter']).default('cloud'),
+  tier: z.enum(['cloud', 'starter', 'included']).default('cloud'),
 })
+
+// Legacy reservations only. New trials are Stripe Starter plans with status trialing.
+export type BillingTrial = {
+  status: 'pending' | 'active' | 'expired'
+  /** When it ends at the latest, once active: 7 days after the AI account was connected. */
+  endsAt: string | null
+  /** The cloud computer's running time since it was reserved, in minutes (of 600). */
+  usedMinutes: number
+}
 
 /**
  * Settings › Billing (GET /api/billing). enabled: billing is on for this server (off on a
@@ -78,12 +88,22 @@ export const BillingCheckout = z.object({
  */
 export type BillingResponse = {
   enabled: boolean
+  /** This workspace may start the free trial now (POST /api/billing/trial), as this person. */
+  trialAvailable?: boolean
+  /** AI included can be subscribed on this server (Checkout `tier: 'included'`). */
+  aiIncludedAvailable?: boolean
+  /** The workspace's free trial, once reserved; absent before. */
+  trial?: BillingTrial
   plan: {
-    /** Brigade Cloud, or Brigade Cloud Starter ($15, with hours of cloud computer a period). */
-    tier: 'cloud' | 'starter'
     /**
-     * Starter's hours this period, while it is active: the cloud computer's running time since
-     * the period began, of `included`, starting over at `resetsAt`. Null on Brigade Cloud.
+     * Max (`cloud`), Starter / Your own AI (`starter`, $15, with hours of cloud computer a
+     * period), or AI included (`included`, $29, the same hours and monthly AI credits).
+     */
+    tier: 'cloud' | 'starter' | 'included'
+    /**
+     * Starter's or AI included's hours this period, while it is active: the cloud computer's
+     * running time since the period began, of `included`, starting over at `resetsAt`. Null on
+     * Max.
      */
     hours: { used: number; included: number; resetsAt: string } | null
     /** Stripe's status: active, trialing, past_due, canceled, unpaid… */

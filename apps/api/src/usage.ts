@@ -248,7 +248,7 @@ export async function noteLoggedResponses(
     }),
     db.account.findMany({
       where: { computerId: runner.computerId },
-      select: { id: true, memberId: true, provider: true, source: true },
+      select: { id: true, memberId: true, provider: true, source: true, included: true },
     }),
   ])
   const threadById = new Map(threads.map((t) => [t.id, t]))
@@ -261,7 +261,15 @@ export async function noteLoggedResponses(
     const account = r.accountId
       ? accounts.find((a) => a.id === r.accountId)
       : accounts.find((a) => a.source === 'machine' && a.provider === r.provider)
-    if (!thread || !teammateIds.has(r.teammateId) || account?.provider !== r.provider) return []
+    // AI included's account (provider openrouter) is also Claude Code's and Codex's, whose logs
+    // name their own provider (accountRuns).
+    if (
+      !thread ||
+      !teammateIds.has(r.teammateId) ||
+      !account ||
+      (account.provider !== r.provider && !account.included)
+    )
+      return []
     const at = Date.parse(r.at) > latest ? new Date() : new Date(r.at)
     return [
       {
@@ -272,7 +280,7 @@ export async function noteLoggedResponses(
         memberId: account.memberId,
         projectId: thread.projectId,
         scheduleId: thread.scheduleId,
-        provider: r.provider,
+        provider: account.provider,
         source: threadSource({ ...thread, reviews: thread._count.reviewsOf }),
         ...tokenColumns(r),
         at: at.toISOString(),
