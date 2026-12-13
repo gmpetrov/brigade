@@ -199,6 +199,7 @@ test(
     ])
     const own = await prisma.account.findUniqueOrThrow({ where: { id: ada } })
     assert.equal(own.defaultModel, 'claude-opus-5-5')
+    await prisma.tokenUsage.deleteMany({ where: { sessionId: t.id } })
   },
 )
 
@@ -239,6 +240,7 @@ test(
     ])
     const own = await prisma.account.findUniqueOrThrow({ where: { id: ada } })
     assert.equal(own.defaultModel, 'claude-sonnet-5-5')
+    await prisma.tokenUsage.deleteMany({ where: { sessionId: t.id } })
   },
 )
 
@@ -289,10 +291,9 @@ test(
         [30, next.id],
       ],
     )
-    // Not in the totals the next tests count.
+    // Remove this test's rows before deleting the thread detaches them.
+    await prisma.tokenUsage.deleteMany({ where: { sessionId: t.id } })
     await prisma.session.delete({ where: { id: t.id } })
-    await prisma.tokenUsage.deleteMany({ where: { accountId: next.id } })
-    await prisma.tokenUsage.deleteMany({ where: { sessionId: null, inputTokens: 10 } })
   },
 )
 
