@@ -512,6 +512,22 @@ export const exclusiveBrowsers = new BrowserExclusiveLock(async (profileId, sess
 const profileRelays = new Map<string, ChildProcess>()
 
 /**
+ * Prepare the socket directory and paths for a thread's shared browser profile without starting
+ * the host-bridge relay process yet. `startProfileRelay` starts the process on first browser use.
+ */
+export async function prepareProfileRelay(input: {
+  profileId: string
+  sessionId: string
+  teammateUser: string
+}) {
+  const pUser = profileUser(input.profileId)
+  await ensureProfileUser(pUser)
+  const socketPath = await ensureBrowserSocketDir(input.sessionId, input.teammateUser, pUser)
+  const tabsFile = threadTabsFile(pUser, input.sessionId)
+  return { socketPath, tabsFile, profileUser: pUser }
+}
+
+/**
  * Start the host-side filtered CDP relay for a shared browser profile under `bp-<profileId>`,
  * exposing a per-thread Unix socket accessible only to `teammateUser`.
  */
@@ -522,9 +538,16 @@ export async function startProfileRelay(input: {
   chromePort: number
   oneThreadAtATime: boolean
 }) {
+  const key = `${input.sessionId}:${input.teammateUser}`
+  const existing = profileRelays.get(key)
+  if (existing && existing.exitCode === null) {
+    const pUser = profileUser(input.profileId)
+    const socketPath = await ensureBrowserSocketDir(input.sessionId, input.teammateUser, pUser)
+    if (existsSync(socketPath))
+      return { socketPath, tabsFile: threadTabsFile(pUser, input.sessionId), profileUser: pUser }
+  }
   const pUser = profileUser(input.profileId)
   await ensureProfileUser(pUser)
-  const key = `${input.sessionId}:${input.teammateUser}`
   await stopProfileRelay(input.sessionId, input.teammateUser)
   const socketPath = await ensureBrowserSocketDir(input.sessionId, input.teammateUser, pUser)
   const tabsFile = threadTabsFile(pUser, input.sessionId)

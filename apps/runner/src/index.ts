@@ -65,7 +65,12 @@ import {
 } from './browsers.js'
 import { desktopClipboard } from './desktop.js'
 import { changedFilesSince, Terminals } from './terminals.js'
-import { stripApiKeys, usePersonPath, type Transcript } from './harness/index.js'
+import {
+  stripApiKeys,
+  stripRunnerMemoryEnv,
+  usePersonPath,
+  type Transcript,
+} from './harness/index.js'
 import { EventFiles } from './event-files.js'
 import { Outbox } from './outbox.js'
 import { SeenCommands } from './seen-commands.js'
@@ -94,6 +99,7 @@ const CALLS_GRACE_MS = 8_000
 
 // Brigade sets no API key anywhere; harnesses use this computer's subscription logins.
 stripApiKeys()
+stripRunnerMemoryEnv()
 if (!CLOUD) usePersonPath()
 // Windows: Git for Windows' git and bash, which the installer put beside the runner.
 useWindowsTools()

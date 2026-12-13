@@ -121,6 +121,18 @@ export function stripApiKeys(): void {
   for (const key of Object.keys(process.env)) if (API_KEYS.test(key)) delete process.env[key]
 }
 
+/**
+ * Drop the runner's own Node/glibc memory tuning (set by systemd for the runner daemon alone)
+ * once the runner has started, so child processes (harnesses, builds, tests, previews) never
+ * inherit the runner's V8 heap cap or malloc arena limit.
+ */
+export function stripRunnerMemoryEnv(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.BRIGADE_RUNNER_MEMORY_ENV !== '1') return
+  delete env.NODE_OPTIONS
+  delete env.MALLOC_ARENA_MAX
+  delete env.BRIGADE_RUNNER_MEMORY_ENV
+}
+
 export function harnessEnv(extra: Record<string, string> = {}): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) {
