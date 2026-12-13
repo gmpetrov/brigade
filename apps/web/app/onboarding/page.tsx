@@ -891,7 +891,7 @@ function ConnectAI({
     </Card>
   ) : null
 
-  const free = <StatusBadge status="free" tone="success" />
+  const free = <StatusBadge status="Free" tone="success" />
   /** Brigade.app's download and link, where it runs teammates: a Mac, a Linux desktop (a .deb,
    * or the AppImage for other distributions), or a Windows PC. */
   const app: {
@@ -968,6 +968,7 @@ function ConnectAI({
       </Waiting>
     )
 
+  const computerName = app?.name ?? (device === 'chromeos' ? 'Chromebook' : 'computer')
   const machineCard = machine ? (
     <Card>
       <CardContent className="flex flex-col gap-4">
@@ -996,15 +997,15 @@ function ConnectAI({
       <CardContent className="flex flex-col gap-4">
         <CardHead
           icon={<Laptop />}
-          title="Run them on your computer"
-          meta="Free · works while your computer is on"
+          title={`On this ${app.name}`}
+          meta={`Keep your ${app.name} awake and connected to the internet while tasks are running.`}
           aside={cloudCard && !planFlow ? undefined : free}
         />
         {inApp && !terminal ? (
           <>
             <Button size="lg" onClick={() => void linkHere()}>
               {app.icon}
-              Link this {app.name}
+              Connect this {app.name}
             </Button>
             {link && waitFor(app.name, 'link')}
           </>
@@ -1118,8 +1119,8 @@ function ConnectAI({
       <CardContent className="flex flex-col gap-4">
         <CardHead
           icon={<Terminal />}
-          title="Run them on this Chromebook"
-          meta="In its Linux environment, on the claude or codex login there. Your teammates work while it is on."
+          title="On this Chromebook"
+          meta="Your AI teammates use Claude or Codex in Linux. Keep your Chromebook awake and online while tasks are running."
           aside={free}
         />
         {link ? (
@@ -1261,7 +1262,7 @@ function ConnectAI({
       }}
     >
       {seenPlans ? <ArrowLeft aria-hidden /> : <Cloud aria-hidden />}
-      {seenPlans ? 'Back to plans' : 'See cloud plans'}
+      {seenPlans ? 'Back to plans' : 'View cloud plans'}
     </Button>
   )
 
@@ -1426,7 +1427,10 @@ function ConnectAI({
 
   if (step === 'computer')
     return (
-      <Shell title="Use your computer" description="Free while your computer is awake.">
+      <Shell
+        title="Where should your AI teammates work?"
+        description="Your teammates need a computer to browse the web, edit files, and run code."
+      >
         {accountCards}
         {!computers.data ? (
           <p className="text-center text-sm text-muted-foreground">Loading…</p>
@@ -1434,7 +1438,14 @@ function ConnectAI({
           machineCard
         )}
         {errorLine}
-        {backToPlans}
+        <div className="flex flex-col items-center gap-1">
+          {!seenPlans && (
+            <p className="text-center text-sm text-muted-foreground">
+              Want tasks to keep running when your {computerName} sleeps?
+            </p>
+          )}
+          {backToPlans}
+        </div>
       </Shell>
     )
 
