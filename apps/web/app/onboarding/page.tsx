@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  ChevronRight,
   Cloud,
   ExternalLink,
   Laptop,
@@ -1357,19 +1356,6 @@ function ConnectAI({
           })}
         </div>
         {errorLine}
-        <Button
-          variant="ghost"
-          className="self-center"
-          disabled={busy}
-          onClick={() => {
-            setError(undefined)
-            setChosen('computer')
-          }}
-        >
-          <Laptop aria-hidden />
-          Use your computer for free
-          <ChevronRight aria-hidden />
-        </Button>
       </Shell>
     )
   }
