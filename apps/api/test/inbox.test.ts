@@ -2745,6 +2745,17 @@ describe('In progress holds only work under way', { skip }, () => {
     assert.deepEqual(await unaccounted(db, signup.id), [])
     assert.equal(await closeAnswered(scope, signup.id), 1)
     assert.equal(await status(code), 'done')
+
+    // A later mail to it, left in the box once the thread stopped waiting: a person's, not closed.
+    const late = await mail(agent, {
+      aliasId: alias.id,
+      route: 'box',
+      box: code.box,
+      conversationId: code.conversationId,
+      receivedAt: new Date(),
+    })
+    assert.equal(await closeAnswered(scope, signup.id), 0)
+    assert.notEqual(await status(late), 'done')
   })
 
   test('a reply to mail a thread sent is asked about, as mail it took', async () => {
@@ -2782,8 +2793,23 @@ describe('In progress holds only work under way', { skip }, () => {
       receivedAt: new Date(),
     })
 
+    // Still on its way to the thread: its wake-up's turn accounts for it.
+    const coming = await mail(agent, { route: 'conversation', sessionId: done.id })
+    await prisma.wakeup.create({
+      data: {
+        ...scope,
+        sessionId: done.id,
+        teammateId: riley.id,
+        kind: 'reply',
+        note: 'mail',
+        wakeAt: new Date(Date.now() + 3600_000),
+        sourceId: `email:${coming.id}`,
+      } as never,
+    })
+
     assert.equal(await closeThreadMail(scope, done.id), 1)
     assert.equal(await status(held), 'done')
+    assert.equal(await status(coming), 'handled')
     assert.equal(await status(declined), 'waiting')
     assert.equal(await status(reopened), 'handled')
     assert.equal(await status(newer), 'handled')

@@ -46,7 +46,7 @@ import {
   updateLogin,
   type PendingLogin,
 } from '../logins.js'
-import { noteMailLeft } from '../mail/outcomes.js'
+import { noteMailLeft, noteThreadFailed } from '../mail/outcomes.js'
 import { noteGoalTurnEnded, noteMeasured } from '../goals.js'
 import { movesOn, onReleased } from '../move.js'
 import { catchUpMissed } from '../offline-runs.js'
@@ -901,6 +901,9 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
         workspaceId: session.workspaceId,
       })
     }
+    // Failed, or back from it: its mail moves between In progress and To do. Not awaited.
+    if ((status === 'failed') !== (session.status === 'failed'))
+      void noteThreadFailed(session).catch(console.error)
     hub.broadcast({ type: 'events', events: fresh }, session.id)
     // Its status changed, or its preview did: the sidebar marks a thread with one up.
     if (status !== session.status || fresh.some((e) => e.event.type === 'preview.changed'))
