@@ -277,3 +277,48 @@ test('a ticket decided with no session loaded leaves the saved state', async () 
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('a decision whose write failed, sent again, writes the state on a loaded session', async () => {
+  // Root writes into a read-only folder anyway: this needs another user.
+  if (process.getuid?.() === 0) return
+  const dir = await mkdtemp(join(tmpdir(), 'brigade-held-loaded-'))
+  const stateDir = join(dir, 'state')
+  const { chmod, mkdir } = await import('node:fs/promises')
+  await mkdir(stateDir)
+  const file = join(stateDir, 'held-loaded.json')
+  const held = {
+    toolCallId: 'c',
+    toolName: 'gmail_send',
+    input: EMAIL,
+    at: new Date().toISOString(),
+    ticketId: 't1',
+  }
+  await writeFile(file, JSON.stringify({ accountId: 'first', transcript: [], held: [held] }))
+  const spec = {
+    sessionId: 'held-loaded',
+    starter: true,
+    teammate: { id: 'riley', name: 'Riley', harness: 'claude_code', model: null, kind: 'teammate' },
+    account: { id: 'first', provider: 'claude_code', source: 'machine' },
+    connectors: [],
+  } as unknown as ThreadSpec
+  const thread = new HarnessThread(
+    spec,
+    dir,
+    stateDir,
+    () => undefined,
+    async () => ({ output: null, attachments: [] }),
+    async () => null,
+    {} as never,
+  )
+  try {
+    await chmod(stateDir, 0o500)
+    await assert.rejects(thread.settleHeld('t1'))
+    await chmod(stateDir, 0o700)
+    await thread.settleHeld('t1')
+    const state = JSON.parse(await readFile(file, 'utf8')) as { held?: unknown[] }
+    assert.equal(state.held, undefined)
+  } finally {
+    await chmod(stateDir, 0o700).catch(() => undefined)
+    await rm(dir, { recursive: true, force: true })
+  }
+})

@@ -3679,11 +3679,12 @@ export class HarnessThread {
    */
   async settleHeld(ticketId: string) {
     await this.load()
-    const held = this.saved?.held
-    if (!held?.some((h) => h.ticketId === ticketId)) return
-    const left = held.filter((h) => h.ticketId !== ticketId)
-    if (left.length) this.saved!.held = left
-    else delete this.saved!.held
+    if (!this.saved) return
+    const left = (this.saved.held ?? []).filter((h) => h.ticketId !== ticketId)
+    if (left.length) this.saved.held = left
+    else delete this.saved.held
+    // Written even when the note was gone already: a decision sent again after a write that
+    // failed finds it gone from memory, still on disk, where a restart would read it back.
     await this.persist()
   }
 
