@@ -204,9 +204,13 @@ has to keep its messages there.
   whatever the view): `waiting` (nobody took it: `box`, `cap`, `loop`, or not delivered yet, and not
   done), `handled` (a thread has it, or its route needs nobody), `done` (`MailMessage.doneAt`, set on
   all its received mails; its next mail waits again). Brigade marks it done itself once its thread's
-  turn ends idle after replying to its head (a reply sent or on its way) or saying it handled it
-  (`closeAnswered`, `src/mail/outcomes.ts`), with no `doneByMemberId`; cancelling that reply before
-  it leaves gives it back to the teammate. A person's Done or Not done keeps their `doneByMemberId`
+  turn ends idle after replying to its head (a reply sent or on its way), saying it handled it, or
+  receiving a sign-up's mail it waited for (its code or link, used once read) (`closeAnswered`,
+  `src/mail/outcomes.ts`), and once its thread is declared done, unless it chose not to reply
+  (`closeThreadMail`), with no `doneByMemberId`; cancelling that reply before it leaves gives it
+  back to the teammate. A reply to mail a thread sent (`awaited`) is asked about at its turn's end,
+  as mail a thread took; a sign-up's mail is not. A head whose thread failed is To do: nobody works
+  on it; retrying the thread gives it back. A person's Done or Not done keeps their `doneByMemberId`
   on the head, and Brigade leaves that head as they set it.
 - **Where its teammate is** (`InboxItem.activity`), on its row while it is not done: at work in its
   thread (`starting`, `running`), waiting on a person there (`waiting`, or an open ticket), or
@@ -222,7 +226,7 @@ has to keep its messages there.
 - **Its next step** (`InboxItem.next`), on its row: a teammate's reply waiting for approval (an open
   `email_send` ticket of its thread answering one of its mails), else the next reply set to leave
   later (sent, `scheduled`, past the 30 seconds to cancel any mail).
-- **Tabs**: To do (`waiting`: nobody took it, its thread chose not to reply, or a reply waits for
+- **Tabs**: To do (`waiting`: nobody took it, its thread failed or chose not to reply, or a reply waits for
   this member's approval: they started its thread, or are an admin, as `decide.ts` says), In progress (`handled`: a
   teammate's thread has it, and none of those), Scheduled (a reply set for later), Done, Other (`other`: no thread has
   it and it waits for nobody, by its `noise` or its route, such as `own_copy`, `duplicate` or `test`), All. The sidebar counts the To do, last 30 days.

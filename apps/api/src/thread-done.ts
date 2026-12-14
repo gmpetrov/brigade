@@ -12,6 +12,7 @@ import { audit } from './audit.js'
 import { reportOf } from './children.js'
 import { Prisma, scoped, type Scope, type ScopedDb } from './db.js'
 import { hubs, threadUpdated } from './hub.js'
+import { closeThreadMail } from './mail/outcomes.js'
 import { refreshOpenPulls } from './pull-requests.js'
 import type { WorkspaceScope } from './scope.js'
 import { rootIdOf } from './thread-root.js'
@@ -324,6 +325,8 @@ export async function completeThread(
     target: { type: 'thread', id: session.id },
     data: { summary: op.summary },
   })
+  // Its mail is done with it: the Inbox's In progress holds only work under way.
+  await closeThreadMail(scope, session.id)
   changed(scope, session)
   return {
     done: { summary: op.summary, at: at.toISOString() },
@@ -361,6 +364,7 @@ export async function markDone(
     target: { type: 'thread', id: thread.id },
     ...(summary ? { data: { summary } } : {}),
   })
+  await closeThreadMail(scope, thread.id)
   changed(scope, thread)
 }
 
