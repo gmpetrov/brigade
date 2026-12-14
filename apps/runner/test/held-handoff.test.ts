@@ -279,21 +279,22 @@ test('a ticket decided with no session loaded leaves the saved state', async () 
 })
 
 test('a decision whose write failed, sent again, writes the state on a loaded session', async () => {
-  // Root writes into a read-only folder anyway: this needs another user.
-  if (process.getuid?.() === 0) return
   const dir = await mkdtemp(join(tmpdir(), 'brigade-held-loaded-'))
   const stateDir = join(dir, 'state')
-  const { chmod, mkdir } = await import('node:fs/promises')
+  const { mkdir } = await import('node:fs/promises')
   await mkdir(stateDir)
   const file = join(stateDir, 'held-loaded.json')
-  const held = {
-    toolCallId: 'c',
+  const note = (ticketId: string) => ({
+    toolCallId: ticketId,
     toolName: 'gmail_send',
     input: EMAIL,
     at: new Date().toISOString(),
-    ticketId: 't1',
-  }
-  await writeFile(file, JSON.stringify({ accountId: 'first', transcript: [], held: [held] }))
+    ticketId,
+  })
+  await writeFile(
+    file,
+    JSON.stringify({ accountId: 'first', transcript: [], held: [note('t0'), note('t1')] }),
+  )
   const spec = {
     sessionId: 'held-loaded',
     starter: true,
@@ -311,14 +312,18 @@ test('a decision whose write failed, sent again, writes the state on a loaded se
     {} as never,
   )
   try {
-    await chmod(stateDir, 0o500)
+    // Loaded, as a session in use: its state is in memory from here on.
+    await thread.settleHeld('t0')
+    // Its write fails, on any system: a folder (not empty) stands where the state goes.
+    await rm(file)
+    await mkdir(join(file, 'in-the-way'), { recursive: true })
     await assert.rejects(thread.settleHeld('t1'))
-    await chmod(stateDir, 0o700)
+    await rm(file, { recursive: true, force: true })
+    // Sent again: the note is gone from memory already, and the state is written all the same.
     await thread.settleHeld('t1')
     const state = JSON.parse(await readFile(file, 'utf8')) as { held?: unknown[] }
     assert.equal(state.held, undefined)
   } finally {
-    await chmod(stateDir, 0o700).catch(() => undefined)
     await rm(dir, { recursive: true, force: true })
   }
 })

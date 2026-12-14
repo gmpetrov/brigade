@@ -82,8 +82,9 @@ test('the note is gone before the decision is acknowledged; a failed write is no
   await threads.settleApproval(settle('durable', 't1'))
   assert.equal(await held(file), undefined)
   // A state that cannot be written (its folder read-only): sent again later, shown decided then.
-  // Root writes anyway, so this half needs another user.
-  if (process.getuid?.() === 0) return
+  // Root writes anyway, and Windows keeps no such mode on a folder: this half needs a POSIX
+  // system and another user (held-handoff.test.ts fails a write on any system, on a loaded session).
+  if (process.platform === 'win32' || process.getuid?.() === 0) return
   await writeFile(
     join(home, 'state', 'broken.json'),
     JSON.stringify({ accountId: 'a', transcript: [], held: [note('t9')] }),
