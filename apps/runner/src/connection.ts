@@ -15,7 +15,7 @@ import { HOME, saveConfig, VERSION, type RunnerConfig } from './config.js'
 import type { Outbox } from './outbox.js'
 import type { SeenCommands } from './seen-commands.js'
 import { installedBundle } from './updater.js'
-import { STILL_WAITING } from './harness/held.js'
+import { STILL_WAITING, stillWaitingOn } from './harness/held.js'
 
 /** When this process started: the API tells previews it lost from those it runs (hello). */
 const STARTED_AT = new Date().toISOString()
@@ -283,7 +283,7 @@ export class Connection {
         call.reject(
           new Error(
             call.ticketId
-              ? STILL_WAITING
+              ? stillWaitingOn(call.ticketId)
               : 'Lost the connection to Brigade during this call; try again',
           ),
         )

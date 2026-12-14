@@ -3653,17 +3653,34 @@ export class HarnessThread {
     if (event.type !== 'tool.finished') return
     const call = this.started.get(event.toolCallId)
     this.started.delete(event.toolCallId)
-    if (!call || !event.isError || !stillWaiting(event.output)) return
+    const ticketId = call && event.isError ? stillWaiting(event.output) : undefined
+    if (!call || !ticketId) return
     if (!this.saved) this.saved = { accountId: this.spec.account.id, transcript: [] }
     this.saved.held = keepHeld(this.saved.held, {
       toolCallId: event.toolCallId,
       toolName: call.toolName,
       input: call.input,
       at: event.at,
+      ticketId,
     })
     void this.persist().catch((error) =>
       console.warn(`could not save thread state: ${errorMessage(error)}`),
     )
+  }
+
+  /**
+   * A person decided a held call's ticket (thread.settle): its note goes, and the thread's
+   * message with the decision says what to do now (a credential's approval asks for the call
+   * again, which the note would forbid).
+   */
+  async settleHeld(ticketId: string) {
+    await this.load()
+    const held = this.saved?.held
+    if (!held?.some((h) => h.ticketId === ticketId)) return
+    const left = held.filter((h) => h.ticketId !== ticketId)
+    if (left.length) this.saved!.held = left
+    else delete this.saved!.held
+    await this.persist()
   }
 
   private remember(role: 'user' | 'assistant', text: string) {

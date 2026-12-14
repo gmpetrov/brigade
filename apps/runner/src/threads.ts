@@ -84,6 +84,7 @@ import {
   type ThreadContext,
   type ThreadInput,
 } from './harness/index.js'
+import { forgetHeldIn } from './harness/held.js'
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -2536,6 +2537,23 @@ export class Threads {
       approved: command.approved,
       memberId: command.memberId,
     })
+    void this.forgetHeld(command.sessionId, command.teammateId, command.approvalId).catch(
+      (error: unknown) =>
+        console.warn(`thread ${command.sessionId}: could not forget a held call: ${String(error)}`),
+    )
+  }
+
+  /**
+   * A held call's ticket decided: a new session is no longer told it waits (held.ts). Through the
+   * teammate's session when it is loaded here, else in its saved state on disk, named as
+   * HarnessThread names it (the starter's by the thread alone).
+   */
+  private async forgetHeld(sessionId: string, teammateId: string, ticketId: string) {
+    if (!SAFE_ID.test(teammateId)) return
+    const seat = this.threads.get(sessionId)?.harnesses.get(teammateId)
+    if (seat) return seat.harness.settleHeld(ticketId)
+    for (const key of [sessionId, `${sessionId}-${teammateId}`])
+      await forgetHeldIn(join(paths.state, `${key}.json`), ticketId)
   }
 
   async noteFromOutside(sessionId: string, text: string) {
