@@ -97,6 +97,7 @@ import {
   teammateHome,
 } from '../teammates.js'
 import { answerLater, asideAfterRestart, asideResult } from './aside.js'
+import { heldSection, keepHeld, stillWaiting, type HeldNote } from './held.js'
 import {
   answerAfterRestart,
   answerInNewSession,
@@ -336,6 +337,11 @@ type SavedState = {
   waiting?: WaitingCall[]
   /** The built-in tool calls the last turn stopped on, waiting to be approved, for the same reason. */
   approvals?: WaitingApproval[]
+  /**
+   * Calls Brigade keeps waiting for a person's approval whose tool returned without their result
+   * (held.ts): a new session is told them (handoff), so it does not make them again.
+   */
+  held?: HeldNote[]
   /**
    * Tickets and questions set aside for a message the person wrote instead of answering them
    * (aside.ts): still open, their answer comes as a message of its own (laterAnswer). With
@@ -1018,6 +1024,8 @@ export class HarnessThread {
   private readonly reasoning = new Map<string, string>()
   /** Built-in tool calls waiting for a person's approval, by approval id. */
   private readonly approvals = new Map<string, { toolName: string; input: unknown }>()
+  /** Each call's tool and input as it started, until it finishes: what a held call was (held.ts). */
+  private readonly started = new Map<string, { toolName: string; input: unknown }>()
   /**
    * The turn's tool calls still open, by id, as their events went out: quiet is expected while
    * one runs (a command, a sub-agent, a ticket waiting on a person), StallWatch in turn().
@@ -2261,6 +2269,7 @@ export class HarnessThread {
         }
         if (event.type === 'tool.started' || event.type === 'tool.finished')
           this.browserUsed(event.toolName)
+        this.noteHeld(event)
         if (event.type === 'message.done') this.remember('assistant', event.text)
         this.replies.see(event)
         if (event.type === 'message.done' && hasVisibleText(event.text)) this.steeredPending = false
@@ -2923,6 +2932,8 @@ export class HarnessThread {
       ...(this.saved?.recoveries ? { recoveries: this.saved.recoveries } : {}),
       // Still open for the person: their answer comes to the new session as a message.
       ...(this.saved?.later?.length ? { later: this.saved.later } : {}),
+      // Still waiting for a person too: the new session is told them, not to make them again.
+      ...(this.saved?.held?.length ? { held: this.saved.held } : {}),
       // The turn goes on there: its answer to the message steered in last still answers it.
       ...(this.saved?.steered ? { steered: this.saved.steered } : {}),
       // The thread's arrival here, taken in already: without it, the next turn would take it in
@@ -2945,6 +2956,7 @@ export class HarnessThread {
     this.saved = {
       ...(this.saved?.recoveries ? { recoveries: this.saved.recoveries } : {}),
       ...(this.saved?.later?.length ? { later: this.saved.later } : {}),
+      ...(this.saved?.held?.length ? { held: this.saved.held } : {}),
       ...(this.saved?.steered ? { steered: this.saved.steered } : {}),
       // Taken in already, as in switchTo.
       ...(this.saved?.movedAt ? { movedAt: this.saved.movedAt } : {}),
@@ -2999,6 +3011,7 @@ export class HarnessThread {
       why,
       where,
       lines && `Conversation so far:\n\n${lines}`,
+      heldSection(this.saved?.held),
       lost && `${LATEST_REQUEST}\n\n${asked}`,
       (last || lost) && `Continue with the latest request if it is not finished yet.`,
     ]
@@ -3626,6 +3639,31 @@ export class HarnessThread {
     const saved = this.saving.then(write, write)
     this.saving = saved.catch(() => undefined)
     return saved
+  }
+
+  /**
+   * A call whose tool said it still waits for a person (the connection dropped while it waited):
+   * kept, for a new session to be told it (handoff). Its tool and input are its start's.
+   */
+  private noteHeld(event: AgentEvent) {
+    if (event.type === 'tool.started') {
+      this.started.set(event.toolCallId, { toolName: event.toolName, input: event.input })
+      return
+    }
+    if (event.type !== 'tool.finished') return
+    const call = this.started.get(event.toolCallId)
+    this.started.delete(event.toolCallId)
+    if (!call || !event.isError || !stillWaiting(event.output)) return
+    if (!this.saved) this.saved = { accountId: this.spec.account.id, transcript: [] }
+    this.saved.held = keepHeld(this.saved.held, {
+      toolCallId: event.toolCallId,
+      toolName: call.toolName,
+      input: call.input,
+      at: event.at,
+    })
+    void this.persist().catch((error) =>
+      console.warn(`could not save thread state: ${errorMessage(error)}`),
+    )
   }
 
   private remember(role: 'user' | 'assistant', text: string) {
