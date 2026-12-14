@@ -181,6 +181,13 @@ const WAITING = sql`(h."doneAt" is null and h."sessionId" is null and h.noise is
   and (coalesce(h.route, '') in (${Prisma.join(WAITING_ROUTES)}) or h.status in ('pending', 'failed')))`
 
 /**
+ * Its thread failed (h: a head): nobody works on it any more, so a person should look at it (To
+ * do). Retrying the thread gives it back to it.
+ */
+const FAILED = sql`(h."doneAt" is null and h."sessionId" is not null and exists (
+  select 1 from "Session" f where f.id = h."sessionId" and f.status = 'failed'))`
+
+/**
  * Other: nobody took it, and it waits for nobody (h: a head): a newsletter, a machine's or a
  * muted sender's mail (src/mail/noise.ts), and mail no thread works on that is not To do either
  * (a copy of a reply sent from the address itself, a duplicate, a test). Not To do; done once a
@@ -228,18 +235,20 @@ const scheduledSql = (scope: WorkspaceScope) => sql`exists (select 1 from "MailM
 const laterThan = () => new Date(Date.now() + UNDO_SECONDS * 1000)
 
 /**
- * To do: nobody took it, its thread chose not to reply, or a reply waits for this member. In
+ * To do: nobody took it, its thread failed or chose not to reply, or a reply waits for this
+ * member. In
  * progress: a teammate's thread has it, and none of these, not done. Other: no thread has it,
  * and it waits for nobody. Each conversation shows in one of them, or in Done.
  */
 const statusSql = (scope: WorkspaceScope, status: InboxFilters['status']) =>
   status === 'waiting'
-    ? sql`(${WAITING} or ${declinedSql(scope)} or (h."doneAt" is null and ${draftSql(scope)}))`
+    ? sql`(${WAITING} or ${FAILED} or ${declinedSql(scope)}
+        or (h."doneAt" is null and ${draftSql(scope)}))`
     : status === 'done'
       ? sql`h."doneAt" is not null`
       : status === 'handled'
-        ? sql`(h."doneAt" is null and h."sessionId" is not null and not ${declinedSql(scope)}
-            and not ${draftSql(scope)})`
+        ? sql`(h."doneAt" is null and h."sessionId" is not null and not ${FAILED}
+            and not ${declinedSql(scope)} and not ${draftSql(scope)})`
         : status === 'other'
           ? sql`(${OTHER} and not ${declinedSql(scope)} and not ${draftSql(scope)})`
           : status === 'scheduled'
@@ -470,7 +479,7 @@ async function toItems(
       at: m.receivedAt.toISOString(),
       status: m.doneAt
         ? 'done'
-        : waiting(m) || outcome?.kind === 'no_reply'
+        : waiting(m) || m.session?.status === 'failed' || outcome?.kind === 'no_reply'
           ? 'waiting'
           : !m.sessionId
             ? 'other'
@@ -915,6 +924,7 @@ export async function replyItem(db: ScopedDb, scope: WorkspaceScope, itemId: str
 function reasonOf(m: Row, rules: number) {
   if (m.status === 'pending') return 'Brigade has not delivered it yet.'
   if (m.status === 'failed') return 'Brigade could not read or deliver it.'
+  if (m.session?.status === 'failed') return 'Its thread failed: hand it to a teammate again.'
   if (m.route === 'cap') return 'Its rule already started its threads for the day.'
   if (m.route === 'kept') return 'Its rule keeps it here for a person: hand it to a teammate.'
   if (m.route === 'loop')

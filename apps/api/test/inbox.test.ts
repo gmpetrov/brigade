@@ -2717,6 +2717,106 @@ describe('what a thread did without replying', { skip }, () => {
   })
 })
 
+describe('In progress holds only work under way', { skip }, () => {
+  const status = async (m: { id: string }) =>
+    (await inbox.readItem(scoped(scope), as(0), `mail:${m.id}`)).status
+
+  test('a sign-up’s mail is done once the turn that got it ends', async () => {
+    const db = scoped(scope)
+    const { closeAnswered, unaccounted } = await import('../src/mail/outcomes.js')
+    const signup = await thread(riley.id)
+    const alias = await db.mailAlias.create({
+      data: {
+        local: `riley-progress-${id}.0def34`,
+        addressId: agent.id,
+        sessionId: signup.id,
+        teammateId: riley.id,
+        waitUntil: new Date(Date.now() + 60_000),
+      } as never,
+    })
+    const code = await mail(agent, {
+      aliasId: alias.id,
+      route: 'awaited',
+      sessionId: signup.id,
+      receivedAt: new Date(Date.now() - 5_000),
+    })
+    assert.equal(await status(code), 'handled')
+    // Its thread is never asked what it did with a code.
+    assert.deepEqual(await unaccounted(db, signup.id), [])
+    assert.equal(await closeAnswered(scope, signup.id), 1)
+    assert.equal(await status(code), 'done')
+  })
+
+  test('a reply to mail a thread sent is asked about, as mail it took', async () => {
+    const db = scoped(scope)
+    const { unaccounted } = await import('../src/mail/outcomes.js')
+    const sender = await thread(riley.id)
+    const reply = await mail(agent, {
+      route: 'awaited',
+      sessionId: sender.id,
+      receivedAt: new Date(Date.now() - 5_000),
+    })
+    assert.deepEqual(
+      (await unaccounted(db, sender.id)).map((m) => m.id),
+      [reply.id],
+    )
+  })
+
+  test('a thread declared done closes the conversations it still has', async () => {
+    const db = scoped(scope)
+    const { closeThreadMail, recordOutcome } = await import('../src/mail/outcomes.js')
+    const done = await thread(riley.id)
+    const held = await mail(agent, { route: 'handed', sessionId: done.id })
+    const declined = await mail(agent, { route: 'handed', sessionId: done.id })
+    await recordOutcome(db, declined, { kind: 'no_reply', note: 'Not for us' })
+    const reopened = await mail(agent, { route: 'handed', sessionId: done.id })
+    await inbox.setDone(db, as(0), `mail:${reopened.id}`, false)
+    // Handed since to another thread: that one's.
+    const moved = await mail(agent, { route: 'handed', sessionId: done.id })
+    const next = await thread(riley.id)
+    const newer = await mail(agent, {
+      route: 'conversation',
+      sessionId: next.id,
+      box: moved.box,
+      conversationId: moved.conversationId,
+      receivedAt: new Date(),
+    })
+
+    assert.equal(await closeThreadMail(scope, done.id), 1)
+    assert.equal(await status(held), 'done')
+    assert.equal(await status(declined), 'waiting')
+    assert.equal(await status(reopened), 'handled')
+    assert.equal(await status(newer), 'handled')
+    const row = await prisma.mailMessage.findUniqueOrThrow({ where: { id: held.id } })
+    assert.equal(row.doneByMemberId, null)
+  })
+
+  test('a failed thread’s mail is To do, and In progress again once it is retried', async () => {
+    const db = scoped(scope)
+    const failed = await thread(riley.id, { status: 'failed' })
+    const lost = await mail(agent, {
+      route: 'rule',
+      sessionId: failed.id,
+      subject: `Lost ${id}`,
+    })
+    const ids = async (s: 'waiting' | 'handled') =>
+      (
+        await inbox.listInbox(db, as(0), {
+          status: s,
+          source: `email:${agent.id}`,
+          q: `Lost ${id}`,
+        })
+      ).items.map((i) => i.id)
+    assert.equal(await status(lost), 'waiting')
+    assert.ok((await ids('waiting')).includes(`mail:${lost.id}`))
+    assert.ok(!(await ids('handled')).includes(`mail:${lost.id}`))
+    assert.match((await inbox.readItem(db, as(0), `mail:${lost.id}`)).reason ?? '', /thread failed/)
+    await prisma.session.update({ where: { id: failed.id }, data: { status: 'running' } })
+    assert.equal(await status(lost), 'handled')
+    assert.ok((await ids('handled')).includes(`mail:${lost.id}`))
+  })
+})
+
 describe('a thread’s reply from Gmail', { skip }, () => {
   before(async () => {
     computerFor ??= (
