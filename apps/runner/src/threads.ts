@@ -85,6 +85,7 @@ import {
   type ThreadInput,
 } from './harness/index.js'
 import { forgetHeldIn } from './harness/held.js'
+import { NotTaken } from './connection.js'
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -481,6 +482,8 @@ type Thread = {
 
 export class Threads {
   private threads = new Map<string, Thread>()
+  /** Each thread's held-call decisions being written (forgetHeld), one at a time. */
+  private readonly forgetting = new Map<string, Promise<void>>()
   /** Threads whose memory run waits for the computer to have memory (memorize). */
   private readonly memoryRunWaits = new Set<string>()
   /** Slots taken, by turns (waiting for memory or running) and memory runs. */
@@ -2527,8 +2530,17 @@ export class Threads {
    * A held call decided once no tool here waited on it: its approval shows decided. No turn
    * starts for it; the thread hears the result as a message of its own.
    */
-  settleApproval(command: Extract<ApiToRunner, { type: 'thread.settle' }>) {
+  async settleApproval(command: Extract<ApiToRunner, { type: 'thread.settle' }>) {
     if (!SAFE_ID.test(command.sessionId)) throw new Error('Invalid thread id')
+    // Its note gone for good before the command is acknowledged: a stop or a failed write
+    // leaves the command to be sent again (NotTaken), and the approval shows decided then.
+    await this.forgetHeld(command.sessionId, command.teammateId, command.approvalId).catch(
+      (error: unknown) => {
+        throw new NotTaken(
+          `could not forget the held call on ${command.approvalId}: ${String(error)}`,
+        )
+      },
+    )
     this.options.emit(command.sessionId, {
       at: new Date().toISOString(),
       type: 'approval.resolved',
@@ -2537,23 +2549,33 @@ export class Threads {
       approved: command.approved,
       memberId: command.memberId,
     })
-    void this.forgetHeld(command.sessionId, command.teammateId, command.approvalId).catch(
-      (error: unknown) =>
-        console.warn(`thread ${command.sessionId}: could not forget a held call: ${String(error)}`),
-    )
   }
 
   /**
    * A held call's ticket decided: a new session is no longer told it waits (held.ts). Through the
    * teammate's session when it is loaded here, else in its saved state on disk, named as
-   * HarnessThread names it (the starter's by the thread alone).
+   * HarnessThread names it (the starter's by the thread alone). One thread's at a time, so two
+   * decisions do not write the same state over each other; and through a session loaded while
+   * the file was written too, which may have read the note before it went.
    */
-  private async forgetHeld(sessionId: string, teammateId: string, ticketId: string) {
-    if (!SAFE_ID.test(teammateId)) return
-    const seat = this.threads.get(sessionId)?.harnesses.get(teammateId)
-    if (seat) return seat.harness.settleHeld(ticketId)
-    for (const key of [sessionId, `${sessionId}-${teammateId}`])
-      await forgetHeldIn(join(paths.state, `${key}.json`), ticketId)
+  private forgetHeld(sessionId: string, teammateId: string, ticketId: string) {
+    if (!SAFE_ID.test(teammateId)) return Promise.resolve()
+    const run = async () => {
+      const seat = () => this.threads.get(sessionId)?.harnesses.get(teammateId)
+      const before = seat()
+      if (before) return before.harness.settleHeld(ticketId)
+      for (const key of [sessionId, `${sessionId}-${teammateId}`])
+        await forgetHeldIn(join(paths.state, `${key}.json`), ticketId)
+      await seat()?.harness.settleHeld(ticketId)
+    }
+    const previous = this.forgetting.get(sessionId) ?? Promise.resolve()
+    const next = previous.then(run, run)
+    const tail = next.catch(() => undefined)
+    this.forgetting.set(sessionId, tail)
+    void tail.then(() => {
+      if (this.forgetting.get(sessionId) === tail) this.forgetting.delete(sessionId)
+    })
+    return next
   }
 
   async noteFromOutside(sessionId: string, text: string) {

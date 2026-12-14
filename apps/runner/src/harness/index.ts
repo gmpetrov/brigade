@@ -3597,7 +3597,7 @@ export class HarnessThread {
 
   private async load() {
     if (this.saved) return
-    this.saved = await readFile(this.stateFile, 'utf8').then(
+    const read = await readFile(this.stateFile, 'utf8').then(
       (text) => {
         const parsed = JSON.parse(text) as SavedState & { type?: string }
         // State written before accounts existed held only the resume payload.
@@ -3607,6 +3607,10 @@ export class HarnessThread {
       },
       () => undefined,
     )
+    // Loaded meanwhile by another caller (a decision's settleHeld beside a turn): theirs stands,
+    // with any change made to it since.
+    if (this.saved) return
+    this.saved = read
     for (const { toolCallId, ...call } of [
       ...(this.saved?.waiting ?? []),
       ...(this.saved?.handedOver?.calls ?? []),
