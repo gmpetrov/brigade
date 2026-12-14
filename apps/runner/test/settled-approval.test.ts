@@ -79,7 +79,7 @@ function setup(sessionId: string) {
 
 test('a held call decided later shows its approval decided, with no turn', async () => {
   const { threads, events } = setup('settled-1')
-  threads.settleApproval({
+  await threads.settleApproval({
     type: 'thread.settle',
     commandId: 'settle:ticket-1',
     sessionId: 'settled-1',
@@ -107,7 +107,7 @@ test('a held call decided later shows its approval decided, with no turn', async
 
 test('a denial shows denied', async () => {
   const { threads, events } = setup('settled-2')
-  threads.settleApproval({
+  await threads.settleApproval({
     type: 'thread.settle',
     commandId: 'settle:ticket-2',
     sessionId: 'settled-2',
@@ -132,7 +132,7 @@ test('a thread that moved here: the decision is numbered after its history', asy
   ) => emitted.push(outbox.push(id, e))
   const moved = { at: new Date().toISOString(), from: 'laptop', seq: 40 }
   outbox.arrive('moved-settle', moved.at, moved.seq)
-  threads.settleApproval({
+  await threads.settleApproval({
     type: 'thread.settle',
     commandId: 'settle:t',
     sessionId: 'moved-settle',

@@ -15,6 +15,7 @@ import { HOME, saveConfig, VERSION, type RunnerConfig } from './config.js'
 import type { Outbox } from './outbox.js'
 import type { SeenCommands } from './seen-commands.js'
 import { installedBundle } from './updater.js'
+import { STILL_WAITING, stillWaitingOn } from './harness/held.js'
 
 /** When this process started: the API tells previews it lost from those it runs (hello). */
 const STARTED_AT = new Date().toISOString()
@@ -105,14 +106,8 @@ type PendingCall = {
   ticketId?: string
 }
 
-/**
- * What the teammate's tool says of a call that waited on a person when the connection dropped:
- * the API keeps it with its ticket, makes it once someone decides, and tells the thread.
- */
-export const STILL_WAITING =
-  'This is still waiting for a person to approve it (its ticket is open). Do not make the call again: ' +
-  'once they decide, Brigade makes it and its result comes to this thread as a message. End your turn, ' +
-  'or go on with work that does not depend on it.'
+// What the teammate's tool says of a call that waited on a person when the connection dropped.
+export { STILL_WAITING }
 
 /**
  * A call's failure that says what became of it: the API answered it (a refusal), or it never went.
@@ -288,7 +283,7 @@ export class Connection {
         call.reject(
           new Error(
             call.ticketId
-              ? STILL_WAITING
+              ? stillWaitingOn(call.ticketId)
               : 'Lost the connection to Brigade during this call; try again',
           ),
         )
