@@ -182,6 +182,17 @@ export async function noteMailLeft(
   )
 }
 
+/**
+ * A conversation's head may not have reached its thread yet (head: its latest received mail): a
+ * wake-up still to bring it in, or a prompt a cap ticket holds until allowed (src/work.ts), which
+ * may be it. Its thread's turn accounts for it once it comes.
+ */
+const notYetIn = (sessionId: string) => Prisma.sql`(exists (select 1 from "Wakeup" w
+    where w."sessionId" = ${sessionId} and w.status = 'pending'
+      and w."sourceId" = 'email:' || head.id)
+  or exists (select 1 from "Ticket" t
+    where t."sessionId" = ${sessionId} and t.status = 'open' and t.type = 'cap'))`
+
 /** Mail out of the thread that answers a conversation: sent, or on its way. */
 const ANSWER_STATUSES = ['scheduled', 'sent', 'delivered']
 
@@ -189,8 +200,8 @@ const ANSWER_STATUSES = ['scheduled', 'sent', 'delivered']
  * Once a turn ended with the thread idle: the conversations it answered (a reply after their
  * latest received mail, sent or on its way), said it handled without a reply, or that are a
  * sign-up's mail it was waiting for (its code or link, used once read) are done, as if a person
- * marked them (a sign-up's only when that latest mail itself came to this thread: one
- * left in the box once it stopped waiting is a person's). A new mail in one, or a person's "Not done", brings it back; so does
+ * marked them (a sign-up's only when that latest mail itself came to this thread, and not still
+ * on its way to it: one left in the box once it stopped waiting is a person's). A new mail in one, or a person's "Not done", brings it back; so does
  * cancelling the reply before it leaves (src/mail/outbound.ts). doneByMemberId stays empty:
  * Brigade marked it. A latest mail a person marked done or not done is theirs: left as it is.
  */
@@ -198,8 +209,8 @@ export async function closeAnswered(scope: Scope, sessionId: string) {
   const closed = await prisma.$executeRaw`
     update "MailMessage" m set "doneAt" = now(), "updatedAt" = now()
     from (
-      select distinct on (h.box, h."conversationId") h.box, h."conversationId", h."receivedAt",
-        h.outcome, h."doneAt", h."doneByMemberId", h."aliasId", h."sessionId"
+      select distinct on (h.box, h."conversationId") h.id, h.box, h."conversationId",
+        h."receivedAt", h.outcome, h."doneAt", h."doneByMemberId", h."aliasId", h."sessionId"
       from "MailMessage" h
       where h."workspaceId" = ${scope.workspaceId} and h.direction = 'in'
         and (h.box, h."conversationId") in (select s.box, s."conversationId" from "MailMessage" s
@@ -211,7 +222,8 @@ export async function closeAnswered(scope: Scope, sessionId: string) {
       and m.box = head.box and m."conversationId" = head."conversationId"
       and m."doneAt" is null and head."doneAt" is null and head."doneByMemberId" is null
       and (coalesce(head.outcome, '') = 'handled'
-        or (head."aliasId" is not null and head."sessionId" = ${sessionId})
+        or (head."aliasId" is not null and head."sessionId" = ${sessionId}
+          and not ${notYetIn(sessionId)})
         or exists (select 1 from "MailMessage" o
         where o."workspaceId" = ${scope.workspaceId} and o.box = head.box
           and o."conversationId" = head."conversationId" and o.direction = 'out'
@@ -224,8 +236,8 @@ export async function closeAnswered(scope: Scope, sessionId: string) {
 /**
  * Its thread is declared done (src/thread-done.ts): the conversations it still has are done too,
  * as if a person marked them, so the Inbox's In progress holds only work under way. Not one it
- * chose not to reply to (a person should look at it: To do), nor one still on its way to it (a
- * wake-up to bring it in, whose turn accounts for it), nor one another thread has since, nor one
+ * chose not to reply to (a person should look at it: To do), nor one that may still be on its
+ * way to it (notYetIn: its turn accounts for it), nor one another thread has since, nor one
  * whose latest mail a person marked done or not done. A new mail brings it back.
  */
 export async function closeThreadMail(scope: Scope, sessionId: string) {
@@ -246,9 +258,7 @@ export async function closeThreadMail(scope: Scope, sessionId: string) {
       and head."sessionId" = ${sessionId}
       and m."doneAt" is null and head."doneAt" is null and head."doneByMemberId" is null
       and coalesce(head.outcome, '') <> 'no_reply'
-      and not exists (select 1 from "Wakeup" w
-        where w."sessionId" = ${sessionId} and w.status = 'pending'
-          and w."sourceId" = 'email:' || head.id)`
+      and not ${notYetIn(sessionId)}`
   if (closed) void hubs.get(scope.workspaceId).notifyList('mail.updated')
   return closed
 }

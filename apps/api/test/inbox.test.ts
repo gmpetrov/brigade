@@ -2743,6 +2743,20 @@ describe('In progress holds only work under way', { skip }, () => {
     assert.equal(await status(code), 'handled')
     // Its thread is never asked what it did with a code.
     assert.deepEqual(await unaccounted(db, signup.id), [])
+    // Still on its way to the thread (its wake-up pending): not closed yet.
+    const wakeup = await prisma.wakeup.create({
+      data: {
+        ...scope,
+        sessionId: signup.id,
+        teammateId: riley.id,
+        kind: 'reply',
+        note: 'mail',
+        wakeAt: new Date(Date.now() + 3600_000),
+        sourceId: `email:${code.id}`,
+      } as never,
+    })
+    assert.equal(await closeAnswered(scope, signup.id), 0)
+    await prisma.wakeup.update({ where: { id: wakeup.id }, data: { status: 'fired' } })
     assert.equal(await closeAnswered(scope, signup.id), 1)
     assert.equal(await status(code), 'done')
 
@@ -2806,6 +2820,13 @@ describe('In progress holds only work under way', { skip }, () => {
         sourceId: `email:${coming.id}`,
       } as never,
     })
+
+    // A prompt a cap holds may be one of its mails: nothing is closed while it waits.
+    const cap = await prisma.ticket.create({
+      data: { ...scope, sessionId: done.id, type: 'cap', title: 'Cap', payload: {} } as never,
+    })
+    assert.equal(await closeThreadMail(scope, done.id), 0)
+    await prisma.ticket.update({ where: { id: cap.id }, data: { status: 'resolved' } })
 
     assert.equal(await closeThreadMail(scope, done.id), 1)
     assert.equal(await status(held), 'done')
