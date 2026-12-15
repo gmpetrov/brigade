@@ -239,8 +239,8 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
   and one-off runs. Neither another endpoint nor the managed OpenRouter account can substitute.
   Pi calls a local relay (`apps/runner/src/endpoint-relay.ts`) with a relay token. The relay
   adds the endpoint key and applies the network checks in `endpoint-net.ts`. Cloud computers
-  require public HTTPS and `ENDPOINT_CLOUD_PROTOCOL`. Personal computers also support
-  localhost with `ENDPOINT_PROTOCOL`.
+  require public HTTPS. Personal computers also support localhost. Endpoint turns wait for
+  `PI_ENDPOINT_PROTOCOL` (69) because some protocol-68 runners only accept OpenRouter.
 - **What it lacks next to Claude Code.** No sub-agents (the Agent tool) nor background tasks; no
   question tool of its own (`ask_user` is Brigade's, as for Codex); no side replies while it works
   (a message is steered into the turn instead); no prompt suggestions; no hand-over on a runner

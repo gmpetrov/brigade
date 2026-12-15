@@ -8,14 +8,32 @@ test('Pi offers each endpoint separately alongside OpenRouter, without subscript
     id: 'a',
     provider: 'endpoint',
     label: 'Local',
+    computer: { id: 'mac', kind: 'member_machine', name: 'Mac' },
     status: 'ready',
     endpoint: { baseUrl: 'http://localhost:8000/v1', models: ['vendor/demo'] },
   } as Account
-  const endpoints = endpointModels([
+  const accounts: Account[] = [
     local,
-    { ...local, id: 'b', label: 'Remote' },
+    {
+      ...local,
+      id: 'b',
+      label: 'Remote',
+      status: 'unverified',
+      computer: { id: 'cloud', kind: 'cloud', name: 'Cloud' },
+    },
     { ...local, id: 'c', status: 'signing_in' },
-  ])
+    { ...local, id: 'd', status: 'needs_sign_in' },
+    { ...local, id: 'e', status: 'exhausted' },
+  ]
+  const endpoints = endpointModels(accounts)
+  assert.deepEqual(
+    endpointModels(accounts, 'cloud').map((m) => m.id),
+    ['endpoint/b/vendor/demo'],
+  )
+  assert.deepEqual(
+    endpointModels(accounts, 'mac').map((m) => m.id),
+    ['endpoint/a/vendor/demo'],
+  )
   assert.deepEqual(pickableModels('pi', endpoints, []), [])
   for (const feature of ['pi_api_keys', 'pi_harness']) {
     const models = pickableModels('pi', endpoints, [feature])

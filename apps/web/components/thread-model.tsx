@@ -35,6 +35,7 @@ import { cn } from '@/lib/utils'
 
 /** The thread's pick (null: the teammate's own), whose it is, and a change to it. */
 export type ModelPick = {
+  computerId?: string | undefined
   value: HarnessRun | null
   /** The teammate's name, and the harness and model it runs on everywhere else. */
   name: string
@@ -118,11 +119,13 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
   }
   const changed = !same(picked, model.own)
   const { me } = useDashboard()
-  const endpoints = useEndpointModels()
+  const endpoints = useEndpointModels(model.computerId)
   const [query, setQuery] = useState('')
   const ownLabel = runLabel(model.own, model.accountModel)
   const showDefault =
     (model.own.harness !== 'pi' || harnessOpen(me.features, model.own)) &&
+    (loginOf(model.own.harness, model.own.model) !== 'endpoint' ||
+      endpoints.some((m) => m.id === model.own.model)) &&
     modelMatches(query, 'Default', ownLabel, harnessLabel(model.own.harness))
   // Each harness's models the search finds; the teammate's own is Default, above.
   const groups = model.harnesses

@@ -15,8 +15,7 @@ import {
   THREAD_RUN_PROTOCOL,
   OPENROUTER_PROTOCOL,
   INCLUDED_AI_PROTOCOL,
-  ENDPOINT_CLOUD_PROTOCOL,
-  ENDPOINT_PROTOCOL,
+  PI_ENDPOINT_PROTOCOL,
 } from '@brigade/contracts'
 import { trackSignInFailed, trackSignInStarted } from '../analytics.js'
 import { inlineCatalogs, takesCatalogs } from '../catalogs.js'
@@ -681,36 +680,19 @@ export class WorkspaceHub {
       return
     }
     // A turn on an OpenRouter account or an endpoint, queued while the computer was away, for a
-    // runner too old to read it (OPENROUTER_PROTOCOL, ENDPOINT_PROTOCOL): it stays pending for the
+    // runner too old to read it (OPENROUTER_PROTOCOL, PI_ENDPOINT_PROTOCOL): it stays pending for the
     // updated one.
     if (
-      message.type === 'thread.prompt' &&
-      [message.thread, ...message.then].some((spec) =>
+      'thread' in message &&
+      [message.thread, ...(message.type === 'thread.prompt' ? message.then : [])].some((spec) =>
         [spec.account, ...spec.fallbacks].some(
           (a) =>
             (a.provider === 'openrouter' && protocol < OPENROUTER_PROTOCOL) ||
             // AI included's account, which an older runner would look for a key of.
             (a.included === true && protocol < INCLUDED_AI_PROTOCOL) ||
-            (a.provider === 'endpoint' && protocol < ENDPOINT_PROTOCOL),
+            (a.provider === 'endpoint' && protocol < PI_ENDPOINT_PROTOCOL),
         ),
       )
-    ) {
-      await unclaim(message.commandId)
-      return
-    }
-    // Likewise a turn on an endpoint for a cloud computer whose runner predates endpoints there
-    // (ENDPOINT_CLOUD_PROTOCOL): it would refuse it, so it waits for the update.
-    if (
-      message.type === 'thread.prompt' &&
-      protocol < ENDPOINT_CLOUD_PROTOCOL &&
-      [message.thread, ...message.then].some((spec) =>
-        [spec.account, ...spec.fallbacks].some((a) => a.provider === 'endpoint'),
-      ) &&
-      (
-        await prisma.computer
-          .findUnique({ where: { id: computerId }, select: { kind: true } })
-          .catch(() => null)
-      )?.kind === 'cloud'
     ) {
       await unclaim(message.commandId)
       return

@@ -5,6 +5,7 @@ import { after, before, describe, test } from 'node:test'
 import { parseEnv } from 'node:util'
 import {
   AddAccount,
+  PI_ENDPOINT_PROTOCOL,
   endpointModel,
   isHarnessModel,
   loginName,
@@ -228,6 +229,35 @@ describe(
       const spec = await specFor(db, await loadThread(db, id))
       assert.deepEqual(spec.account, { id: accounts.groq, provider: 'endpoint', source: 'brigade' })
       assert.deepEqual(spec.fallbacks, [])
+    })
+
+    test('a protocol-68 runner can still use OpenRouter but needs an update for endpoints', async () => {
+      const { hubs } = await import('../src/hub.js')
+      const { specFor, loadThread } = await import('../src/thread-spec.js')
+      await open(true)
+      const id = await thread('pi', endpointModel(accounts.groq, 'llama-4'), null)
+      const router = await thread('pi', KIMI, accounts.key)
+      const get = hubs.get
+      let protocol = 68
+      hubs.get = (workspace) =>
+        new Proxy(get(workspace), {
+          get: (target, key) =>
+            key === 'runnerProtocol' ? async () => protocol : Reflect.get(target, key),
+        })
+      try {
+        await assert.rejects(
+          specFor(db, await loadThread(db, id)),
+          /too old to run an OpenAI-compatible/,
+        )
+        assert.equal(
+          (await specFor(db, await loadThread(db, router))).account.provider,
+          'openrouter',
+        )
+        protocol = PI_ENDPOINT_PROTOCOL
+        assert.equal((await specFor(db, await loadThread(db, id))).account.id, accounts.groq)
+      } finally {
+        hubs.get = get
+      }
     })
 
     test("an endpoint's model whose account is gone does not run", async () => {

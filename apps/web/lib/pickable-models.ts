@@ -12,9 +12,18 @@ import {
 import { useApi, type Account } from '@/lib/api'
 
 /** An endpoint's models, as picker entries: the endpoint's own id, and which endpoint it is. */
-export function endpointModels(accounts: Account[] | undefined): HarnessModel[] {
+export function endpointModels(
+  accounts: Account[] | undefined,
+  computerId?: string,
+): HarnessModel[] {
   return (accounts ?? [])
-    .filter((a) => a.provider === 'endpoint' && a.endpoint && a.status !== 'signing_in')
+    .filter(
+      (a) =>
+        a.provider === 'endpoint' &&
+        a.endpoint &&
+        (a.status === 'ready' || a.status === 'unverified') &&
+        (computerId === undefined || a.computer.id === computerId),
+    )
     .flatMap((a) =>
       a.endpoint!.models.map((model) => ({
         id: endpointModel(a.id, model),
@@ -25,9 +34,9 @@ export function endpointModels(accounts: Account[] | undefined): HarnessModel[] 
 }
 
 /** The person's endpoints' models (the accounts they may use). */
-export function useEndpointModels(): HarnessModel[] {
+export function useEndpointModels(computerId?: string): HarnessModel[] {
   const accounts = useApi<Account[]>('/accounts')
-  return endpointModels(accounts.data)
+  return endpointModels(accounts.data, computerId)
 }
 
 /**

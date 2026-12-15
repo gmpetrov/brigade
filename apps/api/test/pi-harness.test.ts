@@ -10,6 +10,7 @@ import {
   piOpen,
   piRunsOn,
   PI_KEYS_ONLY,
+  PI_ENDPOINT_PROTOCOL,
 } from '@brigade/contracts'
 
 // Against a local development database.
@@ -213,10 +214,27 @@ describe('a thread with a teammate on Pi', { skip: !database && 'no database ans
     await hub.flushQueue(cloud, conn)
     assert.equal(await db.ticket.count({ where: { sessionId: id, status: 'open' } }), 1)
     assert.notEqual((await db.session.findFirstOrThrow({ where: { id } })).status, 'starting')
-    const commandId = randomUUID()
-    await keepCommand({ id: cloud }, { ...base, then: [endpoint], commandId } as never)
-    await hub.flushQueue(cloud, conn)
-    assert.deepEqual(sent, [commandId])
+    const previous = { protocolVersion: 68 } as never
+    const updated = { protocolVersion: PI_ENDPOINT_PROTOCOL } as never
+    for (const command of [
+      { ...base, thread: endpoint },
+      { ...base, then: [endpoint] },
+      { type: 'thread.retry', thread: endpoint, memberId },
+    ]) {
+      sent.length = 0
+      const commandId = randomUUID()
+      await keepCommand({ id: cloud }, { ...command, commandId } as never)
+      hub.runners.set(cloud, previous)
+      await hub.flushQueue(cloud, previous)
+      assert.deepEqual(sent, [])
+      const row = await prisma.runnerCommand.findUniqueOrThrow({ where: { id: commandId } })
+      assert.equal(row.status, 'pending')
+      assert.equal(row.sentAt, null)
+      hub.runners.set(cloud, updated)
+      await hub.flushQueue(cloud, updated)
+      assert.deepEqual(sent, [commandId])
+      await prisma.runnerCommand.delete({ where: { id: commandId } })
+    }
     await prisma.runnerCommand.deleteMany({ where: { sessionId: id } })
   })
 
