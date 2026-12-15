@@ -762,15 +762,12 @@ function createAgent(
           playbook: !!spec.playbook,
           scheduled: spec.origin === 'schedule',
         }),
-        // Previews run a checked-out repo (or local folder on a member's computer). On a cloud
-        // computer without GitHub access there is no repo to preview.
-        ...(spec.git || !CLOUD
-          ? defer(
-              previewTools(preview, credentials),
-              'brigade_previews',
-              'Start, check, save, stop and read logs of app previews.',
-            )
-          : {}),
+        // Previews run a checked-out repo or an app built in the thread folder.
+        ...defer(
+          previewTools(preview, credentials),
+          'brigade_previews',
+          'Start, check, save, stop and read logs of app previews.',
+        ),
         // Local mobile simulators run only on a member's own computer, never on a cloud computer.
         ...(spec.devices && !CLOUD && devices ? deviceTools(devices, { defer: codex }) : {}),
         // Heavy commands on the thread's machine of its own, where its starter chose one.
@@ -3708,6 +3705,10 @@ export class HarnessThread {
       }),
     )
     const output = await this.callConnector(sent === input ? call : { ...call, input: sent })
+    // Spool oversized App results only on Pi (including small-context endpoints) and Antigravity;
+    // Claude Code and Codex keep raw results without forcing an extra file read.
+    const harness = this.spec.teammate.harness
+    if (harness !== 'pi' && harness !== 'antigravity') return output
     return capToolOutput(output, {
       workDir: this.workDir,
       ...(this.runAs ? { runAs: this.runAs } : {}),

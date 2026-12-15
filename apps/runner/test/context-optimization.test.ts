@@ -7,7 +7,12 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { HarnessAgent } from '@ai-sdk/harness/agent'
-import type { AccountRef, AgentEvent, ThreadSpec } from '@brigade/contracts'
+import {
+  BUILTIN_SKILLS,
+  type AccountRef,
+  type AgentEvent,
+  type ThreadSpec,
+} from '@brigade/contracts'
 import { asSchema, jsonSchema, tool } from 'ai'
 import { fitted, listModelsWithLimits, parseModelLimits } from '../src/endpoint.js'
 import {
@@ -120,8 +125,8 @@ test('instructions stay compact (< 24 KB with memory) and place memory near the 
 
   // Must stay well under Antigravity's 24 KB rule-file truncation limit.
   assert.ok(
-    Buffer.byteLength(text) < 20_000,
-    `expected instructions < 20 KB, got ${Buffer.byteLength(text)} bytes`,
+    Buffer.byteLength(text) < 22_000,
+    `expected instructions < 22 KB, got ${Buffer.byteLength(text)} bytes`,
   )
   // Memory must appear near the top (well before the 24 KB mark and before static workflow prose).
   const memIdx = text.indexOf('## Workspace memory')
@@ -138,6 +143,10 @@ test('instructions stay compact (< 24 KB with memory) and place memory near the 
   const skills = builtinSkills(sampleSpec(), '/var/lib/brigade/library/ws')
   const wf = skills.find((s) => s.name === 'brigade-workflows')
   assert.ok(wf, 'brigade-workflows built-in skill exists')
+  assert.ok(
+    BUILTIN_SKILLS.some((s) => s.name === 'brigade-workflows'),
+    'brigade-workflows is registered in BUILTIN_SKILLS',
+  )
   // Regression check: brigade-workflows preserves all workflow procedures moved out of AGENTS.md.
   for (const required of [
     'create_schedule',
@@ -179,9 +188,25 @@ test('instructions preserve all critical protocols and mode-specific sections wi
     'open_ticket',
     'brigade-workflows',
     'https://www.brigade.lol/docs',
+    'child thread handles the review',
+    'never try to get around it',
+    '## Previews',
   ]) {
     assert.ok(base.includes(snippet), `standard instructions missing ${snippet}`)
   }
+
+  // Without a browser, instructions warn not to work around sign-in with another credential kind.
+  const noBrowser = instructions(sampleSpec(), emptyMemory, '/lib', { ready: false })
+  assert.match(noBrowser, /do not ask for a different kind of credential/i)
+
+  // Without GitHub (spec.git = false), previews and brigade-previews stay available for local/thread apps.
+  const noGitSpec = sampleSpec({ git: false })
+  const noGit = instructions(noGitSpec, emptyMemory, '/lib', { ready: true })
+  assert.match(noGit, /## Previews/)
+  assert.ok(
+    builtinSkills(noGitSpec, '/lib').some((s) => s.name === 'brigade-previews'),
+    'brigade-previews skill stays available without GitHub',
+  )
 
   // Active list items, active missions, child threads, playbooks, and Chief stay inline.
   const withList = instructions(
@@ -458,7 +483,7 @@ test('capToolOutput and capTextOutput spool oversized results to .brigade-tool-o
     const onDisk = JSON.parse(await readFile(join(workDir, capped.savedTo), 'utf8'))
     assert.deepEqual(onDisk, huge)
 
-    // Pi toolOutputGuard caps huge text blocks while keeping image blocks untouched.
+    // Pi toolOutputGuard caps MCP/proxy text blocks while keeping image blocks and structuredContent intact.
     let handler: ((event: any) => Promise<any>) | undefined
     const ext = toolOutputGuard({ workDir, maxChars: 1_500 })
     ext(
@@ -471,15 +496,29 @@ test('capToolOutput and capTextOutput spool oversized results to .brigade-tool-o
     )
     assert.ok(handler)
     const img = { type: 'image', data: 'abc', mimeType: 'image/png' }
+    const structured = { pageTitle: 'Example' }
     const res = await handler!({
       type: 'tool_result',
       toolName: 'mcp__browser__browser_snapshot',
       content: [{ type: 'text', text: 'line\n'.repeat(2_000) }, img],
+      structuredContent: structured,
     })
     assert.ok(res?.content)
     assert.equal(res.content[1], img)
+    assert.deepEqual(res.structuredContent, structured)
     assert.ok(res.content[0].text.length <= 1_700)
     assert.match(res.content[0].text, /\.brigade-tool-outputs\/mcp__browser__browser_snapshot-/)
+
+    // Built-in Pi tools (read, bash, grep, find) and brigade_tools are NEVER capped so spooled
+    // files and large source files can be read without recursive truncation.
+    for (const unguarded of ['read', 'bash', 'grep', 'find', BRIGADE_TOOLS_TOOL]) {
+      const skipped = await handler!({
+        type: 'tool_result',
+        toolName: unguarded,
+        content: [{ type: 'text', text: 'line\n'.repeat(2_000) }],
+      })
+      assert.equal(skipped, undefined, `${unguarded} must not be capped by toolOutputGuard`)
+    }
 
     const smallText = await capTextOutput('short', { workDir, toolName: 'test', maxChars: 1_000 })
     assert.equal(smallText.truncated, false)

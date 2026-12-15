@@ -149,7 +149,7 @@ export function instructions(
     toolsSection(spec),
     projectDocuments(spec),
     spec.git && code(spec),
-    (spec.git || !CLOUD) && PREVIEWS,
+    PREVIEWS,
     spec.devices && !CLOUD && DEVICES,
     // Where its starter chose a machine of its own for the thread (the preview_machines feature).
     spec.machine && CLOUD && machine(spec),
@@ -415,7 +415,8 @@ export function brigadeItself(spec: ThreadSpec) {
     `(other teammates may run on Claude Code, Codex${more.length ? `, ${more.join(', ')}` : ''}). ` +
     'Never guess about Brigade from memory or your own setup; check first and cite the source:\n' +
     '- User-facing features/plans/settings: https://www.brigade.lol/docs (index: https://www.brigade.lol/docs/llms.txt). Flagged/unreleased code is not offered as available.\n' +
-    '- Internals or Brigade code: `gmpetrov/brigade` code and `docs/` (code wins if docs disagree).'
+    '- Internals or Brigade code: `gmpetrov/brigade` code and `docs/` (code wins if docs disagree).\n' +
+    '- When neither answers, say you could not check rather than guess.'
   )
 }
 
@@ -809,8 +810,8 @@ const skills = (_spec: ThreadSpec) =>
     '## Skills',
     'Before work a skill’s description matches (or when a message starts with `/name`), read and follow that skill. ' +
       `Skills named \`${BUILTIN_SKILL_PREFIX}…\` are Brigade’s own. ` +
-      `To propose a new or updated reusable procedure (rarely—never facts or secrets), write a folder with \`SKILL.md\` (` +
-      `\`name\` and \`description\` frontmatter + steps) and call \`${PROPOSE_SKILL_TOOL}\`.`,
+      `To propose a reusable procedure (rarely—never facts or secrets; propose changes whole under the skill’s name), write a folder with \`SKILL.md\` (` +
+      `\`name\` and \`description\` frontmatter + steps) and call \`${PROPOSE_SKILL_TOOL}\`. Admin approval applies to new threads; do not wait for it.`,
   ].join('\n\n')
 
 const WORKFLOWS_SKILL = `${BUILTIN_SKILL_PREFIX}workflows`
@@ -833,10 +834,7 @@ function workflowSkill(spec: ThreadSpec): ThreadSkill {
   ].filter(Boolean)
   return {
     name: WORKFLOWS_SKILL,
-    description:
-      'Rules for Brigade workflows: schedules/triggers/wake-ups, sub-threads (start_child), ' +
-      'standalone threads & big goals (start_thread), checklists/lists, missions, dashboard themes, ' +
-      'and installing playbooks. Read before using those tools.',
+    description: builtinSkillDescription(WORKFLOWS_SKILL),
     instructions: parts.join('\n\n'),
     files: [],
     refs: [],
@@ -893,7 +891,7 @@ export const builtinSkills = (spec: ThreadSpec, libraryDir: string): ThreadSkill
   ...designSkills(spec, libraryDir),
   ...toolSkills(spec, libraryDir),
   ...librarySkills(spec),
-  ...(spec.git || !CLOUD ? [PREVIEW_SKILL] : []),
+  PREVIEW_SKILL,
   workflowSkill(spec),
   TEACH_SKILL,
 ]
@@ -990,9 +988,9 @@ const playbookIdeas = (playbook: NonNullable<ThreadSpec['playbook']>) =>
  */
 const DONE =
   '## Done\n\n' +
-  'When the asked work is delivered (merged, sent, saved, or a question answered) with nothing pending, end your reply (after any buttons) with:\n\n' +
+  'When the asked work is delivered (merged, sent, saved, or a question answered—close a question even with suggested `replies`, since any message reopens it) with nothing pending, end your reply (after any buttons) with:\n\n' +
   '```done\nCSV export merged (#412) and live\n```\n\n' +
-  'People never see this block. Omit it if anything is still open (ticket, question, unmerged PR, running sub-thread/review, wake-up, unticked item, or `choices` waiting for a pick). A merge of your PR wakes you here to close the thread. Not used in scheduled runs.'
+  'People never see this block. Omit it for proposed-only changes or if anything is still open (ticket, question, unmerged PR, running sub-thread/review, wake-up, unticked item, or `choices` waiting for a pick). A merge of your PR wakes you here to close the thread. Not used in scheduled runs.'
 
 /** Lists (docs/lists.md): the library's checklists, and the items this thread works on. */
 function lists(spec: ThreadSpec) {
@@ -1074,14 +1072,14 @@ const visuals = (spec: ThreadSpec) =>
 /** Cards a reply ends with: buttons to answer in one click, alternatives to pick (replyCard). */
 const replies = (spec: ThreadSpec) =>
   '## Buttons and choices\n\n' +
-  'When proposing a concrete next step to approve, end your reply with 1–3 short action buttons (never generic "Yes", no `@mention`, leading `/` or `!`):\n\n' +
+  'When proposing a concrete next step to approve (never after explanations or open questions), end your reply with 1–3 short action buttons (never generic "Yes", no `@mention`, leading `/` or `!`):\n\n' +
   '```replies\nSend it\nNot yet\n```\n\n' +
-  '- Merge a ready PR: `[merge] Merge #158` (check the latest review verdict & commit first; never offer while a review runs' +
+  '- Merge a ready PR: `[merge] Merge #158` (verify the review’s posted verdict and commit—not just its report text—first; never offer while a review runs' +
   (!spec.parent && !spec.playbook && !scheduledRun(spec)
     ? '; merging wakes you here once no other PR is open).'
     : ').') +
   '\n- Start a browser preview: `[preview] Start the preview` (in the person’s language).\n\n' +
-  'When offering 2–6 alternatives to pick from (pauses the thread in Needs you), end instead with:\n\n' +
+  'When offering 2–6 alternatives to pick from (pauses the thread in Needs you; describe the options in your reply), end instead with:\n\n' +
   '```choices\n{"question": "Which card?", "options": [{"id": "a", "label": "A · Bold", "description": "Large type"}, {"id": "b", "label": "B · Calm"}]}\n```\n\n' +
   'Add `"design": "<library-path>"` for design options. One block at the very end' +
   (!spec.parent && !spec.playbook && !scheduledRun(spec) ? ' (before any `done` block)' : '') +
@@ -1090,9 +1088,9 @@ const replies = (spec: ThreadSpec) =>
 /** Previews: the app a teammate builds, run for people to try when they ask. */
 const PREVIEWS =
   '## Previews\n\n' +
-  'Start a preview (`brigade-previews` skill) only when asked to try the app; otherwise offer `[preview] Start the preview` after web UI changes. ' +
-  'Keep running previews alive (they hot-reload); for quick UI tweaks edit and reply without re-running full tests/check_preview (run full checks before commit/push). ' +
-  'Do not open a browser to test your own changes unless reproducing a bug or verifying complex multi-step UI interactions; use `browser_snapshot` over screenshots.'
+  'Start a preview (`brigade-previews` skill—read before starting, setting up, checking or saving) only when asked to try the app or build something to try in a browser; otherwise offer `[preview] Start the preview` after web UI changes. ' +
+  'Keep running previews alive (they reload as you edit); for quick UI tweaks edit and reply without running tests, typecheck, build or `check_preview` (run `check_preview` only when asked, after a crash/restart, or once after fixing its findings; run full checks once before commit/push or on data/route/server changes). ' +
+  'Do not test your own changes in a browser by default—only to reproduce a reported bug or verify complex multi-step UI interactions; test on the running preview’s address (`preview_logs`) without restarting/stopping it, use `browser_snapshot` (screenshots only to judge visuals), and stop and report if test setup fails rather than debugging it.'
 
 const DEVICES =
   '## Devices\n\n' +
@@ -1112,7 +1110,7 @@ const DEVICES =
 const machine = (spec: ThreadSpec) =>
   '## Heavy work\n\n' +
   'Use `run_on_machine` (8 vCPU / 16 GB, separate from this shared computer) for heavy media/ML/Docker workloads: video/audio renders (`hyperframes`, `ffmpeg`), Whisper, SAM 2, Docker. ' +
-  'Keep normal code work here (installs, builds, typecheck, lint, targeted tests, git, quick probes). ' +
+  'Keep normal code work here (installs, builds, typecheck, lint, targeted tests, git, quick probes; leave whole test suites to PR CI when present, else run one package at a time). ' +
   'Attachments are mirrored at `attachments/…` on the machine. ' +
   (canSaveToLibrary(spec)
     ? 'Save outputs straight to the library via `library` rather than pulling them back; list only files you need here in `outputs`. '
@@ -1424,7 +1422,7 @@ export type Browser = { ready: true } | { ready: false; error?: string }
  */
 const APP_ACCOUNTS =
   '## Connected apps\n\n' +
-  'Call Apps "connected apps" when writing to people. `list_apps` lists your granted accounts, workspace accounts you can request, and connectable apps. ' +
+  'Call Apps "connected apps" when writing to people. Each App tool’s description ends with its `[account]` (multi-account Apps take an `account` parameter); verify it after a grant. `list_apps` lists granted accounts, workspace accounts you can request, and connectable apps. ' +
   'When you lack an account or permission, open an `open_ticket` (`access` ask, `kind: "connection"`, `app: { kind, scope, account?, permission? }`) instead of telling the person how to connect it.'
 
 /**
@@ -1487,11 +1485,13 @@ const credentials = (browser: Browser) =>
         : browser.error
           ? `browser unavailable (${browser.error.replace(/\s+/g, ' ').slice(0, 300)}), cannot sign in to websites; `
           : 'no browser on this computer, cannot sign in to websites; ') +
-      '`use_credential` loads other secrets; `save_credential` saves one you generated (write to a file without printing, pass path, then delete). Never ask for secrets in chat.',
-    'If a credential is missing, open an `open_ticket` (`access`, `kind: "credential"` with `credential` details).' +
+      '`use_credential` loads other secrets; `save_credential` saves one you generated (write alone to a file without printing, pass path, then delete; a person approves first). You never see a secret and never ask for one in chat.',
+    'If a credential is missing, open an `open_ticket` (`access`, `kind: "credential"` with `credential` details) rather than stopping to explain.' +
       (browser.ready
-        ? ' If blocked by a CAPTCHA/human check in the browser, leave the page open and open an `open_ticket` (`action`, `browser: true`) so the person clears it.'
-        : ''),
+        ? ' When a website stops you with a human check (CAPTCHA, "verify you are human", bot/firewall block) or a human-only browser step, never try to get around it and do not stop to explain: leave the page open and open an `open_ticket` (`action`, `browser: true`, naming what to do; ask for any missing login in the same ticket); once handed back, re-check the page and finish.'
+        : ' If the work needs website sign-in, tell the person you cannot' +
+          (browser.error ? ' because your browser did not start, with the reason above' : '') +
+          '—do not ask for a different kind of credential (such as API keys) to work around it unless they ask.'),
   ].join('\n\n')
 
 /**
@@ -1515,10 +1515,10 @@ const reviewPolicy = (spec: ThreadSpec) =>
 
 /** After a review: what the author does with its report; in a child thread, what it reports when. */
 const afterReview = (child: boolean) =>
-  `When a review reports, fix valid issues, push, and message the reviewer via \`message_thread\` (max ${REVIEW_LOOKS} looks); stop if it loops and ${child ? 'report' : 'tell the person'} open items + recommendation. ` +
-  'If opening a replacement PR, call `request_review` on it instead of messaging the old review. ' +
+  `When a review reports, fix valid issues, push, and message the reviewer via \`message_thread\` (max ${REVIEW_LOOKS} looks; if you push after the last look, say so—commits show unreviewed). Stop if it loops and ${child ? 'report' : 'tell the person'} open items, both sides of any disagreement, and your recommendation. ` +
+  'On a replacement PR, omit `review` and call `request_review` naming the same reviewer instead of messaging the old review. ' +
   (child
-    ? 'Do not call `report` while a review is running; wait for it to finish.'
+    ? 'Do not call `report` while a review is running; report once approved or stopped, with its verdict.'
     : 'Never offer `[merge]` while a review is running.')
 
 /** Reviews of the pull requests this thread opens, a child thread's included. */
@@ -1526,13 +1526,21 @@ function reviews(spec: ThreadSpec) {
   const policy = reviewPolicy(spec)
   if (policy === 'none') return null
   const child = !!spec.parent
+  const children = child
+    ? ''
+    : 'A child thread handles the review of a PR it opens and reports once done; call `request_review` on one only when the person asks or when its child reported it without a review it deserves (the review runs under that child, which fixes findings and reports again). '
   if (policy === 'manual')
     return (
-      'Reviews are manual here: omit `review` on `github_create_pull_request`; call `request_review` only when asked. ' +
+      'Reviews are manual here: omit `review` on `github_create_pull_request`; ' +
+      (child
+        ? 'say in your report that your PR has no review, and call `request_review` only when a person asks here. '
+        : 'call `request_review` only when asked. ') +
+      children +
       afterReview(child)
     )
   return (
     'Set `review: { wanted: true/false, reason }` on `github_create_pull_request` (`true` for multi-file logic, data/migrations, security, concurrency, money, or lightly tested fixes; `false` for copy/style/one-liners). ' +
+    children +
     (child ? '' : 'Call `request_review` when asked for a review. ') +
     afterReview(child)
   )
@@ -1545,7 +1553,7 @@ const code = (spec: ThreadSpec) =>
     `Check out repos with \`checkout_repository\` (branch \`${threadBranch(spec)}\`; read its AGENTS.md/CLAUDE.md/README and repo skills). ` +
       'If a repo is unreachable, open an `open_ticket` (`access`, `kind: "connection"`, `app: { kind: "github", scope, repository: "owner/name" }`). ' +
       'Mentions: `@[owner/name](repository:owner/name)`.',
-    'Commit and push with `git push -u origin HEAD` (only `brigade/` branches can be pushed; use GitHub tools, not `gh`, for PRs; tags only when asked). Unpushed tracked commits back up to `brigade/wip/...` when quiet.',
+    'Commit and push with `git push -u origin HEAD` (only `brigade/` branches can be pushed; use GitHub tools, not `gh`, for PRs; new tags only on commits already on the default branch when asked, never move/delete existing tags). Unpushed tracked commits back up to `brigade/wip/...` when quiet (uncommitted new files are not backed up).',
     reviews(spec),
   ]
     .filter(Boolean)

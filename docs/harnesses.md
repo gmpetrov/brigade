@@ -224,11 +224,12 @@ setup-token` (it never expires), else Claude Code's `.credentials.json` (an expi
   `brigade_call` (`piToolProxy`, `piAppToolsNote`). The teammate's browser MCP server is registered
   with `exposure: 'deferred'` so Playwright's ~25 tools stay behind Pi's built-in `tool_search`
   until a turn actually browses, while still keeping Claude Code's names
-  (`mcp__browser__browser_click`) and image screenshots. Oversized text tool results (e.g.
-  `browser_snapshot` or large API dumps) are spooled to `.brigade-tool-outputs/` and returned as a
-  head+tail preview (`toolOutputGuard`, `output-cap.ts`). Skills are written in `.agents/skills`
-  and listed to Pi. Pi reads no AGENTS.md or CLAUDE.md: Brigade's instructions are its system
-  prompt.
+  (`mcp__browser__browser_click`) and image screenshots. Oversized text results from MCP servers
+  and `brigade_call` (e.g. `browser_snapshot` or large API dumps) are spooled to
+  `.brigade-tool-outputs/` and returned as a head+tail preview (`toolOutputGuard`, `output-cap.ts`),
+  leaving Pi's built-in file/shell tools untouched so spooled files can be read normally. Skills are
+  written in `.agents/skills` and listed to Pi. Pi reads no AGENTS.md or CLAUDE.md: Brigade's
+  instructions are its system prompt.
 - **OpenRouter accounts.** Where Pi is open (`piOpen`), a member adds an OpenRouter account under Accounts
   (`Account.provider` `openrouter`, from `OPENROUTER_PROTOCOL` on): an API key they pay OpenRouter
   for, which only Pi runs on. Its "sign-in" is the key pasted where another account's code is

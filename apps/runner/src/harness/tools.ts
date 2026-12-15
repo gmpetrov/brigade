@@ -135,9 +135,9 @@ export function withCodexNamespace(
  * An App whose operations' schemas weigh more than this goes behind a catalog (catalogTools)
  * rather than a tool per operation: PostHog's 250 operations, 2.6 MB of schemas, held about
  * 100 MB in each Claude Code process and its bridge, and their names alone ~17k tokens of each
- * request. Lowering this to 120k keeps medium-sized MCP Apps compact too.
+ * request.
  */
-const CATALOG_MIN_CHARS = Number(process.env.BRIGADE_CATALOG_MIN_CHARS) || 120_000
+const CATALOG_MIN_CHARS = Number(process.env.BRIGADE_CATALOG_MIN_CHARS) || 300_000
 /** Apps the dashboard shows cards for by tool name (pull requests, emails): never catalogued. */
 const CARD_KINDS = new Set(['github', 'gmail', 'email'])
 /** The catalog tools of an App, always loaded in Claude Code: they are small (CATALOG_TOOL). */

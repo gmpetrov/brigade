@@ -40,6 +40,7 @@ import { relayFor, relayPrefix } from '../endpoint-relay.js'
 import { includedEndpoint, isIncluded } from '../included-ai.js'
 import { readKey } from '../openrouter.js'
 import type { PiPackage } from '../pi-package.js'
+import { BRIGADE_CALL_TOOL } from './antigravity-tools.js'
 import { capTextOutput, DEFAULT_TOOL_OUTPUT_MAX_CHARS } from './output-cap.js'
 
 type Credential = NonNullable<Awaited<ReturnType<PiCredentialStore['read']>>>
@@ -348,9 +349,12 @@ const brigadeIdentity: PiHarnessExtensionFactory = (pi) => {
 }
 
 /**
- * A Pi extension that guards context against huge single tool outputs (e.g. `browser_snapshot`
- * accessibility trees or verbose MCP results) by spooling oversized text blocks to
- * `.brigade-tool-outputs/` and returning a head+tail preview. Image blocks pass through untouched.
+ * A Pi extension that guards context against huge single MCP / proxy tool outputs (e.g.
+ * `browser_snapshot` accessibility trees or verbose MCP results) by spooling oversized text blocks
+ * to `.brigade-tool-outputs/` and returning a head+tail preview. Built-in file/shell tools
+ * (`read`, `bash`, `grep`, `find`, etc.) and `brigade_tools` are never capped so teammates can
+ * freely read spooled files and large source files without recursive truncation. Image blocks and
+ * `structuredContent` pass through intact.
  */
 export function toolOutputGuard(options: {
   workDir: string
@@ -360,6 +364,7 @@ export function toolOutputGuard(options: {
   const maxChars = options.maxChars ?? DEFAULT_TOOL_OUTPUT_MAX_CHARS
   return (pi) => {
     pi.on('tool_result', async (event) => {
+      if (!event.toolName.startsWith('mcp__') && event.toolName !== BRIGADE_CALL_TOOL) return
       if (!Array.isArray(event.content) || event.content.length === 0) return
       let totalText = 0
       for (const block of event.content) {
@@ -393,7 +398,12 @@ export function toolOutputGuard(options: {
         }),
       )
       if (!changed) return
-      return { content }
+      return {
+        content,
+        ...(event.structuredContent !== undefined
+          ? { structuredContent: event.structuredContent }
+          : {}),
+      }
     })
   }
 }
