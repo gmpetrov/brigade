@@ -75,6 +75,8 @@ const boat = {
   answers: new Map<string, { exitCode: number; stdout: string; until?: Promise<void> }>(),
   /** The commands machines with an answer ran. */
   ran: [] as { sandbox: string; command: string }[],
+  /** Sandboxes whose next resume fails (a 400), once: brought up all the same, or left down. */
+  refuseResumeOnce: new Map<string, 'up' | 'down'>(),
 }
 const longAgo = () => new Date(Date.now() - 2 * 60 * MIN)
 const conflict = (code: string) =>
@@ -123,7 +125,13 @@ Object.assign(BoatApi.prototype, {
   },
   resume: async ({ sandboxId }: { sandboxId: string }) => {
     boat.resumes.push(sandboxId)
-    boat.states.delete(sandboxId)
+    const refused = boat.refuseResumeOnce.get(sandboxId)
+    boat.refuseResumeOnce.delete(sandboxId)
+    if (refused !== 'down') boat.states.delete(sandboxId)
+    if (refused)
+      throw Object.assign(new Error('Response returned an error code'), {
+        response: new Response('bad request', { status: 400 }),
+      })
     return {}
   },
   recover: async ({ sandboxId }: { sandboxId: string }) => {
@@ -801,6 +809,33 @@ test('an old VM being replaced is never started again', { skip }, async () => {
   assert.ok(!boat.resumes.includes(sandbox))
   assert.equal(await statusOf(computer.id), 'running')
 })
+
+// On Dec 14 and 15, a start's wait for boat ran out while boat brought the workspace computer up:
+// marked down (a critical alert) though it was up minutes later. Up at boat once its start
+// failed, it is running, and its runner's hello or the idle check takes it from there.
+test(
+  'a start that fails while boat brings the computer up leaves it running',
+  { skip },
+  async () => {
+    const computer = await runningComputer(30)
+    await prisma.computer.update({ where: { id: computer.id }, data: { status: 'stopped' } })
+    const sandbox = sandboxOf(computer)
+    boat.states.set(sandbox, 'archived')
+    boat.refuseResumeOnce.set(sandbox, 'up')
+    await inHub(() => cloud.ensureRunning(computer.id))
+    for (let i = 0; i < 100 && (await statusOf(computer.id)) === 'starting'; i++)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.ok(boat.resumes.includes(sandbox))
+    assert.equal(await statusOf(computer.id), 'running')
+    // Still down at boat once its start failed: in error, as before.
+    const other = await runningComputer(30)
+    await prisma.computer.update({ where: { id: other.id }, data: { status: 'stopped' } })
+    boat.states.set(sandboxOf(other), 'archived')
+    boat.refuseResumeOnce.set(sandboxOf(other), 'down')
+    await inHub(() => cloud.ensureRunning(other.id))
+    assert.equal(await until(other.id, 'error'), 'error')
+  },
+)
 
 test('a runner back while boat is asked is left running', { skip }, async () => {
   const computer = await runningComputer(30)

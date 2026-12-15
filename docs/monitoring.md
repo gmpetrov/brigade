@@ -182,7 +182,14 @@ Since when its runner is away is kept with its workspace's hub (`runnerAway`), s
 hub's hibernation nor the Api object's restarts reset it: kept in the Api object's memory before,
 each restart ended the alert and started the count again. A runner's hello clears it. A start that
 finds boat still archiving the VM from a stop waits up to 30 minutes for it
-(`BOAT_ARCHIVING_WAIT`), rather than failing after 4 and marking the computer `error`.
+(`BOAT_ARCHIVING_WAIT`), rather than failing after 4 and marking the computer `error`. Once
+resumed, it waits up to 15 minutes for boat to bring the VM up (`BOAT_RESUME_WAIT`; the SDK's
+own wait gave up after 5, and on Dec 14 and 15 the workspace computer was reported down though
+boat had it up minutes later). A resume boat fails (the VM back in `error`) or that is lost on
+the way (no answer, a 429, a 5xx) is asked again, 3 times at most; a read lost while waiting
+does not end the wait. A start that fails all the same marks the computer `error` only when boat
+does not have it up then; up, it is `running`, and its runner's hello or the idle check takes it
+from there.
 
 The counts are in the Api object's memory (`src/ops/failures.ts`). A restart forgets them,
 which only delays an alert. An open alert's end does not depend on them: its row keeps when

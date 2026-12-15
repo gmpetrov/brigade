@@ -47,6 +47,37 @@ export const BOAT_DESKTOP_WAIT = { forMs: 25_000, everyMs: 2_000 }
 export const BOAT_ARCHIVING_WAIT = { forMs: 30 * 60_000, everyMs: 5_000 }
 
 /**
+ * How long a start waits for boat to bring a VM up, from its resume (or from the start, for one
+ * already on its way up), asking every `everyMs`. It was the SDK's waitUntilReady, 5 minutes: on
+ * Dec 14 at 21:31 and Dec 15 at 06:01, boat took longer to resume the workspace computer, the
+ * start failed with "Timed out waiting for sandbox state" and the computer was marked down,
+ * though boat had it up minutes later. Below the 20 minutes past which a computer still starting
+ * is reported stuck (STUCK_MS in apps/api/src/ops/checks.ts).
+ */
+export const BOAT_RESUME_WAIT = { forMs: 15 * 60_000, everyMs: 3_000 }
+
+/** How many times a start asks boat to resume a VM whose resume failed (back in error or archived). */
+export const BOAT_RESUME_TRIES = 3
+
+/** States in which boat runs a sandbox. */
+const READY: string[] = ['ready', 'idle', 'running']
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * A failure worth asking again: no answer (a timeout, a lost connection), a 429 or a 5xx. boat's
+ * refusals (another 4xx) are not.
+ */
+export function transient(error: unknown): boolean {
+  const response = (error as { response?: unknown } | null)?.response
+  if (response instanceof Response) return response.status === 429 || response.status >= 500
+  return true
+}
+
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : error ? String(error) : 'no answer'
+
+/**
  * How long a request to boat may take, or null for none. Without a limit, a request boat never
  * answers held its caller for 10 minutes, and with it the jobs' queue (src/jobs.ts in apps/api):
  * a cloud computer's keep-alive, on Oct 30 and 31. A command waits for as long as it may run; a
@@ -143,10 +174,14 @@ export function createBoatProvider(options: {
   send?: typeof fetch
   desktopWait?: { forMs: number; everyMs: number }
   archivingWait?: { forMs: number; everyMs: number }
+  resumeWait?: { forMs: number; everyMs: number }
+  resumeTries?: number
 }): ComputerProvider {
   const boat = boatClient(options.apiKey, options.basePath, options.send)
   const desktopWait = options.desktopWait ?? BOAT_DESKTOP_WAIT
   const archivingWait = options.archivingWait ?? BOAT_ARCHIVING_WAIT
+  const resumeWait = options.resumeWait ?? BOAT_RESUME_WAIT
+  const resumeTries = options.resumeTries ?? BOAT_RESUME_TRIES
 
   return {
     async create(spec) {
@@ -165,28 +200,59 @@ export function createBoatProvider(options: {
 
     async start(ref, options): Promise<StartResult> {
       const sandboxId = idOf(ref)
-      // A stop snapshots the disk first; resume once that has finished. A
-      // failed resume leaves the sandbox in 'error': resuming again is boat's remedy.
+      // A stop snapshots the disk first; resume once that has finished. A failed resume leaves
+      // the sandbox in 'error' (or still 'archived'): resuming again is boat's remedy, up to
+      // BOAT_RESUME_TRIES times. While boat brings it up, it is waited for up to resumeWait.
       let resumedAt: Date | null = null
-      const deadline = Date.now() + archivingWait.forMs
+      let tries = 0
+      const archivedBy = Date.now() + archivingWait.forMs
+      let readyBy = Date.now() + resumeWait.forMs
+      let lastError: unknown = null
       for (;;) {
-        const { sandbox } = await boat.get({ sandboxId })
-        if (sandbox.state === 'archived' || sandbox.state === 'error') {
+        // A request lost on the way (a 503, a 429, a dropped connection) is asked again, within
+        // the wait: one failed read no longer fails the whole start.
+        const sandbox = await boat.get({ sandboxId }).then(
+          (answer) => answer.sandbox,
+          (error: unknown) => {
+            if (!transient(error) || Date.now() >= readyBy) throw error
+            lastError = error
+            return null
+          },
+        )
+        if (sandbox && READY.includes(sandbox.state)) return { resumedAt }
+        if (sandbox && (sandbox.state === 'archived' || sandbox.state === 'error')) {
+          if (tries >= resumeTries)
+            throw new Error(
+              `boat did not resume ${sandboxId} after ${tries} tries (${sandbox.state}${lastError ? `; last: ${errorText(lastError)}` : ''})`,
+            )
           if (options?.proceed && !(await options.proceed()))
             return { resumedAt: null, cancelled: true }
+          tries += 1
           resumedAt = new Date()
-          await boat.resume({ sandboxId, noEnv: true })
-          break
-        }
-        if (sandbox.state !== 'archiving') break
-        if (Date.now() + archivingWait.everyMs > deadline)
+          readyBy = Date.now() + resumeWait.forMs
+          // A resume refused outright (a 4xx other than 429) is not tried again; one lost on the
+          // way is: the next read says whether it went through.
+          await boat.resume({ sandboxId, noEnv: true }).catch((error: unknown) => {
+            if (!transient(error) || tries >= resumeTries) throw error
+            lastError = error
+          })
+        } else if (sandbox?.state === 'archiving') {
+          if (Date.now() + archivingWait.everyMs > archivedBy)
+            throw new Error(
+              `boat still archiving ${sandboxId} after ${Math.round(archivingWait.forMs / 60_000)} min`,
+            )
+          await sleep(archivingWait.everyMs)
+          continue
+        } else if (sandbox?.state === 'cancelled') {
+          throw new Error(`boat no longer has ${sandboxId} (cancelled)`)
+        } else if (Date.now() + resumeWait.everyMs > readyBy) {
+          // Still on its way up (init, provisioning…) past the wait.
           throw new Error(
-            `boat still archiving ${sandboxId} after ${Math.round(archivingWait.forMs / 60_000)} min`,
+            `boat did not bring ${sandboxId} up within ${Math.round(resumeWait.forMs / 60_000)} min (${sandbox?.state ?? errorText(lastError)})`,
           )
-        await new Promise((resolve) => setTimeout(resolve, archivingWait.everyMs))
+        }
+        await sleep(resumeWait.everyMs)
       }
-      await waitUntilReady(boat, sandboxId)
-      return { resumedAt }
     },
 
     async stop(ref, options) {

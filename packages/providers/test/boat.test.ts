@@ -442,3 +442,98 @@ test('a failed list of sandboxes is transient on a 5xx, a 429 or no answer, not 
   assert.equal(transientFailure(new Error('boat listed more than 5000 sandboxes')), null)
   assert.equal(transientFailure('nope'), null)
 })
+
+/**
+ * A boat whose sandbox answers each read with `states` in turn (the last one for good), and each
+ * resume with `resumes` in turn (a status, 200 when none is left), recording what it was asked.
+ */
+function resuming(states: string[], resumes: number[] = []) {
+  const calls: string[] = []
+  let reads = 0
+  let resumed = 0
+  const send = (async (url: string | URL | Request, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname.replace('/api/v1', '')
+    calls.push(`${init?.method ?? 'GET'} ${path}`)
+    if (init?.method === 'POST' && path.endsWith('/resume')) {
+      const status = resumes[resumed++] ?? 200
+      if (status !== 200)
+        return new Response(JSON.stringify({ ok: false, status, code: 'failed' }), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        })
+    }
+    const state = states[Math.min(reads, states.length - 1)]
+    if (init?.method !== 'POST') reads++
+    return new Response(JSON.stringify({ sandbox: { id: 'sb1', state } }), {
+      headers: { 'content-type': 'application/json' },
+    })
+  }) as typeof fetch
+  const provider = createBoatProvider({
+    apiKey: 'key',
+    basePath: 'https://boat.test/api/v1',
+    send,
+    resumeWait: { forMs: 60, everyMs: 2 },
+  })
+  const resumesAsked = () => calls.filter((call) => call.endsWith('/resume')).length
+  return { provider, calls, resumesAsked }
+}
+
+// On Dec 14 and 15, boat took more than the SDK's 5 minutes to bring the workspace computer up
+// again: the start failed and the computer was reported down, though it was up minutes later.
+test('a start waits for boat to bring a resumed VM up', async () => {
+  const slow = resuming(['archived', 'provisioning', 'provisioning', 'provisioning', 'ready'])
+  const started = await slow.provider.start({ provider: 'boat', id: 'sb1' })
+  assert.ok(started.resumedAt)
+  assert.equal(slow.resumesAsked(), 1)
+  // Never up within the wait: a failure that says so.
+  const never = resuming(['archived', 'provisioning'])
+  await assert.rejects(
+    never.provider.start({ provider: 'boat', id: 'sb1' }),
+    /did not bring sb1 up within/,
+  )
+})
+
+test('a failed resume is asked again, a few times at most', async () => {
+  // Back in error after its resume: resumed again, then up.
+  const once = resuming(['archived', 'error', 'ready'])
+  assert.ok((await once.provider.start({ provider: 'boat', id: 'sb1' })).resumedAt)
+  assert.equal(once.resumesAsked(), 2)
+  // Always back in error: three tries, then a failure that says so.
+  const always = resuming(['error'])
+  await assert.rejects(always.provider.start({ provider: 'boat', id: 'sb1' }), /after 3 tries/)
+  assert.equal(always.resumesAsked(), 3)
+})
+
+test("a resume lost on the way is asked again, boat's refusal is not", async () => {
+  // A 503: the next read finds it still archived, and it is resumed again.
+  const lost = resuming(['archived', 'archived', 'ready'], [503])
+  assert.ok((await lost.provider.start({ provider: 'boat', id: 'sb1' })).resumedAt)
+  assert.equal(lost.resumesAsked(), 2)
+  // A 400: thrown at once.
+  const refused = resuming(['archived'], [400])
+  await assert.rejects(refused.provider.start({ provider: 'boat', id: 'sb1' }))
+  assert.equal(refused.resumesAsked(), 1)
+})
+
+test('a read lost while waiting for the VM does not fail the start', async () => {
+  let reads = 0
+  const send = (async (_url: string | URL | Request, init?: RequestInit) => {
+    if (init?.method === 'POST')
+      return new Response(JSON.stringify({ sandbox: { id: 'sb1', state: 'provisioning' } }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    reads++
+    if (reads === 2) return new Response('unavailable', { status: 503 })
+    const state = reads === 1 ? 'archived' : 'ready'
+    return new Response(JSON.stringify({ sandbox: { id: 'sb1', state } }), {
+      headers: { 'content-type': 'application/json' },
+    })
+  }) as typeof fetch
+  const provider = createBoatProvider({
+    apiKey: 'key',
+    basePath: 'https://boat.test/api/v1',
+    send,
+    resumeWait: { forMs: 60, everyMs: 2 },
+  })
+  assert.ok((await provider.start({ provider: 'boat', id: 'sb1' })).resumedAt)
+})
