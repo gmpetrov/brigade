@@ -5,12 +5,13 @@
 
 /**
  * Errors that pass (a full disk, the network, Claude's API down or overloaded, the harness's
- * process gone, as the kernel kills it when the computer runs out of memory): a turn that
- * failed on one is tried again on its own, after RETRY_AFTER_MS. Out of usage is not one
+ * process gone, as the kernel kills it when the computer runs out of memory, or so slow to
+ * start that it said nothing within its 2 minutes): a turn that failed on one is tried again
+ * on its own, after RETRY_AFTER_MS. Out of usage is not one
  * of them: that turn moves to another account, or pauses (but see RATE_LIMITED).
  */
 export const PASSING_ERROR =
-  /ENOSPC|no space left|EAI_AGAIN|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|socket hang up|fetch failed|network error|overloaded|internal server error|api_error|service unavailable|bad gateway|gateway time-?out|\b(500|502|503|504|529)\b|bridge closed before the turn finished/i
+  /ENOSPC|no space left|EAI_AGAIN|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|socket hang up|fetch failed|network error|overloaded|internal server error|api_error|service unavailable|bad gateway|gateway time-?out|\b(500|502|503|504|529)\b|bridge closed before the turn finished|bridge did not emit a turn event/i
 
 /** What a turn's error starts with once the runner's memory guard stopped it: tried again too. */
 export const MEMORY_STOPPED = /^Stopped to give the computer memory back/
