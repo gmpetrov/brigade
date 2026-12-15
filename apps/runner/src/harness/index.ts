@@ -33,8 +33,8 @@ import {
   bareToolName,
   harnessName,
   loginOf,
+  PI_KEYS_ONLY,
   modelEffort,
-  parseEndpointModel,
   runModel,
   WIDGET_GUIDE_TOOL,
   sideChatNote,
@@ -149,18 +149,8 @@ import { SIDE_CHAT_ENV, SIDE_REPLY_ENV } from './side-reply-env.js'
 import { claimHandOver, type HandedOver } from '../hand-over.js'
 import { asTeammate, bridgeBrowser, bridgeBrowserMcp, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
-import {
-  createPiHarness,
-  DEFAULT_ENDPOINT_CONTEXT_WINDOW,
-  endpointOf,
-  piModel,
-  piSkills,
-} from './pi.js'
-import {
-  capToolOutput,
-  DEFAULT_TOOL_OUTPUT_MAX_CHARS,
-  SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS,
-} from './output-cap.js'
+import { createPiHarness, piModel, piSkills } from './pi.js'
+import { capToolOutput, DEFAULT_TOOL_OUTPUT_MAX_CHARS } from './output-cap.js'
 import { keyLimits } from '../openrouter.js'
 import {
   antigravityToolProxy,
@@ -465,19 +455,16 @@ function withModel(
   return { model: teammate.harness === 'pi' && account ? piModel(account, model) : model }
 }
 
-/**
- * The login's own CLI and the teammate's model, for a run beside its turns (memory, a title, a
- * side reply): Claude Code or Codex. A Pi teammate's runs go to the CLI of the login it runs on,
- * and stay on Pi on an OpenRouter key, which no CLI runs on.
- */
-const cliOf = (
+// Reject old queued specs before preparing any login, including for titles and memory.
+export function requirePiOpenRouter(
   teammate: Pick<ThreadSpec['teammate'], 'harness' | 'model'>,
-): Pick<ThreadSpec['teammate'], 'harness' | 'model'> => {
-  const login = loginOf(teammate.harness, teammate.model)
-  return {
-    harness: login === 'openrouter' || login === 'endpoint' ? 'pi' : login,
-    model: teammate.model,
-  }
+  account: AccountRef,
+) {
+  if (
+    teammate.harness === 'pi' &&
+    (account.provider !== 'openrouter' || loginOf('pi', teammate.model) !== 'openrouter')
+  )
+    throw new Error(PI_KEYS_ONLY)
 }
 
 /**
@@ -525,8 +512,6 @@ type PiSetup = {
   skills: ReturnType<typeof piSkills>
   /** Pi's package, installed by the runner on first use (pi-package.ts). */
   pi: PiPackage
-  /** An endpoint account's address, key and models (endpointOf). */
-  endpoint?: Awaited<ReturnType<typeof endpointOf>>
   /** Caps oversized tool results (e.g. browser_snapshot) to protect smaller context windows. */
   outputGuard?: { workDir: string; runAs?: string; maxChars?: number }
 }
@@ -579,7 +564,6 @@ function createAgent(
           effort: effort as UsualEffort | undefined,
           mcpServers,
           skills: pi.skills,
-          ...(pi.endpoint ? { endpoint: pi.endpoint } : {}),
           ...(pi.outputGuard ? { outputGuard: pi.outputGuard } : {}),
         })
       : onAntigravity
@@ -3168,11 +3152,9 @@ export class HarnessThread {
     where: string | null = 'The working directory is exactly as the previous session left it.',
   ) {
     const transcript = [...(this.saved?.transcript ?? [])]
-    const maxTranscript =
-      this.outputCapChars === SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS ? 14_000 : TRANSCRIPT_CHARS
     while (
       transcript.length > 1 &&
-      transcript.reduce((n, t) => n + t.text.length + 10, 0) > maxTranscript
+      transcript.reduce((n, t) => n + t.text.length + 10, 0) > TRANSCRIPT_CHARS
     )
       transcript.shift()
     const lines = transcript
@@ -3235,6 +3217,7 @@ export class HarnessThread {
   }
 
   private async attachHolding(account: AccountRef, release?: () => void): Promise<Live> {
+    requirePiOpenRouter(this.spec.teammate, account)
     const prepared = await prepare(this.workDir, account, this.spec.sessionId, this.runAs, {
       // A side chat's fork: in the home of the parent's Codex thread, which it forks.
       thread: codexThreadId(this.forkFrom ?? savedResume(this.saved, this.spec, account)),
@@ -3432,16 +3415,6 @@ export class HarnessThread {
         })
       }
     }
-    const piEndpoint = onPi ? await endpointOf(this.spec.account) : undefined
-    const endpointModelId = parseEndpointModel(this.spec.teammate.model)?.model
-    const endpointContextWindow =
-      piEndpoint && endpointModelId
-        ? (piEndpoint.limits?.[endpointModelId]?.contextWindow ?? DEFAULT_ENDPOINT_CONTEXT_WINDOW)
-        : undefined
-    this.outputCapChars =
-      endpointContextWindow !== undefined && endpointContextWindow <= 65_536
-        ? SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS
-        : DEFAULT_TOOL_OUTPUT_MAX_CHARS
     const { agent, tools, specs, apps, made, model } = createAgent(
       this.spec,
       (call) => this.callWithFiles(call),
@@ -3544,7 +3517,6 @@ export class HarnessThread {
             instructions: text,
             skills: piSkills(this.workDir, skills),
             pi: await loadPi(),
-            endpoint: piEndpoint,
             outputGuard: {
               workDir: this.workDir,
               ...(this.runAs ? { runAs: this.runAs } : {}),
@@ -4230,6 +4202,7 @@ export async function runOnce(input: {
   usage: { kind: UsageRunKind; sessionId?: string; teammateId?: string }
 }): Promise<string> {
   const { spec, workDir, runAs, purpose = 'memory' } = input
+  requirePiOpenRouter(spec.teammate, spec.account)
   // A Google account is held for the run (a removal waits for it, and stops it).
   if (spec.account.provider !== 'antigravity') return runHolding(input, input.signal)
   const hold = holdAccount(spec.account.id)
@@ -4248,8 +4221,7 @@ async function runHolding(input: Parameters<typeof runOnce>[0], signal: AbortSig
     // Its prompt is read once: a one-hour cache write costs twice the input, a five-minute one 1.25 times.
     CLAUDE_CODE_PROMPT_CACHE_TTL: '5m',
   }
-  // A Pi teammate's runs go to its login's own CLI (cliOf), as before Pi; on an API key, Pi.
-  const teammate = cliOf(spec.teammate)
+  const teammate = spec.teammate
   const codex = teammate.harness === 'codex'
   const settings = { auth: {} }
   const agent = new HarnessAgent({
@@ -4261,9 +4233,6 @@ async function runHolding(input: Parameters<typeof runOnce>[0], signal: AbortSig
             effort: undefined,
             mcpServers: {},
             skills: [],
-            ...(spec.account.provider === 'endpoint'
-              ? { endpoint: await endpointOf(spec.account) }
-              : {}),
           })
         : teammate.harness === 'antigravity'
           ? createAntigravityHarness({ mcpServers: {} })
