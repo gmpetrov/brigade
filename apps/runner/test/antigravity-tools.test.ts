@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { AgentEvent } from '@brigade/contracts'
+import type { AgentEvent, ThreadSpec } from '@brigade/contracts'
 import { asSchema, jsonSchema, tool, type ToolExecutionOptions } from 'ai'
 import {
   BRIGADE_CALL_TOOL,
@@ -13,6 +13,7 @@ import {
 } from '../src/harness/antigravity-tools.js'
 import { CATALOG_TOOL } from '../src/harness/tools.js'
 import { EventMapper } from '../src/harness/events.js'
+import { laterTools } from '../src/harness/index.js'
 
 const opts = (toolCallId = 'tc-1'): ToolExecutionOptions => ({ toolCallId, messages: [] })
 
@@ -277,6 +278,34 @@ test('antigravityToolsNote lists available tools and proxy usage', () => {
   assert.match(note, /brigade_call/)
   assert.match(note, /github_create_pull_request, open_ticket/)
   assert.equal(antigravityToolsNote([]), '')
+})
+
+test("antigravityToolsNote steers off Antigravity's own schedule tool, to Brigade's wake-up", () => {
+  // On 2026-12-15 a routine's run waited on Antigravity's own 43-minute timer and was stopped.
+  const note = antigravityToolsNote(['set_wakeup', 'create_schedule', 'open_ticket'])
+  assert.match(note, /Never use Antigravity's own `schedule` tool/)
+  assert.match(note, /brigade_call\(\{ name: "set_wakeup"/)
+  assert.match(note, /`create_schedule`/)
+  // A thread without create_schedule is not pointed to it.
+  assert.doesNotMatch(antigravityToolsNote(['set_wakeup']), /create_schedule/)
+})
+
+test("a schedule's run, which has no wake-up, is told off Antigravity's timer too", () => {
+  // That run was a routine's: its tools, as createAgent makes them, have no wake-up to point to.
+  const spec = {
+    sessionId: 'run',
+    origin: 'schedule',
+    teammate: { id: 'neon', name: 'Neon', harness: 'antigravity', kind: 'teammate' },
+  } as unknown as ThreadSpec
+  const names = ['open_ticket', ...Object.keys(laterTools(spec, async () => ({})))]
+  assert.ok(!names.includes('set_wakeup'), names.join(', '))
+  const note = antigravityToolsNote(names)
+  assert.match(note, /Never use Antigravity's own `schedule` tool/)
+  assert.match(note, /cannot set a wake-up/)
+  assert.doesNotMatch(note, /set_wakeup/)
+  // In a thread a person started, the same teammate is pointed to its wake-up.
+  const asked = Object.keys(laterTools({ ...spec, origin: 'member' }, async () => ({})))
+  assert.match(antigravityToolsNote(['open_ticket', ...asked]), /name: "set_wakeup"/)
 })
 
 test('on Pi, non-core Brigade tools and App tools go behind the proxy; core, waiting tools and App catalogs stay direct', async () => {
