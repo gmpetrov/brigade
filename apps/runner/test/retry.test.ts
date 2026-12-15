@@ -211,6 +211,19 @@ test('a turn whose harness process went away is tried again on its own', async (
   assert.match(t.notes().join('\n'), /Mark tries again in/)
 })
 
+test('a turn whose harness said nothing within its start timeout is tried again on its own', async () => {
+  // Claude Code's harness gives up on a turn whose bridge sends no event in 2 minutes: nothing
+  // ran yet, and a slow start (the computer just woken, the model slow to answer) passes.
+  const t = setup('start-timeout', [
+    { status: 'failed', error: 'claude-code bridge did not emit a turn event within 120000ms.' },
+  ])
+  t.message('Go')
+  await sleep(400)
+  assert.equal(turns(t.events), 2)
+  assert.match(t.notes().join('\n'), /Mark tries again in/)
+  assert.deepEqual(t.retries, [false, true])
+})
+
 test('a turn the memory guard stopped goes on once the computer has memory again', async () => {
   // Room for the first turn (read only to park idle sessions), none at the first try, then room again.
   const room = [true, false, true, true]
