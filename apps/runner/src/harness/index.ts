@@ -34,6 +34,7 @@ import {
   harnessName,
   loginOf,
   modelEffort,
+  parseEndpointModel,
   runModel,
   WIDGET_GUIDE_TOOL,
   sideChatNote,
@@ -148,7 +149,18 @@ import { SIDE_CHAT_ENV, SIDE_REPLY_ENV } from './side-reply-env.js'
 import { claimHandOver, type HandedOver } from '../hand-over.js'
 import { asTeammate, bridgeBrowser, bridgeBrowserMcp, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
-import { createPiHarness, endpointOf, piModel, piSkills } from './pi.js'
+import {
+  createPiHarness,
+  DEFAULT_ENDPOINT_CONTEXT_WINDOW,
+  endpointOf,
+  piModel,
+  piSkills,
+} from './pi.js'
+import {
+  capToolOutput,
+  DEFAULT_TOOL_OUTPUT_MAX_CHARS,
+  SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS,
+} from './output-cap.js'
 import { keyLimits } from '../openrouter.js'
 import {
   antigravityToolProxy,
@@ -205,6 +217,7 @@ import {
   playbookTools,
   playbookInstallTools,
   startedThreadTools,
+  withCodexNamespace,
   type ComputerUse,
   type ConnectorCaller,
   type DeviceTools,
@@ -373,7 +386,7 @@ type SavedState = {
   }
 }
 
-const TRANSCRIPT_CHARS = 40_000
+const TRANSCRIPT_CHARS = 28_000
 /**
  * A turn's parts the agent gives whether or not its prompt reached the model (a stream stopped
  * before Codex's bridge sent it gives these alone): a pending handoff (untold) is not told by them.
@@ -472,7 +485,10 @@ async function piMcpServer(
   runAs: string | undefined,
   sessionId: string,
 ) {
-  if (!runAs) return { type: 'stdio', command: server.command, args: server.args }
+  // Defer Playwright's ~25 browser tool schemas behind Pi's native tool_search so turns that never
+  // browse do not pay ~4.4k tokens per request.
+  if (!runAs)
+    return { type: 'stdio', command: server.command, args: server.args, exposure: 'deferred' }
   const { file, args } = asTeammate(runAs, await threadNet(sessionId))
   // Pi's client gives it the runner's whole environment, which sudo -E would pass on to the
   // teammate: it starts with none but where to find programs.
@@ -480,6 +496,7 @@ async function piMcpServer(
     type: 'stdio',
     command: 'env',
     args: ['-i', `PATH=${process.env.PATH ?? ''}`, file, ...args, server.command, ...server.args],
+    exposure: 'deferred',
   }
 }
 
@@ -492,6 +509,8 @@ type PiSetup = {
   pi: PiPackage
   /** An endpoint account's address, key and models (endpointOf). */
   endpoint?: Awaited<ReturnType<typeof endpointOf>>
+  /** Caps oversized tool results (e.g. browser_snapshot) to protect smaller context windows. */
+  outputGuard?: { workDir: string; runAs?: string; maxChars?: number }
 }
 
 function createAgent(
@@ -543,6 +562,7 @@ function createAgent(
           mcpServers,
           skills: pi.skills,
           ...(pi.endpoint ? { endpoint: pi.endpoint } : {}),
+          ...(pi.outputGuard ? { outputGuard: pi.outputGuard } : {}),
         })
       : onAntigravity
         ? createAntigravityHarness({ mcpServers })
@@ -582,6 +602,16 @@ function createAgent(
   // Chief's daily pass for a person (docs/chief-answers.md): it reads its brief's items and reports
   // on them (or, with chief_acts, acts on them), and nothing else; the API gives it no App.
   const passing = !!spec.pass && chief
+  // Non-core Brigade tool groups are deferred into Codex namespaces (`x-codex-namespace`) so Codex
+  // discovers them via tool search instead of paying ~14–16k tokens of schemas on every turn.
+  const defer = <T extends Record<string, import('ai').Tool>>(
+    group: T,
+    name: string,
+    description: string,
+    keep?: ReadonlySet<string>,
+  ) => withCodexNamespace(group, { name, description }, codex, keep)
+  const SEARCH_ONLY = new Set(['search_workspace'])
+  const REPORT_ONLY = new Set(spec.parent ? ['report'] : [])
   const tools = passing
     ? {
         search_workspace: libraryTools({
@@ -595,56 +625,123 @@ function createAgent(
       }
     : {
         ...apps,
-        ...credentialTools(credentials),
-        ...libraryTools(library),
+        ...defer(
+          credentialTools(credentials),
+          'brigade_credentials',
+          'Workspace vault credentials: list, use, save and fill website sign-ins.',
+        ),
+        ...defer(
+          libraryTools(library),
+          'brigade_library',
+          'Workspace library: fetch files, save/move/delete documents, designs, apps and design systems.',
+          SEARCH_ONLY,
+        ),
         ...(spec.git ? repoTools(checkoutRepo) : {}),
         // Threads it starts at the top, and writes in later; a playbook's run starts none outside it
         // and writes only in its children (the API refuses them too).
-        ...startedThreadTools(callSchedule, { playbook: !!spec.playbook }),
+        ...defer(
+          startedThreadTools(callSchedule, { playbook: !!spec.playbook }),
+          'brigade_threads',
+          'Start standalone threads and send messages to other threads.',
+        ),
         // Schedules, triggers and wake-ups: only in a thread a person started (the API refuses them
         // elsewhere), never in a playbook's run, whose schedules' runs would be threads outside it.
         // A child thread a teammate started has wake-ups alone, and reports from the turn one brings.
         ...(startedByPerson(spec)
-          ? scheduleTools(callSchedule)
+          ? defer(
+              scheduleTools(callSchedule),
+              'brigade_schedules',
+              'Schedules, event triggers and thread wake-ups.',
+            )
           : wakesInChild(spec)
-            ? wakeupTools(callSchedule)
+            ? defer(wakeupTools(callSchedule), 'brigade_schedules', 'Thread wake-ups.')
             : {}),
         // Nor the workspace's other Apps: it has only those the playbook declares.
-        ...appTools(callSchedule, { playbook: !!spec.playbook }),
+        ...defer(
+          appTools(callSchedule, { playbook: !!spec.playbook }),
+          'brigade_apps',
+          'List workspace and connected App accounts.',
+        ),
         // The Board, read only: what moves across the workspace's threads and routines; a
         // playbook's run reads its own threads alone.
-        ...boardTools(callSchedule, { playbook: !!spec.playbook }),
-        // Lists' items (docs/lists.md): read, attach to this thread, tick, add.
-        ...listTools(callSchedule),
+        ...defer(
+          boardTools(callSchedule, { playbook: !!spec.playbook }),
+          'brigade_board',
+          'Read the workspace Board: active threads, waiting items and routine runs.',
+        ),
+        // Lists' items (docs/lists.md): read, attach to this thread, tick, add. Eager when this
+        // thread already works on list items.
+        ...((spec.items ?? []).length > 0
+          ? listTools(callSchedule)
+          : defer(
+              listTools(callSchedule),
+              'brigade_lists',
+              'Checklist items in library Markdown lists.',
+            )),
         // Sub-threads (docs/sub-threads.md): started from a thread above the last level, where its
         // API says the tree (spec.tree); followed from any thread it may write in, a playbook's
         // run another run's child too. A dry run waits for nothing.
-        ...childTools(callSchedule, {
-          child: !!spec.parent,
-          follow: spec.playbook ? !spec.playbook.dryRun : !!spec.tree,
-          ...(spec.tree && !spec.playbook?.dryRun ? { tree: spec.tree } : {}),
-        }),
+        ...defer(
+          childTools(callSchedule, {
+            child: !!spec.parent,
+            follow: spec.playbook ? !spec.playbook.dryRun : !!spec.tree,
+            ...(spec.tree && !spec.playbook?.dryRun ? { tree: spec.tree } : {}),
+          }),
+          'brigade_children',
+          'Sub-threads: start, list, read, cancel and follow child threads.',
+          REPORT_ONLY,
+        ),
         // Reviews of its pull requests, a child thread's too, which reports once its review is done; a
         // playbook decides.
-        ...(spec.git && !spec.playbook ? reviewTools(callSchedule) : {}),
+        ...(spec.git && !spec.playbook
+          ? defer(
+              reviewTools(callSchedule),
+              'brigade_reviews',
+              'Request a teammate code review on a pull request.',
+            )
+          : {}),
         // A playbook run's root thread ends the run; its children report to it instead.
         ...(spec.playbook && !spec.parent ? playbookTools(callSchedule) : {}),
         // Elsewhere, a teammate may install one from the chat.
-        ...(!spec.playbook && !spec.parent ? playbookInstallTools(callSchedule) : {}),
+        ...(!spec.playbook && !spec.parent
+          ? defer(
+              playbookInstallTools(callSchedule),
+              'brigade_playbooks',
+              'Install, configure, dry-run, activate and update Brigade playbooks.',
+            )
+          : {}),
         // Goals (docs/goals.md): proposed in a thread a person started, at the top; a sub-thread reads
         // where its parent's stands.
         ...(startedByPerson(spec)
-          ? goalTools(callSchedule, { top: true })
+          ? defer(
+              goalTools(callSchedule, { top: true }),
+              'brigade_goals',
+              'Propose, check and report on thread goals.',
+            )
           : spec.parent && !spec.playbook
-            ? goalTools(callSchedule, { top: false })
+            ? defer(
+                goalTools(callSchedule, { top: false }),
+                'brigade_goals',
+                'Check parent thread goal status.',
+              )
             : {}),
         // Themes (docs/themes.md): the starter's own look, in a thread they started.
-        ...(spec.themes && startedByPerson(spec) ? themeTools(callSchedule) : {}),
+        ...(spec.themes && startedByPerson(spec)
+          ? defer(
+              themeTools(callSchedule),
+              'brigade_themes',
+              'Read and customize the Brigade dashboard theme.',
+            )
+          : {}),
         // Missions (docs/missions.md): in a thread of one, its plan and what went out.
         ...(spec.mission
           ? missionTools(callSchedule, spec.mission)
           : spec.missions && startedByPerson(spec)
-            ? createMissionTools(callSchedule)
+            ? defer(
+                createMissionTools(callSchedule),
+                'brigade_missions',
+                'Create an ongoing Brigade mission.',
+              )
             : {}),
         // Declaring the thread done, in a thread a person talks to: a child reports, a playbook decides.
         // A schedule's run ends with its turn.
@@ -653,8 +750,17 @@ function createAgent(
           playbook: !!spec.playbook,
           scheduled: spec.origin === 'schedule',
         }),
-        ...previewTools(preview, credentials),
-        ...(spec.devices && devices ? deviceTools(devices, { defer: codex }) : {}),
+        // Previews run a checked-out repo (or local folder on a member's computer). On a cloud
+        // computer without GitHub access there is no repo to preview.
+        ...(spec.git || !CLOUD
+          ? defer(
+              previewTools(preview, credentials),
+              'brigade_previews',
+              'Start, check, save, stop and read logs of app previews.',
+            )
+          : {}),
+        // Local mobile simulators run only on a member's own computer, never on a cloud computer.
+        ...(spec.devices && !CLOUD && devices ? deviceTools(devices, { defer: codex }) : {}),
         // Heavy commands on the thread's machine of its own, where its starter chose one.
         // A message or an update ends their waits; the command goes on there (arrivals.ts).
         ...(spec.machine && machine
@@ -665,21 +771,33 @@ function createAgent(
                 !!library.folders?.some((folder) => folder.access === 'read_write'),
             })
           : {}),
-        ...(makeImage ? imageTools(makeImage) : {}),
+        ...(makeImage
+          ? defer(imageTools(makeImage), 'brigade_images', 'Generate an image from a text prompt.')
+          : {}),
         ...(computer
-          ? computerUseTools(
-              computer,
-              desktop && desktop.where !== 'cloud' ? macAppInput(desktop) : undefined,
-              desktop?.where === 'windows'
-                ? 'windows'
-                : process.platform === 'linux'
-                  ? 'linux'
-                  : 'mac',
+          ? defer(
+              computerUseTools(
+                computer,
+                desktop && desktop.where !== 'cloud' ? macAppInput(desktop) : undefined,
+                desktop?.where === 'windows'
+                  ? 'windows'
+                  : process.platform === 'linux'
+                    ? 'linux'
+                    : 'mac',
+              ),
+              'brigade_computer',
+              'Control the desktop screen, mouse, keyboard and applications.',
             )
           : {}),
         // Apps read and used by accessibility refs: on a Mac beside the tools above, on a cloud
         // computer in the teammate's own browser window.
-        ...(desktop ? desktopTools(desktop) : {}),
+        ...(desktop
+          ? defer(
+              desktopTools(desktop),
+              'brigade_desktop',
+              'Read and act on desktop/browser windows by accessibility refs.',
+            )
+          : {}),
         // Brigade's question tool: no harness's own is used (Claude Code's is turned off,
         // claude-settings.ts).
         [ASK_USER_TOOL]: askUserTool,
@@ -691,7 +809,11 @@ function createAgent(
         // (asksOpenAtOnce); its tickets wait.
         ...asksAtOnce(spec.teammate.harness, openAsk, closedApps),
         // show_widget, preview_widget and widget_guide (widget-tools.ts).
-        ...widgetTools(library.widgets),
+        ...defer(
+          widgetTools(library.widgets),
+          'brigade_widgets',
+          'Draw interactive HTML widgets and diagrams inside a reply.',
+        ),
         // A person's message given to the running turn, answered at once (steeredText in threads.ts).
         [ANSWER_MESSAGE_TOOL]: answerMessageTool,
         // Replies and choices are blocks in the reply (replyCard); the team, with its long instructions, a tool.
@@ -702,9 +824,9 @@ function createAgent(
   // Antigravity forces all session MCP tools eager under a shared 20k-token budget and silently
   // drops the largest ones (antigravity-tools.ts): proxy all Brigade & App tools behind two tiny
   // tools (brigade_tools + brigade_call) and list their names in the appended system prompt.
-  // Pi sends every tool's schema with each request (piAppToolsNote): the Apps' tools, catalogs
-  // aside, go behind the proxy, read when used.
-  const pied = onPi ? piToolProxy(tools, apps) : undefined
+  // Pi sends every active tool's schema with each request (piAppToolsNote): non-core Brigade tools
+  // and connected App tools (catalogs & waiting tools aside) go behind the same proxy.
+  const pied = onPi ? piToolProxy(tools) : undefined
   const proxiedApps = pied?.proxied ?? []
   const harnessTools = onAntigravity ? antigravityToolProxy(tools) : (pied?.tools ?? tools)
   const instructions = onPi
@@ -2998,7 +3120,14 @@ export class HarnessThread {
     why: string,
     where: string | null = 'The working directory is exactly as the previous session left it.',
   ) {
-    const transcript = this.saved?.transcript ?? []
+    const transcript = [...(this.saved?.transcript ?? [])]
+    const maxTranscript =
+      this.outputCapChars === SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS ? 14_000 : TRANSCRIPT_CHARS
+    while (
+      transcript.length > 1 &&
+      transcript.reduce((n, t) => n + t.text.length + 10, 0) > maxTranscript
+    )
+      transcript.shift()
     const lines = transcript
       .map((t) => `${t.role === 'user' ? 'User' : 'You'}: ${t.text}`)
       .join('\n\n')
@@ -3256,6 +3385,16 @@ export class HarnessThread {
         })
       }
     }
+    const piEndpoint = onPi ? await endpointOf(this.spec.account) : undefined
+    const endpointModelId = parseEndpointModel(this.spec.teammate.model)?.model
+    const endpointContextWindow =
+      piEndpoint && endpointModelId
+        ? (piEndpoint.limits?.[endpointModelId]?.contextWindow ?? DEFAULT_ENDPOINT_CONTEXT_WINDOW)
+        : undefined
+    this.outputCapChars =
+      endpointContextWindow !== undefined && endpointContextWindow <= 65_536
+        ? SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS
+        : DEFAULT_TOOL_OUTPUT_MAX_CHARS
     const { agent, tools, specs, apps, made, model } = createAgent(
       this.spec,
       (call) => this.callWithFiles(call),
@@ -3358,7 +3497,12 @@ export class HarnessThread {
             instructions: text,
             skills: piSkills(this.workDir, skills),
             pi: await loadPi(),
-            endpoint: await endpointOf(this.spec.account),
+            endpoint: piEndpoint,
+            outputGuard: {
+              workDir: this.workDir,
+              ...(this.runAs ? { runAs: this.runAs } : {}),
+              maxChars: this.outputCapChars,
+            },
           }
         : undefined,
       // Its latest spec's: an agent kept across turns sees a flag changed since it was made.
@@ -3463,17 +3607,22 @@ export class HarnessThread {
     apps: ReadonlySet<string> = new Set(),
   ): Live {
     this.frozen = frozenMidRun(resume)
-    // A resumed conversation keeps the tool definitions it was given (tool-changes.ts): those
-    // changed since go in the next message. One saved before Brigade kept them is given Brigade's
-    // own as they are now, once. A new one is given them all as they are now, and told nothing.
-    const known = resume ? this.saved?.tools : undefined
-    const unsure = !!resume && !known
+    // Claude Code and Codex keep stale tool definitions in a resumed conversation (tool-changes.ts):
+    // those changed since go in the next message. Pi sends fresh active tool definitions on every
+    // request, and Antigravity serves fresh definitions via brigade_tools, so neither needs it.
+    const cachesTools = live.harness !== 'pi' && live.harness !== 'antigravity'
+    const known = cachesTools && resume ? this.saved?.tools : undefined
+    const unsure = cachesTools && !!resume && !known
     const digests = toolDigests(specs)
     this.live = {
       ...live,
       tools: {
         digests,
-        changed: unsure ? toolsOfUnknownAge(specs, apps) : changedTools(known, specs),
+        changed: !cachesTools
+          ? []
+          : unsure
+            ? toolsOfUnknownAge(specs, apps)
+            : changedTools(known, specs),
         ...(unsure ? { unsure } : {}),
       },
     }
@@ -3482,10 +3631,13 @@ export class HarnessThread {
       ...this.saved,
       accountId: live.account.id,
       // Recorded once the turn that tells them ran (run), for a conversation that may not have them.
-      ...(resume ? {} : { tools: digests }),
+      ...(resume && cachesTools ? {} : { tools: digests }),
     }
     return this.live
   }
+
+  /** Max characters for a single tool result before spooling to `.brigade-tool-outputs/`. */
+  private outputCapChars = DEFAULT_TOOL_OUTPUT_MAX_CHARS
 
   /**
    * A connector call that sends files (an email's attachments, a Drive upload, a file an MCP
@@ -3505,7 +3657,13 @@ export class HarnessThread {
         bytes: await this.readFile(file, ATTACHMENT_MAX, 'Files sent with a call'),
       }),
     )
-    return this.callConnector(sent === input ? call : { ...call, input: sent })
+    const output = await this.callConnector(sent === input ? call : { ...call, input: sent })
+    return capToolOutput(output, {
+      workDir: this.workDir,
+      ...(this.runAs ? { runAs: this.runAs } : {}),
+      toolName: call.toolName,
+      maxChars: this.outputCapChars,
+    })
   }
 
   /**

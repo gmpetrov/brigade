@@ -206,16 +206,19 @@ setup-token` (it never expires), else Claude Code's `.credentials.json` (an expi
   it is about to expire (`refreshCodexLogin`: `codex app-server`, `account/read` with
   `refreshToken`). Refresh tokens rotate, so one refresher per login keeps Claude Code and Codex
   signed in, and Brigade's backup of the login (`account-backups.ts`) the live copy.
-- **Tools.** Brigade's own tools are the agent's tools, as for the other harnesses. Pi sends every
-  tool's description and schema with each request, and a teammate's connected Apps came to about
-  330k tokens, more than an endpoint's model held (it answered a word of its thinking, then
-  stopped): so the Apps' tools, their catalogs aside, go behind `brigade_tools` and `brigade_call`
-  as on Antigravity, their names listed in the instructions (`piToolProxy`, `piAppToolsNote`). The
-  teammate's
-  browser is an MCP server Pi's own client starts (as the teammate's user, with no environment of
-  the runner's): its tools keep Claude Code's names (`mcp__browser__browser_click`), and its
-  screenshots reach the model as images. Skills are written in `.agents/skills` and listed to Pi.
-  Pi reads no AGENTS.md or CLAUDE.md: Brigade's instructions are its system prompt.
+- **Tools.** Pi sends every active tool's description and schema with each request, which came to
+  tens of thousands of tokens for Brigade's own tools and ~330k tokens with connected Apps—far more
+  than smaller or local models hold. So on Pi only a small core stays direct tools (waiting tools
+  with no `execute` such as `open_ticket`/`ask_user`, App catalogs, and high-frequency small tools
+  in `PI_EAGER_TOOLS`); all other Brigade and connected App tools go behind `brigade_tools` and
+  `brigade_call` (`piToolProxy`, `piAppToolsNote`). The teammate's browser MCP server is registered
+  with `exposure: 'deferred'` so Playwright's ~25 tools stay behind Pi's built-in `tool_search`
+  until a turn actually browses, while still keeping Claude Code's names
+  (`mcp__browser__browser_click`) and image screenshots. Oversized text tool results (e.g.
+  `browser_snapshot` or large API dumps) are spooled to `.brigade-tool-outputs/` and returned as a
+  head+tail preview (`toolOutputGuard`, `output-cap.ts`). Skills are written in `.agents/skills`
+  and listed to Pi. Pi reads no AGENTS.md or CLAUDE.md: Brigade's instructions are its system
+  prompt.
 - **OpenRouter accounts.** Where Pi is open (`piOpen`), a member adds an OpenRouter account under Accounts
   (`Account.provider` `openrouter`, from `OPENROUTER_PROTOCOL` on): an API key they pay OpenRouter
   for, which only Pi runs on. Its "sign-in" is the key pasted where another account's code is
@@ -281,8 +284,9 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
     computer's plain-http services out too.
   - **Pi calls the runner's relay, not the endpoint** (`apps/runner/src/endpoint-relay.ts`). Pi's
     OpenAI client follows redirects and resolves names itself, so its provider for the account
-    (`endpoint-<account id>`: OpenAI's chat completions, the endpoint's models with Pi's defaults
-    for context and output) is at a relay the runner starts for the account on its own loopback
+    (`endpoint-<account id>`: OpenAI's chat completions, using any per-model `contextWindow` /
+    `maxTokens` parsed from `/models` or a conservative 64k default so compaction triggers on time
+    for smaller models) is at a relay the runner starts for the account on its own loopback
     (`127.0.0.1`, a port of the system's choosing), under the endpoint's own host and path
     (`relayPrefix`: `http://127.0.0.1:<port>/api.together.xyz/v1`). Pi tells what an endpoint takes
     from its address (pi-ai's `detectCompat`: `max_tokens` rather than `max_completion_tokens`, no
