@@ -220,6 +220,7 @@ export function ScheduleDialog({
   // Ultra and Persistent only for a model that takes them. Picked on one, then another model
   // chosen: Max, as its runs would run (modelEffort), shown and saved as such.
   const runOn = runOfKey(run) ?? (chosen ? { harness: chosen.harness, model: chosen.model } : null)
+  const blockedPi = runOn?.harness === 'pi' && !harnessOpen(me.features, runOn)
   const levels = runOn ? effortLevels(runOn.harness, runOn.model) : []
   const offered = (id: string) =>
     !['ultra', 'persistent'].includes(id) || levels.includes(id as Effort)
@@ -232,7 +233,7 @@ export function ScheduleDialog({
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (busy || problem) return
+    if (busy || problem || blockedPi) return
     setBusy(true)
     setError(undefined)
     try {
@@ -364,6 +365,11 @@ export function ScheduleDialog({
                 </SelectContent>
               </Select>
             </Field>
+            {blockedPi && (
+              <p role="alert" className="text-sm text-destructive-text">
+                Choose an OpenRouter model for Pi or select another harness.
+              </p>
+            )}
             <Field label="Effort" htmlFor="schedule-effort">
               <Select value={effortNow} onValueChange={(v) => v && setEffort(v)}>
                 <SelectTrigger id="schedule-effort" className="w-full">
@@ -521,7 +527,12 @@ export function ScheduleDialog({
             <Button
               type="submit"
               disabled={
-                busy || Boolean(problem) || !title.trim() || !instructions.trim() || !teammate
+                busy ||
+                blockedPi ||
+                Boolean(problem) ||
+                !title.trim() ||
+                !instructions.trim() ||
+                !teammate
               }
             >
               {busy ? 'Saving…' : schedule ? 'Save changes' : 'Create schedule'}
