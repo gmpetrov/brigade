@@ -369,8 +369,8 @@ type SavedState = {
     quietSince?: number
     steered?: boolean
     /**
-     * The tool calls still open as their events went out (openCalls): quiet is expected while one
-     * runs, in the next runner too (StallWatch). Absent from an older runner's hand-over.
+     * The harness's own tool calls still open (openCalls, handedOpenCalls): quiet is expected while
+     * one runs, in the next runner too (StallWatch). Absent from an older runner's hand-over.
      */
     open?: string[]
     /** The shared browser MCP hub URL given to this handed-over bridge (Codex), if any. */
@@ -472,6 +472,19 @@ const cliOf = (
  * computer, as the teammate's user in the thread's network, where Claude Code and Codex start it
  * themselves (the browser relay reaches only its teammate's browser).
  */
+/**
+ * Schedules, triggers and wake-ups: only in a thread a person started (the API refuses them
+ * elsewhere), never in a playbook's run, whose schedules' runs would be threads outside it. A child
+ * thread a teammate started has wake-ups alone; a schedule's run has none (antigravityToolsNote).
+ */
+export function laterTools(spec: ThreadSpec, callSchedule: ScheduleCaller) {
+  return startedByPerson(spec)
+    ? scheduleTools(callSchedule)
+    : wakesInChild(spec)
+      ? wakeupTools(callSchedule)
+      : {}
+}
+
 async function piMcpServer(
   server: { command: string; args: string[] },
   runAs: string | undefined,
@@ -606,14 +619,8 @@ function createAgent(
         // Threads it starts at the top, and writes in later; a playbook's run starts none outside it
         // and writes only in its children (the API refuses them too).
         ...startedThreadTools(callSchedule, { playbook: !!spec.playbook }),
-        // Schedules, triggers and wake-ups: only in a thread a person started (the API refuses them
-        // elsewhere), never in a playbook's run, whose schedules' runs would be threads outside it.
-        // A child thread a teammate started has wake-ups alone, and reports from the turn one brings.
-        ...(startedByPerson(spec)
-          ? scheduleTools(callSchedule)
-          : wakesInChild(spec)
-            ? wakeupTools(callSchedule)
-            : {}),
+        // Schedules, triggers and wake-ups, where a thread may set them (laterTools).
+        ...laterTools(spec, callSchedule),
         // Nor the workspace's other Apps: it has only those the playbook declares.
         ...appTools(callSchedule, { playbook: !!spec.playbook }),
         // The Board, read only: what moves across the workspace's threads and routines; a
@@ -893,6 +900,28 @@ function frozenMidRun(resume: unknown) {
  * they go on, and the ask shows once it is kept.
  */
 const askKeptMs = () => Number(process.env.BRIGADE_ASK_KEPT_MS) || 10_000
+
+/**
+ * The open calls a hand-over carries to the next runner (handedOver.open): only those the harness
+ * runs and ends itself (a command, Antigravity's own timer), whose end the adopted bridge reports
+ * there. Not one Brigade ends through this runner's outbox (a done block's complete_thread: not a
+ * call of the harness's), nor one of this runner's tools the bridge waits on (its result pending in
+ * the frozen turn): their ends would never reach the next runner, and the turn would never stall.
+ */
+export function handedOpenCalls(
+  open: ReadonlySet<string>,
+  calls: ReadonlyMap<string, unknown>,
+  resume: unknown,
+): string[] {
+  const from = (resume as { continueFrom?: { pendingToolResults?: unknown } } | undefined)
+    ?.continueFrom
+  const pending = new Set(
+    (Array.isArray(from?.pendingToolResults) ? from.pendingToolResults : [])
+      .filter((p) => !(p as { completedResult?: unknown }).completedResult)
+      .map((p) => (p as { toolCallId?: unknown }).toolCallId),
+  )
+  return [...open].filter((id) => calls.has(id) && !pending.has(id))
+}
 
 /** How long a harness may take to let go of its turn when the runner hands it over. */
 const HAND_OVER_MS = 20_000
@@ -2040,7 +2069,10 @@ export class HarnessThread {
         texts: [...this.texts],
         textIds: [...this.textIds],
         reasoning: [...this.reasoning],
-        ...(this.openCalls.size > 0 ? { open: [...this.openCalls] } : {}),
+        ...(() => {
+          const open = handedOpenCalls(this.openCalls, this.toolCalls, resume)
+          return open.length > 0 ? { open } : {}
+        })(),
         ...(live.browserMcpUrl ? { browserMcpUrl: live.browserMcpUrl } : {}),
         // The bridge said so before the update, and says it only once: the next runner keeps it.
         ...(this.waitingSince !== undefined

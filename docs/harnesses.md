@@ -156,10 +156,13 @@ user on a cloud computer, and is handed over across a runner update.
 - **Its own `schedule` tool.** Antigravity ships a timer and cron tool that keeps the turn running
   until it fires, and nothing of it outlives the session. No `agy` setting turns one built-in tool
   off (its permission rules go by action and target), so the appended system prompt tells the
-  teammate never to use it and to call `set_wakeup` (or `create_schedule`) instead
-  (`antigravityToolsNote`), as Claude Code's own schedules are turned off. A turn already waiting
-  on one keeps that call open across an update's hand-over (`handedOver.open`), so the stall watch
-  (`stall.ts`) does not take the wait for a model gone quiet.
+  teammate never to use it (`antigravityToolsNote`), as Claude Code's own schedules are turned
+  off: in a thread with a wake-up, to call `set_wakeup` instead (and `create_schedule` for what
+  repeats); in one without (a schedule's run, `laterTools`), to do the work now or say what is left
+  and when. A turn already waiting on one keeps that call open across an update's hand-over
+  (`handedOver.open`, `handedOpenCalls`: only calls the harness ends itself, never a done block's
+  or one of the runner's tools the bridge waits on), so the stall watch (`stall.ts`) does not take
+  the wait for a model gone quiet.
 - **Asks.** As on Codex, a ticket or question opens and returns at once (`asksWithoutWaiting`),
   and the person's answer comes as a message; its turns run commands and edit files without
   asking (`allow-all`). The ACP adapter continues a turn frozen on a person only under the bridge it

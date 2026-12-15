@@ -19,7 +19,7 @@ process.env.BRIGADE_STALL_MS = String(STALL_MS)
 // Open work in a scheduled run: bounded at twice that.
 const WORK_STALL_MS = 600
 process.env.BRIGADE_WORK_STALL_MS = String(WORK_STALL_MS)
-const { HarnessThread } = await import('../src/harness/index.js')
+const { HarnessThread, handedOpenCalls } = await import('../src/harness/index.js')
 const { StallWatch, stalledMessage, stalledWorkMessage } = await import('../src/harness/stall.js')
 
 type Emit = (part: Record<string, unknown>) => void
@@ -133,6 +133,29 @@ async function quietTurn(
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Waits until `ok` holds, looked at every few ms. */
+async function until(ok: () => boolean) {
+  while (!ok()) await sleep(5)
+}
+
+/** What a turn's harness, stubbed, gives an update handing it over (handOver). */
+function handable(thread: unknown) {
+  const internals = thread as {
+    live: { sandbox: object; session: object }
+    saved?: { handedOver?: { open?: string[] } }
+  }
+  Object.assign(internals.live.sandbox, { groups: () => [4242] })
+  Object.assign(internals.live.session, {
+    detach: async () => ({
+      type: 'resume-session',
+      harnessId: 'scripted',
+      specificationVersion: 'harness-v1',
+      data: {},
+    }),
+  })
+  return internals
+}
 
 test(
   'a response that stops coming with nothing running fails the turn, with an error the thread shows',
@@ -431,20 +454,8 @@ test(
       stop.signal,
     )
     try {
-      await sleep(50)
-      const internals = t.thread as unknown as {
-        live: { sandbox: object; session: object }
-        saved?: { handedOver?: { open?: string[] } }
-      }
-      Object.assign(internals.live.sandbox, { groups: () => [4242] })
-      Object.assign(internals.live.session, {
-        detach: async () => ({
-          type: 'resume-session',
-          harnessId: 'scripted',
-          specificationVersion: 'harness-v1',
-          data: {},
-        }),
-      })
+      await until(() => t.events.some((e) => e.type === 'tool.started'))
+      const internals = handable(t.thread)
       assert.deepEqual(await t.thread.handOver(), [{ pgid: 4242 }])
       assert.deepEqual(internals.saved?.handedOver?.open, ['schedule-1'])
     } finally {
@@ -454,6 +465,59 @@ test(
     }
   },
 )
+
+// From the review of #1162: a done block's call ends through this runner's outbox, never through
+// the bridge the next runner adopts. Carried over, it would stay open there, and the turn never stall.
+test(
+  "a done block's call still waiting on Brigade is not handed over as open",
+  { skip: process.platform === 'win32', timeout: 20_000 },
+  async () => {
+    const stop = new AbortController()
+    const t = await quietTurn(
+      [
+        { type: 'text-start', id: 'r' },
+        { type: 'text-delta', id: 'r', delta: 'Merged.\n\n```done\nCSV export merged\n```' },
+        { type: 'text-end', id: 'r' },
+      ],
+      stop.signal,
+      // Brigade has not answered yet when the update comes.
+      () => new Promise(() => {}),
+    )
+    try {
+      await until(() =>
+        t.events.some((e) => e.type === 'tool.started' && e.toolName === 'complete_thread'),
+      )
+      const internals = handable(t.thread)
+      assert.deepEqual(await t.thread.handOver(), [{ pgid: 4242 }])
+      assert.equal(internals.saved?.handedOver?.open, undefined)
+    } finally {
+      stop.abort()
+      await t.outcome
+      await t.cleanup()
+    }
+  },
+)
+
+test('a call the bridge waits on this runner for is not handed over as open', () => {
+  // The frozen turn waits on a result of this runner's tool (brigade_call): the next runner never
+  // gives it, so it is not one to wait on there. A result given while it froze is the harness's.
+  const open = new Set(['bash-1', 'brigade-1', 'answered-1', 'done:complete_thread'])
+  const calls = new Map([
+    ['bash-1', {}],
+    ['brigade-1', {}],
+    ['answered-1', {}],
+  ])
+  const resume = {
+    continueFrom: {
+      pendingToolResults: [
+        { toolCallId: 'brigade-1' },
+        { toolCallId: 'answered-1', completedResult: { output: 'ok' } },
+      ],
+    },
+  }
+  assert.deepEqual(handedOpenCalls(open, calls, resume), ['bash-1', 'answered-1'])
+  assert.deepEqual(handedOpenCalls(open, calls, undefined), ['bash-1', 'brigade-1', 'answered-1'])
+})
 
 test(
   'a tool call still open in a turn handed over keeps it going in the next runner',
