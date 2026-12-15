@@ -368,6 +368,11 @@ type SavedState = {
     background?: BackgroundWork[]
     quietSince?: number
     steered?: boolean
+    /**
+     * The harness's own tool calls still open (openCalls, handedOpenCalls): quiet is expected while
+     * one runs, in the next runner too (StallWatch). Absent from an older runner's hand-over.
+     */
+    open?: string[]
     /** The shared browser MCP hub URL given to this handed-over bridge (Codex), if any. */
     browserMcpUrl?: string
   }
@@ -467,6 +472,19 @@ const cliOf = (
  * computer, as the teammate's user in the thread's network, where Claude Code and Codex start it
  * themselves (the browser relay reaches only its teammate's browser).
  */
+/**
+ * Schedules, triggers and wake-ups: only in a thread a person started (the API refuses them
+ * elsewhere), never in a playbook's run, whose schedules' runs would be threads outside it. A child
+ * thread a teammate started has wake-ups alone; a schedule's run has none (antigravityToolsNote).
+ */
+export function laterTools(spec: ThreadSpec, callSchedule: ScheduleCaller) {
+  return startedByPerson(spec)
+    ? scheduleTools(callSchedule)
+    : wakesInChild(spec)
+      ? wakeupTools(callSchedule)
+      : {}
+}
+
 async function piMcpServer(
   server: { command: string; args: string[] },
   runAs: string | undefined,
@@ -601,14 +619,8 @@ function createAgent(
         // Threads it starts at the top, and writes in later; a playbook's run starts none outside it
         // and writes only in its children (the API refuses them too).
         ...startedThreadTools(callSchedule, { playbook: !!spec.playbook }),
-        // Schedules, triggers and wake-ups: only in a thread a person started (the API refuses them
-        // elsewhere), never in a playbook's run, whose schedules' runs would be threads outside it.
-        // A child thread a teammate started has wake-ups alone, and reports from the turn one brings.
-        ...(startedByPerson(spec)
-          ? scheduleTools(callSchedule)
-          : wakesInChild(spec)
-            ? wakeupTools(callSchedule)
-            : {}),
+        // Schedules, triggers and wake-ups, where a thread may set them (laterTools).
+        ...laterTools(spec, callSchedule),
         // Nor the workspace's other Apps: it has only those the playbook declares.
         ...appTools(callSchedule, { playbook: !!spec.playbook }),
         // The Board, read only: what moves across the workspace's threads and routines; a
@@ -889,6 +901,28 @@ function frozenMidRun(resume: unknown) {
  */
 const askKeptMs = () => Number(process.env.BRIGADE_ASK_KEPT_MS) || 10_000
 
+/**
+ * The open calls a hand-over carries to the next runner (handedOver.open): only those the harness
+ * runs and ends itself (a command, Antigravity's own timer), whose end the adopted bridge reports
+ * there. Not one Brigade ends through this runner's outbox (a done block's complete_thread: not a
+ * call of the harness's), nor one of this runner's tools the bridge waits on (its result pending in
+ * the frozen turn): their ends would never reach the next runner, and the turn would never stall.
+ */
+export function handedOpenCalls(
+  open: ReadonlySet<string>,
+  calls: ReadonlyMap<string, unknown>,
+  resume: unknown,
+): string[] {
+  const from = (resume as { continueFrom?: { pendingToolResults?: unknown } } | undefined)
+    ?.continueFrom
+  const pending = new Set(
+    (Array.isArray(from?.pendingToolResults) ? from.pendingToolResults : [])
+      .filter((p) => !(p as { completedResult?: unknown }).completedResult)
+      .map((p) => (p as { toolCallId?: unknown }).toolCallId),
+  )
+  return [...open].filter((id) => calls.has(id) && !pending.has(id))
+}
+
 /** How long a harness may take to let go of its turn when the runner hands it over. */
 const HAND_OVER_MS = 20_000
 
@@ -1031,6 +1065,12 @@ export class HarnessThread {
    * one runs (a command, a sub-agent, a ticket waiting on a person), StallWatch in turn().
    */
   private readonly openCalls = new Set<string>()
+  /**
+   * The calls a turn an update handed over still had open (handedOver.open): open in the turn that
+   * goes on with it here. On 2026-12-15 an Antigravity turn waiting on its own 43-minute timer was
+   * handed over, forgot that call, and was stopped 20 minutes later as a model gone quiet.
+   */
+  private handedOpen: string[] = []
   /** Kept answers handed out to go in (answersToGive), by call id, until their turn takes them. */
   private readonly given = new Set<string>()
   /** The teammate's browser is being started for this thread (browserUsed). */
@@ -2029,6 +2069,10 @@ export class HarnessThread {
         texts: [...this.texts],
         textIds: [...this.textIds],
         reasoning: [...this.reasoning],
+        ...(() => {
+          const open = handedOpenCalls(this.openCalls, this.toolCalls, resume)
+          return open.length > 0 ? { open } : {}
+        })(),
         ...(live.browserMcpUrl ? { browserMcpUrl: live.browserMcpUrl } : {}),
         // The bridge said so before the update, and says it only once: the next runner keeps it.
         ...(this.waitingSince !== undefined
@@ -2074,6 +2118,7 @@ export class HarnessThread {
       this.background = handed.background ?? []
       this.quietSince = handed.quietSince
       this.steeredPending = !!handed.steered
+      this.handedOpen = handed.open ?? []
       return handed.groups
     }
     for (const pgid of handed.groups) void stopGroup(pgid, this.runAs)
@@ -2351,6 +2396,11 @@ export class HarnessThread {
       const live = (attached = await this.attach())
       // Handed over while it waited on work in the background, it is watched on from where it was.
       watchWait()
+      // Handed over with tool calls under way, they are still open in the turn that goes on: quiet
+      // while they run is expected (StallWatch). Not in a new turn: they ended with the old one.
+      const handedOpen = this.handedOpen
+      this.handedOpen = []
+      if (live.session.hasUnfinishedTurn()) for (const id of handedOpen) open.add(id)
       // Or nothing kept the turn at all (the process stopped without parking): the session has
       // no turn to continue, and the answer comes as a new message just the same.
       if (answer && !live.session.hasUnfinishedTurn()) closed = true
