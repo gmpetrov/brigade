@@ -26,7 +26,7 @@ export type MemorySnapshot = {
 }
 
 /** A core past its budget by this much before a tidy run fixes it: the rest is put in a file. */
-const OVERFLOW = 1.5
+const OVERFLOW = 1.2
 export const EARLIER_CORE = 'Earlier core lines'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -163,12 +163,13 @@ export function memorySection(memory: LayeredMemory, workDir: string, folder: st
   const lines = memory.core.map(bullet)
   if (memory.topics.length) {
     if (lines.length) lines.push('')
+    const base = workDir ? `${workDir}/${MEMORY_DIR}/${folder}` : `${MEMORY_DIR}/${folder}`
     lines.push(
-      'Topics, each in its own file: read one before work it bears on.',
+      `Topics in \`${base}/\` (read before work they bear on):`,
       ...memory.topics.map((t) => {
         const about = t.description ? `: ${t.description.replace(/\.$/, '')}` : ''
-        const size = `${t.lines.length} line${t.lines.length === 1 ? '' : 's'}${t.newest ? `, newest ${t.newest}` : ''}`
-        return `- ${t.name}${about} (${size}): \`${workDir}/${topicPath(folder, t)}\``
+        const size = `${t.lines.length}L${t.newest ? `, ${t.newest}` : ''}`
+        return `- ${t.name}${about} (${size}): \`${t.slug}.md\``
       }),
     )
   }

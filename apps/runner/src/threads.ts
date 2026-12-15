@@ -153,7 +153,7 @@ const BACKGROUND_PARK_MS = Number(process.env.BRIGADE_BACKGROUND_PARK_MS) || 10_
 const inBackground = (spec: ThreadSpec) =>
   !!spec.parent || !!spec.playbook || spec.origin === 'schedule' || spec.origin === 'trigger'
 /** How much of what others said a teammate is told at the start of its turn. */
-const CATCH_UP_CHARS = 100_000
+const CATCH_UP_CHARS = 48_000
 /**
  * The most text queued messages read together in one turn have (joinQueued): half of what a
  * turn is told, so what others said since its last turn still fits beside them.

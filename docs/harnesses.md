@@ -197,16 +197,20 @@ its own. Its file tools and shell go through the thread's sandbox, as the teamma
   thread spec. The runner also checks the account and model before preparing a Pi session or
   a one-off run. Old subscription and endpoint selections stay readable but cannot run. Choose
   an explicit OpenRouter model or switch to the subscription's native harness.
-- **Tools.** Brigade's own tools are the agent's tools, as for the other harnesses. Pi sends every
-  tool's description and schema with each request, and a teammate's connected Apps came to about
-  330k tokens, more than an endpoint's model held (it answered a word of its thinking, then
-  stopped): so the Apps' tools, their catalogs aside, go behind `brigade_tools` and `brigade_call`
-  as on Antigravity, their names listed in the instructions (`piToolProxy`, `piAppToolsNote`). The
-  teammate's
-  browser is an MCP server Pi's own client starts (as the teammate's user, with no environment of
-  the runner's): its tools keep Claude Code's names (`mcp__browser__browser_click`), and its
-  screenshots reach the model as images. Skills are written in `.agents/skills` and listed to Pi.
-  Pi reads no AGENTS.md or CLAUDE.md: Brigade's instructions are its system prompt.
+- **Tools.** Pi sends every active tool's description and schema with each request, which came to
+  tens of thousands of tokens for Brigade's own tools and ~330k tokens with connected Apps—far more
+  than smaller models hold. So on Pi only a small core stays direct tools (waiting tools with no
+  `execute` such as `open_ticket`/`ask_user`, App catalogs, and high-frequency small tools in
+  `PI_EAGER_TOOLS`); all other Brigade and connected App tools go behind `brigade_tools` and
+  `brigade_call` (`piToolProxy`, `piAppToolsNote`). The teammate's browser MCP server is registered
+  with `exposure: 'deferred'` so Playwright's ~25 tools stay behind Pi's built-in `tool_search`
+  until a turn actually browses, while still keeping Claude Code's names
+  (`mcp__browser__browser_click`) and image screenshots. Oversized text results from MCP servers
+  and `brigade_call` (e.g. `browser_snapshot` or large API dumps) are spooled to
+  `.brigade-tool-outputs/` and returned as a head+tail preview (`toolOutputGuard`, `output-cap.ts`),
+  leaving Pi's built-in file/shell tools untouched so spooled files can be read normally. Skills are
+  written in `.agents/skills` and listed to Pi. Pi reads no AGENTS.md or CLAUDE.md: Brigade's
+  instructions are its system prompt.
 - **OpenRouter accounts.** Where Pi is open (`piOpen`), a member adds an OpenRouter account under Accounts
   (`Account.provider` `openrouter`, from `OPENROUTER_PROTOCOL` on): an API key they pay OpenRouter
   for, which only Pi runs on. Its "sign-in" is the key pasted where another account's code is
