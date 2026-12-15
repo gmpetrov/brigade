@@ -1,20 +1,58 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer, type IncomingMessage, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { ThreadSpec } from '@brigade/contracts'
+import { fileURLToPath } from 'node:url'
+import { HarnessAgent } from '@ai-sdk/harness/agent'
+import type { AccountRef, AgentEvent, ThreadSpec } from '@brigade/contracts'
 import { asSchema, jsonSchema, tool } from 'ai'
 import { fitted, listModelsWithLimits, parseModelLimits } from '../src/endpoint.js'
+import {
+  BRIGADE_CALL_TOOL,
+  BRIGADE_TOOLS_TOOL,
+  piAppToolsNote,
+  piToolProxy,
+} from '../src/harness/antigravity-tools.js'
+import { EventMapper } from '../src/harness/events.js'
+import { createLocalSandboxSession, freePort } from '../src/harness/local-sandbox.js'
 import { capTextOutput, capToolOutput, TOOL_OUTPUTS_DIR } from '../src/harness/output-cap.js'
 import {
+  createPiHarness,
   DEFAULT_ENDPOINT_CONTEXT_WINDOW,
   endpointProvider,
+  loginCredentials,
+  piModel,
   toolOutputGuard,
 } from '../src/harness/pi.js'
-import { withCodexNamespace } from '../src/harness/tools.js'
+import {
+  appTools,
+  askUserTool,
+  boardTools,
+  childTools,
+  createMissionTools,
+  credentialTools,
+  doneTools,
+  goalTools,
+  libraryTools,
+  listTools,
+  OPEN_TICKET_TOOL,
+  openTicketTool,
+  playbookInstallTools,
+  previewTools,
+  repoTools,
+  reviewTools,
+  scheduleTools,
+  startedThreadTools,
+  themeTools,
+  withCodexNamespace,
+} from '../src/harness/tools.js'
+import { widgetTools } from '../src/harness/widget-tools.js'
 import { builtinSkills, instructions } from '../src/instructions.js'
 import { layerMemory } from '../src/memory-layers.js'
+import { loadPi } from '../src/pi-package.js'
 
 const sampleSpec = (overrides: Partial<ThreadSpec> = {}): ThreadSpec =>
   ({
@@ -98,40 +136,260 @@ test('instructions stay compact (< 24 KB with memory) and place memory near the 
   assert.doesNotMatch(text, /Long project description that repeats/)
   // Consolidated workflow rules live in the on-demand brigade-workflows built-in skill.
   const skills = builtinSkills(sampleSpec(), '/var/lib/brigade/library/ws')
-  assert.ok(skills.some((s) => s.name === 'brigade-workflows'))
+  const wf = skills.find((s) => s.name === 'brigade-workflows')
+  assert.ok(wf, 'brigade-workflows built-in skill exists')
+  // Regression check: brigade-workflows preserves all workflow procedures moved out of AGENTS.md.
+  for (const required of [
+    'create_schedule',
+    'create_trigger',
+    'set_wakeup',
+    'start_child',
+    'start_thread',
+    'complete_item',
+    'show_playbook',
+    'create_mission',
+    'theme_set',
+  ]) {
+    assert.ok(wf.instructions.includes(required), `brigade-workflows missing ${required}`)
+  }
 })
 
-test('withCodexNamespace tags deferred tools with x-codex-namespace while keeping core tools eager', () => {
-  const make = (name: string) =>
-    tool({
-      description: name,
-      inputSchema: jsonSchema({ type: 'object', properties: { q: { type: 'string' } } }),
-      execute: async () => 'ok',
-    })
-  const group = { search_workspace: make('search'), save_to_library: make('save') }
-  const deferred = withCodexNamespace(
-    group,
-    { name: 'brigade_library', description: 'Library tools' },
-    true,
-    new Set(['search_workspace']),
+test('instructions preserve all critical protocols and mode-specific sections without regression', () => {
+  const emptyMemory = {
+    dir: '/work',
+    workspace: layerMemory('', 'workspace'),
+    project: layerMemory('', 'project'),
+    teammate: layerMemory('', 'teammate'),
+  }
+  const base = instructions(sampleSpec(), emptyMemory, '/lib', { ready: true })
+  // Core syntax blocks and tool pointers must remain intact.
+  for (const snippet of [
+    '```replies',
+    '[merge] Merge #158',
+    '[preview] Start the preview',
+    '```choices',
+    '```done',
+    'search_workspace',
+    'read_board',
+    'checkout_repository',
+    'github_create_pull_request',
+    'list_apps',
+    'list_credentials',
+    'fill_credential',
+    'open_ticket',
+    'brigade-workflows',
+    'https://www.brigade.lol/docs',
+  ]) {
+    assert.ok(base.includes(snippet), `standard instructions missing ${snippet}`)
+  }
+
+  // Active list items, active missions, child threads, playbooks, and Chief stay inline.
+  const withList = instructions(
+    sampleSpec({ items: [{ id: 'it1', text: 'Ship v2', path: 'roadmap.md', done: false }] }),
+    emptyMemory,
+    '/lib',
+    { ready: true },
   )
-  const searchSchema = asSchema(deferred.search_workspace!.inputSchema).jsonSchema as Record<
-    string,
-    unknown
-  >
-  const saveSchema = asSchema(deferred.save_to_library!.inputSchema).jsonSchema as Record<
-    string,
-    unknown
-  >
-  assert.equal(searchSchema['x-codex-namespace'], undefined)
-  assert.deepEqual(saveSchema['x-codex-namespace'], {
-    name: 'brigade_library',
-    description: 'Library tools',
-  })
-  // When defer is false, tools are returned untouched.
+  assert.match(withList, /## Your list items/)
+  assert.match(withList, /Ship v2/)
+
+  const withMission = instructions(
+    sampleSpec({
+      mission: {
+        id: 'm1',
+        title: 'Grow blog',
+        objective: '10k visits',
+        teammate: { id: 'neon', name: 'Neon' },
+        number: null,
+      },
+    }),
+    emptyMemory,
+    '/lib',
+    { ready: true },
+  )
+  assert.match(withMission, /## Mission\n\nThis thread works for the mission "Grow blog"/)
+  assert.match(withMission, /plan_action/)
+
+  const asChild = instructions(
+    sampleSpec({ parent: { id: 'p-1', title: 'Parent task' } }),
+    emptyMemory,
+    '/lib',
+    { ready: true },
+  )
+  assert.match(asChild, /## This is a child thread/)
+  assert.match(asChild, /call `report` once/)
+  assert.doesNotMatch(asChild, /## Done/)
+
+  const asPlaybook = instructions(
+    sampleSpec({
+      playbook: {
+        installationId: 'pi-1',
+        runId: 'pr-1',
+        name: 'Support triage',
+        apps: ['gmail'],
+        roles: [],
+        dryRun: false,
+      },
+    }),
+    emptyMemory,
+    '/lib',
+    { ready: true },
+  )
+  assert.match(asPlaybook, /## Playbook/)
+  assert.match(asPlaybook, /playbook_report/)
+  assert.doesNotMatch(asPlaybook, /## Connected apps/)
+
+  const asChief = instructions(
+    sampleSpec({
+      teammate: {
+        id: 'chief',
+        name: 'Chief',
+        harness: 'claude_code',
+        kind: 'chief',
+        instructions: '',
+        model: null,
+      },
+      project: null,
+    }),
+    emptyMemory,
+    '/lib',
+    { ready: true },
+  )
+  assert.match(asChief, /## You are the chief/)
+  assert.match(asChief, /propose_team/)
+  // Workspace-level thread (no spec.project) still includes short project briefs.
+  assert.match(asChief, /Long project description/)
+})
+
+test('withCodexNamespace tags deferred tools with x-codex-namespace while keeping core tools eager and compact', () => {
+  const noop = async () => ({})
+  const allCodexTools = {
+    ...withCodexNamespace(
+      credentialTools({ list: noop, use: noop, save: noop, fill: noop } as any),
+      { name: 'brigade_credentials', description: 'Credentials' },
+      true,
+    ),
+    ...withCodexNamespace(
+      libraryTools({
+        access: 'read',
+        libraryDir: '/lib',
+        call: noop,
+        readFile: noop,
+        stageFile: noop,
+        listFiles: noop,
+        renderDesign: noop,
+      } as any),
+      { name: 'brigade_library', description: 'Library' },
+      true,
+      new Set(['search_workspace']),
+    ),
+    ...repoTools(noop as any),
+    ...withCodexNamespace(
+      startedThreadTools(noop as any, { playbook: false }),
+      { name: 'brigade_threads', description: 'Threads' },
+      true,
+    ),
+    ...withCodexNamespace(
+      scheduleTools(noop as any),
+      { name: 'brigade_schedules', description: 'Schedules' },
+      true,
+    ),
+    ...withCodexNamespace(
+      appTools(noop as any, { playbook: false }),
+      { name: 'brigade_apps', description: 'Apps' },
+      true,
+    ),
+    ...withCodexNamespace(
+      boardTools(noop as any, { playbook: false }),
+      { name: 'brigade_board', description: 'Board' },
+      true,
+    ),
+    ...withCodexNamespace(
+      listTools(noop as any),
+      { name: 'brigade_lists', description: 'Lists' },
+      true,
+    ),
+    ...withCodexNamespace(
+      childTools(noop as any, { child: false, follow: true, tree: { level: 0, rootId: 'r' } }),
+      { name: 'brigade_children', description: 'Children' },
+      true,
+    ),
+    ...withCodexNamespace(
+      reviewTools(noop as any),
+      { name: 'brigade_reviews', description: 'Reviews' },
+      true,
+    ),
+    ...withCodexNamespace(
+      playbookInstallTools(noop as any),
+      { name: 'brigade_playbooks', description: 'Playbooks' },
+      true,
+    ),
+    ...withCodexNamespace(
+      goalTools(noop as any, { top: true }),
+      { name: 'brigade_goals', description: 'Goals' },
+      true,
+    ),
+    ...withCodexNamespace(
+      themeTools(noop as any),
+      { name: 'brigade_themes', description: 'Themes' },
+      true,
+    ),
+    ...withCodexNamespace(
+      createMissionTools(noop as any),
+      { name: 'brigade_missions', description: 'Missions' },
+      true,
+    ),
+    ...doneTools(noop as any, { child: false, playbook: false, scheduled: false }),
+    ...withCodexNamespace(
+      previewTools(
+        { start: noop, check: noop, save: noop, stop: noop, logs: noop } as any,
+        {} as any,
+      ),
+      { name: 'brigade_previews', description: 'Previews' },
+      true,
+    ),
+    ...withCodexNamespace(
+      widgetTools({ check: noop, readFile: noop, upload: noop } as any),
+      { name: 'brigade_widgets', description: 'Widgets' },
+      true,
+    ),
+    ask_user: askUserTool,
+    open_ticket: openTicketTool,
+  }
+
+  let eagerCount = 0
+  let deferredCount = 0
+  let eagerBytes = 0
+  for (const [name, t] of Object.entries(allCodexTools)) {
+    const schema = asSchema(t.inputSchema).jsonSchema as Record<string, unknown>
+    if (schema['x-codex-namespace']) {
+      deferredCount++
+    } else {
+      eagerCount++
+      eagerBytes += JSON.stringify({ name, description: t.description, parameters: schema }).length
+    }
+  }
+  assert.ok(
+    deferredCount >= 40,
+    `expected >= 40 deferred Brigade tools on Codex, got ${deferredCount}`,
+  )
+  assert.ok(eagerCount <= 8, `expected <= 8 eager Brigade tools on Codex, got ${eagerCount}`)
+  assert.ok(
+    eagerBytes < 16_000,
+    `expected eager Brigade schemas < 16 KB on Codex, got ${eagerBytes}`,
+  )
+  // search_workspace stays eager; save/fetch/schedule/preview tools are deferred.
   assert.equal(
-    withCodexNamespace(group, { name: 'brigade_library', description: 'Library tools' }, false),
-    group,
+    (asSchema(allCodexTools.search_workspace!.inputSchema).jsonSchema as Record<string, unknown>)[
+      'x-codex-namespace'
+    ],
+    undefined,
+  )
+  assert.deepEqual(
+    (asSchema(allCodexTools.create_schedule!.inputSchema).jsonSchema as Record<string, unknown>)[
+      'x-codex-namespace'
+    ],
+    { name: 'brigade_schedules', description: 'Schedules' },
   )
 })
 
@@ -227,6 +485,278 @@ test('capToolOutput and capTextOutput spool oversized results to .brigade-tool-o
     assert.equal(smallText.truncated, false)
     assert.equal(smallText.text, 'short')
   } finally {
+    await rm(workDir, { recursive: true, force: true })
+  }
+})
+
+test('end-to-end Pi turn: defers non-core Brigade tools and Browser MCP, discovers/calls both, spools huge outputs, and preserves screenshots', async () => {
+  const pi = await loadPi(
+    process.env.PI_TEST_INSTALL_ROOT
+      ? { fromPackage: false, root: process.env.PI_TEST_INSTALL_ROOT }
+      : {},
+  )
+  const configDir = await mkdtemp(join(tmpdir(), 'pi-opt-cfg-'))
+  const workDir = await mkdtemp(join(tmpdir(), 'pi-opt-work-'))
+  await writeFile(
+    join(configDir, '.credentials.json'),
+    JSON.stringify({
+      claudeAiOauth: {
+        accessToken: 'sk-ant-oat01-opt-test-token-aaaaaaaaaaaa',
+        refreshToken: 'sk-ant-ort01-refresh',
+        expiresAt: Date.now() + 8 * 3600_000,
+      },
+    }),
+  )
+
+  type Step = { tool: string; input: object } | { text: string }
+  const sent: { body: any }[] = []
+  const steps: Step[] = [
+    // 1. Discover and invoke a deferred Brigade tool via brigade_tools + brigade_call.
+    { tool: BRIGADE_TOOLS_TOOL, input: { names: ['create_schedule'] } },
+    {
+      tool: BRIGADE_CALL_TOOL,
+      input: { name: 'create_schedule', input: { name: 'Daily digest' } },
+    },
+    // 2. Call a tool that returns a huge text payload -> spooled to .brigade-tool-outputs/.
+    { tool: BRIGADE_CALL_TOOL, input: { name: 'giant_query', input: {} } },
+    // 3. Load deferred browser MCP tool via Pi's native tool_search and take a screenshot.
+    { tool: 'tool_search', input: { query: 'screenshot' } },
+    { tool: 'mcp__browser__browser_take_screenshot', input: {} },
+    { text: 'All optimized flows worked.' },
+  ]
+
+  const readBody = async (req: IncomingMessage) => {
+    const chunks: Buffer[] = []
+    for await (const c of req) chunks.push(c as Buffer)
+    return Buffer.concat(chunks).toString('utf8')
+  }
+
+  let server: Server | undefined
+  try {
+    server = createServer(async (req, res) => {
+      const body = JSON.parse(await readBody(req))
+      sent.push({ body })
+      const step = steps.shift() ?? { text: 'Done.' }
+      const tools: { name: string }[] = body.tools ?? []
+      const usage = { input_tokens: 10, output_tokens: 5 }
+      const events: [string, object][] = [
+        [
+          'message_start',
+          {
+            type: 'message_start',
+            message: {
+              id: `msg_${sent.length}`,
+              type: 'message',
+              role: 'assistant',
+              model: 'claude-opus-5-5',
+              content: [],
+              stop_reason: null,
+              usage,
+            },
+          },
+        ],
+      ]
+      if ('tool' in step) {
+        const name = tools.find((t) => t.name.toLowerCase() === step.tool.toLowerCase())?.name
+        if (!name) {
+          res.writeHead(400, { 'content-type': 'application/json' })
+          return res.end(
+            JSON.stringify({
+              type: 'error',
+              error: {
+                type: 'invalid_request_error',
+                message: `Pi offered no tool ${step.tool}: ${tools.map((t) => t.name).join(', ')}`,
+              },
+            }),
+          )
+        }
+        events.push(
+          [
+            'content_block_start',
+            {
+              type: 'content_block_start',
+              index: 0,
+              content_block: { type: 'tool_use', id: `toolu_${sent.length}`, name, input: {} },
+            },
+          ],
+          [
+            'content_block_delta',
+            {
+              type: 'content_block_delta',
+              index: 0,
+              delta: { type: 'input_json_delta', partial_json: JSON.stringify(step.input) },
+            },
+          ],
+        )
+      } else {
+        events.push(
+          [
+            'content_block_start',
+            { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+          ],
+          [
+            'content_block_delta',
+            {
+              type: 'content_block_delta',
+              index: 0,
+              delta: { type: 'text_delta', text: step.text },
+            },
+          ],
+        )
+      }
+      events.push(
+        ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+        [
+          'message_delta',
+          {
+            type: 'message_delta',
+            delta: { stop_reason: 'tool' in step ? 'tool_use' : 'end_turn' },
+            usage: { output_tokens: 5 },
+          },
+        ],
+        ['message_stop', { type: 'message_stop' }],
+      )
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.end(
+        events.map(([ev, data]) => `event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`).join(''),
+      )
+    })
+    await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done))
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+
+    const scheduledCalls: unknown[] = []
+    const rawTools = {
+      search_workspace: tool({
+        description: 'Search workspace.',
+        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } } }),
+        execute: async () => ({ results: [] }),
+      }),
+      create_schedule: tool({
+        description: 'Create a recurring schedule.',
+        inputSchema: jsonSchema({
+          type: 'object',
+          properties: { name: { type: 'string' } },
+          required: ['name'],
+        }),
+        execute: async (input) => {
+          scheduledCalls.push(input)
+          return { id: 'sched-1' }
+        },
+      }),
+      giant_query: tool({
+        description: 'Returns a massive payload to verify spooling.',
+        inputSchema: jsonSchema({ type: 'object', properties: {} }),
+        execute: async () => 'row-data-'.repeat(4_000),
+      }),
+      // Extra non-core tools that should all be hidden behind brigade_tools/brigade_call.
+      ...Object.fromEntries(
+        Array.from({ length: 25 }, (_, i) => [
+          `extra_brigade_tool_${i}`,
+          tool({
+            description: `Extra tool ${i} with verbose docs `.repeat(8),
+            inputSchema: jsonSchema({ type: 'object', properties: { arg: { type: 'string' } } }),
+            execute: async () => 'ok',
+          }),
+        ]),
+      ),
+      [OPEN_TICKET_TOOL]: openTicketTool,
+    }
+
+    const { tools: proxiedTools, proxied } = piToolProxy(rawTools)
+    const account: AccountRef = { id: 'acc-pi-opt', provider: 'claude_code', source: 'machine' }
+    const fixture = fileURLToPath(new URL('./fixtures/screenshot-mcp.ts', import.meta.url))
+    const agent = new HarnessAgent({
+      harness: createPiHarness({
+        pi,
+        account,
+        effort: undefined,
+        mcpServers: {
+          browser: {
+            type: 'stdio',
+            command: process.execPath,
+            args: ['--import', import.meta.resolve('tsx'), fixture],
+            exposure: 'deferred',
+          },
+        },
+        skills: [],
+        outputGuard: { workDir, maxChars: 2_000 },
+        credentials: loginCredentials(account, { env: { CLAUDE_CONFIG_DIR: configDir } }),
+        providers: { anthropic: { baseUrl } } as never,
+      }),
+      tools: proxiedTools,
+      toolApproval: Object.fromEntries(
+        Object.keys(proxiedTools).map((name) => [name, 'not-applicable' as const]),
+      ),
+      model: piModel(account, 'claude-opus-5-5'),
+      instructions: `You are Neon.\n\n${piAppToolsNote(proxied)}`,
+      permissionMode: 'allow-all',
+      sandboxConfig: { workDir: '.' },
+    })
+    const sandbox = createLocalSandboxSession({
+      id: `pi-opt-${Date.now()}`,
+      workingDirectory: workDir,
+      port: await freePort(),
+      env: { PATH: process.env.PATH ?? '', HOME: workDir },
+      shell: 'bash',
+    })
+    const session = await agent.createSession({
+      sessionId: `pi-opt-${Date.now()}`,
+      sandboxSession: sandbox,
+    })
+    const events: AgentEvent[] = []
+    try {
+      const mapper = new EventMapper((e) => events.push({ ...e, at: '' } as AgentEvent))
+      const result = await agent.stream({ session, prompt: 'Run all optimized checks' })
+      for await (const part of result.fullStream) mapper.map(part)
+      assert.equal(mapper.error, undefined)
+
+      // Turn 1 wire payload: deferred Brigade tools & deferred Browser MCP tool are NOT sent eagerly.
+      const initialToolNames: string[] = (sent[0]!.body.tools ?? []).map((t: { name: string }) =>
+        t.name.toLowerCase(),
+      )
+      assert.ok(!initialToolNames.includes('create_schedule'), 'create_schedule must be deferred')
+      assert.ok(
+        !initialToolNames.includes('extra_brigade_tool_0'),
+        'non-core Brigade tools must be deferred',
+      )
+      assert.ok(
+        !initialToolNames.includes('mcp__browser__browser_take_screenshot'),
+        'deferred browser MCP tool must not be eager on request 1',
+      )
+      assert.ok(initialToolNames.includes(BRIGADE_TOOLS_TOOL))
+      assert.ok(initialToolNames.includes(BRIGADE_CALL_TOOL))
+      assert.ok(initialToolNames.includes('tool_search'))
+
+      // Deferred Brigade tool executed and EventMapper unwrapped it to its real name.
+      assert.deepEqual(scheduledCalls, [{ name: 'Daily digest' }])
+      assert.ok(
+        events.some(
+          (e) => e.type === 'tool.finished' && e.toolName === 'create_schedule' && !e.isError,
+        ),
+      )
+
+      // Giant tool output was spooled to .brigade-tool-outputs/ instead of flooding request 4.
+      const afterGiant = JSON.stringify(sent[3]!.body.messages)
+      assert.match(afterGiant, /\.brigade-tool-outputs\//)
+      assert.ok(
+        afterGiant.length < 12_000,
+        `giant payload should be capped, got ${afterGiant.length}`,
+      )
+
+      // Deferred browser MCP tool was loaded via tool_search and returned its image intact.
+      const afterShot = JSON.stringify(sent[5]!.body.messages)
+      assert.match(afterShot, /"type":"image"/)
+      assert.match(afterShot, /image\/png/)
+      assert.ok(
+        events.some((e) => e.type === 'message.done' && /All optimized flows worked/.test(e.text)),
+      )
+    } finally {
+      await session.destroy().catch(() => undefined)
+      await sandbox.destroy()
+    }
+  } finally {
+    if (server) await new Promise<void>((done) => server!.close(() => done()))
+    await rm(configDir, { recursive: true, force: true })
     await rm(workDir, { recursive: true, force: true })
   }
 })
