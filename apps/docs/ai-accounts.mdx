@@ -4,7 +4,7 @@ description: 'Sign in your Claude, ChatGPT and Google plans or add an OpenRouter
 ---
 
 If you bring your own AI, use your Claude plan with Claude Code, ChatGPT with Codex, Google AI with
-Antigravity, or an OpenRouter key with Pi. Manage these accounts in **Settings → AI Accounts**.
+Antigravity, or OpenRouter and OpenAI-compatible endpoints with Pi. Manage these accounts in **Settings → AI Accounts**.
 On AI included, Brigade provides access to the included models.
 
 ## Add an account
@@ -109,13 +109,17 @@ computers, including the cloud computer, but not on Windows. Google's guidance a
 while a person drives the session, which routines and background work go past: Google may suspend an account used
 this way.
 
-**Pi** only runs models through OpenRouter. To use your own key, choose **Add OpenRouter account**
-and paste a key from OpenRouter's keys page. Pi charges your OpenRouter credits. On AI included,
-Brigade provides the key and usage comes out of your plan's credits.
+**Pi** supports two ways to connect a model.
 
-If your teammate previously used a subscription or custom endpoint through Pi, choose an OpenRouter
-model on its **Profile** tab. To keep using your Claude or ChatGPT subscription, choose Claude Code
-or Codex instead.
+- **OpenRouter** — Choose **Add OpenRouter account** and paste your key. Usage comes out of your
+  OpenRouter credits. On AI included, Brigade provides the key for included models and charges
+  usage against your plan's credits.
+- **OpenAI-compatible endpoint** — Choose **Add OpenAI-compatible endpoint**, enter the API base
+  URL and paste the key, or choose **No key needed** for a local server. Pick one of the endpoint's
+  models under **Pi** on the teammate's **Profile** tab. Cloud computers require a public HTTPS
+  address. To use a local server such as Ollama, run the teammate on that computer.
+
+For Claude or ChatGPT subscriptions, choose Claude Code or Codex on the teammate's **Profile** tab.
 
 Your key stays on the computer and never reaches the teammate's files or commands.
 

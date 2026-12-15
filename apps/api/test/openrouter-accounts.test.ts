@@ -220,19 +220,24 @@ describe(
       }
     })
 
-    test("an endpoint's model cannot run even with a matching account", async () => {
+    test("an endpoint's model runs on its own endpoint only, never another one", async () => {
       const { specFor, loadThread } = await import('../src/thread-spec.js')
       await open(true)
-      // The default endpoint is Together, and the thread last ran there: neither key may run it.
+      // The default endpoint is Together, and the thread last ran there: Groq's model runs on Groq.
       const id = await thread('pi', endpointModel(accounts.groq, 'llama-4'), accounts.together)
-      await assert.rejects(specFor(db, await loadThread(db, id)), /Pi runs only OpenRouter/)
+      const spec = await specFor(db, await loadThread(db, id))
+      assert.deepEqual(spec.account, { id: accounts.groq, provider: 'endpoint', source: 'brigade' })
+      assert.deepEqual(spec.fallbacks, [])
     })
 
     test("an endpoint's model whose account is gone does not run", async () => {
       const { specFor, loadThread } = await import('../src/thread-spec.js')
       await open(true)
       const id = await thread('pi', endpointModel('gone_account', 'llama-4'), null)
-      await assert.rejects(specFor(db, await loadThread(db, id)), /Pi runs only OpenRouter/)
+      await assert.rejects(
+        specFor(db, await loadThread(db, id)),
+        /No OpenAI-compatible endpoint account/,
+      )
     })
 
     test('without the feature, it does not run', async () => {

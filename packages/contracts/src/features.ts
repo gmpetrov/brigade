@@ -1,3 +1,4 @@
+import { accountRuns } from './included-runs.js'
 import { loginOf, type HarnessRun } from './models.js'
 
 // Features hidden until they are ready (docs/feature-flags.md): each is declared here, with
@@ -93,11 +94,13 @@ export const FEATURES = {
     default: false,
   },
   pi_harness: {
-    description: 'Legacy Pi flag. Like pi_api_keys, it allows only OpenRouter models.',
+    description:
+      'Legacy Pi flag. Like pi_api_keys, it allows OpenRouter and OpenAI-compatible endpoints.',
     default: false,
   },
   pi_api_keys: {
-    description: 'Pi with an OpenRouter key, including the managed AI included account.',
+    description:
+      'Pi with an OpenAI-compatible endpoint or an OpenRouter key, including the managed AI included account.',
     default: false,
   },
   themes: {
@@ -136,11 +139,21 @@ const holds = (features: Features, feature: Feature) =>
 export const piOpen = (features: Features) =>
   holds(features, 'pi_harness') || holds(features, 'pi_api_keys')
 
-export const piRunsOn = (features: Features, login: string) =>
-  piOpen(features) && login === 'openrouter'
+const piProvider = (provider: string) => provider === 'openrouter' || provider === 'endpoint'
+
+// Check persisted specs too, including the account id encoded in endpoint models.
+export const piAccountRuns = (
+  account: { id: string; provider: string; included?: boolean | null },
+  model: string | null,
+) =>
+  piProvider(account.provider) &&
+  account.provider === loginOf('pi', model) &&
+  accountRuns(account, 'pi', model)
+
+export const piRunsOn = (features: Features, login: string) => piOpen(features) && piProvider(login)
 
 export const PI_KEYS_ONLY =
-  'Pi runs only OpenRouter models. Pick an OpenRouter model under Pi, or use Claude Code or Codex with your subscription.'
+  'Pi runs only OpenRouter and OpenAI-compatible endpoint models. Use Claude Code or Codex for subscriptions.'
 
 export const harnessClosed = (run: HarnessRun, features: Features) =>
   run.harness === 'pi' && piOpen(features)

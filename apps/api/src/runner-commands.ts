@@ -6,7 +6,7 @@
 // So an API restart, a cloud computer slow to start, or a connection that died before anyone
 // noticed loses nothing. Nothing is dropped silently either: a command not through in 24 hours
 // opens a ticket. A runner too old to acknowledge takes each command once, as before.
-import { OUTBOX_PROTOCOL, loginOf, PI_KEYS_ONLY, type ApiToRunner } from '@brigade/contracts'
+import { OUTBOX_PROTOCOL, piAccountRuns, PI_KEYS_ONLY, type ApiToRunner } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { chiefGateOf, chiefOpenIn, keepForPass, keepInOrder, passOfCommand } from './chief-order.js'
 import { prisma, scoped } from './db.js'
@@ -176,7 +176,7 @@ export async function commandExpired(id: string) {
 }
 
 // Stored commands keep their original specs across deployments. A runner that predates
-// the OpenRouter restriction must never see a subscription spec, even as a follow-up.
+// the subscription restriction must never see a subscription spec, even as a follow-up.
 export function blockedPiCommand(message: DurableCommand) {
   if (!('thread' in message)) return false
   const specs =
@@ -184,9 +184,9 @@ export function blockedPiCommand(message: DurableCommand) {
   return specs.some(
     (spec) =>
       spec.teammate?.harness === 'pi' &&
-      (loginOf('pi', spec.teammate.model) !== 'openrouter' ||
-        spec.account.provider !== 'openrouter' ||
-        spec.fallbacks.some((account) => account.provider !== 'openrouter')),
+      [spec.account, ...spec.fallbacks].some(
+        (account) => !piAccountRuns(account, spec.teammate.model),
+      ),
   )
 }
 

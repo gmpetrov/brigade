@@ -226,7 +226,7 @@ export const teammates = new Hono<AppEnv>()
           name: t.name,
           instructions: t.instructions,
           harness: chief?.harness ?? 'claude_code',
-          // Keep the chief's explicit OpenRouter model.
+          // Keep the chief's explicit Pi model.
           ...(chief?.harness === 'pi' ? { model: chief.model } : {}),
           permissionPolicy: { connectorWrites: 'ask' },
         } as never,

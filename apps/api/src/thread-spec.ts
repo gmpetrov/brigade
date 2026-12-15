@@ -344,7 +344,7 @@ export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: 
 }
 
 /**
- * Both Pi flags allow only OpenRouter. A runner older than PI_PROTOCOL could not read
+ * Both Pi flags allow OpenRouter and OpenAI-compatible endpoints. A runner older than PI_PROTOCOL could not read
  * its spec. On an OpenRouter model, on one that knows OpenRouter accounts (OPENROUTER_PROTOCOL).
  */
 async function piAllowed(thread: LoadedThread, login: HarnessId) {
