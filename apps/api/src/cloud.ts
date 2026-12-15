@@ -196,6 +196,15 @@ function refusedByProvider(error: unknown) {
  * (`backing_up`). Once switched, its new VM is the computer's own: it starts as any does, its
  * backups still being put back (`restoring`) or not.
  */
+/** Whether a computer is still `starting` (a start under way was not overtaken by a stop). */
+async function stillStarting(computerId: string) {
+  const computer = await prisma.computer.findUnique({
+    where: { id: computerId },
+    select: { status: true },
+  })
+  return computer?.status === 'starting'
+}
+
 async function stillItsVm(computerId: string, ref: ComputerRef) {
   const computer = await prisma.computer.findUnique({ where: { id: computerId } })
   const current = computer && refOf(computer)
@@ -456,9 +465,13 @@ async function bringUp(computerId: string) {
     )
     // Asked again right before boat resumes it, once a stop it waited on is over: a replacement
     // may have taken the computer to a new VM meanwhile, and its old one must stay off.
-    const started = await cloud.start(ref, { proceed: () => stillItsVm(computer.id, ref) })
+    // And only while it is still starting: a stop meanwhile (its plan ended, say) is not undone
+    // by a resume boat is asked again for.
+    const started = await cloud.start(ref, {
+      proceed: async () => (await stillStarting(computer.id)) && stillItsVm(computer.id, ref),
+    })
     if (started?.cancelled) {
-      console.warn(`start of ${computer.id} cancelled: it is being moved to a new VM`)
+      console.warn(`start of ${computer.id} cancelled: stopped, or moved to a new VM, meanwhile`)
       return 'cancelled' as const
     }
     await runStarted(run, ref.id, started)

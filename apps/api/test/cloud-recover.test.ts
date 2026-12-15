@@ -866,6 +866,26 @@ test('a stop while a failed start asks boat is kept', { skip }, async () => {
   }
 })
 
+// Review: a stop while a start is under way (its plan ended, say) is never undone by its resume.
+test('a computer stopped while its start waits is not resumed', { skip }, async () => {
+  const computer = await runningComputer(30)
+  await prisma.computer.update({ where: { id: computer.id }, data: { status: 'stopped' } })
+  const sandbox = sandboxOf(computer)
+  boat.states.set(sandbox, 'archived')
+  await inHub(() => cloud.ensureRunning(computer.id))
+  // The start's first read of boat waits while the computer is stopped.
+  let reached!: () => void
+  const asked = new Promise<void>((resolve) => (reached = resolve))
+  let release!: () => void
+  boat.holding = { sandbox, until: new Promise((resolve) => (release = resolve)), reached }
+  await asked
+  await prisma.computer.update({ where: { id: computer.id }, data: { status: 'stopped' } })
+  release()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  assert.ok(!boat.resumes.includes(sandbox))
+  assert.equal(await statusOf(computer.id), 'stopped')
+})
+
 test('a runner back while boat is asked is left running', { skip }, async () => {
   const computer = await runningComputer(30)
   const hub = localHub(workspaceId)

@@ -228,6 +228,8 @@ export function createBoatProvider(options: {
       let readyBy = Date.now() + resumeWait.forMs
       let archiving = false
       let lastError: unknown = null
+      // Whether the last resume's answer was lost on the way (boat may or may not have taken it).
+      let resumeLost = false
       for (;;) {
         // A read lost on the way (a 503, a 429, a dropped connection) is asked again, within the
         // wait under way (the archiving one while boat archives): one failed read no longer fails
@@ -235,13 +237,25 @@ export function createBoatProvider(options: {
         const sandbox = await boat.get({ sandboxId }).then(
           (answer) => answer.sandbox,
           (error: unknown) => {
-            if (!transient(error) || Date.now() >= (archiving ? archivedBy : readyBy)) throw error
+            if (
+              !transient(error) ||
+              Date.now() >= (archiving && tries === 0 ? archivedBy : readyBy)
+            )
+              throw error
             lastError = error
             return null
           },
         )
         if (sandbox) archiving = sandbox.state === 'archiving'
         if (sandbox && READY.includes(sandbox.state)) return { resumedAt }
+        // Stopping or stopped after a resume boat took: a stop came meanwhile (its plan ended,
+        // say), never undone by resuming it again.
+        if (
+          sandbox &&
+          tries > 0 &&
+          (sandbox.state === 'archiving' || (sandbox.state === 'archived' && !resumeLost))
+        )
+          throw new Error(`boat stopped ${sandboxId} after its resume (${sandbox.state})`)
         if (sandbox && (sandbox.state === 'archived' || sandbox.state === 'error')) {
           if (tries >= resumeTries)
             throw new Error(
@@ -258,9 +272,11 @@ export function createBoatProvider(options: {
           resumedAt = new Date()
           // A resume refused outright (a 4xx other than 429) is thrown; one lost on the way is
           // not, even the last: the next read says whether boat took it.
+          resumeLost = false
           await boat.resume({ sandboxId, noEnv: true }).catch((error: unknown) => {
             if (!transient(error)) throw error
             lastError = error
+            resumeLost = true
           })
         } else if (archiving) {
           if (Date.now() + archivingWait.everyMs > archivedBy)

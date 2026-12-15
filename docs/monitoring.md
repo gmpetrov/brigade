@@ -192,7 +192,9 @@ included, is not a failure: the next read says whether boat took it. A read lost
 does not end the wait under way, and a status read lost on the way is asked twice more. A start
 that fails all the same marks the computer `error` only when boat does not have it up then (up,
 it is `running`, and its runner's hello or the idle check takes it from there), and only while
-it is still `starting`: a stop meanwhile stays.
+it is still `starting`: a stop meanwhile stays. Nor is a stop undone by a resume: each resume,
+retries included, is asked only while the computer is still `starting`, and a VM boat shows
+stopping or stopped after a resume it took fails the start at once, never resumed again.
 
 The counts are in the Api object's memory (`src/ops/failures.ts`). A restart forgets them,
 which only delays an alert. An open alert's end does not depend on them: its row keeps when

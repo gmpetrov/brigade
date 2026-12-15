@@ -623,3 +623,31 @@ test("a status read lost on the way is asked again, boat's refusal is not", asyn
   await assert.rejects(refused.provider.status({ provider: 'boat', id: 'sb1' }))
   assert.equal(refused.asks(), 1)
 })
+
+// Review: a stop that comes after a resume boat took is never undone by resuming again, and a VM
+// stopping after its resume fails the start at once rather than waiting the archiving wait.
+test('a VM stopped after its resume is not resumed again', async () => {
+  const stopped = resuming(['archived', 'archived'])
+  await assert.rejects(
+    stopped.provider.start({ provider: 'boat', id: 'sb1' }),
+    /stopped sb1 after its resume/,
+  )
+  assert.equal(stopped.resumesAsked(), 1)
+  const stopping = resuming(['archived', 'provisioning', 'archiving'])
+  await assert.rejects(
+    stopping.provider.start({ provider: 'boat', id: 'sb1' }),
+    /stopped sb1 after its resume \(archiving\)/,
+  )
+  assert.equal(stopping.resumesAsked(), 1)
+})
+
+test('a retry asks proceed again', async () => {
+  const again = resuming(['archived', 'error'])
+  let asks = 0
+  const started = await again.provider.start(
+    { provider: 'boat', id: 'sb1' },
+    { proceed: async () => ++asks < 2 },
+  )
+  assert.deepEqual(started, { resumedAt: null, cancelled: true })
+  assert.equal(again.resumesAsked(), 1)
+})
