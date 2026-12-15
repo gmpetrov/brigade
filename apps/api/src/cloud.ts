@@ -486,17 +486,16 @@ async function bringUp(computerId: string) {
       console.error(`starting ${computer.id} failed: ${await providerReason(error)}`, error)
       // Up at its provider all the same (its wait ran out as it came up): running, so its runner's
       // hello or the idle check takes it from there, rather than down until the next message.
+      // Either way, only while still starting: a stop meanwhile (its plan ended, say) stays.
       const status = await cloud.status(ref).catch(() => null)
-      if (status === 'running') {
+      if (status === 'running')
         console.warn(`computer ${computer.id}: its start failed, but it is up at boat: running`)
-        const up = await prisma.computer.updateMany({
-          where: { id: computer.id, status: 'starting' },
-          data: { status: 'running' },
-        })
-        if (up.count) currentHub(computer.workspaceId).broadcastComputer(computer.id, 'running')
-        return
-      }
-      await setStatus(computer, 'error')
+      const now = status === 'running' ? 'running' : 'error'
+      const marked = await prisma.computer.updateMany({
+        where: { id: computer.id, status: 'starting' },
+        data: { status: now },
+      })
+      if (marked.count) currentHub(computer.workspaceId).broadcastComputer(computer.id, now)
     })
     .finally(() => starting.delete(computer.id))
 }

@@ -537,3 +537,89 @@ test('a read lost while waiting for the VM does not fail the start', async () =>
   })
   assert.ok((await provider.start({ provider: 'boat', id: 'sb1' })).resumedAt)
 })
+
+// Review of the change above: retries do not extend the wait from the first resume, the last
+// resume lost on the way is still waited for, a lost read while boat archives is judged by the
+// archiving wait, and a status read lost on the way is asked again.
+test('retries of a resume share one wait from the first', async () => {
+  // Back in error each time, slowly: the wait (60 ms) runs out before the third try.
+  const calls: string[] = []
+  const send = (async (url: string | URL | Request, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname
+    calls.push(`${init?.method ?? 'GET'} ${path}`)
+    if (init?.method !== 'POST') await new Promise((resolve) => setTimeout(resolve, 25))
+    return new Response(JSON.stringify({ sandbox: { id: 'sb1', state: 'error' } }), {
+      headers: { 'content-type': 'application/json' },
+    })
+  }) as typeof fetch
+  const provider = createBoatProvider({
+    apiKey: 'key',
+    basePath: 'https://boat.test/api/v1',
+    send,
+    resumeWait: { forMs: 60, everyMs: 2 },
+    resumeTries: 10,
+  })
+  await assert.rejects(provider.start({ provider: 'boat', id: 'sb1' }), /did not bring sb1 up/)
+  assert.ok(calls.filter((call) => call.endsWith('/resume')).length < 10)
+})
+
+test('the last resume, lost on the way, is still waited for', async () => {
+  // Three resumes, the last one's answer lost (a 503) though boat took it: up, not a failure.
+  const lost = resuming(['archived', 'error', 'error', 'provisioning', 'ready'], [200, 200, 503])
+  assert.ok((await lost.provider.start({ provider: 'boat', id: 'sb1' })).resumedAt)
+  assert.equal(lost.resumesAsked(), 3)
+})
+
+test('a read lost while boat archives is judged by the archiving wait', async () => {
+  let reads = 0
+  const send = (async (_url: string | URL | Request, init?: RequestInit) => {
+    if (init?.method === 'POST')
+      return new Response(JSON.stringify({ sandbox: { id: 'sb1', state: 'provisioning' } }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    reads++
+    // Archiving past the resume wait (20 ms), with a read lost after it.
+    if (reads === 8) return new Response('unavailable', { status: 503 })
+    const state = reads < 12 ? 'archiving' : reads === 12 ? 'archived' : 'ready'
+    return new Response(JSON.stringify({ sandbox: { id: 'sb1', state } }), {
+      headers: { 'content-type': 'application/json' },
+    })
+  }) as typeof fetch
+  const provider = createBoatProvider({
+    apiKey: 'key',
+    basePath: 'https://boat.test/api/v1',
+    send,
+    resumeWait: { forMs: 20, everyMs: 2 },
+    archivingWait: { forMs: 5_000, everyMs: 5 },
+  })
+  assert.ok((await provider.start({ provider: 'boat', id: 'sb1' })).resumedAt)
+})
+
+test("a status read lost on the way is asked again, boat's refusal is not", async () => {
+  const replying = (statuses: number[]) => {
+    let asks = 0
+    const send = (async () => {
+      const status = statuses[asks++] ?? 200
+      if (status !== 200) return new Response('no', { status })
+      return new Response(JSON.stringify({ sandbox: { id: 'sb1', state: 'archived' } }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    }) as typeof fetch
+    const provider = createBoatProvider({
+      apiKey: 'key',
+      basePath: 'https://boat.test/api/v1',
+      send,
+      statusRetryMs: 1,
+    })
+    return { provider, asks: () => asks }
+  }
+  const lost = replying([503, 429])
+  assert.equal(await lost.provider.status({ provider: 'boat', id: 'sb1' }), 'stopped')
+  assert.equal(lost.asks(), 3)
+  const down = replying([503, 503, 503])
+  await assert.rejects(down.provider.status({ provider: 'boat', id: 'sb1' }))
+  assert.equal(down.asks(), 3)
+  const refused = replying([404])
+  await assert.rejects(refused.provider.status({ provider: 'boat', id: 'sb1' }))
+  assert.equal(refused.asks(), 1)
+})

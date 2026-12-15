@@ -56,6 +56,12 @@ export const BOAT_ARCHIVING_WAIT = { forMs: 30 * 60_000, everyMs: 5_000 }
  */
 export const BOAT_RESUME_WAIT = { forMs: 15 * 60_000, everyMs: 3_000 }
 
+/**
+ * A preview machine's start waits less, as before: the operation holds its machine for CLAIM_MS
+ * (10 minutes, apps/api/src/preview-machines.ts), and a start must end within it.
+ */
+export const BOAT_MACHINE_RESUME_WAIT = { forMs: 5 * 60_000, everyMs: 3_000 }
+
 /** How many times a start asks boat to resume a VM whose resume failed (back in error or archived). */
 export const BOAT_RESUME_TRIES = 3
 
@@ -73,6 +79,16 @@ export function transient(error: unknown): boolean {
   if (response instanceof Response) return response.status === 429 || response.status >= 500
   return true
 }
+
+/** A request given up on for its deadline (boatDeadlineMs), or its caller's signal. */
+const timedOut = (error: unknown) =>
+  (error as { name?: string } | null)?.name === 'TimeoutError' ||
+  (error as { name?: string } | null)?.name === 'AbortError' ||
+  ((error as { cause?: { name?: string } } | null)?.cause?.name ?? '') === 'TimeoutError'
+
+/** How many times status() asks boat, and how long it waits between asks. */
+const STATUS_TRIES = 3
+const STATUS_RETRY_MS = 2_000
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : error ? String(error) : 'no answer'
@@ -176,12 +192,14 @@ export function createBoatProvider(options: {
   archivingWait?: { forMs: number; everyMs: number }
   resumeWait?: { forMs: number; everyMs: number }
   resumeTries?: number
+  statusRetryMs?: number
 }): ComputerProvider {
   const boat = boatClient(options.apiKey, options.basePath, options.send)
   const desktopWait = options.desktopWait ?? BOAT_DESKTOP_WAIT
   const archivingWait = options.archivingWait ?? BOAT_ARCHIVING_WAIT
   const resumeWait = options.resumeWait ?? BOAT_RESUME_WAIT
   const resumeTries = options.resumeTries ?? BOAT_RESUME_TRIES
+  const statusRetryMs = options.statusRetryMs ?? STATUS_RETRY_MS
 
   return {
     async create(spec) {
@@ -202,41 +220,49 @@ export function createBoatProvider(options: {
       const sandboxId = idOf(ref)
       // A stop snapshots the disk first; resume once that has finished. A failed resume leaves
       // the sandbox in 'error' (or still 'archived'): resuming again is boat's remedy, up to
-      // BOAT_RESUME_TRIES times. While boat brings it up, it is waited for up to resumeWait.
+      // BOAT_RESUME_TRIES times. From the first resume (or from now, for a VM already on its way
+      // up), it is waited for up to resumeWait in all: retries do not extend it.
       let resumedAt: Date | null = null
       let tries = 0
       const archivedBy = Date.now() + archivingWait.forMs
       let readyBy = Date.now() + resumeWait.forMs
+      let archiving = false
       let lastError: unknown = null
       for (;;) {
-        // A request lost on the way (a 503, a 429, a dropped connection) is asked again, within
-        // the wait: one failed read no longer fails the whole start.
+        // A read lost on the way (a 503, a 429, a dropped connection) is asked again, within the
+        // wait under way (the archiving one while boat archives): one failed read no longer fails
+        // the whole start.
         const sandbox = await boat.get({ sandboxId }).then(
           (answer) => answer.sandbox,
           (error: unknown) => {
-            if (!transient(error) || Date.now() >= readyBy) throw error
+            if (!transient(error) || Date.now() >= (archiving ? archivedBy : readyBy)) throw error
             lastError = error
             return null
           },
         )
+        if (sandbox) archiving = sandbox.state === 'archiving'
         if (sandbox && READY.includes(sandbox.state)) return { resumedAt }
         if (sandbox && (sandbox.state === 'archived' || sandbox.state === 'error')) {
           if (tries >= resumeTries)
             throw new Error(
               `boat did not resume ${sandboxId} after ${tries} tries (${sandbox.state}${lastError ? `; last: ${errorText(lastError)}` : ''})`,
             )
+          if (tries > 0 && Date.now() + resumeWait.everyMs > readyBy)
+            throw new Error(
+              `boat did not bring ${sandboxId} up within ${Math.round(resumeWait.forMs / 60_000)} min (${sandbox.state} after ${tries} tries)`,
+            )
           if (options?.proceed && !(await options.proceed()))
             return { resumedAt: null, cancelled: true }
+          if (tries === 0) readyBy = Date.now() + resumeWait.forMs
           tries += 1
           resumedAt = new Date()
-          readyBy = Date.now() + resumeWait.forMs
-          // A resume refused outright (a 4xx other than 429) is not tried again; one lost on the
-          // way is: the next read says whether it went through.
+          // A resume refused outright (a 4xx other than 429) is thrown; one lost on the way is
+          // not, even the last: the next read says whether boat took it.
           await boat.resume({ sandboxId, noEnv: true }).catch((error: unknown) => {
-            if (!transient(error) || tries >= resumeTries) throw error
+            if (!transient(error)) throw error
             lastError = error
           })
-        } else if (sandbox?.state === 'archiving') {
+        } else if (archiving) {
           if (Date.now() + archivingWait.everyMs > archivedBy)
             throw new Error(
               `boat still archiving ${sandboxId} after ${Math.round(archivingWait.forMs / 60_000)} min`,
@@ -335,7 +361,20 @@ export function createBoatProvider(options: {
     },
 
     async status(ref): Promise<ComputerStatus> {
-      const { sandbox } = await boat.get({ sandboxId: idOf(ref) })
+      // An answer lost on the way (a 429, a 5xx, a dropped connection) is asked again, twice: a
+      // single 503 on a wake's first check marked the computer down. Not a request that ran out
+      // of time (a minute each), which would hold the minute's checks.
+      const sandboxId = idOf(ref)
+      let tries = 0
+      const { sandbox } = await (async function read(): Promise<{ sandbox: { state: string } }> {
+        try {
+          return await boat.get({ sandboxId })
+        } catch (error) {
+          if (++tries >= STATUS_TRIES || !transient(error) || timedOut(error)) throw error
+          await sleep(statusRetryMs)
+          return read()
+        }
+      })()
       switch (sandbox.state) {
         case 'ready':
         case 'idle':
@@ -388,7 +427,7 @@ export function createBoatMachines(options: {
 }): MachineProvider {
   const boat = boatClient(options.apiKey, options.basePath, options.send)
   // Starting, stopping, destroying and keeping alive are a cloud computer's.
-  const computers = createBoatProvider(options)
+  const computers = createBoatProvider({ ...options, resumeWait: BOAT_MACHINE_RESUME_WAIT })
 
   return {
     size: MACHINE_SIZE,

@@ -77,6 +77,8 @@ const boat = {
   ran: [] as { sandbox: string; command: string }[],
   /** Sandboxes whose next resume fails (a 400), once: brought up all the same, or left down. */
   refuseResumeOnce: new Map<string, 'up' | 'down'>(),
+  /** Called as a resume is refused, before boat answers. */
+  onRefusedResume: null as ((sandbox: string) => void) | null,
 }
 const longAgo = () => new Date(Date.now() - 2 * 60 * MIN)
 const conflict = (code: string) =>
@@ -128,6 +130,7 @@ Object.assign(BoatApi.prototype, {
     const refused = boat.refuseResumeOnce.get(sandboxId)
     boat.refuseResumeOnce.delete(sandboxId)
     if (refused !== 'down') boat.states.delete(sandboxId)
+    if (refused) boat.onRefusedResume?.(sandboxId)
     if (refused)
       throw Object.assign(new Error('Response returned an error code'), {
         response: new Response('bad request', { status: 400 }),
@@ -836,6 +839,32 @@ test(
     assert.equal(await until(other.id, 'error'), 'error')
   },
 )
+
+// Review of the change above: a stop while its start's failure asks boat how the computer is (its
+// plan ended, say) is kept, not overwritten with error.
+test('a stop while a failed start asks boat is kept', { skip }, async () => {
+  const computer = await runningComputer(30)
+  await prisma.computer.update({ where: { id: computer.id }, data: { status: 'stopped' } })
+  const sandbox = sandboxOf(computer)
+  boat.states.set(sandbox, 'archived')
+  boat.refuseResumeOnce.set(sandbox, 'down')
+  let reached!: () => void
+  const asked = new Promise<void>((resolve) => (reached = resolve))
+  let release!: () => void
+  boat.onRefusedResume = (id) => {
+    boat.holding = { sandbox: id, until: new Promise((resolve) => (release = resolve)), reached }
+  }
+  try {
+    await inHub(() => cloud.ensureRunning(computer.id))
+    await asked
+    await prisma.computer.update({ where: { id: computer.id }, data: { status: 'stopped' } })
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.equal(await statusOf(computer.id), 'stopped')
+  } finally {
+    boat.onRefusedResume = null
+  }
+})
 
 test('a runner back while boat is asked is left running', { skip }, async () => {
   const computer = await runningComputer(30)
