@@ -30,6 +30,8 @@ import { movesOn } from '../move.js'
 import { noteFailure } from '../ops/failures.js'
 import {
   asOfNow,
+  blockedPiCommand,
+  rejectPiCommand,
   commandMessage,
   isDurable,
   keepCommand,
@@ -649,6 +651,7 @@ export class WorkspaceHub {
     // A turn kept before its workspace's deletion began: held, pending, until the deletion is
     // done (and the command with it) or has failed.
     if (kept.type === 'thread.prompt' && (await beingDeleted(this.workspaceId))) return
+    if (blockedPiCommand(kept)) return rejectPiCommand(computerId, kept.commandId)
     // A runner too old to take it: it stays pending for one that is updated (MOOT_AFTER_MS).
     if (kept.type === 'thread.settle' && protocol < SETTLE_PROTOCOL) return
     // A side chat's (ThreadSpec.side), queued while its computer was away, for a runner too old
@@ -660,6 +663,9 @@ export class WorkspaceHub {
     // Claimed, as it is now (runner-commands.ts).
     const claimed = await noteSent(kept.commandId, protocol)
     if (!claimed) return
+    // Check the actual claimed payload as well: it may have changed since we read the queue.
+    if (blockedPiCommand(claimed))
+      return rejectPiCommand(computerId, kept.commandId, protocol < OUTBOX_PROTOCOL)
     // Built before its thread last arrived here: brought up to date.
     const message = await asOfNow(computerId, claimed)
     if (!message) return

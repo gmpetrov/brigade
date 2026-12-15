@@ -1,7 +1,6 @@
-// Pi (@ai-sdk/harness-pi), behind the pi_harness feature (docs/harnesses.md): a harness that runs
-// inside the runner, rather than as a vendor CLI of its own, and calls the model's vendor itself on
-// the login already on the computer: a Claude login for Claude's models, a ChatGPT one for GPT's
-// (loginOf). Its file tools and shell go through the thread's sandbox, as the teammate's own user.
+// Pi runs inside the runner. Production sessions require an OpenRouter account and model
+// (requirePiOpenRouter in index.ts). The adapter retains older providers for local fixtures.
+// Its file tools and shell go through the thread's sandbox as the teammate's own user.
 //
 // Logins rotate their refresh token at each refresh, the previous one dying then: if Pi refreshed
 // on its own, Claude Code or Codex on the same login would be signed out, and Brigade's backup of

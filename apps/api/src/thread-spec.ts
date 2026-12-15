@@ -344,9 +344,7 @@ export async function threadRunAllowed(db: ScopedDb, thread: LoadedThread, run: 
 }
 
 /**
- * A teammate on Pi runs only where Pi is open to the person the thread works for (piRunsOn): on
- * its model's API key (OpenRouter, an endpoint) with pi_api_keys, on a Claude or ChatGPT login
- * only with pi_harness. And on a runner that knows Pi (PI_PROTOCOL): an older one could not read
+ * Both Pi flags allow only OpenRouter. A runner older than PI_PROTOCOL could not read
  * its spec. On an OpenRouter model, on one that knows OpenRouter accounts (OPENROUTER_PROTOCOL).
  */
 async function piAllowed(thread: LoadedThread, login: HarnessId) {
