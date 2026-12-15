@@ -277,6 +277,18 @@ test('antigravityToolsNote lists available tools and proxy usage', () => {
   assert.match(note, /brigade_call/)
   assert.match(note, /github_create_pull_request, open_ticket/)
   assert.equal(antigravityToolsNote([]), '')
+  // Without Brigade's wake-up to use instead, Antigravity's own schedule tool is not mentioned.
+  assert.doesNotMatch(note, /schedule/)
+})
+
+test("antigravityToolsNote steers off Antigravity's own schedule tool, to Brigade's wake-up", () => {
+  // On 2026-12-15 a routine's run waited on Antigravity's own 43-minute timer and was stopped.
+  const note = antigravityToolsNote(['set_wakeup', 'create_schedule', 'open_ticket'])
+  assert.match(note, /Never use Antigravity's own `schedule` tool/)
+  assert.match(note, /brigade_call\(\{ name: "set_wakeup"/)
+  assert.match(note, /`create_schedule`/)
+  // A thread without create_schedule is not pointed to it.
+  assert.doesNotMatch(antigravityToolsNote(['set_wakeup']), /create_schedule/)
 })
 
 test('on Pi, App tools go behind the proxy; Brigade tools and App catalogs stay tools of their own', async () => {

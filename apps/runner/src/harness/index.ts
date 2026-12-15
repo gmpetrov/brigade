@@ -368,6 +368,11 @@ type SavedState = {
     background?: BackgroundWork[]
     quietSince?: number
     steered?: boolean
+    /**
+     * The tool calls still open as their events went out (openCalls): quiet is expected while one
+     * runs, in the next runner too (StallWatch). Absent from an older runner's hand-over.
+     */
+    open?: string[]
     /** The shared browser MCP hub URL given to this handed-over bridge (Codex), if any. */
     browserMcpUrl?: string
   }
@@ -1031,6 +1036,12 @@ export class HarnessThread {
    * one runs (a command, a sub-agent, a ticket waiting on a person), StallWatch in turn().
    */
   private readonly openCalls = new Set<string>()
+  /**
+   * The calls a turn an update handed over still had open (handedOver.open): open in the turn that
+   * goes on with it here. On 2026-12-15 an Antigravity turn waiting on its own 43-minute timer was
+   * handed over, forgot that call, and was stopped 20 minutes later as a model gone quiet.
+   */
+  private handedOpen: string[] = []
   /** Kept answers handed out to go in (answersToGive), by call id, until their turn takes them. */
   private readonly given = new Set<string>()
   /** The teammate's browser is being started for this thread (browserUsed). */
@@ -2029,6 +2040,7 @@ export class HarnessThread {
         texts: [...this.texts],
         textIds: [...this.textIds],
         reasoning: [...this.reasoning],
+        ...(this.openCalls.size > 0 ? { open: [...this.openCalls] } : {}),
         ...(live.browserMcpUrl ? { browserMcpUrl: live.browserMcpUrl } : {}),
         // The bridge said so before the update, and says it only once: the next runner keeps it.
         ...(this.waitingSince !== undefined
@@ -2074,6 +2086,7 @@ export class HarnessThread {
       this.background = handed.background ?? []
       this.quietSince = handed.quietSince
       this.steeredPending = !!handed.steered
+      this.handedOpen = handed.open ?? []
       return handed.groups
     }
     for (const pgid of handed.groups) void stopGroup(pgid, this.runAs)
@@ -2351,6 +2364,11 @@ export class HarnessThread {
       const live = (attached = await this.attach())
       // Handed over while it waited on work in the background, it is watched on from where it was.
       watchWait()
+      // Handed over with tool calls under way, they are still open in the turn that goes on: quiet
+      // while they run is expected (StallWatch). Not in a new turn: they ended with the old one.
+      const handedOpen = this.handedOpen
+      this.handedOpen = []
+      if (live.session.hasUnfinishedTurn()) for (const id of handedOpen) open.add(id)
       // Or nothing kept the turn at all (the process stopped without parking): the session has
       // no turn to continue, and the answer comes as a new message just the same.
       if (answer && !live.session.hasUnfinishedTurn()) closed = true

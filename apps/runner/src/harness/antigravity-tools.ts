@@ -268,7 +268,27 @@ export function antigravityToolsNote(names: readonly string[]): string {
     `Before calling a tool for the first time, call \`${BRIGADE_TOOLS_TOOL}({ names: ["tool_name"] })\` ` +
     `(or \`${BRIGADE_TOOLS_TOOL}({ query: "…" })\`) to read its description and input schema, then call ` +
     `\`${BRIGADE_CALL_TOOL}({ name: "tool_name", input: { … } })\`.\n\n` +
-    `Available Brigade tools (${names.length}): ${names.join(', ')}.`
+    `Available Brigade tools (${names.length}): ${names.join(', ')}.` +
+    (names.includes(WAKEUP_TOOL) ? `\n\n${scheduleNote(names)}` : '')
+  )
+}
+
+const WAKEUP_TOOL = 'set_wakeup'
+
+/**
+ * Antigravity's own `schedule` tool (a timer or cron that notifies the agent) keeps the turn
+ * running until it fires, holding the thread and its computer, and nothing of it outlives the
+ * session: on 2026-12-15 a routine's run waited 43 minutes on one to publish a Reddit post, and
+ * was stopped as stuck before it fired. No setting of `agy` turns it off (its settings deny by
+ * action and target, not by tool), so the teammate is told to use Brigade's instead, as Claude
+ * Code's own schedules are turned off (claude-settings.ts).
+ */
+function scheduleNote(names: readonly string[]) {
+  return (
+    "Never use Antigravity's own `schedule` tool (a timer or cron): it keeps your turn running " +
+    'until it fires, and is lost when the computer or Brigade restarts. To come back to this ' +
+    `thread later, call \`${BRIGADE_CALL_TOOL}({ name: "${WAKEUP_TOOL}", … })\` and end your turn` +
+    (names.includes('create_schedule') ? `; for something that repeats, \`create_schedule\`.` : '.')
   )
 }
 
