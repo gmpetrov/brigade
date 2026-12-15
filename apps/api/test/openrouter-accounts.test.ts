@@ -202,9 +202,7 @@ describe(
       const { specFor, loadThread } = await import('../src/thread-spec.js')
       await open(true)
       const id = await thread('pi', 'claude-opus-5-5', accounts.key)
-      const spec = await specFor(db, await loadThread(db, id))
-      assert.equal(spec.account.id, accounts.claude)
-      assert.ok(spec.fallbacks.every((a) => a.provider === 'claude_code'))
+      await assert.rejects(specFor(db, await loadThread(db, id)), /Pi runs only OpenRouter/)
     })
 
     test('a project brief is never written with an OpenRouter key', async () => {
@@ -222,24 +220,19 @@ describe(
       }
     })
 
-    test("an endpoint's model runs on its own endpoint only, never another one", async () => {
+    test("an endpoint's model cannot run even with a matching account", async () => {
       const { specFor, loadThread } = await import('../src/thread-spec.js')
       await open(true)
-      // The default endpoint is Together, and the thread last ran there: Groq's model runs on Groq.
+      // The default endpoint is Together, and the thread last ran there: neither key may run it.
       const id = await thread('pi', endpointModel(accounts.groq, 'llama-4'), accounts.together)
-      const spec = await specFor(db, await loadThread(db, id))
-      assert.deepEqual(spec.account, { id: accounts.groq, provider: 'endpoint', source: 'brigade' })
-      assert.deepEqual(spec.fallbacks, [])
+      await assert.rejects(specFor(db, await loadThread(db, id)), /Pi runs only OpenRouter/)
     })
 
     test("an endpoint's model whose account is gone does not run", async () => {
       const { specFor, loadThread } = await import('../src/thread-spec.js')
       await open(true)
       const id = await thread('pi', endpointModel('gone_account', 'llama-4'), null)
-      await assert.rejects(
-        specFor(db, await loadThread(db, id)),
-        /No OpenAI-compatible endpoint account/,
-      )
+      await assert.rejects(specFor(db, await loadThread(db, id)), /Pi runs only OpenRouter/)
     })
 
     test('without the feature, it does not run', async () => {

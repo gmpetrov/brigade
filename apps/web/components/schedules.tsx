@@ -5,6 +5,7 @@ import {
   type Effort,
   effortLevels,
   type HarnessRun,
+  harnessOpen,
   nextRuns,
   type RunOutcome,
   threadRun,
@@ -39,7 +40,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, harnessLabel, teammateModelLabel, type Schedule } from '@/lib/api'
-import { pickableModels, useEndpointModels } from '@/lib/endpoint-models'
+import { pickableModels } from '@/lib/pickable-models'
 
 /** How a routine's run ended, as a dot. */
 export const OUTCOME: Record<RunOutcome, { label: string; dot: string }> = {
@@ -216,9 +217,6 @@ export function ScheduleDialog({
   const teammate = teammateId ?? teammates[0]?.id
   const chosen = teammates.find((t) => t.id === teammate)
   const harnesses = threadHarnesses(me.features, chosen?.harness, runOfKey(run)?.harness)
-  // Each harness's models open to the person: under Pi, with pi_api_keys alone, only OpenRouter's
-  // and their endpoints' (pickableModels), as the other model pickers.
-  const endpoints = useEndpointModels()
   // Ultra and Persistent only for a model that takes them. Picked on one, then another model
   // chosen: Max, as its runs would run (modelEffort), shown and saved as such.
   const runOn = runOfKey(run) ?? (chosen ? { harness: chosen.harness, model: chosen.model } : null)
@@ -335,7 +333,13 @@ export function ScheduleDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={DEFAULT}>
+                  <SelectItem
+                    value={DEFAULT}
+                    disabled={
+                      chosen?.harness === 'pi' &&
+                      !harnessOpen(me.features, { harness: 'pi', model: chosen.model })
+                    }
+                  >
                     Default
                     {chosen && (
                       <span className="text-xs text-muted-foreground">
@@ -350,7 +354,7 @@ export function ScheduleDialog({
                         <HarnessLogo harness={harness} className="size-3.5" />
                         {harnessLabel(harness)}
                       </SelectLabel>
-                      {pickableModels(harness, endpoints, me.features).map((m) => (
+                      {pickableModels(harness, me.features).map((m) => (
                         <SelectItem key={m.id} value={runKey({ harness, model: m.id })}>
                           {m.label}
                         </SelectItem>
