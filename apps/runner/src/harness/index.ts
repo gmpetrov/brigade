@@ -34,6 +34,7 @@ import {
   harnessName,
   loginOf,
   PI_KEYS_ONLY,
+  piAccountRuns,
   modelEffort,
   runModel,
   WIDGET_GUIDE_TOOL,
@@ -149,7 +150,7 @@ import { SIDE_CHAT_ENV, SIDE_REPLY_ENV } from './side-reply-env.js'
 import { claimHandOver, type HandedOver } from '../hand-over.js'
 import { asTeammate, bridgeBrowser, bridgeBrowserMcp, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
-import { createPiHarness, piModel, piSkills } from './pi.js'
+import { createPiHarness, endpointOf, piModel, piSkills } from './pi.js'
 import { capToolOutput, DEFAULT_TOOL_OUTPUT_MAX_CHARS } from './output-cap.js'
 import { keyLimits } from '../openrouter.js'
 import {
@@ -456,14 +457,11 @@ function withModel(
 }
 
 // Reject old queued specs before preparing any login, including for titles and memory.
-export function requirePiOpenRouter(
+export function requirePiAccount(
   teammate: Pick<ThreadSpec['teammate'], 'harness' | 'model'>,
   account: AccountRef,
 ) {
-  if (
-    teammate.harness === 'pi' &&
-    (account.provider !== 'openrouter' || loginOf('pi', teammate.model) !== 'openrouter')
-  )
+  if (teammate.harness === 'pi' && !piAccountRuns(account, teammate.model))
     throw new Error(PI_KEYS_ONLY)
 }
 
@@ -512,6 +510,7 @@ type PiSetup = {
   skills: ReturnType<typeof piSkills>
   /** Pi's package, installed by the runner on first use (pi-package.ts). */
   pi: PiPackage
+  endpoint?: Awaited<ReturnType<typeof endpointOf>>
   /** Caps oversized tool results (e.g. browser_snapshot) to protect smaller context windows. */
   outputGuard?: { workDir: string; runAs?: string; maxChars?: number }
 }
@@ -564,6 +563,7 @@ function createAgent(
           effort: effort as UsualEffort | undefined,
           mcpServers,
           skills: pi.skills,
+          ...(pi.endpoint ? { endpoint: pi.endpoint } : {}),
           ...(pi.outputGuard ? { outputGuard: pi.outputGuard } : {}),
         })
       : onAntigravity
@@ -3217,7 +3217,7 @@ export class HarnessThread {
   }
 
   private async attachHolding(account: AccountRef, release?: () => void): Promise<Live> {
-    requirePiOpenRouter(this.spec.teammate, account)
+    requirePiAccount(this.spec.teammate, account)
     const prepared = await prepare(this.workDir, account, this.spec.sessionId, this.runAs, {
       // A side chat's fork: in the home of the parent's Codex thread, which it forks.
       thread: codexThreadId(this.forkFrom ?? savedResume(this.saved, this.spec, account)),
@@ -3517,6 +3517,7 @@ export class HarnessThread {
             instructions: text,
             skills: piSkills(this.workDir, skills),
             pi: await loadPi(),
+            endpoint: await endpointOf(account),
             outputGuard: {
               workDir: this.workDir,
               ...(this.runAs ? { runAs: this.runAs } : {}),
@@ -4202,7 +4203,7 @@ export async function runOnce(input: {
   usage: { kind: UsageRunKind; sessionId?: string; teammateId?: string }
 }): Promise<string> {
   const { spec, workDir, runAs, purpose = 'memory' } = input
-  requirePiOpenRouter(spec.teammate, spec.account)
+  requirePiAccount(spec.teammate, spec.account)
   // A Google account is held for the run (a removal waits for it, and stops it).
   if (spec.account.provider !== 'antigravity') return runHolding(input, input.signal)
   const hold = holdAccount(spec.account.id)
@@ -4233,6 +4234,9 @@ async function runHolding(input: Parameters<typeof runOnce>[0], signal: AbortSig
             effort: undefined,
             mcpServers: {},
             skills: [],
+            ...(spec.account.provider === 'endpoint'
+              ? { endpoint: await endpointOf(spec.account) }
+              : {}),
           })
         : teammate.harness === 'antigravity'
           ? createAntigravityHarness({ mcpServers: {} })

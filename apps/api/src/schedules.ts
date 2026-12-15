@@ -184,7 +184,7 @@ async function requireTeammate(db: ScopedDb, id: string) {
   return teammate
 }
 
-// A missing override inherits the profile, including old Pi choices saved before OpenRouter-only.
+// A missing override inherits the profile, including old Pi choices saved with subscription logins.
 function piDefault(teammate: { harness: string; model: string | null }): HarnessRun | null {
   return teammate.harness === 'pi' ? { harness: 'pi', model: teammate.model } : null
 }

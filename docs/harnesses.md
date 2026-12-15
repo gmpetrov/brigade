@@ -3,7 +3,7 @@
 A teammate's turns run on a harness (`Teammate.harness`, `TeammateHarness` in
 `packages/contracts/src/runner.ts`): Claude Code or Codex, each the vendor's own CLI on its own
 login, Antigravity (Google's `agy acp`, on a Google account) behind the `antigravity_harness`
-feature, or Pi on OpenRouter. The login a turn runs on is
+feature, or Pi on OpenRouter or an OpenAI-compatible endpoint. The login a turn runs on is
 `loginOf(harness, model)` (`packages/contracts/src/models.ts`). Accounts,
 usage, limits and fallbacks are the login's.
 
@@ -192,11 +192,11 @@ its own. Its file tools and shell go through the thread's sandbox, as the teamma
   `apps/runner/package.json`'s devDependency and `apps/runner/pi/package.json`, then
   `pnpm install --lockfile-only --ignore-workspace` in `apps/runner/pi`; CI's Runner bundle job
   checks the bundle's size and runs Pi's tests on an install made as runners make it.
-- **Access.** Both `pi_api_keys` and the older `pi_harness` flag allow only OpenRouter.
+- **Access.** Both `pi_api_keys` and the older `pi_harness` flag allow OpenRouter and OpenAI-compatible endpoints.
   The API checks the effective model for teammate edits, thread overrides, routines and each
   thread spec. The runner also checks the account and model before preparing a Pi session or
-  a one-off run. Old subscription and endpoint selections stay readable but cannot run. Choose
-  an explicit OpenRouter model or switch to the subscription's native harness.
+  a one-off run. Old subscription selections stay readable but cannot run. Choose
+  an explicit OpenRouter or endpoint model or switch to the subscription's native harness.
 - **Tools.** Pi sends every active tool's description and schema with each request, which came to
   tens of thousands of tokens for Brigade's own tools and ~330k tokens with connected Apps—far more
   than smaller models hold. So on Pi only a small core stays direct tools (waiting tools with no
@@ -233,8 +233,14 @@ exceeded`) counts as out of usage; a key with a spending limit shows it as the `
 - **AI included** ([included-ai.md](included-ai.md)). The AI included plan's account is an
   OpenRouter account with no key on the computer (`AccountRef.included`): Pi runs it at the API's
   proxy, on the runner's own token, and the API meters each call against the plan's credits.
-- **Legacy endpoints.** Existing accounts remain visible for removal. New endpoints cannot
-  be added and Pi cannot use them. The protocol retains their identifiers for older clients.
+- **OpenAI-compatible endpoints.** A member adds an address under AI Accounts. The runner
+  lists models from `GET /models` and stores the key on the computer. Each model id
+  (`endpoint/<account id>/<model>`) pins the account, even for retries, queued commands
+  and one-off runs. Neither another endpoint nor the managed OpenRouter account can substitute.
+  Pi calls a local relay (`apps/runner/src/endpoint-relay.ts`) with a relay token. The relay
+  adds the endpoint key and applies the network checks in `endpoint-net.ts`. Cloud computers
+  require public HTTPS. Personal computers also support localhost. Endpoint turns wait for
+  `PI_ENDPOINT_PROTOCOL` (69) because some protocol-68 runners only accept OpenRouter.
 - **What it lacks next to Claude Code.** No sub-agents (the Agent tool) nor background tasks; no
   question tool of its own (`ask_user` is Brigade's, as for Codex); no side replies while it works
   (a message is steered into the turn instead); no prompt suggestions; no hand-over on a runner

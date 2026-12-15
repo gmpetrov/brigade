@@ -10,6 +10,7 @@ import {
   piOpen,
   piRunsOn,
   PI_KEYS_ONLY,
+  PI_ENDPOINT_PROTOCOL,
 } from '@brigade/contracts'
 
 // Against a local development database.
@@ -34,17 +35,19 @@ test('a Pi teammate runs on its model’s login', () => {
   assert.equal(loginOf('codex', null), 'codex')
 })
 
-test('both Pi flags allow only OpenRouter', () => {
+test('both Pi flags allow OpenRouter and endpoints without subscriptions', () => {
   const keys = ['pi_api_keys'] as const
   assert.equal(piOpen(keys), true)
   assert.equal(piOpen([]), false)
   assert.equal(piRunsOn(keys, 'openrouter'), true)
-  assert.equal(piRunsOn(keys, 'endpoint'), false)
+  assert.equal(piRunsOn(keys, 'endpoint'), true)
+  assert.equal(piRunsOn(['pi_harness'], 'endpoint'), true)
+  assert.equal(piRunsOn([], 'endpoint'), false)
   assert.equal(piRunsOn(keys, 'claude_code'), false)
   assert.equal(piRunsOn(keys, 'codex'), false)
   assert.equal(piRunsOn(new Set(['pi_harness']), 'claude_code'), false)
   assert.equal(harnessOpen(keys, { harness: 'pi', model: 'openrouter/z-ai/glm-5.3' }), true)
-  assert.equal(harnessOpen(keys, { harness: 'pi', model: 'endpoint/acc_1/llama' }), false)
+  assert.equal(harnessOpen(keys, { harness: 'pi', model: 'endpoint/acc_1/llama' }), true)
   // Pi's Default is a Claude model.
   assert.equal(harnessOpen(keys, { harness: 'pi', model: null }), false)
   assert.equal(harnessOpen(keys, { harness: 'pi', model: 'gpt-6.1-sol' }), false)
@@ -146,11 +149,11 @@ describe('a thread with a teammate on Pi', { skip: !database && 'no database ans
     return session.id
   }
 
-  test('the original Pi feature cannot run saved subscription models or endpoints', async () => {
+  test('the original Pi feature cannot run saved subscription models', async () => {
     const { specFor, loadThread } = await import('../src/thread-spec.js')
     await open(true)
     await openKeys(false)
-    for (const model of ['claude-sonnet-5-5', 'gpt-6.1-sol', null, 'endpoint/acc/demo']) {
+    for (const model of ['claude-sonnet-5-5', 'gpt-6.1-sol', null]) {
       const id = await thread(model, accounts.main)
       await assert.rejects(specFor(db, await loadThread(db, id)), /Pi runs only OpenRouter/)
     }
@@ -183,7 +186,15 @@ describe('a thread with a teammate on Pi', { skip: !database && 'no database ans
       memberId,
       attachments: [],
     }
+    const endpoint = {
+      ...spec,
+      teammate: { ...spec.teammate, model: 'endpoint/acc/demo' },
+      account: { ...spec.account, id: 'acc', provider: 'endpoint' as const },
+    }
     const commands = [
+      { ...base, thread: { ...endpoint, account: { ...endpoint.account, id: 'other' } } },
+      { ...base, thread: { ...endpoint, fallbacks: [spec.account] } },
+
       { ...base, thread: old },
       { ...base, then: [old] },
       { ...base, thread: { ...spec, fallbacks: [old.account] } },
@@ -203,10 +214,27 @@ describe('a thread with a teammate on Pi', { skip: !database && 'no database ans
     await hub.flushQueue(cloud, conn)
     assert.equal(await db.ticket.count({ where: { sessionId: id, status: 'open' } }), 1)
     assert.notEqual((await db.session.findFirstOrThrow({ where: { id } })).status, 'starting')
-    const commandId = randomUUID()
-    await keepCommand({ id: cloud }, { ...base, commandId } as never)
-    await hub.flushQueue(cloud, conn)
-    assert.deepEqual(sent, [commandId])
+    const previous = { protocolVersion: 68 } as never
+    const updated = { protocolVersion: PI_ENDPOINT_PROTOCOL } as never
+    for (const command of [
+      { ...base, thread: endpoint },
+      { ...base, then: [endpoint] },
+      { type: 'thread.retry', thread: endpoint, memberId },
+    ]) {
+      sent.length = 0
+      const commandId = randomUUID()
+      await keepCommand({ id: cloud }, { ...command, commandId } as never)
+      hub.runners.set(cloud, previous)
+      await hub.flushQueue(cloud, previous)
+      assert.deepEqual(sent, [])
+      const row = await prisma.runnerCommand.findUniqueOrThrow({ where: { id: commandId } })
+      assert.equal(row.status, 'pending')
+      assert.equal(row.sentAt, null)
+      hub.runners.set(cloud, updated)
+      await hub.flushQueue(cloud, updated)
+      assert.deepEqual(sent, [commandId])
+      await prisma.runnerCommand.delete({ where: { id: commandId } })
+    }
     await prisma.runnerCommand.deleteMany({ where: { sessionId: id } })
   })
 

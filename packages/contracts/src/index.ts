@@ -174,8 +174,12 @@ export * from './widgets.js'
  *     `included` (AccountRef.included), run through the API's proxy with the runner's own token,
  *     never a key on the computer: by Pi on its OpenRouter models, and by Claude Code and Codex on
  *     their own included model (includedRuns), though the account's provider is OpenRouter.
+ * 69: Pi runs OpenAI-compatible endpoint models again. Some protocol-68 runners only
+ *     accept OpenRouter, though they can still manage endpoint accounts.
  */
-export const PROTOCOL_VERSION = 68
+export const PROTOCOL_VERSION = 69
+/** Require explicit support for endpoint turns, separate from account management. */
+export const PI_ENDPOINT_PROTOCOL = 69
 /**
  * Runners from this version on run an included OpenRouter account (AccountRef.included) through the
  * API's proxy. An older one would look for a key file it never had: the API keeps such a turn for

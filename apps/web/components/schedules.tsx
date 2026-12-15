@@ -40,7 +40,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, harnessLabel, teammateModelLabel, type Schedule } from '@/lib/api'
-import { pickableModels } from '@/lib/pickable-models'
+import { pickableModels, useEndpointModels } from '@/lib/pickable-models'
 
 /** How a routine's run ended, as a dot. */
 export const OUTCOME: Record<RunOutcome, { label: string; dot: string }> = {
@@ -184,6 +184,7 @@ export function ScheduleDialog({
   cron?: string
 }) {
   const { teammates, projects, me } = useDashboard()
+  const endpoints = useEndpointModels()
   const [projectId, setProjectId] = useState('none')
   const [teammateId, setTeammateId] = useState<string>()
   const [title, setTitle] = useState('')
@@ -355,9 +356,12 @@ export function ScheduleDialog({
                         <HarnessLogo harness={harness} className="size-3.5" />
                         {harnessLabel(harness)}
                       </SelectLabel>
-                      {pickableModels(harness, me.features).map((m) => (
+                      {pickableModels(harness, endpoints, me.features).map((m) => (
                         <SelectItem key={m.id} value={runKey({ harness, model: m.id })}>
                           {m.label}
+                          {endpoints.includes(m) && (
+                            <span className="text-xs text-muted-foreground">{m.description}</span>
+                          )}
                         </SelectItem>
                       ))}
                     </SelectGroup>
@@ -367,7 +371,7 @@ export function ScheduleDialog({
             </Field>
             {blockedPi && (
               <p role="alert" className="text-sm text-destructive-text">
-                Choose an OpenRouter model for Pi or select another harness.
+                Choose an OpenRouter or endpoint model for Pi or select another harness.
               </p>
             )}
             <Field label="Effort" htmlFor="schedule-effort">

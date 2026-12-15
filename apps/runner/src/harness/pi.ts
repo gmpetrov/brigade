@@ -1,5 +1,5 @@
-// Pi runs inside the runner. Production sessions require an OpenRouter account and model
-// (requirePiOpenRouter in index.ts). The adapter retains older providers for local fixtures.
+// Pi runs inside the runner. Production sessions require OpenRouter or an OpenAI-compatible endpoint
+// (requirePiAccount in index.ts). The adapter retains older providers for local fixtures.
 // Its file tools and shell go through the thread's sandbox as the teammate's own user.
 //
 // Logins rotate their refresh token at each refresh, the previous one dying then: if Pi refreshed

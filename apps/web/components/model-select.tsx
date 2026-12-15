@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { api, harnessLabel, teammateModelLabel, type Teammate } from '@/lib/api'
-import { pickableModels } from '@/lib/pickable-models'
+import { pickableModels, useEndpointModels } from '@/lib/pickable-models'
 import { cn } from '@/lib/utils'
 
 type Harness = TeammateHarness
@@ -86,6 +86,7 @@ export function ModelSelect({
   // Pi only where it is open (piOpen: pi_harness or pi_api_keys, docs/harnesses.md), or for a
   // teammate already on it.
   const { me } = useDashboard()
+  const endpoints = useEndpointModels()
   // Antigravity likewise, with the antigravity_harness feature.
   const harnesses: Harness[] = [
     ...HARNESSES,
@@ -98,7 +99,7 @@ export function ModelSelect({
   const legacy =
     saved?.model &&
     saved.harness !== 'pi' &&
-    !pickableModels(saved.harness, me.features).some((m) => m.id === saved.model)
+    !pickableModels(saved.harness, endpoints, me.features).some((m) => m.id === saved.model)
       ? saved
       : null
   const inline = variant === 'inline'
@@ -110,9 +111,11 @@ export function ModelSelect({
         modelMatches(query, label, line, harnessLabel(h))
       return {
         harness: h,
-        // Pi always needs an explicit OpenRouter model.
+        // Pi always needs an explicit model.
         default: h !== 'pi' && found('Default', defaultLine(h)),
-        models: pickableModels(h, me.features).filter((m) => found(m.label, m.description)),
+        models: pickableModels(h, endpoints, me.features).filter((m) =>
+          found(m.label, m.description),
+        ),
         legacy: legacy?.harness === h && found(legacy.model!, LEGACY_LINE) ? legacy : null,
       }
     })

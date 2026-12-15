@@ -30,11 +30,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Hint } from '@/components/ui/tooltip'
 import { harnessLabel } from '@/lib/api'
-import { pickableModels } from '@/lib/pickable-models'
+import { pickableModels, useEndpointModels } from '@/lib/pickable-models'
 import { cn } from '@/lib/utils'
 
 /** The thread's pick (null: the teammate's own), whose it is, and a change to it. */
 export type ModelPick = {
+  computerId?: string | undefined
   value: HarnessRun | null
   /** The teammate's name, and the harness and model it runs on everywhere else. */
   name: string
@@ -118,16 +119,19 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
   }
   const changed = !same(picked, model.own)
   const { me } = useDashboard()
+  const endpoints = useEndpointModels(model.computerId)
   const [query, setQuery] = useState('')
   const ownLabel = runLabel(model.own, model.accountModel)
   const showDefault =
     (model.own.harness !== 'pi' || harnessOpen(me.features, model.own)) &&
+    (loginOf(model.own.harness, model.own.model) !== 'endpoint' ||
+      endpoints.some((m) => m.id === model.own.model)) &&
     modelMatches(query, 'Default', ownLabel, harnessLabel(model.own.harness))
   // Each harness's models the search finds; the teammate's own is Default, above.
   const groups = model.harnesses
     .map((harness) => ({
       harness,
-      models: pickableModels(harness, me.features).filter(
+      models: pickableModels(harness, endpoints, me.features).filter(
         (m) =>
           !(harness === model.own.harness && m.id === model.own.model) &&
           modelMatches(query, m.label, m.description, harnessLabel(harness)),
