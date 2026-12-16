@@ -36,6 +36,7 @@ import {
   PI_KEYS_ONLY,
   piAccountRuns,
   modelEffort,
+  parseEndpointModel,
   runModel,
   WIDGET_GUIDE_TOOL,
   sideChatNote,
@@ -150,8 +151,18 @@ import { SIDE_CHAT_ENV, SIDE_REPLY_ENV } from './side-reply-env.js'
 import { claimHandOver, type HandedOver } from '../hand-over.js'
 import { asTeammate, bridgeBrowser, bridgeBrowserMcp, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
-import { createPiHarness, endpointOf, piModel, piSkills } from './pi.js'
-import { capToolOutput, DEFAULT_TOOL_OUTPUT_MAX_CHARS } from './output-cap.js'
+import {
+  createPiHarness,
+  DEFAULT_ENDPOINT_CONTEXT_WINDOW,
+  endpointOf,
+  piModel,
+  piSkills,
+} from './pi.js'
+import {
+  capToolOutput,
+  DEFAULT_TOOL_OUTPUT_MAX_CHARS,
+  SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS,
+} from './output-cap.js'
 import { keyLimits } from '../openrouter.js'
 import {
   antigravityToolProxy,
@@ -483,23 +494,36 @@ export function laterTools(spec: ThreadSpec, callSchedule: ScheduleCaller) {
       : {}
 }
 
-async function piMcpServer(
+export async function piMcpServer(
   server: { command: string; args: string[] },
   runAs: string | undefined,
   sessionId: string,
 ) {
   // Defer Playwright's ~25 browser tool schemas behind Pi's native tool_search so turns that never
   // browse do not pay ~4.4k tokens per request.
-  if (!runAs)
-    return { type: 'stdio', command: server.command, args: server.args, exposure: 'deferred' }
+  const common = {
+    type: 'stdio' as const,
+    exposure: 'deferred' as const,
+    description: 'Browser automation (navigate, click, type, snapshot, screenshot)',
+  }
+  if (!runAs) return { ...common, command: server.command, args: server.args }
   const { file, args } = asTeammate(runAs, await threadNet(sessionId))
-  // Pi's client gives it the runner's whole environment, which sudo -E would pass on to the
-  // teammate: it starts with none but where to find programs.
+  // Pi runs inside the runner process (not as `runAs`): set `cwd: '/'` so spawning `env`/`sudo`
+  // never fails with EACCES on the teammate's mode-0700 thread directory, and strip the runner's
+  // environment via `env -i` while preserving `PATH` and the teammate's `HOME`.
   return {
-    type: 'stdio',
+    ...common,
+    cwd: '/',
     command: 'env',
-    args: ['-i', `PATH=${process.env.PATH ?? ''}`, file, ...args, server.command, ...server.args],
-    exposure: 'deferred',
+    args: [
+      '-i',
+      `PATH=${process.env.PATH ?? ''}`,
+      `HOME=${teammateHome(runAs)}`,
+      file,
+      ...args,
+      server.command,
+      ...server.args,
+    ],
   }
 }
 
@@ -3152,9 +3176,11 @@ export class HarnessThread {
     where: string | null = 'The working directory is exactly as the previous session left it.',
   ) {
     const transcript = [...(this.saved?.transcript ?? [])]
+    const maxTranscript =
+      this.outputCapChars === SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS ? 14_000 : TRANSCRIPT_CHARS
     while (
       transcript.length > 1 &&
-      transcript.reduce((n, t) => n + t.text.length + 10, 0) > TRANSCRIPT_CHARS
+      transcript.reduce((n, t) => n + t.text.length + 10, 0) > maxTranscript
     )
       transcript.shift()
     const lines = transcript
@@ -3415,6 +3441,16 @@ export class HarnessThread {
         })
       }
     }
+    const piEndpoint = onPi ? await endpointOf(account) : undefined
+    const endpointModelId = parseEndpointModel(this.spec.teammate.model)?.model
+    const endpointContextWindow =
+      piEndpoint && endpointModelId
+        ? (piEndpoint.limits?.[endpointModelId]?.contextWindow ?? DEFAULT_ENDPOINT_CONTEXT_WINDOW)
+        : undefined
+    this.outputCapChars =
+      endpointContextWindow !== undefined && endpointContextWindow <= 65_536
+        ? SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS
+        : DEFAULT_TOOL_OUTPUT_MAX_CHARS
     const { agent, tools, specs, apps, made, model } = createAgent(
       this.spec,
       (call) => this.callWithFiles(call),
@@ -3517,7 +3553,7 @@ export class HarnessThread {
             instructions: text,
             skills: piSkills(this.workDir, skills),
             pi: await loadPi(),
-            endpoint: await endpointOf(account),
+            endpoint: piEndpoint,
             outputGuard: {
               workDir: this.workDir,
               ...(this.runAs ? { runAs: this.runAs } : {}),

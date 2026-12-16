@@ -26,7 +26,7 @@ export type MemorySnapshot = {
 }
 
 /** A core past its budget by this much before a tidy run fixes it: the rest is put in a file. */
-const OVERFLOW = 1.2
+const OVERFLOW = 1.1
 export const EARLIER_CORE = 'Earlier core lines'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -155,6 +155,14 @@ export const MEMORY_DIR = '.brigade-memory'
 export const topicPath = (folder: string, topic: LayeredTopic) =>
   `${MEMORY_DIR}/${folder}/${topic.slug}.md`
 
+const TOPIC_DESC_MAX = 80
+/** Compact topic description for the instructions index (the topic file itself holds the full text). */
+function topicIndexDesc(description: string): string {
+  const trimmed = description.replace(/\.$/, '').replace(/^Read (?:when|before) /i, '')
+  if (trimmed.length <= TOPIC_DESC_MAX) return trimmed
+  return `${trimmed.slice(0, TOPIC_DESC_MAX - 1).replace(/\s+\S*$/, '')}…`
+}
+
 /**
  * A memory's section of the instructions file: its core, dated, then its
  * topics, each a file under `workDir` to read when the work touches it.
@@ -167,7 +175,7 @@ export function memorySection(memory: LayeredMemory, workDir: string, folder: st
     lines.push(
       `Topics in \`${base}/\` (read before work they bear on):`,
       ...memory.topics.map((t) => {
-        const about = t.description ? `: ${t.description.replace(/\.$/, '')}` : ''
+        const about = t.description ? `: ${topicIndexDesc(t.description)}` : ''
         const size = `${t.lines.length}L${t.newest ? `, ${t.newest}` : ''}`
         return `- ${t.name}${about} (${size}): \`${t.slug}.md\``
       }),

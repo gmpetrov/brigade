@@ -22,6 +22,7 @@ import {
   piToolProxy,
 } from '../src/harness/antigravity-tools.js'
 import { EventMapper } from '../src/harness/events.js'
+import { piMcpServer } from '../src/harness/index.js'
 import { createLocalSandboxSession, freePort } from '../src/harness/local-sandbox.js'
 import { capTextOutput, capToolOutput, TOOL_OUTPUTS_DIR } from '../src/harness/output-cap.js'
 import {
@@ -56,7 +57,7 @@ import {
 } from '../src/harness/tools.js'
 import { widgetTools } from '../src/harness/widget-tools.js'
 import { builtinSkills, instructions } from '../src/instructions.js'
-import { layerMemory } from '../src/memory-layers.js'
+import { layerMemory, memorySection } from '../src/memory-layers.js'
 import { loadPi } from '../src/pi-package.js'
 
 const sampleSpec = (overrides: Partial<ThreadSpec> = {}): ThreadSpec =>
@@ -161,6 +162,76 @@ test('instructions stay compact (< 24 KB with memory) and place memory near the 
   ]) {
     assert.ok(wf.instructions.includes(required), `brigade-workflows missing ${required}`)
   }
+})
+
+test('heavy memory (15 workspace + 13 project topics) stays under Antigravity 24 KB cap on both parent and child threads', () => {
+  const mkTopics = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, i) =>
+        `## Topic ${i}\n\nRead when changing feature area ${i}, accounts, settings, deployments, billing, permissions, or troubleshooting regressions.\n\n- Fact A for topic ${i}.\n- Fact B for topic ${i}.`,
+    ).join('\n\n')
+  const core = Array.from(
+    { length: 12 },
+    (_, i) => `- Core rule ${i}: ${'important workspace detail '.repeat(8)}`,
+  ).join('\n')
+  const memory = {
+    dir: '/home/bt-test/threads/s-heavy-1',
+    workspace: layerMemory(`${core}\n\n${mkTopics(15)}`, 'workspace'),
+    project: layerMemory(`${core}\n\n${mkTopics(13)}`, 'project'),
+    teammate: layerMemory('- Remember to run tests.', 'teammate'),
+  }
+
+  // Topic index strips redundant "Read when " and caps long descriptions cleanly.
+  const sec = memorySection(memory.project, memory.dir, 'project')
+  assert.doesNotMatch(sec, /- Topic 0: Read when /)
+  assert.match(sec, /- Topic 0: changing feature area 0.*… \(2L\): `topic-0\.md`/)
+
+  const parentText = instructions(sampleSpec(), memory, '/var/lib/brigade/library/ws', {
+    ready: true,
+  })
+  const childText = instructions(
+    sampleSpec({
+      origin: 'child',
+      parent: { id: 'p-1', title: 'Parent task' },
+      tree: { level: 1, rootId: 'p-1' },
+    }),
+    memory,
+    '/var/lib/brigade/library/ws',
+    { ready: true },
+  )
+  assert.ok(
+    Buffer.byteLength(parentText) < 23_500,
+    `heavy parent AGENTS.md should fit under Antigravity 23.8 KB cap, got ${Buffer.byteLength(parentText)} B`,
+  )
+  assert.ok(
+    Buffer.byteLength(childText) < 23_500,
+    `heavy child AGENTS.md should fit under Antigravity 23.8 KB cap, got ${Buffer.byteLength(childText)} B`,
+  )
+  for (const snippet of ['needs_parent', 'start_child', 'set_wakeup', 'call `report` once']) {
+    assert.ok(childText.includes(snippet), `child instructions missing ${snippet}`)
+  }
+})
+
+test('piMcpServer sets cwd: / and teammate HOME on cloud computers so deferred browser MCP connects without EACCES', async () => {
+  const srv = { command: '/usr/bin/node', args: ['/opt/runner/browser-relay.js', '9222'] }
+  const local = await piMcpServer(srv, undefined, 'sess-1')
+  assert.equal(local.type, 'stdio')
+  assert.equal(local.exposure, 'deferred')
+  assert.equal(local.command, srv.command)
+  assert.deepEqual(local.args, srv.args)
+  assert.ok(local.description && local.description.length > 0)
+  assert.equal('cwd' in local, false)
+
+  const cloud = await piMcpServer(srv, 'bt-teammate1', 'sess-1')
+  assert.equal(cloud.type, 'stdio')
+  assert.equal(cloud.exposure, 'deferred')
+  assert.equal(cloud.cwd, '/')
+  assert.equal(cloud.command, 'env')
+  assert.ok(cloud.args.includes('-i'))
+  assert.ok(cloud.args.includes('HOME=/home/bt-teammate1'))
+  assert.ok(cloud.args.some((a) => a.startsWith('PATH=')))
+  assert.ok(cloud.description && cloud.description.length > 0)
 })
 
 test('instructions preserve all critical protocols and mode-specific sections without regression', () => {

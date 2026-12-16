@@ -203,9 +203,11 @@ its own. Its file tools and shell go through the thread's sandbox, as the teamma
   `execute` such as `open_ticket`/`ask_user`, App catalogs, and high-frequency small tools in
   `PI_EAGER_TOOLS`); all other Brigade and connected App tools go behind `brigade_tools` and
   `brigade_call` (`piToolProxy`, `piAppToolsNote`). The teammate's browser MCP server is registered
-  with `exposure: 'deferred'` so Playwright's ~25 tools stay behind Pi's built-in `tool_search`
-  until a turn actually browses, while still keeping Claude Code's names
-  (`mcp__browser__browser_click`) and image screenshots. Oversized text results from MCP servers
+  with `exposure: 'deferred'` (and `cwd: '/'` plus the teammate's `HOME` under `env -i` on cloud
+  computers so spawning from the runner user never fails with `EACCES` on a mode-`0700` thread
+  folder) so Playwright's ~25 tools stay behind Pi's built-in `tool_search` until a turn actually
+  browses, while still keeping Claude Code's names (`mcp__browser__browser_click`) and image
+  screenshots. Oversized text results from MCP servers
   and `brigade_call` (e.g. `browser_snapshot` or large API dumps) are spooled to
   `.brigade-tool-outputs/` and returned as a head+tail preview (`toolOutputGuard`, `output-cap.ts`),
   leaving Pi's built-in file/shell tools untouched so spooled files can be read normally. Skills are
