@@ -12,13 +12,17 @@ const { startLogin, loginForAccount, endLogin, updateLogin, loginRows } =
   await import('../src/logins.js')
 // The account's row, as the test sets it (no database here).
 let ready = false
-loginRows.ready = async () => ready
+loginRows.claim = async (_input, pending) => !ready && !pending
 
 function fakeHub() {
   const maps = new Map<string, Map<string, unknown>>()
   const dispatched: { loginId: string }[] = []
   const hub = {
     workspaceId: 'ws-login-start',
+    local: (key: string, make: () => Map<string, unknown>) => {
+      if (!maps.has(key)) maps.set(key, make())
+      return maps.get(key)
+    },
     durable: (key: string) => {
       if (!maps.has(key)) maps.set(key, new Map())
       return maps.get(key)
@@ -43,14 +47,21 @@ const input = {
 }
 const computer = { id: 'c-1', kind: 'member_machine' }
 
-test('two requests at once with keepLive make one attempt, and keep it', async () => {
+test('two requests at once with keepLive make one attempt, and keep it', async (t) => {
   ready = false
+  const checks = t.mock.method(loginRows, 'claim')
   const { hub, dispatched } = fakeHub()
   await inHub(hub, async () => {
     await Promise.all([
       startLogin(input, computer, { keepLive: true }),
       startLogin(input, computer, { keepLive: true }),
     ])
+    // A delayed second write must see the first attempt. Otherwise it can put the row
+    // back in signing_in after a fast failure instead of retrying it.
+    assert.deepEqual(
+      checks.mock.calls.map((call) => call.arguments[1]),
+      [false, true],
+    )
     assert.equal(dispatched.length, 1, 'one sign-in started on the computer')
     const first = loginForAccount('acct-1')!
     assert.equal(first.loginId, dispatched[0]!.loginId)

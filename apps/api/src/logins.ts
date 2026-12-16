@@ -33,15 +33,27 @@ export type PendingLogin = {
   startedAt?: number
 }
 
-/** Whether the account is signed in, as its row says: a seam for tests. */
+/** Claim a retry only while the account still needs it. A seam for tests. */
 export const loginRows = {
-  ready: async (accountId: string) => {
+  claim: async (
+    input: Pick<PendingLogin, 'accountId' | 'memberId' | 'computerId'>,
+    pending: boolean,
+  ) => {
     const { prisma } = await import('./db.js')
-    const row = await prisma.account.findUnique({
-      where: { id: accountId },
-      select: { status: true },
+    const { count } = await prisma.account.updateMany({
+      where: {
+        id: input.accountId,
+        workspaceId: currentHub().workspaceId,
+        memberId: input.memberId,
+        computerId: input.computerId,
+        removingAt: null,
+        // A pending attempt owns its row until it writes the outcome. Only a failure
+        // already written can be retried while its audit entry is still being saved.
+        status: pending ? 'needs_sign_in' : { in: ['needs_sign_in', 'signing_in'] },
+      },
+      data: { status: 'signing_in' },
     })
-    return row?.status === 'ready'
+    return count > 0
   },
 }
 
@@ -117,14 +129,25 @@ export async function startLogin(
   options: { keepLive?: boolean } = {},
 ) {
   const hub = currentHub()
+  // Only one retry checks and changes this account's row at a time. A second check must
+  // see the first attempt even if its runner failed before the second write reached the DB.
+  // The wait ends before dispatch, so other tabs can follow a slow install or cloud start.
+  const claims = hub.local('login-claims', () => new Map<string, Promise<boolean>>())
+  while (claims.has(input.accountId)) await claims.get(input.accountId)
   if (options.keepLive) {
-    if (loginForAccount(input.accountId)) return loginForAccount(input.accountId)!.last
-    // None under way: one that just succeeded has its row ready already (noteLogin ends an
-    // attempt only once its row is written), and is not started again.
-    if (await loginRows.ready(input.accountId)) return 'ready' as const
-    // Looked again after that wait, with none between this and beginLogin.
+    const previous = loginForAccount(input.accountId)
+    const claim = loginRows.claim(input, !!previous)
+    claims.set(input.accountId, claim)
+    let claimed: boolean
+    try {
+      claimed = await claim
+    } finally {
+      claims.delete(input.accountId)
+    }
+    // Keep an active code. Only replace the finishing attempt whose failure we claimed.
     const live = loginForAccount(input.accountId)
-    if (live) return live.last
+    if (!claimed) return live?.last ?? ('ready' as const)
+    if (live && (!live.finishing || live.loginId !== previous?.loginId)) return live.last
   }
   const login = beginLogin(input)
   const sent = await hub.dispatch(computer, {

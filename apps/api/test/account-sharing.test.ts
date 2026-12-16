@@ -299,6 +299,113 @@ test(
   },
 )
 
+for (const from of ['Settings', 'onboarding'] as const) {
+  test(
+    `a retry from ${from} during the previous failure's audit starts one fresh sign-in`,
+    { skip },
+    async (t) => {
+      const { fakeRunner } = await import('./in-hub.js')
+      const { localHub } = await import('../src/hub/memory-host.js')
+      const { noteLogin } = await import('../src/hub/runner-messages.js')
+      const { beginLogin, loginForAccount, endLogin } = await import('../src/logins.js')
+      const scope = { organizationId: org, workspaceId }
+      const account = await scoped(scope).account.create({
+        data: {
+          memberId: member('bob'),
+          computerId: cloud,
+          provider: 'codex',
+          source: 'brigade',
+          status: 'signing_in',
+          label: 'retry during audit',
+        } as never,
+      })
+      const id = account.id
+      const runner = await fakeRunner(scope, cloud)
+      const hub = localHub(workspaceId)
+      const states: string[] = []
+      t.mock.method(
+        hub,
+        'sendToMember',
+        (_member: string, event: { type: string; state: string }) => {
+          if (event.type === 'account.login') states.push(event.state)
+        },
+      )
+      const first = runner.run(() =>
+        beginLogin({
+          accountId: id,
+          computerId: cloud,
+          memberId: member('bob'),
+          account: { id, provider: 'codex', source: 'brigade' },
+        }),
+      )
+      // Let the real account update commit. Hold just the following audit write.
+      const writing = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      const audit = prisma.auditEntry
+      Object.defineProperty(prisma, 'auditEntry', {
+        configurable: true,
+        value: {
+          create: async (args: Parameters<typeof audit.create>[0]) => {
+            writing.resolve()
+            await release.promise
+            return audit.create(args)
+          },
+        },
+      })
+      const failure = runner.run(() =>
+        noteLogin(hub, hub.runners.get(cloud)!, {
+          type: 'account.login.done',
+          loginId: first.loginId,
+          ok: false,
+          error: 'Sign-in timed out',
+        }),
+      )
+      const retry = () =>
+        from === 'Settings'
+          ? call('bob', `/api/accounts/${id}/sign-in?retry=1`, { method: 'POST' })
+          : call('bob', '/api/accounts', {
+              body: { computerId: cloud, provider: 'codex', retry: true },
+            })
+      try {
+        await Promise.race([writing.promise, failure.then(() => assert.fail('audit was not held'))])
+        assert.equal(
+          (await prisma.account.findUniqueOrThrow({ where: { id } })).status,
+          'needs_sign_in',
+        )
+        const responses = await Promise.all([retry(), retry()])
+        assert.deepEqual(
+          responses.map((r) => r.status),
+          [200, 200],
+        )
+        release.resolve()
+        await failure
+        const active = runner.run(() => loginForAccount(id))
+        assert.ok(active, 'the retry left a live sign-in')
+        assert.notEqual(active.loginId, first.loginId)
+        assert.deepEqual(
+          runner.sent.filter((m) => m.type === 'account.login.start').map((m) => m.loginId),
+          [active.loginId],
+        )
+        assert.equal(states.at(-1), 'starting', 'the old failure must not cover the new prompt')
+        assert.equal(
+          (await prisma.account.findUniqueOrThrow({ where: { id } })).status,
+          'signing_in',
+        )
+      } finally {
+        release.resolve()
+        Object.defineProperty(prisma, 'auditEntry', { configurable: true, value: audit })
+        await failure
+        runner.run(() => {
+          const active = loginForAccount(id)
+          if (active) endLogin(active.loginId)
+        })
+        runner.close()
+        await prisma.account.deleteMany({ where: { id } })
+      }
+    },
+  )
+}
+
 test('Change address removes only an endpoint that never worked', { skip }, async () => {
   const db = scoped({ organizationId: org, workspaceId })
   const make = async (status: string, models: string[]) =>

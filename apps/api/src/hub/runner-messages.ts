@@ -619,10 +619,11 @@ export async function noteLogin(
   if (login.finishing) return
   updateLogin(login.loginId, { finishing: true })
   let landed: boolean
+  let current: boolean
   try {
     landed = await finishLogin(hub, conn, login, message)
   } finally {
-    endLogin(login.loginId)
+    current = endLogin(login.loginId)
   }
   // Removed meanwhile: it did not sign in, whatever its computer said.
   const error = landed ? message.error : 'This account was removed.'
@@ -634,6 +635,8 @@ export async function noteLogin(
     )
     trackSignInFailed(login, 'error')
   }
+  // A retry can already be showing its new code while the old failure's audit finishes.
+  if (!current) return
   hub.sendToMember(login.memberId, {
     type: 'account.login',
     accountId: login.accountId,
