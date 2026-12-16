@@ -1393,6 +1393,8 @@ export class Threads {
           effort: parseEndpointModel(spec.teammate.model)
             ? null
             : modelEffort(spec.teammate.harness, spec.teammate.model, spec.effort),
+          // On the thread's pick: its first turn shows "Now on …" (thread-view.tsx).
+          ...(spec.picked ? { picked: true as const } : {}),
         })
         seat.turn = []
         seat.spec = spec

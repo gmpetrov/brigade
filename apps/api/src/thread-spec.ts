@@ -614,6 +614,10 @@ export async function specFor(
     permissionMode: permissionMode(thread.computer.kind),
     effort: runnerEffort(Effort.nullable().catch(null).parse(thread.effort), protocol),
     model,
+    // Another than its own as its turns name it: Codex's Default and GPT-6.2 Sol by name are one.
+    picked:
+      picked.harness !== asked.harness ||
+      runModel(picked.harness, picked.model) !== runModel(asked.harness, asked.model),
     // A guess at the person's next message after each turn, on the starter's account: in a
     // thread a member started, while they keep it on. Older runners ignore it.
     suggestions:

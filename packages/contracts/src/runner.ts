@@ -239,6 +239,11 @@ export const ThreadSpec = z.object({
    */
   model: z.string().nullable().default(null),
   /**
+   * The teammate runs on the thread's pick rather than its own harness and model (threadRun): its
+   * turns say so (turn.started `picked`), and the thread marks its first one. Older APIs leave it out.
+   */
+  picked: z.boolean().default(false),
+  /**
    * After each turn, the harness guesses what the person may write next (message.suggested).
    * Set on Claude Code, in a thread a member started who keeps suggestions on: the guess
    * counts toward their account's usage.
