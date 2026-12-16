@@ -164,7 +164,7 @@ test('instructions stay compact (< 24 KB with memory) and place memory near the 
   }
 })
 
-test('heavy memory (15 workspace + 13 project topics) stays under Antigravity 24 KB cap on both parent and child threads', () => {
+test('heavy memory keeps full topic descriptions on Claude/Codex/Pi and compacts only Antigravity past 23.8 KB', () => {
   const mkTopics = (count: number) =>
     Array.from(
       { length: count },
@@ -182,16 +182,35 @@ test('heavy memory (15 workspace + 13 project topics) stays under Antigravity 24
     teammate: layerMemory('- Remember to run tests.', 'teammate'),
   }
 
-  // Topic index strips redundant "Read when " and caps long descriptions cleanly.
+  // Default memorySection strips redundant "Read when " without truncating keywords.
   const sec = memorySection(memory.project, memory.dir, 'project')
   assert.doesNotMatch(sec, /- Topic 0: Read when /)
-  assert.match(sec, /- Topic 0: changing feature area 0.*… \(2L\): `topic-0\.md`/)
+  assert.match(sec, /troubleshooting regressions \(2L\): `topic-0\.md`/)
 
-  const parentText = instructions(sampleSpec(), memory, '/var/lib/brigade/library/ws', {
+  // Claude Code / Codex / Pi keep full topic descriptions so no trigger keywords are lost.
+  const claudeText = instructions(sampleSpec(), memory, '/var/lib/brigade/library/ws', {
+    ready: true,
+  })
+  assert.match(claudeText, /troubleshooting regressions \(2L\): `topic-0\.md`/)
+
+  // Antigravity compacts topic index descriptions only when AGENTS.md would exceed 23.8 KB.
+  const agySpec = (overrides: Partial<ThreadSpec> = {}) =>
+    sampleSpec({
+      teammate: {
+        id: 'neon',
+        name: 'Neon',
+        harness: 'antigravity',
+        kind: 'teammate',
+        instructions: '',
+        model: null,
+      },
+      ...overrides,
+    })
+  const parentText = instructions(agySpec(), memory, '/var/lib/brigade/library/ws', {
     ready: true,
   })
   const childText = instructions(
-    sampleSpec({
+    agySpec({
       origin: 'child',
       parent: { id: 'p-1', title: 'Parent task' },
       tree: { level: 1, rootId: 'p-1' },
@@ -201,14 +220,21 @@ test('heavy memory (15 workspace + 13 project topics) stays under Antigravity 24
     { ready: true },
   )
   assert.ok(
-    Buffer.byteLength(parentText) < 23_500,
-    `heavy parent AGENTS.md should fit under Antigravity 23.8 KB cap, got ${Buffer.byteLength(parentText)} B`,
+    Buffer.byteLength(parentText) < 23_800,
+    `heavy Antigravity parent AGENTS.md should fit under 23.8 KB cap, got ${Buffer.byteLength(parentText)} B`,
   )
   assert.ok(
-    Buffer.byteLength(childText) < 23_500,
-    `heavy child AGENTS.md should fit under Antigravity 23.8 KB cap, got ${Buffer.byteLength(childText)} B`,
+    Buffer.byteLength(childText) < 23_800,
+    `heavy Antigravity child AGENTS.md should fit under 23.8 KB cap, got ${Buffer.byteLength(childText)} B`,
   )
-  for (const snippet of ['needs_parent', 'start_child', 'set_wakeup', 'call `report` once']) {
+  for (const snippet of [
+    'needs_parent',
+    'start_child',
+    'set_wakeup',
+    'call `report` once',
+    'who sent it and from where',
+    'go quiet without deciding',
+  ]) {
     assert.ok(childText.includes(snippet), `child instructions missing ${snippet}`)
   }
 })

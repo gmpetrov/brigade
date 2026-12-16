@@ -163,6 +163,7 @@ import {
   DEFAULT_TOOL_OUTPUT_MAX_CHARS,
   SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS,
 } from './output-cap.js'
+import { readEndpoint } from '../endpoint.js'
 import { keyLimits } from '../openrouter.js'
 import {
   antigravityToolProxy,
@@ -1315,9 +1316,10 @@ export class HarnessThread {
       handoff = [side.text, input.text].filter(Boolean).join('\n\n')
     } else if (from !== undefined && (input.kind === 'prompt' || input.kind === 'resume')) {
       handoff = [
-        this.handoff(
+        await this.handoff(
           `This conversation continues in a new session because the thread moved to this computer from ${from}; the previous session stayed there.`,
           null,
+          spec,
         ),
         input.text,
       ]
@@ -1349,7 +1351,9 @@ export class HarnessThread {
     // A new session that was to be told the conversation so far was never given a prompt (its
     // start failed, or a stop came first): told it now, whether that session is still live or not.
     else if (input.kind === 'prompt' && this.saved?.untold) {
-      handoff = [this.handoff(this.saved.untold), input.text].filter(Boolean).join('\n\n')
+      handoff = [await this.handoff(this.saved.untold, undefined, spec), input.text]
+        .filter(Boolean)
+        .join('\n\n')
     }
     if (input.kind === 'prompt') {
       this.remember('user', input.text)
@@ -1623,8 +1627,10 @@ export class HarnessThread {
         input: { kind: 'resume', text: [RESTARTED, again, unseen].filter(Boolean).join('\n\n') },
       }
     }
-    const handoff = this.handoff(
+    const handoff = await this.handoff(
       'This conversation continues in a new session because the computer it ran on restarted and the previous session could not be resumed.',
+      undefined,
+      spec,
     )
     saved.resume = undefined
     return { input: { kind: 'resume', text: '' }, handoff: `${handoff}\n\n${told}` }
@@ -3077,7 +3083,7 @@ export class HarnessThread {
         source: 'runner',
         value: `${name}'s previous session was no longer on this computer, so ${name} carries on in a new one, from the thread's conversation.`,
       })
-    const handoff = this.handoff(
+    const handoff = await this.handoff(
       why ??
         'This conversation continues in a new session because the previous one was no longer on this computer (Claude Code deletes old conversations).',
     )
@@ -3121,7 +3127,7 @@ export class HarnessThread {
       untold: SWITCHED,
     }
     await this.persist()
-    return this.handoff(SWITCHED)
+    return await this.handoff(SWITCHED)
   }
 
   /**
@@ -3142,7 +3148,7 @@ export class HarnessThread {
       untold: `This conversation continues in a new session because you now run on ${harnessName(spec.teammate.harness)}.`,
     }
     await this.persist()
-    return this.handoff(this.saved.untold!)
+    return await this.handoff(this.saved.untold!, undefined, spec)
   }
 
   /**
@@ -3170,14 +3176,26 @@ export class HarnessThread {
   /**
    * The first message of a new session that carries on the conversation: what
    * was said so far. `where`: what to say of the working directory, if anything.
+   * Reads the target spec/account's endpoint limits directly so switching onto or off a
+   * small-context endpoint picks the right transcript budget before attachHolding runs.
    */
-  private handoff(
+  private async handoff(
     why: string,
     where: string | null = 'The working directory is exactly as the previous session left it.',
+    target: Pick<ThreadSpec, 'teammate' | 'account'> = this.spec,
   ) {
     const transcript = [...(this.saved?.transcript ?? [])]
-    const maxTranscript =
-      this.outputCapChars === SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS ? 14_000 : TRANSCRIPT_CHARS
+    let maxTranscript = TRANSCRIPT_CHARS
+    if (target.teammate.harness === 'pi' && target.account.provider === 'endpoint') {
+      const dir = accountDir(target.account)
+      const endpoint = dir ? await readEndpoint(dir) : undefined
+      const modelId = parseEndpointModel(target.teammate.model)?.model
+      const ctx =
+        endpoint && modelId
+          ? (endpoint.limits?.[modelId]?.contextWindow ?? DEFAULT_ENDPOINT_CONTEXT_WINDOW)
+          : DEFAULT_ENDPOINT_CONTEXT_WINDOW
+      if (ctx <= 65_536) maxTranscript = 14_000
+    }
     while (
       transcript.length > 1 &&
       transcript.reduce((n, t) => n + t.text.length + 10, 0) > maxTranscript
