@@ -101,7 +101,18 @@ describe("a thread's own model", { skip: !database && 'no database answers' }, (
     assert.equal(spec.teammate.harness, 'claude_code')
     assert.equal(spec.teammate.model, 'claude-haiku-5-5')
     assert.equal(spec.model, 'claude-haiku-5-5')
+    assert.equal(spec.picked, true)
     assert.equal(spec.account.id, claude)
+  })
+
+  test("a thread on its teammate's own harness and model runs on no pick", async () => {
+    const { specFor, loadThread } = await import('../src/thread-spec.js')
+    // The teammate's own (Codex on Default), picked by name: still its own.
+    for (const pick of [null, { harness: 'codex', model: 'gpt-6.2-sol' }]) {
+      const id = await thread('starting', pick)
+      const spec = await specFor(db, await loadThread(db, id))
+      assert.equal(spec.picked, false)
+    }
   })
 
   test('a turn under way keeps the run it started on, whatever pick was saved since', async () => {

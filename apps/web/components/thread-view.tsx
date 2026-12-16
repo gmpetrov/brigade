@@ -222,7 +222,7 @@ import { closeOpenMarkdown, useSmoothText } from '@/lib/stream-text'
 import { pauseLabel, pauses } from '@/lib/thread-times'
 import { useMemberNames } from '@/lib/member-names'
 import { cn } from '@/lib/utils'
-import { runChanged, startedElsewhere, turnModelLabel, type TurnRun } from '@/lib/turn-run'
+import { FirstTurns, runChanged, turnModelLabel, type TurnRun } from '@/lib/turn-run'
 import { HarnessLogo } from '@/components/harness-logo'
 import { EffortBars } from '@/components/effort'
 import { wakeLabel } from '@/lib/snooze'
@@ -325,9 +325,9 @@ export type Item =
   /** Where a teammate's turn begins: what it did until its turn ends folds under one line. */
   /**
    * `run`: what it runs on; `before`: what the teammate's turn before ran on, the two marked
-   * apart above it when they differ (runChanged). `first`: the teammate's first turn in the thread,
-   * every event before it loaded: marked when it runs on another model than the teammate's own
-   * (startedElsewhere).
+   * apart above it when they differ (runChanged). `first`: the teammate's first turn in the thread
+   * (every event before it loaded), run on the thread's pick rather than the teammate's own harness
+   * and model (turn.started `picked`, as it was then): marked the same way.
    */
   | {
       kind: 'start'
@@ -476,11 +476,7 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
     // ends (Claude Code's suggestions), until the next turn starts.
     const runs = new Map<string, TurnRun>()
     let turnRun: TurnRun | undefined
-    // Teammates that started a turn so far, and whether every event so far is loaded (from seq 1,
-    // none missing): only then is a teammate's turn known to be its first in the thread.
-    const started = new Set<string>()
-    let whole = true
-    let expected = 1
+    const firsts = new FirstTurns()
     let lastPreview: { previewId: string; status: string } | undefined
     let lastDevice: { deviceId: string; status: string } | undefined
     // The running turn's background work, by task id: Claude Code sends every one still running at each change.
@@ -519,8 +515,7 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
         closing.clear()
       }
       shown = seq >= firstSeq && !inGap(gaps, seq)
-      if (seq !== expected || inGap(gaps, seq)) whole = false
-      expected = seq + 1
+      firsts.see(seq, inGap(gaps, seq))
       switch (e.type) {
         case 'message.user': {
           if (e.messageId) {
@@ -684,8 +679,8 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           idle = undefined
           // Runners before PI_PROTOCOL name neither harness nor model.
           const before = resumed ? undefined : runs.get(e.teammateId)
-          const first = !resumed && whole && !started.has(e.teammateId)
-          started.add(e.teammateId)
+          // On the thread's pick (as it was then), its first turn is marked like a change.
+          const first = !resumed && firsts.start(e.teammateId) && !!e.picked
           turnRun = e.harness
             ? {
                 harness: e.harness,
@@ -2929,12 +2924,9 @@ export function ThreadItems({
   /** Unset when this member cannot take over the computer (a member's own machine, another in control). */
   takeover?: TicketTakeover
   /** Who answers when a message does not say: shown beside its messages. */
-  teammate?: { id: string; name: string; harness: string; model?: string | null }
-  /**
-   * Everyone in the thread. With several, each message shows who wrote it. With their own `model`,
-   * a teammate's first turn on another one is marked (startedElsewhere).
-   */
-  teammates?: { id: string; name: string; harness: string; model?: string | null }[]
+  teammate?: { id: string; name: string; harness: string }
+  /** Everyone in the thread. With several, each message shows who wrote it. */
+  teammates?: { id: string; name: string; harness: string }[]
   /** Opens the thread's preview beside it; set while one runs. */
   onOpenPreview?: () => void
   /** Opens the thread's live device simulator view beside it; set while one runs. */
@@ -3038,11 +3030,6 @@ export function ThreadItems({
   const closingTurn = (i: number) =>
     working &&
     !items.slice(i + 1).some((it) => it.kind === 'turn' || (it.kind === 'user' && !it.steeredTo))
-  /** A teammate's own harness and model, when it is known here (not from a caller without models). */
-  const ownRun = (id: string | undefined) => {
-    const own = [teammate, ...teammates].find((t) => t && t.id === id)
-    return own && own.model !== undefined ? { harness: own.harness, model: own.model } : undefined
-  }
   /** Its place in a run of one teammate's messages: see `messageRuns`. */
   type Run = { starts: boolean; follows: boolean; close: boolean; followed: boolean }
   const render = (item: Item, i: number, run?: Run): React.ReactNode => {
@@ -3660,15 +3647,13 @@ export function ThreadItems({
         )
       case 'gap':
         return <Fragment key={item.key}>{gapLine?.(item.gap)}</Fragment>
-      case 'start': {
-        const own = item.first ? ownRun(item.teammateId) : undefined
+      case 'start':
         return item.run &&
           (item.before
             ? runChanged(item.before, item.run)
-            : !!own && startedElsewhere(own, item.run)) ? (
+            : !!item.first && !!turnModelLabel(item.run)) ? (
           <RunChanged key={item.key} run={item.run} />
         ) : null
-      }
       case 'woke':
       case 'slot':
       case 'preparing':

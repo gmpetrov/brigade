@@ -3,7 +3,6 @@
 import {
   HARNESS_MODELS,
   modelLabel,
-  runModel,
   type Effort,
   type HarnessModel,
   type TeammateHarness,
@@ -58,21 +57,24 @@ export function runChanged(before: TurnRun, now: TurnRun): boolean {
 }
 
 /**
- * A teammate's first turn in a thread runs on another harness or model than its own: the thread was
- * started on another (threadRun), and is marked like a change. Models compare as asked for, its own
- * on Default as the one its turns ask for then (runModel); Claude Code's Default (the account's own)
- * against a model named for the thread counts as another. Effort does not count: a teammate has no
- * effort of its own.
+ * Which teammates' turns are their first in the thread: known only while every event so far is
+ * loaded (from seq 1, none missing), since a page that starts later may leave an earlier turn out.
  */
-export function startedElsewhere(
-  own: { harness: string; model: string | null },
-  now: TurnRun,
-): boolean {
-  if (!turnModelLabel(now)) return false
-  if (own.harness !== now.harness) return true
-  const known = asHarness(own.harness)
-  const was = known ? runModel(known, own.model) : own.model
-  const is = now.model
-  if (!was || !is) return !was !== !is
-  return idLabel(own.harness, was) !== idLabel(now.harness, is)
+export class FirstTurns {
+  private started = new Set<string>()
+  private whole = true
+  private expected = 1
+
+  /** Each event, in order; `missing`: one in a gap, not loaded. */
+  see(seq: number, missing = false) {
+    if (seq !== this.expected || missing) this.whole = false
+    this.expected = seq + 1
+  }
+
+  /** A teammate's turn starts (not one resumed): whether it is its first in the thread. */
+  start(teammateId: string): boolean {
+    const first = this.whole && !this.started.has(teammateId)
+    this.started.add(teammateId)
+    return first
+  }
 }
