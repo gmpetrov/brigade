@@ -692,6 +692,8 @@ export async function finishLogin(
       where: { id: login.accountId, removingAt: null },
       data: { status: 'needs_sign_in' },
     }))
+    // Retries can replace this exact attempt from now on, even if its audit write is slow.
+    if (count) updateLogin(login.loginId, { failureSaved: true })
   }
   if (!count) return false
   if (becameReady) {

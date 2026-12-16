@@ -22,6 +22,8 @@ export type PendingLogin = {
    * moment shows neither an attempt nor its outcome (startLogin's keepLive).
    */
   finishing?: boolean
+  /** This particular attempt wrote a failure. An old turn can also mark the row signed out. */
+  failureSaved?: boolean
   /** The link (and code) its runner last said, to tell the same one said again (noteLogin). */
   prompted?: string
   /**
@@ -83,7 +85,9 @@ export const endLogin = (loginId: string) => logins().delete(loginId)
 /** Change a sign-in under way: its email, its last progress. */
 export function updateLogin(
   loginId: string,
-  patch: Partial<Pick<PendingLogin, 'email' | 'last' | 'finishing' | 'prompted' | 'codeOn'>>,
+  patch: Partial<
+    Pick<PendingLogin, 'email' | 'last' | 'finishing' | 'failureSaved' | 'prompted' | 'codeOn'>
+  >,
 ) {
   const login = logins().get(loginId)
   if (login) logins().set(loginId, { ...login, ...patch })
@@ -136,6 +140,9 @@ export async function startLogin(
   while (claims.has(input.accountId)) await claims.get(input.accountId)
   if (options.keepLive) {
     const previous = loginForAccount(input.accountId)
+    // A turn using the old credentials can report "signed out" while the new ones are
+    // being saved. Never restart a finishing attempt based on the row's status alone.
+    if (previous?.finishing && !previous.failureSaved) return previous.last
     const claim = loginRows.claim(input, !!previous)
     claims.set(input.accountId, claim)
     let claimed: boolean
@@ -147,7 +154,7 @@ export async function startLogin(
     // Keep an active code. Only replace the finishing attempt whose failure we claimed.
     const live = loginForAccount(input.accountId)
     if (!claimed) return live?.last ?? ('ready' as const)
-    if (live && (!live.finishing || live.loginId !== previous?.loginId)) return live.last
+    if (live && (!live.failureSaved || live.loginId !== previous?.loginId)) return live.last
   }
   const login = beginLogin(input)
   const sent = await hub.dispatch(computer, {
