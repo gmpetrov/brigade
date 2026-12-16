@@ -36,6 +36,7 @@ import {
   PI_KEYS_ONLY,
   piAccountRuns,
   modelEffort,
+  parseEndpointModel,
   runModel,
   WIDGET_GUIDE_TOOL,
   sideChatNote,
@@ -150,8 +151,19 @@ import { SIDE_CHAT_ENV, SIDE_REPLY_ENV } from './side-reply-env.js'
 import { claimHandOver, type HandedOver } from '../hand-over.js'
 import { asTeammate, bridgeBrowser, bridgeBrowserMcp, threadNet } from '../thread-net.js'
 import { type PiPackage, loadPi } from '../pi-package.js'
-import { createPiHarness, endpointOf, piModel, piSkills } from './pi.js'
-import { capToolOutput, DEFAULT_TOOL_OUTPUT_MAX_CHARS } from './output-cap.js'
+import {
+  createPiHarness,
+  DEFAULT_ENDPOINT_CONTEXT_WINDOW,
+  endpointOf,
+  piModel,
+  piSkills,
+} from './pi.js'
+import {
+  capToolOutput,
+  DEFAULT_TOOL_OUTPUT_MAX_CHARS,
+  SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS,
+} from './output-cap.js'
+import { readEndpoint } from '../endpoint.js'
 import { keyLimits } from '../openrouter.js'
 import {
   antigravityToolProxy,
@@ -483,23 +495,36 @@ export function laterTools(spec: ThreadSpec, callSchedule: ScheduleCaller) {
       : {}
 }
 
-async function piMcpServer(
+export async function piMcpServer(
   server: { command: string; args: string[] },
   runAs: string | undefined,
   sessionId: string,
 ) {
   // Defer Playwright's ~25 browser tool schemas behind Pi's native tool_search so turns that never
   // browse do not pay ~4.4k tokens per request.
-  if (!runAs)
-    return { type: 'stdio', command: server.command, args: server.args, exposure: 'deferred' }
+  const common = {
+    type: 'stdio' as const,
+    exposure: 'deferred' as const,
+    description: 'Browser automation (navigate, click, type, snapshot, screenshot)',
+  }
+  if (!runAs) return { ...common, command: server.command, args: server.args }
   const { file, args } = asTeammate(runAs, await threadNet(sessionId))
-  // Pi's client gives it the runner's whole environment, which sudo -E would pass on to the
-  // teammate: it starts with none but where to find programs.
+  // Pi runs inside the runner process (not as `runAs`): set `cwd: '/'` so spawning `env`/`sudo`
+  // never fails with EACCES on the teammate's mode-0700 thread directory, and strip the runner's
+  // environment via `env -i` while preserving `PATH` and the teammate's `HOME`.
   return {
-    type: 'stdio',
+    ...common,
+    cwd: '/',
     command: 'env',
-    args: ['-i', `PATH=${process.env.PATH ?? ''}`, file, ...args, server.command, ...server.args],
-    exposure: 'deferred',
+    args: [
+      '-i',
+      `PATH=${process.env.PATH ?? ''}`,
+      `HOME=${teammateHome(runAs)}`,
+      file,
+      ...args,
+      server.command,
+      ...server.args,
+    ],
   }
 }
 
@@ -1291,9 +1316,10 @@ export class HarnessThread {
       handoff = [side.text, input.text].filter(Boolean).join('\n\n')
     } else if (from !== undefined && (input.kind === 'prompt' || input.kind === 'resume')) {
       handoff = [
-        this.handoff(
+        await this.handoff(
           `This conversation continues in a new session because the thread moved to this computer from ${from}; the previous session stayed there.`,
           null,
+          spec,
         ),
         input.text,
       ]
@@ -1325,7 +1351,9 @@ export class HarnessThread {
     // A new session that was to be told the conversation so far was never given a prompt (its
     // start failed, or a stop came first): told it now, whether that session is still live or not.
     else if (input.kind === 'prompt' && this.saved?.untold) {
-      handoff = [this.handoff(this.saved.untold), input.text].filter(Boolean).join('\n\n')
+      handoff = [await this.handoff(this.saved.untold, undefined, spec), input.text]
+        .filter(Boolean)
+        .join('\n\n')
     }
     if (input.kind === 'prompt') {
       this.remember('user', input.text)
@@ -1599,8 +1627,10 @@ export class HarnessThread {
         input: { kind: 'resume', text: [RESTARTED, again, unseen].filter(Boolean).join('\n\n') },
       }
     }
-    const handoff = this.handoff(
+    const handoff = await this.handoff(
       'This conversation continues in a new session because the computer it ran on restarted and the previous session could not be resumed.',
+      undefined,
+      spec,
     )
     saved.resume = undefined
     return { input: { kind: 'resume', text: '' }, handoff: `${handoff}\n\n${told}` }
@@ -3053,7 +3083,7 @@ export class HarnessThread {
         source: 'runner',
         value: `${name}'s previous session was no longer on this computer, so ${name} carries on in a new one, from the thread's conversation.`,
       })
-    const handoff = this.handoff(
+    const handoff = await this.handoff(
       why ??
         'This conversation continues in a new session because the previous one was no longer on this computer (Claude Code deletes old conversations).',
     )
@@ -3097,7 +3127,7 @@ export class HarnessThread {
       untold: SWITCHED,
     }
     await this.persist()
-    return this.handoff(SWITCHED)
+    return await this.handoff(SWITCHED)
   }
 
   /**
@@ -3118,7 +3148,7 @@ export class HarnessThread {
       untold: `This conversation continues in a new session because you now run on ${harnessName(spec.teammate.harness)}.`,
     }
     await this.persist()
-    return this.handoff(this.saved.untold!)
+    return await this.handoff(this.saved.untold!, undefined, spec)
   }
 
   /**
@@ -3146,15 +3176,29 @@ export class HarnessThread {
   /**
    * The first message of a new session that carries on the conversation: what
    * was said so far. `where`: what to say of the working directory, if anything.
+   * Reads the target spec/account's endpoint limits directly so switching onto or off a
+   * small-context endpoint picks the right transcript budget before attachHolding runs.
    */
-  private handoff(
+  private async handoff(
     why: string,
     where: string | null = 'The working directory is exactly as the previous session left it.',
+    target: Pick<ThreadSpec, 'teammate' | 'account'> = this.spec,
   ) {
     const transcript = [...(this.saved?.transcript ?? [])]
+    let maxTranscript = TRANSCRIPT_CHARS
+    if (target.teammate.harness === 'pi' && target.account.provider === 'endpoint') {
+      const dir = accountDir(target.account)
+      const endpoint = dir ? await readEndpoint(dir) : undefined
+      const modelId = parseEndpointModel(target.teammate.model)?.model
+      const ctx =
+        endpoint && modelId
+          ? (endpoint.limits?.[modelId]?.contextWindow ?? DEFAULT_ENDPOINT_CONTEXT_WINDOW)
+          : DEFAULT_ENDPOINT_CONTEXT_WINDOW
+      if (ctx <= 65_536) maxTranscript = 14_000
+    }
     while (
       transcript.length > 1 &&
-      transcript.reduce((n, t) => n + t.text.length + 10, 0) > TRANSCRIPT_CHARS
+      transcript.reduce((n, t) => n + t.text.length + 10, 0) > maxTranscript
     )
       transcript.shift()
     const lines = transcript
@@ -3415,6 +3459,16 @@ export class HarnessThread {
         })
       }
     }
+    const piEndpoint = onPi ? await endpointOf(account) : undefined
+    const endpointModelId = parseEndpointModel(this.spec.teammate.model)?.model
+    const endpointContextWindow =
+      piEndpoint && endpointModelId
+        ? (piEndpoint.limits?.[endpointModelId]?.contextWindow ?? DEFAULT_ENDPOINT_CONTEXT_WINDOW)
+        : undefined
+    this.outputCapChars =
+      endpointContextWindow !== undefined && endpointContextWindow <= 65_536
+        ? SMALL_CONTEXT_TOOL_OUTPUT_MAX_CHARS
+        : DEFAULT_TOOL_OUTPUT_MAX_CHARS
     const { agent, tools, specs, apps, made, model } = createAgent(
       this.spec,
       (call) => this.callWithFiles(call),
@@ -3517,7 +3571,7 @@ export class HarnessThread {
             instructions: text,
             skills: piSkills(this.workDir, skills),
             pi: await loadPi(),
-            endpoint: await endpointOf(account),
+            endpoint: piEndpoint,
             outputGuard: {
               workDir: this.workDir,
               ...(this.runAs ? { runAs: this.runAs } : {}),

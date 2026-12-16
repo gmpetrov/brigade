@@ -105,6 +105,9 @@ function saving(spec: ThreadSpec) {
     : ' The library is read-only for you: if you need to save, move or delete files there, open a ticket (`open_ticket`) with an `access` ask of kind `library` (`library: { scope: "read_write" }` for the whole library, or with `path` for a folder), and an admin can grant it from the ticket.'
 }
 
+/** Antigravity truncates AGENTS.md around ~23.8 KB; compact topic index lines only past this. */
+const ANTIGRAVITY_INSTRUCTIONS_CAP = 23_800
+
 export function instructions(
   spec: ThreadSpec,
   memory: ThreadMemory,
@@ -113,65 +116,74 @@ export function instructions(
 ) {
   // Chief's daily pass for a person: what it goes by, and nothing of the work.
   if (spec.pass) return passInstructions(spec, memory, libraryDir)
-  return [
-    MARK,
-    '# Brigade',
-    `You are ${spec.teammate.name}, an AI teammate in a Brigade workspace. ` +
-      'People read only your final reply (never thinking or tool calls; text between tool calls may be summarized): write your reply once after your last tool call.',
-    spec.project && project(spec.project, libraryDir, canSaveToLibrary(spec)),
-    spec.rules && rules(spec.rules),
-    // Memory goes near the top so harnesses with rule-file size limits (e.g. Antigravity's 24 KB
-    // cap) never truncate workspace/project/teammate memory, and smaller models see it first.
-    ...memoryParts(spec, memory),
-    '## Memory',
-    MEMORY_RULES +
-      ' Brigade automatically updates memory when this thread goes quiet' +
-      (spec.private ? ' (private thread: your own memory only)' : '') +
-      '—do not write memory files yourself. Never put secrets in replies.',
-    '## Workspace library',
-    `Shared documents are mirrored read-only at ${libraryDir}. Search documents, memory and past thread summaries with \`search_workspace\`. ` +
-      `Mentions: \`@[path](document:id)\` → \`${libraryDir}/path\`; \`@[path](design:path)\` / \`@[name](design-system:path)\` → folder at \`${libraryDir}/path\` (\`${DESIGN_ENTRY}\`, \`${DESIGN_MANIFEST}\`, \`${DESIGN_KNOBS}\`, assets); ` +
-      `\`asset:<id>\` → \`${libraryDir}/<doc path>.files/<id>/<name>\`; \`@[title](thread:id)\` → look up with \`search_workspace\`. ` +
-      `Large media placeholders (\`<name>${STAND_IN}\`): call \`library_fetch\`. ` +
-      `When building a design in code, match its viewports with the product's components and \`${DESIGN_KNOBS}\`. ` +
-      'Always reference library files by mention or full library path (never bare filename) and threads by mention (never bare id).' +
-      (spec.playbook ? '' : ' Read workspace status and sub-threads with `read_board`.') +
-      saving(spec),
-    CLOUD && YOUR_FILES,
-    WINDOWS && !CLOUD && windowsComputer(spec),
-    projects(spec),
-    brigadeItself(spec),
-    spec.teammate.kind === 'chief' && chief(spec),
-    visuals(spec),
-    replies(spec),
-    spec.chiefAnswers && spec.teammate.kind !== 'chief' && CHIEF_ANSWERS,
-    designs(spec),
-    toolsSection(spec),
-    projectDocuments(spec),
-    spec.git && code(spec),
-    PREVIEWS,
-    spec.devices && !CLOUD && DEVICES,
-    // Where its starter chose a machine of its own for the thread (the preview_machines feature).
-    spec.machine && CLOUD && machine(spec),
-    skills(spec),
-    // Active workflow states stay inline; rarely-used workflow procedures live in `brigade-workflows`.
-    workflowsSummary(spec),
-    (spec.items ?? []).length > 0 && activeListItems(spec),
-    spec.mission && mission(spec.mission),
-    spec.parent && !spec.playbook?.dryRun && childThread(spec),
-    spec.playbook && playbook(spec.playbook, !!spec.parent, scheduledRun(spec)),
-    // A child reports, a playbook's run ends with its report, and a schedule's with its turn.
-    !spec.parent && !spec.playbook && !scheduledRun(spec) && DONE,
-    // A playbook's run has only the Apps the playbook declares.
-    !spec.playbook && APP_ACCOUNTS,
-    unavailableApps(spec),
-    sharedBrowser(spec, browser),
-    credentials(browser),
-    doItYourself(browser),
-  ]
-    .filter(Boolean)
-    .join('\n\n')
-    .concat('\n')
+  const render = (maxTopicDescChars?: number) =>
+    [
+      MARK,
+      '# Brigade',
+      `You are ${spec.teammate.name}, an AI teammate in a Brigade workspace. ` +
+        'People read only your final reply (never thinking or tool calls; text between tool calls may be summarized): write your reply once after your last tool call.',
+      spec.project && project(spec.project, libraryDir, canSaveToLibrary(spec)),
+      spec.rules && rules(spec.rules),
+      // Memory goes near the top so harnesses with rule-file size limits (e.g. Antigravity's 24 KB
+      // cap) never truncate workspace/project/teammate memory, and smaller models see it first.
+      ...memoryParts(spec, memory, maxTopicDescChars),
+      '## Memory',
+      MEMORY_RULES +
+        ' Brigade automatically updates memory when this thread goes quiet' +
+        (spec.private ? ' (private thread: your own memory only)' : '') +
+        '—do not write memory files yourself. Never put secrets in replies.',
+      '## Workspace library',
+      `Mirrored read-only at ${libraryDir}. Search docs, memory and past thread summaries with \`search_workspace\`. ` +
+        `Mentions: \`@[path](document:id)\` → \`${libraryDir}/path\`; \`@[path](design:path)\` / \`@[name](design-system:path)\` → \`${libraryDir}/path\` (\`${DESIGN_ENTRY}\`, \`${DESIGN_MANIFEST}\`, \`${DESIGN_KNOBS}\`, assets); ` +
+        `\`asset:<id>\` → \`${libraryDir}/<doc>.files/<id>/<name>\`; \`@[title](thread:id)\` → \`search_workspace\`. ` +
+        `Placeholders (\`<name>${STAND_IN}\`): \`library_fetch\`. ` +
+        `Match design viewports with the product's components and \`${DESIGN_KNOBS}\`. ` +
+        'Cite library files by mention or full path (never bare filename) and threads by mention (never bare id).' +
+        (spec.playbook ? '' : ' Read workspace status/sub-threads with `read_board`.') +
+        saving(spec),
+      CLOUD && YOUR_FILES,
+      WINDOWS && !CLOUD && windowsComputer(spec),
+      projects(spec),
+      brigadeItself(spec),
+      spec.teammate.kind === 'chief' && chief(spec),
+      visuals(spec),
+      replies(spec),
+      spec.chiefAnswers && spec.teammate.kind !== 'chief' && CHIEF_ANSWERS,
+      designs(spec),
+      toolsSection(spec),
+      projectDocuments(spec),
+      spec.git && code(spec),
+      PREVIEWS,
+      spec.devices && !CLOUD && DEVICES,
+      // Where its starter chose a machine of its own for the thread (the preview_machines feature).
+      spec.machine && CLOUD && machine(spec),
+      skills(spec),
+      // Active workflow states stay inline; rarely-used workflow procedures live in `brigade-workflows`.
+      workflowsSummary(spec),
+      (spec.items ?? []).length > 0 && activeListItems(spec),
+      spec.mission && mission(spec.mission),
+      spec.parent && !spec.playbook?.dryRun && childThread(spec),
+      spec.playbook && playbook(spec.playbook, !!spec.parent, scheduledRun(spec)),
+      // A child reports, a playbook's run ends with its report, and a schedule's with its turn.
+      !spec.parent && !spec.playbook && !scheduledRun(spec) && DONE,
+      // A playbook's run has only the Apps the playbook declares.
+      !spec.playbook && APP_ACCOUNTS,
+      unavailableApps(spec),
+      sharedBrowser(spec, browser),
+      credentials(browser),
+      doItYourself(browser),
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+      .concat('\n')
+
+  const full = render()
+  if (
+    spec.teammate?.harness === 'antigravity' &&
+    Buffer.byteLength(full) > ANTIGRAVITY_INSTRUCTIONS_CAP
+  )
+    return render(80)
+  return full
 }
 
 /**
@@ -193,15 +205,15 @@ const windowsComputer = (spec: ThreadSpec) =>
   "missing. You act with the person's own Windows account and files: stay in this thread's folder unless asked."
 
 /** The workspace's, the project's and the teammate's memory, as far as there is any. */
-function memoryParts(spec: ThreadSpec, memory: ThreadMemory) {
+function memoryParts(spec: ThreadSpec, memory: ThreadMemory, maxTopicDescChars?: number) {
   return [
     remembered(memory.workspace) &&
-      `## Workspace memory\n\n${memorySection(memory.workspace, memory.dir, 'workspace')}`,
+      `## Workspace memory\n\n${memorySection(memory.workspace, memory.dir, 'workspace', maxTopicDescChars)}`,
     spec.project &&
       remembered(memory.project) &&
-      `## Project memory: ${spec.project.name}\n\n${memorySection(memory.project, memory.dir, 'project')}`,
+      `## Project memory: ${spec.project.name}\n\n${memorySection(memory.project, memory.dir, 'project', maxTopicDescChars)}`,
     remembered(memory.teammate) &&
-      `## What you have learned\n\n${memorySection(memory.teammate, memory.dir, 'teammate')}`,
+      `## What you have learned\n\n${memorySection(memory.teammate, memory.dir, 'teammate', maxTopicDescChars)}`,
   ]
 }
 
@@ -1088,9 +1100,9 @@ const replies = (spec: ThreadSpec) =>
 /** Previews: the app a teammate builds, run for people to try when they ask. */
 const PREVIEWS =
   '## Previews\n\n' +
-  'Start a preview (`brigade-previews` skill—read before starting, setting up, checking or saving) only when asked to try the app or build something to try in a browser; otherwise offer `[preview] Start the preview` after web UI changes. ' +
-  'Keep running previews alive (they reload as you edit); for quick UI tweaks edit and reply without running tests, typecheck, build or `check_preview` (run `check_preview` only when asked, after a crash/restart, or once after fixing its findings; run full checks once before commit/push or on data/route/server changes). ' +
-  'Do not test your own changes in a browser by default—only to reproduce a reported bug or verify complex multi-step UI interactions; test on the running preview’s address (`preview_logs`) without restarting/stopping it, use `browser_snapshot` (screenshots only to judge visuals), and stop and report if test setup fails rather than debugging it.'
+  'Start a preview (`brigade-previews`—read before starting, setting up, checking or saving) only when asked to try the app or build something for a browser; otherwise offer `[preview] Start the preview` after web UI changes. ' +
+  'Keep running previews alive (they hot-reload); for quick UI tweaks edit and reply without tests, typecheck, build or `check_preview` (`check_preview` only when asked, after a crash/restart, or once after fixing its findings; full checks before commit/push or data/route/server changes). ' +
+  'Never test your own changes in a browser by default—only to reproduce a reported bug or verify multi-step UI interactions; use the running preview URL (`preview_logs`) without restarting/stopping it, prefer `browser_snapshot` (screenshots only for visuals), and report setup failures rather than debugging them.'
 
 const DEVICES =
   '## Devices\n\n' +
@@ -1255,43 +1267,25 @@ const SWARM =
 const children = (spec: ThreadSpec) =>
   spec.parent
     ? '## This is a child thread\n\n' +
-      `This thread was started from the thread “${spec.parent.title}”, which gets what you find. It is not in ` +
-      'the sidebar and nobody watches it live, though a person may open it and write here. Do the work, then call ' +
-      '`report` once and end your turn: your report reaches the parent when your turn ends. If something you need ' +
-      'is missing (a decision, an input), do not guess: report it as what you need, and the parent answers by ' +
-      'writing here. When only a person can decide, open a ticket: your turn waits for their answer, then carry ' +
-      'on. ' +
+      `Started from “${spec.parent.title}” (out of sidebar; nobody watches live, though a person may write here). Do the work, call \`report\` once and end your turn. ` +
+      'Do not guess missing inputs/decisions: report what you need (or open an `open_ticket` when only a person can decide—your turn waits for their answer). ' +
       (spec.tree
-        ? 'When the thread that started you can make the decision, `report` with status `needs_parent` (what to ' +
-          'decide, and your recommendation): it is woken at once and answers here, and you go on. '
+        ? 'For parent-decidable blockers, call `report` with `status: "needs_parent"` (decision + recommendation) to wake the parent immediately. '
         : '') +
       (spec.tree && spec.tree.level < SUBTHREAD_DEPTH && !spec.playbook?.dryRun
-        ? 'You may start sub-threads of your own (`start_child`), one level further, never deeper: only for a ' +
-          'part that splits again (independent, long, or for another computer or teammate), never to hand ' +
-          `your whole task down; the tree has ${SUBTHREADS_AT_WORK} at work at most, over both levels. Each ` +
-          'reports to you, and you report up. You cannot start schedules of your own' +
-          (spec.git
-            ? '; the review of a pull request you open runs under this thread too (see Code). '
-            : '. ')
-        : 'You cannot start child threads or schedules of your own' +
-          (spec.git
-            ? ': the review of a pull request you open is the one thread Brigade starts under this one (see Code). '
-            : '. ')) +
+        ? `You may start sub-threads (\`start_child\`) one level deeper (max ${SUBTHREADS_AT_WORK} active across both levels) only for parts that truly split—never to hand your whole task down. No schedules` +
+          (spec.git ? '; PR reviews run under this thread (see Code). ' : '. ')
+        : 'No child threads or schedules' +
+          (spec.git ? ' (except Brigade PR reviews under this thread; see Code). ' : '. ')) +
       (spec.tree
-        ? '`message_thread` also writes to the other threads of your tree (your parent, your siblings, their ' +
-          'sub-threads): each message says who sent it and from where. '
+        ? '`message_thread` reaches other threads in your tree (each message says who sent it and from where). '
         : '') +
       (wakesInChild(spec)
-        ? 'To check on something later (a scan, a deploy, a CI run), set a wake-up with `set_wakeup` and ' +
-          'end your turn, instead of waiting, polling or asking a person to write here later: you are ' +
-          'prompted again here with your note, and your report waits for the turn it brings. '
-        : 'Nor wake-ups. ') +
+        ? 'For later checks (CI, deploys), call `set_wakeup` and end your turn (never poll/sleep); your report waits for that wake-up. '
+        : 'No wake-ups. ') +
       SUB_THREAD +
       '\n\n' +
-      'When a person writes here, talk it through with them; your answers do not go to the parent. Once they ' +
-      'decide (they pick an option, say go ahead), call `report` with what they decided and what is left to do, ' +
-      'then end your turn: that is how the parent hears it, never `message_thread`. If they go quiet without ' +
-      'deciding, your last message goes to the parent after a while.'
+      'If a person writes here, discuss directly (your replies stay here); once they decide, call `report` with their decision and what remains (never `message_thread`) and end your turn. If they go quiet without deciding, your last message goes to the parent after a while.'
     : '## Child threads\n\n' +
       'A child thread (`start_child`) is work in a fresh context beside this thread, shown here and not in the ' +
       'sidebar. Start one when the work must outlive your turn (hours of work, or waiting on something), is for ' +

@@ -156,10 +156,26 @@ export const topicPath = (folder: string, topic: LayeredTopic) =>
   `${MEMORY_DIR}/${folder}/${topic.slug}.md`
 
 /**
+ * Format a topic description for the instructions index: strips redundant leading "Read when " /
+ * "Read before " phrasing (already stated in the index header), and only truncates when a caller
+ * passes `maxChars` (used on Antigravity only if AGENTS.md would otherwise exceed its 24 KB cap).
+ */
+function topicIndexDesc(description: string, maxChars?: number): string {
+  const trimmed = description.replace(/\.$/, '').replace(/^Read (?:when|before) /i, '')
+  if (!maxChars || trimmed.length <= maxChars) return trimmed
+  return `${trimmed.slice(0, maxChars - 1).replace(/\s+\S*$/, '')}…`
+}
+
+/**
  * A memory's section of the instructions file: its core, dated, then its
  * topics, each a file under `workDir` to read when the work touches it.
  */
-export function memorySection(memory: LayeredMemory, workDir: string, folder: string) {
+export function memorySection(
+  memory: LayeredMemory,
+  workDir: string,
+  folder: string,
+  maxTopicDescChars?: number,
+) {
   const lines = memory.core.map(bullet)
   if (memory.topics.length) {
     if (lines.length) lines.push('')
@@ -167,7 +183,7 @@ export function memorySection(memory: LayeredMemory, workDir: string, folder: st
     lines.push(
       `Topics in \`${base}/\` (read before work they bear on):`,
       ...memory.topics.map((t) => {
-        const about = t.description ? `: ${t.description.replace(/\.$/, '')}` : ''
+        const about = t.description ? `: ${topicIndexDesc(t.description, maxTopicDescChars)}` : ''
         const size = `${t.lines.length}L${t.newest ? `, ${t.newest}` : ''}`
         return `- ${t.name}${about} (${size}): \`${t.slug}.md\``
       }),
