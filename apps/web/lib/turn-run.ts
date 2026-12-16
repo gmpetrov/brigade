@@ -3,6 +3,7 @@
 import {
   HARNESS_MODELS,
   modelLabel,
+  runModel,
   type Effort,
   type HarnessModel,
   type TeammateHarness,
@@ -54,4 +55,24 @@ export function runChanged(before: TurnRun, now: TurnRun): boolean {
       : [before.model ?? before.ran, now.model ?? now.ran]
   if (was && is && idLabel(before.harness, was) !== idLabel(now.harness, is)) return true
   return before.effort !== undefined && now.effort !== undefined && before.effort !== now.effort
+}
+
+/**
+ * A teammate's first turn in a thread runs on another harness or model than its own: the thread was
+ * started on another (threadRun), and is marked like a change. Models compare as asked for, its own
+ * on Default as the one its turns ask for then (runModel); Claude Code's Default (the account's own)
+ * against a model named for the thread counts as another. Effort does not count: a teammate has no
+ * effort of its own.
+ */
+export function startedElsewhere(
+  own: { harness: string; model: string | null },
+  now: TurnRun,
+): boolean {
+  if (!turnModelLabel(now)) return false
+  if (own.harness !== now.harness) return true
+  const known = asHarness(own.harness)
+  const was = known ? runModel(known, own.model) : own.model
+  const is = now.model
+  if (!was || !is) return !was !== !is
+  return idLabel(own.harness, was) !== idLabel(now.harness, is)
 }

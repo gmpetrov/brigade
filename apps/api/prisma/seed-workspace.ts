@@ -125,11 +125,14 @@ export async function seedWorkspace(
     permissionPolicy?: object
     libraryAccess?: 'read' | 'read_write'
     archivedAt?: Date
+    model?: string
   }) => prisma.teammate.create({ data: { ...inWorkspace, ...data, createdAt: days(29) } })
   const chief = await teammate({ name: 'Chief', kind: 'chief', title: 'Chief of staff' })
   const riley = await teammate({
     name: 'Riley',
     title: 'Software engineer',
+    // Its turns below run on it: a first turn on another model would show "Now on" above it.
+    model: 'claude-opus-5-5',
     instructions:
       'Full-stack engineer on the Acme web app (Next.js, Postgres).\nOpen a pull request for every change; never push to main.',
     libraryAccess: 'read_write',
