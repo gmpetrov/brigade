@@ -107,11 +107,28 @@ describe("a thread's own model", { skip: !database && 'no database answers' }, (
 
   test("a thread on its teammate's own harness and model runs on no pick", async () => {
     const { specFor, loadThread } = await import('../src/thread-spec.js')
-    // The teammate's own (Codex on Default), picked by name: still its own.
-    for (const pick of [null, { harness: 'codex', model: 'gpt-6.2-sol' }]) {
-      const id = await thread('starting', pick)
-      const spec = await specFor(db, await loadThread(db, id))
-      assert.equal(spec.picked, false)
+    // Its own login (Codex) has an account here only in this test: the others run on Claude alone.
+    const codex = await db.account.create({
+      data: {
+        memberId,
+        computerId: cloud,
+        provider: 'codex',
+        label: 'Codex',
+        status: 'ready',
+        isDefault: true,
+      },
+    } as never)
+    try {
+      // The teammate's own (Codex on Default), picked by name: still its own.
+      for (const pick of [null, { harness: 'codex', model: 'gpt-6.2-sol' }]) {
+        const id = await thread('starting', pick, { accountId: codex.id })
+        const spec = await specFor(db, await loadThread(db, id))
+        assert.equal(spec.teammate.harness, 'codex')
+        assert.equal(spec.picked, false)
+      }
+    } finally {
+      await prisma.session.deleteMany({ where: { accountId: codex.id } })
+      await prisma.account.delete({ where: { id: codex.id } })
     }
   })
 
