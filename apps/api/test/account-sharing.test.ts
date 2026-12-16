@@ -265,6 +265,40 @@ test(
   },
 )
 
+test(
+  'retrying a failed sign-in targets its own row and leaves a later success alone',
+  { skip },
+  async () => {
+    const db = scoped({ organizationId: org, workspaceId })
+    const account = await db.account.create({
+      data: {
+        memberId: member('bob'),
+        computerId: cloud,
+        provider: 'codex',
+        source: 'brigade',
+        status: 'needs_sign_in',
+        label: 'retry',
+      } as never,
+    })
+    const retry = (who: Person) =>
+      call(who, `/api/accounts/${account.id}/sign-in?retry=1`, { method: 'POST' })
+    const where = { id: account.id }
+    const status = async () => (await prisma.account.findUniqueOrThrow({ where })).status
+    try {
+      assert.equal((await retry('cat')).status, 403)
+      assert.equal(await status(), 'needs_sign_in')
+      await retry('bob')
+      assert.equal(await status(), 'signing_in')
+      await prisma.account.update({ where, data: { status: 'ready' } })
+      // A tab that still shows "Get a new code" must not start another sign-in.
+      assert.equal((await retry('bob')).status, 200)
+      assert.equal(await status(), 'ready')
+    } finally {
+      await prisma.account.deleteMany({ where })
+    }
+  },
+)
+
 test('Change address removes only an endpoint that never worked', { skip }, async () => {
   const db = scoped({ organizationId: org, workspaceId })
   const make = async (status: string, models: string[]) =>

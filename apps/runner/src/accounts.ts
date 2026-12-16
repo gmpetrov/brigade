@@ -130,6 +130,22 @@ const find = (lines: string[], pattern: RegExp) =>
   lines.map((line) => line.match(pattern)).find(Boolean)
 
 type Prompt = { url: string; userCode?: string; flow: 'paste' | 'device' }
+/**
+ * The CLIs print links and codes on complete lines. A pipe read can end halfway through
+ * either, even after a valid-looking code. Publishing that prefix hides the rest forever.
+ */
+export function loginPrompt(provider: AccountRef['provider'], raw: string): Prompt | undefined {
+  const output = strip(raw.slice(0, raw.lastIndexOf('\n') + 1))
+  if (provider === 'codex') {
+    const url = output.match(/https:\/\/auth\.openai\.com\/\S+/)?.[0]
+    const userCode = output.match(/\b[A-Z0-9]{4,5}-[A-Z0-9]{4,6}\b/)?.[0]
+    if (url && userCode) return { url, userCode, flow: 'device' }
+  } else {
+    const url = output.match(provider === 'antigravity' ? GOOGLE_AUTH_URL : AUTHORIZE_URL)?.[0]
+    if (url) return { url, flow: 'paste' }
+  }
+}
+
 /** Who a login is signed in as (account.identity): never the credential. */
 export type Identity = { email?: string; plan?: string; org?: string }
 type Done = { ok: boolean; error?: string; models?: string[] } & Identity
@@ -240,26 +256,10 @@ class Login {
     }
     this.raw = (this.raw + chunk.toString()).slice(-16000)
     if (this.prompted) return
-    const output = strip(this.raw)
-    if (this.account.provider === 'antigravity') {
-      const url = output.match(GOOGLE_AUTH_URL)?.[0]
-      if (url) {
-        this.prompted = true
-        this.onPrompt({ url, flow: 'paste' })
-      }
-    } else if (this.account.provider === 'codex') {
-      const url = output.match(/https:\/\/auth\.openai\.com\/\S+/)?.[0]
-      const code = output.match(/\b[A-Z0-9]{4,5}-[A-Z0-9]{4,6}\b/)?.[0]
-      if (url && code) {
-        this.prompted = true
-        this.onPrompt({ url, userCode: code, flow: 'device' })
-      }
-    } else {
-      const url = output.match(AUTHORIZE_URL)?.[0]
-      if (url) {
-        this.prompted = true
-        this.onPrompt({ url, flow: 'paste' })
-      }
+    const prompt = loginPrompt(this.account.provider, this.raw)
+    if (prompt) {
+      this.prompted = true
+      this.onPrompt(prompt)
     }
   }
 
@@ -340,7 +340,15 @@ class Login {
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean)
-    const said = lines.find((l) => /^error\b/i.test(l)) ?? lines.at(-1)
+    const error = lines.find((l) => /^error\b/i.test(l))
+    if (this.account.provider === 'codex') {
+      if (error?.includes('error sending request for url'))
+        return 'Codex lost its connection to OpenAI. Check the connection and sign in again.'
+      // The last line can be the one-time code itself. No part of it belongs in an error.
+      if (!error && (this.prompted || this.raw.includes('https://auth.openai.com/')))
+        return 'Codex sign-in stopped. Sign in again for a new code.'
+    }
+    const said = error ?? lines.at(-1)
     return redact(said ?? 'Sign-in failed').slice(0, 300)
   }
 

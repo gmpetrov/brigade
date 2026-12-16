@@ -137,11 +137,15 @@ export async function startLogin(
     endLogin(login.loginId)
     return 'offline' as const
   }
-  hub.sendToMember(input.memberId, login.last)
+  // A fast runner may already have sent its link or finished. The dashboard keeps the
+  // latest socket message over its polled list, so a late "starting" would hide the code.
+  const current = loginById(login.loginId)
+  if (current?.last.state === 'starting' && !current.finishing)
+    hub.sendToMember(input.memberId, current.last)
   // A queued cloud start is tracked once flushQueue actually sends it to the runner.
   if (sent === 'sent')
     void import('./analytics.js').then((a) => a.trackSignInStarted(login)).catch(() => undefined)
-  return login.last
+  return current?.last ?? login.last
 }
 
 /** In the hub: where each account's sign-in stands, for its list. */

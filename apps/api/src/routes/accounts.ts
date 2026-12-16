@@ -433,8 +433,18 @@ export const accounts = new Hono<AppEnv>()
       !(await hubs.get(scope.workspaceId).isOnline(account.computerId))
     )
       throw new HTTPException(409, { message: 'That computer is offline' })
-    await db.account.updateMany({ where: { id: account.id }, data: { status: 'signing_in' } })
-    await startLogin(scope, account, account.computer)
+    // A retry from an old tab must not sign a working account out or replace a code another
+    // tab is using. An explicit reauthentication (e.g. a signed-out turn) may still start fresh.
+    const retry = c.req.query('retry') === '1'
+    const { count } = await db.account.updateMany({
+      where: {
+        id: account.id,
+        removingAt: null,
+        ...(retry && { status: { in: ['needs_sign_in', 'signing_in'] } }),
+      },
+      data: { status: 'signing_in' },
+    })
+    if (count) await startLogin(scope, account, account.computer, { keepLive: retry })
     return c.json({ ok: true })
   })
 

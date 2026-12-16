@@ -75,6 +75,31 @@ test('without keepLive (Sign in again), a new attempt replaces the one under way
   })
 })
 
+test('a late dispatch never covers the device code with the starting state', async () => {
+  const { noteLogin } = await import('../src/hub/runner-messages.js')
+  const { hub, sent, dispatched } = fakeHub()
+  await inHub(hub, async () => {
+    const starting = startLogin(
+      { ...input, account: { id: input.accountId, provider: 'codex', source: 'brigade' } },
+      computer,
+    )
+    const prompt = {
+      url: 'https://auth.openai.com/codex/device',
+      userCode: 'TEST-12345',
+      flow: 'device',
+    } as const
+    await noteLogin(hub, { computerId: computer.id } as never, {
+      type: 'account.login.prompt',
+      loginId: dispatched[0]!.loginId,
+      ...prompt,
+    })
+    await starting
+    assert.deepEqual(sent, [
+      { type: 'account.login', accountId: input.accountId, state: 'open_url', ...prompt },
+    ])
+  })
+})
+
 test('a retry as an attempt succeeds starts no other: finishing, then ready', async () => {
   ready = false
   const { hub, dispatched } = fakeHub()
