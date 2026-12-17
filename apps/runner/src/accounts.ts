@@ -8,11 +8,12 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { chmod, mkdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { AccountRef } from '@brigade/contracts'
 import xterm from '@xterm/headless'
+import { parse } from 'smol-toml'
 import { ACCOUNTS_DIR, CLOUD, HOME as BRIGADE_HOME } from './config.js'
 import {
   cleanRemoved,
@@ -413,14 +414,34 @@ const loginFile = (vendor: Vendor, home = homedir()) =>
  * again. Its CLI says so; on Windows without that CLI (a connection never downloads it), its
  * login file does, and the turn's own copy of the CLI signs in with it.
  */
-export async function machineLogins(home = homedir()): Promise<
+export async function machineLogins(
+  home = homedir(),
+  windows = WINDOWS,
+): Promise<
   ({
     provider: 'claude_code' | 'codex' | 'antigravity'
     loggedIn: boolean
   } & Identity)[]
 > {
-  const fileOnly = async (vendor: Vendor) =>
-    WINDOWS && !(await vendorCli(vendor)) ? existsSync(loginFile(vendor, home)) : undefined
+  const fileOnly = async (vendor: Vendor) => {
+    if (!windows || (await vendorCli(vendor))) return undefined
+    const file = loginFile(vendor, home)
+    if (!existsSync(file)) return false
+    if (vendor === 'claude') return true
+    // Codex login status would reject malformed TOML. Before the CLI is installed,
+    // don't let auth.json alone skip onboarding and send the first turn to a
+    // broken config. A sign-in through Brigade gets its own clean CODEX_HOME.
+    try {
+      // Codex rejects invalid UTF-8 even in comments. A normal utf8 read silently replaces it.
+      const bytes = await readFile(join(dirname(file), 'config.toml'))
+      const config = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      parse(config, { integersAsBigInt: true })
+      return true
+    } catch (error) {
+      // No config is fine. Never log parse errors: they contain lines from the file.
+      return (error as NodeJS.ErrnoException).code === 'ENOENT'
+    }
+  }
   const claudeFile = await fileOnly('claude')
   const claude: ClaudeStatus =
     claudeFile !== undefined
