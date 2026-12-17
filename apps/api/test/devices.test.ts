@@ -397,3 +397,90 @@ test('WorkspaceHub.dropRunner closes the device input streams relayed to the for
     { type: 'device.input.closed', streamId: 'stream-a', reason: 'The computer went offline' },
   ])
 })
+
+test('WorkspaceHub.takeOver closes the streams of a runner that reconnects before its old socket closes', async () => {
+  // The runner's socket drops and it reconnects before the hub sees that close: the new hello
+  // replaces the connection, so runnerClosed ignores the late close. The runner closed its device
+  // hub sockets on the drop (connectionLost), so the dashboard must be told and open a new stream.
+  const hub = new WorkspaceHub('ws-1', noopHost())
+  const runnerConn = (id: string, sent: unknown[]): RunnerConn => ({
+    kind: 'runner',
+    id,
+    runnerId: 'runner-1',
+    computerId: 'comp-1',
+    organizationId: 'org-1',
+    workspaceId: 'ws-1',
+    connectedAt: Date.now(),
+    protocolVersion: 59,
+    socket: { send: (text) => void sent.push(JSON.parse(text)), close: () => {} },
+    heardAt: Date.now(),
+    queue: Promise.resolve(),
+    retries: new Map(),
+    warnedInline: false,
+  })
+  const oldSent: unknown[] = []
+  const newSent: Array<{ type?: string; streamId?: string }> = []
+  const oldRunner = runnerConn('r-old', oldSent)
+  hub.takeOver(oldRunner)
+  const browserSent: Array<{ type?: string; streamId?: string }> = []
+  const browser: BrowserConn = {
+    kind: 'browser',
+    id: 'b-conn-takeover',
+    scope: {
+      organizationId: 'org-1',
+      workspaceId: 'ws-1',
+      memberId: 'mem-1',
+      userId: 'user-1',
+      role: 'owner',
+    },
+    sessions: new Set(['sess-1']),
+    visibleUntil: 0,
+    terminals: [],
+    deviceStreams: [],
+    socket: { send: (text) => void browserSent.push(JSON.parse(text)), close: () => {} },
+  }
+  hub.browserOpened(browser)
+  hub.addDeviceStream(browser, {
+    streamId: 'old-stream',
+    computerId: 'comp-1',
+    sessionId: 'sess-1',
+  })
+  hub.addDeviceStream(browser, { streamId: 'other', computerId: 'comp-2', sessionId: 'sess-1' })
+
+  const newRunner = runnerConn('r-new', newSent)
+  hub.takeOver(newRunner)
+  assert.equal(hub.deviceStreamOf('old-stream'), undefined)
+  assert.deepEqual(
+    browserSent.filter((m) => m.type === 'device.input.closed').map((m) => m.streamId),
+    ['old-stream'],
+  )
+  // A runner from before connectionLost is asked to let go of its socket.
+  assert.deepEqual(
+    newSent.filter((m) => m.type === 'device.input.close').map((m) => m.streamId),
+    ['old-stream'],
+  )
+  assert.equal(hub.deviceStreamOf('other')?.conn, browser, "another computer's stream stays")
+
+  // The dashboard's new stream, on the new connection, survives the old socket's late close.
+  hub.addDeviceStream(browser, {
+    streamId: 'new-stream',
+    computerId: 'comp-1',
+    sessionId: 'sess-1',
+  })
+  assert.equal(hub.runnerClosed(oldRunner), false)
+  assert.equal(hub.deviceStreamOf('new-stream')?.conn, browser)
+  // And the same connection saying hello again closes nothing.
+  hub.takeOver(newRunner)
+  assert.equal(hub.deviceStreamOf('new-stream')?.conn, browser)
+  await onBrowserMessage(
+    hub,
+    browser,
+    JSON.stringify({
+      type: 'device.input.send',
+      streamId: 'new-stream',
+      event: { type: 'button', button: 'home' },
+    }),
+    { hasDevicesFeature: async () => true, dropLapsed: async () => false },
+  )
+  assert.ok(newSent.some((m) => m.type === 'device.input.send' && m.streamId === 'new-stream'))
+})

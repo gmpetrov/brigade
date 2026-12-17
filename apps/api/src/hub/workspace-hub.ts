@@ -1110,6 +1110,11 @@ export class WorkspaceHub {
     // Its runner is back: a later absence starts its count and its restarts afresh (runnerAway).
     this.forgetAway(conn.computerId)
     this.host.persist(conn)
+    // Streams relayed before this connection died with the one before it: a runner closes its
+    // device hub sockets when its connection drops (DeviceManager.connectionLost), or restarts.
+    // One that reconnects before its old socket's close reaches the hub (that close is then
+    // ignored, runnerClosed) would leave them open here, with their dashboards never told.
+    if (before !== conn) this.closeDeviceStreams(conn.computerId, { tellRunner: true })
     this.scheduleTick()
   }
 
@@ -1130,22 +1135,30 @@ export class WorkspaceHub {
   }
 
   /**
-   * The computer's runner is gone (runnerClosed, or forgotten by dropRunner): the device input
-   * streams relayed to it are forgotten and their dashboards told, so they open new ones once it
+   * The computer's runner is gone (runnerClosed, forgotten by dropRunner, or replaced by a new
+   * connection, takeOver): the device input streams relayed to it are forgotten and their dashboards told, so they open new ones once it
    * is back rather than send into a stream nobody relays.
    */
-  private closeDeviceStreams(computerId: string) {
+  private closeDeviceStreams(computerId: string, options: { tellRunner?: boolean } = {}) {
     for (const b of this.browsers) {
       const affected = (b.deviceStreams ?? []).filter((s) => s.computerId === computerId)
       if (affected.length === 0) continue
       b.deviceStreams = (b.deviceStreams ?? []).filter((s) => s.computerId !== computerId)
       this.host.persist(b)
-      for (const s of affected)
+      for (const s of affected) {
+        // A runner from before connectionLost kept its socket to the device hub: let go of it.
+        if (options.tellRunner)
+          this.sendToRunner(
+            computerId,
+            { type: 'device.input.close', streamId: s.streamId },
+            { touch: false },
+          )
         this.send(b, {
           type: 'device.input.closed',
           streamId: s.streamId,
           reason: 'The computer went offline',
         })
+      }
     }
   }
 
