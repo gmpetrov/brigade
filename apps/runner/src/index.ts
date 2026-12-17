@@ -1181,6 +1181,8 @@ async function start() {
     // Images and PDFs in events go to the bucket first: the socket carries their names only.
     (events, send) => eventFiles.take(events, send),
     new SeenCommands(join(paths.state, 'commands-seen.json')),
+    // The API forgot the device input streams it relayed: their sockets to the device hub close.
+    () => devices.connectionLost(),
   )
   // The previews the runner before this one handed over as it updated go on here, before
   // anything looks for quiet threads (their containers, their namespaces); what needs the API

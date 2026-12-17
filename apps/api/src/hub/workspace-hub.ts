@@ -407,7 +407,9 @@ export class WorkspaceHub {
     this.host.persist(conn)
     conn.socket.close(1001, 'computer stopped')
     // Its close comes after it is forgotten, so onRunnerClose does not do this: kept, its
-    // threads would alert as waiting for as long as the computer stays off.
+    // threads would alert as waiting for as long as the computer stays off, and its dashboards'
+    // device input would go into streams nobody relays.
+    this.closeDeviceStreams(computerId)
     const waited = this.forgetEventsWaiting(computerId)
     if (waited.length) void this.broadcastEventsWaiting(waited).catch(console.error)
     this.broadcastComputer(computerId)
@@ -1108,6 +1110,11 @@ export class WorkspaceHub {
     // Its runner is back: a later absence starts its count and its restarts afresh (runnerAway).
     this.forgetAway(conn.computerId)
     this.host.persist(conn)
+    // Streams relayed before this connection died with the one before it: a runner closes its
+    // device hub sockets when its connection drops (DeviceManager.connectionLost), or restarts.
+    // One that reconnects before its old socket's close reaches the hub (that close is then
+    // ignored, runnerClosed) would leave them open here, with their dashboards never told.
+    if (before !== conn) this.closeDeviceStreams(conn.computerId, { tellRunner: true })
     this.scheduleTick()
   }
 
@@ -1123,19 +1130,36 @@ export class WorkspaceHub {
     // Restarting into an update: the next runner takes over in a moment (restarting).
     if (this.isRestarting(conn.computerId)) return false
     this.failAsking(conn.computerId, 'The computer went offline')
+    this.closeDeviceStreams(conn.computerId)
+    return true
+  }
+
+  /**
+   * The computer's runner is gone (runnerClosed, forgotten by dropRunner, or replaced by a new
+   * connection, takeOver): the device input streams relayed to it are forgotten and their dashboards told, so they open new ones once it
+   * is back rather than send into a stream nobody relays.
+   */
+  private closeDeviceStreams(computerId: string, options: { tellRunner?: boolean } = {}) {
     for (const b of this.browsers) {
-      const affected = (b.deviceStreams ?? []).filter((s) => s.computerId === conn.computerId)
+      const affected = (b.deviceStreams ?? []).filter((s) => s.computerId === computerId)
       if (affected.length === 0) continue
-      b.deviceStreams = (b.deviceStreams ?? []).filter((s) => s.computerId !== conn.computerId)
+      b.deviceStreams = (b.deviceStreams ?? []).filter((s) => s.computerId !== computerId)
       this.host.persist(b)
-      for (const s of affected)
+      for (const s of affected) {
+        // A runner from before connectionLost kept its socket to the device hub: let go of it.
+        if (options.tellRunner)
+          this.sendToRunner(
+            computerId,
+            { type: 'device.input.close', streamId: s.streamId },
+            { touch: false },
+          )
         this.send(b, {
           type: 'device.input.closed',
           streamId: s.streamId,
           reason: 'The computer went offline',
         })
+      }
     }
-    return true
   }
 
   browserOpened(conn: BrowserConn) {
