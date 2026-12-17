@@ -432,7 +432,10 @@ export async function machineLogins(
     // don't let auth.json alone skip onboarding and send the first turn to a
     // broken config. A sign-in through Brigade gets its own clean CODEX_HOME.
     try {
-      parse(await readFile(join(dirname(file), 'config.toml'), 'utf8'), { integersAsBigInt: true })
+      // Codex rejects invalid UTF-8 even in comments. A normal utf8 read silently replaces it.
+      const bytes = await readFile(join(dirname(file), 'config.toml'))
+      const config = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+      parse(config, { integersAsBigInt: true })
       return true
     } catch (error) {
       // No config is fine. Never log parse errors: they contain lines from the file.
