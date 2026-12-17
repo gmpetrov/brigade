@@ -407,7 +407,9 @@ export class WorkspaceHub {
     this.host.persist(conn)
     conn.socket.close(1001, 'computer stopped')
     // Its close comes after it is forgotten, so onRunnerClose does not do this: kept, its
-    // threads would alert as waiting for as long as the computer stays off.
+    // threads would alert as waiting for as long as the computer stays off, and its dashboards'
+    // device input would go into streams nobody relays.
+    this.closeDeviceStreams(computerId)
     const waited = this.forgetEventsWaiting(computerId)
     if (waited.length) void this.broadcastEventsWaiting(waited).catch(console.error)
     this.broadcastComputer(computerId)
@@ -1123,10 +1125,20 @@ export class WorkspaceHub {
     // Restarting into an update: the next runner takes over in a moment (restarting).
     if (this.isRestarting(conn.computerId)) return false
     this.failAsking(conn.computerId, 'The computer went offline')
+    this.closeDeviceStreams(conn.computerId)
+    return true
+  }
+
+  /**
+   * The computer's runner is gone (runnerClosed, or forgotten by dropRunner): the device input
+   * streams relayed to it are forgotten and their dashboards told, so they open new ones once it
+   * is back rather than send into a stream nobody relays.
+   */
+  private closeDeviceStreams(computerId: string) {
     for (const b of this.browsers) {
-      const affected = (b.deviceStreams ?? []).filter((s) => s.computerId === conn.computerId)
+      const affected = (b.deviceStreams ?? []).filter((s) => s.computerId === computerId)
       if (affected.length === 0) continue
-      b.deviceStreams = (b.deviceStreams ?? []).filter((s) => s.computerId !== conn.computerId)
+      b.deviceStreams = (b.deviceStreams ?? []).filter((s) => s.computerId !== computerId)
       this.host.persist(b)
       for (const s of affected)
         this.send(b, {
@@ -1135,7 +1147,6 @@ export class WorkspaceHub {
           reason: 'The computer went offline',
         })
     }
-    return true
   }
 
   browserOpened(conn: BrowserConn) {

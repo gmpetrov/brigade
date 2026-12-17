@@ -10,6 +10,7 @@ const { DEFAULT_STUN_URL, clearDeviceTurnCache, generateDeviceTurnCredentials } 
 const { onBrowserMessage } = await import('../src/hub/browser-messages.js')
 const { onRunnerMessage } = await import('../src/hub/runner-messages.js')
 const { WorkspaceHub } = await import('../src/hub/workspace-hub.js')
+const { inHub } = await import('../src/hub/context.js')
 import type { BrowserConn, HubHost, RunnerConn } from '../src/hub/host.js'
 
 const noopHost = (): HubHost => ({
@@ -340,4 +341,59 @@ test('WorkspaceHub tracks device input streams, relays disconnects and settles d
         (m as { streamId?: string }).streamId === 'stream-2',
     ),
   )
+})
+
+test('WorkspaceHub.dropRunner closes the device input streams relayed to the forgotten runner', () => {
+  // dropRunner forgets the runner before closing its socket, so runnerClosed (on that close)
+  // leaves at once: the streams must be closed and their dashboards told by dropRunner itself.
+  const hub = new WorkspaceHub('ws-1', noopHost())
+  const closes: Array<{ code?: number; reason?: string }> = []
+  const runner: RunnerConn = {
+    kind: 'runner',
+    id: 'r-conn-drop',
+    runnerId: 'runner-1',
+    computerId: 'comp-1',
+    organizationId: 'org-1',
+    workspaceId: 'ws-1',
+    connectedAt: Date.now(),
+    protocolVersion: 59,
+    socket: { send: () => {}, close: (code, reason) => void closes.push({ code, reason }) },
+    heardAt: Date.now(),
+    queue: Promise.resolve(),
+    retries: new Map(),
+    warnedInline: false,
+  }
+  hub.takeOver(runner)
+  const browserSent: Array<{ type?: string; streamId?: string; reason?: string }> = []
+  const browser: BrowserConn = {
+    kind: 'browser',
+    id: 'b-conn-drop',
+    scope: {
+      organizationId: 'org-1',
+      workspaceId: 'ws-1',
+      memberId: 'mem-1',
+      userId: 'user-1',
+      role: 'owner',
+    },
+    sessions: new Set(['sess-1']),
+    visibleUntil: 0,
+    terminals: [],
+    deviceStreams: [],
+    socket: { send: (text) => void browserSent.push(JSON.parse(text)), close: () => {} },
+  }
+  hub.browserOpened(browser)
+  hub.addDeviceStream(browser, { streamId: 'stream-a', computerId: 'comp-1', sessionId: 'sess-1' })
+  hub.addDeviceStream(browser, { streamId: 'stream-b', computerId: 'comp-2', sessionId: 'sess-1' })
+
+  inHub(hub, () => hub.dropRunner('comp-1'))
+  // As a real socket does, its close reaches the hub after it was forgotten.
+  assert.equal(hub.runnerClosed(runner), false)
+
+  assert.deepEqual(closes, [{ code: 1001, reason: 'computer stopped' }])
+  assert.equal(hub.deviceStreamOf('stream-a'), undefined)
+  assert.equal(hub.deviceStreamOf('stream-b')?.conn, browser, "another computer's stream stays")
+  const closed = browserSent.filter((m) => m.type === 'device.input.closed')
+  assert.deepEqual(closed, [
+    { type: 'device.input.closed', streamId: 'stream-a', reason: 'The computer went offline' },
+  ])
 })
