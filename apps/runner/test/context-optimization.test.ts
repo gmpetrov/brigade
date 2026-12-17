@@ -295,6 +295,18 @@ test('instructions preserve all critical protocols and mode-specific sections wi
   // Without a browser, instructions warn not to work around sign-in with another credential kind.
   const noBrowser = instructions(sampleSpec(), emptyMemory, '/lib', { ready: false })
   assert.match(noBrowser, /do not ask for a different kind of credential/i)
+  assert.doesNotMatch(noBrowser, /desktop control/)
+
+  // On a local desktop with computer use enabled, Do what you can yourself names the desktop tools.
+  const withComputer = instructions(sampleSpec(), emptyMemory, '/lib', { ready: false }, true)
+  assert.match(
+    withComputer,
+    /desktop control \(`computer_snapshot`, `computer_screenshot`, `computer_act`\)/,
+  )
+  assert.ok(
+    Buffer.byteLength(withComputer) - Buffer.byteLength(noBrowser) < 160,
+    'desktop control hint should stay tiny (< 160 B)',
+  )
 
   // Without GitHub (spec.git = false), previews and brigade-previews stay available for local/thread apps.
   const noGitSpec = sampleSpec({ git: false })

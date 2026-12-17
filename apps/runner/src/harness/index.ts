@@ -3357,6 +3357,7 @@ export class HarnessThread {
     // A side chat works in its parent's folder: the instructions, memory and skills there are its
     // parent's, which it keeps, and writes only where they are missing (writeInstructions' keep).
     const side = !!this.spec.side
+    const computer = this.computerUse()
     const text = instructions(
       this.spec,
       memory,
@@ -3364,6 +3365,7 @@ export class HarnessThread {
       browserTarget
         ? { ready: true }
         : { ready: false, ...(browserError ? { error: browserError } : {}) },
+      Boolean(computer),
     )
     const wrote = await writeInstructions(this.workDir, this.spec, text, this.runAs, side).catch(
       (error) => {
@@ -3389,7 +3391,6 @@ export class HarnessThread {
       ...(credentialBrowser ? { browser: credentialBrowser } : {}),
       readFile: (file) => this.readFile(file, 1024 * 1024, 'A secret file'),
     })
-    const computer = this.computerUse()
     // For Codex (which has no bridge-level `lazy` flag for stdio MCP), route browser MCP through
     // the runner's single shared HTTP hub so turns that never browse spawn zero browser-relay
     // processes. Falls back transparently to stdio when an older thread helper lacks `browser-mcp`.
