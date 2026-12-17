@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { accountEnv, machineLogins } from '../src/accounts.js'
+import { errorMessage, EventMapper } from '../src/harness/events.js'
+
+// A new Windows install has no bundled Codex yet. Neither discovery nor the
+// next reconnect should adopt an unusable login or change the person's files.
+test('Windows file discovery checks the machine config and recovers after a repair', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'brigade-codex-discovery-'))
+  const keys = ['HOME', 'USERPROFILE', 'PATH', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR']
+  const env = keys.map((key) => [key, process.env[key]] as const)
+  t.after(async () => {
+    for (const [key, value] of env) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await rm(home, { recursive: true, force: true, maxRetries: 5 })
+  })
+  Object.assign(process.env, { HOME: home, USERPROFILE: home, PATH: home })
+  delete process.env.CODEX_HOME
+  delete process.env.CLAUDE_CONFIG_DIR
+  const discover = async () =>
+    (await machineLogins(home, true)).find((a) => a.provider === 'codex')?.loggedIn
+  for (const custom of [false, true]) {
+    const dir = join(home, custom ? 'custom home' : '.codex')
+    if (custom) process.env.CODEX_HOME = dir
+    await mkdir(dir)
+    const auth = join(dir, 'auth.json')
+    const config = join(dir, 'config.toml')
+    assert.equal(await discover(), false)
+    await writeFile(auth, '{}')
+    assert.equal(await discover(), true)
+    for (const broken of [
+      'model = "first"\r\nmodel = "second"\r\n',
+      '[projects."work"]\n[projects."work"]\n',
+      'features = { memories = false, memories = true }',
+    ]) {
+      await writeFile(config, broken)
+      assert.equal(await discover(), false)
+      assert.equal(await readFile(config, 'utf8'), broken)
+      assert.equal(await readFile(auth, 'utf8'), '{}')
+      const separate = accountEnv({ id: 'separate', provider: 'codex', source: 'brigade' })
+      assert.ok(separate.CODEX_HOME && separate.CODEX_HOME !== dir)
+    }
+    await writeFile(
+      config,
+      '[projects."one"]\ntrust_level="trusted"\n[projects."two"]\ntrust_level="untrusted"\n',
+    )
+    assert.equal(await discover(), true)
+  }
+})
+
+test('Codex duplicate keys give a recovery path without sending the local path or stack', () => {
+  const message = String.raw`Codex app-server thread/start failed: failed to load configuration: C:\Users\private\.codex\config.toml:28:18: duplicate key`
+  const bridge = { name: 'Error', message, stack: 'private' }
+  for (const error of [bridge, JSON.stringify(bridge), new Error(message), message]) {
+    const errors: string[] = []
+    const mapper = new EventMapper((event) => {
+      if (event.type === 'error') errors.push(event.message)
+    })
+    mapper.map({ type: 'error', error } as never)
+    assert.deepEqual(errors, [errorMessage(error)])
+    assert.match(errors[0]!, /config\.toml.*line 28/)
+    assert.match(errors[0]!, /AI Accounts/)
+    assert.doesNotMatch(errors[0]!, /private/)
+  }
+  assert.equal(errorMessage('database: duplicate key'), 'database: duplicate key')
+})

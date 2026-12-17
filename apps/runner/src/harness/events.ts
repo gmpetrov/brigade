@@ -1000,7 +1000,19 @@ export function toolErrorText(error: unknown): string {
 }
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message
-  if (typeof error === 'string') return error
-  return JSON.stringify(error)
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : JSON.stringify(error)
+  // The bridge can send a serialized error with a stack. Keep the line number,
+  // never the person's home path, if config changed since login discovery.
+  const duplicate =
+    /(?:^|"message":")Codex app-server thread\/(?:start|resume|fork) failed: failed to load configuration: [^"\n]*[/\\]config\.toml:(\d+):\d+: duplicate key/.exec(
+      message,
+    )
+  if (duplicate)
+    return `Codex found a duplicate setting in config.toml at line ${duplicate[1]}. Keep only one definition and retry, or add ChatGPT separately in Settings → AI Accounts and make it the default.`
+  return message
 }
