@@ -113,6 +113,7 @@ export function instructions(
   memory: ThreadMemory,
   libraryDir: string,
   browser: Browser,
+  computer = false,
 ) {
   // Chief's daily pass for a person: what it goes by, and nothing of the work.
   if (spec.pass) return passInstructions(spec, memory, libraryDir)
@@ -171,7 +172,7 @@ export function instructions(
       unavailableApps(spec),
       sharedBrowser(spec, browser),
       credentials(browser),
-      doItYourself(browser),
+      doItYourself(browser, computer),
     ]
       .filter(Boolean)
       .join('\n\n')
@@ -1493,11 +1494,14 @@ const credentials = (browser: Browser) =>
  * in Search Console" while an App of theirs or their browser could do it, and the member had to
  * write back "do it yourself".
  */
-const doItYourself = (browser: Browser) =>
+const doItYourself = (browser: Browser, computer: boolean) =>
   '## Do what you can yourself\n\n' +
   'Never hand off steps you can run via your tools, `list_apps` (request via ticket if missing)' +
   (browser.ready ? ', browser + vault credentials' : '') +
-  ', or shell commands. If an external write was not asked for yet, offer a concrete action button instead of instructions.'
+  (computer
+    ? ', shell commands, or desktop control (`computer_snapshot`, `computer_screenshot`, `computer_act`) when a GUI step on this computer is needed'
+    : ', or shell commands') +
+  '. If an external write was not asked for yet, offer a concrete action button instead of instructions.'
 
 /**
  * Who decides whether this thread's pull requests get a review by another teammate: the
