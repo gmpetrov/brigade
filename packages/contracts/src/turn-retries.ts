@@ -11,7 +11,12 @@
  * of them: that turn moves to another account, or pauses (but see RATE_LIMITED).
  */
 export const PASSING_ERROR =
-  /ENOSPC|no space left|EAI_AGAIN|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|socket hang up|fetch failed|network error|overloaded|internal server error|api_error|service unavailable|bad gateway|gateway time-?out|\b(500|502|503|504|529)\b|bridge closed before the turn finished|bridge did not emit a turn event/i
+  /ENOSPC|no space left|EAI_AGAIN|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|socket hang up|fetch failed|network error|overloaded|internal server error|api_error|service unavailable|bad gateway|gateway time-?out|\b(500|502|503|504|529)\b|bridge closed before the turn finished|bridge did not emit a turn event|bridge did not become ready in time/i
+
+// Only during folder preparation, before a turn starts. Older runners printed a null exit
+// code for a signal. A regular tar failure (e.g. a damaged archive) still needs attention.
+const INTERRUPTED_RESTORE =
+  /^Could not put .*? files for this thread back on this computer, so its turn did not start \(Error: tar (?:exited with null|stopped by SIG(?:KILL|TERM)|timed out after \d+ms)\b/
 
 /** What a turn's error starts with once the runner's memory guard stopped it: tried again too. */
 export const MEMORY_STOPPED = /^Stopped to give the computer memory back/
@@ -52,7 +57,10 @@ export const RETRY_GRACE_MS = Math.max(...RETRY_AFTER_MS) + 60_000
 
 /** Whether the runner tries a turn that failed on this error again on its own. */
 export const retriedOnItsOwn = (error: string) =>
-  MEMORY_STOPPED.test(error) || RATE_LIMITED.test(error) || PASSING_ERROR.test(error)
+  MEMORY_STOPPED.test(error) ||
+  RATE_LIMITED.test(error) ||
+  PASSING_ERROR.test(error) ||
+  INTERRUPTED_RESTORE.test(error)
 
 /** The waits before the tries of a turn that failed on this error (retriedOnItsOwn). */
 export const retryWaits = (error: string) =>

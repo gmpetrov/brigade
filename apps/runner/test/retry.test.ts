@@ -506,3 +506,72 @@ test('a turn whose files could not come back on an error that does not pass wait
   assert.equal(error.retrying, undefined)
   assert.equal(turns(t.events), 0)
 })
+
+test('a Claude bridge readiness timeout retries the scheduled turn', async () => {
+  const t = setup('bridge-ready', [
+    { status: 'failed', error: 'claude-code bridge did not become ready in time. Exit code: 128.' },
+  ])
+  t.spec.origin = 'schedule'
+  t.message('Check invitations')
+  await sleep(400)
+  const error = t.events.find((e) => e.type === 'error')
+  assert.ok(error?.type === 'error' && error.retrying)
+  assert.deepEqual(t.retries, [false, true])
+})
+
+test('an interrupted tar restore retries before delivering the prompt', async () => {
+  const t = setup('restore-interrupted', [])
+  let attempts = 0
+  folderReady = async () => {
+    if (++attempts === 1) throw new Error('tar stopped by SIGKILL')
+  }
+  try {
+    t.message('Check invitations')
+    await sleep(400)
+  } finally {
+    folderReady = async () => undefined
+  }
+  const error = t.events.find((e) => e.type === 'error')
+  assert.ok(error?.type === 'error' && error.retrying)
+  assert.equal(attempts, 2)
+  assert.deepEqual(t.prompts, ['Check invitations'])
+  assert.deepEqual(t.retries, [false])
+})
+
+test(
+  'a killed archive command reports its signal',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const { run } = await import('../src/repos.js')
+    await assert.rejects(run('sh', ['-c', 'kill -KILL $$']), /sh stopped by SIGKILL/)
+  },
+)
+
+test('only retry interrupted restores and bridge startup timeouts, not arbitrary exits', async () => {
+  const { retriedOnItsOwn } = await import('@brigade/contracts')
+  const restore = (reason: string) =>
+    retriedOnItsOwn(
+      `Could not put Mark's files for this thread back on this computer, so its turn did not start (Error: ${reason}).`,
+    )
+  assert.ok(restore('tar exited with null'))
+  assert.ok(restore('tar stopped by SIGTERM'))
+  assert.ok(restore('tar timed out after 900000ms'))
+  assert.ok(!restore('tar exited with 2'))
+  assert.ok(!retriedOnItsOwn('tar stopped by SIGKILL'))
+  assert.ok(!retriedOnItsOwn('Exit code: 128.'))
+})
+
+test(
+  'tar waiting for input reports its deadline and releases the stream',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const { PassThrough } = await import('node:stream')
+    const { run } = await import('../src/repos.js')
+    const stdin = new PassThrough()
+    await assert.rejects(
+      run('tar', ['-tf', '-'], { stdin, timeout: 100 }),
+      /tar timed out after 100ms/,
+    )
+    assert.ok(stdin.destroyed)
+  },
+)
