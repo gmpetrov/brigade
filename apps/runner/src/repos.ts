@@ -96,18 +96,25 @@ export function run(file: string, args: string[], options: Run = {}): Promise<Bu
     )
     const out: Buffer[] = []
     let err = ''
-    const timer = setTimeout(() => child.kill('SIGTERM'), options.timeout ?? GIT_TIMEOUT_MS)
+    const timeout = options.timeout ?? GIT_TIMEOUT_MS
+    const timer = setTimeout(() => child.kill('SIGTERM'), timeout)
     if (options.stdout) child.stdout.pipe(options.stdout)
     else child.stdout.on('data', (d: Buffer) => out.push(d))
     child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-20_000)))
     child.on('error', reject)
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
+      options.stdin?.destroy()
       clearTimeout(timer)
       if (code === 0) return resolve(Buffer.concat(out))
-      const message = (err.trim() || `${file} exited with ${code}`).replace(
-        /bgit_[\w.-]+/g,
-        '[token]',
-      )
+      // A signal leaves code null. Keep the reason even when tar wrote warnings first.
+      const stopped = child.killed
+        ? `${file} timed out after ${timeout}ms`
+        : signal
+          ? `${file} stopped by ${signal}`
+          : ''
+      const message = (
+        [stopped, err.trim()].filter(Boolean).join('\n') || `${file} exited with ${code}`
+      ).replace(/bgit_[\w.-]+/g, '[token]')
       reject(Object.assign(new Error(message), { code, stdout: Buffer.concat(out) }))
     })
     // A command that stops reading early is no failure of the writer's.
