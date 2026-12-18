@@ -19,7 +19,7 @@
     "windows": "tsx scripts/windows.ts"
   },
   "dependencies": {
-    "@boatdev/sdk": "1.10.0",
+    "@boatdev/sdk": "1.16.2",
     "@brigade/contracts": "workspace:*"
   },
   "devDependencies": {
