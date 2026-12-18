@@ -100,7 +100,7 @@ export const RELEASES: ChangelogRelease[] = [
           },
           {
             title: 'Approvals',
-            text: 'When a turn moves to a new session while a call waits for your approval, such as an email to send, the teammate is told the call is still waiting and does not make it again, so one reply no longer leaves you two emails to approve.',
+            text: 'When a turn moves to a new session while a call waits for your approval, such as an email to send, the new session is told the call is still waiting and not to make it again, so a reply is far less likely to leave you two emails to approve.',
             prs: [1159],
           },
           {
