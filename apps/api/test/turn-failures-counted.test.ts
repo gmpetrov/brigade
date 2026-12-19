@@ -90,8 +90,8 @@ beforeEach(() => clearFailures())
 
 type Event = Record<string, unknown> & { type: string }
 
-// The provider's words as production saw them, each morning, from a third-party endpoint behind
-// Claude Code.
+// The provider's words as production saw them, from the endpoint behind a member's Claude Code
+// account (no Claude plan recorded on it).
 const LIMITED =
   "Rate limited by the account's provider: API Error: Request rejected (429) · usage allocated quota exceeded. please try again later."
 let started: Event
@@ -170,26 +170,91 @@ test('a rate-limited turn whose own retry succeeds counts nothing', { skip }, as
   assert.deepEqual(counted(), [])
 })
 
+const PASSING = 'socket hang up'
+const passing = (retrying: boolean): Event => ({
+  type: 'error',
+  message: PASSING,
+  ...(retrying ? { retrying: true } : {}),
+})
+// A rate limit's tries over: its next try pauses the thread rather than failing (HarnessThread.run).
+const paused: Event = {
+  type: 'account.switched',
+  fromAccountId: 'acc-mac-mini',
+  toAccountId: null,
+  reason: 'usage_limit',
+  resetsAt: null,
+  message: 'API Error: Request rejected (429) · usage allocated quota exceeded.',
+}
+
 test('a turn whose tries are over counts once, on its last error', { skip }, async () => {
   // Each event in its own batch, as the runner sent them in production: each try failing again
   // moved the thread from running to failed, and counted.
   const sessionId = await newThread()
-  const events = [started, limited(true), started, limited(true), started]
+  const events = [started, passing(true), started, passing(true), started]
   for (const [i, event] of events.entries()) await send(sessionId, [event], i + 1)
   assert.deepEqual(counted(), [], 'not while the runner still tries it again')
-  await send(sessionId, [limited(false)], 6)
+  await send(sessionId, [passing(false)], 6)
   assert.equal(await status(sessionId), 'failed')
   assert.deepEqual(
     counted().map((f) => f.message),
-    [LIMITED],
+    [PASSING],
   )
 })
 
 test('its last try counts also when it comes in one batch with its start', { skip }, async () => {
   // The thread is still failed from the try before: no move into failed, yet its last error counts.
   const sessionId = await newThread()
-  await send(sessionId, [started, limited(true)], 1)
-  await send(sessionId, [started, limited(false)], 3)
+  await send(sessionId, [started, passing(true)], 1)
+  await send(sessionId, [started, passing(false)], 3)
+  assert.deepEqual(
+    counted().map((f) => f.message),
+    [PASSING],
+  )
+})
+
+test(
+  'a rate limit whose tries ran out counts once, on the pause it ends in',
+  { skip },
+  async () => {
+    const sessionId = await newThread()
+    const events = [started, limited(true), started, limited(true), started]
+    for (const [i, event] of events.entries()) await send(sessionId, [event], i + 1)
+    assert.deepEqual(counted(), [])
+    await send(sessionId, [paused], 6)
+    assert.equal(await status(sessionId), 'paused')
+    assert.deepEqual(
+      counted().map((f) => f.message),
+      [LIMITED],
+    )
+  },
+)
+
+test('so does one whose last try and pause come in one batch', { skip }, async () => {
+  const sessionId = await newThread()
+  await send(sessionId, [started, limited(true), started, paused], 1)
+  assert.equal(await status(sessionId), 'paused')
+  assert.deepEqual(
+    counted().map((f) => f.message),
+    [LIMITED],
+  )
+})
+
+test('a pause with no rate limit tried before it counts nothing', { skip }, async () => {
+  // Out of usage at once, or after a turn that went well: a limit, not a failure.
+  const sessionId = await newThread()
+  await send(sessionId, [started, paused], 1)
+  await send(sessionId, [started, limited(true), started, completed, started, paused], 3)
+  // Tried again after a passing error, and this try out of usage: a limit too.
+  await send(sessionId, [started, passing(true), started, paused], 9)
+  assert.equal(await status(sessionId), 'paused')
+  assert.deepEqual(counted(), [])
+})
+
+test('a pause after an error already counted is not counted again', { skip }, async () => {
+  // A runner too old to say `retrying`: its rate limit counted as it came.
+  const sessionId = await newThread()
+  await send(sessionId, [started, limited(false)], 1)
+  await send(sessionId, [started, paused], 3)
   assert.deepEqual(
     counted().map((f) => f.message),
     [LIMITED],

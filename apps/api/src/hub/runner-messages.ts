@@ -68,6 +68,7 @@ import {
   NOTE_RETRY_MS,
   noteEvents,
   noteTurnsEnded,
+  pauseCounted,
   queuedMessagesOn,
   statusAfter,
   syncMachineLogins,
@@ -910,6 +911,15 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     ) {
       const counted = failureCounted(fresh.map((e) => e.event))
       if (counted) noteFailure('turn', counted, { workspaceId: session.workspaceId })
+    }
+    // Or paused once a rate limit's tries ran out (pauseCounted): counted once too. Counting
+    // never holds the thread back.
+    if (status === 'paused') {
+      const paused = await pauseCounted(session.id, fresh).catch((error: unknown) => {
+        console.warn(`thread ${session.id}: pause not counted: ${String(error)}`)
+        return null
+      })
+      if (paused) noteFailure('turn', paused, { workspaceId: session.workspaceId })
     }
     // Failed, or back from it: its mail moves between In progress and To do. Not awaited.
     if ((status === 'failed') !== (session.status === 'failed'))

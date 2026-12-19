@@ -2,7 +2,12 @@
 // from them, and they open and close what a person sees, tickets and accounts. Moved out of the
 // hub with the hub per workspace (docs/workspace-hubs-plan.md): nothing here holds state of its
 // own but noteEvents' failures, which are the running hub's.
-import type { AgentEvent, RunnerToApi, SequencedEvent } from '@brigade/contracts'
+import {
+  RATE_LIMITED,
+  type AgentEvent,
+  type RunnerToApi,
+  type SequencedEvent,
+} from '@brigade/contracts'
 import { noteAccountState } from '../account-health.js'
 import { trackAccountConnected } from '../analytics.js'
 import { prisma, scoped, type Prisma } from '../db.js'
@@ -138,7 +143,8 @@ export async function noteTurnsEnded(
  * (src/ops/checks.ts, kind `turn`): its last one, unless the runner said it tries the turn again
  * on its own (`retrying`, a passing error or a rate limit with tries left). Such a turn that comes
  * back on a later try never failed for anyone, and one that keeps failing counts once, on the
- * error of its last try, which no longer says `retrying`. Null when it counts nothing. A runner
+ * error of its last try, which no longer says `retrying` (a rate limit's last try pauses instead:
+ * pauseCounted). Null when it counts nothing. A runner
  * too old to say `retrying` has every error counted, as before.
  */
 export function failureCounted(events: AgentEvent[]): string | null {
@@ -146,6 +152,36 @@ export function failureCounted(events: AgentEvent[]): string | null {
   if (!error) return 'failed'
   if (error.type !== 'error' || error.retrying === true) return null
   return error.message || 'failed'
+}
+
+/**
+ * A rate-limited turn whose tries ran out does not fail with a last error: its next try pauses
+ * the thread (account.switched to no account, its limit with no end said: HarnessThread.run).
+ * That pause counts toward the alert like a failure, once, with the rate limit's error. A pause
+ * that follows no rate limit tried again (out of usage at once, or out of credits) is no failure
+ * and counts nothing, as before. The error it follows may be in an earlier batch: looked up then.
+ */
+export async function pauseCounted(sessionId: string, fresh: SequencedEvent[]) {
+  const at = fresh.findLastIndex(
+    ({ event }) =>
+      event.type === 'account.switched' && event.toAccountId === null && event.resetsAt === null,
+  )
+  if (at < 0) return null
+  const ended = (event: { type: string }) =>
+    event.type === 'error' || event.type === 'turn.completed'
+  let before: unknown = fresh.slice(0, at).findLast(({ event }) => ended(event))?.event
+  if (!before)
+    before = (
+      await prisma.sessionEvent.findFirst({
+        where: { sessionId, seq: { lt: fresh[0]!.seq }, type: { in: ['error', 'turn.completed'] } },
+        orderBy: { seq: 'desc' },
+        select: { data: true },
+      })
+    )?.data
+  const error = before as { type?: unknown; message?: unknown; retrying?: unknown } | undefined
+  if (error?.type !== 'error' || error.retrying !== true || typeof error.message !== 'string')
+    return null
+  return RATE_LIMITED.test(error.message) ? error.message : null
 }
 
 /** A thread's status follows from its events, so it survives disconnects and replays. */
