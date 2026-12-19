@@ -465,9 +465,9 @@ const protocolOf = (path: string): IncludedProtocol =>
 /** Which models a protocol runs, for its refusal. */
 const modelsFor = (protocol: IncludedProtocol) =>
   ({
-    chat: 'GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash or Gemini 3.8 Flash on Pi',
-    messages: 'Claude Haiku 5.5 on Claude Code',
-    responses: 'GPT-6 Luna on Codex',
+    chat: 'GLM 5.3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Gemini 4 Argon or Gemini 3.8 Flash',
+    messages: 'Claude Sonnet 5.5 or Haiku 5.5',
+    responses: 'GPT-6.2 Sol or GPT-6 Luna',
   })[protocol]
 
 /** One call in a protocol: checked, reserved, sent to OpenRouter, streamed back and settled. */

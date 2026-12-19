@@ -14,9 +14,10 @@ import {
   threadRun,
   piOpen,
 } from '@brigade/contracts'
-import { Check, ChevronRight, TriangleAlert } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { useDashboard } from '@/components/dashboard'
+import { ProviderLogo } from '@/components/model-provider-logo'
 import { HarnessLogo } from '@/components/harness-logo'
 import { ModelSearchField, modelMatches, NoModelFound } from '@/components/model-search'
 import {
@@ -30,6 +31,7 @@ import {
 import { Hint } from '@/components/ui/tooltip'
 import { harnessLabel } from '@/lib/api'
 import { pickableModels, useEndpointModels } from '@/lib/endpoint-models'
+import { includedGroups, includedLabel } from '@/lib/included-picker'
 import { cn } from '@/lib/utils'
 
 /** The thread's pick (null: the teammate's own), whose it is, and a change to it. */
@@ -52,13 +54,6 @@ export type ModelPick = {
   onPick: (run: HarnessRun | null) => void
   /** Make the thread's pick the teammate's own model everywhere: for owners and admins only. */
   onSave?: (run: HarnessRun) => void
-}
-
-/** What a teammate on these harnesses runs commands like, said under the harness's name. */
-const CAVEATS: Partial<Record<TeammateHarness, string>> = {
-  codex: 'Runs commands and edits files without asking.',
-  antigravity: 'Runs commands and edits files without asking.',
-  pi: 'Claude and ChatGPT may suspend accounts used through Pi (OpenRouter keys are fine).',
 }
 
 /**
@@ -118,12 +113,14 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
   }
   const changed = !same(picked, model.own)
   const endpoints = useEndpointModels()
-  const { me } = useDashboard()
+  const { me, includedModels } = useDashboard()
   const [query, setQuery] = useState('')
   const ownLabel = runLabel(model.own, model.accountModel)
-  const showDefault = modelMatches(query, 'Default', ownLabel, harnessLabel(model.own.harness))
+  const providers = includedModels && includedGroups(includedModels, query)
+  const showDefault =
+    !providers && modelMatches(query, 'Default', ownLabel, harnessLabel(model.own.harness))
   // Each harness's models the search finds; the teammate's own is Default, above.
-  const groups = model.harnesses
+  const groups = (providers ? [] : model.harnesses)
     .map((harness) => ({
       harness,
       models: pickableModels(harness, endpoints, me.features).filter(
@@ -136,7 +133,35 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
   return (
     <>
       <ModelSearchField query={query} onQuery={setQuery} />
-      {!showDefault && groups.length === 0 && <NoModelFound />}
+      {!providers?.length && !showDefault && groups.length === 0 && <NoModelFound />}
+      {providers?.map(([provider, models]) => (
+        <Fragment key={provider}>
+          <DropdownMenuLabel className="flex items-center gap-2 text-xs text-muted-foreground">
+            <ProviderLogo model={models[0]!.model} />
+            {provider}
+          </DropdownMenuLabel>
+          {models.map(({ harness, model: id, label }) => {
+            const run = { harness, model: id }
+            const own = same(run, model.own)
+            const why = model.unusable?.(run)
+            return (
+              <DropdownMenuItem
+                key={id}
+                disabled={!!why}
+                title={why}
+                onSelect={() => pick(own ? null : run)}
+              >
+                <span className="truncate">{label}</span>
+                {own && <span className="text-xs text-muted-foreground">Default</span>}
+                <Check
+                  aria-label="Picked"
+                  className={cn('ml-auto', !same(picked, run) && 'invisible')}
+                />
+              </DropdownMenuItem>
+            )
+          })}
+        </Fragment>
+      ))}
       {showDefault && (
         <DropdownMenuItem onSelect={() => pick(null)}>
           Default
@@ -150,14 +175,6 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
           <DropdownMenuLabel className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <HarnessLogo harness={harness} className="size-3.5" />
             {harnessLabel(harness)}
-            {CAVEATS[harness] && harness !== model.own.harness && (
-              <Hint label={CAVEATS[harness]!}>
-                <TriangleAlert
-                  aria-label={CAVEATS[harness]}
-                  className="ml-auto size-3.5 text-warning"
-                />
-              </Hint>
-            )}
           </DropdownMenuLabel>
           {models.map((m) => {
             const run = { harness, model: m.id }
@@ -195,7 +212,8 @@ function ModelItems({ model, onPicked }: { model: ModelPick; onPicked?: () => vo
             }}
           >
             <span className="truncate">
-              Make {modelLabel(picked.harness, picked.model)} {model.name}’s model
+              Make {providers ? includedLabel(picked) : modelLabel(picked.harness, picked.model)}{' '}
+              {model.name}’s model
             </span>
           </DropdownMenuItem>
         </div>
@@ -217,6 +235,7 @@ const LIST =
  */
 export function ModelLine({ model, onOpen }: { model: ModelPick; onOpen: () => void }) {
   const picked = pickedRun(model)
+  const { includedModels } = useDashboard()
   return (
     <DropdownMenuItem
       disabled={!!model.locked}
@@ -227,10 +246,14 @@ export function ModelLine({ model, onOpen }: { model: ModelPick; onOpen: () => v
         onOpen()
       }}
     >
-      <HarnessLogo harness={picked.harness} />
+      {includedModels ? (
+        <ProviderLogo model={picked.model} />
+      ) : (
+        <HarnessLogo harness={picked.harness} />
+      )}
       Model
       <span className="ml-auto max-w-32 truncate pl-3 text-xs text-muted-foreground">
-        {runLabel(picked, model.accountModel)}
+        {includedModels ? includedLabel(picked) : runLabel(picked, model.accountModel)}
       </span>
       <ChevronRight aria-hidden className="text-muted-foreground" />
     </DropdownMenuItem>
@@ -247,12 +270,18 @@ export const MODEL_LIST = LIST
 
 /** Next to send, off the teammate's own: the model's name, opening the list. */
 export function ModelButton({ model, className }: { model: ModelPick; className?: string }) {
+  const { includedModels } = useDashboard()
   if (!modelChanged(model)) return null
   const picked = pickedRun(model)
-  const label = modelLabel(picked.harness, picked.model)
+  const label = includedModels ? includedLabel(picked) : modelLabel(picked.harness, picked.model)
   return (
     <DropdownMenu>
-      <Hint label={model.locked ?? `${label} on ${harnessLabel(picked.harness)} in this thread`}>
+      <Hint
+        label={
+          model.locked ??
+          (includedModels ? label : `${label} on ${harnessLabel(picked.harness)} in this thread`)
+        }
+      >
         <DropdownMenuTrigger asChild disabled={!!model.locked}>
           <button
             type="button"
@@ -261,7 +290,11 @@ export function ModelButton({ model, className }: { model: ModelPick; className?
               className,
             )}
           >
-            <HarnessLogo harness={picked.harness} className="size-3 shrink-0" />
+            {includedModels ? (
+              <ProviderLogo model={picked.model} className="size-3" />
+            ) : (
+              <HarnessLogo harness={picked.harness} className="size-3 shrink-0" />
+            )}
             <span className="truncate">{label}</span>
           </button>
         </DropdownMenuTrigger>

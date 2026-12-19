@@ -84,8 +84,8 @@ test('only AI included’s account under Claude Code or Codex goes through the r
     undefined,
   )
   // Default is the included model, never the vendor account's.
-  assert.equal(includedNativeModel('claude_code', null), 'claude-haiku-5-5')
-  assert.equal(includedNativeModel('codex', null), 'gpt-6-luna')
+  assert.equal(includedNativeModel('claude_code', null), 'claude-sonnet-5-5')
+  assert.equal(includedNativeModel('codex', null), 'gpt-6.2-sol')
   assert.equal(includedNativeModel('codex', 'gpt-6-luna'), 'gpt-6-luna')
 })
 
@@ -100,7 +100,7 @@ test('the relay takes its own token, one route and the included model, and sends
   const relay = await startIncludedRelay('claude_code')
   try {
     assert.notEqual(relay.token, RUNNER_TOKEN)
-    const model = { model: 'claude-haiku-5-5', stream: true }
+    const model = { model: 'claude-sonnet-5-5', stream: true }
     // No token, the runner's own, or another: refused before anything goes out.
     assert.equal((await post(relay.port, '/v1/messages', {}, model)).status, 401)
     assert.equal(
@@ -113,7 +113,7 @@ test('the relay takes its own token, one route and the included model, and sends
     assert.equal((await post(relay.port, '/v1/messages/count_tokens', key, model)).status, 404)
     const other = await post(relay.port, '/v1/messages', key, { model: 'claude-opus-5-5' })
     assert.equal(other.status, 400)
-    assert.match(((await other.json()) as any).error.message, /claude-haiku-5-5/)
+    assert.match(((await other.json()) as any).error.message, /claude-sonnet-5-5/)
     assert.equal(sent.length, 0)
 
     // x-api-key (Claude Code's), with Anthropic's headers and the query.
@@ -160,7 +160,7 @@ test('the relay takes its own token, one route and the included model, and sends
 })
 
 test('Codex’s relay takes its Responses calls on GPT-6 Luna', async () => {
-  const relay = await startIncludedRelay('codex')
+  const relay = await startIncludedRelay('codex', undefined, 'gpt-6-luna')
   try {
     const auth = { authorization: `Bearer ${relay.token}` }
     assert.equal(
@@ -193,7 +193,7 @@ test('the tunnel passes connections from its own port to the relay, and ends wit
     // Several at once, each its own connection.
     const answers = await Promise.all(
       [1, 2, 3].map(() =>
-        post(port, '/v1/messages', { 'x-api-key': relay.token }, { model: 'claude-haiku-5-5' }),
+        post(port, '/v1/messages', { 'x-api-key': relay.token }, { model: 'claude-sonnet-5-5' }),
       ),
     )
     for (const answer of answers) {
@@ -207,7 +207,7 @@ test('the tunnel passes connections from its own port to the relay, and ends wit
       port,
       '/v1/messages',
       { 'x-api-key': relay.token },
-      { model: 'claude-haiku-5-5', big },
+      { model: 'claude-sonnet-5-5', big },
     )
     assert.equal(large.status, 200)
     await large.text()
@@ -244,7 +244,7 @@ test('a sandbox on AI included gives its processes the relay’s token through t
     )
     assert.match(env.ANTHROPIC_API_KEY!, /^brigade-included-/)
     assert.equal(env.CLAUDE_CONFIG_DIR, join(teammateHome, '.brigade-included-ai', 'claude'))
-    assert.equal(env.ANTHROPIC_DEFAULT_OPUS_MODEL, 'claude-haiku-5-5')
+    assert.equal(env.ANTHROPIC_DEFAULT_OPUS_MODEL, 'claude-sonnet-5-5')
     assert.equal(env.INCLUDED_AI_TUNNEL, undefined)
     const port = Number(new URL(env.ANTHROPIC_BASE_URL!).port)
     // The harness's call, through the tunnel.
@@ -252,7 +252,7 @@ test('a sandbox on AI included gives its processes the relay’s token through t
       port,
       '/v1/messages',
       { 'x-api-key': env.ANTHROPIC_API_KEY! },
-      { model: 'claude-haiku-5-5' },
+      { model: 'claude-sonnet-5-5' },
     )
     assert.equal(answer.status, 200)
     await answer.text()
@@ -267,7 +267,7 @@ test('a sandbox on AI included gives its processes the relay’s token through t
 
 test('without the runner linked, the call fails plainly', async () => {
   forgetIncludedAi()
-  const relay = await startIncludedRelay('codex')
+  const relay = await startIncludedRelay('codex', undefined, 'gpt-6-luna')
   try {
     const answer = await post(
       relay.port,

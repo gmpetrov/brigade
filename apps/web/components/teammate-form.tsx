@@ -1,5 +1,10 @@
 'use client'
-import type { BrowserProfileSummary, TeammateHarness } from '@brigade/contracts'
+import {
+  includedModel,
+  loginOf,
+  type BrowserProfileSummary,
+  type TeammateHarness,
+} from '@brigade/contracts'
 import { Globe, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useDashboard } from '@/components/dashboard'
@@ -40,16 +45,20 @@ export function TeammateForm({
   /** On the left of the submit button, e.g. Archive. */
   footer?: ReactNode
 }) {
-  const { me } = useDashboard()
+  const { me, includedModels } = useDashboard()
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const saved: ModelChoice | undefined = initial && {
     harness: initial.harness,
     model: initial.model,
   }
-  const [{ harness, model }, setChoice] = useState<ModelChoice>(
-    saved ?? { harness: 'claude_code', model: null },
-  )
+  const [choice, setChoice] = useState<ModelChoice>()
+  const fallback = includedModel(includedModels?.[0])
+  const { harness, model } = choice ??
+    saved ?? {
+      harness: fallback?.harness ?? 'claude_code',
+      model: fallback?.id ?? null,
+    }
   const sharedBrowsersOn = Boolean(initial && me.features?.includes('shared_browsers'))
   const profiles = useApi<BrowserProfileSummary[]>(sharedBrowsersOn ? '/browser-profiles' : null)
   const grantedProfiles = (profiles.data ?? []).filter(
@@ -125,7 +134,7 @@ export function TeammateForm({
       <div className="flex flex-col gap-2">
         <Label htmlFor="model">Model</Label>
         <ModelSelect id="model" value={{ harness, model }} saved={saved} onChange={setChoice} />
-        {harness === 'codex' && (
+        {!includedModels && harness === 'codex' && (
           <p className="flex items-start gap-1.5 text-xs text-warning">
             <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
             Codex cannot ask before running commands or editing files, so its threads run them
@@ -142,7 +151,7 @@ export function TeammateForm({
             while it works.
           </p>
         )}
-        {harness === 'pi' && (
+        {harness === 'pi' && ['claude_code', 'codex'].includes(loginOf(harness, model)) && (
           <p className="flex items-start gap-1.5 text-xs text-warning">
             <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
             Pi runs on the same Claude and ChatGPT accounts as your other teammates. Those providers

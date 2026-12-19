@@ -92,9 +92,10 @@ class Masking extends Transform {
 export async function startIncludedRelay(
   harness: RelayedHarness,
   endpoint: () => { baseUrl: string; token: string } = includedEndpoint,
+  model: string = INCLUDED_NATIVE[harness].model,
 ): Promise<IncludedRelay> {
   const token = `brigade-included-${randomBytes(24).toString('base64url')}`
-  const { model, path } = INCLUDED_NATIVE[harness]
+  const { path } = INCLUDED_NATIVE[harness]
   // Claude Code names the path from its base URL (/v1/messages, with ?beta=true); Codex likewise
   // (/v1/responses).
   const route = `/v1${path}`

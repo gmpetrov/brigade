@@ -204,7 +204,7 @@ async function turn(harness: 'claude_code' | 'codex', model: string) {
     // The bridges' own installs go in this test's home, not the computer user's.
     env: harnessEnv({ HOME: join(home, 'home') }),
     // A teammate home: through the tunnel, as on a cloud computer.
-    setup: includedSetup(harness, join(home, 'teammate')),
+    setup: includedSetup(harness, join(home, 'teammate'), model),
   })
   const session = await agent.createSession({ sandboxSession: sandbox })
   let text = ''
@@ -227,7 +227,7 @@ test(
   { skip: !LIVE, timeout: 600_000 },
   async () => {
     sent.splice(0)
-    const { text, errors } = await turn('claude_code', 'claude-haiku-5-5')
+    const { text, errors } = await turn('claude_code', 'claude-sonnet-5-5')
     console.log(
       'claude calls:',
       sent.map((s) => `${s.url} ${s.body.model}`),
@@ -237,7 +237,7 @@ test(
     for (const call of sent) {
       assert.match(call.url, /^\/runner\/included-ai\/v1\/messages/)
       assert.equal(call.headers.authorization, `Bearer ${RUNNER_TOKEN}`)
-      assert.equal(call.body.model, 'claude-haiku-5-5')
+      assert.equal(call.body.model, 'claude-sonnet-5-5')
     }
   },
 )
@@ -247,7 +247,7 @@ test(
   { skip: !LIVE, timeout: 600_000 },
   async () => {
     sent.splice(0)
-    const { text, errors } = await turn('codex', 'gpt-6-luna')
+    const { text, errors } = await turn('codex', 'gpt-6.2-sol')
     console.log(
       'codex calls:',
       sent.map((s) => `${s.url} ${s.body.model}`),
@@ -256,7 +256,7 @@ test(
     for (const call of sent) {
       assert.equal(call.url, '/runner/included-ai/v1/responses')
       assert.equal(call.headers.authorization, `Bearer ${RUNNER_TOKEN}`)
-      assert.equal(call.body.model, 'gpt-6-luna')
+      assert.equal(call.body.model, 'gpt-6.2-sol')
     }
   },
 )

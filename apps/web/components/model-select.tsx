@@ -12,6 +12,7 @@ import {
 } from '@brigade/contracts'
 import { Fragment, useState } from 'react'
 import { isAdmin, useDashboard } from '@/components/dashboard'
+import { ProviderLogo } from '@/components/model-provider-logo'
 import { HarnessLogo } from '@/components/harness-logo'
 import { ModelSearchField, modelMatches, NoModelFound } from '@/components/model-search'
 import {
@@ -26,6 +27,7 @@ import {
 } from '@/components/ui/select'
 import { api, harnessLabel, teammateModelLabel, type Teammate } from '@/lib/api'
 import { pickableModels, piDefaultOpen, useEndpointModels } from '@/lib/endpoint-models'
+import { includedGroups, includedLabel } from '@/lib/included-picker'
 import { cn } from '@/lib/utils'
 
 type Harness = TeammateHarness
@@ -41,13 +43,6 @@ function choiceOf(value: string): ModelChoice {
   const at = value.indexOf(':')
   const model = value.slice(at + 1)
   return { harness: value.slice(0, at) as Harness, model: model === DEFAULT_MODEL ? null : model }
-}
-
-/** What the inline picker says under an agent's name, the warning its settings field shows. */
-const CAVEATS: Partial<Record<Harness, string>> = {
-  codex: 'Runs commands and edits files without asking.',
-  antigravity: 'Runs commands and edits files without asking.',
-  pi: 'Claude and ChatGPT may suspend accounts used through Pi (OpenRouter keys are fine).',
 }
 
 /** The Default option's line: Codex's, Pi's and Antigravity's model is Brigade's, Claude Code's the account's. */
@@ -86,7 +81,7 @@ export function ModelSelect({
 }) {
   // Pi only where it is open (piOpen: pi_harness or pi_api_keys, docs/harnesses.md), or for a
   // teammate already on it.
-  const { me } = useDashboard()
+  const { me, includedModels } = useDashboard()
   // Antigravity likewise, with the antigravity_harness feature.
   const harnesses: Harness[] = [
     ...HARNESSES,
@@ -105,7 +100,8 @@ export function ModelSelect({
   const inline = variant === 'inline'
   const [query, setQuery] = useState('')
   // Each agent's models the search finds: its Default, its list, and a model saved before the list.
-  const groups = harnesses
+  const providers = includedModels && includedGroups(includedModels, query)
+  const groups = (providers ? [] : harnesses)
     .map((h) => {
       const found = (label: string, line: string) =>
         modelMatches(query, label, line, harnessLabel(h))
@@ -144,17 +140,36 @@ export function ModelSelect({
         )}
       >
         <SelectValue>
-          <HarnessLogo harness={value.harness} className={inline ? 'size-3' : undefined} />
+          {providers ? (
+            <ProviderLogo model={value.model} className={inline ? 'size-3' : 'size-4'} />
+          ) : (
+            <HarnessLogo harness={value.harness} className={inline ? 'size-3' : undefined} />
+          )}
           {/* Fades out at its end only when the line is too narrow for it. */}
-          <span className="truncate">{modelLabel(value.harness, value.model)}</span>
-          {!inline && (
+          <span className="truncate">
+            {providers ? includedLabel(value) : modelLabel(value.harness, value.model)}
+          </span>
+          {!inline && !providers && (
             <span className="text-muted-foreground">· {harnessLabel(value.harness)}</span>
           )}
         </SelectValue>
       </SelectTrigger>
       <SelectContent position="popper" align="start" className={cn('max-h-96', inline && 'w-80')}>
         <ModelSearchField query={query} onQuery={setQuery} />
-        {groups.length === 0 && <NoModelFound />}
+        {!providers?.length && groups.length === 0 && <NoModelFound />}
+        {providers?.map(([provider, models]) => (
+          <SelectGroup key={provider}>
+            <SelectLabel className="flex items-center gap-2">
+              <ProviderLogo model={models[0]!.model} />
+              {provider}
+            </SelectLabel>
+            {models.map((run) => (
+              <SelectItem key={run.model} value={valueOf(run)}>
+                {run.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        ))}
         {groups.map(({ harness: h, ...found }, i) => (
           <Fragment key={h}>
             {i > 0 && <SelectSeparator />}
@@ -163,10 +178,6 @@ export function ModelSelect({
                 <HarnessLogo harness={h} className="size-3.5" />
                 {harnessLabel(h)}
               </SelectLabel>
-              {/* Settings say it under the field; here, under the agent's name. */}
-              {inline && CAVEATS[h] && (
-                <p className="px-2 pb-1 text-xs text-warning">{CAVEATS[h]}</p>
-              )}
               {found.default && (
                 <ModelOption value={`${h}:${DEFAULT_MODEL}`} label="Default">
                   {defaultLine(h)}
