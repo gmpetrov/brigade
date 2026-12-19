@@ -25,7 +25,7 @@ import { ensureSetup, giveHomesBackOnceRestored, stopWithoutPlan } from '../clou
 import { onRestored, restoreFor } from '../cloud-replace.js'
 import { handleConnectorCall } from '../connector-calls.js'
 import { handleCredentialRequest } from '../credentials.js'
-import { prisma, type Prisma } from '../db.js'
+import { Prisma, prisma } from '../db.js'
 import { beingDeleted } from '../deletion-fence.js'
 import { noteAbuse } from '../computer-abuse.js'
 import { noteDisk } from '../computer-disk.js'
@@ -521,6 +521,7 @@ async function hello(
             status: 'failed',
             archivedAt: null,
             controlledByMemberId: null,
+            move: { equals: Prisma.DbNull },
             updatedAt: { gte: new Date(Date.now() - RETRY_RECOVER_WINDOW_MS) },
           },
           select: { id: true, side: true },

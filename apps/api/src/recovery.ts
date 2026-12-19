@@ -311,7 +311,13 @@ export async function retriesToResume(
       const pending = pendingRetryFromEvents(rows)
       if (!pending) continue
       const thread = await loadThread(db, id)
-      if (thread.status !== 'failed' || thread.archivedAt || thread.controlledByMemberId) continue
+      if (
+        thread.status !== 'failed' ||
+        thread.archivedAt ||
+        thread.controlledByMemberId ||
+        thread.move
+      )
+        continue
       if (thread.side) {
         const parent = thread.parentId
           ? await db.session.findFirst({

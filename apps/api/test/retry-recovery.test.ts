@@ -296,10 +296,13 @@ after(async () => {
 })
 
 test(
-  'retriesToResume returns retrying failed threads and skips requeued or controlled ones',
+  'retriesToResume returns retrying failed threads and skips moving, requeued or controlled ones',
   { skip: skipDb },
   async () => {
-    const make = async (title: string, opts: { controlled?: boolean; retrying?: boolean } = {}) => {
+    const make = async (
+      title: string,
+      opts: { controlled?: boolean; moving?: boolean; retrying?: boolean } = {},
+    ) => {
       const s = await prisma.session.create({
         data: {
           ...scope,
@@ -309,6 +312,7 @@ test(
           title,
           status: 'failed',
           ...(opts.controlled ? { controlledByMemberId: ids.member } : {}),
+          ...(opts.moving ? { move: { phase: 'releasing', toComputerId: 'other-computer' } } : {}),
         },
       })
       await prisma.sessionEvent.createMany({
@@ -347,13 +351,14 @@ test(
     }
 
     const eligible = await make('Eligible retry')
+    const moving = await make('Moving to another computer', { moving: true })
     const requeued = await make('Superseded by queued message')
     const controlled = await make('Controlled by member', { controlled: true })
     const exhausted = await make('Final error', { retrying: false })
 
     const items = await retriesToResume(
       scope,
-      [eligible, requeued, controlled, exhausted],
+      [eligible, moving, requeued, controlled, exhausted],
       new Set([requeued]),
     )
     assert.deepEqual(

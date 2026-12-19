@@ -604,6 +604,39 @@ test('a restore retry cut off by a restart resumes on welcome and delivers the u
   )
 })
 
+test('a restart-resumed unstarted prompt delivers unseen log entries when the thread log survived', async () => {
+  const { writeFile } = await import('node:fs/promises')
+  const t = setup('restart-restore-log', [])
+  await writeFile(
+    join(home, 'state', 'restart-restore-log.team.json'),
+    JSON.stringify({
+      start: 0,
+      entries: [
+        { by: null, name: 'Georges', text: 'any new users?' },
+        { by: null, name: 'Brigade', text: 'A note logged after the prompt.', note: true },
+      ],
+      seen: {},
+    }),
+  )
+  t.threads.resumeRetries(
+    [
+      {
+        thread: t.spec,
+        error: RESTORE_TIMEOUT,
+        tries: 1,
+        failedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+        unstarted: { kind: 'prompt', text: 'any new users?' },
+      },
+    ],
+    () => [],
+  )
+  await sleep(200)
+  assert.equal(turns(t.events), 1)
+  assert.deepEqual(t.retries, [false])
+  assert.match(t.prompts[0]!, /any new users\?/)
+  assert.match(t.prompts[0]!, /A note logged after the prompt\./)
+})
+
 test('a restart-resumed unstarted approval delivers the decision directly', async () => {
   const t = setup('restart-restore-approval', [])
   t.threads.resumeRetries(
