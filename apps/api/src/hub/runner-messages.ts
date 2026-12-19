@@ -64,9 +64,11 @@ import { noteLoggedResponses, noteTokenUsage, noteUsageRun } from '../usage.js'
 import { handoffThread, titleThread } from '../work.js'
 import type { RunnerConn } from './host.js'
 import {
+  failureCounted,
   NOTE_RETRY_MS,
   noteEvents,
   noteTurnsEnded,
+  pauseCounted,
   queuedMessagesOn,
   statusAfter,
   syncMachineLogins,
@@ -900,11 +902,24 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     void countEvents(session, session.lastSeq, lastSeq).catch((error) =>
       console.warn(`thread ${session.id}: events not counted: ${String(error)}`),
     )
-    if (status === 'failed' && session.status !== 'failed') {
-      const error = fresh.findLast((e) => e.event.type === 'error')?.event
-      noteFailure('turn', error && 'message' in error ? error.message : 'failed', {
-        workspaceId: session.workspaceId,
+    // Counted for operators' alert only once the runner no longer tries it again on its own
+    // (failureCounted): a rate-limited turn whose later try succeeds is not a failure. Its last
+    // try may come with its error in one batch, from a thread still failed from the try before.
+    if (
+      status === 'failed' &&
+      (session.status !== 'failed' || fresh.some((e) => e.event.type === 'error'))
+    ) {
+      const counted = failureCounted(fresh.map((e) => e.event))
+      if (counted) noteFailure('turn', counted, { workspaceId: session.workspaceId })
+    }
+    // Or paused once a rate limit's tries ran out (pauseCounted): counted once too. Counting
+    // never holds the thread back.
+    if (status === 'paused') {
+      const paused = await pauseCounted(session.id, fresh).catch((error: unknown) => {
+        console.warn(`thread ${session.id}: pause not counted: ${String(error)}`)
+        return null
       })
+      if (paused) noteFailure('turn', paused, { workspaceId: session.workspaceId })
     }
     // Failed, or back from it: its mail moves between In progress and To do. Not awaited.
     if ((status === 'failed') !== (session.status === 'failed'))
