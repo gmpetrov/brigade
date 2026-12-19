@@ -575,3 +575,192 @@ test(
     assert.ok(stdin.destroyed)
   },
 )
+
+const RESTORE_TIMEOUT =
+  "Could not put Mark's files for this thread back on this computer, so its turn did not start (Error: tar timed out after 900000ms without input progress)."
+
+test('a restore retry cut off by a restart resumes on welcome and delivers the unstarted prompt', async () => {
+  const { RESTART_RETRY_NOTE } = await import('@brigade/contracts')
+  const t = setup('restart-restore-prompt', [])
+  t.threads.resumeRetries(
+    [
+      {
+        thread: t.spec,
+        error: RESTORE_TIMEOUT,
+        tries: 2,
+        failedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+        unstarted: { kind: 'prompt', text: 'any new users?' },
+      },
+    ],
+    () => [],
+  )
+  await sleep(200)
+  assert.equal(turns(t.events), 1)
+  assert.deepEqual(t.prompts, ['any new users?'])
+  assert.deepEqual(t.retries, [false], 'unstarted prompt delivered directly, not as a crashed turn')
+  assert.ok(
+    t.notes().some((n) => n.startsWith(RESTART_RETRY_NOTE)),
+    'emits restart-retry note before retrying',
+  )
+})
+
+test('a restart-resumed unstarted approval delivers the decision directly', async () => {
+  const t = setup('restart-restore-approval', [])
+  t.threads.resumeRetries(
+    [
+      {
+        thread: t.spec,
+        error: RESTORE_TIMEOUT,
+        tries: 1,
+        failedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+        unstarted: { kind: 'approval', approvalId: 'ap-9', approved: true },
+      },
+    ],
+    () => [],
+  )
+  await sleep(200)
+  assert.equal(turns(t.events), 1)
+  assert.deepEqual(t.kinds, ['approval'])
+})
+
+test('a restart-resumed mid-turn failure retries with the previous error context', async () => {
+  const t = setup('restart-midturn', [])
+  t.threads.resumeRetries(
+    [
+      {
+        thread: t.spec,
+        error: BRIDGE_CLOSED,
+        tries: 1,
+        failedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+      },
+    ],
+    () => [],
+  )
+  await sleep(200)
+  assert.equal(turns(t.events), 1)
+  assert.deepEqual(t.retries, [true])
+  assert.match(t.prompts[0]!, /stopped on an error: claude-code bridge closed/)
+})
+
+test('a restart-resumed retry respects remaining retry budget and stops after the last try', async () => {
+  const t = setup('restart-last-try', [])
+  folderReady = async () => {
+    throw new Error('tar timed out after 900000ms without input progress')
+  }
+  try {
+    t.threads.resumeRetries(
+      [
+        {
+          thread: t.spec,
+          error: RESTORE_TIMEOUT,
+          tries: 3,
+          failedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+          unstarted: { kind: 'prompt', text: 'any new users?' },
+        },
+      ],
+      () => [],
+    )
+    await sleep(300)
+  } finally {
+    folderReady = async () => undefined
+  }
+  const errors = t.events.filter((e) => e.type === 'error')
+  assert.equal(errors.length, 1)
+  assert.equal((errors[0] as { retrying?: boolean }).retrying, undefined, 'no further retry')
+  assert.match(t.notes().at(-1)!, /Mark tried again 3 times and the error came back/)
+})
+
+test('repeated restarts past the retry cap settle the thread as permanently failed', async () => {
+  const t = setup('restart-cap', [])
+  let restoreCalls = 0
+  folderReady = async () => {
+    restoreCalls++
+  }
+  try {
+    t.threads.resumeRetries(
+      [
+        {
+          thread: t.spec,
+          error: RESTORE_TIMEOUT,
+          tries: 4,
+          failedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+          unstarted: { kind: 'prompt', text: 'any new users?' },
+        },
+      ],
+      () => [],
+    )
+    await sleep(100)
+  } finally {
+    folderReady = async () => undefined
+  }
+  assert.equal(restoreCalls, 0, 'does not attempt another restore past the cap')
+  assert.equal(turns(t.events), 0)
+  const errors = t.events.filter((e) => e.type === 'error')
+  assert.equal(errors.length, 1)
+  assert.equal((errors[0] as { retrying?: boolean }).retrying, undefined)
+  assert.match(errors[0]!.type === 'error' ? errors[0]!.message : '', /Send a message to try again/)
+})
+
+test('a brief reconnect while this runner still holds the retry does not duplicate it', async () => {
+  const t = setup('reconnect-dedup', [{ status: 'failed', error: BRIDGE_CLOSED }])
+  t.message('Go')
+  await sleep(30)
+  // Runner did not restart: thread.failed is still live in memory.
+  t.threads.resumeRetries(
+    [
+      {
+        thread: t.spec,
+        error: BRIDGE_CLOSED,
+        tries: 1,
+        failedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+      },
+    ],
+    () => [],
+  )
+  await sleep(300)
+  assert.equal(turns(t.events), 2, 'only the original turn and its single in-memory retry')
+  assert.ok(!t.notes().some((n) => /restarted before the retry/.test(n)))
+})
+
+test('unacknowledged turn progress skips a stale welcome retry', async () => {
+  const t = setup('unacked-progress', [])
+  t.threads.resumeRetries(
+    [
+      {
+        thread: t.spec,
+        error: RESTORE_TIMEOUT,
+        tries: 1,
+        failedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+        unstarted: { kind: 'prompt', text: 'any new users?' },
+      },
+    ],
+    () => [{ at: new Date().toISOString(), type: 'turn.started', teammateId: 'mark' }],
+  )
+  await sleep(150)
+  assert.equal(turns(t.events), 0)
+})
+
+test('stopping the runner while a restore rejects does not emit a permanent failure', async () => {
+  const t = setup('stop-during-restore', [])
+  let rejectRestore!: (err: Error) => void
+  let preparing!: () => void
+  const held = new Promise<void>((resolve) => (preparing = resolve))
+  folderReady = () => {
+    preparing()
+    return new Promise<void>((_, reject) => (rejectRestore = reject))
+  }
+  try {
+    t.message('any new users?')
+    await held
+    const stopping = t.threads.stop()
+    rejectRestore(new Error('tar stopped by SIGTERM'))
+    await stopping
+  } finally {
+    folderReady = async () => undefined
+  }
+  assert.deepEqual(
+    t.events.filter((e) => e.type === 'error'),
+    [],
+    'no permanent error emitted during shutdown so the next runner resumes it',
+  )
+})

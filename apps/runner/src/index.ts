@@ -648,6 +648,7 @@ async function start() {
         for (const spec of [
           ...(message.resume ?? []),
           ...(message.requeue ?? []).map((p) => p.thread),
+          ...(message.retries ?? []).map((r) => r.thread),
         ])
           arrive(spec)
         threads.resumeLost(message.resume ?? [], message.runningThreads ?? [], last)
@@ -657,6 +658,7 @@ async function start() {
         const tookUp = Promise.allSettled([previews.startAgain(), machineRuns?.resume()])
         settling ??= tookUp.then(() => holds?.rearm())
         threads.requeueLost(message.requeue ?? [], unacknowledged)
+        threads.resumeRetries(message.retries ?? [], unacknowledged)
         const requeued = new Set(
           (message.requeue ?? []).map((p) => `${p.thread.sessionId}:${p.messageId}`),
         )

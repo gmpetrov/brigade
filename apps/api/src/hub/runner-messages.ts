@@ -6,6 +6,8 @@ import {
   DIRECT_UPLOAD_PROTOCOL,
   MIN_PROTOCOL_VERSION,
   RESUME_PROTOCOL,
+  RETRY_RECOVER_WINDOW_MS,
+  RETRY_RESUME_PROTOCOL,
   SIDE_CHAT_PROTOCOL,
   RunnerToApi,
   type AgentEvent,
@@ -53,7 +55,7 @@ import { catchUpMissed } from '../offline-runs.js'
 import { noteFailure } from '../ops/failures.js'
 import { noteDryRunEvents } from '../playbook-dry-runs.js'
 import { handlePreviewMachine } from '../preview-machines.js'
-import { messagesToRequeue, turnsToResume } from '../recovery.js'
+import { messagesToRequeue, retriesToResume, turnsToResume } from '../recovery.js'
 import { runnerBundle } from '../routes/runner-install.js'
 import { handleScheduleCall } from '../schedules.js'
 import { noteAiConnected } from '../trial.js'
@@ -511,6 +513,28 @@ async function hello(
     (q) => !sides?.has(q.sessionId),
   )
   const resumes = message.protocolVersion >= RESUME_PROTOCOL
+  const retryCandidates =
+    !fenced && message.protocolVersion >= RETRY_RESUME_PROTOCOL
+      ? await prisma.session.findMany({
+          where: {
+            computerId: runner.computerId,
+            status: 'failed',
+            archivedAt: null,
+            controlledByMemberId: null,
+            updatedAt: { gte: new Date(Date.now() - RETRY_RECOVER_WINDOW_MS) },
+          },
+          select: { id: true, side: true },
+        })
+      : []
+  const requeue = resumes && !fenced ? await messagesToRequeue(runner, queuedMessages) : undefined
+  const retries =
+    retryCandidates.length > 0
+      ? await retriesToResume(
+          runner,
+          retryCandidates.filter((s) => !(oldForSides && s.side)).map((s) => s.id),
+          new Set((requeue ?? []).map((p) => p.thread.sessionId)),
+        )
+      : undefined
   // The new VM of a replacement puts back what the old one had, before anything runs.
   const restore =
     computer.kind === 'cloud' && message.protocolVersion >= BACKUP_PROTOCOL
@@ -534,9 +558,10 @@ async function hello(
             runner,
             inProgress.filter((s) => !(oldForSides && s.side)).map((s) => s.id),
           ),
-          requeue: await messagesToRequeue(runner, queuedMessages),
+          requeue,
         }
       : {}),
+    ...(retries?.length ? { retries } : {}),
     ...(restore ? { restore } : {}),
   }
   // Its specs' large parts by hash, for a runner that fetches them.
