@@ -237,13 +237,14 @@ async function deliver(
 
 /**
  * The screen is shared by every thread on the cloud computer: show this thread's tab,
- * unless someone else is using the screen (recording a task, controlling another thread,
- * or another member in control of this thread).
+ * unless a person is using the screen (recording a task, or in control of a thread).
+ * Takeover passes `allowControllerMemberId` so taking control focuses this thread's tab
+ * once without `/desktop` reconnects yanking focus away from popups the person opens.
  */
 async function focusThreadBrowser(
   db: ScopedDb,
-  memberId: string,
   thread: Awaited<ReturnType<typeof loadThread>>,
+  options?: { allowControllerMemberId?: string },
 ) {
   const hub = hubs.get(thread.workspaceId)
   if (((await hub.runnerProtocol(thread.computer.id)) ?? 0) < FOCUS_PROTOCOL) return
@@ -252,7 +253,9 @@ async function focusThreadBrowser(
     where: {
       computerId: thread.computer.id,
       controlledByMemberId: { not: null },
-      NOT: { id: thread.id, controlledByMemberId: memberId },
+      ...(options?.allowControllerMemberId
+        ? { NOT: { id: thread.id, controlledByMemberId: options.allowControllerMemberId } }
+        : {}),
     },
   })
   if (controlledByOther > 0) return
@@ -2027,7 +2030,7 @@ export const threads = new Hono<AppEnv>()
       return c.json({ error: COMPUTER_ASLEEP, asleep: true }, 409)
     }
     const view = await watchDesktop(thread.computer)
-    await focusThreadBrowser(db, scope.memberId, thread)
+    await focusThreadBrowser(db, thread)
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },
@@ -2504,7 +2507,7 @@ export const threads = new Hono<AppEnv>()
       memberId: scope.memberId,
       interrupt,
     })
-    await focusThreadBrowser(db, scope.memberId, thread)
+    await focusThreadBrowser(db, thread, { allowControllerMemberId: scope.memberId })
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },

@@ -4810,7 +4810,10 @@ function AskView({
   const isBrowserAsk = ask.type === 'action' && Boolean(ask.browser)
   const externalLinks: ExternalLinkOverride | undefined = isBrowserAsk
     ? takeover && !disabled
-      ? { label: `Open in ${askerName}'s browser`, open: () => void openBrowser() }
+      ? {
+          label: takeover.mine ? `Show ${askerName}'s browser` : `Take over ${askerName}'s browser`,
+          open: () => void openBrowser(),
+        }
       : {}
     : undefined
 
