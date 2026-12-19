@@ -167,17 +167,27 @@ export async function pauseCounted(sessionId: string, fresh: SequencedEvent[]) {
       event.type === 'account.switched' && event.toAccountId === null && event.resetsAt === null,
   )
   if (at < 0) return null
-  const ended = (event: { type: string }) =>
-    event.type === 'error' || event.type === 'turn.completed'
+  // What decides: the last error, completed turn or earlier pause before it. A pause after a
+  // pause (resumed, then out of credits at once) counts nothing: the rate limit counted already.
+  const ended = (event: { type: string; toAccountId?: unknown }) =>
+    event.type === 'error' ||
+    event.type === 'turn.completed' ||
+    (event.type === 'account.switched' && event.toAccountId === null)
   let before: unknown = fresh.slice(0, at).findLast(({ event }) => ended(event))?.event
-  if (!before)
-    before = (
-      await prisma.sessionEvent.findFirst({
-        where: { sessionId, seq: { lt: fresh[0]!.seq }, type: { in: ['error', 'turn.completed'] } },
-        orderBy: { seq: 'desc' },
-        select: { data: true },
-      })
-    )?.data
+  if (!before) {
+    // Moves to another account are no boundary: a few at most come between.
+    const earlier = await prisma.sessionEvent.findMany({
+      where: {
+        sessionId,
+        seq: { lt: fresh[0]!.seq },
+        type: { in: ['error', 'turn.completed', 'account.switched'] },
+      },
+      orderBy: { seq: 'desc' },
+      take: 20,
+      select: { data: true },
+    })
+    before = earlier.map((e) => e.data as { type: string }).find(ended)
+  }
   const error = before as { type?: unknown; message?: unknown; retrying?: unknown } | undefined
   if (error?.type !== 'error' || error.retrying !== true || typeof error.message !== 'string')
     return null

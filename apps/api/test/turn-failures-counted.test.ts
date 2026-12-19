@@ -239,6 +239,19 @@ test('so does one whose last try and pause come in one batch', { skip }, async (
   )
 })
 
+test('a pause after the one a rate limit ended in is not counted again', { skip }, async () => {
+  // Resumed, then paused at once (out of credits): no new error, the same old rate limit before it.
+  const sessionId = await newThread()
+  await send(sessionId, [started, limited(true), started, paused], 1)
+  await send(sessionId, [started, paused], 5)
+  await send(sessionId, [started], 7)
+  await send(sessionId, [paused], 8)
+  assert.deepEqual(
+    counted().map((f) => f.message),
+    [LIMITED],
+  )
+})
+
 test('a pause with no rate limit tried before it counts nothing', { skip }, async () => {
   // Out of usage at once, or after a turn that went well: a limit, not a failure.
   const sessionId = await newThread()
