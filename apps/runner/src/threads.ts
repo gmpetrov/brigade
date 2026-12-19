@@ -1432,6 +1432,8 @@ export class Threads {
           // passing error (the network) it is tried again on its own. Said only as a note, the
           // thread stayed running with nothing from its runner: on 2026-12-03 a scheduled run's
           // restore hit "fetch failed" at 05:01 UTC, and its thread showed running for 4 hours.
+          // Keep this wording in sync with turn-retries.ts, obsoleteAlerts in apps/api/src/children.ts
+          // and recoveredRuns in apps/web/lib/recovered-runs.ts. Older events keep their original text.
           const message = `Could not put ${spec.teammate.name}'s files for this thread back on this computer, so its turn did not start (${String(error)}).`
           const retrying = this.retriesOnItsOwn(thread, message)
           this.options.emit(spec.sessionId, {
