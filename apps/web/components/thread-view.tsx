@@ -198,7 +198,7 @@ import {
   type ChatEntry,
   type ClosingCall,
 } from '@/lib/chat-turn'
-import { TurnTracker } from '@/lib/turn-items'
+import { recoveredErrors, TurnTracker } from '@/lib/turn-items'
 import { commandSummary } from '@/lib/command-summary'
 import { SideReply, type SideAction, type SideState } from '@/components/side-reply'
 import {
@@ -1731,6 +1731,8 @@ function layoutThread(items: Item[], working: boolean) {
       since.push(i)
       return
     }
+    // A retry starts its own clock. Time waiting after a failure isn't work.
+    if (item.kind === 'error') running = steered = undefined
     // A turn starting again before it ended (resumed) goes on.
     if (item.kind === 'start' && running === undefined) {
       nodes.push(...group(since))
@@ -2991,6 +2993,7 @@ export function ThreadItems({
   // The latest turn failed: nothing came after its error but notes (a try planned on its own, say).
   const retryable = (i: number) =>
     !!onRetry && !working && items.slice(i + 1).every((it) => it.kind === 'note')
+  const recovered = recoveredErrors(items)
   const signInAt = signInCards(items)
   const skillNames = useSkillCommands().map((s) => s.name)
   // A card closing the running turn waits for it to end: under a reply still being written it reads too early.
@@ -3504,6 +3507,16 @@ export function ThreadItems({
           </div>
         ) : null
       case 'error':
+        if (recovered.has(item.key))
+          return (
+            <details key={item.key} className="group/recovery text-sm text-muted-foreground">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
+                Earlier attempt failed · Recovered
+                <ChevronRight aria-hidden className="size-3.5 group-open/recovery:rotate-90" />
+              </summary>
+              <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{item.message}</p>
+            </details>
+          )
         if (item.signedOutAccountId && signInAt.get(item.signedOutAccountId) === item.key)
           return (
             <SignedOutError
