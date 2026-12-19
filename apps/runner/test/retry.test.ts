@@ -29,7 +29,8 @@ test.after(async () => {
     ).threads.values())
       clearTimeout(thread.quietTimer)
   for (const seat of seats) clearTimeout(seat.parkTimer)
-  await rm(home, { recursive: true, force: true })
+  // Windows can report ENOTEMPTY while the last turn is saving its log.
+  await rm(home, { recursive: true, force: true, maxRetries: 5 })
 })
 
 type Outcome = {
