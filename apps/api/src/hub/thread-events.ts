@@ -133,6 +133,21 @@ export async function noteTurnsEnded(
     )
 }
 
+/**
+ * The error a thread that just failed counts toward operators' alert on failing turns
+ * (src/ops/checks.ts, kind `turn`): its last one, unless the runner said it tries the turn again
+ * on its own (`retrying`, a passing error or a rate limit with tries left). Such a turn that comes
+ * back on a later try never failed for anyone, and one that keeps failing counts once, on the
+ * error of its last try, which no longer says `retrying`. Null when it counts nothing. A runner
+ * too old to say `retrying` has every error counted, as before.
+ */
+export function failureCounted(events: AgentEvent[]): string | null {
+  const error = events.findLast((e) => e.type === 'error')
+  if (!error) return 'failed'
+  if (error.type !== 'error' || error.retrying === true) return null
+  return error.message || 'failed'
+}
+
 /** A thread's status follows from its events, so it survives disconnects and replays. */
 export function statusAfter(current: SessionStatus, event: AgentEvent): SessionStatus {
   switch (event.type) {
