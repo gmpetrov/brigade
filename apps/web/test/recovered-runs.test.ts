@@ -72,3 +72,17 @@ test('a parent error stays active for new work, a later failure, or a report wit
   assert.equal(news.cards.get('u1')?.status, 'report')
   assert.equal(news.missedUpdates.size, 0)
 })
+
+test('a later report card for the same run shows the result only once', () => {
+  const report = { ...run.report, status: 'report' as const, summary: 'New result' }
+  const followUp = (id: string) => ({
+    ...notice,
+    key: 'u2',
+    at: 50,
+    text: singleNote({ id, title: 'Midday check', teammate: 'Mark', schedule: 'Midday', report }),
+  })
+  const cards = (id: string) =>
+    recoveredRuns([notice, error, followUp(id)], [{ ...run, report }]).cards
+  assert.equal(cards('run2').get('u1')?.summary, 'New result')
+  assert.equal(cards('run1').get('u1'), null)
+})

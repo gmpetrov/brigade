@@ -3064,9 +3064,9 @@ export function ThreadItems({
             return (
               <div key={item.key} data-seq={item.seq} className="flex flex-col gap-2">
                 {reported.head && <p className="text-xs text-muted-foreground">{reported.head}</p>}
-                {run ? (
+                {run !== undefined ? (
                   <>
-                    <ReportedThread thread={run} />
+                    {run && <ReportedThread thread={run} />}
                     <details className="group/run text-sm text-muted-foreground">
                       <summary className="flex w-fit cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
                         Scheduled run recovered

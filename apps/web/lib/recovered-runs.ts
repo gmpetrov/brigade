@@ -16,7 +16,9 @@ type Run = Pick<ThreadChild, 'id' | 'origin' | 'status' | 'report' | 'tickets'>
  * never wakes its parent again, so the snapshot may be the only card. */
 export function recoveredRuns(items: readonly Entry[], children: readonly Run[]) {
   const runs = new Map(children.filter((c) => c.origin === 'schedule').map((c) => [c.id, c]))
-  const cards = new Map<string, NoteThread>()
+  // null keeps just the disclosure when the result has its own card below.
+  const cards = new Map<string, NoteThread | null>()
+  const replacement = new Map<string, string>()
   const missedUpdates = new Set<string>()
   let recoveredAt: number | undefined
   for (const item of items) {
@@ -43,7 +45,10 @@ export function recoveredRuns(items: readonly Entry[], children: readonly Run[])
     )
       continue
     const original = noteThreads(item.text)?.threads[0]
-    if (original?.status !== 'failed') continue
+    if (!original) continue
+    const previous = replacement.get(original.id)
+    if (original.status === 'report' && previous !== undefined) cards.set(previous, null)
+    if (original.status !== 'failed') continue
     const run = runs.get(original.id)
     if (!run || (run.status !== 'idle' && run.status !== 'done') || run.tickets.length) continue
     const report = run.report
@@ -53,6 +58,8 @@ export function recoveredRuns(items: readonly Entry[], children: readonly Run[])
       !(Date.parse(report.at) > item.at)
     )
       continue
+    if (previous !== undefined) cards.set(previous, null)
+    replacement.set(original.id, item.key)
     cards.set(item.key, { ...original, status: report.status, summary: report.summary })
     // The parent didn't recover. Only quiet a restore failure for the now
     // obsolete failure notice, never an actual turn or a new request.
