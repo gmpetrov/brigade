@@ -876,7 +876,7 @@ export const openTicketTool = tool({
             browser: {
               type: 'boolean',
               description:
-                'action: done in your browser on this computer, such as a "verify you are human" check. The person takes over your browser from the ticket',
+                'action: done in your browser on this computer, such as a "verify you are human" check or a sign-in only a person can do. The person takes over your browser from the ticket; leave the page open and omit redundant sign-in URLs from the title and steps',
             },
             secret: {
               type: 'boolean',
