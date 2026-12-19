@@ -55,6 +55,16 @@ export const RATE_LIMIT_RETRY_AFTER_MS: readonly number[] = [
  */
 export const RETRY_GRACE_MS = Math.max(...RETRY_AFTER_MS) + 60_000
 
+/**
+ * How far back a failed thread whose latest error says `retrying: true` is picked up again
+ * after a runner or computer restart (src/recovery.ts): long enough to cover a slow restore,
+ * backoffs and an outage or sleep, without waking ancient dead threads.
+ */
+export const RETRY_RECOVER_WINDOW_MS = 24 * 60 * 60_000
+
+/** Prefix of the runner note emitted when resuming an automatic retry cut off by a restart. */
+export const RESTART_RETRY_NOTE = 'The computer restarted before the retry finished.'
+
 /** Whether the runner tries a turn that failed on this error again on its own. */
 export const retriedOnItsOwn = (error: string) =>
   MEMORY_STOPPED.test(error) ||

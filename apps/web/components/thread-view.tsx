@@ -136,7 +136,14 @@ import { TeammateAvatar, useDashboard } from '@/components/dashboard'
 import { FileLinksProvider, useFileLinks } from '@/components/file-links'
 import { contentUrl } from '@/components/library-browser'
 import { CommandChip, startingCommand, useSkillCommands } from '@/components/composer'
-import { CodeSnippet, CopyableCode, Markdown, MessageWithCode } from '@/components/markdown'
+import {
+  CodeSnippet,
+  CopyableCode,
+  ExternalLinks,
+  Markdown,
+  MessageWithCode,
+  type ExternalLinkOverride,
+} from '@/components/markdown'
 import { credentialHint } from '@/components/mention'
 import { PebbleAvatar, pebbleInk, type PebbleExpression } from '@/components/pebble-avatar'
 import { PreviewElementChips } from '@/components/preview-elements'
@@ -4527,27 +4534,18 @@ export type TicketTakeover = {
 function BrowserAction({
   askerName,
   takeover,
+  busy,
+  error,
+  onOpen,
   onReply,
 }: {
   askerName: string
   takeover: TicketTakeover
+  busy: boolean
+  error: string | undefined
+  onOpen: () => void
   onReply: (reply: AskReply) => void
 }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-
-  async function open() {
-    setBusy(true)
-    setError(undefined)
-    try {
-      await takeover.open()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted-foreground">
@@ -4565,14 +4563,14 @@ function BrowserAction({
             >
               Done, hand back
             </Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void open()}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={onOpen}>
               <Monitor aria-hidden />
               Show computer
             </Button>
           </>
         ) : (
           <>
-            <Button size="sm" disabled={busy} onClick={() => void open()}>
+            <Button size="sm" disabled={busy} onClick={onOpen}>
               <Hand aria-hidden />
               Take over {askerName}&apos;s browser
             </Button>
@@ -4827,6 +4825,34 @@ function AskView({
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [sendTo, setSendTo] = useState(askerId ?? '')
+  const [browserBusy, setBrowserBusy] = useState(false)
+  const [browserError, setBrowserError] = useState<string>()
+
+  async function openBrowser() {
+    if (!takeover || browserBusy) return
+    setBrowserBusy(true)
+    setBrowserError(undefined)
+    try {
+      await takeover.open()
+    } catch (e) {
+      setBrowserError((e as Error).message)
+    } finally {
+      setBrowserBusy(false)
+    }
+  }
+
+  // Links inside a browser-action ask belong to the teammate's browser, never Brigade.app's
+  // embedded browser or the person's own browser: clicking them takes over the teammate's
+  // computer, or disables link navigation when takeover is unavailable.
+  const isBrowserAsk = ask.type === 'action' && Boolean(ask.browser)
+  const externalLinks: ExternalLinkOverride | undefined = isBrowserAsk
+    ? takeover && !disabled
+      ? {
+          label: takeover.mine ? `Show ${askerName}'s browser` : `Take over ${askerName}'s browser`,
+          open: () => void openBrowser(),
+        }
+      : {}
+    : undefined
 
   const heading =
     ask.type === 'approval' || ask.type === 'action'
@@ -4854,7 +4880,9 @@ function AskView({
         <div className="min-w-0 flex-1 text-muted-foreground">
           {!hideHeading && (
             <>
-              <Markdown text={heading} className="inline [&>p]:inline" />
+              <ExternalLinks value={isBrowserAsk ? {} : undefined}>
+                <Markdown text={heading} className="inline [&>p]:inline" />
+              </ExternalLinks>
               <span aria-hidden> · </span>
             </>
           )}
@@ -4881,9 +4909,11 @@ function AskView({
                 </span>
               </div>
             ) : (
-              <CopyableCode>
-                <Markdown text={heading} className="font-medium" />
-              </CopyableCode>
+              <ExternalLinks value={externalLinks}>
+                <CopyableCode>
+                  <Markdown text={heading} className="font-medium" />
+                </CopyableCode>
+              </ExternalLinks>
             ))}
           {ask.type === 'access' && ask.reason && (
             <p className="text-sm text-muted-foreground">{ask.reason}</p>
@@ -4912,15 +4942,17 @@ function AskView({
 
       {ask.type === 'action' && ask.steps?.length ? (
         // Plain numbers: the text stays selectable and its links open.
-        <CopyableCode>
-          <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm marker:text-muted-foreground">
-            {ask.steps.map((step, i) => (
-              <li key={i} className="pl-1">
-                <Markdown text={step} className="leading-snug" />
-              </li>
-            ))}
-          </ol>
-        </CopyableCode>
+        <ExternalLinks value={externalLinks}>
+          <CopyableCode>
+            <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm marker:text-muted-foreground">
+              {ask.steps.map((step, i) => (
+                <li key={i} className="pl-1">
+                  <Markdown text={step} className="leading-snug" />
+                </li>
+              ))}
+            </ol>
+          </CopyableCode>
+        </ExternalLinks>
       ) : null}
 
       {/* Hidden, not gone, while an answer goes: what was written in it comes back if it fails. */}
@@ -5049,7 +5081,14 @@ function AskView({
             </Button>
           </div>
         ) : ask.type === 'action' && ask.browser && takeover ? (
-          <BrowserAction askerName={askerName} takeover={takeover} onReply={onReply} />
+          <BrowserAction
+            askerName={askerName}
+            takeover={takeover}
+            busy={browserBusy}
+            error={browserError}
+            onOpen={() => void openBrowser()}
+            onReply={onReply}
+          />
         ) : ask.type === 'action' ? (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => onReply({ type: 'action', done: true })}>

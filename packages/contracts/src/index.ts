@@ -176,8 +176,13 @@ export * from './widgets.js'
  *     their own included model (includedRuns), though the account's provider is OpenRouter.
  * 69: Pi runs OpenAI-compatible endpoint models again. Some protocol-68 runners only
  *     accept OpenRouter, though they can still manage endpoint accounts.
+ * 70: restart-resumed automatic retries (RETRY_RESUME_PROTOCOL): welcome.retries carries failed
+ *     threads whose latest error said `retrying: true` so a runner or computer restart during a
+ *     backoff wait, memory wait, or folder restore does not strand them in failed.
  */
-export const PROTOCOL_VERSION = 69
+export const PROTOCOL_VERSION = 70
+/** Runners from this version on resume pending automatic retries sent in welcome.retries. */
+export const RETRY_RESUME_PROTOCOL = 70
 /** Require explicit support for endpoint turns, separate from account management. */
 export const PI_ENDPOINT_PROTOCOL = 69
 /**
