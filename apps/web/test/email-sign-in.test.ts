@@ -39,10 +39,18 @@ test(
       page.setDefaultTimeout(5000)
       const pending = Promise.withResolvers<void>()
       const started = Promise.withResolvers<void>()
+      const sending = Promise.withResolvers<void>()
+      const releaseSend = Promise.withResolvers<void>()
+      const recipients: string[] = []
       let requests = 0
       await page.route('**/*', async (route) => {
         const path = new URL(route.request().url()).pathname
         if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<body></body>' })
+        if (path === '/api/auth/email-otp/send-verification-otp') {
+          recipients.push(route.request().postDataJSON().email)
+          sending.resolve()
+          await releaseSend.promise
+        }
         if (path === '/api/auth/sign-in/email-otp') {
           requests++
           if (requests === 1) return route.fulfill({ status: 400, json: { code: 'INVALID_OTP' } })
@@ -53,9 +61,19 @@ test(
       })
       await page.goto('https://app.test/')
       await page.addScriptTag({ content: outputFiles[0]!.text })
-      await page.getByLabel('Email', { exact: true }).fill('member@example.com')
-      await page.getByRole('button', { name: 'Email me a code' }).click()
+      const email = page.getByLabel('Email', { exact: true })
+      await email.fill('member@example.com')
+      await email.press('Enter')
+      await sending.promise
+      // Keep typing and submit again while the first address is still being sent.
+      await page.keyboard.press('Home')
+      await page.keyboard.type('other')
+      await page.keyboard.press('Enter')
+      releaseSend.resolve()
       const code = page.locator('#code')
+      await code.waitFor()
+      assert.deepEqual(recipients, ['member@example.com'])
+      assert.equal(await page.locator('form p span').textContent(), recipients[0])
       await code.fill('111111')
       await code.press('Enter')
       await page.getByText(/That code is not right/).waitFor()

@@ -142,7 +142,7 @@ export function EmailSignIn({
   const [password, setPassword] = useState('')
   const passwordAccount = usePasswordAccount(withPassword ? email : '')
 
-  // React can defer rendering the disabled button until the form action finishes.
+  // A second submission can arrive before React renders the disabled fields.
   // Claim the submission synchronously and keep it claimed through navigation on success.
   const submitting = useRef(false)
   async function submit(step: 'send' | 'code' | 'password') {
@@ -250,7 +250,11 @@ export function EmailSignIn({
         </form>
       ) : (
         <form
-          action={() => submit(passwordAccount ? 'password' : 'send')}
+          method="post"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void submit(passwordAccount ? 'password' : 'send')
+          }}
           className="flex flex-col gap-5"
         >
           {withName && (
@@ -258,6 +262,7 @@ export function EmailSignIn({
               <Label htmlFor="name">Name</Label>
               <Input
                 id="name"
+                disabled={busy}
                 name="name"
                 autoComplete="name"
                 value={name}
@@ -270,6 +275,7 @@ export function EmailSignIn({
             <Label htmlFor="email">Email</Label>
             <Input
               id="email"
+              disabled={busy}
               name="email"
               type="email"
               autoComplete="email"
@@ -283,6 +289,7 @@ export function EmailSignIn({
               <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
+                disabled={busy}
                 name="password"
                 type="password"
                 autoComplete="current-password"
