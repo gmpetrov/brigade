@@ -279,11 +279,10 @@ before(async () => {
     data: {
       ...scope,
       computerId,
-      addedByMemberId: ids.member,
+      memberId: ids.member,
       provider: 'claude_code',
       label: 'Claude',
       status: 'ready',
-      shared: true,
     },
   })
 })
