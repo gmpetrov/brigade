@@ -114,6 +114,7 @@ import {
 } from '@/components/library-access-ask'
 import { CredentialForm } from '@/components/credential-form'
 import { SignedOutError } from '@/components/thread-sign-in'
+import { recoveredRuns } from '@/lib/recovered-runs'
 import { signInCards } from '@/lib/thread-sign-in'
 import {
   BrigadeNoteLine,
@@ -363,7 +364,7 @@ export type Item =
   /** Events not loaded here, after the timeline jumped past them: they load as it comes near. */
   | { kind: 'gap'; key: string; gap: EventGap }
   /** signedOutAccountId: the failed turn's account, whose login is gone (signedOut). */
-  | { kind: 'error'; key: string; message: string; signedOutAccountId?: string }
+  | { kind: 'error'; key: string; at: number; message: string; signedOutAccountId?: string }
   /** Paused because every account for this agent ran out of usage (account.switched without target). */
   | {
       kind: 'usage_paused'
@@ -865,6 +866,7 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
         case 'error':
           add({
             kind: 'error',
+            at: Date.parse(e.at),
             key: `e${seq}`,
             message: e.message,
             ...(turnAccount && signedOut(e.message) ? { signedOutAccountId: turnAccount } : {}),
@@ -2994,6 +2996,7 @@ export function ThreadItems({
   const retryable = (i: number) =>
     !!onRetry && !working && items.slice(i + 1).every((it) => it.kind === 'note')
   const recovered = recoveredErrors(items)
+  const { cards: recoveredCards, missedUpdates } = recoveredRuns(items, childThreads)
   const signInAt = signInCards(items)
   const skillNames = useSkillCommands().map((s) => s.name)
   // A card closing the running turn waits for it to end: under a reply still being written it reads too early.
@@ -3057,12 +3060,26 @@ export function ThreadItems({
           // A report: one card per thread it tells about, that opens it.
           const reported = reportNote(item.text)
           if (reported) {
+            const run = recoveredCards.get(item.key)
             return (
               <div key={item.key} data-seq={item.seq} className="flex flex-col gap-2">
                 {reported.head && <p className="text-xs text-muted-foreground">{reported.head}</p>}
-                {reported.threads.map((t) => (
-                  <ReportedThread key={t.id} thread={t} />
-                ))}
+                {run ? (
+                  <>
+                    <ReportedThread thread={run} />
+                    <details className="group/run text-sm text-muted-foreground">
+                      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
+                        Scheduled run recovered
+                        <ChevronRight aria-hidden className="size-3.5 group-open/run:rotate-90" />
+                      </summary>
+                      <p className="mt-2 wrap-anywhere whitespace-pre-wrap">
+                        {reported.threads[0]?.summary}
+                      </p>
+                    </details>
+                  </>
+                ) : (
+                  reported.threads.map((t) => <ReportedThread key={t.id} thread={t} />)
+                )}
               </div>
             )
           }
@@ -3538,10 +3555,30 @@ export function ThreadItems({
         return (
           <div
             key={item.key}
-            role="alert"
-            className="flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-2.5 text-sm text-destructive-text"
+            role={missedUpdates.has(item.key) ? undefined : 'alert'}
+            className={cn(
+              'flex items-start gap-3 text-sm',
+              missedUpdates.has(item.key)
+                ? 'text-muted-foreground'
+                : 'rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-2.5 text-destructive-text',
+            )}
           >
-            <span className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">{item.message}</span>
+            {missedUpdates.has(item.key) ? (
+              <details className="group/parent min-w-0 flex-1">
+                <summary className="flex w-fit cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
+                  Parent thread couldn’t process the original alert
+                  <ChevronRight
+                    aria-hidden
+                    className="size-3.5 shrink-0 group-open/parent:rotate-90"
+                  />
+                </summary>
+                <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{item.message}</p>
+              </details>
+            ) : (
+              <span className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">
+                {item.message}
+              </span>
+            )}
             {retryable(i) && (
               <Button
                 type="button"

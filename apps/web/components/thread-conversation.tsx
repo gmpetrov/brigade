@@ -431,7 +431,39 @@ export function ThreadConversation({
     // It moved while this page was away: the thread again, for its new computer's name and move.
     if (thread.data && computer.id !== thread.data.computer.id) void thread.reload()
   })
-  const { items, queued, seen, turnId, background, next } = useThreadItems(events, firstSeq, gaps)
+  const demoRun =
+    process.env.NODE_ENV === 'development' &&
+    thread.data?.id.startsWith('seed-parent-') &&
+    thread.data.children.find((c) => c.title === 'Watch the Next.js live reload fix · run 2')
+  const { items, queued, seen, turnId, background, next } = useThreadItems(
+    demoRun
+      ? [
+          ...events,
+          {
+            sessionId: id,
+            seq: 901,
+            event: {
+              type: 'message.user',
+              memberId: null,
+              at: '2026-01-01T00:00:00Z',
+              text: `A run of your schedule “Watch the Next.js live reload fix” (child thread “Run 2”, ${demoRun.id}) failed:\n\nThe computer stopped answering.`,
+            },
+          },
+          {
+            sessionId: id,
+            seq: 902,
+            event: {
+              type: 'error',
+              at: '2026-01-01T01:00:00Z',
+              message:
+                "Could not put Riley's files for this thread back on this computer, so its turn did not start (Error: tar exited with null). Send a message to try again.",
+            },
+          },
+        ]
+      : events,
+    firstSeq,
+    gaps,
+  )
   // A long thread opens on its last messages, what is above them drawn as the person reads up to
   // it (lib/thread-window.ts): the seq of the person's message it shows from, null for all of it.
   // Set once, as its events come in: new messages below do not move where it starts.
