@@ -72,13 +72,12 @@ const MEMORY_RULES =
   'Newer lines win; a person’s line outranks a teammate’s. Verify facts about code, accounts or providers before relying on them, and note wrong lines in your reply. ' +
   '`search_workspace` also searches archived lines.'
 
-/**
- * On a cloud computer, thread folders are a cache Brigade trims and archives (folders.ts), and
- * nothing else in a teammate's home is freed on its own: what it leaves there stays for good.
- */
+/** On a cloud computer, Brigade archives quiet threads and snapshots can skip dependencies. */
 const YOUR_FILES =
   '## Your files\n\n' +
-  'Keep all files you create (downloads, renders, clones, scratch files) inside this thread’s working directory—never elsewhere in `$HOME` (only quiet thread folders are archived; the disk is shared). Delete large temporary files when done.'
+  'Keep all files you create (downloads, renders, clones, scratch files) inside this thread’s working directory—never elsewhere in `$HOME` (only quiet thread folders are archived; the disk is shared). Delete large temporary files when done. ' +
+  'After a restart, `node_modules` and the pnpm store can exist but be empty. Check required files and reinstall missing dependencies from the lockfile. ' +
+  'When setting up cron jobs, systemd user services or previews that need Node packages, include that check and install in their startup steps (e.g. `pnpm install --frozen-lockfile` before the cron command or in `ExecStartPre`). Rerun generators such as `prisma generate` that write into `node_modules`.'
 
 /** Where the teammate may save to the library: everywhere, nowhere, or some folders. */
 function saving(spec: ThreadSpec) {
