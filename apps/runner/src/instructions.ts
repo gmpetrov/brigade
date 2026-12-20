@@ -76,7 +76,8 @@ const MEMORY_RULES =
 const YOUR_FILES =
   '## Your files\n\n' +
   'Keep all files you create (downloads, renders, clones, scratch files) inside this thread’s working directory—never elsewhere in `$HOME` (only quiet thread folders are archived; the disk is shared). Delete large temporary files when done. ' +
-  'After a restart, `node_modules` and the pnpm store may be empty. Reinstall missing dependencies using the project’s lockfile.'
+  'After a restart, `node_modules` and the pnpm store can exist but be empty. Check required files and reinstall missing dependencies from the lockfile. ' +
+  'When setting up cron jobs, systemd user services or previews that need Node packages, include that check and install in their startup steps (e.g. `pnpm install --frozen-lockfile` before the cron command or in `ExecStartPre`). Rerun generators such as `prisma generate` that write into `node_modules`.'
 
 /** Where the teammate may save to the library: everywhere, nowhere, or some folders. */
 function saving(spec: ThreadSpec) {
