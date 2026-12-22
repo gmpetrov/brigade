@@ -981,3 +981,54 @@ test('ended follows leave room for others', { skip }, async () => {
   })
   assert.equal((await follow(watcher, followed)).error, undefined)
 })
+
+test('keep asked while a delivery ends the follow starts it again, kept', { skip }, async () => {
+  const { followed, watcher } = await topPair('Raced')
+  await follow(watcher, followed)
+  await answers(followed, 2, 'One.')
+  // A delivery has ended the follow, and has not committed yet.
+  const delivery = new pg.Client({ connectionString: process.env.DATABASE_URL })
+  await delivery.connect()
+  try {
+    await delivery.query('begin')
+    await delivery.query(
+      'update "ThreadFollow" set "endedAt" = now(), "deliveredAt" = now(), "deliveredSeq" = 2 where "followerId" = $1',
+      [watcher.id],
+    )
+    const kept = follow(watcher, followed, true)
+    // Waits for it: seen blocked by its connection, not guessed from time.
+    const pid = (await delivery.query('select pg_backend_pid() as pid')).rows[0].pid as number
+    let blocked = false
+    for (let i = 0; i < 100 && !blocked; i++) {
+      const [row] = await prisma.$queryRaw<{ n: number }[]>`
+        select count(*)::int as n from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))`
+      blocked = !!row?.n
+      if (!blocked) await new Promise((r) => setTimeout(r, 50))
+    }
+    assert.ok(blocked)
+    await delivery.query('commit')
+    assert.match((await kept).note, /until you unfollow_thread/)
+  } finally {
+    await delivery.end()
+  }
+  await noteFollowedEvents(followed, [await answers(followed, 4, 'Two.')])
+  await noteFollowedEvents(followed, [await answers(followed, 6, 'Three.')])
+  const all = await notes(watcher)
+  assert.equal(all.length, 2)
+  assert.match(all[0]!, /Two\./)
+  assert.match(all[1]!, /Three\./)
+})
+
+test('following again never replays the end heard, with lastSeq behind it', { skip }, async () => {
+  const { followed, watcher } = await topPair('Behind')
+  await follow(watcher, followed)
+  const heard = await answers(followed, 2, 'One.')
+  await noteFollowedEvents(followed, [heard])
+  // The thread's committed place is behind the end already delivered.
+  await prisma.session.update({ where: { id: followed.id }, data: { lastSeq: 0 } })
+  await follow(watcher, followed)
+  await noteFollowedEvents(followed, [heard])
+  assert.equal((await notes(watcher)).length, 1)
+  await noteFollowedEvents(followed, [await answers(followed, 4, 'Two.')])
+  assert.equal((await notes(watcher)).length, 2)
+})

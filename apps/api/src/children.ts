@@ -1563,7 +1563,6 @@ async function followThread(
     select: {
       ...CHILD_SELECT,
       playbookRunId: true,
-      lastSeq: true,
       parent: { select: { parentId: true } },
     },
   })
@@ -1594,43 +1593,15 @@ async function followThread(
     }
   const report = reportOf(thread.report)
   const top = !thread.parentId
-  const where = { sessionId: thread.id, followerId: session.id }
-  const existing = await db.threadFollow.findFirst({
-    where,
-    select: { id: true, keep: true, endedAt: true },
+  const place = () => startFollow(db, thread, session.id, report, keep)
+  const placed = await place().catch((error: unknown) => {
+    // Followed by another call meanwhile: that follow is there now, and takes what this one asks.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+      return place()
+    throw error
   })
-  if (existing && !existing.endedAt) {
-    if (keep !== undefined && keep !== existing.keep)
-      await db.threadFollow.updateMany({ where: { id: existing.id }, data: { keep } })
-  } else {
-    const followers = await db.threadFollow.count({
-      where: { sessionId: thread.id, endedAt: null },
-    })
-    if (followers >= FOLLOWERS_PER_THREAD)
-      return {
-        error: `That thread already has ${followers} threads following it, the most it may. Start a child thread of your own instead.`,
-      }
-    const start = {
-      keep: keep ?? false,
-      // Already reported: told now, below; woken only by a report after this one.
-      deliveredAt: report ? new Date() : null,
-      // A thread at the top: only a turn end after now is news to it.
-      ...(top ? { fromSeq: thread.lastSeq, deliveredSeq: null } : {}),
-    }
-    if (existing)
-      // One that ended starts again from here.
-      await db.threadFollow.updateMany({
-        where: { id: existing.id, endedAt: { not: null } },
-        data: { ...start, endedAt: null },
-      })
-    else
-      try {
-        await db.threadFollow.create({ data: { ...where, ...start } as never })
-      } catch (error) {
-        // Followed by another call meanwhile: one follow is enough.
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'))
-          throw error
-      }
+  if ('error' in placed) return placed
+  if (placed.started) {
     await audit({
       ...scope,
       actor,
@@ -1640,7 +1611,7 @@ async function followThread(
     })
     followChanged(scope, thread, session)
   }
-  const every = !top || (keep ?? (existing && !existing.endedAt ? existing.keep : false))
+  const every = !top || placed.keep
   return {
     following: followedBrief(thread, true),
     note: report
@@ -1651,6 +1622,61 @@ async function followThread(
         'Finish what you do now (e.g. tell your customer the team is on it), then end your turn: never wait or poll.',
   }
 }
+
+/**
+ * The follow's row, made, started again once it ended, or told to go on (`keep`). Its row is locked
+ * first, as a delivery (wakeFollowers) may be ending it: what this reads after is what it left, so
+ * keep is never written on a follow that has just ended.
+ */
+const startFollow = (
+  db: ScopedDb,
+  thread: { id: string; parentId: string | null },
+  followerId: string,
+  report: ChildReport | null,
+  keep: boolean | undefined,
+): Promise<{ started: boolean; keep: boolean } | { error: string }> =>
+  db.$transaction(async (tx) => {
+    const where = { sessionId: thread.id, followerId }
+    await tx.$queryRaw`
+      SELECT id FROM "ThreadFollow"
+      WHERE "sessionId" = ${thread.id} AND "followerId" = ${followerId} FOR UPDATE`
+    const existing = await tx.threadFollow.findFirst({
+      where,
+      select: { id: true, keep: true, endedAt: true, deliveredSeq: true },
+    })
+    if (existing && !existing.endedAt) {
+      if (keep !== undefined && keep !== existing.keep)
+        await tx.threadFollow.updateMany({ where: { id: existing.id }, data: { keep } })
+      return { started: false, keep: keep ?? existing.keep }
+    }
+    const followers = await tx.threadFollow.count({
+      where: { sessionId: thread.id, endedAt: null },
+    })
+    if (followers >= FOLLOWERS_PER_THREAD)
+      return {
+        error: `That thread already has ${followers} threads following it, the most it may. Start a child thread of your own instead.`,
+      }
+    // A thread at the top: only a turn end after now is news to it. Read under the lock, and never
+    // before the end it last heard: a thread's lastSeq may be behind the events delivered.
+    const now = thread.parentId
+      ? null
+      : await tx.session.findFirst({ where: { id: thread.id }, select: { lastSeq: true } })
+    const start = {
+      keep: keep ?? false,
+      // Already reported: told now, by follow_thread; woken only by a report after this one.
+      deliveredAt: report ? new Date() : null,
+      ...(now
+        ? { fromSeq: Math.max(now.lastSeq, existing?.deliveredSeq ?? 0), deliveredSeq: null }
+        : {}),
+    }
+    if (existing)
+      await tx.threadFollow.updateMany({
+        where: { id: existing.id },
+        data: { ...start, endedAt: null },
+      })
+    else await tx.threadFollow.create({ data: { ...where, ...start } as never })
+    return { started: true, keep: start.keep }
+  })
 
 /** Dashboards showing either thread say who follows it, or what it follows. */
 function followChanged(
@@ -1870,12 +1896,23 @@ export async function handleChildCall(
     const installationId = await installationOf(db, session.playbookRunId)
     const follows = await db.threadFollow.findMany({
       where: { followerId: session.id, endedAt: null },
-      select: { session: { select: CHILD_SELECT } },
+      select: {
+        session: {
+          select: {
+            ...CHILD_SELECT,
+            startedByMemberId: true,
+            othersMayPrompt: true,
+            computerId: true,
+          },
+        },
+      },
       orderBy: { createdAt: 'asc' },
     })
-    const following = follows.length
-      ? { following: follows.map((f) => followedBrief(f.session, true)) }
-      : {}
+    // Only those its people may still write in, as on delivery and in read_child.
+    const readable = []
+    for (const { session: followed } of follows)
+      if (await peopleMayWrite(db, session, followed)) readable.push(followedBrief(followed, true))
+    const following = readable.length ? { following: readable } : {}
     if (!installationId) return { children: children.map(brief), ...following }
     const others = await db.session.findMany({
       where: {

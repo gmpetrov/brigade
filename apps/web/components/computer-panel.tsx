@@ -21,7 +21,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CloseButton } from '@/components/close-button'
-import { StatusBadge, TeammateAvatar } from '@/components/dashboard'
+import { isAdmin, StatusBadge, TeammateAvatar, useDashboard } from '@/components/dashboard'
 import { TeammateTitle } from '@/components/teammate-title'
 import { CloudOffer, DesktopScreen } from '@/components/desktop-preview'
 import { TeammateModelLine } from '@/components/model-select'
@@ -482,6 +482,9 @@ function Following({
   following: NonNullable<Thread['following']>
   onChange: () => void
 }) {
+  // As the API decides (mayChange): who may write in the thread, and admins.
+  const { me } = useDashboard()
+  const mayStop = thread.mayPrompt || isAdmin(me)
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
   const stop = async (id: string) => {
@@ -514,7 +517,7 @@ function Following({
                 {f.every ? 'Every update comes here' : 'Its next update comes here'}
               </span>
             </span>
-            {thread.mayPrompt && (
+            {mayStop && (
               <Button
                 type="button"
                 variant="ghost"
