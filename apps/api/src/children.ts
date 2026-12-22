@@ -1637,13 +1637,13 @@ const startFollow = (
 ): Promise<{ started: boolean; keep: boolean } | { error: string }> =>
   db.$transaction(async (tx) => {
     const where = { sessionId: thread.id, followerId }
-    await tx.$queryRaw`
-      SELECT id FROM "ThreadFollow"
+    // The locked row itself, never read again: with none to lock, another call may make one right
+    // after, which only create's conflict tells of (tried again then, with a row to lock).
+    const [existing] = await tx.$queryRaw<
+      { id: string; keep: boolean; endedAt: Date | null; deliveredSeq: number | null }[]
+    >`
+      SELECT id, keep, "endedAt", "deliveredSeq" FROM "ThreadFollow"
       WHERE "sessionId" = ${thread.id} AND "followerId" = ${followerId} FOR UPDATE`
-    const existing = await tx.threadFollow.findFirst({
-      where,
-      select: { id: true, keep: true, endedAt: true, deliveredSeq: true },
-    })
     if (existing && !existing.endedAt) {
       if (keep !== undefined && keep !== existing.keep)
         await tx.threadFollow.updateMany({ where: { id: existing.id }, data: { keep } })

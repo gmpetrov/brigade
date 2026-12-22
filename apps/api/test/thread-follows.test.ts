@@ -1032,3 +1032,78 @@ test('following again never replays the end heard, with lastSeq behind it', { sk
   await noteFollowedEvents(followed, [await answers(followed, 4, 'Two.')])
   assert.equal((await notes(watcher)).length, 2)
 })
+
+test(
+  'keep asked while another call makes the follow is kept through a delivery',
+  { skip },
+  async () => {
+    const { followed, watcher } = await topPair('Made meanwhile')
+    await answers(followed, 2, 'Before.')
+    const other = new pg.Client({ connectionString: process.env.DATABASE_URL })
+    await other.connect()
+    await other.query("set lock_timeout = '300ms'")
+    let made = false
+    let ended: boolean | undefined
+    const db = scoped(scope)
+    // Between the statements of the follow's transaction: right after it found no row to lock,
+    // another call makes a follow for one end; right before it writes keep, a delivery ends that one.
+    const between = (tx: any) =>
+      new Proxy(tx, {
+        get(target, key) {
+          if (key === '$queryRaw')
+            return async (...args: unknown[]) => {
+              const rows = await target.$queryRaw(...args)
+              if (!made) {
+                made = true
+                await follow(watcher, followed)
+              }
+              return rows
+            }
+          if (key === 'threadFollow')
+            return new Proxy(target.threadFollow, {
+              get(model, name) {
+                if (name !== 'updateMany') return model[name]
+                return async (args: unknown) => {
+                  ended = await other
+                    .query(
+                      'update "ThreadFollow" set "endedAt" = now(), "deliveredSeq" = 2 where "followerId" = $1',
+                      [watcher.id],
+                    )
+                    .then(
+                      () => true,
+                      (error: { code?: string }) => {
+                        // lock_not_available: the row is held, the delivery waits.
+                        assert.equal(error.code, '55P03')
+                        return false
+                      },
+                    )
+                  return model.updateMany(args)
+                }
+              },
+            })
+          return target[key]
+        },
+      })
+    const raced = new Proxy(db as any, {
+      get: (target, key) =>
+        key === '$transaction'
+          ? (fn: (tx: unknown) => unknown) => target.$transaction((tx: unknown) => fn(between(tx)))
+          : target[key],
+    })
+    try {
+      const out = (await handleChildCall(raced, scope, watcher, teammate, {
+        name: 'follow_thread',
+        threadId: followed.id,
+        keep: true,
+      })) as Record<string, any>
+      assert.equal(out.error, undefined)
+    } finally {
+      await other.end()
+    }
+    assert.equal(made, true)
+    assert.equal(ended, false)
+    await noteFollowedEvents(followed, [await answers(followed, 4, 'One.')])
+    await noteFollowedEvents(followed, [await answers(followed, 6, 'Two.')])
+    assert.equal((await notes(watcher)).length, 2)
+  },
+)
