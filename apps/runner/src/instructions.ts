@@ -1261,7 +1261,9 @@ const SWARM =
   'brief, branches in `repos` (commit first: each is pushed before it starts). `wake: "each"` wakes you on each ' +
   'of its reports, to go on without waiting for the slowest. A sub-thread that needs your decision reports ' +
   '`needs_parent`: answer it with `message_thread`, and ask the person only what you cannot decide. ' +
-  '`follow_thread` lets you be woken by any thread you may write in, without being its parent. '
+  '`follow_thread` lets you be woken by any thread you may write in, without being its parent: a thread at the top wakes you ' +
+  'once, at the end of its next turn, unless you pass `keep: true`, only when a person wants its news here for good; ' +
+  '`unfollow_thread` stops it. '
 
 /** Child threads: in a child, how to report; elsewhere, when to start one. */
 const children = (spec: ThreadSpec) =>

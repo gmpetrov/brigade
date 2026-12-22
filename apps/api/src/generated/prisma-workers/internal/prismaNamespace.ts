@@ -11958,6 +11958,8 @@ export const ThreadFollowScalarFieldEnum = {
   deliveredAt: 'deliveredAt',
   fromSeq: 'fromSeq',
   deliveredSeq: 'deliveredSeq',
+  keep: 'keep',
+  endedAt: 'endedAt',
   createdAt: 'createdAt'
 } as const
 

@@ -131,7 +131,14 @@ export const ChildOperations = [
    * (message_thread's check), e.g. a sub-thread of the same tree or a builder thread; before
    * SUBTHREADS_PROTOCOL, only a child of another run of the same playbook.
    */
-  z.object({ name: z.literal('follow_thread'), threadId: z.string().trim().min(1) }),
+  z.object({
+    name: z.literal('follow_thread'),
+    threadId: z.string().trim().min(1),
+    /** A thread at the top: hear the end of every turn, not only the next one's. */
+    keep: z.boolean().optional(),
+  }),
+  /** Stop being woken by a thread it follows. */
+  z.object({ name: z.literal('unfollow_thread'), threadId: z.string().trim().min(1) }),
   /** In a child: what it found, for its parent. Sent on when its turn ends. */
   z.object({
     name: z.literal('report'),
@@ -379,9 +386,23 @@ export function singleNote(child: {
 /** How a note to a thread that follows another begins (followNote): what says it is one. */
 const FOLLOW_HEAD = 'The thread you follow “'
 
-const FOLLOW_HINT =
+/** What a note to a follower ended with before follows ended: notes stored then still do. */
+const FOLLOW_HINT_BEFORE =
   '`read_child` with its threadId gives its full report and what it produced. Go on with your own work ' +
   '(e.g. answer the person who reported it), or tell the person in a line. If it reports again, you hear again.'
+
+const FOLLOW_READ =
+  '`read_child` with its threadId gives its full report and what it produced. Go on with your own work. ' +
+  'Tell the person only what matters to what they asked here; when nothing does, end your turn with one short line. '
+
+/** The follow goes on: a sub-thread's, or one asked to (follow_thread's keep). */
+const FOLLOW_HINT =
+  FOLLOW_READ + 'If it reports again, you hear again: `unfollow_thread` once you no longer need to.'
+
+/** The follow ended with this note. */
+const FOLLOW_ENDED_HINT =
+  FOLLOW_READ +
+  'You no longer follow it: if this is not yet what you waited for, `follow_thread` it again.'
 
 /** The note a thread wakes up to when a thread it follows (follow_thread) has reported. */
 export function followNote(thread: {
@@ -389,11 +410,13 @@ export function followNote(thread: {
   title: string
   teammate: string
   report: ChildReport
+  /** The follow ended with this report: it hears no other. */
+  ended?: boolean
 }) {
   return (
     `${FOLLOW_HEAD}${thread.title}” (${thread.id}, ${thread.teammate}) ${STATUS_WORDS[thread.report.status]}:` +
     `\n\n${reportStart(thread.report)}\n\n` +
-    FOLLOW_HINT
+    (thread.ended ? FOLLOW_ENDED_HINT : FOLLOW_HINT)
   )
 }
 
@@ -603,6 +626,8 @@ export function forPeople(text: string) {
     NEEDS_PARENT_HINT,
     SINGLE_HINT,
     FOLLOW_HINT,
+    FOLLOW_ENDED_HINT,
+    FOLLOW_HINT_BEFORE,
     PARALLEL_HINT,
   ])
     if (text.endsWith(hint)) return text.slice(0, -hint.length).trimEnd()

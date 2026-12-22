@@ -3445,14 +3445,14 @@ export function childTools(
     description: tree
       ? 'Be woken by another thread’s report, without being its parent: a thread you may write in (another ' +
         'sub-thread of your tree, a thread you started, a thread at the top you are a teammate of)' +
-        '. You are woken here once, with a short note, when it reports (a thread at the top: when its turn ends), and again if it reports later; read_child then gives its full report. Not your own child (its report already comes to you). Never wait or poll: end your turn. ' +
+        '. You are woken here once, with a short note, when it reports (a thread at the top: when its next turn ends, which ends the follow unless `keep`; a sub-thread: again if it reports later); read_child then gives its full report. Not your own child (its report already comes to you). Never wait or poll: end your turn. ' +
         `At most ${FOLLOWERS_PER_THREAD} threads follow one.`
       : 'Wait for a child thread of another run of this playbook, instead of starting the same work again: when a bug ' +
         'your customer reports is already being fixed there (list_children shows them in fromOtherRuns), follow ' +
         'that fix. You are woken here once, with a short note, when it reports (and again if it reports later); ' +
         'read_child then gives its full report. Tell your customer the team is on it, then end your turn: never ' +
         `wait or poll. Not your own child (its report already comes to you). At most ${FOLLOWERS_PER_THREAD} threads follow one.`,
-    inputSchema: jsonSchema<{ threadId: string }>({
+    inputSchema: jsonSchema<{ threadId: string; keep?: boolean }>({
       type: 'object',
       properties: {
         threadId: {
@@ -3461,14 +3461,45 @@ export function childTools(
             ? 'The thread to follow'
             : "A thread from list_children's fromOtherRuns",
         },
+        ...(tree
+          ? {
+              keep: {
+                type: 'boolean',
+                description:
+                  'A thread at the top: be woken at the end of every one of its turns, until unfollow_thread. ' +
+                  'Only when a person asked to have its news here: to wait for an answer, leave it out.',
+              },
+            }
+          : {}),
       },
       required: ['threadId'],
     }),
     execute: (input, { toolCallId }) =>
       call({
-        operation: { name: 'follow_thread', threadId: input.threadId },
+        operation: {
+          name: 'follow_thread',
+          threadId: input.threadId,
+          ...(input.keep !== undefined ? { keep: input.keep } : {}),
+        },
         toolCallId,
         toolName: 'follow_thread',
+        input,
+      }),
+  })
+  const unfollow_thread = tool({
+    description:
+      'Stop following a thread (follow_thread): its reports no longer wake you here. list_children shows those you follow. ' +
+      'Do it once you have what you waited for, or when the person no longer wants its news here.',
+    inputSchema: jsonSchema<{ threadId: string }>({
+      type: 'object',
+      properties: { threadId: { type: 'string', description: 'The thread to stop following' } },
+      required: ['threadId'],
+    }),
+    execute: (input, { toolCallId }) =>
+      call({
+        operation: { name: 'unfollow_thread', threadId: input.threadId },
+        toolCallId,
+        toolName: 'unfollow_thread',
         input,
       }),
   })
@@ -3479,7 +3510,7 @@ export function childTools(
     ...(starts ? { cancel_child } : {}),
     ...(options.child ? { report } : {}),
     // A child follows only where its API says the tree; before, it had no follow_thread.
-    ...(options.follow && (!options.child || tree) ? { follow_thread } : {}),
+    ...(options.follow && (!options.child || tree) ? { follow_thread, unfollow_thread } : {}),
   }
 }
 
