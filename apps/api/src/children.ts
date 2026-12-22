@@ -56,7 +56,13 @@ type ChildOperation = Extract<
   ScheduleOperation,
   {
     name:
-      'start_child' | 'list_children' | 'read_child' | 'cancel_child' | 'follow_thread' | 'report'
+      | 'start_child'
+      | 'list_children'
+      | 'read_child'
+      | 'cancel_child'
+      | 'follow_thread'
+      | 'unfollow_thread'
+      | 'report'
   }
 >
 
@@ -66,6 +72,7 @@ const CHILD_OPERATIONS = new Set([
   'read_child',
   'cancel_child',
   'follow_thread',
+  'unfollow_thread',
   'report',
 ])
 
@@ -74,6 +81,7 @@ export const isChildOperation = (op: ScheduleOperation): op is ChildOperation =>
 
 type Session = {
   id: string
+  status: string
   title: string
   teammateId: string
   startedByMemberId: string
@@ -581,19 +589,13 @@ export async function wakeFollowers(
     db.session.findFirst({ where: { id: sessionId }, select: CHILD_SELECT }),
     db.threadFollow.findMany({
       where: { sessionId, ...due },
-      select: { id: true, followerId: true },
+      select: { id: true, followerId: true, keep: true },
       orderBy: { createdAt: 'asc' },
     }),
   ])
   const report = ended ?? reportOf(thread?.report)
   if (!thread || !report || !follows.length) return 0
   let failed = 0
-  const note = followNote({
-    id: thread.id,
-    title: thread.title,
-    teammate: thread.teammate.name,
-    report,
-  })
   const access = await db.session.findFirst({
     where: { id: sessionId },
     select: { startedByMemberId: true, othersMayPrompt: true, computerId: true },
@@ -606,16 +608,28 @@ export async function wakeFollowers(
       select: { id: true, startedByMemberId: true },
     })
     const allowed = !!follower && !!access && (await peopleMayWrite(db, follower, access))
+    // A thread at the top ends a turn each time anyone writes in it: unless asked to go on, the
+    // first end heard is the last, or the follower would relay all its news for good.
+    const ends = endSeq !== undefined && !follow.keep
+    const note = followNote({
+      id: thread.id,
+      title: thread.title,
+      teammate: thread.teammate.name,
+      report,
+      ended: ends,
+    })
     let wakeupId: string | null
     try {
       // The follower's own teammate; a deleted follower is claimed with no wake-up.
       wakeupId = await db.$transaction(async (tx) => {
         const { count } = await tx.threadFollow.updateMany({
-          where: { id: follow.id, ...due },
+          // Asked to go on (or not) meanwhile: left to the sweep, which reads it again.
+          where: { id: follow.id, keep: follow.keep, ...due },
           // A thread at the top's follow is marked with the end it heard, so a later end is news.
           data: {
             deliveredAt: new Date(),
             ...(endSeq !== undefined ? { deliveredSeq: endSeq } : {}),
+            ...(ends ? { endedAt: new Date() } : {}),
           },
         })
         return count && allowed ? reportWakeup(tx, follow.followerId, null, note) : null
@@ -639,6 +653,7 @@ export async function wakeFollowers(
 const followsDue = (endSeq?: number, prevSeq = 0) =>
   (endSeq !== undefined
     ? {
+        endedAt: null,
         AND: [
           { OR: [{ fromSeq: null }, { fromSeq: { lt: endSeq } }] },
           { OR: [{ deliveredSeq: null }, { deliveredSeq: { lt: endSeq } }] },
@@ -647,7 +662,7 @@ const followsDue = (endSeq?: number, prevSeq = 0) =>
           heardThrough(prevSeq),
         ],
       }
-    : { deliveredAt: null }) satisfies Prisma.ThreadFollowWhereInput
+    : { deliveredAt: null, endedAt: null }) satisfies Prisma.ThreadFollowWhereInput
 
 /** Follows of a thread at the top up to date through `seq`: COALESCE(deliveredSeq, fromSeq, 0) >= seq. */
 const heardThrough = (seq: number) =>
@@ -712,9 +727,10 @@ async function wakeWaitingFollowers(workspaceId?: string) {
     // Every turn end its followers may not have heard, in order, up to its committed lastSeq (an
     // event stored past a gap is not there yet: the hub moves lastSeq over contiguous events only).
     const follows = await scoped(scope).threadFollow.findMany({
-      where: { sessionId: f.sessionId },
+      where: { sessionId: f.sessionId, endedAt: null },
       select: { fromSeq: true, deliveredSeq: true },
     })
+    if (!follows.length) continue
     const from = Math.min(...follows.map((x) => x.deliveredSeq ?? x.fromSeq ?? 0))
     let caughtUp = true
     let lastEnd = 0
@@ -739,6 +755,7 @@ async function wakeWaitingFollowers(workspaceId?: string) {
     await scoped(scope).threadFollow.updateMany({
       where: {
         sessionId: f.sessionId,
+        endedAt: null,
         AND: [
           { OR: [{ deliveredSeq: null }, { deliveredSeq: { lt: through } }] },
           heardThrough(lastEnd),
@@ -765,6 +782,7 @@ async function topFollowsBehind(now: Date, workspaceId?: string, limit = 100) {
     SELECT DISTINCT s.id AS "sessionId", s."organizationId", s."workspaceId", s."lastSeq"
     FROM "ThreadFollow" f JOIN "Session" s ON s.id = f."sessionId"
     WHERE s."parentId" IS NULL
+      AND f."endedAt" IS NULL
       AND s.status NOT IN ('starting', 'running', 'waiting')
       AND s."updatedAt" BETWEEN ${after} AND ${before}
       AND COALESCE(f."deliveredSeq", f."fromSeq", 0) < s."lastSeq"
@@ -845,7 +863,7 @@ export async function noteFollowedEvents(
   if (!ends.length) return
   const scope: Scope = { organizationId: session.organizationId, workspaceId: session.workspaceId }
   const db = scoped(scope)
-  if (!(await db.threadFollow.count({ where: { sessionId: session.id } }))) return
+  if (!(await db.threadFollow.count({ where: { sessionId: session.id, endedAt: null } }))) return
   for (const { event, seq } of ends) {
     const report: ChildReport =
       event.type === 'error'
@@ -1527,7 +1545,8 @@ async function followedThread(db: ScopedDb, followerId: string, id: string) {
  * may write in (message_thread's rule, writableThread), e.g. another sub-thread of its tree or a
  * builder thread it started, whose turn's end tells it then (noteFollowedEvents); or, in a
  * playbook's run, a child of another run of the same installation (three runs whose customers
- * reported the same bug wait for one fix, then each answers its own customer).
+ * reported the same bug wait for one fix, then each answers its own customer). A thread at the top
+ * wakes it once, which ends the follow, unless `keep`; a sub-thread, at each report.
  */
 async function followThread(
   db: ScopedDb,
@@ -1536,6 +1555,7 @@ async function followThread(
   teammate: { id: string },
   actor: Actor,
   threadId: string,
+  keep?: boolean,
 ): Promise<object | { error: string }> {
   if (threadId === session.id) return { error: 'A thread cannot follow itself.' }
   const thread = await db.session.findFirst({
@@ -1573,32 +1593,44 @@ async function followThread(
         : 'You may follow only a thread you may write in (message_thread’s rule): a thread of your own tree, one you started, or another thread at the top you are a teammate of.',
     }
   const report = reportOf(thread.report)
+  const top = !thread.parentId
+  const where = { sessionId: thread.id, followerId: session.id }
   const existing = await db.threadFollow.findFirst({
-    where: { sessionId: thread.id, followerId: session.id },
-    select: { id: true },
+    where,
+    select: { id: true, keep: true, endedAt: true },
   })
-  if (!existing) {
-    const followers = await db.threadFollow.count({ where: { sessionId: thread.id } })
+  if (existing && !existing.endedAt) {
+    if (keep !== undefined && keep !== existing.keep)
+      await db.threadFollow.updateMany({ where: { id: existing.id }, data: { keep } })
+  } else {
+    const followers = await db.threadFollow.count({
+      where: { sessionId: thread.id, endedAt: null },
+    })
     if (followers >= FOLLOWERS_PER_THREAD)
       return {
         error: `That thread already has ${followers} threads following it, the most it may. Start a child thread of your own instead.`,
       }
-    try {
-      await db.threadFollow.create({
-        data: {
-          sessionId: thread.id,
-          followerId: session.id,
-          // Already reported: told now, below; woken only by a report after this one.
-          deliveredAt: report ? new Date() : null,
-          // A thread at the top: only a turn end after now is news to it.
-          ...(thread.parentId ? {} : { fromSeq: thread.lastSeq }),
-        } as never,
-      })
-    } catch (error) {
-      // Followed by another call meanwhile: one follow is enough.
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'))
-        throw error
+    const start = {
+      keep: keep ?? false,
+      // Already reported: told now, below; woken only by a report after this one.
+      deliveredAt: report ? new Date() : null,
+      // A thread at the top: only a turn end after now is news to it.
+      ...(top ? { fromSeq: thread.lastSeq, deliveredSeq: null } : {}),
     }
+    if (existing)
+      // One that ended starts again from here.
+      await db.threadFollow.updateMany({
+        where: { id: existing.id, endedAt: { not: null } },
+        data: { ...start, endedAt: null },
+      })
+    else
+      try {
+        await db.threadFollow.create({ data: { ...where, ...start } as never })
+      } catch (error) {
+        // Followed by another call meanwhile: one follow is enough.
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'))
+          throw error
+      }
     await audit({
       ...scope,
       actor,
@@ -1606,16 +1638,58 @@ async function followThread(
       target: { type: 'thread', id: thread.id },
       data: { followerId: session.id },
     })
-    // Dashboards showing it list its followers.
-    void hubs.get(scope.workspaceId).broadcast(threadUpdated(thread.id, thread.status))
+    followChanged(scope, thread, session)
   }
+  const every = !top || (keep ?? (existing && !existing.endedAt ? existing.keep : false))
   return {
     following: followedBrief(thread, true),
     note: report
       ? 'It has already reported (above; read_child gives all of it): act on it now. If it reports again, you are woken here.'
-      : 'Following. You are woken here once, with a short note, when it reports (read_child then gives all of it). ' +
+      : (every
+          ? `Following. You are woken here with a short note each time ${top ? 'one of its turns ends' : 'it reports'}, until you unfollow_thread it (read_child then gives all of it). `
+          : 'Following. You are woken here once, with a short note, when its turn ends (read_child then gives all of it); that ends the follow. ') +
         'Finish what you do now (e.g. tell your customer the team is on it), then end your turn: never wait or poll.',
   }
+}
+
+/** Dashboards showing either thread say who follows it, or what it follows. */
+function followChanged(
+  scope: Scope,
+  followed: { id: string; status: string },
+  follower: { id: string; status: string },
+) {
+  const hub = hubs.get(scope.workspaceId)
+  for (const t of [followed, follower]) void hub.broadcast(threadUpdated(t.id, t.status))
+}
+
+/**
+ * A thread stops following another: its teammate's unfollow_thread, or a member's Stop following
+ * (DELETE /threads/:id/following/:threadId). False when it does not follow it.
+ */
+export async function unfollowThread(
+  db: ScopedDb,
+  scope: Scope,
+  follower: { id: string; status: string },
+  actor: Actor,
+  threadId: string,
+) {
+  const { count } = await db.threadFollow.deleteMany({
+    where: { sessionId: threadId, followerId: follower.id, endedAt: null },
+  })
+  if (!count) return false
+  await audit({
+    ...scope,
+    actor,
+    action: 'thread.unfollowed',
+    target: { type: 'thread', id: threadId },
+    data: { followerId: follower.id },
+  })
+  const followed = await db.session.findFirst({
+    where: { id: threadId },
+    select: { id: true, status: true },
+  })
+  if (followed) followChanged(scope, followed, follower)
+  return true
 }
 
 /** Tell a child more from its parent (message_thread): it carries on, and its parent waits for it again. */
@@ -1794,7 +1868,15 @@ export async function handleChildCall(
     })
     // In a playbook's run: its other runs' recent children too, which follow_thread may follow.
     const installationId = await installationOf(db, session.playbookRunId)
-    if (!installationId) return { children: children.map(brief) }
+    const follows = await db.threadFollow.findMany({
+      where: { followerId: session.id, endedAt: null },
+      select: { session: { select: CHILD_SELECT } },
+      orderBy: { createdAt: 'asc' },
+    })
+    const following = follows.length
+      ? { following: follows.map((f) => followedBrief(f.session, true)) }
+      : {}
+    if (!installationId) return { children: children.map(brief), ...following }
     const others = await db.session.findMany({
       where: {
         id: { not: session.id },
@@ -1807,13 +1889,14 @@ export async function handleChildCall(
       },
       select: {
         ...CHILD_SELECT,
-        followers: { where: { followerId: session.id }, select: { id: true } },
+        followers: { where: { followerId: session.id, endedAt: null }, select: { id: true } },
       },
       orderBy: { createdAt: 'desc' },
       take: 20,
     })
     return {
       children: children.map(brief),
+      ...following,
       fromOtherRuns: others.map((c) => followedBrief(c, c.followers.length > 0)),
     }
   }
@@ -1853,10 +1936,15 @@ export async function handleChildCall(
       }),
       reviewVerdicts(db, [child.id]),
     ])
+    const following =
+      !own &&
+      (await db.threadFollow.count({
+        where: { sessionId: child.id, followerId: session.id, endedAt: null },
+      })) > 0
     const report = reportOf(child.report)
     const verdict = verdicts.get(child.id)
     return {
-      ...(own ? brief(child) : followedBrief(child, true)),
+      ...(own ? brief(child) : followedBrief(child, following)),
       // A review's verdict, ahead of its report's words.
       ...(verdict ? { verdict: verdictLine(verdict) } : {}),
       ...(report ? { report: { status: report.status, summary: report.summary } } : {}),
@@ -1877,12 +1965,19 @@ export async function handleChildCall(
       })),
       next: own
         ? 'To tell it more, message_thread with this threadId: it carries on and reports again.'
-        : 'You follow it; it is not yours to message. If it reports again, you are woken here.',
+        : following
+          ? 'You follow it; it is not yours to message. When it reports again, you are woken here.'
+          : 'You followed it, and no longer do: follow_thread it again to hear more of it.',
     }
   }
 
   if (op.name === 'follow_thread')
-    return followThread(db, scope, session, teammate, actor, op.threadId)
+    return followThread(db, scope, session, teammate, actor, op.threadId, op.keep)
+
+  if (op.name === 'unfollow_thread')
+    return (await unfollowThread(db, scope, session, actor, op.threadId))
+      ? { ok: true, note: 'You no longer follow it: its reports do not wake you here any more.' }
+      : { error: 'This thread does not follow that one; list_children shows those it follows.' }
 
   if (op.name === 'cancel_child') {
     const child = await ownChild(db, session.id, op.threadId)

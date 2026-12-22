@@ -144,7 +144,7 @@ import { setThreadArchived } from '../thread-archive.js'
 import { markDone, markReopened, reopenThread } from '../thread-done.js'
 import { actorNames } from '../library-history.js'
 import { latersOf, returnsOf, setLater, snoozeUntil } from '../later.js'
-import { descendants, reportConversation, reportOf } from '../children.js'
+import { descendants, reportConversation, reportOf, unfollowThread } from '../children.js'
 import { noteChiefDismissed, overruleDecision, threadDecisions } from '../chief-answers.js'
 import { deleteThread } from '../thread-delete.js'
 import { stopWatching } from '../replies.js'
@@ -873,7 +873,14 @@ export const threads = new Hono<AppEnv>()
         reportingSchedules: { select: { id: true, title: true, pausedAt: true } },
         // Threads its report wakes besides its parent (follow_thread).
         followers: {
+          where: { endedAt: null },
           select: { follower: { select: { id: true, title: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+        // Threads whose reports wake it, which a member may stop.
+        following: {
+          where: { endedAt: null },
+          select: { keep: true, session: { select: { id: true, title: true, parentId: true } } },
           orderBy: { createdAt: 'asc' },
         },
         tickets: {
@@ -997,6 +1004,11 @@ export const threads = new Hono<AppEnv>()
       move: movePublic(thread.move),
       attachments: thread.attachments.map((a) => toInfo(a.attachment, a.path)),
       followers: thread.followers.map((f) => f.follower),
+      following: thread.following.map(({ keep, session: { parentId, ...followed } }) => ({
+        ...followed,
+        // A sub-thread is heard at each report; a thread at the top once, unless asked to go on.
+        every: keep || !!parentId,
+      })),
       // Whether this member may send a child's report now (POST /:id/report), as in the child itself.
       children: thread.children.map(
         ({ startedByMemberId, othersMayPrompt, computer, ...child }) => {
@@ -2750,6 +2762,17 @@ export const threads = new Hono<AppEnv>()
     mayChange(scope, thread)
     if (!(await stopWatching(db, scope, thread, c.req.param('watchId'))))
       throw new HTTPException(404, { message: 'This thread does not wait on that reply' })
+    return c.json({ ok: true })
+  })
+
+  /** Stop following a thread, whose reports then no longer wake this one: who may change this one. */
+  .delete('/:id/following/:threadId', async (c) => {
+    const { scope, db } = c.var
+    const thread = await loadThread(db, c.req.param('id'))
+    mayChange(scope, thread)
+    const actor = { type: 'member' as const, id: scope.memberId }
+    if (!(await unfollowThread(db, scope, thread, actor, c.req.param('threadId'))))
+      throw new HTTPException(404, { message: 'This thread does not follow that one' })
     return c.json({ ok: true })
   })
 

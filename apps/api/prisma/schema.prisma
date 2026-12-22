@@ -3463,6 +3463,12 @@ model ThreadFollow {
   /// A thread at the top: the seq of the last turn end the follower heard, or that the sweep found
   /// it up to date at. By sequence, never by a computer's clock.
   deliveredSeq   Int?
+  /// A thread at the top: whether the follower hears every turn end, as its teammate asked
+  /// (follow_thread's keep). Otherwise the first one it hears ends the follow (endedAt).
+  keep           Boolean   @default(false)
+  /// When a follow that hears one turn end heard it. It wakes nobody any more; the row stays so
+  /// read_child still reads that thread, and following it again starts from there.
+  endedAt        DateTime?
   createdAt      DateTime  @default(now())
 
   @@unique([sessionId, followerId])

@@ -824,6 +824,11 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   parent: { id: string; title: string } | null
   /** Other threads its report wakes too (follow_thread), oldest first. */
   followers: { id: string; title: string }[]
+  /**
+   * Threads whose reports wake this one, oldest first; `every`: each report, not only the next.
+   * An older API sends none.
+   */
+  following?: { id: string; title: string; every: boolean }[]
   /** Its child threads, newest first. */
   children: ThreadChild[]
   /**

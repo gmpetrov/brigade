@@ -9,6 +9,7 @@ import {
   AlarmClock,
   ArrowRight,
   ChevronDown,
+  Eye,
   Globe,
   Hand,
   MessagesSquare,
@@ -471,6 +472,67 @@ function AwaitedReplies({ thread, onChange }: { thread: Thread; onChange: () => 
   )
 }
 
+/** Threads whose news wakes this one (follow_thread), until it ends or someone stops it. */
+function Following({
+  thread,
+  following,
+  onChange,
+}: {
+  thread: Thread
+  following: NonNullable<Thread['following']>
+  onChange: () => void
+}) {
+  const [busy, setBusy] = useState<string>()
+  const [error, setError] = useState<string>()
+  const stop = async (id: string) => {
+    setBusy(id)
+    setError(undefined)
+    try {
+      await api(`/threads/${thread.id}/following/${id}`, { method: 'DELETE' })
+      onChange()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(undefined)
+    }
+  }
+  return (
+    <Section title="Following">
+      <ul className="flex flex-col">
+        {following.map((f) => (
+          <li key={f.id} className="flex items-center gap-3 rounded-md px-2 py-1.5">
+            <Eye className="size-4 flex-none text-muted-foreground" aria-hidden />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <Link
+                href={`/app/threads/${f.id}`}
+                title={f.title}
+                className="truncate text-sm font-medium hover:underline"
+              >
+                {f.title}
+              </Link>
+              <span className="truncate text-xs text-muted-foreground">
+                {f.every ? 'Every update comes here' : 'Its next update comes here'}
+              </span>
+            </span>
+            {thread.mayPrompt && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy === f.id}
+                onClick={() => void stop(f.id)}
+              >
+                Stop following
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </Section>
+  )
+}
+
 /** Sign-up addresses the thread made (Email App): their mail comes to it alone, for now. */
 function AwaitedMail({ thread }: { thread: Thread }) {
   return (
@@ -685,6 +747,10 @@ export function ComputerPanel({
       </Section>
 
       {thread.wakeups.length > 0 && <Wakeups thread={thread} onChange={onChange} />}
+
+      {!!thread.following?.length && (
+        <Following thread={thread} following={thread.following} onChange={onChange} />
+      )}
 
       {thread.replyWatches.length > 0 && <AwaitedReplies thread={thread} onChange={onChange} />}
 
