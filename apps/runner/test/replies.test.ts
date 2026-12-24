@@ -109,6 +109,9 @@ test('file delivery checks local downloads only, once per answer', () => {
     '[Movie](file:///tmp/film.mov)',
     '[File](./report.pdf)',
     '[Download](export.zip)',
+    '[Movie](./clip.mp4 "Play it")',
+    "[Movie](<C:/My Videos/edit.mov> 'View')",
+    '[Archive](output.zip (Saved file))',
   ]) {
     const watch = new ReplyWatch()
     watch.start(true)
@@ -125,6 +128,8 @@ test('file delivery checks local downloads only, once per answer', () => {
     '![Already displayed](./chart.png)',
     '`[example](out.mp4)`',
     '[doc](//example.com/file.pdf)',
+    '[play](https://example.com/film.mp4 "Film")',
+    '[source](./index.ts "example.mp4")',
   ]) {
     const watch = new ReplyWatch()
     watch.start(true)

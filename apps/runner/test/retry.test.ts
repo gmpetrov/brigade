@@ -815,7 +815,7 @@ test('stopping the runner while a restore rejects does not emit a permanent fail
   )
 })
 
-function resumeLimits(t: ReturnType<typeof setup>, names: string[]) {
+function resumeLimits(t: ReturnType<typeof setup>, names: string[], tries = 1) {
   t.threads.resumeRetries(
     names.map((sessionId) => ({
       thread: {
@@ -824,7 +824,7 @@ function resumeLimits(t: ReturnType<typeof setup>, names: string[]) {
         account: { ...t.spec.account, id: sessionId.endsWith('-other') ? 'other' : 'acct' },
       },
       error: RATE_LIMITED,
-      tries: 1,
+      tries,
       failedAt: new Date(0).toISOString(),
     })),
     () => [],
@@ -840,7 +840,10 @@ test('simultaneous quota retries share one attempt per account without tying up 
   const held = Promise.withResolvers<void>()
   const t = setup('quota-a', [{ status: 'idle', hold: held.promise }])
   try {
-    resumeLimits(t, ['quota-a', 'quota-b', 'quota-other'])
+    // Hold the first account's turn before the independent account can take the mock outcome.
+    resumeLimits(t, ['quota-a'])
+    await untilRun(t, 'quota-a')
+    resumeLimits(t, ['quota-b', 'quota-other'])
     await untilRun(t, 'quota-other')
     assert.deepEqual(t.sessions, ['quota-a', 'quota-other'])
   } finally {
@@ -855,7 +858,10 @@ test('stopping a thread while another tests the account cancels its pending retr
   const held = Promise.withResolvers<void>()
   const t = setup('cancel-a', [{ status: 'idle', hold: held.promise }])
   try {
-    resumeLimits(t, ['cancel-a', 'cancel-b', 'cancel-other'])
+    // Hold the first account's turn before the independent account can take the mock outcome.
+    resumeLimits(t, ['cancel-a'])
+    await untilRun(t, 'cancel-a')
+    resumeLimits(t, ['cancel-b', 'cancel-other'])
     await untilRun(t, 'cancel-other')
     t.threads.handle({ type: 'thread.interrupt', sessionId: 'cancel-b', commandId: 'stop' })
   } finally {
@@ -921,7 +927,7 @@ test('a manual retry supersedes an automatic one waiting for the account', async
 
 test('a manual retry just after the automatic one queues does not lose the turn', async () => {
   const t = setup('quota-queued', [])
-  resumeLimits(t, ['quota-queued'])
+  resumeLimits(t, ['quota-queued'], 4)
   t.threads.handle({
     type: 'thread.retry',
     commandId: 'manual',
@@ -931,4 +937,21 @@ test('a manual retry just after the automatic one queues does not lose the turn'
   })
   await (t.threads as unknown as { settle: () => Promise<void> }).settle()
   assert.deepEqual(t.sessions, ['quota-queued'])
+  assert.deepEqual(t.retryLimits, [true], 'the manual request resets the last try’s budget')
+})
+
+test('a restart only counts a quota retry once it gets the account', async () => {
+  const held = Promise.withResolvers<void>()
+  const t = setup('restart-a', [{ status: 'idle', hold: held.promise }])
+  const notes = () => t.notes().filter((note) => note.includes('restarted before the retry'))
+  try {
+    resumeLimits(t, ['restart-a', 'restart-b'], 4)
+    await untilRun(t, 'restart-a')
+    assert.equal(notes().length, 1, 'a crash here must leave the waiting thread its last try')
+  } finally {
+    held.resolve()
+  }
+  await untilRun(t, 'restart-b')
+  assert.equal(notes().length, 2)
+  assert.deepEqual(t.retryLimits, [false, false])
 })

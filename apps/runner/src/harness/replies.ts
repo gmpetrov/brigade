@@ -17,8 +17,11 @@ const LOCAL_DELIVERY =
 function localDownload(text: string) {
   // Inline images already travel with the reply (keepReplyImages).
   const prose = text.replace(/```[\s\S]*?```|`[^`\n]*`|!\[[^\]\n]*\]\([^)\n]*\)/g, '')
-  for (const [, target] of prose.matchAll(/\]\(<?([^)\n>]{1,2048})>?\)/g)) {
-    const path = target!.trim()
+  for (const [, target] of prose.matchAll(/\]\(([^)\n]{1,2048})\)/g)) {
+    // Markdown allows a quoted or parenthesized title after the destination.
+    // Angle brackets protect spaces in paths, including Windows filenames.
+    const dest = target!.trim()
+    const path = dest.match(/^<([^>]+)>/)?.[1] ?? dest.split(/\s+["'(]/, 1)[0]!
     if (/^(?:[a-z][\w+.-]+:|\/\/|#)/i.test(path) && !/^file:/i.test(path)) continue
     if (
       /\.(?:mp4|mov|webm|m4v|mp3|wav|ogg|m4a|zip|pdf|docx?|xlsx?|pptx?|csv|png|jpe?g|gif|webp|avif)(?:[?#].*)?$/i.test(

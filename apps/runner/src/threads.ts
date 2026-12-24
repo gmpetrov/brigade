@@ -475,6 +475,8 @@ type Thread = {
     timer?: NodeJS.Timeout
     /** Its next try waits for the computer to have memory, said in the thread (tryAgain). */
     shortOfMemory?: boolean
+    /** The API counts this note against the restart budget. Emit only after account admission. */
+    restartNote?: string
     /** The first model response lets the next automatic retry on this account proceed. */
     quotaProbe?: { start: () => void; release: () => void; limited: boolean }
     /**
@@ -888,7 +890,9 @@ export class Threads {
           this.settleFailure(thread)
           return
         }
-        this.say(sessionId, `${RESTART_RETRY_NOTE} ${spec.teammate.name} tries again.`)
+        const note = `${RESTART_RETRY_NOTE} ${spec.teammate.name} tries again.`
+        if (RATE_LIMITED.test(failed.error)) failed.restartNote = note
+        else this.say(sessionId, note)
         void this.tryAgain(thread, item.tries)
       }
       if (delay === 0) start()
@@ -1773,6 +1777,7 @@ export class Threads {
     failed.quotaProbe = probe
     failed.tries = tries
     try {
+      if (failed.restartNote) this.say(failed.spec.sessionId, failed.restartNote)
       this.retryTurn(thread, failed)
       await thread.queue
     } finally {
@@ -1790,7 +1795,10 @@ export class Threads {
     const thread = this.thread(spec.sessionId)
     // A due automatic retry already queued for a slot covers this request. Replacing
     // its failure would cancel the queued turn while retryTurn refuses a second one.
-    if (thread.failed?.quotaProbe && this.retryBusy(thread)) return
+    if (thread.failed?.quotaProbe && this.retryBusy(thread)) {
+      thread.failed.tries = 0
+      return
+    }
     clearTimeout(thread.failed?.timer)
     const { background, unstarted } = thread.failed ?? {}
     thread.failed = {
