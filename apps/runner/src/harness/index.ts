@@ -70,6 +70,7 @@ import { teammateDesktopExec, teammateKeyboard } from '../desktop.js'
 import { ThreadCredentials, type CredentialRequester } from '../credentials.js'
 import {
   builtinSkills,
+  canSaveToLibrary,
   instructions,
   startedByPerson,
   wakesInChild,
@@ -1297,7 +1298,8 @@ export class HarnessThread {
     if (retry && input.kind === 'prompt' && this.saved?.asked)
       input = { kind: 'prompt', text: `${ASKED}\n\n${this.saved.asked}\n\n${input.text}` }
     // An approval, an answer or a ticket goes on with the turn it paused.
-    if (input.kind === 'prompt') this.replies.start()
+    if (input.kind === 'prompt')
+      this.replies.start(startedByPerson(spec) && !spec.private && canSaveToLibrary(spec))
     else if (input.kind === 'resume') this.replies.resume()
     if (spec.moved && this.saved?.movedAt !== spec.moved.at) await this.arrive(spec.moved)
     let handoff: string | undefined

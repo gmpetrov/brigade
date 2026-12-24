@@ -141,6 +141,11 @@ export function instructions(
         'Cite library files by mention or full path (never bare filename) and threads by mention (never bare id).' +
         (spec.playbook ? '' : ' Read workspace status/sub-threads with `read_board`.') +
         saving(spec),
+      !spec.private &&
+        canSaveToLibrary(spec) &&
+        'For a file requested for delivery in chat, save the finished file with `save_to_library` in an allowed folder before replying. ' +
+          'Use the exact returned `@[path](document:id)` mention so videos and audio play in chat. ' +
+          'If saving fails, explain why instead of offering a local download link. Keep private work, source references and temporary files local.',
       CLOUD && YOUR_FILES,
       WINDOWS && !CLOUD && windowsComputer(spec),
       projects(spec),
@@ -525,7 +530,7 @@ function rulesForChief(acts: boolean) {
 }
 
 /** A teammate that may save somewhere in the library: it has save_to_library. */
-const canSaveToLibrary = (spec: ThreadSpec) =>
+export const canSaveToLibrary = (spec: ThreadSpec) =>
   spec.library === 'read_write' ||
   (spec.libraryFolders ?? []).some((f) => f.access === 'read_write')
 
