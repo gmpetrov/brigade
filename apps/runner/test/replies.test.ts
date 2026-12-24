@@ -102,3 +102,39 @@ test("every tool ends a turn for Claude Code: Brigade's by its MCP name, and its
   assert.ok(names.includes('mcp__harness-tools__set_wakeup'))
   for (const own of ['Bash', 'Read', 'TodoWrite', 'ToolSearch']) assert.ok(names.includes(own))
 })
+
+test('file delivery checks local downloads only, once per answer', () => {
+  for (const reply of [
+    '[Download](C:/Users/me/movie.mp4)',
+    '[Movie](file:///tmp/film.mov)',
+    '[File](./report.pdf)',
+    '[Download](export.zip)',
+    '[Movie](./clip.mp4 "Play it")',
+    "[Movie](<C:/My Videos/edit.mov> 'View')",
+    '[Archive](output.zip (Saved file))',
+  ]) {
+    const watch = new ReplyWatch()
+    watch.start(true)
+    watch.see(text(reply))
+    assert.ok(watch.owes())
+    assert.match(watch.ask()!, /save_to_library/)
+    watch.see(text(reply))
+    assert.equal(watch.ask(), undefined)
+  }
+  for (const reply of [
+    '@[Videos/clip.mp4](document:abc)',
+    '[play](https://example.com/film.mp4)',
+    '[source](./index.ts)',
+    '![Already displayed](./chart.png)',
+    '`[example](out.mp4)`',
+    '[doc](//example.com/file.pdf)',
+    '[play](https://example.com/film.mp4 "Film")',
+    '[source](./index.ts "example.mp4")',
+  ]) {
+    const watch = new ReplyWatch()
+    watch.start(true)
+    watch.see(text(reply))
+    assert.equal(watch.owes(), false)
+    assert.equal(watch.ask(), undefined)
+  }
+})

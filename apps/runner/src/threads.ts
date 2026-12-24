@@ -475,6 +475,10 @@ type Thread = {
     timer?: NodeJS.Timeout
     /** Its next try waits for the computer to have memory, said in the thread (tryAgain). */
     shortOfMemory?: boolean
+    /** The API counts this note against the restart budget. Emit only after account admission. */
+    restartNote?: string
+    /** The first model response lets the next automatic retry on this account proceed. */
+    quotaProbe?: { start: () => void; release: () => void; limited: boolean }
     /**
      * The turn never started (its files could not be put back): its try is what it was to be
      * given, a person's answer or approval included, not a note that a turn stopped.
@@ -487,6 +491,8 @@ type Thread = {
 
 export class Threads {
   private threads = new Map<string, Thread>()
+  /** One automatic quota retry per account until the provider responds. No runner slot while waiting. */
+  private readonly quotaRetries = new Map<string, Promise<void>>()
   /** Each thread's held-call decisions being written (forgetHeld), one at a time. */
   private readonly forgetting = new Map<string, Promise<void>>()
   /** Threads whose memory run waits for the computer to have memory (memorize). */
@@ -884,7 +890,9 @@ export class Threads {
           this.settleFailure(thread)
           return
         }
-        this.say(sessionId, `${RESTART_RETRY_NOTE} ${spec.teammate.name} tries again.`)
+        const note = `${RESTART_RETRY_NOTE} ${spec.teammate.name} tries again.`
+        if (RATE_LIMITED.test(failed.error)) failed.restartNote = note
+        else this.say(sessionId, note)
         void this.tryAgain(thread, item.tries)
       }
       if (delay === 0) start()
@@ -1493,6 +1501,7 @@ export class Threads {
           (await seat.harness.keepsAnswer(turn))
         )
           return
+        thread.failed?.quotaProbe?.start()
         turnStarted = true
         if (thread.running?.turnId === turnId) thread.running.started = true
         this.options.emit(spec.sessionId, {
@@ -1665,6 +1674,19 @@ export class Threads {
 
   /** A harness's event as the thread gets it: an error says what the runner does about it. */
   private harnessEvent(thread: Thread, event: AgentEvent): AgentEvent {
+    const probe = thread.failed?.quotaProbe
+    if (probe) {
+      if (event.type === 'tool.started' || (event.type === 'message.done' && event.text.trim()))
+        probe.release()
+      // The last try pauses instead of emitting another error.
+      if (
+        (event.type === 'account.switched' &&
+          event.reason === 'usage_limit' &&
+          !event.toAccountId) ||
+        (event.type === 'error' && RATE_LIMITED.test(event.message))
+      )
+        probe.limited = true
+    }
     if (event.type !== 'error') return event
     // Its harness's process gone when the memory guard stopped it: the error says so.
     const message = thread.memoryStop ? memoryStopped(thread.memoryStop) : event.message
@@ -1700,6 +1722,7 @@ export class Threads {
       )
       return
     }
+    if (RATE_LIMITED.test(failed.error)) return this.retryQuota(thread, failed, tries)
     failed.tries = tries
     if (DISK_ERROR.test(failed.error) && !(await roomOnDisk()))
       return this.failed(
@@ -1713,9 +1736,69 @@ export class Threads {
     this.retryTurn(thread, failed)
   }
 
+  /** Only automatic retries for limits without a reset time wait here. Never wait inside the
+   * thread's queue: a new message or manual retry must be able to supersede the failure. */
+  private async retryQuota(thread: Thread, failed: NonNullable<Thread['failed']>, tries: number) {
+    const account = failed.spec.account.id
+    let told = false
+    // Several timers or restart recoveries can be due together. Recheck after each wake.
+    while (true) {
+      const pending = this.quotaRetries.get(account)
+      if (!pending) break
+      if (!told) {
+        this.say(
+          failed.spec.sessionId,
+          'Another thread is retrying on this AI account. This thread will retry automatically when ready.',
+        )
+        told = true
+      }
+      await pending
+      if (thread.failed !== failed || this.stopping || thread.takeover) return
+    }
+
+    if (this.retryBusy(thread)) return
+    const { promise, resolve } = Promise.withResolvers<void>()
+    this.quotaRetries.set(account, promise)
+    let timeout: NodeJS.Timeout | undefined
+    const release = () => {
+      if (this.quotaRetries.get(account) !== promise) return
+      this.quotaRetries.delete(account)
+      clearTimeout(timeout)
+      resolve()
+    }
+    const probe = {
+      // Start the bound once the turn actually runs, not while it waits for a slot.
+      start: () => {
+        timeout = setTimeout(release, 5 * 60_000).unref()
+      },
+      limited: false,
+      release,
+    }
+    failed.quotaProbe = probe
+    failed.tries = tries
+    try {
+      if (failed.restartNote) this.say(failed.spec.sessionId, failed.restartNote)
+      this.retryTurn(thread, failed)
+      await thread.queue
+    } finally {
+      // Another refusal before any progress: let the account cool down before the
+      // next waiting thread tries. Each thread also keeps its own longer backoff.
+      if (!this.stopping && probe.limited && this.quotaRetries.get(account) === promise) {
+        clearTimeout(timeout)
+        setTimeout(release, retryAfter(failed.error)[0]).unref()
+      } else release()
+    }
+  }
+
   /** A person asks to try the failed turn again now: the tries on its own start over. */
   private retry(spec: ThreadSpec, error: string | undefined) {
     const thread = this.thread(spec.sessionId)
+    // A due automatic retry already queued for a slot covers this request. Replacing
+    // its failure would cancel the queued turn while retryTurn refuses a second one.
+    if (thread.failed?.quotaProbe && this.retryBusy(thread)) {
+      thread.failed.tries = 0
+      return
+    }
     clearTimeout(thread.failed?.timer)
     const { background, unstarted } = thread.failed ?? {}
     thread.failed = {
@@ -1728,14 +1811,17 @@ export class Threads {
     this.retryTurn(thread, thread.failed)
   }
 
-  private retryTurn(thread: Thread, failed: NonNullable<Thread['failed']>) {
-    // Busy again (a message came, another turn runs or waits): that goes on instead.
-    if (
+  private retryBusy(thread: Thread) {
+    return Boolean(
       thread.controller ||
       thread.messages.size > 0 ||
-      [...thread.waiting.values()].some((n) => n > 0)
+      [...thread.waiting.values()].some((n) => n > 0),
     )
-      return
+  }
+
+  private retryTurn(thread: Thread, failed: NonNullable<Thread['failed']>) {
+    // Busy again (a message came, another turn runs or waits): that goes on instead.
+    if (this.retryBusy(thread)) return
     this.enqueue(
       failed.spec,
       failed.unstarted ?? {
@@ -1743,6 +1829,7 @@ export class Threads {
         error: failed.error,
         ...(failed.background ? { background: failed.background } : {}),
       },
+      failed.quotaProbe ? async () => (thread.failed === failed ? undefined : null) : undefined,
     )
   }
 
