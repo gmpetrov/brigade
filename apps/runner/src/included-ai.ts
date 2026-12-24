@@ -34,14 +34,14 @@ export function includedEndpoint() {
 }
 
 /**
- * Claude Code and Codex on AI included: each runs one native model of its vendor, which the API's
- * proxy maps to OpenRouter's (anthropic/claude-haiku-5.5, openai/gpt-6-luna) and meters as Pi's.
+ * Claude Code and Codex on AI included: each runs a selected native model of its vendor, which the API's
+ * proxy maps to OpenRouter's (anthropic/claude-sonnet-5.5, openai/gpt-6.2-sol) and meters as Pi's.
  * The harness calls Anthropic's Messages API or OpenAI's Responses API as it would its vendor's,
  * at a relay of the runner's (included-relay.ts): the runner's token never reaches it.
  */
 export const INCLUDED_NATIVE = {
-  claude_code: { model: 'claude-haiku-5-5', path: '/messages' },
-  codex: { model: 'gpt-6-luna', path: '/responses' },
+  claude_code: { model: 'claude-sonnet-5-5', path: '/messages' },
+  codex: { model: 'gpt-6.2-sol', path: '/responses' },
 } as const
 
 /** A harness AI included runs through the relay: Claude Code or Codex (Pi calls the proxy itself). */

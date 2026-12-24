@@ -64,23 +64,23 @@ test('AI included uses the shared key unless an override is set and stays off wi
   }
 })
 
-const GLM = includedModel(INCLUDED_DEFAULT_MODEL)!
+const GLM = includedModel('openrouter/z-ai/glm-5.3')!
 
-test('the included models run on their own harness, GLM on Pi the default among them', () => {
+test('the included models run on their own harness, Sonnet the default among them', () => {
   assert.ok(INCLUDED_MODELS.length > 0)
   for (const m of INCLUDED_MODELS) assert.ok(m.maxPrice.input > 0 && m.maxPrice.output > 0, m.id)
   assert.equal(INCLUDED_MODELS[0]!.id, INCLUDED_DEFAULT_MODEL)
-  assert.equal(includedHarness(INCLUDED_DEFAULT_MODEL), 'pi')
-  assert.equal(loginOf('pi', INCLUDED_DEFAULT_MODEL), 'openrouter')
+  assert.equal(includedHarness(INCLUDED_DEFAULT_MODEL), 'claude_code')
+  assert.equal(loginOf('pi', GLM.id), 'openrouter')
   // As teammates name them: Claude's and GPT's natively, on Claude Code and Codex.
   assert.equal(includedHarness('claude-haiku-5-5'), 'claude_code')
   assert.equal(includedHarness('gpt-6-luna'), 'codex')
   assert.equal(includedHarness('openrouter/google/gemini-3.8-flash'), 'pi')
   for (const id of ['claude-haiku-5-5', 'gpt-6-luna', 'openrouter/google/gemini-3.8-flash'])
     assert.ok(isHarnessModel(includedHarness(id)!, id), id)
-  // Claude's frontier models would spend $10 in a few turns.
+  // Opus is offered only on its native harness.
   assert.equal(includedModel('openrouter/anthropic/claude-opus-5.5'), undefined)
-  assert.equal(includedHarness('claude-opus-5-5'), undefined)
+  assert.equal(includedHarness('claude-opus-5-5'), 'claude_code')
 })
 
 test('the included models are their harness’s models, each on its own protocol', () => {
@@ -92,6 +92,7 @@ test('the included models are their harness’s models, each on its own protocol
     assert.ok(m.maxPrice.input > 0 && m.maxPrice.output > 0)
     assert.ok(m.contextTokens > 0 && m.contextTokens <= ai.INCLUDED_CONTEXT_TOKENS)
     assert.equal(includedModelByOpenRouterId(m.openRouterId), m)
+    assert.ok(ai.callMicros(m, m.contextTokens, m.maxOutput) <= 10_000_000, m.id)
     if (m.harness === 'pi') {
       assert.equal(loginOf('pi', m.id), 'openrouter')
       assert.equal(m.id, `openrouter/${m.openRouterId}`)
@@ -102,14 +103,13 @@ test('the included models are their harness’s models, each on its own protocol
   assert.equal(includedModel('claude-haiku-5-5')?.openRouterId, 'anthropic/claude-haiku-5.5')
   assert.equal(includedModel('gpt-6-luna')?.openRouterId, 'openai/gpt-6-luna')
   assert.equal(includedModel('openrouter/google/gemini-3.8-flash')?.protocol, 'chat')
-  // Claude Opus through OpenRouter would spend $10 in a few turns.
   assert.equal(includedModel('openrouter/anthropic/claude-opus-5.5'), undefined)
-  assert.equal(includedModel('claude-opus-5-5'), undefined)
-  assert.equal(includedModelByOpenRouterId('anthropic/claude-opus-5.5'), undefined)
+  assert.equal(includedModel('claude-opus-5-5')?.openRouterId, 'anthropic/claude-opus-5.5')
+  assert.equal(includedModelByOpenRouterId('anthropic/claude-opus-5.5')?.id, 'claude-opus-5-5')
 })
 
 test('each protocol runs only its own models', () => {
-  assert.equal(proxy.requestedModel('chat', 'z-ai/glm-5.3')?.id, INCLUDED_DEFAULT_MODEL)
+  assert.equal(proxy.requestedModel('chat', 'z-ai/glm-5.3')?.id, GLM.id)
   assert.equal(
     proxy.requestedModel('chat', 'google/gemini-3.8-flash')?.id,
     'openrouter/google/gemini-3.8-flash',
@@ -126,8 +126,11 @@ test('each protocol runs only its own models', () => {
   assert.equal(proxy.requestedModel('chat', 'openrouter/z-ai/glm-5.3'), undefined)
   assert.equal(proxy.requestedModel('messages', 'gpt-6-luna'), undefined)
   assert.equal(proxy.requestedModel('responses', 'claude-haiku-5-5'), undefined)
-  assert.equal(proxy.requestedModel('messages', 'claude-sonnet-5-5'), undefined)
-  assert.equal(proxy.requestedModel('responses', 'gpt-6.2-sol'), undefined)
+  assert.equal(
+    proxy.requestedModel('messages', 'claude-sonnet-5-5')?.openRouterId,
+    'anthropic/claude-sonnet-5.5',
+  )
+  assert.equal(proxy.requestedModel('responses', 'gpt-6.2-sol')?.openRouterId, 'openai/gpt-6.2-sol')
 })
 
 test('the used-up message says when the credits reset, as the runner reads it', () => {
@@ -977,15 +980,15 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
   test('the native protocols refuse other models, server tools, x-api-key elsewhere, and spent credits', async () => {
     const fake = fakeOpenRouter(() => new Response('{}', { status: 500 }))
     try {
-      const sonnet = await post(
-        { model: 'claude-sonnet-5-5', max_tokens: 10, messages: [] },
+      const fable = await post(
+        { model: 'claude-fable-5-2', max_tokens: 10, messages: [] },
         runnerToken,
         '/v1/messages',
       )
-      assert.equal(sonnet.status, 400)
-      assert.equal(((await sonnet.json()) as { type: string }).type, 'error')
+      assert.equal(fable.status, 400)
+      assert.equal(((await fable.json()) as { type: string }).type, 'error')
       assert.equal(
-        (await post({ model: 'gpt-6.2-sol', input: 'x' }, runnerToken, '/v1/responses')).status,
+        (await post({ model: 'gpt-6.3-astra', input: 'x' }, runnerToken, '/v1/responses')).status,
         400,
       )
       assert.equal(
@@ -1192,7 +1195,7 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     assert.equal(accounts[0]!.status, 'ready')
     assert.equal(accounts[0]!.computerId, cloud)
     const after = await prisma.teammate.findUniqueOrThrow({ where: { id: chief.id } })
-    assert.equal(after.harness, 'pi')
+    assert.equal(after.harness, 'claude_code')
     assert.equal(after.model, INCLUDED_DEFAULT_MODEL)
     const kept = await prisma.teammate.findUniqueOrThrow({ where: { id: codexMate.id } })
     assert.equal(kept.harness, 'codex')
@@ -1200,7 +1203,7 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     assert.equal(haiku.harness, 'claude_code')
     assert.equal(haiku.model, 'claude-haiku-5-5')
     const grok = await prisma.teammate.findUniqueOrThrow({ where: { id: grokMate.id } })
-    assert.equal(grok.harness, 'pi')
+    assert.equal(grok.harness, 'claude_code')
     assert.equal(grok.model, INCLUDED_DEFAULT_MODEL)
     const flag = await prisma.featureFlag.findUniqueOrThrow({ where: { key: 'pi_api_keys' } })
     assert.ok(flag.everyone || flag.workspaceIds.filter((w) => w === workspaceId).length === 1)
@@ -1209,7 +1212,7 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
     const [usable] = await usableAccounts(db, {
       memberId,
       computerId: cloud,
-      harness: 'pi',
+      harness: 'claude_code',
       model: INCLUDED_DEFAULT_MODEL,
     })
     assert.deepEqual(accountRef(usable!), {
@@ -1224,7 +1227,7 @@ describe('AI included credits', { skip: !database && 'no database answers' }, ()
       (await usableAccounts(db, { memberId, computerId: cloud, harness, model })).map((a) => a.id)
     assert.deepEqual(await ids('claude_code', 'claude-haiku-5-5'), [accounts[0]!.id])
     assert.deepEqual(await ids('claude_code', null), [])
-    assert.deepEqual(await ids('claude_code', 'claude-sonnet-5-5'), [])
+    assert.deepEqual(await ids('claude_code', 'claude-sonnet-5-5'), [accounts[0]!.id])
     assert.deepEqual(await ids('pi', 'claude-haiku-5-5'), [])
     assert.deepEqual(await ids('pi', 'openrouter/x-ai/grok-4.7'), [])
     assert.deepEqual(await ids('pi', 'openrouter/google/gemini-3.8-flash'), [accounts[0]!.id])

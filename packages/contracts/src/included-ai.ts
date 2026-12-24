@@ -45,21 +45,71 @@ export type IncludedModel = {
   contextTokens: number
 }
 
-/**
- * The models AI included runs, the default first: models that work well on long agent sessions at
- * a price $10 a month lasts on (a turn of a few dozen calls costs cents). Each through its own
- * harness: Pi for OpenRouter's catalog, Claude Code for Claude Haiku, Codex for GPT-6 Luna, one
- * included account for all. Larger Claude, GPT and Gemini models cost 10 to 50 times more: a member
- * brings their own account for those.
- */
+// Provider groups follow this order in the picker. Keep lower-cost choices for smaller balances.
 export const INCLUDED_MODELS: readonly IncludedModel[] = [
-  // Default: capable and very cheap ($0.07 in, $1.40 out per million on OpenRouter).
+  // Includes the one-hour cache write rate.
+  {
+    id: 'claude-sonnet-5-5',
+    harness: 'claude_code',
+    protocol: 'messages',
+    openRouterId: 'anthropic/claude-sonnet-5.5',
+    maxPrice: { input: 4, output: 15 },
+    maxOutput: 32_768,
+    contextTokens: 1_000_000,
+  },
+  {
+    id: 'claude-opus-5-5',
+    harness: 'claude_code',
+    protocol: 'messages',
+    openRouterId: 'anthropic/claude-opus-5.5',
+    maxPrice: { input: 8, output: 30 },
+    maxOutput: 32_768,
+    contextTokens: 1_000_000,
+  },
+  // Above 272k tokens, cache writes reach $5 and output reaches $15 per million.
+  {
+    id: 'gpt-6.2-sol',
+    harness: 'codex',
+    protocol: 'responses',
+    openRouterId: 'openai/gpt-6.2-sol',
+    maxPrice: { input: 5, output: 15 },
+    maxOutput: 32_768,
+    contextTokens: 1_050_000,
+  },
+  {
+    id: 'openrouter/google/gemini-4-argon',
+    harness: 'pi',
+    protocol: 'chat',
+    openRouterId: 'google/gemini-4-argon',
+    maxPrice: { input: 4, output: 20 },
+    maxOutput: 32_768,
+    contextTokens: 1_048_576,
+  },
+  {
+    id: 'openrouter/google/gemini-4-neon',
+    harness: 'pi',
+    protocol: 'chat',
+    openRouterId: 'google/gemini-4-neon',
+    maxPrice: { input: 4.5, output: 22.5 },
+    maxOutput: 32_768,
+    contextTokens: 1_048_576,
+  },
+  // GLM: capable and very cheap ($0.07 in, $1.40 out per million on OpenRouter).
   {
     id: 'openrouter/z-ai/glm-5.3',
     harness: 'pi',
     protocol: 'chat',
     openRouterId: 'z-ai/glm-5.3',
     maxPrice: { input: 0.11, output: 2.1 },
+    maxOutput: 32_768,
+    contextTokens: 1_048_576,
+  },
+  {
+    id: 'openrouter/z-ai/glm-5.4',
+    harness: 'pi',
+    protocol: 'chat',
+    openRouterId: 'z-ai/glm-5.4',
+    maxPrice: { input: 2.1, output: 6.6 },
     maxOutput: 32_768,
     contextTokens: 1_048_576,
   },
@@ -118,7 +168,7 @@ export const INCLUDED_MODELS: readonly IncludedModel[] = [
 ]
 
 /** What a teammate provisioned on AI included runs (ensureIncludedAI). */
-export const INCLUDED_DEFAULT_MODEL = 'openrouter/z-ai/glm-5.3'
+export const INCLUDED_DEFAULT_MODEL = INCLUDED_MODELS[0]!.id
 
 /** The model AI included runs for a teammate's model id (its harness's own), or undefined. */
 export const includedModel = (model: string | null | undefined) =>
