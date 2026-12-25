@@ -2385,6 +2385,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     manual: 'Retry can recover an idle chat interrupted between answers',
     continue: 'A new prompt follows the remaining answer in an idle chat',
     waiting: 'Reconnect restores an interrupted retry when the first turn asks another question',
+    split: 'Reconnect waits for the last completion when multiple turns arrive in separate batches',
     late: 'Reconnect restores an interrupted retry when the first completion arrives after welcome',
     shutdown: 'Reconnect delivers the second answer after shutdown between retry turns',
     held: 'Reconnect waits for workspace release before restoring an interrupted retry',
@@ -2392,7 +2393,9 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     test(title, async () => {
       const restart = mode === 'restart'
       const interleaved = mode === 'interleaved'
-      const shutdown = ['shutdown', 'held', 'manual', 'continue', 'waiting', 'late'].includes(mode)
+      const split = mode === 'split'
+      const shutdown =
+        split || ['shutdown', 'held', 'manual', 'continue', 'waiting', 'late'].includes(mode)
       const delayed: Event[] = []
       let stopping: Promise<void> | undefined
       const deferred = mode === 'deferred'
@@ -2429,7 +2432,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           callSchedule: async (sessionId: string, teammateId: string, call: any) => {
             started.resolve()
             await gate.promise
-            if (shutdown && !stopping && received.length === 1) {
+            if (shutdown && !stopping && received.length === (split ? 2 : 1)) {
               stopping = runner.stop()
               return { allowed: true }
             }
@@ -2511,7 +2514,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       }
       const runner = makeRunner()
       const qs = deferred || mixed || leading ? ['color'] : ['color', 'shape']
-      const responders = [ids.riley, restart ? ids.cody : ids.riley]
+      if (split) qs.push('size')
+      const responders = [ids.riley, restart ? ids.cody : ids.riley, ids.riley]
       const { joinThread } = await import('../src/work.js')
       if (restart) await joinThread(db, id, [ids.cody])
       try {
@@ -2633,6 +2637,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             output.some((e) => e.type === 'question.answered'),
             false,
           )
+          if (split)
+            delayed.push(...output.splice(output.findIndex((e) => e.type === 'turn.completed')))
           await emit(id, ...output.splice(0))
           return command
         }
@@ -2648,10 +2654,13 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         if (shutdown) {
           assert.ok(stopping)
           await stopping
-          assert.deepEqual(received, [ids.riley + '/color'])
+          assert.deepEqual(
+            received,
+            split ? [ids.riley + '/color', ids.riley + '/shape'] : [ids.riley + '/color'],
+          )
           assert.equal(
             (await row(id)).status,
-            mode === 'waiting' ? 'waiting' : mode === 'late' ? 'running' : 'idle',
+            mode === 'waiting' ? 'waiting' : mode === 'late' || split ? 'running' : 'idle',
           )
           await until(
             async () =>
@@ -2678,7 +2687,15 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             assert.deepEqual(restored(), [])
             close()
             await connectRunner()
-            if (mode === 'late') {
+            if (split) {
+              await emit(
+                id,
+                ...delayed.splice(0, delayed.findIndex((e) => e.type === 'turn.started') + 1),
+              )
+              assert.equal((await row(id)).status, 'running')
+              assert.deepEqual(restored(), [])
+            }
+            if (mode === 'late' || split) {
               await emit(id, ...delayed)
               await until(() => restored().length > 0, 'remaining answer after late completion')
             }
@@ -2693,7 +2710,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           assert.equal(restored().length, 1)
           assert.deepEqual(
             restored()[0]!.projectInputs.map((p: any) => p.input.questionId),
-            ['shape'],
+            [qs.at(-1)],
           )
           const fresh = makeRunner()
           fresh.handle(restored()[0])

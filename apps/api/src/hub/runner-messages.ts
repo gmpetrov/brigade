@@ -69,6 +69,7 @@ import { readableEvents, storableForms, storableJson } from '../storable-json.js
 import { handleTaskCall } from '../legacy-tasks.js'
 import { noteLoggedResponses, noteTokenUsage, noteUsageRun } from '../usage.js'
 import { handoffThread, recoverProjectInputs, titleThread } from '../work.js'
+import { perHub } from './context.js'
 import type { RunnerConn } from './host.js'
 import {
   failureCounted,
@@ -386,7 +387,10 @@ async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
 
 // A runner flushes unsent events after welcome. One of these turns may
 // already have finished offline, leaving the next input undelivered.
-const runningChatsAtHello = new WeakMap<RunnerConn, Set<string>>()
+const runningChatsAtHello = perHub(
+  'running-chats-at-hello',
+  () => new WeakMap<RunnerConn, Set<string>>(),
+)
 
 /** A runner said hello: it is its computer's connection now, and is told what to carry on. */
 async function hello(
@@ -507,7 +511,7 @@ async function hello(
     select: { id: true, status: true, side: true, chatOfProjectId: true },
   })
   if (!fenced && !oldForChats)
-    runningChatsAtHello.set(
+    runningChatsAtHello().set(
       conn,
       new Set(
         inProgress.filter((s) => s.chatOfProjectId && s.status === 'running').map((s) => s.id),
@@ -1062,18 +1066,22 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     }
     // A thread at the top others follow (follow_thread): the end of its turn tells them.
     else void noteFollowedEvents(session, fresh).catch(console.error)
-    // Recheck the first completion only for chats still running at hello.
-    // Once its events are applied this connection can see what remains.
+    // Replay may span several batches. A completion followed by another
+    // start in the same batch still leaves the chat running.
     if (
       session.chatOfProjectId &&
+      (status === 'idle' || status === 'waiting') &&
       fresh.some((e) => e.event.type === 'turn.completed') &&
-      runningChatsAtHello.get(conn)?.delete(session.id) &&
+      runningChatsAtHello().get(conn)?.has(session.id) &&
       hub.runners.get(conn.computerId) === conn
-    )
-      await recoverProjectInputs(scoped(session), {
-        id: session.id,
-        computerId: conn.computerId,
-      }).catch(console.error)
+    ) {
+      try {
+        await recoverProjectInputs(scoped(session), { id: session.id, computerId: conn.computerId })
+        runningChatsAtHello().get(conn)?.delete(session.id)
+      } catch (error) {
+        console.error(`chat ${session.id}: retry recovery after reconnect failed`, error)
+      }
+    }
     // A project chat's turn ended: what came for it meanwhile goes now. Not awaited.
     void noteChatEvents(session, fresh).catch(console.error)
     // A dry run's event is done once its turn ends: the next one starts.
