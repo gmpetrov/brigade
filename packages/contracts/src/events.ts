@@ -649,6 +649,8 @@ export const AgentEvent = z.discriminatedUnion('type', [
   z.object({
     ...base,
     type: z.literal('approval.resolved'),
+    /** Project chat decision command, paired with the turn that accepts it. */
+    projectDecisionId: z.string().optional(),
     approvalId: z.string(),
     approved: z.boolean(),
     memberId: z.string().nullable(),
@@ -664,6 +666,8 @@ export const AgentEvent = z.discriminatedUnion('type', [
   z.object({
     ...base,
     type: z.literal('question.answered'),
+    /** Project chat decision command, paired with the turn that accepts it. */
+    projectDecisionId: z.string().optional(),
     questionId: z.string(),
     answer: QuestionAnswer,
     memberId: z.string().nullable(),
@@ -685,6 +689,8 @@ export const AgentEvent = z.discriminatedUnion('type', [
   z.object({
     ...base,
     type: z.literal('ticket.answered'),
+    /** Project chat decision command, paired with the turn that accepts it. */
+    projectDecisionId: z.string().optional(),
     requestId: z.string(),
     answer: TicketAnswer,
     memberId: z.string().nullable(),
@@ -742,6 +748,8 @@ export const AgentEvent = z.discriminatedUnion('type', [
   z.object({
     ...base,
     type: z.literal('turn.started'),
+    /** Project chat decision command, paired with the turn that accepts it. */
+    projectDecisionId: z.string().optional(),
     teammateId: z.string(),
     /** The account it runs on; usage and sign-in problems after this belong to it. */
     accountId: z.string(),

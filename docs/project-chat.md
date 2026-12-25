@@ -66,7 +66,9 @@ This queue is separate from Board lists and ordinary threads.
 
 `apps/api/src/project-tasks.ts` serializes edits and assignment on the same tree lock as worker
 creation. A follow-up checks the assignment version in the transaction that queues the message.
-The lead cannot take the task back while that message is waiting to reach its worker.
+A cap ticket reserves the assignment until denial or until approval and the command commit
+together. The lead cannot take the task back until the worker has applied the read or cancellation
+to its status. An event stored beyond a gap in the sequence does not count.
 `update_project_task` requires the current version. Dependencies can only reference
 distinct tasks in this chat. The server rejects cycles and unfinished prerequisites at activation,
 delegation and completion. A missing dependency stays blocked until the lead revises it.
@@ -154,8 +156,9 @@ An owner or admin can pause all project chats from Project work. This persists o
 blocks new chats, handovers, lead prompts and delegation, and requests an interrupt for active
 leads. A disconnected computer may not receive the interrupt immediately. Runners check
 `project_turn` before invoking a lead, including locally queued turns and retries. A turn blocked
-or interrupted during this check shows a retryable error. Retry sends the waiting input,
-including an answer to a question, to the teammate that was about to respond. Questions and
+or interrupted during this check shows a retryable error. Each accepted decision keeps its own
+ID until its original teammate starts the turn or stores the answer for later. Retry sends the
+remaining decisions in order in one command, even after a runner restart. Questions and
 approvals on the lead stay open during a pause. Existing workers continue independently.
 Reports stay pending. A pending command gets a fresh 24 hours for delivery after Resume,
 without changing its place in line. An interrupted lead gets one reminder to verify unfinished work,

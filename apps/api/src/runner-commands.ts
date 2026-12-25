@@ -106,6 +106,15 @@ export async function keepCommand(
     if (task && sessionId) {
       await prisma.$transaction(async (tx) => {
         await claimFollowUp(tx, sessionId, task)
+        if (task.capApproval) {
+          const { ticketId, memberId } = task.capApproval
+          const closed = await tx.ticket.updateMany({
+            where: { id: ticketId, sessionId, type: 'cap', status: 'open' },
+            data: { status: 'approved', resolvedAt: new Date(), resolvedByMemberId: memberId },
+          })
+          if (!closed.count)
+            throw new HTTPException(409, { message: 'This cap was already decided.' })
+        }
         await tx.runnerCommand.create({ data: row })
       })
       return 'kept'
@@ -190,7 +199,7 @@ export async function commandExpired(id: string) {
 export function blockedPiCommand(message: DurableCommand) {
   if (!('thread' in message)) return false
   const specs =
-    message.type === 'thread.prompt' ? [message.thread, ...message.then] : [message.thread]
+    'then' in message && message.then ? [message.thread, ...message.then] : [message.thread]
   return specs.some(
     (spec) =>
       spec.teammate?.harness === 'pi' &&
@@ -341,7 +350,7 @@ export async function asOfNow(computerId: string, message: DurableCommand) {
     return { ...message, moved }
   }
   if (!moved || message.thread.moved?.at === moved.at) return message
-  if (message.type === 'thread.prompt')
+  if ('then' in message && message.then)
     return {
       ...message,
       thread: { ...message.thread, moved },

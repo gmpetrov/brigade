@@ -11,6 +11,7 @@ import {
   type Question,
   type QuestionAnswer,
   type ThreadAttachmentRef,
+  type ThreadPrompt,
   type TicketAnswer,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
@@ -690,6 +691,7 @@ type TicketPayload = {
   asks?: Ask[]
   /** A turn held back by a cap, and who answers it. */
   pending?: {
+    projectTask?: ThreadPrompt['projectTask']
     text: string
     memberId: string | null
     teammateIds?: string[]
@@ -790,7 +792,39 @@ export async function resolveTicket(
     if (payload.connectionId) {
       return { ok: true, live: await decideTicket(scope, ticket.id, input) }
     }
-    await close(input.approved ? 'approved' : 'denied')
+    const assignment = payload.pending?.projectTask
+    if (input.approved && assignment && ticket.sessionId && payload.pending) {
+      // The open ticket reserves the worker. Notes or priority may have changed
+      // since the cap was reached. Recheck this snapshot when queuing the command
+      // and close the ticket in that same transaction (keepCommand).
+      const thread = await loadThread(db, ticket.sessionId)
+      const task = await db.projectChatTask.findFirst({
+        where: {
+          id: assignment.id,
+          chatId: assignment.chatId,
+          threadId: thread.id,
+          state: 'delegated',
+        },
+        select: { version: true },
+      })
+      if (!task) throw new HTTPException(409, { message: 'This task has changed hands.' })
+      const sent = await promptThread(db, scope, thread, payload.pending, {
+        skipCaps: true,
+        commandId: 'project-cap-' + ticket.id,
+        projectTask: {
+          ...assignment,
+          version: task.version,
+          capApproval: { ticketId: ticket.id, memberId: scope.memberId },
+        },
+      })
+      if (sent === 'offline')
+        throw new HTTPException(409, {
+          message: 'That computer is offline. Try again when it connects.',
+        })
+    } else {
+      const closed = await close(input.approved ? 'approved' : 'denied')
+      if (!closed.count) throw new HTTPException(409, { message: 'This cap was already decided.' })
+    }
     await audit({
       ...scope,
       actor,
@@ -799,6 +833,7 @@ export async function resolveTicket(
       ...(input.reason ? { data: reason } : {}),
     })
     if (!ticket.sessionId) return { ok: true, live: false }
+    if (input.approved && assignment) return { ok: true, live: true }
     const thread = await loadThread(db, ticket.sessionId)
     if (input.approved && payload.pending) {
       const { commandId, ...pending } = payload.pending

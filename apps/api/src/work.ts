@@ -23,7 +23,7 @@ import { capLabel, turnCapReached } from './caps.js'
 import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
 import { scoped, type Scope, type ScopedDb } from './db.js'
 import { claimFollowUp } from './project-dispatch.js'
-import { unstartedInput } from './recovery.js'
+import { pendingProjectDecisions, unstartedInput } from './recovery.js'
 import { checkChat } from './project-chat-hold.js'
 import { refuseWhileDeleting } from './deletion-fence.js'
 import { describeError, hubs, threadUpdated } from './hub.js'
@@ -189,6 +189,7 @@ export async function promptThread(
               teammateId: teammate.id,
               pending: {
                 ...prompt,
+                ...(options.projectTask ? { projectTask: options.projectTask } : {}),
                 teammateIds: ids,
                 // Sent with its id once allowed, so it still reaches the thread once.
                 ...(options.commandId ? { commandId: options.commandId } : {}),
@@ -291,6 +292,7 @@ export async function retryThread(
     db.sessionEvent.findFirst({
       where: {
         sessionId: thread.id,
+        ...(thread.chatOfProjectId ? { seq: { lte: thread.lastSeq } } : {}),
         type: {
           in: ['turn.started', 'turn.completed', 'error', 'message.user', 'account.switched'],
         },
@@ -327,9 +329,41 @@ export async function retryThread(
       ? lastEvent
       : undefined
   if (admissionError) {
+    const decisions = await pendingProjectDecisions(db, thread)
+    if (decisions.length) {
+      // A retry can move to a new computer. Resolve every original responder
+      // before dispatching anything, and preserve the order of the answers.
+      const specs = new Map<string, Awaited<ReturnType<typeof specFor>>>()
+      for (const { teammateId } of decisions) {
+        if (specs.has(teammateId)) continue
+        const original = teammateIn(thread, teammateId)
+        if (original.id !== teammateId)
+          throw new HTTPException(409, {
+            message: 'A teammate who asked for a decision is no longer in this thread.',
+          })
+        specs.set(teammateId, await specFor(db, thread, { teammate: original }))
+      }
+      // One durable command: a disconnect, cap or retry cannot cut the list in two.
+      const [first, ...then] = specs.values()
+      const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
+        type: 'thread.retry',
+        commandId,
+        projectDecisions: decisions,
+        thread: first!,
+        ...(then.length ? { then } : {}),
+        error: retryError,
+        memberId,
+      })
+      if (sent === 'offline')
+        throw new HTTPException(409, {
+          message: 'That computer is offline. Start its runner and try again.',
+        })
+      return
+    }
     const input = await db.sessionEvent.findFirst({
       where: {
         sessionId: thread.id,
+        seq: { lte: thread.lastSeq },
         type: {
           in: [
             'turn.started',
@@ -345,7 +379,10 @@ export async function retryThread(
       orderBy: { seq: 'desc' },
       select: { data: true },
     })
-    unstarted = unstartedInput(input?.data as AgentEvent | undefined, 'beforeProjectTurn')
+    const boundary = input?.data as AgentEvent | undefined
+    if (boundary && 'projectDecisionId' in boundary && boundary.projectDecisionId)
+      throw new HTTPException(409, { message: 'The teammate already received this decision.' })
+    unstarted = unstartedInput(boundary, 'beforeProjectTurn')
   }
   const turn = started?.data as AgentEvent | undefined
   // A denied responder has no turn.started yet. The last started turn

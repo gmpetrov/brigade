@@ -224,6 +224,43 @@ export function unstartedInput(boundary?: AgentEvent, failedAt?: 'beforeProjectT
   return unstarted
 }
 
+/**
+ * The runner records answers as soon as they arrive. A later turn can be
+ * interrupted before the harness ever sees them. Pair each input with its
+ * own receipt, even if several answers preceded the first turn or the
+ * computer that received them has since been replaced.
+ */
+export async function pendingProjectDecisions(
+  db: ScopedDb,
+  thread: Pick<LoadedThread, 'id' | 'lastSeq'>,
+) {
+  const rows = await db.$queryRaw<{ data: AgentEvent }[]>`SELECT a.data
+    FROM "SessionEvent" a
+    WHERE a."sessionId"=${thread.id} AND a.seq<=${thread.lastSeq}
+      AND a.type IN ('question.answered','ticket.answered','approval.resolved')
+      AND a.data->>'projectDecisionId' IS NOT NULL
+      AND NOT EXISTS (
+        SELECT FROM "SessionEvent" r
+        WHERE r."sessionId"=a."sessionId" AND r.seq>a.seq
+          AND ((r.type='turn.started' AND r.data->>'projectDecisionId'=a.data->>'projectDecisionId')
+            OR (r.type='raw' AND r.data->>'source'='project.decision.kept'
+              AND r.data->>'value'=a.data->>'projectDecisionId'))
+      )
+    ORDER BY a.seq`
+  return rows.flatMap(({ data }) => {
+    if (
+      data.type !== 'question.answered' &&
+      data.type !== 'ticket.answered' &&
+      data.type !== 'approval.resolved'
+    )
+      return []
+    const input = unstartedInput(data, 'beforeProjectTurn')
+    return data.projectDecisionId && data.teammateId && input
+      ? [{ id: data.projectDecisionId, teammateId: data.teammateId, input }]
+      : []
+  })
+}
+
 export type PendingRetry = Omit<RetryToResume, 'thread'> & { teammateId?: string }
 
 /**

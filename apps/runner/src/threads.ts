@@ -480,6 +480,10 @@ type Thread = {
   toldNext: string
   /** Answers a person gave to a teammate's ask (a ticket, a question, an approval), by teammate id. */
   answers: Map<string, number>
+  /** Project decisions queued here or already taken by a harness, keyed by their original command. */
+  projectDecisions?: Set<string>
+  /** After an interrupted check, later answers must wait for this one to be retried. */
+  blockedDecision?: string
   /** Handoffs since a member last wrote. */
   handoffs: number
   /** Fires when the thread goes quiet, to take its memory. */
@@ -628,7 +632,7 @@ export class Threads {
     }
     if (command.type === 'thread.queued') return this.queued(command)
     const spec = command.thread
-    const specs = command.type === 'thread.prompt' ? [spec, ...command.then] : [spec]
+    const specs = 'then' in command && command.then ? [spec, ...command.then] : [spec]
     if (!SAFE_ID.test(spec.sessionId) || specs.some((s) => !SAFE_ID.test(s.teammate.id)))
       throw new Error('Invalid thread id')
     const at = new Date().toISOString()
@@ -647,7 +651,21 @@ export class Threads {
     }
     // Someone wrote, or a person asked: what goes on now is theirs, not a try planned before.
     if (command.type === 'thread.prompt') this.settleFailure(this.thread(spec.sessionId))
-    if (command.type === 'thread.retry') return this.retry(spec, command.error, command.unstarted)
+    if (command.type === 'thread.retry') {
+      if (spec.chat && command.projectDecisions?.length) {
+        // Several answers can be waiting at once, independently of the
+        // latest failure. Restore each one to the harness that asked.
+        const responders = new Map(specs.map((s) => [s.teammate.id, s]))
+        for (const { id, teammateId, input } of command.projectDecisions) {
+          const responder = responders.get(teammateId)
+          if (!responder?.chat || responder.sessionId !== spec.sessionId || input.kind === 'prompt')
+            throw new Error('Invalid project decision')
+          this.enqueue(responder, input, undefined, undefined, false, id)
+        }
+        return
+      }
+      return this.retry(spec, command.error, command.unstarted)
+    }
     if (command.type === 'thread.prompt' && command.handoff) {
       // Nobody wrote anything: each is told what was said since its last turn.
       for (const next of specs) this.enqueue(next, 'prompt', undefined, undefined, true)
@@ -705,11 +723,14 @@ export class Threads {
       this.harness(thread, spec).harness.holdsAnswer(answer)
         ? { waiting: true }
         : {}
+    const projectDecisionId = spec.chat ? command.commandId : undefined
+    if (projectDecisionId && thread.projectDecisions?.has(projectDecisionId)) return
     if (command.type === 'thread.answer') {
       input = { kind: 'answer', questionId: command.questionId, answer: command.answer }
       this.options.emit(spec.sessionId, {
         at,
         type: 'question.answered',
+        ...(projectDecisionId ? { projectDecisionId } : {}),
         teammateId: spec.teammate.id,
         questionId: command.questionId,
         answer: command.answer,
@@ -721,6 +742,7 @@ export class Threads {
       this.options.emit(spec.sessionId, {
         at,
         type: 'ticket.answered',
+        ...(projectDecisionId ? { projectDecisionId } : {}),
         teammateId: spec.teammate.id,
         requestId: command.requestId,
         answer: command.answer,
@@ -738,6 +760,7 @@ export class Threads {
       this.options.emit(spec.sessionId, {
         at,
         type: 'approval.resolved',
+        ...(projectDecisionId ? { projectDecisionId } : {}),
         teammateId: spec.teammate.id,
         approvalId: command.approvalId,
         approved: command.approved,
@@ -752,7 +775,7 @@ export class Threads {
       }
     }
     thread.answers.set(spec.teammate.id, (thread.answers.get(spec.teammate.id) ?? 0) + 1)
-    this.enqueue(spec, input)
+    this.enqueue(spec, input, undefined, undefined, false, projectDecisionId)
   }
 
   /**
@@ -1356,8 +1379,14 @@ export class Threads {
     prepare?: () => Promise<number | undefined | null | { upTo: number; spec: ThreadSpec }>,
     moot?: () => boolean,
     follows = false,
+    projectDecisionId?: string,
   ) {
     const thread = this.thread(spec.sessionId)
+    if (projectDecisionId) {
+      thread.projectDecisions ??= new Set()
+      if (thread.projectDecisions.has(projectDecisionId)) return
+      thread.projectDecisions.add(projectDecisionId)
+    }
     // A side chat's folder is its parent's: while it works there, that folder is in use (inUse).
     if (spec.side) this.sideParents.set(spec.sessionId, spec.side.parentId)
     const seat = this.harness(thread, spec)
@@ -1390,6 +1419,19 @@ export class Threads {
       // Told it gets its files ready (preparing, below), and whether a turn followed.
       let told = false
       let turnStarted = false
+      let kept = false
+      // An answer stored for later, or a redundant approval, needs no turn.
+      // Give it a durable receipt too so a subsequent Retry skips it.
+      const keptDecision = () => {
+        if (!projectDecisionId) return
+        this.options.emit(spec.sessionId, {
+          type: 'raw',
+          at: new Date().toISOString(),
+          source: 'project.decision.kept',
+          value: projectDecisionId,
+        })
+        kept = true
+      }
       try {
         // Taken over while waiting in the queue: the turn does not happen.
         if (thread.takeover) return
@@ -1479,18 +1521,27 @@ export class Threads {
         if (spec.chat) {
           const recovering =
             input !== 'prompt' && ['retry', 'lost', 'recover-prompt'].includes(input.kind)
-          let permission: { allowed?: boolean; news?: boolean } | undefined
+          const behind =
+            projectDecisionId &&
+            thread.blockedDecision &&
+            thread.blockedDecision !== projectDecisionId
+          let permission: { allowed?: boolean; news?: boolean; consumed?: boolean } | undefined
           // Stop must settle even if the permission RPC never returns. The
           // RPC only reads state, so a late reply cannot start this turn.
           const interrupted = aborted(controller.signal)
           for (const delay of [0, 250, 1000, 2500, 5000]) {
+            if (behind) break
             if (delay) await sleep(delay, undefined, { signal: controller.signal }).catch(() => {})
             if (this.stopping || controller.signal.aborted) break
             try {
               permission = (await Promise.race([
                 interrupted,
                 this.options.callSchedule(spec.sessionId, me, {
-                  operation: { name: 'project_turn', recovering },
+                  operation: {
+                    name: 'project_turn',
+                    recovering,
+                    ...(projectDecisionId ? { decisionId: projectDecisionId } : {}),
+                  },
                   toolCallId: turnId,
                   toolName: 'project_turn',
                   input: {},
@@ -1504,12 +1555,19 @@ export class Threads {
           // Shutdown hands the unfinished turn to welcome recovery. A
           // personal or workspace interrupt leaves a retryable input.
           if (this.stopping) return
+          if (permission?.consumed) {
+            kept = true
+            return
+          }
           if (controller.signal.aborted || permission?.allowed !== true) {
-            const message = controller.signal.aborted
-              ? 'Stopped before the project turn started. Retry to deliver the waiting input.'
-              : permission?.allowed === false
-                ? 'Project chats are paused. Retry after they resume.'
-                : 'Could not check whether project chats are paused. Retry when connected.'
+            if (projectDecisionId) thread.blockedDecision ??= projectDecisionId
+            const message = behind
+              ? 'An earlier decision is waiting. Retry to deliver the decisions in order.'
+              : controller.signal.aborted
+                ? 'Stopped before the project turn started. Retry to deliver the waiting input.'
+                : permission?.allowed === false
+                  ? 'Project chats are paused. Retry after they resume.'
+                  : 'Could not check whether project chats are paused. Retry when connected.'
             this.failed(thread, spec, message, false, undefined, input)
             this.options.emit(spec.sessionId, {
               beforeProjectTurn: true,
@@ -1562,7 +1620,7 @@ export class Threads {
         // continued with it, the turn would sit on whatever it waits on as though it ran.
         if (turn.kind === 'approval' && !(await seat.harness.awaitsApproval(turn.approvalId))) {
           console.warn(`thread ${spec.sessionId}: no turn waits on approval ${turn.approvalId}`)
-          return
+          return keptDecision()
         }
         // An answer that comes as a message while messages wait on a decision: kept until it is
         // made, then given (answersToGive, below).
@@ -1570,13 +1628,14 @@ export class Threads {
           (turn.kind === 'answer' || turn.kind === 'ticket') &&
           (await seat.harness.keepsAnswer(turn))
         )
-          return
+          return keptDecision()
         thread.failed?.quotaProbe?.start()
         turnStarted = true
         if (thread.running?.turnId === turnId) thread.running.started = true
         this.options.emit(spec.sessionId, {
           at: new Date().toISOString(),
           type: 'turn.started',
+          ...(projectDecisionId ? { projectDecisionId } : {}),
           teammateId: spec.teammate.id,
           accountId: spec.account.id,
           turnId,
@@ -1652,6 +1711,10 @@ export class Threads {
       } catch (error) {
         console.error(`thread ${spec.sessionId}: turn failed`, error)
       } finally {
+        if (projectDecisionId) {
+          if (!turnStarted && !kept) thread.projectDecisions?.delete(projectDecisionId)
+          else if (thread.blockedDecision === projectDecisionId) thread.blockedDecision = undefined
+        }
         started()
         // Its files are ready, and no turn follows (a thread taken back after a restart that
         // waits on a person, say): the thread stops showing them got ready.

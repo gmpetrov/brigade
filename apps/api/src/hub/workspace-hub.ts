@@ -688,7 +688,7 @@ export class WorkspaceHub {
     // updated one.
     if (
       'thread' in message &&
-      [message.thread, ...(message.type === 'thread.prompt' ? message.then : [])].some((spec) =>
+      [message.thread, ...('then' in message && message.then ? message.then : [])].some((spec) =>
         [spec.account, ...spec.fallbacks].some(
           (a) =>
             (a.provider === 'openrouter' && protocol < OPENROUTER_PROTOCOL) ||
@@ -1381,6 +1381,6 @@ export const connectionId = () => randomUUID()
 /** A command for a side chat (ThreadSpec.side): its thread's spec, or a later responder's, says so. */
 export const sidesFor = (message: DurableCommand) =>
   'thread' in message &&
-  [message.thread, ...(message.type === 'thread.prompt' ? message.then : [])].some(
+  [message.thread, ...('then' in message && message.then ? message.then : [])].some(
     (spec) => !!spec.side,
   )

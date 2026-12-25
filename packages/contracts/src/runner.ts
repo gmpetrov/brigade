@@ -1129,7 +1129,13 @@ export const ThreadPrompt = z.object({
   commandId: z.string(),
   /** API checks a lead's follow-up against this assignment when it queues the command. */
   projectTask: z
-    .object({ chatId: z.string(), id: z.string(), version: z.number().int() })
+    .object({
+      chatId: z.string(),
+      id: z.string(),
+      version: z.number().int(),
+      /** Close this cap ticket only when the assignment and command are saved together. */
+      capApproval: z.object({ ticketId: z.string(), memberId: z.string() }).optional(),
+    })
     .optional(),
   /** The teammate that answers first. */
   thread: ThreadSpec,
@@ -1514,6 +1520,17 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     type: z.literal('thread.retry'),
     /** A project turn blocked before it could consume its prompt or decision. */
     unstarted: RetryToResume.shape.unstarted,
+    /** Ordered inputs for one retry. One spec per additional responder, as for a prompt. */
+    projectDecisions: z
+      .array(
+        z.object({
+          id: z.string(),
+          teammateId: z.string(),
+          input: RetryToResume.shape.unstarted.unwrap(),
+        }),
+      )
+      .optional(),
+    then: z.array(ThreadSpec).optional(),
     commandId: z.string(),
     thread: ThreadSpec,
     /** The error the turn stopped on, as the thread shows it: the teammate is told it. */

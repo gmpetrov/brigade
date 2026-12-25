@@ -720,6 +720,27 @@ export async function handleScheduleCall(
     if (!session.chatOfProjectId) return fail('This is not a project chat.')
     if (session.chatPause || (await chatHeld(scope.workspaceId, session.startedByMemberId)))
       return done({ allowed: false })
+    if (op.decisionId) {
+      // A retry command can outlive its runner's acknowledgement. A replacement
+      // runner must not present an approval or answer a second time.
+      const received = await db.sessionEvent.findFirst({
+        where: {
+          sessionId: session.id,
+          OR: [
+            { type: 'turn.started', data: { path: ['projectDecisionId'], equals: op.decisionId } },
+            {
+              type: 'raw',
+              AND: [
+                { data: { path: ['source'], equals: 'project.decision.kept' } },
+                { data: { path: ['value'], equals: op.decisionId } },
+              ],
+            },
+          ],
+        },
+        select: { seq: true },
+      })
+      if (received) return done({ consumed: true })
+    }
     if (!op.recovering) return done({ allowed: true })
     // A restart forgets the local turn. Only a confirmed automatic prompt can be quiet.
     const last = await db.sessionEvent.findFirst({
