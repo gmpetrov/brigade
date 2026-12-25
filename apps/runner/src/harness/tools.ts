@@ -3424,7 +3424,7 @@ export function childTools(
         'same thing in the list you are given: send it more with `message_thread` instead. It sees nothing of ' +
         'this chat: write instructions that stand alone (the goal, inputs by name, where the result goes, what ' +
         'done looks like). Pass taskId and taskVersion to delegate a saved task with its notes and requests. For new work choose requestIds via project_requests. Each of its reports ' +
-        `comes to you. At most ${CHAT_THREADS_AT_WORK} at work at once, each with sub-threads of its own if it needs them.`
+        `comes to you after your turn ends. Return a status now if only waiting remains. Do not sleep or poll. At most ${CHAT_THREADS_AT_WORK} at work at once, each with sub-threads of its own if it needs them.`
       : 'Start work in a child thread (a sub-thread) of this one: a fresh context, on the accounts of the person in ' +
         'this thread, out of their sidebar and shown here. Do the work yourself unless it splits into parts that are ' +
         'independent, long, or need another computer or teammate; otherwise use your own sub-agents for parallel ' +
@@ -3721,7 +3721,11 @@ export function childTools(
                     'Last verified effects, paths and uncertainties. Never put secrets here.',
                   maxLength: 700,
                 },
-                next: { type: 'string', maxLength: 500 },
+                next: {
+                  type: 'string',
+                  maxLength: 500,
+                  description: 'Next step when resuming. Omit on finish.',
+                },
                 decision: { type: 'string', maxLength: 500 },
                 result: { type: 'string', maxLength: 500 },
                 expected: expectedField,
@@ -3731,13 +3735,19 @@ export function childTools(
               },
               required: ['taskId', 'version'],
             }),
-            execute: (input, { toolCallId }) =>
-              call({
-                operation: { ...input, name: 'update_project_task' },
+            execute: (input, { toolCallId }) => {
+              const operation = { ...input, name: 'update_project_task' as const }
+              // Finish clears the next step on the server. Codex may send an empty
+              // string to clear it, which would otherwise reject a valid result.
+              if (operation.action === 'finish' || (!operation.action && operation.result))
+                delete operation.next
+              return call({
+                operation,
                 toolCallId,
                 toolName: 'update_project_task',
                 input,
-              }),
+              })
+            },
           }),
           update_project_work: tool({
             description:

@@ -259,6 +259,7 @@ test('a chat’s lead is told how to lead, and never to declare it done; other t
   assert.match(chat, /## You lead the project “Launch”/)
   assert.match(chat, /including edits/)
   assert.match(chat, /save checkpoint and next/)
+  assert.match(chat, /Never use timers, sleep or repeated read_child/)
   assert.doesNotMatch(chat, /Hand over what changes code/)
   assert.doesNotMatch(chat, /^## Done$/m)
   assert.doesNotMatch(chat, /Do work in this thread by default/)
@@ -325,4 +326,25 @@ test('only leads can select request IDs and save project decisions', async () =>
     await tools[name]!.execute!(input as never, { toolCallId: name, messages: [] } as never)
   }
   assert.deepEqual(calls, [{ ...ops[0], wait: true }, ...ops.slice(1)])
+})
+
+test('a project task can finish with an empty next step, but yielding still needs one', async () => {
+  const { ScheduleOperation } = await import('@brigade/contracts')
+  const tools = childTools(async ({ operation }) => ScheduleOperation.parse(operation), {
+    child: false,
+    chat: true,
+  })
+  const send = async (input: object) =>
+    tools.update_project_task!.execute!(
+      input as never,
+      { toolCallId: 'finish', messages: [] } as never,
+    )
+  const task = { taskId: 'a', version: 5, checkpoint: 'Verified the discount' }
+  const finish = { ...task, name: 'update_project_task', result: '116.40' }
+  assert.deepEqual(await send({ ...task, action: 'finish', result: finish.result, next: '' }), {
+    ...finish,
+    action: 'finish',
+  })
+  assert.deepEqual(await send({ ...task, result: finish.result, next: ' ' }), finish)
+  await assert.rejects(send({ ...task, action: 'yield', next: '' }), /next/)
 })
