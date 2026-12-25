@@ -242,12 +242,17 @@ export async function pendingProjectInputs(
         AND type IN ('question.answered','ticket.answered','approval.resolved')
         AND data->>'projectInputId' IS NOT NULL
       UNION ALL
-      SELECT m.seq, e.seq, m.data, e.data->'projectMessage'->>'id', e.data->>'teammateId'
+      SELECT min(m.seq), e.seq, jsonb_build_object(
+        'type','message.user','messageId',e.data->'projectMessage'->>'messageId',
+        'text',string_agg(m.data->>'text', E'\\n\\n' ORDER BY m.seq)
+      ), e.data->'projectMessage'->>'id', e.data->>'teammateId'
       FROM "SessionEvent" e JOIN "SessionEvent" m
         ON m."sessionId"=e."sessionId" AND m.type='message.user' AND m.seq<e.seq
-        AND m.data->>'messageId'=e.data->'projectMessage'->>'messageId'
+        AND (m.data->>'messageId'=e.data->'projectMessage'->>'messageId'
+          OR m.data->>'projectJoinedTo'=e.data->'projectMessage'->>'messageId')
       WHERE e."sessionId"=${thread.id} AND e.seq<=${thread.lastSeq} AND e.type='error'
         AND e.data->'projectMessage' IS NOT NULL
+      GROUP BY e.seq, e.data->'projectMessage', e.data->>'teammateId'
     )
     SELECT data,id,"teammateId" FROM inputs i
     WHERE NOT EXISTS (
@@ -259,7 +264,10 @@ export async function pendingProjectInputs(
     )
     ORDER BY seq, received`
   return rows.flatMap(({ data, id, teammateId }) => {
-    const input = unstartedInput(data, 'beforeProjectTurn')
+    const input =
+      data.type === 'message.user'
+        ? { kind: 'prompt' as const, text: data.text, messageId: data.messageId }
+        : unstartedInput(data, 'beforeProjectTurn')
     return id && teammateId && input ? [{ id, teammateId, input }] : []
   })
 }

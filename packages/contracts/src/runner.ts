@@ -1221,7 +1221,11 @@ export const RetryToResume = z.object({
    */
   unstarted: z
     .discriminatedUnion('kind', [
-      z.object({ kind: z.literal('prompt'), text: z.string().optional() }),
+      z.object({
+        kind: z.literal('prompt'),
+        text: z.string().optional(),
+        messageId: z.string().optional(),
+      }),
       z.object({
         kind: z.literal('approval'),
         approvalId: z.string(),

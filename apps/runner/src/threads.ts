@@ -285,12 +285,10 @@ type Lost = { kind: 'lost'; running: boolean; ended: boolean }
 type Retry = { kind: 'retry'; error: string; background?: BackgroundWork[] }
 
 /** An unstarted prompt retried after a restart: prefers unseen log entries, falls back to the stored text. */
-type RecoverPrompt = { kind: 'recover-prompt'; text?: string }
+type RecoverPrompt = { kind: 'recover-prompt'; text?: string; messageId?: string }
 
 function recoverInput(input: RetryToResume['unstarted']) {
-  return input?.kind === 'prompt'
-    ? { kind: 'recover-prompt' as const, ...(input.text ? { text: input.text } : {}) }
-    : input
+  return input?.kind === 'prompt' ? { ...input, kind: 'recover-prompt' as const } : input
 }
 
 type Command = Extract<
@@ -401,7 +399,7 @@ type Message = {
 type Log = {
   /** Index of entries[0] since the thread began; older entries are dropped. */
   start: number
-  entries: LogEntry[]
+  entries: (LogEntry & { projectMessageId?: string })[]
   /** Per teammate: the index up to which it has been told. */
   seen: Record<string, number>
   /** The first thing a person said, kept once the entries are dropped past it. */
@@ -420,7 +418,7 @@ function firstAsk(log: Log): Indexed | undefined {
 }
 
 /** Add to the log, dropping its oldest entries past LOG_ENTRIES but keeping the first ask. */
-function push(log: Log, entry: LogEntry) {
+function push(log: Log, entry: Log['entries'][number]) {
   log.entries.push(entry)
   const drop = log.entries.length - LOG_ENTRIES
   if (drop > 0) {
@@ -1598,7 +1596,7 @@ export class Threads {
                   const told =
                     input === 'prompt'
                       ? await this.catchUp(spec, upTo)
-                      : (await this.catchUp(spec, undefined, true)) ||
+                      : (await this.catchUp(spec, undefined, true, input.messageId)) ||
                         input.text ||
                         (await this.catchUp(spec, undefined))
                   // A project chat's lead is told what its threads are at, each turn.
@@ -2107,7 +2105,7 @@ export class Threads {
       // Cancelled, or settled on the side, meanwhile.
       if (next.state !== 'queued') continue
       next.joined = true
-      last = { upTo: await this.show(thread, next), spec: next.specs[0]! }
+      last = { upTo: await this.show(thread, next, false, message.id), spec: next.specs[0]! }
       if (next.specs.length > 1) break
     }
     return last
@@ -2117,8 +2115,9 @@ export class Threads {
    * The message goes into the thread where its teammate reads it, and into the
    * log the teammates are told from. Resolves to the log's end just after it.
    */
-  private show(thread: Thread, message: Message, steered = false) {
+  private show(thread: Thread, message: Message, steered = false, joinedTo?: string) {
     const spec = message.specs[0]!
+    const projectMessageId = spec.chat ? (joinedTo ?? message.id) : undefined
     message.state = steered ? 'steered' : 'shown'
     // Theirs once a person writes in it (Seat.news).
     if (message.memberId !== null) {
@@ -2132,6 +2131,7 @@ export class Threads {
       text: message.text,
       memberId: message.memberId,
       messageId: message.id,
+      ...(spec.chat && joinedTo ? { projectJoinedTo: joinedTo } : {}),
       ...(steered ? { steered: true } : {}),
       // Given to the turn from its side reply: a page of the thread starting here still shows it.
       ...(steered && message.reply
@@ -2151,8 +2151,16 @@ export class Threads {
             `Brigade, to ${spec.teammate.name}`,
             this.promptText(message, spec),
             spec.teammate.id,
+            projectMessageId,
           )
-        : this.note(spec, null, 'A member', this.promptText(message, spec))
+        : this.note(
+            spec,
+            null,
+            'A member',
+            this.promptText(message, spec),
+            undefined,
+            projectMessageId,
+          )
     return message.upTo
   }
 
@@ -2812,12 +2820,19 @@ export class Threads {
    * the thread goes as is, so a thread with one teammate reads as before.
    * `onlyNew`: nothing at all when it has seen everything.
    */
-  private async catchUp(spec: ThreadSpec, upTo?: number, onlyNew = false) {
+  private async catchUp(spec: ThreadSpec, upTo?: number, onlyNew = false, messageId?: string) {
     const thread = this.thread(spec.sessionId)
     const log = await thread.log
     const me = spec.teammate.id
     const known = me in log.seen
     const told = log.seen[me] ?? 0
+    if (messageId) {
+      // A retry reads only through its own group of messages. If the
+      // log didn't move with the runner, use the group's saved text.
+      const last = log.entries.findLastIndex((e) => e.projectMessageId === messageId)
+      if (last < 0) return ''
+      upTo = log.start + last + 1
+    }
     const end = Math.min(upTo ?? Infinity, log.start + log.entries.length)
     const from = Math.max(log.seen[me] ?? 0, log.start)
     const unseen = log.entries
@@ -2862,10 +2877,23 @@ export class Threads {
    * Remember what was said in the thread, for the teammates that did not see
    * it. Resolves to the log's end just after it. `to`: Brigade wrote it, to that teammate.
    */
-  private note(spec: ThreadSpec, by: string | null, name: string, text: string, to?: string) {
+  private note(
+    spec: ThreadSpec,
+    by: string | null,
+    name: string,
+    text: string,
+    to?: string,
+    projectMessageId?: string,
+  ) {
     const thread = this.thread(spec.sessionId)
     const log = thread.log.then((log) => {
-      push(log, to ? { by, name, text, note: true, to } : { by, name, text })
+      push(log, {
+        by,
+        name,
+        text,
+        ...(to ? { note: true as const, to } : {}),
+        ...(projectMessageId ? { projectMessageId } : {}),
+      })
       // What the speaker has seen moves only when it is told (catchUp): a message
       // that came in while it was replying is still unseen. Its own lines are skipped there.
       if (by && !(by in log.seen)) log.seen[by] = log.start + log.entries.length

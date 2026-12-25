@@ -36,7 +36,7 @@ import { decideActivation } from './playbooks.js'
 import { decideSkillProposal } from './skills.js'
 import { decideMissionAction, type MissionActionPayload } from './initiatives.js'
 import { loadThread, noteAsker, specFor, teammateIn } from './thread-spec.js'
-import { handBack, joinThread, promptThread } from './work.js'
+import { handBack, joinThread, promptThread, resumeProjectInputs } from './work.js'
 
 /**
  * A person answers the harness's question. Answers go to the thread as its
@@ -85,6 +85,7 @@ export async function answerQuestion(
   // What they answer the teammate goes on with (a decline's note too): they ask in it too.
   if (answer.action !== 'declined' || answer.note?.trim())
     await noteAsker(db, thread.id, scope.memberId)
+  await resumeProjectInputs(db, thread, scope.memberId)
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
     type: 'thread.answer',
     commandId: randomUUID(),
@@ -369,6 +370,7 @@ async function answerClaimed(
     throw new HTTPException(409, {
       message: 'This ticket is being answered, or was just answered. Reload to see it.',
     })
+  await resumeProjectInputs(db, thread, scope.memberId)
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
     type: 'thread.ticket',
     commandId: randomUUID(),
@@ -923,6 +925,7 @@ export async function resolveTicket(
     const thread = await loadThread(db, ticket.sessionId)
     // Allowed, or told why not: they ask in it too.
     if (input.approved || input.reason) await noteAsker(db, thread.id, scope.memberId)
+    await resumeProjectInputs(db, thread, scope.memberId)
     const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
       type: 'thread.approval',
       commandId: randomUUID(),

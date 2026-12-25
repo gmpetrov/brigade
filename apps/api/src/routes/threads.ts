@@ -146,6 +146,7 @@ import {
 import { movePublic, requestMove } from '../move.js'
 import {
   handBack,
+  resumeProjectInputs,
   retryThread,
   joinThread,
   mentionedTeammates,
@@ -2024,6 +2025,7 @@ export const threads = new Hono<AppEnv>()
     }
     // Allowed, or told why not: they ask in it too.
     if (input.approved || input.reason) await noteAsker(db, thread.id, scope.memberId)
+    await resumeProjectInputs(db, thread, scope.memberId)
     await deliver(thread.computer, {
       type: 'thread.approval',
       commandId: randomUUID(),

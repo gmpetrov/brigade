@@ -2111,7 +2111,45 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       JSON.stringify({ task: result.task?.state, worker: (await row(threadId)).status }),
     )
   })
+  test('a denied retry of a turn that started with a decision can be retried again', async () => {
+    const { id } = await chat()
+    await ends(id, { waiting: true })
+    const projectInputId = randomUUID()
+    await emit(
+      id,
+      {
+        type: 'question.answered',
+        questionId: 'color',
+        teammateId: ids.riley,
+        memberId: ids.member,
+        projectInputId,
+        answer: { action: 'declined' },
+      },
+      { type: 'turn.started', teammateId: ids.riley, accountId: ids.account, projectInputId },
+      { type: 'error', teammateId: ids.riley, message: 'Turn failed' },
+    )
+    const retry = async () => {
+      const res = await request('/threads/' + id + '/retry', 'POST', {})
+      assert.equal(res.status, 200, await res.clone().text())
+      const command = sent.findLast((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+      assert.ok(command)
+      assert.equal(command.unstarted, undefined)
+      assert.equal(command.projectInputs, undefined)
+    }
+    await retry()
+    await emit(id, {
+      type: 'error',
+      beforeProjectTurn: true,
+      teammateId: ids.riley,
+      message: 'Admission failed',
+    })
+    await retry()
+  })
+
   for (const [mode, title] of Object.entries({
+    later: 'A new answer after a restart delivers the earlier blocked answer first',
+    pair: 'Retry delivers two blocked messages exactly once in their own turns',
+    grouped: 'Retry keeps joined messages together on a runner without the log',
     same: 'Retry keeps both accepted answers when paused during the first preflight',
     restart: 'Retry keeps both accepted answers across restarts and a second pause',
     deferred: 'Retry restores an answer released by approval but paused before delivery',
@@ -2122,8 +2160,11 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     test(title, async () => {
       const restart = mode === 'restart'
       const deferred = mode === 'deferred'
-      const leading = mode === 'leading'
-      const mixed = mode === 'mixed'
+      const later = mode === 'later'
+      const pair = mode === 'pair'
+      const leading = mode === 'leading' || pair
+      const grouped = mode === 'grouped'
+      const mixed = mode === 'mixed' || grouped
       const write = mode === 'write'
       const { id } = await chat()
       const { mkdir, mkdtemp, rm } = await import('node:fs/promises')
@@ -2143,6 +2184,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       let denySecond = restart || deferred
       const held: any[] = []
       const freshText = 'Continue with the answers above.'
+      const more = 'Then summarize the decision.'
+      const texts: string[] = []
       const makeRunner = () => {
         const runner: any = new Threads({
           concurrency: 4,
@@ -2177,8 +2220,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           attachments: { deliver: async () => [] },
           context: { memoryFor: () => ({ workspace: '', teammate: '' }) },
         } as never)
-        runner.note = async () => 1
-        runner.catchUp = async () => (write ? freshText : '')
+        if (!pair) {
+          runner.note = async () => 1
+          runner.catchUp = async () => (write ? freshText : '')
+        }
         runner.memoryNews = () => ''
         runner.harness = (_: unknown, spec: any) => {
           const seat = {
@@ -2197,7 +2242,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
               holdsMessages: async () => false,
               awaitingPerson: async () => false,
               run: async (input: any) => {
-                if (input.kind === 'prompt') assert.ok(input.text.includes(freshText))
+                if (input.kind === 'prompt') texts.push(input.text)
                 received.push(spec.teammate.id + '/' + (input.questionId ?? input.kind))
                 output.push({ type: 'turn.completed', finishReason: 'stop' })
                 return { status: 'idle' }
@@ -2230,10 +2275,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             questions: [{ id: questionId, question: questionId + '?', allowFreeForm: true }],
           })),
         )
-        const sendMessage = () =>
+        const sendMessage = (text = freshText) =>
           runner.handle({
             ...prompts(id)[0],
-            text: freshText,
+            text,
             commandId: randomUUID(),
             messageId: randomUUID(),
           })
@@ -2241,7 +2286,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           sendMessage()
           await started.promise
         }
-        for (const questionId of qs) {
+        const giveAnswer = async (target: any, questionId: string) => {
+          const from = sent.length
           const res = await request('/threads/' + id + '/answers', 'POST', {
             questionId,
             answer: {
@@ -2255,23 +2301,26 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             },
           })
           assert.equal(res.status, 200, await res.clone().text())
-          runner.handle(
-            sent.find(
-              (m) =>
-                m.type === 'thread.answer' &&
-                m.thread.sessionId === id &&
-                m.questionId === questionId,
-            ),
-          )
+          for (const m of sent.slice(from)) {
+            if (
+              (m.type === 'thread.retry' || m.type === 'thread.answer') &&
+              m.thread.sessionId === id
+            )
+              target.handle(m)
+          }
           await started.promise
         }
+        const initial = later ? qs.slice(0, 1) : qs
+        for (const questionId of initial) await giveAnswer(runner, questionId)
         assert.equal(
           await db.ticket.count({
             where: { sessionId: id, type: 'question', status: 'resolved' },
           }),
-          qs.length,
+          initial.length,
         )
+        if (pair) sendMessage(more)
         if (mixed) sendMessage()
+        if (grouped) sendMessage(more)
         if (deferred) {
           gate.resolve()
           await runner.threads.get(id).queue
@@ -2300,6 +2349,13 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           assert.equal((await request('/projects/chat/hold', 'PUT', { paused: false })).status, 200)
         }
         assert.equal((await row(id)).status, 'failed')
+        if (later) {
+          const second = makeRunner()
+          await giveAnswer(second, 'shape')
+          await second.threads.get(id).queue
+          assert.deepEqual(received, [ids.riley + '/color', ids.riley + '/shape'])
+          return
+        }
         const retry = async (target: any) => {
           const before = sent.length
           const res = write
@@ -2327,7 +2383,9 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           await emit(id, ...output.splice(0))
           return command
         }
-        const firstRetry = await retry(restart || write || deferred ? makeRunner() : runner)
+        const firstRetry = await retry(
+          restart || write || deferred || grouped ? makeRunner() : runner,
+        )
         if (restart) {
           assert.deepEqual(received, [ids.riley + '/color'])
           assert.equal((await row(id)).status, 'failed')
@@ -2337,8 +2395,14 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         const expected = qs.map((q, i) => responders[i] + '/' + q)
         if (deferred) expected.unshift(ids.riley + '/approval')
         if (leading) expected.unshift(ids.riley + '/prompt')
-        if (mixed || write) expected.push(ids.riley + '/prompt')
+        if (mixed || write || pair) expected.push(ids.riley + '/prompt')
         assert.deepEqual(received, expected)
+        if (leading || mixed || write) assert.ok(texts[0]?.includes(freshText))
+        if (grouped) assert.ok(texts[0]?.includes(freshText + '\n\n' + more))
+        if (pair) {
+          assert.equal(texts[0]?.includes(more), false)
+          assert.ok(texts[1]?.includes(more))
+        }
         const { pendingProjectInputs } = await import('../src/recovery.js')
         assert.deepEqual(await pendingProjectInputs(db, await row(id)), [])
         // An old command arriving again on a replacement computer must

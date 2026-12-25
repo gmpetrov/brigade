@@ -222,12 +222,7 @@ export async function promptThread(
   )
   const [first, ...then] = specs
   const commandId = options.commandId ?? randomUUID()
-  if (
-    thread.chatOfProjectId &&
-    thread.status === 'failed' &&
-    prompt.memberId === thread.startedByMemberId
-  )
-    await queueProjectInputs(db, thread, prompt.memberId, 'pending-' + commandId)
+  if (prompt.memberId) await resumeProjectInputs(db, thread, prompt.memberId, commandId)
   let sent: Awaited<ReturnType<typeof promptThread>>
   try {
     sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
@@ -266,8 +261,18 @@ export async function promptThread(
   return sent
 }
 
-// A new member message also resumes a failed chat. Send decisions that
-// were accepted before the interruption ahead of that message.
+// A new message, answer or approval can resume a failed chat on a fresh
+// runner. Restore anything it still owes before dispatching that input.
+export async function resumeProjectInputs(
+  db: ScopedDb,
+  thread: Thread,
+  memberId: string,
+  commandId: string = randomUUID(),
+) {
+  if (thread.chatOfProjectId && thread.status === 'failed')
+    await queueProjectInputs(db, thread, memberId, 'pending-' + commandId)
+}
+
 async function queueProjectInputs(
   db: ScopedDb,
   thread: Thread,
@@ -277,6 +282,8 @@ async function queueProjectInputs(
 ) {
   const inputs = await pendingProjectInputs(db, thread)
   if (inputs.length) {
+    if (memberId !== thread.startedByMemberId)
+      throw new HTTPException(403, { message: 'Only the owner can resume pending project work.' })
     // A retry can move to a new computer. Resolve every original responder
     // before dispatching anything, and preserve the order of the answers.
     const specs = new Map<string, Awaited<ReturnType<typeof specFor>>>()
@@ -399,7 +406,14 @@ export async function retryThread(
       select: { data: true },
     })
     const boundary = input?.data as AgentEvent | undefined
-    if (boundary && 'projectInputId' in boundary && boundary.projectInputId)
+    // A turn that did start may have failed later. Retry that turn normally
+    // without re-sending the answer that originally started it.
+    if (
+      boundary &&
+      boundary.type !== 'turn.started' &&
+      'projectInputId' in boundary &&
+      boundary.projectInputId
+    )
       throw new HTTPException(409, { message: 'The teammate already received this decision.' })
     unstarted = unstartedInput(boundary, 'beforeProjectTurn')
   }

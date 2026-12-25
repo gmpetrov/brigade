@@ -521,6 +521,8 @@ export const AgentEvent = z.discriminatedUnion('type', [
     attachments: z.array(MessageAttachment).optional(),
     /** The id the sender gave it; set when it was queued first (message.queued). */
     messageId: z.string().optional(),
+    /** The first message when a project turn reads several together. */
+    projectJoinedTo: z.string().optional(),
     /** Given to the teammate during its running turn rather than in a turn of its own. */
     steered: z.boolean().optional(),
     /** Noted while the teammate waits on a person's answer: it reads it then, so no turn starts now. */
