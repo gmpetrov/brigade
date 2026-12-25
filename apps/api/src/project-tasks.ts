@@ -1,6 +1,6 @@
 import type { ChatTask, ChatWork, ScheduleOperation, TaskPriority } from '@brigade/contracts'
 import type { Scope, ScopedDb } from './db.js'
-import { requestContext } from './project-work.js'
+import { computerQueue, requestContext } from './project-work.js'
 import { parentChanged } from './children.js'
 import { fireNow } from './wakeups.js'
 
@@ -172,11 +172,13 @@ async function syncQueue(
 async function workerBusy(tx: TaskTx, chatId: string, threadId: string) {
   await tx.$queryRaw`SELECT id FROM "Session" WHERE id=${threadId} AND "parentId"=${chatId} FOR UPDATE`
   const worker = await tx.session.findFirst({
-    where: { id: threadId, parentId: chatId, archivedAt: null },
+    where: { id: threadId, parentId: chatId },
     select: {
       status: true,
       controlledByMemberId: true,
-      report: true,
+      id: true,
+      lastSeq: true,
+      computer: { select: { name: true } },
       _count: {
         select: {
           runnerCommands: { where: { type: 'thread.prompt', status: 'pending' } },
@@ -192,7 +194,19 @@ async function workerBusy(tx: TaskTx, chatId: string, threadId: string) {
     ['running', 'starting', 'waiting', 'paused'].includes(worker.status) ||
     worker._count.tickets > 0 ||
     worker._count.children > 0 ||
-    (!worker.report && worker._count.runnerCommands > 0)
+    worker._count.runnerCommands > 0 ||
+    (await computerQueue([worker], tx)).has(threadId) ||
+    // A follow-up can be queued between turns, before the next slot update.
+    (
+      await tx.$queryRaw<{ pending: boolean }[]>`SELECT EXISTS (
+      SELECT FROM "SessionEvent" q WHERE q."sessionId"=${threadId}
+      AND q.type='message.queued' AND q.at >= NOW() - INTERVAL '7 days'
+      AND NOT EXISTS (SELECT FROM "SessionEvent" e
+        WHERE e."sessionId"=q."sessionId" AND e.seq>q.seq
+        AND e.type IN ('message.user','message.cancelled')
+        AND e.data->>'messageId'=q.data->>'messageId')
+    ) AS pending`
+    )[0]?.pending
   )
 }
 
@@ -320,7 +334,13 @@ export async function changeTask(
         delete work.next
       }
       if (unmet && state !== 'paused' && state !== 'queued') return { error: blocked }
-      if (task.threadId && task.state !== state && (await workerBusy(tx, chat.id, task.threadId)))
+      // An earlier worker can be busy on unrelated work after the lead took over.
+      if (
+        task.threadId &&
+        task.state !== state &&
+        (state === 'delegated' || task.state === 'delegated') &&
+        (await workerBusy(tx, chat.id, task.threadId))
+      )
         return {
           error:
             'The worker is still busy or waiting for input. Resolve that before transferring or finishing.',
@@ -391,4 +411,51 @@ export async function assignTask(
     })
   }
   return null
+}
+
+/** Undo only a definitively undelivered assignment. A recorded command can
+ * still run. A worker someone has used or reassigned is no longer ours to drop. */
+export async function undoAssignment(
+  db: ScopedDb,
+  chat: Chat,
+  threadId: string,
+  previous?: ChatTask,
+) {
+  return db.$transaction(async (tx) => {
+    await lockTasks(tx, chat.id)
+    const rows = await taskRows(tx, chat.id)
+    const assigned = rows.find((t) => t.threadId === threadId)
+    if (
+      !assigned ||
+      assigned.state !== 'delegated' ||
+      assigned.id !== (previous?.id ?? threadId) ||
+      assigned.version !== (previous?.version ?? 0) + 1
+    )
+      return false
+    const removed = await tx.session.deleteMany({
+      where: {
+        id: threadId,
+        parentId: chat.id,
+        status: { in: ['failed', 'starting'] },
+        lastSeq: 0,
+        runnerCommands: { none: {} },
+        children: { none: {} },
+        tickets: { none: {} },
+        events: { none: {} },
+      },
+    })
+    if (!removed.count) return false
+    // Deleting the empty session cleared the optional threadId, not the task.
+    if (!previous && !rows.some((t) => t.work.dependsOn.includes(assigned.id))) {
+      await tx.projectChatTask.delete({ where: { id: assigned.id } })
+    } else {
+      const restore = previous?.state === 'active' && !rows.some((t) => t.state === 'active')
+      await tx.projectChatTask.update({
+        where: { id: assigned.id },
+        data: { state: restore ? 'active' : 'queued', version: { increment: 1 } },
+      })
+      await syncQueue(tx, chat, await taskRows(tx, chat.id), true)
+    }
+    return true
+  })
 }

@@ -127,7 +127,7 @@ import {
 } from '../project-chat.js'
 import { changeTask } from '../project-tasks.js'
 import { projectWork } from '../project-work.js'
-import { checkChat } from '../project-chat-hold.js'
+import { checkChat, checkDecision } from '../project-chat-hold.js'
 import { projectWhere, usableProject } from '../projects.js'
 import { localPreviewUrl } from '../preview-gateway.js'
 import {
@@ -1985,6 +1985,7 @@ export const threads = new Hono<AppEnv>()
     const { scope, db } = c.var
     const thread = await loadThread(db, c.req.param('id'))
     requireMayPrompt(scope, thread)
+    await checkDecision(thread)
     const input = await parseBody(c.req.raw, ResolveApproval)
     // The approval's ticket: a connector write (its id is the ticket's) or a harness request.
     const tickets = await db.ticket.findMany({
@@ -2921,6 +2922,10 @@ export const threads = new Hono<AppEnv>()
     const { summary } = c.req.header('content-type')?.startsWith('application/json')
       ? await parseBody(c.req.raw, MarkThreadDone)
       : {}
+    if (isChat(thread))
+      throw new HTTPException(409, {
+        message: 'A project chat stays open. Mark its tasks done instead.',
+      })
     await markDone(db, scope, thread, summary)
     return c.json({ ok: true })
   })

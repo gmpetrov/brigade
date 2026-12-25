@@ -26,9 +26,14 @@ let end: (...events: AgentEvent[]) => void = () => {}
 const told: string[] = []
 const seats: { news?: { said: boolean; ended: boolean }; parkTimer?: NodeJS.Timeout }[] = []
 const out: AgentEvent[] = []
+let allowed = false
+let checks = 0
 const threads = new Threads({
   concurrency: 4,
-  callSchedule: async (id: string) => ({ allowed: id !== 'suspended' }),
+  callSchedule: async (id: string) => {
+    if (id === 'unstable' && ++checks === 1) throw new Error('disconnected')
+    return { allowed: id !== 'suspended' || allowed, news: id === 'retry-news' }
+  },
   emit: (_: string, event: AgentEvent) => out.push(event),
   folders: {
     arrive: async () => undefined,
@@ -150,6 +155,56 @@ test('a project turn already on the runner respects a workspace pause before cal
     'workspace hold',
   )
   assert.equal(told.length, before)
+  allowed = true
+  retry('suspended')
+  await until(() => told.length > before, 'retry after release')
+  end(ended())
+  await until(() => out.slice(from).some((e) => e.type === 'turn.completed'), 'end')
+  assert.match(told.at(-1)!, /Current roster/)
+  assert.match(told.at(-1)!, /Queued before the pause/)
+})
+
+function retry(sessionId: string, unstarted?: object) {
+  threads.handle({
+    type: 'thread.retry',
+    commandId: 'retry-' + sessionId,
+    unstarted,
+    memberId: 'm1',
+    error: 'Project chats are paused. Retry after they resume.',
+    thread: {
+      sessionId,
+      teammate: riley,
+      teammates: [riley],
+      account: { id: 'acct' },
+      attachments: [],
+      chat: { roster: 'Current roster' },
+    },
+  } as never)
+}
+
+test('a brief disconnect retries admission before consuming the prompt', async () => {
+  await turn('unstable', 'Check this', 'm1', [ended()])
+  assert.equal(checks, 2)
+  assert.match(told.at(-1)!, /Check this/)
+})
+
+test('a new runner retries the held prompt without substituting an earlier conversation', async () => {
+  const before = told.length
+  const from = out.length
+  retry('cold-retry', { kind: 'prompt', text: 'Question before restart' })
+  await until(() => told.length > before, 'cold retry')
+  end(ended())
+  await until(() => out.slice(from).some((e) => e.type === 'turn.completed'), 'end')
+  assert.match(told.at(-1)!, /Current roster\n\nQuestion before restart$/)
+})
+test('recovered news can still finish quietly', async () => {
+  const before = told.length
+  const from = out.length
+  retry('retry-news')
+  await until(() => told.length > before, 'news retry')
+  end(endTurn, ended())
+  await until(() => out.slice(from).some((e) => e.type === 'turn.completed'), 'end')
+  assert.ok(out.slice(from).some((e) => e.type === 'turn.completed' && e.quiet))
 })
 test('each turn of a chat starts with its roster; any other thread’s does not', async () => {
   await turn('roster', 'Ship it', 'm1', [ended()])

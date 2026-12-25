@@ -15,7 +15,7 @@ import {
 import { forgetPreviewAddress } from './cloud.js'
 import { prisma, type Scope, type ScopedDb } from './db.js'
 import { hubs, scheduleUpdated } from './hub.js'
-import { isChat, releaseAll } from './project-chat.js'
+import { deleteChat, isChat } from './project-chat.js'
 
 /** While a teammate works in it, the thread's computer is still writing to it. */
 const BUSY = new Set(['starting', 'running'])
@@ -106,14 +106,17 @@ export async function deleteThread(db: ScopedDb, scope: Scope, actor: Actor, ses
       message: 'A teammate is working in this thread. Stop it first.',
     })
   // The threads a project chat led are the person's work, not part of it: each stands on its own.
-  if (isChat(thread)) await releaseAll(db, scope, actor, thread.id)
-  // Its child threads go with it, their files too: none may be at work, nor their reviews.
+  const removed = {
+    parentId: sessionId,
+    ...(isChat(thread) ? { NOT: { origin: 'child' as const, chiefDecisionId: null } } : {}),
+  }
+  // Only the remaining children and their reviews go with it.
   const children = await db.session.findMany({
-    where: { parentId: sessionId },
+    where: removed,
     select: { id: true, status: true },
   })
   const below = await db.session.findMany({
-    where: { parent: { parentId: sessionId } },
+    where: { parent: removed },
     select: { status: true },
   })
   if ([...children, ...below].some((c) => BUSY.has(c.status)))
@@ -159,7 +162,8 @@ export async function deleteThread(db: ScopedDb, scope: Scope, actor: Actor, ses
   // Its events, seats, reads, pins, tickets, comments and summary go with it (cascades);
   // the files given only to it are deleted here, as they belong to no other thread.
   await db.attachment.deleteMany({ where: { id: { in: attachmentIds } } })
-  await db.session.delete({ where: { id: sessionId } })
+  if (isChat(thread)) await deleteChat(db, scope, actor, sessionId)
+  else await db.session.delete({ where: { id: sessionId } })
   await audit({
     ...scope,
     actor,

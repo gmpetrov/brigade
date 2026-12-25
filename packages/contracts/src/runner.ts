@@ -1508,6 +1508,8 @@ export const ApiToRunner = z.discriminatedUnion('type', [
   /** A person asks the teammate whose turn failed to try it again (RETRY_PROTOCOL). */
   z.object({
     type: z.literal('thread.retry'),
+    /** A project turn blocked before it could consume its prompt or decision. */
+    unstarted: RetryToResume.shape.unstarted,
     commandId: z.string(),
     thread: ThreadSpec,
     /** The error the turn stopped on, as the thread shows it: the teammate is told it. */

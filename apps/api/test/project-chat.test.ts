@@ -256,6 +256,242 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     )
   }
 
+  test('a follow-up cannot go to an older runner', async () => {
+    const { id } = await chat()
+    await ends(id)
+    const { localHub } = await import('../src/hub/memory-host.js')
+    const conn = localHub(ids.workspace).runners.get(ids.computer)!
+    const now = conn.protocolVersion
+    conn.protocolVersion = PROJECT_CHAT_PROTOCOL - 1
+    try {
+      await request('/threads/' + id + '/messages', 'POST', { text: 'Do more' })
+      assert.equal(prompts(id).length, 1)
+    } finally {
+      conn.protocolVersion = now
+    }
+  })
+  test('manual mark done is refused', async () => {
+    const { id } = await chat()
+    await ends(id)
+    assert.equal((await request('/threads/' + id + '/done', 'POST', {})).status, 409)
+  })
+  test('a stopped chat cannot be woken via message_thread', async () => {
+    const { id } = await chat()
+    const worker = await start(id)
+    await request('/threads/' + id + '/interrupt', 'POST', {})
+    await ends(id, { finishReason: 'interrupted' })
+    const { messageThread } = await import('../src/started-threads.js')
+    const result = await inWorkspaceHub(ids.workspace, async () =>
+      messageThread(
+        db,
+        scope,
+        await row(worker.threadId),
+        { id: ids.cody, name: 'Cody' },
+        { threadId: id, text: 'Please help' },
+      ),
+    )
+    assert.equal((await row(id)).chatPause, 'stopped')
+    let allowed
+    const { handleScheduleCall } = await import('../src/schedules.js')
+    await handleScheduleCall(
+      { computerId: ids.computer, ...scope },
+      {
+        type: 'schedule.call',
+        callId: randomUUID(),
+        sessionId: id,
+        teammateId: ids.riley,
+        operation: { name: 'project_turn' },
+      },
+      (m) => {
+        if (m.type === 'connector.result' && m.ok) allowed = (m.output as any).allowed
+      },
+    )
+    assert.ok(
+      prompts(id).length === 1 && allowed === false,
+      JSON.stringify({ result, allowed, delivered: prompts(id).length }),
+    )
+  })
+  test('deleting a project requires releasing its leads first and preserves workers', async () => {
+    const { id, project } = await chat()
+    const worker = await start(id)
+    await report(worker.threadId, 'Finished.')
+    await until(async () => !!(await row(worker.threadId)).reportDeliveredAt, 'worker settled')
+    await request('/threads/' + id + '/interrupt', 'POST', {})
+    await ends(id, { finishReason: 'interrupted' })
+    assert.equal((await request('/projects/' + project.id, 'DELETE')).status, 409)
+    assert.equal((await request('/threads/' + id, 'DELETE')).status, 200)
+    assert.equal((await request('/projects/' + project.id, 'DELETE')).status, 204)
+    assert.equal(await db.session.count({ where: { id: worker.threadId } }), 1)
+  })
+  test('queued work prevents take_back', async () => {
+    const { id } = await chat()
+    const w = await start(id)
+    await emit(w.threadId, { type: 'turn.started', teammateId: ids.cody, accountId: ids.account })
+    await request('/threads/' + w.threadId + '/messages', 'POST', {
+      text: 'Continue',
+      messageId: 'queue1',
+    })
+    await emit(w.threadId, {
+      type: 'message.queued',
+      messageId: 'queue1',
+      text: 'Continue',
+      memberId: ids.member,
+      waitingFor: 'turn',
+    })
+    await ends(w.threadId)
+    await until(async () => !!(await row(w.threadId)).reportDeliveredAt, 'first turn reported')
+    await emit(w.threadId, {
+      type: 'raw',
+      source: 'turn.waiting',
+      value: { teammateId: ids.cody, running: 4 },
+    })
+    const item = (await json(await request('/threads/' + id + '/chat/work')))[0]
+    assert.equal(item.state, 'queued')
+    const result = await call(id, {
+      name: 'update_project_task',
+      taskId: item.task.id,
+      version: item.task.version,
+      action: 'take_back',
+    })
+    assert.ok(result.error, JSON.stringify(result))
+  })
+  test('a helper created across detachment stays off the old lead’s panel', async () => {
+    const { id } = await chat()
+    const w = await start(id)
+    const before = await row(w.threadId)
+    assert.equal(
+      (await request('/threads/' + w.threadId + '/chat', 'PUT', { on: false })).status,
+      200,
+    )
+    const helper = await inWorkspaceHub(ids.workspace, () =>
+      children.handleChildCall(db, scope, before, { id: ids.cody, name: 'Cody' }, {
+        name: 'start_child',
+        title: 'New helper',
+        instructions: 'Continue',
+        wait: true,
+      } as never),
+    )
+    const panel = await json(await request('/threads/' + id + '/chat/work'))
+    assert.equal(panel.length, 0, JSON.stringify({ helper, panel }))
+  })
+  test('unread chat gets no new reply push on a quiet turn', async () => {
+    const { id } = await chat()
+    await ends(id)
+    const { workspaceItems } = await import('../src/notifications.js')
+    const notices = async () =>
+      (
+        await workspaceItems(
+          scope,
+          [{ id: ids.member, role: 'owner', notify: 'everything' }],
+          new Date(),
+        )
+      ).items
+        .get(ids.member)
+        ?.filter((t) => t.tag === id)
+        .map((t) => t.key)
+    const first = await notices()
+    await emit(id, { type: 'turn.started', teammateId: ids.riley, accountId: ids.account })
+    await ends(id, { quiet: true })
+    assert.deepEqual(await notices(), first)
+  })
+  test('a different member cannot resume a personal stop on a cloud project chat', async () => {
+    const { id } = await chat()
+    assert.equal((await request('/threads/' + id + '/interrupt', 'POST', {})).status, 200)
+    await ends(id, { finishReason: 'interrupted' })
+    const { auth } = await import('../src/auth.js')
+    const get = auth.api.getSession
+    const user = 'u2-' + suffix
+    await prisma.user.create({ data: { id: user, email: user + '@test.local', name: 'Bob' } })
+    await prisma.member.create({
+      data: { id: 'm2-' + suffix, userId: user, organizationId: ids.org, role: 'member' },
+    })
+    await db.computer.update({
+      where: { id: ids.computer },
+      data: { kind: 'cloud', memberId: null },
+    })
+    try {
+      ;(auth.api as any).getSession = sessionStub(() => ({
+        user: { id: user },
+        session: {
+          id: 's2-' + suffix,
+          activeOrganizationId: ids.org,
+          activeWorkspaceId: ids.workspace,
+        },
+      }))
+      const res = await request('/threads/' + id + '/chat/resume', 'POST', {})
+      assert.equal(
+        (await row(id)).chatPause,
+        'stopped',
+        'resume by another member: HTTP ' + res.status,
+      )
+    } finally {
+      ;(auth.api as any).getSession = get
+      await db.computer.update({
+        where: { id: ids.computer },
+        data: { kind: 'member_machine', memberId: ids.member },
+      })
+      await prisma.member.deleteMany({ where: { userId: user } })
+      await prisma.user.delete({ where: { id: user } })
+    }
+  })
+  test('a newer report remains pending when a read of the previous report finishes', async () => {
+    const { id } = await chat()
+    const { threadId } = await start(id)
+    await report(threadId, 'Report A')
+    await until(async () => (await waitingFor(id)) === 1, 'first wake')
+    const delayed = db.$extends({
+      query: {
+        session: {
+          async findFirst({ args, query }) {
+            const result = await query(args)
+            if (args.where?.id === threadId && args.where?.parentId === id && args.select?.report) {
+              await report(threadId, 'Report B')
+              await until(async () => (await waitingFor(id)) === 2, 'second wake')
+            }
+            return result
+          },
+        },
+      },
+    })
+    const result = await inWorkspaceHub(ids.workspace, async () =>
+      children.handleChildCall(
+        delayed as never,
+        scope,
+        await row(id),
+        { id: ids.riley, name: 'Riley' },
+        { name: 'read_child', threadId },
+      ),
+    )
+    assert.equal((result as any).report.summary, 'Report A')
+    assert.equal(await waitingFor(id), 1)
+  })
+  test('answers to lead questions stay open or queued while paused', async () => {
+    const { id } = await chat()
+    const q = {
+      source: 'harness',
+      questionId: 'q',
+      questions: [{ id: 'color', question: 'Color?', options: [{ id: 'red', label: 'Red' }] }],
+    }
+    const ticket = await db.ticket.create({
+      data: { sessionId: id, type: 'question', title: 'Color?', payload: q },
+    } as never)
+    await ends(id, { waiting: true })
+    await request('/projects/chat/hold', 'PUT', { paused: true })
+    try {
+      const answer = await request('/threads/' + id + '/answers', 'POST', {
+        questionId: 'q',
+        answer: { action: 'answered', answers: { color: { optionIds: ['red'] } } },
+      })
+      const status = (await db.ticket.findFirst({ where: { id: ticket.id } }))?.status
+      const delivered = sent.some((m) => m.type === 'thread.answer' && m.thread.sessionId === id)
+      assert.ok(
+        !delivered && status === 'open',
+        JSON.stringify({ delivered, status, http: answer.status }),
+      )
+    } finally {
+      await request('/projects/chat/hold', 'PUT', { paused: false })
+    }
+  })
   test('only with its feature, one per member and project, named after the project', async () => {
     const project = await db.project.create({
       data: { name: 'Hidden' },
@@ -754,7 +990,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await chats.pauseChat(scope, await row(id), 'stopped')
     assert.equal((await request(url, 'POST', { action: 'resume', version: 3 })).status, 200)
     assert.equal((await row(id)).chatPause, 'stopped')
-    assert.equal(await waitingFor(id), 1)
+    assert.equal(await waitingFor(id), 2, 'the resumed task and the interrupted turn')
   })
 
   test('a workspace hold blocks existing leads and new starts, keeps reports and preserves individual stops', async () => {
@@ -802,7 +1038,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       )
       await ends(first.id, { finishReason: 'interrupted' })
       await report(child.threadId, 'Pending result.')
-      await until(async () => (await waitingFor(first.id)) === 1, 'held report')
+      await until(
+        async () => (await waitingFor(first.id)) === 2,
+        'held report and interrupted turn',
+      )
       await inWorkspaceHub(ids.workspace, () => wakeups.fireDueWakeups(ids.workspace))
       assert.equal(prompts(first.id).length, 1)
     } finally {
@@ -811,6 +1050,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     assert.equal(await canRun(), true)
     await inWorkspaceHub(ids.workspace, () => wakeups.fireDueWakeups(ids.workspace))
     await until(() => prompts(first.id).length === 2, 'resume')
+    assert.match(prompts(first.id)[1]!.text, /interrupted/)
+    assert.match(prompts(first.id)[1]!.text, /Pending result/)
     assert.equal((await row(second.id)).chatPause, 'stopped')
     await flag(false)
     try {
@@ -821,6 +1062,169 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       )
     } finally {
       await flag(true)
+    }
+  })
+
+  test('stopping a report-only turn retains one reminder to verify the interrupted work', async () => {
+    const { id } = await chat()
+    const worker = await start(id)
+    await report(worker.threadId, 'Ready for verification.')
+    await ends(id)
+    await until(() => prompts(id).length === 2, 'first report')
+    await reads(id)
+    await request('/threads/' + id + '/interrupt', 'POST', {})
+    await ends(id, { finishReason: 'interrupted' })
+    assert.equal(await waitingFor(id), 1)
+    await request('/threads/' + id + '/chat/resume', 'POST')
+    await until(() => prompts(id).length === 3, 'interrupted report')
+    assert.match(prompts(id)[2]!.text, /interrupted/)
+    assert.match(prompts(id)[2]!.thread.chat.roster, /Ready for verification/)
+  })
+
+  test('a message accepted before Stop cannot undo a later stop', async () => {
+    const { id } = await chat()
+    const before = await row(id)
+    await chats.pauseChat(scope, before, 'stopped')
+    await chats.resumeChat(scope, before)
+    assert.equal((await row(id)).chatPause, 'stopped')
+    assert.equal(await waitingFor(id), 1)
+  })
+
+  test('manual retry of a lead blocked before admission includes its unstarted answer', async () => {
+    const { id } = await chat()
+    await ends(id, { waiting: true })
+    const answer = { action: 'answered', answers: { color: { optionIds: ['red'] } } }
+    await emit(
+      id,
+      {
+        type: 'question.answered',
+        questionId: 'q',
+        teammateId: ids.riley,
+        memberId: ids.member,
+        answer,
+      },
+      {
+        type: 'error',
+        beforeProjectTurn: true,
+        teammateId: ids.riley,
+        message: 'Admission failed',
+      },
+    )
+    const res = await request('/threads/' + id + '/retry', 'POST', {})
+    assert.equal(res.status, 200, await res.clone().text())
+    const retry = sent.find((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+    assert.deepEqual(retry?.unstarted, { kind: 'answer', questionId: 'q', answer })
+  })
+
+  test('a held durable command stays pending and reaches the runner after release', async () => {
+    const { id } = await chat()
+    await ends(id)
+    const { keepCommand, resendCommands, giveUp, GIVE_UP_MS } =
+      await import('../src/runner-commands.js')
+    const commandId = randomUUID()
+    await keepCommand({ id: ids.computer, ...scope }, {
+      ...prompts(id)[0],
+      text: 'Queued message',
+      messageId: randomUUID(),
+      commandId,
+    } as never)
+    const sendPending = () =>
+      inWorkspaceHub(ids.workspace, () => resendCommands(Date.now(), ids.workspace))
+    await prisma.workspace.update({
+      where: { id: ids.workspace },
+      data: { projectChatsPaused: true },
+    })
+    try {
+      await sendPending()
+      await prisma.runnerCommand.update({
+        where: { id: commandId },
+        data: { createdAt: new Date(Date.now() - GIVE_UP_MS - 10000) },
+      })
+      await giveUp()
+      assert.equal(prompts(id).length, 1)
+      assert.equal(
+        (await prisma.runnerCommand.findUniqueOrThrow({ where: { id: commandId } })).status,
+        'pending',
+      )
+    } finally {
+      await prisma.workspace.update({
+        where: { id: ids.workspace },
+        data: { projectChatsPaused: false },
+      })
+    }
+    await sendPending()
+    await until(() => prompts(id).length === 2, 'pending prompt after release')
+    assert.equal(prompts(id)[1]!.commandId, commandId)
+  })
+
+  test('archiving a worker keeps its task visible and lets the lead take it back and finish', async () => {
+    const { id } = await chat()
+    const a = await start(id)
+    await report(a.threadId, 'Draft')
+    assert.equal((await request('/threads/' + a.threadId + '/archive', 'POST', {})).status, 200)
+    const rows = await json(await request('/threads/' + id + '/chat/work'))
+    assert.equal(rows[0]?.state, 'review')
+    const update = (version: number, action: string) =>
+      call(id, {
+        name: 'update_project_task',
+        taskId: a.taskId,
+        version,
+        action,
+        ...(action === 'finish' ? { result: 'Verified' } : {}),
+      })
+    const taken = await update(a.taskVersion, 'take_back')
+    assert.equal(taken.task?.state, 'active')
+    await emit(a.threadId, { type: 'turn.started', teammateId: ids.cody, accountId: ids.account })
+    const done = await update(taken.task.version, 'finish')
+    assert.equal(done.task?.state, 'done')
+  })
+
+  test('refusing to delete a chat with a running side chat preserves worker ownership', async () => {
+    const { id } = await chat()
+    const a = await start(id)
+    await ends(id)
+    await db.session.create({
+      data: {
+        title: 'Side',
+        side: true,
+        parentId: id,
+        teammateId: ids.riley,
+        startedByMemberId: ids.member,
+        computerId: ids.computer,
+        status: 'running',
+      } as never,
+    })
+    assert.equal((await request('/threads/' + id, 'DELETE')).status, 409)
+    assert.equal((await row(a.threadId)).parentId, id)
+    assert.equal(await db.projectChatTask.count({ where: { chatId: id, threadId: a.threadId } }), 1)
+  })
+
+  test('a rejected first prompt returns a task to the lead without accumulating phantom workers', async () => {
+    const { id } = await chat()
+    const { task } = await call(id, {
+      name: 'create_project_task',
+      goal: 'Check drafts',
+      expected: 'Proofread',
+    })
+    const { localHub } = await import('../src/hub/memory-host.js')
+    const hub = localHub(ids.workspace)
+    const dispatch = hub.dispatch
+    hub.dispatch = async (...args) =>
+      args[1].type === 'thread.prompt' ? 'offline' : dispatch.apply(hub, args)
+    try {
+      assert.match(
+        (await start(id, { taskId: task.id, taskVersion: task.version })).error,
+        /offline/,
+      )
+      const after = (await call(id, { name: 'project_tasks', taskId: task.id })).task
+      assert.equal(after.state, 'queued')
+      assert.equal(after.threadId, null)
+      assert.ok(after.version > task.version)
+      assert.match((await start(id)).error, /offline/)
+      assert.equal(await db.projectChatTask.count({ where: { chatId: id } }), 1)
+      assert.equal(await db.session.count({ where: { parentId: id } }), 0)
+    } finally {
+      hub.dispatch = dispatch
     }
   })
 
@@ -916,7 +1320,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     assert.equal((await request(`/threads/${id}/interrupt`, 'POST', {})).status, 200)
     await ends(id, { finishReason: 'interrupted' })
     await report(a.threadId, 'Written.')
-    await until(async () => (await waitingFor(id)) === 1, 'its report kept')
+    await until(async () => (await waitingFor(id)) === 2, 'report and interrupted turn kept')
     const tick = () => inWorkspaceHub(ids.workspace, () => wakeups.fireDueWakeups(ids.workspace))
     await tick()
     await pause(100)
@@ -935,6 +1339,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     const wrote = await request(`/threads/${id}/messages`, 'POST', { text: 'Go on.' })
     assert.equal(wrote.status, 200, await wrote.clone().text())
     assert.equal((await row(id)).chatPause, null)
+    await until(
+      () => prompts(id).some((p) => p.text === 'Go on.'),
+      'message that released the pause',
+    )
   })
 
   test('the minute’s tick brings what an idle chat missed, and leaves a held or busy one', async () => {
@@ -1184,6 +1592,41 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       },
     )) as { error?: string }
     assert.match(out.error ?? '', /never done/)
+  })
+
+  test('a disabled lead with a full inbox does not starve other threads', async () => {
+    const { id } = await chat()
+    await ends(id)
+    const ordinary = await json(
+      await request('/threads', 'POST', {
+        teammateId: ids.riley,
+        computerId: ids.computer,
+        text: 'Keep checking',
+      }),
+    )
+    await until(() => prompts(ordinary.id).length === 1, 'ordinary turn')
+    await reads(ordinary.id)
+    await ends(ordinary.id)
+    const due = { ...scope, teammateId: ids.riley, note: 'Check again.' }
+    await prisma.wakeup.createMany({
+      data: Array.from({ length: 100 }, () => ({
+        ...due,
+        sessionId: id,
+        wakeAt: new Date(Date.now() - 60000),
+      })),
+    })
+    await prisma.wakeup.create({
+      data: { ...due, sessionId: ordinary.id, wakeAt: new Date(Date.now() - 1000) },
+    })
+    await flag(false)
+    try {
+      await inWorkspaceHub(ids.workspace, () => wakeups.fireDueWakeups(ids.workspace))
+      assert.equal(await waitingFor(id), 100)
+      assert.equal(await waitingFor(ordinary.id), 0)
+      assert.equal(prompts(ordinary.id).length, 2)
+    } finally {
+      await flag(true)
+    }
   })
 
   test('model and effort are for a chat’s threads only', async () => {

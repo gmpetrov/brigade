@@ -9,6 +9,7 @@ import {
   RETRY_RECOVER_WINDOW_MS,
   RETRY_RESUME_PROTOCOL,
   SIDE_CHAT_PROTOCOL,
+  PROJECT_CHAT_PROTOCOL,
   TURN_MEMORY_SOURCE,
   TURN_PREPARING_SOURCE,
   TURN_WAITING_SOURCE,
@@ -493,8 +494,12 @@ async function hello(
     conn.heldBack = fenced
     hub.host.persist(conn)
   }
+  // The runner must understand the lead's tools and admission check.
+  // Keep chat turns and queued work for a compatible connection.
+  const oldForChats = message.protocolVersion < PROJECT_CHAT_PROTOCOL
+  const compatible = oldForChats ? { chatOfProjectId: null } : {}
   const inProgress = await prisma.session.findMany({
-    where: { computerId: runner.computerId, status: { in: ['running', 'waiting'] } },
+    where: { ...compatible, computerId: runner.computerId, status: { in: ['running', 'waiting'] } },
     select: { id: true, status: true, side: true },
   })
   const runningThreads = inProgress.filter((s) => s.status === 'running').map((s) => s.id)
@@ -503,24 +508,32 @@ async function hello(
   // A turn it had is still closed as interrupted (runningThreads), which runs nothing; queued
   // messages wait for a runner that runs them, as their kept commands do (WorkspaceHub.sendKept).
   const oldForSides = message.protocolVersion < SIDE_CHAT_PROTOCOL
-  const sides = oldForSides
-    ? new Set(
-        (
-          await prisma.session.findMany({
-            where: { computerId: runner.computerId, side: true },
-            select: { id: true },
-          })
-        ).map((s) => s.id),
-      )
-    : undefined
+  const unsupported =
+    oldForSides || oldForChats
+      ? new Set(
+          (
+            await prisma.session.findMany({
+              where: {
+                computerId: runner.computerId,
+                OR: [
+                  ...(oldForSides ? [{ side: true }] : []),
+                  ...(oldForChats ? [{ chatOfProjectId: { not: null } }] : []),
+                ],
+              },
+              select: { id: true },
+            })
+          ).map((s) => s.id),
+        )
+      : undefined
   const queuedMessages = (await queuedMessagesOn(runner.computerId)).filter(
-    (q) => !sides?.has(q.sessionId),
+    (q) => !unsupported?.has(q.sessionId),
   )
   const resumes = message.protocolVersion >= RESUME_PROTOCOL
   const retryCandidates =
     !fenced && message.protocolVersion >= RETRY_RESUME_PROTOCOL
       ? await prisma.session.findMany({
           where: {
+            ...compatible,
             computerId: runner.computerId,
             status: 'failed',
             archivedAt: null,

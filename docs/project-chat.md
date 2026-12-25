@@ -149,7 +149,10 @@ An owner or admin can pause all project chats from Project work. This persists o
 blocks new chats, handovers, lead prompts and delegation, and requests an interrupt for active
 leads. A disconnected computer may not receive the interrupt immediately. Runners check
 `project_turn` before invoking a lead, including locally queued turns and retries. A turn blocked
-there shows a retryable error. Existing threads continue independently. Reports stay pending.
+there shows a retryable error. Retry delivers the input that was waiting. Questions and
+approvals on the lead stay open during a pause. Existing workers continue independently.
+Reports stay pending. An interrupted lead gets one reminder to verify unfinished work,
+including a turn that was only handling reports.
 Resume lets the next tick drain pending reports. Individual stops, errors and limits still apply.
 
 ## Handing over and taking back
@@ -158,7 +161,8 @@ Resume lets the next tick drain pending reports. Individual stops, errors and li
   lead hears of it at once, and its reports from then on. Only a thread of the member's own, at the
   top, whose sub-threads have none.
 - “Take back from the project chat” makes it a thread of its own again.
-- Deleting a chat **deletes none of its threads**: each stands on its own again.
+- Deleting a chat releases its workers as independent threads. To delete a project, first
+  remove its chats. Archiving the project keeps its chats and their assignments together.
 
 ## API
 

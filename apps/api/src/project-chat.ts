@@ -250,15 +250,22 @@ export async function flushInbox(sessionId: string): Promise<void> {
 const changed = (scope: Scope, thread: { id: string; status: string }) =>
   void hubs.get(scope.workspaceId).broadcast(threadUpdated(thread.id, thread.status))
 
-/** A direct task has no worker to report after an interrupt. Keep one wake-up
- * under the same hold as reports. Work explicitly paused by the lead stays paused. */
+/** A delivered batch is already fired. A stopped lead still needs to check
+ * its unfinished turn, even when it was only reading worker reports. */
 async function keepInterruptedTask(tx: TaskTx, chatId: string) {
+  const lead = await tx.session.findFirst({
+    where: { id: chatId },
+    select: { teammateId: true, status: true },
+  })
+  if (!lead) return
   const task = await tx.projectChatTask.findFirst({
     where: { chatId, state: 'active' },
-    select: { chat: { select: { teammateId: true } } },
+    select: { id: true },
   })
+  // An unstarted prompt is still in the command queue. An idle question
+  // waits on the person. Neither should start an additional news turn.
   if (
-    !task ||
+    (!task && lead.status !== 'running') ||
     (await tx.wakeup.count({
       where: { sessionId: chatId, status: 'pending', sourceId: { startsWith: 'task-resume:' } },
     }))
@@ -267,11 +274,13 @@ async function keepInterruptedTask(tx: TaskTx, chatId: string) {
   await tx.wakeup.create({
     data: {
       sessionId: chatId,
-      teammateId: task.chat.teammateId,
+      teammateId: lead.teammateId,
       kind: 'report',
       sourceId: 'task-resume:' + randomUUID(),
       wakeAt: new Date(),
-      note: 'Direct work was interrupted. Read project_tasks and check actual effects against the saved checkpoint before continuing the active task. Never repeat an uncertain action. If no task is active, ignore this notice.',
+      note: !task
+        ? 'Your previous turn was interrupted. Check the last request or inbox update, project_tasks and recent reports. Verify what already happened before continuing unfinished work. Never repeat an uncertain action. If nothing remains, end quietly.'
+        : 'Direct work was interrupted. Read project_tasks and check actual effects against the saved checkpoint before continuing the active task. Never repeat an uncertain action. If no task is active, ignore this notice.',
     } as never,
   })
 }
@@ -297,18 +306,19 @@ export async function pauseChat(
 /** The person wrote, or had a failed turn tried again: its inbox goes on after that turn. */
 export async function resumeChat(
   scope: Scope,
-  thread: ChatRow & { id: string; status: string },
+  thread: ChatRow & { id: string; status: string; chatPause: string | null; computerId: string },
   explicit = false,
 ) {
-  if (!isChat(thread)) return
+  // Only release the pause this request observed. A later Stop wins.
+  if (!isChat(thread) || !thread.chatPause) return
   const { count } = await scoped(scope).$transaction(async (tx) => {
     await lockTasks(tx, thread.id)
     const updated = await tx.session.updateMany({
-      where: { id: thread.id, chatPause: explicit ? 'stopped' : { not: null } },
+      where: { id: thread.id, chatPause: explicit ? 'stopped' : thread.chatPause },
       data: { chatPause: null },
     })
     // An accepted member prompt or retry already brings the latest roster.
-    if (!explicit)
+    if (!explicit && updated.count)
       await tx.wakeup.updateMany({
         where: {
           sessionId: thread.id,
@@ -320,7 +330,14 @@ export async function resumeChat(
       })
     return updated
   })
-  if (count) changed(scope, thread)
+  if (count) {
+    changed(scope, thread)
+    // The prompt or retry that releases this pause may itself be waiting
+    // for the pause to clear. Deliver it immediately after commit.
+    await hubs
+      .get(scope.workspaceId)
+      .resendCommands([{ computerId: thread.computerId, since: Date.now() }])
+  }
 }
 
 type ChatEvent = { seq: number; event: { type: string; quiet?: boolean; waiting?: boolean } }
@@ -356,14 +373,14 @@ export async function noteChatEvents(session: ChatRow & { id: string }, events: 
 }
 
 /** The lead read a thread's report in full: the news of it still waiting says nothing more. */
-export async function reportRead(db: ScopedDb, chatId: string, childId: string) {
+export async function reportRead(db: ScopedDb, chatId: string, sourceId: string) {
   await db.wakeup.updateMany({
     where: {
       sessionId: chatId,
       kind: 'report',
       status: 'pending',
       batchId: null,
-      sourceId: { startsWith: `report:${childId}:` },
+      sourceId,
     },
     data: { status: 'cancelled' },
   })
@@ -566,12 +583,6 @@ export async function handToChat(db: ScopedDb, scope: WorkspaceScope, threadId: 
     throw new HTTPException(409, {
       message: 'Start the project chat first, from the project’s page.',
     })
-  // Two levels under a chat, as under any thread (SUBTHREAD_DEPTH): its own sub-threads have none.
-  if (await db.session.count({ where: { parent: { parentId: thread.id }, side: false } }))
-    throw new HTTPException(409, {
-      message:
-        'This thread’s sub-threads have sub-threads of their own: it is too deep to hand over.',
-    })
   const said = clipReport((await lastMessage(thread.id)) || 'It has not answered yet.', REPORT_MAX)
   const now = new Date()
   const atWork = ['starting', 'running', 'waiting'].includes(thread.status)
@@ -584,6 +595,13 @@ export async function handToChat(db: ScopedDb, scope: WorkspaceScope, threadId: 
   }
   const wakeupId = await db.$transaction(async (tx) => {
     await lockTasks(tx, chat.id)
+    // Lock the former root before checking the maximum depth.
+    await lockTasks(tx, thread.id)
+    if (await tx.session.count({ where: { parent: { parentId: thread.id }, side: false } }))
+      throw new HTTPException(409, {
+        message:
+          'This thread’s sub-threads have sub-threads of their own: it is too deep to hand over.',
+      })
     const { count } = await tx.session.updateMany({
       where: { id: thread.id, parentId: null, origin: 'member' },
       data: {
@@ -657,53 +675,12 @@ export async function handToChat(db: ScopedDb, scope: WorkspaceScope, threadId: 
  * nobody. What works in it goes on.
  */
 async function release(db: ScopedDb, scope: Scope, actor: Actor, chatId: string, threadId: string) {
-  const { count } = await db.$transaction(async (tx) => {
+  const count = await db.$transaction(async (tx) => {
     await lockTasks(tx, chatId)
-    const released = await tx.session.updateMany({
-      where: { id: threadId, parentId: chatId, origin: 'child' },
-      data: {
-        parentId: null,
-        rootId: null,
-        chatWork: Prisma.DbNull,
-        origin: 'member',
-        parentTeammateId: null,
-        awaited: false,
-        awaitUntil: null,
-        wakeEach: false,
-        report: Prisma.DbNull,
-        reportDeliveredAt: null,
-        reportDueAt: null,
-      },
-    })
-    if (released.count) {
-      // The member explicitly removed this work. Do not retain access to a released brief.
-      await tx.projectChatTask.deleteMany({ where: { chatId, threadId } })
-      await tx.session.updateMany({ where: { parentId: threadId }, data: { rootId: threadId } })
-      await tx.wakeup.updateMany({
-        where: {
-          sessionId: chatId,
-          status: 'pending',
-          batchId: null,
-          OR: [
-            { sourceId: { startsWith: `report:${threadId}:` } },
-            { sourceId: { startsWith: `handed:${threadId}:` } },
-          ],
-        },
-        data: { status: 'cancelled' },
-      })
-    }
-    return released
+    return detachWorker(tx, chatId, threadId)
   })
   if (!count) return false
-  await audit({
-    ...scope,
-    actor,
-    action: 'thread.released_from_chat',
-    target: { type: 'thread', id: threadId },
-    data: { chatId },
-  })
-  const row = await db.session.findFirst({ where: { id: threadId }, select: { status: true } })
-  if (row) changed(scope, { id: threadId, status: row.status })
+  await noteRelease(db, scope, actor, chatId, threadId)
   return true
 }
 
@@ -728,13 +705,82 @@ export async function releaseFromChat(db: ScopedDb, scope: WorkspaceScope, threa
   await parentChanged(scope, chat.id)
 }
 
-/** A chat is about to be deleted: the threads it led stay, each on its own. */
-export async function releaseAll(db: ScopedDb, scope: Scope, actor: Actor, chatId: string) {
-  const led = await db.session.findMany({
-    where: { parentId: chatId, origin: 'child', chiefDecisionId: null },
-    select: { id: true },
+const releasedWorker = {
+  parentId: null,
+  rootId: null,
+  chatWork: Prisma.DbNull,
+  origin: 'member',
+  parentTeammateId: null,
+  awaited: false,
+  awaitUntil: null,
+  wakeEach: false,
+  report: Prisma.DbNull,
+  reportDeliveredAt: null,
+  reportDueAt: null,
+} as const
+
+async function detachWorker(tx: TaskTx, chatId: string, threadId: string) {
+  const released = await tx.session.updateMany({
+    where: { id: threadId, parentId: chatId, origin: 'child' },
+    data: releasedWorker,
   })
-  for (const t of led) await release(db, scope, actor, chatId, t.id)
+  if (released.count) {
+    // The member explicitly removed this work. Do not retain access to a released brief.
+    await tx.projectChatTask.deleteMany({ where: { chatId, threadId } })
+    await tx.session.updateMany({ where: { parentId: threadId }, data: { rootId: threadId } })
+    await tx.wakeup.updateMany({
+      where: {
+        sessionId: chatId,
+        status: 'pending',
+        batchId: null,
+        OR: [
+          { sourceId: { startsWith: `report:${threadId}:` } },
+          { sourceId: { startsWith: `handed:${threadId}:` } },
+        ],
+      },
+      data: { status: 'cancelled' },
+    })
+  }
+  return released.count
+}
+
+async function noteRelease(
+  db: ScopedDb,
+  scope: Scope,
+  actor: Actor,
+  chatId: string,
+  threadId: string,
+) {
+  await audit({
+    ...scope,
+    actor,
+    action: 'thread.released_from_chat',
+    target: { type: 'thread', id: threadId },
+    data: { chatId },
+  })
+  const row = await db.session.findFirst({ where: { id: threadId }, select: { status: true } })
+  if (row) changed(scope, { id: threadId, status: row.status })
+}
+
+/** Detach and delete together, only after the refusal checks and storage cleanup.
+ * The tree lock serializes the last worker assignment with the detachments. */
+export async function deleteChat(db: ScopedDb, scope: Scope, actor: Actor, chatId: string) {
+  const led = await db.$transaction(async (tx) => {
+    await lockTasks(tx, chatId)
+    const workers = await tx.session.updateManyAndReturn({
+      where: { parentId: chatId, origin: 'child', chiefDecisionId: null },
+      data: releasedWorker,
+      select: { id: true },
+    })
+    // Task and inbox rows cascade with the chat. Restore every helper's
+    // root in one statement even when the project has many past workers.
+    if (workers.length)
+      await tx.$executeRaw`UPDATE "Session" SET "rootId"="parentId"
+      WHERE "parentId" IN (${Prisma.join(workers.map((w) => w.id))})`
+    await tx.session.delete({ where: { id: chatId } })
+    return workers
+  })
+  for (const t of led) await noteRelease(db, scope, actor, chatId, t.id)
 }
 
 /**

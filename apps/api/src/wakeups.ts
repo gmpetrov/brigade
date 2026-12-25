@@ -386,17 +386,27 @@ export async function dueWakeups(now = new Date()) {
  * thread. Each minute, at its start, as schedules (src/jobs.ts).
  */
 export async function fireDueWakeups(workspaceId?: string) {
-  const due = await prisma.wakeup.findMany({
-    where: {
-      status: 'pending',
-      wakeAt: { lte: new Date() },
-      session: { NOT: CHAT_HELD },
-      ...(workspaceId ? { workspaceId } : {}),
-    },
-    orderBy: { wakeAt: 'asc' },
-    take: 100,
-  })
-  for (const wakeup of due)
+  const pending = {
+    status: 'pending' as const,
+    wakeAt: { lte: new Date() },
+    ...(workspaceId ? { workspaceId } : {}),
+  }
+  // An offline or disabled lead can hold a whole batch. Reserve the usual
+  // capacity for other threads and give each chat one chance to drain its inbox.
+  const [due, chats] = await Promise.all([
+    prisma.wakeup.findMany({
+      where: { ...pending, session: { chatOfProjectId: null } },
+      orderBy: { wakeAt: 'asc' },
+      take: 100,
+    }),
+    prisma.wakeup.findMany({
+      where: { ...pending, session: { chatOfProjectId: { not: null }, NOT: CHAT_HELD } },
+      orderBy: { wakeAt: 'asc' },
+      distinct: ['sessionId'],
+      take: 100,
+    }),
+  ])
+  for (const wakeup of [...due, ...chats])
     await fire(wakeup).catch((error: unknown) =>
       console.error(`wake-up ${wakeup.id}: could not fire`, error),
     )

@@ -21,6 +21,7 @@ import { audit } from './audit.js'
 import { capLabel, turnCapReached } from './caps.js'
 import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
 import { scoped, type Scope, type ScopedDb } from './db.js'
+import { unstartedInput } from './recovery.js'
 import { checkChat } from './project-chat-hold.js'
 import { refuseWhileDeleting } from './deletion-fence.js'
 import { describeError, hubs, threadUpdated } from './hub.js'
@@ -307,6 +308,30 @@ export async function retryThread(
     throw new HTTPException(409, {
       message: 'There is nothing to try again: no turn failed or paused on a usage limit.',
     })
+  // A manual retry can land on a new runner. Reconstruct only an input
+  // that failed admission, never one the harness has already started.
+  let unstarted
+  if (thread.chatOfProjectId && lastEvent?.type === 'error' && lastEvent.beforeProjectTurn) {
+    const input = await db.sessionEvent.findFirst({
+      where: {
+        sessionId: thread.id,
+        type: {
+          in: [
+            'turn.started',
+            'turn.completed',
+            'control.changed',
+            'message.user',
+            'question.answered',
+            'ticket.answered',
+            'approval.resolved',
+          ],
+        },
+      },
+      orderBy: { seq: 'desc' },
+      select: { data: true },
+    })
+    unstarted = unstartedInput(input?.data as AgentEvent | undefined)
+  }
   const turn = started?.data as AgentEvent | undefined
   const teammate = teammateIn(thread, turn?.type === 'turn.started' ? turn.teammateId : undefined)
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
@@ -314,6 +339,7 @@ export async function retryThread(
     commandId,
     thread: await specFor(db, thread, { teammate }),
     error: retryError,
+    ...(unstarted ? { unstarted } : {}),
     memberId,
   })
   if (sent === 'offline')
@@ -467,6 +493,7 @@ export async function handoffThread(
 /** A check made with a thread's creation, under a lock (startThread's `guard`). */
 export type StartGuard = {
   /** Bind the new worker to its task before either becomes visible. */
+  undoAssignment?: (id: string) => Promise<boolean>
   assign?: (tx: import('./project-tasks.js').TaskTx, id: string) => Promise<string | null>
   lock: string
   /** Why it may not be made, or null; read through the transaction's client. */
@@ -784,6 +811,11 @@ export async function startThread(
    * whose prompt was kept for its computer, which may still run it. True once it has gone.
    */
   const dropUnstarted = async () => {
+    if (!made && input.guard?.undoAssignment) {
+      const dropped = await input.guard.undoAssignment(created.id)
+      if (dropped) void hubs.get(scope.workspaceId).broadcast(threadUpdated(created.id, 'deleted'))
+      return dropped
+    }
     if (!input.dropUnstarted || made) return false
     try {
       if (await db.runnerCommand.count({ where: { sessionId: created.id } })) return false
@@ -907,7 +939,9 @@ export async function startThread(
     if (now) void hubs.get(scope.workspaceId).broadcast(threadUpdated(thread.id, now.status))
     return { thread, outcome }
   } catch (error) {
-    await dropUnstarted()
+    // A lost hub reply may still leave a worker running. Only compensate
+    // an assignment on an explicit refusal, never on an ambiguous timeout.
+    if (!input.guard?.undoAssignment || error instanceof HTTPException) await dropUnstarted()
     throw error
   }
 }

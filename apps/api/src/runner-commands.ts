@@ -261,7 +261,8 @@ export async function unclaim(id: string) {
 }
 
 /**
- * A kept command as it goes now, its specs as of when it was kept. Null when it does not go:
+ * A kept command as it goes now, its specs as of when it was kept.
+ * A paused project chat defers delivery without expiring the command. Also null when
  * its thread left this computer meanwhile (the command is expired). A thread that arrived again
  * on it since (its computer replaced, say) has its specs' arrival brought up to date: without
  * it the runner numbers the thread's events from its own count, and the API drops them.
@@ -278,6 +279,7 @@ export async function asOfNow(computerId: string, message: DurableCommand) {
       workspaceId: true,
       startedByMemberId: true,
       chatOfProjectId: true,
+      chatPause: true,
       computer: { select: { kind: true, name: true } },
       side: true,
       parentId: true,
@@ -285,9 +287,9 @@ export async function asOfNow(computerId: string, message: DurableCommand) {
     },
   })
   if (
-    (message.type === 'thread.prompt' || message.type === 'thread.retry') &&
+    'thread' in message &&
     session?.chatOfProjectId &&
-    (await chatHeld(session.workspaceId, session.startedByMemberId))
+    (session.chatPause || (await chatHeld(session.workspaceId, session.startedByMemberId)))
   )
     return null
   // A side chat works in its thread's folder (docs/side-panel.md): no new turn goes once that
@@ -477,6 +479,13 @@ export async function giveUp(now = Date.now()) {
     where: {
       status: 'pending',
       createdAt: { lt: cutoff },
+      // A member or workspace pause can last longer than the delivery timeout.
+      NOT: {
+        session: {
+          chatOfProjectId: { not: null },
+          OR: [{ chatPause: { not: null } }, { workspace: { projectChatsPaused: true } }],
+        },
+      },
       computer: { OR: [{ hoursHeldAt: null }, { hoursHeldAt: { lt: cutoff } }] },
     },
     orderBy: { createdAt: 'asc' },

@@ -14,6 +14,7 @@ import {
   type TicketAnswer,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
+import { checkDecision } from './project-chat-hold.js'
 import { mayWrite } from './account-sharing.js'
 import { usableIn } from './apps.js'
 import { audit } from './audit.js'
@@ -58,6 +59,7 @@ export async function answerQuestion(
     throw new HTTPException(403, {
       message: 'Only who may write in the thread, or an admin, can answer',
     })
+  await checkDecision(ticket.session)
   if (answer.action !== 'declined') {
     const questions = new Map((payload.questions ?? []).map((q) => [q.id, q]))
     for (const [id, a] of Object.entries(answer.answers)) {
@@ -138,6 +140,7 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     throw new HTTPException(403, {
       message: 'Only who may write in the thread, or an admin, can answer',
     })
+  await checkDecision(ticket.session)
   // One answer at a time: two at once (an approval and a decline from two windows) would both
   // give what theirs gives, whichever closes the ticket. The ticket is taken first, and let go
   // if the answer does not go.
@@ -764,6 +767,8 @@ export async function resolveTicket(
   })
   if (!ticket) throw new HTTPException(404, { message: 'Ticket not found or already resolved' })
   const payload = ticket.payload as TicketPayload
+  if (ticket.session && (ticket.type === 'cap' || ticket.type === 'approval'))
+    await checkDecision(ticket.session)
   const isAdmin = scope.role === 'owner' || scope.role === 'admin'
   const isStarter = ticket.session?.startedByMemberId === scope.memberId
   const actor = { type: 'member' as const, id: scope.memberId }

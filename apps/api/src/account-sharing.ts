@@ -35,8 +35,11 @@ export const mayManage = (
     (by.role === 'owner' || by.role === 'admin'))
 
 /** Whether members other than its starter write in a thread. */
-export const openToOthers = (thread: { othersMayPrompt: boolean; computer: { kind: string } }) =>
-  thread.othersMayPrompt || isShared(thread.computer)
+export const openToOthers = (thread: {
+  chatOfProjectId?: string | null
+  othersMayPrompt: boolean
+  computer: { kind: string }
+}) => !thread.chatOfProjectId && (thread.othersMayPrompt || isShared(thread.computer))
 
 /** Whether a member writes in a thread: its starter, or anyone once it is open; never a viewer. */
 export const mayWrite = (

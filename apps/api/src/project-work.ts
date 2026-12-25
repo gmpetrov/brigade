@@ -71,6 +71,7 @@ export function workOf(value: unknown, chatId: string) {
  * The starter and the worker may be on different computers. */
 export async function computerQueue(
   threads: { id: string; status: string; lastSeq: number; computer: { name: string } }[],
+  db: Pick<ScopedDb, '$queryRaw'> = prisma,
 ) {
   const live = threads.filter(
     (t) => t.lastSeq && ['starting', 'running', 'idle'].includes(t.status),
@@ -78,7 +79,7 @@ export async function computerQueue(
   const queue = new Map<string, NonNullable<ProjectWorkRow['queue']>>()
   if (!live.length) return queue
   const names = new Map(live.map((t) => [t.id, t.computer.name]))
-  const waits = await prisma.$queryRaw<{ id: string; source: string; at: Date }[]>`
+  const waits = await db.$queryRaw<{ id: string; source: string; at: Date }[]>`
     SELECT t.id, e.source, e.at
     FROM (VALUES ${Prisma.join(live.map((t) => Prisma.sql`(${t.id}, ${t.lastSeq}::int)`))}) AS t(id, head)
     CROSS JOIN LATERAL (
@@ -106,7 +107,13 @@ export async function projectWork(
   chatId: string,
 ): Promise<ProjectWorkRow[]> {
   const rows = await db.session.findMany({
-    where: { rootId: chatId, origin: 'child', archivedAt: null, chiefDecisionId: null },
+    where: {
+      rootId: chatId,
+      origin: 'child',
+      chiefDecisionId: null,
+      // Putting away the worker does not remove a task from its lead's queue.
+      OR: [{ archivedAt: null }, { delegatedTask: { is: { chatId } } }],
+    },
     orderBy: { updatedAt: 'desc' },
     select: {
       id: true,
@@ -171,7 +178,8 @@ export async function projectWork(
               ? 'review'
               : (row?.state ?? 'paused')
             : task.state
-    const attention = row && ['needs_you', 'working', 'waiting', 'failed'].includes(row.state)
+    const attention =
+      !direct && row && ['needs_you', 'working', 'waiting', 'failed'].includes(row.state)
     return {
       id: row?.id ?? task.id,
       parentId: chatId,
@@ -208,7 +216,8 @@ export async function projectWork(
     const task = linked.get(t.id)
     result.push(task ? describe(task, row) : row)
   }
-  for (const task of tasks) if (!task.threadId) result.push(describe(task))
+  const shown = new Set(result.map((row) => row.task?.id))
+  for (const task of tasks) if (!shown.has(task.id)) result.push(describe(task))
   for (const row of result) {
     if (row.state === 'needs_you' || (row.lead && row.task?.state !== 'active')) continue
     const wait = queue.get(row.lead ? chatId : row.id)

@@ -835,6 +835,8 @@ export const AgentEvent = z.discriminatedUnion('type', [
      * is not over, so a child's report waits for the try's end.
      */
     retrying: z.boolean().optional(),
+    /** The lead's input was recorded, but admission failed before the harness received it. */
+    beforeProjectTurn: z.literal(true).optional(),
   }),
   z.object({ ...base, type: z.literal('raw'), source: z.string(), value: z.unknown() }),
 ])

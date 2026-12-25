@@ -287,6 +287,12 @@ type Retry = { kind: 'retry'; error: string; background?: BackgroundWork[] }
 /** An unstarted prompt retried after a restart: prefers unseen log entries, falls back to the stored text. */
 type RecoverPrompt = { kind: 'recover-prompt'; text?: string }
 
+function recoverInput(input: RetryToResume['unstarted']) {
+  return input?.kind === 'prompt'
+    ? { kind: 'recover-prompt' as const, ...(input.text ? { text: input.text } : {}) }
+    : input
+}
+
 type Command = Extract<
   ApiToRunner,
   {
@@ -641,7 +647,7 @@ export class Threads {
     }
     // Someone wrote, or a person asked: what goes on now is theirs, not a try planned before.
     if (command.type === 'thread.prompt') this.settleFailure(this.thread(spec.sessionId))
-    if (command.type === 'thread.retry') return this.retry(spec, command.error)
+    if (command.type === 'thread.retry') return this.retry(spec, command.error, command.unstarted)
     if (command.type === 'thread.prompt' && command.handoff) {
       // Nobody wrote anything: each is told what was said since its last turn.
       for (const next of specs) this.enqueue(next, 'prompt', undefined, undefined, true)
@@ -878,13 +884,7 @@ export class Threads {
         continue
       }
 
-      const unstarted: NonNullable<Thread['failed']>['unstarted'] =
-        item.unstarted?.kind === 'prompt'
-          ? {
-              kind: 'recover-prompt',
-              ...(item.unstarted.text ? { text: item.unstarted.text } : {}),
-            }
-          : item.unstarted
+      const unstarted = recoverInput(item.unstarted)
       const thread = this.thread(sessionId)
       const failed: NonNullable<Thread['failed']> = {
         spec,
@@ -1473,6 +1473,47 @@ export class Threads {
           return
         }
         await this.placeFiles(spec, seat, preparing)
+        // Admit the lead before catchUp advances the cursor or a harness consumes
+        // a decision. A denied turn keeps its exact input for Retry.
+        let news = false
+        if (spec.chat) {
+          const recovering =
+            input !== 'prompt' && ['retry', 'lost', 'recover-prompt'].includes(input.kind)
+          let permission: { allowed?: boolean; news?: boolean } | undefined
+          for (const delay of [0, 250, 1000, 2500, 5000]) {
+            if (delay) await sleep(delay, undefined, { signal: controller.signal }).catch(() => {})
+            if (this.stopping || controller.signal.aborted) return
+            try {
+              permission = (await this.options.callSchedule(spec.sessionId, me, {
+                operation: { name: 'project_turn', recovering },
+                toolCallId: turnId,
+                toolName: 'project_turn',
+                input: {},
+              })) as typeof permission
+              break
+            } catch {
+              // The runner may be reconnecting while its turn comes off the queue.
+            }
+          }
+          if (this.stopping || controller.signal.aborted) return
+          if (permission?.allowed !== true) {
+            const message =
+              permission?.allowed === false
+                ? 'Project chats are paused. Retry after they resume.'
+                : 'Could not check whether project chats are paused. Retry when connected.'
+            this.failed(thread, spec, message, false, undefined, input)
+            this.options.emit(spec.sessionId, {
+              beforeProjectTurn: true,
+              type: 'error',
+              at: new Date().toISOString(),
+              teammateId: me,
+              message,
+            })
+            return
+          }
+          news =
+            !thread.fromPerson && (input === 'prompt' || (recovering && permission.news === true))
+        }
         const turn =
           input === 'prompt' || input.kind === 'recover-prompt'
             ? {
@@ -1499,6 +1540,7 @@ export class Threads {
                     kind: 'prompt' as const,
                     retry: true,
                     text: [
+                      spec.chat?.roster,
                       retried(input.error, input.background),
                       await this.catchUp(spec, undefined, true),
                     ]
@@ -1520,32 +1562,6 @@ export class Threads {
           (await seat.harness.keepsAnswer(turn))
         )
           return
-        // A lead may already be queued locally or resuming after a restart.
-        // Confirm that the workspace still allows it before spending a model turn.
-        if (spec.chat) {
-          const permission = (await this.options
-            .callSchedule(spec.sessionId, me, {
-              operation: { name: 'project_turn' },
-              toolCallId: turnId,
-              toolName: 'project_turn',
-              input: {},
-            })
-            .catch(() => null)) as { allowed?: boolean } | null
-          if (this.stopping) return
-          if (permission?.allowed !== true) {
-            this.settleFailure(thread)
-            this.options.emit(spec.sessionId, {
-              type: 'error',
-              at: new Date().toISOString(),
-              teammateId: me,
-              message:
-                permission?.allowed === false
-                  ? 'Project chats are paused. Retry after they resume.'
-                  : 'Could not check whether project chats are paused. Retry when connected.',
-            })
-            return
-          }
-        }
         thread.failed?.quotaProbe?.start()
         turnStarted = true
         if (thread.running?.turnId === turnId) thread.running.started = true
@@ -1568,10 +1584,7 @@ export class Threads {
         seat.turn = []
         seat.spec = spec
         // A project chat's turn that no person's message started: whether it had news for them.
-        seat.news =
-          spec.chat && input === 'prompt' && !thread.fromPerson
-            ? { said: false, ended: false }
-            : undefined
+        seat.news = news ? { said: false, ended: false } : undefined
         thread.fromPerson = false
         thread.memoryStop = undefined
         const outcome = await seat.harness.run(turn, spec, controller.signal, {
@@ -1843,7 +1856,7 @@ export class Threads {
   }
 
   /** A person asks to try the failed turn again now: the tries on its own start over. */
-  private retry(spec: ThreadSpec, error: string | undefined) {
+  private retry(spec: ThreadSpec, error: string | undefined, pending?: RetryToResume['unstarted']) {
     const thread = this.thread(spec.sessionId)
     // A due automatic retry already queued for a slot covers this request. Replacing
     // its failure would cancel the queued turn while retryTurn refuses a second one.
@@ -1852,7 +1865,8 @@ export class Threads {
       return
     }
     clearTimeout(thread.failed?.timer)
-    const { background, unstarted } = thread.failed ?? {}
+    const { background, unstarted = spec.chat ? recoverInput(pending) : undefined } =
+      thread.failed ?? {}
     thread.failed = {
       spec,
       error: error ?? thread.failed?.error ?? 'unknown error',

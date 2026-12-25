@@ -17,6 +17,17 @@ export async function chatHeld(workspaceId: string, memberId: string) {
     !(await featuresOfMember(memberId, workspaceId)).has('project_chat')
   )
 }
+export async function checkDecision(thread: {
+  chatOfProjectId?: string | null
+  chatPause?: string | null
+  workspaceId: string
+  startedByMemberId: string
+}) {
+  if (!thread.chatOfProjectId) return
+  if (thread.chatPause)
+    throw new HTTPException(409, { message: 'Resume this project chat before answering.' })
+  await checkChat(thread)
+}
 export async function checkChat(thread: {
   chatOfProjectId?: string | null
   workspaceId: string

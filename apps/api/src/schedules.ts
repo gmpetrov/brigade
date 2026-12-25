@@ -718,7 +718,24 @@ export async function handleScheduleCall(
   // A turn may have waited on a runner for a slot, recovery or a retry.
   if (op.name === 'project_turn') {
     if (!session.chatOfProjectId) return fail('This is not a project chat.')
-    return done({ allowed: !(await chatHeld(scope.workspaceId, session.startedByMemberId)) })
+    if (session.chatPause || (await chatHeld(scope.workspaceId, session.startedByMemberId)))
+      return done({ allowed: false })
+    if (!op.recovering) return done({ allowed: true })
+    // A restart forgets the local turn. Only a confirmed automatic prompt can be quiet.
+    const last = await db.sessionEvent.findFirst({
+      where: {
+        sessionId: session.id,
+        type: { in: ['message.user', 'question.answered', 'ticket.answered', 'approval.resolved'] },
+      },
+      orderBy: { seq: 'desc' },
+      select: { type: true, data: true },
+    })
+    return done({
+      allowed: true,
+      news:
+        last?.type === 'message.user' &&
+        (last.data as { memberId?: string | null } | null)?.memberId === null,
+    })
   }
   if (
     session.chatOfProjectId &&

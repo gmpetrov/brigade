@@ -200,6 +200,27 @@ function teammateOf(event: AgentEvent): string | undefined {
   return undefined
 }
 
+export function unstartedInput(boundary?: AgentEvent) {
+  let unstarted: RetryToResume['unstarted']
+  if (boundary) {
+    if (boundary.type === 'message.user' && !boundary.waiting && boundary.side?.route !== 'answer')
+      unstarted = { kind: 'prompt', text: boundary.text }
+    else if (boundary.type === 'approval.resolved')
+      unstarted = {
+        kind: 'approval',
+        approvalId: boundary.approvalId,
+        approved: boundary.approved,
+        ...(boundary.reason ? { reason: boundary.reason } : {}),
+      }
+    else if (boundary.type === 'question.answered' && !boundary.waiting)
+      unstarted = { kind: 'answer', questionId: boundary.questionId, answer: boundary.answer }
+    else if (boundary.type === 'ticket.answered' && !boundary.waiting)
+      unstarted = { kind: 'ticket', requestId: boundary.requestId, answer: boundary.answer }
+  }
+
+  return unstarted
+}
+
 export type PendingRetry = Omit<RetryToResume, 'thread'> & { teammateId?: string }
 
 /**
@@ -259,22 +280,7 @@ export function pendingRetryFromEvents(
     teammateId = teammateOf(streak[i]!.event)
   if (!teammateId && boundary) teammateId = teammateOf(boundary)
 
-  let unstarted: RetryToResume['unstarted']
-  if (!hadTurnStarted && boundary) {
-    if (boundary.type === 'message.user' && !boundary.waiting && boundary.side?.route !== 'answer')
-      unstarted = { kind: 'prompt', text: boundary.text }
-    else if (boundary.type === 'approval.resolved')
-      unstarted = {
-        kind: 'approval',
-        approvalId: boundary.approvalId,
-        approved: boundary.approved,
-        ...(boundary.reason ? { reason: boundary.reason } : {}),
-      }
-    else if (boundary.type === 'question.answered' && !boundary.waiting)
-      unstarted = { kind: 'answer', questionId: boundary.questionId, answer: boundary.answer }
-    else if (boundary.type === 'ticket.answered' && !boundary.waiting)
-      unstarted = { kind: 'ticket', requestId: boundary.requestId, answer: boundary.answer }
-  }
+  const unstarted = hadTurnStarted ? undefined : unstartedInput(boundary)
 
   return {
     error: latest.event.message.slice(0, 10_000),

@@ -156,7 +156,7 @@ export const UpdateSchedule = z
 /** A teammate's schedule tools, sent by the runner and checked by the API. */
 export const ScheduleOperation = z.discriminatedUnion('name', [
   // Internal runner preflight, never exposed as a tool to a model.
-  z.object({ name: z.literal('project_turn') }),
+  z.object({ name: z.literal('project_turn'), recovering: z.boolean().optional() }),
   z.object({
     name: z.literal('create'),
     title: Title,

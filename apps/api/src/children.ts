@@ -62,6 +62,7 @@ import { chatHeld, HOLD_MESSAGE } from './project-chat-hold.js'
 import { projectRequests, requestContext, workOf } from './project-work.js'
 import {
   assignTask,
+  undoAssignment,
   changeTask,
   projectTasks,
   taskRows,
@@ -2040,7 +2041,8 @@ export async function handleChildCall(
       })) > 0
     const report = reportOf(child.report)
     // Read here whole: a project chat is not woken for it again.
-    if (own && report && isChat(session)) await reportRead(db, session.id, child.id)
+    if (own?.reportDeliveredAt && report && isChat(session))
+      await reportRead(db, session.id, reportSource(child.id, own.reportDeliveredAt))
     const verdict = verdicts.get(child.id)
     const assignment =
       own && isChat(session)
@@ -2267,8 +2269,17 @@ export async function handleChildCall(
       chiefWord: session.chiefWordSeq != null,
       guard: {
         lock: `tree:${rootId}`,
+        undoAssignment: work ? (id) => undoAssignment(db, session, id, task) : undefined,
         assign: work ? (tx, id) => assignTask(tx, session, id, work, task) : undefined,
         check: async (tx) => {
+          // A handoff can change both the root and the depth while tools select a computer.
+          if (
+            !(await tx.session.findFirst({
+              where: { id: session.id, parentId: session.parentId, rootId: session.rootId },
+              select: { id: true },
+            }))
+          )
+            return 'This thread changed parents. Try again.'
           working = await treeAtWork(tx, rootId)
           if (underChat) {
             const top = await tx.session.findFirst({
@@ -2291,10 +2302,19 @@ export async function handleChildCall(
         },
       },
     })
-    if (outcome === 'offline')
+    if (outcome === 'offline') {
+      if (chat) await parentChanged(scope, session.id)
+      const current = task
+        ? await db.projectChatTask.findFirst({
+            where: { id: task.id, chatId: session.id },
+            select: { id: true, version: true },
+          })
+        : null
       return {
+        ...(current ? { taskId: current.id, taskVersion: current.version } : {}),
         error: `${target.computer.id === parent.computer.id ? 'This computer' : target.computer.name} is offline; the sub-thread could not start.`,
       }
+    }
     await parentChanged(scope, session.id)
     return {
       threadId: thread.id,
