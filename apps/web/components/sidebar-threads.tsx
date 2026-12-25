@@ -496,6 +496,8 @@ function SubThreadRow({
                 e.stopPropagation()
                 caret.onToggle()
               }}
+              // Two quick clicks fold and unfold it: not a double-click on the title, which renames.
+              onDoubleClick={(e) => e.stopPropagation()}
             >
               <Play
                 className={cn(
@@ -516,6 +518,8 @@ function SubThreadRow({
               e.stopPropagation()
               openPreview(c.id)
             }}
+            // A double-click on it does not rename the thread.
+            onDoubleClick={(e) => e.stopPropagation()}
           >
             <Globe aria-hidden className="size-3 opacity-50" />
             <span className="sr-only">Preview running</span>

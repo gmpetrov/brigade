@@ -158,6 +158,8 @@ export function ThreadRow({
                   e.stopPropagation()
                   caret.onToggle()
                 }}
+                // Two quick clicks fold and unfold it: not a double-click on the title, which renames.
+                onDoubleClick={(e) => e.stopPropagation()}
               >
                 <Play
                   className={cn(
