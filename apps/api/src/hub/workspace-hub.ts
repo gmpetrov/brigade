@@ -718,7 +718,9 @@ export class WorkspaceHub {
     if (this.runners.get(computerId) !== conn) return
     this.touch(computerId)
     this.send(conn, whole)
-    if (orderedThread(kept)) {
+    // Recovery can send a batch during hello, before flushQueue runs
+    // and before this connection can process its acknowledgement.
+    if (orderedThread(kept) || (kept.type === 'thread.retry' && kept.projectInputs?.length)) {
       const sent = this.sentOn.get(conn) ?? new Set<string>()
       this.sentOn.set(conn, sent.add(kept.commandId))
       // The oldest goes: a connection that lasts days would otherwise keep every one.

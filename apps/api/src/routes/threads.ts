@@ -2023,9 +2023,9 @@ export const threads = new Hono<AppEnv>()
         }),
       )
     }
+    await resumeProjectInputs(db, thread, scope.memberId)
     // Allowed, or told why not: they ask in it too.
     if (input.approved || input.reason) await noteAsker(db, thread.id, scope.memberId)
-    await resumeProjectInputs(db, thread, scope.memberId)
     await deliver(thread.computer, {
       type: 'thread.approval',
       commandId: randomUUID(),

@@ -29,7 +29,7 @@ import { ensureSetup, giveHomesBackOnceRestored, stopWithoutPlan } from '../clou
 import { onRestored, restoreFor } from '../cloud-replace.js'
 import { handleConnectorCall } from '../connector-calls.js'
 import { handleCredentialRequest } from '../credentials.js'
-import { Prisma, prisma } from '../db.js'
+import { Prisma, prisma, scoped } from '../db.js'
 import { beingDeleted } from '../deletion-fence.js'
 import { noteAbuse } from '../computer-abuse.js'
 import { noteDisk } from '../computer-disk.js'
@@ -68,7 +68,7 @@ import { packCommand, takesParts } from '../spec-parts.js'
 import { readableEvents, storableForms, storableJson } from '../storable-json.js'
 import { handleTaskCall } from '../legacy-tasks.js'
 import { noteLoggedResponses, noteTokenUsage, noteUsageRun } from '../usage.js'
-import { handoffThread, titleThread } from '../work.js'
+import { handoffThread, recoverIdleProjectInputs, titleThread } from '../work.js'
 import type { RunnerConn } from './host.js'
 import {
   failureCounted,
@@ -597,6 +597,10 @@ async function hello(
       `runner ${runner.id}: bundle ${message.bundle.slice(0, 12)} → ${bundle.slice(0, 12)}`,
     )
   hub.touch(runner.computerId)
+  if (!fenced && !oldForChats && hub.runners.get(runner.computerId) === conn)
+    await recoverIdleProjectInputs(scoped(runner), { computerId: runner.computerId }).catch(
+      console.error,
+    )
   await hub.flushQueue(runner.computerId, conn)
   // Running now, as written above: a status a dashboard kept (stopped, error) is over.
   hub.broadcastComputer(runner.computerId, computer.status)

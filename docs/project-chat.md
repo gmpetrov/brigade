@@ -67,7 +67,8 @@ This queue is separate from Board lists and ordinary threads.
 `apps/api/src/project-tasks.ts` serializes edits and assignment on the same tree lock as worker
 creation. A follow-up checks the assignment version in the transaction that queues the message.
 A cap ticket reserves the assignment until denial or until approval and the command commit
-together. The lead cannot take the task back until the worker has applied the read or cancellation
+together. The ticket holds just the follow-up. Neither creating nor denying it changes the
+worker's current turn or status. The lead cannot take the task back until the worker has applied the read or cancellation
 to its status. An event stored beyond a gap in the sequence does not count.
 `update_project_task` requires the current version. Dependencies can only reference
 distinct tasks in this chat. The server rejects cycles and unfinished prerequisites at activation,
@@ -161,7 +162,11 @@ through any wait for approval. Retry sends pending answers and blocked messages 
 teammates originally addressed. Starting a turn records delivery so another Retry skips it,
 even on a replacement computer. A redundant approval starts no turn. A new message, answer or
 approval from the owner also restores pending inputs first. Messages originally read together
-stay together on Retry. Questions and approvals on the lead stay open during a pause.
+stay together on Retry. The first queue event fixes a message's position among answers,
+and the read event provides its final text. If a runner stops between turns in a batch,
+the chat may already be idle. On reconnect or release of a pause, Brigade checks idle chats
+for missing delivery receipts and sends just the outstanding inputs.
+Questions and approvals on the lead stay open during a pause.
 Existing workers continue independently.
 Reports stay pending. A pending command gets a fresh 24 hours for delivery after Resume,
 without changing its place in line. An interrupted lead gets one reminder to verify unfinished work,

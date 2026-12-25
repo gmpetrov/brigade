@@ -26,6 +26,7 @@ const {
   CHAT_THREADS_A_DAY,
   INBOX_HEAD,
   PROJECT_CHAT_PROTOCOL,
+  PROTOCOL_VERSION,
 } = await import('@brigade/contracts')
 const database = await Promise.race([
   prisma.$queryRaw`select 1`.then(() => true),
@@ -129,8 +130,12 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     restore = () => ((auth.api as { getSession: unknown }).getSession = getSession)
     app = new Hono().route('/api/threads', threads).route('/api/projects', projects)
 
+    await connectRunner()
+  })
+
+  async function connectRunner(protocolVersion: number = PROTOCOL_VERSION) {
+    const before = sent.length
     const { runnerSocket } = await import('../src/hub.js')
-    const { PROTOCOL_VERSION } = await import('@brigade/contracts')
     const handle = runnerSocket({ id: ids.runner, computerId: ids.computer, ...scope })
     const ws = {
       send: (raw: string) => {
@@ -142,15 +147,15 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       close: () => {},
     }
     send = (message) => handle.onMessage(JSON.stringify(message), ws as never)
-    send({
+    await send({
       type: 'hello',
-      protocolVersion: PROTOCOL_VERSION,
+      protocolVersion,
       version: '0.0.0',
       platform: 'linux-x64',
     })
-    await until(() => sent.some((m) => m.type === 'welcome'), 'the welcome')
+    assert.ok(sent.slice(before).some((m) => m.type === 'welcome'))
     close = () => handle.onClose()
-  })
+  }
 
   after(async () => {
     close?.()
@@ -2017,6 +2022,141 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       JSON.stringify({ task: result.task?.state, worker: (await row(threadId)).status }),
     )
   })
+  test('denying a capped follow-up cannot end the worker’s current turn', async () => {
+    const { id } = await chat()
+    const { threadId, taskId } = await start(id)
+    await until(() => prompts(threadId).length === 1, 'first worker prompt')
+    const original = prompts(threadId)[0]!
+    await emit(
+      threadId,
+      {
+        type: 'message.user',
+        text: original.text,
+        memberId: null,
+        messageId: original.messageId,
+      },
+      { type: 'turn.started', teammateId: ids.cody, accountId: ids.account },
+    )
+    await db.teammate.updateMany({
+      where: { id: ids.cody },
+      data: { caps: { computerHoursPerDay: 0 } },
+    })
+    try {
+      await followUp(id, threadId)
+    } finally {
+      await db.teammate.updateMany({
+        where: { id: ids.cody },
+        data: { caps: {} },
+      })
+    }
+    const cap = await db.ticket.findFirstOrThrow({
+      where: { sessionId: threadId, type: 'cap', status: 'open' },
+    })
+    assert.equal((await row(threadId)).status, 'running')
+    assert.match((await takeBack(id, taskId)).error, /busy/)
+    const { tickets } = await import('../src/routes/tickets.js')
+    const res = await new Hono()
+      .route('/api/tickets', tickets)
+      .request('/api/tickets/' + cap.id + '/resolve', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ approved: false }),
+      })
+    assert.equal(res.status, 200, await res.clone().text())
+    assert.equal((await row(threadId)).status, 'running')
+    assert.match((await takeBack(id, taskId)).error, /busy/)
+    await ends(threadId)
+    await until(async () => !!(await row(threadId)).reportDeliveredAt, 'worker finished')
+    assert.equal((await takeBack(id, taskId)).task.state, 'active')
+  })
+  test('refusing another admin’s answer preserves personal app access', async () => {
+    const { id } = await chat()
+    await ends(
+      id,
+      { waiting: true },
+      ...['color', 'shape'].map((questionId) => ({
+        type: 'question.asked',
+        teammateId: ids.riley,
+        questionId,
+        questions: [{ id: questionId, question: questionId + '?', allowFreeForm: true }],
+      })),
+    )
+    const answer = { action: 'declined' } as const
+    const response = await request('/threads/' + id + '/answers', 'POST', {
+      questionId: 'color',
+      answer,
+    })
+    assert.equal(response.status, 200, await response.clone().text())
+    const cmd = sent.findLast((m) => m.type === 'thread.answer' && m.thread.sessionId === id)!
+    await emit(
+      id,
+      {
+        type: 'question.answered',
+        questionId: 'color',
+        teammateId: ids.riley,
+        memberId: ids.member,
+        projectInputId: cmd.commandId,
+        answer,
+      },
+      {
+        type: 'error',
+        beforeProjectTurn: true,
+        teammateId: ids.riley,
+        message: 'Admission failed',
+      },
+    )
+    const { shownAccounts } = await import('../src/thread-spec.js')
+    const visible = async () =>
+      (await shownAccounts(db, await row(id))).shown({
+        reach: 'mine',
+        createdByMemberId: ids.member,
+      })
+    assert.equal(await visible(), true)
+    const userId = 'admin-' + suffix
+    const memberId = 'admin-member-' + suffix
+    await prisma.user.create({ data: { id: userId, email: userId + '@test.local', name: 'Admin' } })
+    await prisma.member.create({
+      data: { id: memberId, userId, organizationId: ids.org, role: 'admin' },
+    })
+    try {
+      const ticket = await db.ticket.findFirstOrThrow({
+        where: { sessionId: id, type: 'question', status: 'open' },
+      })
+      const { answerQuestion } = await import('../src/decide.js')
+      await assert.rejects(
+        answerQuestion({ ...scope, memberId, userId, role: 'admin' }, ticket.id, {
+          action: 'answered',
+          answers: { shape: { optionIds: [], freeform: 'circle' } },
+        }),
+        { status: 403 },
+      )
+      assert.equal((await db.ticket.findFirstOrThrow({ where: { id: ticket.id } })).status, 'open')
+      assert.equal(await visible(), true)
+      const approval = await db.ticket.create({
+        data: {
+          sessionId: id,
+          type: 'approval',
+          title: 'Allow the next action',
+          payload: { source: 'harness', approvalId: randomUUID(), teammateId: ids.riley },
+        } as never,
+      })
+      const { resolveTicket } = await import('../src/decide.js')
+      await assert.rejects(
+        resolveTicket({ ...scope, memberId, userId, role: 'admin' }, approval.id, {
+          approved: true,
+        }),
+        { status: 403 },
+      )
+      assert.equal(await visible(), true)
+      assert.equal(
+        (await db.ticket.findFirstOrThrow({ where: { id: approval.id } })).status,
+        'open',
+      )
+    } finally {
+      await prisma.member.delete({ where: { id: memberId } })
+      await prisma.user.delete({ where: { id: userId } })
+    }
+  })
   test('approval of a capped follow-up keeps the worker busy until the read event', async () => {
     const { id } = await chat()
     const { threadId, taskId } = await start(id)
@@ -2241,9 +2381,17 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     leading: 'Retry delivers a blocked message before the answer that followed it',
     mixed: 'Retry also delivers a message blocked behind a decision',
     write: 'A new member message resumes blocked decisions before the new prompt',
+    interleaved: 'Retry keeps a queued message ahead of a later answer',
+    manual: 'Retry can recover an idle chat interrupted between answers',
+    continue: 'A new prompt follows the remaining answer in an idle chat',
+    shutdown: 'Reconnect delivers the second answer after shutdown between retry turns',
+    held: 'Reconnect waits for workspace release before restoring an interrupted retry',
   }))
     test(title, async () => {
       const restart = mode === 'restart'
+      const interleaved = mode === 'interleaved'
+      const shutdown = ['shutdown', 'held', 'manual', 'continue'].includes(mode)
+      let stopping: Promise<void> | undefined
       const deferred = mode === 'deferred'
       const later = mode === 'later'
       const pair = mode === 'pair'
@@ -2278,6 +2426,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           callSchedule: async (sessionId: string, teammateId: string, call: any) => {
             started.resolve()
             await gate.promise
+            if (shutdown && !stopping && received.length === 1) {
+              stopping = runner.stop()
+              return { allowed: true }
+            }
             if (denySecond && received.length === 1) return { allowed: false }
             let result
             await handleScheduleCall(
@@ -2397,7 +2549,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           await started.promise
         }
         const initial = later ? qs.slice(0, 1) : qs
-        for (const questionId of initial) await giveAnswer(runner, questionId)
+        for (const questionId of initial) {
+          await giveAnswer(runner, questionId)
+          if (interleaved && questionId === 'color') sendMessage()
+        }
         assert.equal(
           await db.ticket.count({
             where: { sessionId: id, type: 'question', status: 'resolved' },
@@ -2478,10 +2633,64 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           denySecond = false
           await retry(makeRunner())
         }
+        if (shutdown) {
+          assert.ok(stopping)
+          await stopping
+          assert.deepEqual(received, [ids.riley + '/color'])
+          assert.equal((await row(id)).status, 'idle')
+          await until(
+            async () =>
+              !(await prisma.runnerCommand.count({ where: { sessionId: id, status: 'pending' } })),
+            'acknowledged',
+          )
+          if (mode === 'held')
+            assert.equal(
+              (await request('/projects/chat/hold', 'PUT', { paused: true })).status,
+              200,
+            )
+          const before = sent.length
+          const restored = () =>
+            sent.slice(before).filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+          if (mode === 'manual' || mode === 'continue') {
+            const response =
+              mode === 'manual'
+                ? await request('/threads/' + id + '/retry', 'POST', {})
+                : await request('/threads/' + id + '/messages', 'POST', { text: freshText })
+            assert.equal(response.status, 200, await response.clone().text())
+          } else {
+            close()
+            await connectRunner(PROJECT_CHAT_PROTOCOL - 1)
+            assert.deepEqual(restored(), [])
+            close()
+            await connectRunner()
+            if (mode === 'held') {
+              assert.deepEqual(restored(), [])
+              assert.equal(
+                (await request('/projects/chat/hold', 'PUT', { paused: false })).status,
+                200,
+              )
+            }
+          }
+          assert.equal(restored().length, 1)
+          assert.deepEqual(
+            restored()[0]!.projectInputs.map((p: any) => p.input.questionId),
+            ['shape'],
+          )
+          const fresh = makeRunner()
+          fresh.handle(restored()[0])
+          if (mode === 'continue') {
+            const follow = prompts(id).at(-1)!
+            assert.ok(sent.indexOf(follow) > sent.indexOf(restored()[0]!))
+            fresh.handle(follow)
+          }
+          await fresh.threads.get(id).queue
+          await emit(id, ...output.splice(0))
+        }
         const expected = qs.map((q, i) => responders[i] + '/' + q)
+        if (interleaved) expected.splice(1, 0, ids.riley + '/prompt')
         if (deferred) expected.unshift(ids.riley + '/approval')
         if (leading) expected.unshift(ids.riley + '/prompt')
-        if (mixed || write || pair) expected.push(ids.riley + '/prompt')
+        if (mixed || write || pair || mode === 'continue') expected.push(ids.riley + '/prompt')
         assert.deepEqual(received, expected)
         if (leading || mixed || write) assert.ok(texts[0]?.includes(freshText))
         if (local) assert.ok(texts[0]?.includes(more))

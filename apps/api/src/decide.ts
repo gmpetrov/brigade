@@ -82,10 +82,10 @@ export async function answerQuestion(
     }
   }
   const thread = await loadThread(db, ticket.sessionId)
-  // What they answer the teammate goes on with (a decline's note too): they ask in it too.
+  // A refused answer must not change who has asked in the thread.
+  await resumeProjectInputs(db, thread, scope.memberId)
   if (answer.action !== 'declined' || answer.note?.trim())
     await noteAsker(db, thread.id, scope.memberId)
-  await resumeProjectInputs(db, thread, scope.memberId)
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
     type: 'thread.answer',
     commandId: randomUUID(),
@@ -837,7 +837,12 @@ export async function resolveTicket(
       ...(input.reason ? { data: reason } : {}),
     })
     if (!ticket.sessionId) return { ok: true, live: false }
-    if (input.approved && assignment) return { ok: true, live: true }
+    if (assignment) {
+      // Only the follow-up was held. Denying it must not end a live turn
+      // or undo the status reported by one that has finished meanwhile.
+      void hubs.get(scope.workspaceId).notifyList('tickets.updated')
+      return { ok: true, live: true }
+    }
     const thread = await loadThread(db, ticket.sessionId)
     if (input.approved && payload.pending) {
       const { commandId, ...pending } = payload.pending
@@ -925,9 +930,9 @@ export async function resolveTicket(
     if (!ticket.sessionId || !payload.approvalId)
       throw new HTTPException(409, { message: 'This approval has no thread' })
     const thread = await loadThread(db, ticket.sessionId)
+    await resumeProjectInputs(db, thread, scope.memberId)
     // Allowed, or told why not: they ask in it too.
     if (input.approved || input.reason) await noteAsker(db, thread.id, scope.memberId)
-    await resumeProjectInputs(db, thread, scope.memberId)
     const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
       type: 'thread.approval',
       commandId: randomUUID(),

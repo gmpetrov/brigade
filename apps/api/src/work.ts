@@ -21,10 +21,10 @@ import { attachToThread, detach } from './attachments.js'
 import { audit } from './audit.js'
 import { capLabel, turnCapReached } from './caps.js'
 import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
-import { scoped, type Scope, type ScopedDb } from './db.js'
+import { Prisma, scoped, type Scope, type ScopedDb } from './db.js'
 import { claimFollowUp } from './project-dispatch.js'
-import { pendingProjectInputs, unstartedInput } from './recovery.js'
-import { checkChat } from './project-chat-hold.js'
+import { pendingProjectBatches, pendingProjectInputs, unstartedInput } from './recovery.js'
+import { chatHeld, checkChat } from './project-chat-hold.js'
 import { refuseWhileDeleting } from './deletion-fence.js'
 import { describeError, hubs, threadUpdated } from './hub.js'
 import { commandExpired, isKept } from './runner-commands.js'
@@ -177,8 +177,10 @@ export async function promptThread(
     })
     if (reached) {
       const ticket = await db.$transaction(async (tx) => {
+        // A capped follow-up reserves the assignment through the open
+        // ticket. The worker's current turn still owns its own status.
         if (options.projectTask) await claimFollowUp(tx, thread.id, options.projectTask)
-        await tx.session.updateMany({ where: { id: thread.id }, data: { status: 'paused' } })
+        else await tx.session.updateMany({ where: { id: thread.id }, data: { status: 'paused' } })
         return tx.ticket.create({
           data: {
             sessionId: thread.id,
@@ -205,7 +207,8 @@ export async function promptThread(
         target: { type: 'thread', id: thread.id },
         data: { ...reached, ticketId: ticket.id },
       })
-      void hubs.get(scope.workspaceId).broadcast(threadUpdated(thread.id, 'paused'))
+      if (options.projectTask) void hubs.get(scope.workspaceId).notifyList('tickets.updated')
+      else void hubs.get(scope.workspaceId).broadcast(threadUpdated(thread.id, 'paused'))
       return 'paused'
     }
   }
@@ -222,7 +225,8 @@ export async function promptThread(
   )
   const [first, ...then] = specs
   const commandId = options.commandId ?? randomUUID()
-  if (prompt.memberId) await resumeProjectInputs(db, thread, prompt.memberId, commandId)
+  if (thread.chatOfProjectId && (prompt.memberId || thread.status === 'idle'))
+    await resumeProjectInputs(db, thread, prompt.memberId ?? thread.startedByMemberId, commandId)
   let sent: Awaited<ReturnType<typeof promptThread>>
   try {
     sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
@@ -261,15 +265,65 @@ export async function promptThread(
   return sent
 }
 
-// A new message, answer or approval can resume a failed chat on a fresh
-// runner. Restore anything it still owes before dispatching that input.
+// The runner acknowledges a batch before its turns run. Between two
+// turns the first may have completed successfully, leaving the chat idle
+// even though a replacement runner still owes the rest of the batch.
+export async function recoverIdleProjectInputs(
+  db: ScopedDb,
+  target: { computerId?: string; id?: string },
+) {
+  const chats = await db.session.findMany({
+    where: {
+      ...target,
+      chatOfProjectId: { not: null },
+      chatPause: null,
+      status: 'idle',
+      archivedAt: null,
+      controlledByMemberId: null,
+      move: { equals: Prisma.DbNull },
+      workspace: { projectChatsPaused: false },
+      runnerCommands: { none: { type: 'thread.retry', status: 'pending' } },
+    },
+    select: { id: true, lastSeq: true },
+  })
+  for (const [id, inputs] of await pendingProjectBatches(db, chats)) {
+    try {
+      const thread = await loadThread(db, id)
+      if (
+        !thread.chatOfProjectId ||
+        thread.chatPause ||
+        thread.status !== 'idle' ||
+        thread.controlledByMemberId ||
+        thread.archivedAt ||
+        thread.move ||
+        (target.computerId && thread.computerId !== target.computerId) ||
+        (await chatHeld(thread.workspaceId, thread.startedByMemberId))
+      )
+        continue
+      await queueProjectInputs(
+        db,
+        thread,
+        thread.startedByMemberId,
+        randomUUID(),
+        undefined,
+        inputs,
+      )
+    } catch (error) {
+      // One unavailable computer or missing responder must not prevent
+      // other threads from reconnecting. Unreceived inputs stay pending.
+      console.warn(`chat ${id}: could not recover pending inputs: ${describeError(error)}`)
+    }
+  }
+}
+
+// A message, answer or approval must not overtake an interrupted batch.
 export async function resumeProjectInputs(
   db: ScopedDb,
   thread: Thread,
   memberId: string,
   commandId: string = randomUUID(),
 ) {
-  if (thread.chatOfProjectId && thread.status === 'failed')
+  if (thread.chatOfProjectId && (thread.status === 'failed' || thread.status === 'idle'))
     await queueProjectInputs(db, thread, memberId, 'pending-' + commandId)
 }
 
@@ -279,8 +333,9 @@ async function queueProjectInputs(
   memberId: string,
   commandId: string,
   retryError?: string,
+  recovered?: Awaited<ReturnType<typeof pendingProjectInputs>>,
 ) {
-  const inputs = await pendingProjectInputs(db, thread)
+  const inputs = recovered ?? (await pendingProjectInputs(db, thread))
   if (inputs.length) {
     if (memberId !== thread.startedByMemberId)
       throw new HTTPException(403, { message: 'Only the owner can resume pending project work.' })
@@ -343,6 +398,12 @@ export async function retryThread(
     throw new HTTPException(409, {
       message: "This computer's Brigade is too old to try a turn again. Send a message instead.",
     })
+  if (
+    thread.chatOfProjectId &&
+    thread.status === 'idle' &&
+    (await queueProjectInputs(db, thread, memberId, commandId))
+  )
+    return
   // The thread's latest turn event: an error, or a usage-limit pause, with the turn it ended before it.
   const [last, started] = await Promise.all([
     db.sessionEvent.findFirst({

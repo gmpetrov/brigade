@@ -43,7 +43,7 @@ import type { WorkspaceScope } from './scope.js'
 import { loadThread } from './thread-spec.js'
 import { stateOf } from './thread-tree.js'
 import { fireNow, wakeupMessageId } from './wakeups.js'
-import { promptThread } from './work.js'
+import { promptThread, recoverIdleProjectInputs } from './work.js'
 
 type ChatRow = { chatOfProjectId?: string | null }
 
@@ -381,6 +381,7 @@ export async function resumeChat(
   })
   if (count) {
     changed(scope, thread)
+    if (reason === 'resume') await recoverIdleProjectInputs(scoped(scope), { id: thread.id })
     // The prompt or retry that releases this pause may itself be waiting
     // for the pause to clear. Deliver it immediately after commit.
     await hubs
@@ -965,6 +966,7 @@ export async function setWorkspaceHold(db: ScopedDb, scope: WorkspaceScope, paus
     data: { paused },
   })
   let unreachable = 0
+  if (!paused) await recoverIdleProjectInputs(db, {})
   if (paused) {
     const active = await db.session.findMany({
       where: {

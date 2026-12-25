@@ -234,15 +234,39 @@ export async function pendingProjectInputs(
   db: ScopedDb,
   thread: Pick<LoadedThread, 'id' | 'lastSeq'>,
 ) {
-  const rows = await db.$queryRaw<{ data: AgentEvent; id: string; teammateId: string }[]>`
-    WITH inputs AS (
-      SELECT seq, seq AS received, data, data->>'projectInputId' AS id, data->>'teammateId' AS "teammateId"
-      FROM "SessionEvent"
-      WHERE "sessionId"=${thread.id} AND seq<=${thread.lastSeq}
+  return (await pendingProjectBatches(db, [thread])).get(thread.id) ?? []
+}
+
+/** On reconnect check the computer's idle leads in one read. Keep input order
+ * within each session and ignore receipts belonging to another session. */
+export async function pendingProjectBatches(
+  db: ScopedDb,
+  threads: Pick<LoadedThread, 'id' | 'lastSeq'>[],
+) {
+  type Pending = { id: string; teammateId: string; input: NonNullable<RetryToResume['unstarted']> }
+  const batches = new Map<string, Pending[]>()
+  if (!threads.length) return batches
+  const targets = threads.map(({ id, lastSeq }) => ({ id, lastSeq }))
+  const rows = await db.$queryRaw<
+    { sessionId: string; data: AgentEvent; id: string; teammateId: string }[]
+  >`
+    WITH chats AS (
+      SELECT * FROM jsonb_to_recordset(${JSON.stringify(targets)}::jsonb) AS t(id text,"lastSeq" int)
+    ), inputs AS (
+      SELECT "sessionId", seq, seq AS received, data, data->>'projectInputId' AS id, data->>'teammateId' AS "teammateId"
+      FROM "SessionEvent" JOIN chats ON "sessionId"=chats.id
+      WHERE seq<=chats."lastSeq"
         AND type IN ('question.answered','ticket.answered','approval.resolved')
         AND data->>'projectInputId' IS NOT NULL
       UNION ALL
-      SELECT min(m.seq), e.seq, jsonb_build_object(
+      -- A later answer may be recorded while this prompt is still
+      -- queued. Keep its first position even after an edit, but recover
+      -- the final text from the messages the runner read together.
+      SELECT e."sessionId", COALESCE((
+        SELECT min(q.seq) FROM "SessionEvent" q
+        WHERE q."sessionId"=e."sessionId" AND q.type='message.queued' AND q.seq<e.seq
+          AND q.data->>'messageId'=e.data->'projectMessage'->>'messageId'
+      ),min(m.seq)), e.seq, jsonb_build_object(
         'type','message.user','messageId',e.data->'projectMessage'->>'messageId',
         'text',string_agg(m.data->>'text', E'\\n\\n' ORDER BY m.seq)
       ), e.data->'projectMessage'->>'id', e.data->>'teammateId'
@@ -250,26 +274,31 @@ export async function pendingProjectInputs(
         ON m."sessionId"=e."sessionId" AND m.type='message.user' AND m.seq<e.seq
         AND (m.data->>'messageId'=e.data->'projectMessage'->>'messageId'
           OR m.data->>'projectJoinedTo'=e.data->'projectMessage'->>'messageId')
-      WHERE e."sessionId"=${thread.id} AND e.seq<=${thread.lastSeq} AND e.type='error'
+      JOIN chats ON e."sessionId"=chats.id
+      WHERE e.seq<=chats."lastSeq" AND e.type='error'
         AND e.data->'projectMessage' IS NOT NULL
-      GROUP BY e.seq, e.data->'projectMessage', e.data->>'teammateId'
+      GROUP BY e."sessionId", e.seq
     )
-    SELECT data,id,"teammateId" FROM inputs i
+    SELECT "sessionId",data,id,"teammateId" FROM inputs i
     WHERE NOT EXISTS (
       SELECT FROM "SessionEvent" r
-      WHERE r."sessionId"=${thread.id} AND r.seq>i.seq
+      WHERE r."sessionId"=i."sessionId" AND r.seq>i.seq
         AND ((r.type='turn.started' AND r.data->>'projectInputId'=i.id)
           OR (r.type='raw' AND r.data->>'source'='project.approval.redundant'
             AND r.data->>'value'=i.id))
     )
     ORDER BY seq, received`
-  return rows.flatMap(({ data, id, teammateId }) => {
+  for (const { sessionId, data, id, teammateId } of rows) {
     const input =
       data.type === 'message.user'
         ? { kind: 'prompt' as const, text: data.text, messageId: data.messageId }
         : unstartedInput(data, 'beforeProjectTurn')
-    return id && teammateId && input ? [{ id, teammateId, input }] : []
-  })
+    if (!id || !teammateId || !input) continue
+    const batch = batches.get(sessionId) ?? []
+    batch.push({ id, teammateId, input })
+    batches.set(sessionId, batch)
+  }
+  return batches
 }
 
 export type PendingRetry = Omit<RetryToResume, 'thread'> & { teammateId?: string }
