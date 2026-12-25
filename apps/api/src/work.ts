@@ -23,7 +23,7 @@ import { capLabel, turnCapReached } from './caps.js'
 import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
 import { scoped, type Scope, type ScopedDb } from './db.js'
 import { claimFollowUp } from './project-dispatch.js'
-import { pendingProjectDecisions, unstartedInput } from './recovery.js'
+import { pendingProjectInputs, unstartedInput } from './recovery.js'
 import { checkChat } from './project-chat-hold.js'
 import { refuseWhileDeleting } from './deletion-fence.js'
 import { describeError, hubs, threadUpdated } from './hub.js'
@@ -222,6 +222,12 @@ export async function promptThread(
   )
   const [first, ...then] = specs
   const commandId = options.commandId ?? randomUUID()
+  if (
+    thread.chatOfProjectId &&
+    thread.status === 'failed' &&
+    prompt.memberId === thread.startedByMemberId
+  )
+    await queueProjectInputs(db, thread, prompt.memberId, 'pending-' + commandId)
   let sent: Awaited<ReturnType<typeof promptThread>>
   try {
     sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
@@ -258,6 +264,49 @@ export async function promptThread(
     })
   }
   return sent
+}
+
+// A new member message also resumes a failed chat. Send decisions that
+// were accepted before the interruption ahead of that message.
+async function queueProjectInputs(
+  db: ScopedDb,
+  thread: Thread,
+  memberId: string,
+  commandId: string,
+  retryError?: string,
+) {
+  const inputs = await pendingProjectInputs(db, thread)
+  if (inputs.length) {
+    // A retry can move to a new computer. Resolve every original responder
+    // before dispatching anything, and preserve the order of the answers.
+    const specs = new Map<string, Awaited<ReturnType<typeof specFor>>>()
+    for (const { teammateId } of inputs) {
+      if (specs.has(teammateId)) continue
+      const original = teammateIn(thread, teammateId)
+      if (original.id !== teammateId)
+        throw new HTTPException(409, {
+          message: 'A teammate who asked for a decision is no longer in this thread.',
+        })
+      specs.set(teammateId, await specFor(db, thread, { teammate: original }))
+    }
+    // One durable command: a disconnect, cap or retry cannot cut the list in two.
+    const [first, ...then] = specs.values()
+    const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
+      type: 'thread.retry',
+      commandId,
+      projectInputs: inputs,
+      thread: first!,
+      ...(then.length ? { then } : {}),
+      error: retryError,
+      memberId,
+    })
+    if (sent === 'offline')
+      throw new HTTPException(409, {
+        message: 'That computer is offline. Start its runner and try again.',
+      })
+    return true
+  }
+  return false
 }
 
 /**
@@ -329,37 +378,7 @@ export async function retryThread(
       ? lastEvent
       : undefined
   if (admissionError) {
-    const decisions = await pendingProjectDecisions(db, thread)
-    if (decisions.length) {
-      // A retry can move to a new computer. Resolve every original responder
-      // before dispatching anything, and preserve the order of the answers.
-      const specs = new Map<string, Awaited<ReturnType<typeof specFor>>>()
-      for (const { teammateId } of decisions) {
-        if (specs.has(teammateId)) continue
-        const original = teammateIn(thread, teammateId)
-        if (original.id !== teammateId)
-          throw new HTTPException(409, {
-            message: 'A teammate who asked for a decision is no longer in this thread.',
-          })
-        specs.set(teammateId, await specFor(db, thread, { teammate: original }))
-      }
-      // One durable command: a disconnect, cap or retry cannot cut the list in two.
-      const [first, ...then] = specs.values()
-      const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
-        type: 'thread.retry',
-        commandId,
-        projectDecisions: decisions,
-        thread: first!,
-        ...(then.length ? { then } : {}),
-        error: retryError,
-        memberId,
-      })
-      if (sent === 'offline')
-        throw new HTTPException(409, {
-          message: 'That computer is offline. Start its runner and try again.',
-        })
-      return
-    }
+    if (await queueProjectInputs(db, thread, memberId, commandId, retryError)) return
     const input = await db.sessionEvent.findFirst({
       where: {
         sessionId: thread.id,
@@ -380,7 +399,7 @@ export async function retryThread(
       select: { data: true },
     })
     const boundary = input?.data as AgentEvent | undefined
-    if (boundary && 'projectDecisionId' in boundary && boundary.projectDecisionId)
+    if (boundary && 'projectInputId' in boundary && boundary.projectInputId)
       throw new HTTPException(409, { message: 'The teammate already received this decision.' })
     unstarted = unstartedInput(boundary, 'beforeProjectTurn')
   }

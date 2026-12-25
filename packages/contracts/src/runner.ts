@@ -1521,7 +1521,7 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     /** A project turn blocked before it could consume its prompt or decision. */
     unstarted: RetryToResume.shape.unstarted,
     /** Ordered inputs for one retry. One spec per additional responder, as for a prompt. */
-    projectDecisions: z
+    projectInputs: z
       .array(
         z.object({
           id: z.string(),

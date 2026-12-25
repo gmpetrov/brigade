@@ -159,7 +159,7 @@ export const ScheduleOperation = z.discriminatedUnion('name', [
   z.object({
     name: z.literal('project_turn'),
     recovering: z.boolean().optional(),
-    decisionId: z.string().optional(),
+    projectInputId: z.string().optional(),
   }),
   z.object({
     name: z.literal('create'),

@@ -2111,132 +2111,185 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       JSON.stringify({ task: result.task?.state, worker: (await row(threadId)).status }),
     )
   })
-  for (const restart of [false, true])
-    test(
-      'Retry keeps both accepted answers ' +
-        (restart ? 'across restarts and a second pause' : 'when paused during the first preflight'),
-      async () => {
-        const { id } = await chat()
-        const { mkdir, mkdtemp, rm } = await import('node:fs/promises')
-        const { tmpdir } = await import('node:os')
-        const home = await mkdtemp(tmpdir() + '/brigade-answers-')
-        await mkdir(home + '/state')
-        const previous = process.env.BRIGADE_HOME
-        process.env.BRIGADE_HOME = home
-        const { Threads } = await import('../../runner/src/threads.js')
-        const { handleScheduleCall } = await import('../src/schedules.js')
-        const started = Promise.withResolvers<void>(),
-          gate = Promise.withResolvers<void>()
-        const output: Event[] = [],
-          received: string[] = [],
-          seats: any[] = []
-        const runners: any[] = []
-        let denySecond = restart
-        const makeRunner = () => {
-          const runner: any = new Threads({
-            concurrency: 4,
-            callSchedule: async (sessionId: string, teammateId: string, call: any) => {
-              started.resolve()
-              await gate.promise
-              if (denySecond && received.length === 1) return { allowed: false }
-              let result
-              await handleScheduleCall(
-                { computerId: ids.computer, ...scope },
-                {
-                  type: 'schedule.call',
-                  callId: randomUUID(),
-                  sessionId,
-                  teammateId,
-                  operation: call.operation,
-                },
-                (m) => {
-                  if (m.type === 'connector.result' && m.ok) result = m.output
-                },
-              )
-              return result
-            },
-            emit: (_: string, e: Event) => output.push(e),
-            folders: {
-              arrive: async () => {},
-              ready: async () => {},
-              takeNote: async () => '',
-              touch: () => {},
-            },
-            previews: { threadBusy: async () => {} },
-            attachments: { deliver: async () => [] },
-            context: { memoryFor: () => ({ workspace: '', teammate: '' }) },
-          } as never)
-          runner.harness = (_: unknown, spec: any) => {
-            const seat = {
-              harness: {
-                holdsAnswer: () => false,
-                keepsAnswer: async () => false,
-                answersToGive: async () => [],
-                holdsMessages: async () => false,
-                awaitingPerson: async () => false,
-                run: async (input: any) => {
-                  received.push(spec.teammate.id + '/' + input.questionId)
-                  output.push({ type: 'turn.completed', finishReason: 'stop' })
-                  return { status: 'idle' }
-                },
+  for (const [mode, title] of Object.entries({
+    same: 'Retry keeps both accepted answers when paused during the first preflight',
+    restart: 'Retry keeps both accepted answers across restarts and a second pause',
+    deferred: 'Retry restores an answer released by approval but paused before delivery',
+    leading: 'Retry delivers a blocked message before the answer that followed it',
+    mixed: 'Retry also delivers a message blocked behind a decision',
+    write: 'A new member message resumes blocked decisions before the new prompt',
+  }))
+    test(title, async () => {
+      const restart = mode === 'restart'
+      const deferred = mode === 'deferred'
+      const leading = mode === 'leading'
+      const mixed = mode === 'mixed'
+      const write = mode === 'write'
+      const { id } = await chat()
+      const { mkdir, mkdtemp, rm } = await import('node:fs/promises')
+      const { tmpdir } = await import('node:os')
+      const home = await mkdtemp(tmpdir() + '/brigade-answers-')
+      await mkdir(home + '/state')
+      const previous = process.env.BRIGADE_HOME
+      process.env.BRIGADE_HOME = home
+      const { Threads } = await import('../../runner/src/threads.js')
+      const { handleScheduleCall } = await import('../src/schedules.js')
+      const started = Promise.withResolvers<void>(),
+        gate = Promise.withResolvers<void>()
+      const output: Event[] = [],
+        received: string[] = [],
+        seats: any[] = []
+      const runners: any[] = []
+      let denySecond = restart || deferred
+      const held: any[] = []
+      const freshText = 'Continue with the answers above.'
+      const makeRunner = () => {
+        const runner: any = new Threads({
+          concurrency: 4,
+          callSchedule: async (sessionId: string, teammateId: string, call: any) => {
+            started.resolve()
+            await gate.promise
+            if (denySecond && received.length === 1) return { allowed: false }
+            let result
+            await handleScheduleCall(
+              { computerId: ids.computer, ...scope },
+              {
+                type: 'schedule.call',
+                callId: randomUUID(),
+                sessionId,
+                teammateId,
+                operation: call.operation,
               },
-              folder: { key: id, workDir: home },
-              turn: [],
-              told: new Set(),
-              waiting: false,
-            }
-            seats.push(seat)
-            return seat
-          }
-          runners.push(runner)
-          return runner
-        }
-        const runner = makeRunner()
-        const qs = ['color', 'shape']
-        const responders = [ids.riley, restart ? ids.cody : ids.riley]
-        const { joinThread } = await import('../src/work.js')
-        if (restart) await joinThread(db, id, [ids.cody])
-        try {
-          await ends(
-            id,
-            { waiting: true },
-            ...qs.map((questionId, index) => ({
-              type: 'question.asked',
-              teammateId: responders[index],
-              questionId,
-              questions: [{ id: questionId, question: questionId + '?', allowFreeForm: true }],
-            })),
-          )
-          for (const questionId of qs) {
-            const res = await request('/threads/' + id + '/answers', 'POST', {
-              questionId,
-              answer: {
-                action: 'answered',
-                answers: {
-                  [questionId]: {
-                    optionIds: [],
-                    freeform: questionId === 'color' ? 'red' : 'circle',
-                  },
-                },
+              (m) => {
+                if (m.type === 'connector.result' && m.ok) result = m.output
               },
-            })
-            assert.equal(res.status, 200, await res.clone().text())
-            runner.handle(
-              sent.find(
-                (m) =>
-                  m.type === 'thread.answer' &&
-                  m.thread.sessionId === id &&
-                  m.questionId === questionId,
-              ),
             )
-            await started.promise
+            return result
+          },
+          emit: (_: string, e: Event) => output.push(e),
+          folders: {
+            arrive: async () => {},
+            ready: async () => {},
+            takeNote: async () => '',
+            touch: () => {},
+          },
+          previews: { threadBusy: async () => {} },
+          attachments: { deliver: async () => [] },
+          context: { memoryFor: () => ({ workspace: '', teammate: '' }) },
+        } as never)
+        runner.note = async () => 1
+        runner.catchUp = async () => (write ? freshText : '')
+        runner.memoryNews = () => ''
+        runner.harness = (_: unknown, spec: any) => {
+          const seat = {
+            harness: {
+              holdsAnswer: () => deferred && !received.length,
+              keepsAnswer: async (answer: any) => {
+                if (!deferred || received.length) return false
+                held.push(structuredClone(answer))
+                return true
+              },
+              answersToGive: async () => held.splice(0),
+              awaitsApproval: async () => true,
+              decidesNothing: () => false,
+              stopDrain: async () => {},
+              active: false,
+              holdsMessages: async () => false,
+              awaitingPerson: async () => false,
+              run: async (input: any) => {
+                if (input.kind === 'prompt') assert.ok(input.text.includes(freshText))
+                received.push(spec.teammate.id + '/' + (input.questionId ?? input.kind))
+                output.push({ type: 'turn.completed', finishReason: 'stop' })
+                return { status: 'idle' }
+              },
+            },
+            folder: { key: id, workDir: home },
+            turn: [],
+            told: new Set(),
+            waiting: false,
           }
-          assert.equal(
-            await db.ticket.count({
-              where: { sessionId: id, type: 'question', status: 'resolved' },
-            }),
-            2,
+          seats.push(seat)
+          return seat
+        }
+        runners.push(runner)
+        return runner
+      }
+      const runner = makeRunner()
+      const qs = deferred || mixed || leading ? ['color'] : ['color', 'shape']
+      const responders = [ids.riley, restart ? ids.cody : ids.riley]
+      const { joinThread } = await import('../src/work.js')
+      if (restart) await joinThread(db, id, [ids.cody])
+      try {
+        await ends(
+          id,
+          { waiting: true },
+          ...qs.map((questionId, index) => ({
+            type: 'question.asked',
+            teammateId: responders[index],
+            questionId,
+            questions: [{ id: questionId, question: questionId + '?', allowFreeForm: true }],
+          })),
+        )
+        const sendMessage = () =>
+          runner.handle({
+            ...prompts(id)[0],
+            text: freshText,
+            commandId: randomUUID(),
+            messageId: randomUUID(),
+          })
+        if (leading) {
+          sendMessage()
+          await started.promise
+        }
+        for (const questionId of qs) {
+          const res = await request('/threads/' + id + '/answers', 'POST', {
+            questionId,
+            answer: {
+              action: 'answered',
+              answers: {
+                [questionId]: {
+                  optionIds: [],
+                  freeform: questionId === 'color' ? 'red' : 'circle',
+                },
+              },
+            },
+          })
+          assert.equal(res.status, 200, await res.clone().text())
+          runner.handle(
+            sent.find(
+              (m) =>
+                m.type === 'thread.answer' &&
+                m.thread.sessionId === id &&
+                m.questionId === questionId,
+            ),
           )
+          await started.promise
+        }
+        assert.equal(
+          await db.ticket.count({
+            where: { sessionId: id, type: 'question', status: 'resolved' },
+          }),
+          qs.length,
+        )
+        if (mixed) sendMessage()
+        if (deferred) {
+          gate.resolve()
+          await runner.threads.get(id).queue
+          assert.equal(held.length, 1)
+          runner.handle({
+            type: 'thread.approval',
+            commandId: randomUUID(),
+            thread: prompts(id)[0]!.thread,
+            memberId: ids.member,
+            approvalId: 'allow',
+            approved: true,
+          })
+          await runner.threads.get(id).queue
+          await runner.threads.get(id).queue
+          assert.deepEqual(received, [ids.riley + '/approval'])
+          denySecond = false
+          await emit(id, ...output.splice(0))
+        } else {
           await emit(id, ...output.splice(0))
           assert.equal((await request('/projects/chat/hold', 'PUT', { paused: true })).status, 200)
           runner.handle(sent.find((m) => m.type === 'thread.interrupt' && m.sessionId === id))
@@ -2245,56 +2298,65 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           await emit(id, ...output.splice(0))
           assert.equal((await row(id)).status, 'failed')
           assert.equal((await request('/projects/chat/hold', 'PUT', { paused: false })).status, 200)
-          const retry = async (target: any) => {
-            const before = sent.length
-            const res = await request('/threads/' + id + '/retry', 'POST', {})
-            assert.equal(res.status, 200, await res.clone().text())
-            const commands = sent
-              .slice(before)
-              .filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
-            assert.equal(commands.length, 1)
-            const { ApiToRunner } = await import('@brigade/contracts')
-            const command = ApiToRunner.parse(commands[0])
-            target.handle(command)
-            target.handle(command) // an overlapping retry must not run the same decision twice
-            await target.threads.get(id).queue
-            assert.equal(
-              output.some((e) => e.type === 'question.answered'),
-              false,
-            )
-            await emit(id, ...output.splice(0))
-            return command
-          }
-          const firstRetry = await retry(restart ? makeRunner() : runner)
-          if (restart) {
-            assert.deepEqual(received, [ids.riley + '/color'])
-            assert.equal((await row(id)).status, 'failed')
-            denySecond = false
-            await retry(makeRunner())
-          }
-          assert.deepEqual(
-            received,
-            qs.map((q, i) => responders[i] + '/' + q),
-          )
-          const { pendingProjectDecisions } = await import('../src/recovery.js')
-          assert.deepEqual(await pendingProjectDecisions(db, await row(id)), [])
-          // An old command arriving again on a replacement computer must
-          // not replay either input, even without the old in-memory set.
-          const replacement = makeRunner()
-          replacement.handle(firstRetry)
-          await replacement.threads.get(id).queue
-          assert.equal(received.length, 2)
-          assert.deepEqual(output, [])
-        } finally {
-          gate.resolve()
-          if (previous === undefined) delete process.env.BRIGADE_HOME
-          else process.env.BRIGADE_HOME = previous
-          for (const r of runners) clearTimeout(r.threads.get(id)?.quietTimer)
-          for (const seat of seats) clearTimeout(seat.parkTimer)
-          await rm(home, { recursive: true, force: true })
         }
-      },
-    )
+        assert.equal((await row(id)).status, 'failed')
+        const retry = async (target: any) => {
+          const before = sent.length
+          const res = write
+            ? await request('/threads/' + id + '/messages', 'POST', { text: freshText })
+            : await request('/threads/' + id + '/retry', 'POST', {})
+          assert.equal(res.status, 200, await res.clone().text())
+          const commands = sent
+            .slice(before)
+            .filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+          assert.equal(commands.length, 1)
+          const { ApiToRunner } = await import('@brigade/contracts')
+          const command = ApiToRunner.parse(commands[0])
+          target.handle(command)
+          target.handle(command) // an overlapping retry must not run the same decision twice
+          if (write) {
+            const prompt = prompts(id).at(-1)!
+            assert.ok(sent.indexOf(prompt) > sent.indexOf(commands[0]!))
+            target.handle(prompt)
+          }
+          await target.threads.get(id).queue
+          assert.equal(
+            output.some((e) => e.type === 'question.answered'),
+            false,
+          )
+          await emit(id, ...output.splice(0))
+          return command
+        }
+        const firstRetry = await retry(restart || write || deferred ? makeRunner() : runner)
+        if (restart) {
+          assert.deepEqual(received, [ids.riley + '/color'])
+          assert.equal((await row(id)).status, 'failed')
+          denySecond = false
+          await retry(makeRunner())
+        }
+        const expected = qs.map((q, i) => responders[i] + '/' + q)
+        if (deferred) expected.unshift(ids.riley + '/approval')
+        if (leading) expected.unshift(ids.riley + '/prompt')
+        if (mixed || write) expected.push(ids.riley + '/prompt')
+        assert.deepEqual(received, expected)
+        const { pendingProjectInputs } = await import('../src/recovery.js')
+        assert.deepEqual(await pendingProjectInputs(db, await row(id)), [])
+        // An old command arriving again on a replacement computer must
+        // not replay either input, even without the old in-memory set.
+        const replacement = makeRunner()
+        replacement.handle(firstRetry)
+        await replacement.threads.get(id).queue
+        assert.deepEqual(received, expected)
+        assert.deepEqual(output, [])
+      } finally {
+        gate.resolve()
+        if (previous === undefined) delete process.env.BRIGADE_HOME
+        else process.env.BRIGADE_HOME = previous
+        for (const r of runners) clearTimeout(r.threads.get(id)?.quietTimer)
+        for (const seat of seats) clearTimeout(seat.parkTimer)
+        await rm(home, { recursive: true, force: true })
+      }
+    })
   test('a capped follow-up cannot dispatch across a successful take_back during approval', async () => {
     const { id } = await chat()
     const { threadId, taskId } = await start(id)

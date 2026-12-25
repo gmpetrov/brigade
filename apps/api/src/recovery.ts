@@ -230,34 +230,37 @@ export function unstartedInput(boundary?: AgentEvent, failedAt?: 'beforeProjectT
  * own receipt, even if several answers preceded the first turn or the
  * computer that received them has since been replaced.
  */
-export async function pendingProjectDecisions(
+export async function pendingProjectInputs(
   db: ScopedDb,
   thread: Pick<LoadedThread, 'id' | 'lastSeq'>,
 ) {
-  const rows = await db.$queryRaw<{ data: AgentEvent }[]>`SELECT a.data
-    FROM "SessionEvent" a
-    WHERE a."sessionId"=${thread.id} AND a.seq<=${thread.lastSeq}
-      AND a.type IN ('question.answered','ticket.answered','approval.resolved')
-      AND a.data->>'projectDecisionId' IS NOT NULL
-      AND NOT EXISTS (
-        SELECT FROM "SessionEvent" r
-        WHERE r."sessionId"=a."sessionId" AND r.seq>a.seq
-          AND ((r.type='turn.started' AND r.data->>'projectDecisionId'=a.data->>'projectDecisionId')
-            OR (r.type='raw' AND r.data->>'source'='project.decision.kept'
-              AND r.data->>'value'=a.data->>'projectDecisionId'))
-      )
-    ORDER BY a.seq`
-  return rows.flatMap(({ data }) => {
-    if (
-      data.type !== 'question.answered' &&
-      data.type !== 'ticket.answered' &&
-      data.type !== 'approval.resolved'
+  const rows = await db.$queryRaw<{ data: AgentEvent; id: string; teammateId: string }[]>`
+    WITH inputs AS (
+      SELECT seq, seq AS received, data, data->>'projectInputId' AS id, data->>'teammateId' AS "teammateId"
+      FROM "SessionEvent"
+      WHERE "sessionId"=${thread.id} AND seq<=${thread.lastSeq}
+        AND type IN ('question.answered','ticket.answered','approval.resolved')
+        AND data->>'projectInputId' IS NOT NULL
+      UNION ALL
+      SELECT m.seq, e.seq, m.data, e.data->'projectMessage'->>'id', e.data->>'teammateId'
+      FROM "SessionEvent" e JOIN "SessionEvent" m
+        ON m."sessionId"=e."sessionId" AND m.type='message.user' AND m.seq<e.seq
+        AND m.data->>'messageId'=e.data->'projectMessage'->>'messageId'
+      WHERE e."sessionId"=${thread.id} AND e.seq<=${thread.lastSeq} AND e.type='error'
+        AND e.data->'projectMessage' IS NOT NULL
     )
-      return []
+    SELECT data,id,"teammateId" FROM inputs i
+    WHERE NOT EXISTS (
+      SELECT FROM "SessionEvent" r
+      WHERE r."sessionId"=${thread.id} AND r.seq>i.seq
+        AND ((r.type='turn.started' AND r.data->>'projectInputId'=i.id)
+          OR (r.type='raw' AND r.data->>'source'='project.approval.redundant'
+            AND r.data->>'value'=i.id))
+    )
+    ORDER BY seq, received`
+  return rows.flatMap(({ data, id, teammateId }) => {
     const input = unstartedInput(data, 'beforeProjectTurn')
-    return data.projectDecisionId && data.teammateId && input
-      ? [{ id: data.projectDecisionId, teammateId: data.teammateId, input }]
-      : []
+    return id && teammateId && input ? [{ id, teammateId, input }] : []
   })
 }
 

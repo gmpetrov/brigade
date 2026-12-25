@@ -720,19 +720,19 @@ export async function handleScheduleCall(
     if (!session.chatOfProjectId) return fail('This is not a project chat.')
     if (session.chatPause || (await chatHeld(scope.workspaceId, session.startedByMemberId)))
       return done({ allowed: false })
-    if (op.decisionId) {
+    if (op.projectInputId) {
       // A retry command can outlive its runner's acknowledgement. A replacement
       // runner must not present an approval or answer a second time.
       const received = await db.sessionEvent.findFirst({
         where: {
           sessionId: session.id,
           OR: [
-            { type: 'turn.started', data: { path: ['projectDecisionId'], equals: op.decisionId } },
+            { type: 'turn.started', data: { path: ['projectInputId'], equals: op.projectInputId } },
             {
               type: 'raw',
               AND: [
-                { data: { path: ['source'], equals: 'project.decision.kept' } },
-                { data: { path: ['value'], equals: op.decisionId } },
+                { data: { path: ['source'], equals: 'project.approval.redundant' } },
+                { data: { path: ['value'], equals: op.projectInputId } },
               ],
             },
           ],

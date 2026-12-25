@@ -650,7 +650,7 @@ export const AgentEvent = z.discriminatedUnion('type', [
     ...base,
     type: z.literal('approval.resolved'),
     /** Project chat decision command, paired with the turn that accepts it. */
-    projectDecisionId: z.string().optional(),
+    projectInputId: z.string().optional(),
     approvalId: z.string(),
     approved: z.boolean(),
     memberId: z.string().nullable(),
@@ -667,7 +667,7 @@ export const AgentEvent = z.discriminatedUnion('type', [
     ...base,
     type: z.literal('question.answered'),
     /** Project chat decision command, paired with the turn that accepts it. */
-    projectDecisionId: z.string().optional(),
+    projectInputId: z.string().optional(),
     questionId: z.string(),
     answer: QuestionAnswer,
     memberId: z.string().nullable(),
@@ -690,7 +690,7 @@ export const AgentEvent = z.discriminatedUnion('type', [
     ...base,
     type: z.literal('ticket.answered'),
     /** Project chat decision command, paired with the turn that accepts it. */
-    projectDecisionId: z.string().optional(),
+    projectInputId: z.string().optional(),
     requestId: z.string(),
     answer: TicketAnswer,
     memberId: z.string().nullable(),
@@ -749,7 +749,7 @@ export const AgentEvent = z.discriminatedUnion('type', [
     ...base,
     type: z.literal('turn.started'),
     /** Project chat decision command, paired with the turn that accepts it. */
-    projectDecisionId: z.string().optional(),
+    projectInputId: z.string().optional(),
     teammateId: z.string(),
     /** The account it runs on; usage and sign-in problems after this belong to it. */
     accountId: z.string(),
@@ -845,6 +845,8 @@ export const AgentEvent = z.discriminatedUnion('type', [
     retrying: z.boolean().optional(),
     /** The lead's input was recorded, but admission failed before the harness received it. */
     beforeProjectTurn: z.literal(true).optional(),
+    /** A prompt stopped before the lead could read its log. */
+    projectMessage: z.object({ id: z.string(), messageId: z.string() }).optional(),
   }),
   z.object({ ...base, type: z.literal('raw'), source: z.string(), value: z.unknown() }),
 ])

@@ -296,8 +296,8 @@ export type ThreadInput =
   /** The computer stopped during a turn: continue it. `text`: what was said since, if anything. */
   | { kind: 'resume'; text: string }
   | { kind: 'approval'; approvalId: string; approved: boolean; reason?: string }
-  | { kind: 'answer'; questionId: string; answer: QuestionAnswer }
-  | { kind: 'ticket'; requestId: string; answer: TicketAnswer }
+  | { kind: 'answer'; questionId: string; answer: QuestionAnswer; projectInputId?: string }
+  | { kind: 'ticket'; requestId: string; answer: TicketAnswer; projectInputId?: string }
 
 /** A person's answer to a question or a ticket. */
 type AnswerInput = Extract<ThreadInput, { kind: 'answer' | 'ticket' }>

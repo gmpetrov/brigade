@@ -156,10 +156,12 @@ An owner or admin can pause all project chats from Project work. This persists o
 blocks new chats, handovers, lead prompts and delegation, and requests an interrupt for active
 leads. A disconnected computer may not receive the interrupt immediately. Runners check
 `project_turn` before invoking a lead, including locally queued turns and retries. A turn blocked
-or interrupted during this check shows a retryable error. Each accepted decision keeps its own
-ID until its original teammate starts the turn or stores the answer for later. Retry sends the
-remaining decisions in order in one command, even after a runner restart. Questions and
-approvals on the lead stay open during a pause. Existing workers continue independently.
+or interrupted during this check shows a retryable error. Each accepted decision keeps its ID
+through any wait for approval. Retry sends pending answers and blocked messages in order to the
+teammates originally addressed. Starting a turn records delivery so another Retry skips it,
+even on a replacement computer. A redundant approval starts no turn. Writing to a failed chat
+also restores pending inputs before the new message. Questions and approvals on the lead stay
+open during a pause. Existing workers continue independently.
 Reports stay pending. A pending command gets a fresh 24 hours for delivery after Resume,
 without changing its place in line. An interrupted lead gets one reminder to verify unfinished work,
 including a turn that was only handling reports.
