@@ -466,6 +466,8 @@ export async function handoffThread(
 
 /** A check made with a thread's creation, under a lock (startThread's `guard`). */
 export type StartGuard = {
+  /** Bind the new worker to its task before either becomes visible. */
+  assign?: (tx: import('./project-tasks.js').TaskTx, id: string) => Promise<string | null>
   lock: string
   /** Why it may not be made, or null; read through the transaction's client. */
   check: (tx: Pick<ScopedDb, 'session'>) => Promise<string | null>
@@ -487,7 +489,10 @@ async function createSession(
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${guard.lock}, 0))`
     const why = await guard.check(tx)
     if (why) throw new HTTPException(409, { message: why })
-    return tx.session.create(args)
+    const thread = await tx.session.create(args)
+    const error = await guard.assign?.(tx, thread.id)
+    if (error) throw new HTTPException(409, { message: error })
+    return thread
   })
 }
 

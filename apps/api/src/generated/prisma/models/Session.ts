@@ -724,6 +724,8 @@ export type SessionWhereInput = {
   startedFrom?: Prisma.XOR<Prisma.SessionNullableScalarRelationFilter, Prisma.SessionWhereInput> | null
   startedThreads?: Prisma.SessionListRelationFilter
   project?: Prisma.XOR<Prisma.ProjectNullableScalarRelationFilter, Prisma.ProjectWhereInput> | null
+  chatTasks?: Prisma.ProjectChatTaskListRelationFilter
+  delegatedTask?: Prisma.XOR<Prisma.ProjectChatTaskNullableScalarRelationFilter, Prisma.ProjectChatTaskWhereInput> | null
   chatOfProject?: Prisma.XOR<Prisma.ProjectNullableScalarRelationFilter, Prisma.ProjectWhereInput> | null
   wakeups?: Prisma.WakeupListRelationFilter
   replyWatches?: Prisma.ReplyWatchListRelationFilter
@@ -842,6 +844,8 @@ export type SessionOrderByWithRelationInput = {
   startedFrom?: Prisma.SessionOrderByWithRelationInput
   startedThreads?: Prisma.SessionOrderByRelationAggregateInput
   project?: Prisma.ProjectOrderByWithRelationInput
+  chatTasks?: Prisma.ProjectChatTaskOrderByRelationAggregateInput
+  delegatedTask?: Prisma.ProjectChatTaskOrderByWithRelationInput
   chatOfProject?: Prisma.ProjectOrderByWithRelationInput
   wakeups?: Prisma.WakeupOrderByRelationAggregateInput
   replyWatches?: Prisma.ReplyWatchOrderByRelationAggregateInput
@@ -964,6 +968,8 @@ export type SessionWhereUniqueInput = Prisma.AtLeast<{
   startedFrom?: Prisma.XOR<Prisma.SessionNullableScalarRelationFilter, Prisma.SessionWhereInput> | null
   startedThreads?: Prisma.SessionListRelationFilter
   project?: Prisma.XOR<Prisma.ProjectNullableScalarRelationFilter, Prisma.ProjectWhereInput> | null
+  chatTasks?: Prisma.ProjectChatTaskListRelationFilter
+  delegatedTask?: Prisma.XOR<Prisma.ProjectChatTaskNullableScalarRelationFilter, Prisma.ProjectChatTaskWhereInput> | null
   chatOfProject?: Prisma.XOR<Prisma.ProjectNullableScalarRelationFilter, Prisma.ProjectWhereInput> | null
   wakeups?: Prisma.WakeupListRelationFilter
   replyWatches?: Prisma.ReplyWatchListRelationFilter
@@ -1205,6 +1211,8 @@ export type SessionCreateInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -1311,6 +1319,8 @@ export type SessionUncheckedCreateInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -1407,6 +1417,8 @@ export type SessionUpdateInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -1513,6 +1525,8 @@ export type SessionUncheckedUpdateInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -2162,6 +2176,36 @@ export type SessionUpdateOneRequiredWithoutLatersNestedInput = {
   upsert?: Prisma.SessionUpsertWithoutLatersInput
   connect?: Prisma.SessionWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.SessionUpdateToOneWithWhereWithoutLatersInput, Prisma.SessionUpdateWithoutLatersInput>, Prisma.SessionUncheckedUpdateWithoutLatersInput>
+}
+
+export type SessionCreateNestedOneWithoutChatTasksInput = {
+  create?: Prisma.XOR<Prisma.SessionCreateWithoutChatTasksInput, Prisma.SessionUncheckedCreateWithoutChatTasksInput>
+  connectOrCreate?: Prisma.SessionCreateOrConnectWithoutChatTasksInput
+  connect?: Prisma.SessionWhereUniqueInput
+}
+
+export type SessionCreateNestedOneWithoutDelegatedTaskInput = {
+  create?: Prisma.XOR<Prisma.SessionCreateWithoutDelegatedTaskInput, Prisma.SessionUncheckedCreateWithoutDelegatedTaskInput>
+  connectOrCreate?: Prisma.SessionCreateOrConnectWithoutDelegatedTaskInput
+  connect?: Prisma.SessionWhereUniqueInput
+}
+
+export type SessionUpdateOneRequiredWithoutChatTasksNestedInput = {
+  create?: Prisma.XOR<Prisma.SessionCreateWithoutChatTasksInput, Prisma.SessionUncheckedCreateWithoutChatTasksInput>
+  connectOrCreate?: Prisma.SessionCreateOrConnectWithoutChatTasksInput
+  upsert?: Prisma.SessionUpsertWithoutChatTasksInput
+  connect?: Prisma.SessionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.SessionUpdateToOneWithWhereWithoutChatTasksInput, Prisma.SessionUpdateWithoutChatTasksInput>, Prisma.SessionUncheckedUpdateWithoutChatTasksInput>
+}
+
+export type SessionUpdateOneWithoutDelegatedTaskNestedInput = {
+  create?: Prisma.XOR<Prisma.SessionCreateWithoutDelegatedTaskInput, Prisma.SessionUncheckedCreateWithoutDelegatedTaskInput>
+  connectOrCreate?: Prisma.SessionCreateOrConnectWithoutDelegatedTaskInput
+  upsert?: Prisma.SessionUpsertWithoutDelegatedTaskInput
+  disconnect?: Prisma.SessionWhereInput | boolean
+  delete?: Prisma.SessionWhereInput | boolean
+  connect?: Prisma.SessionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.SessionUpdateToOneWithWhereWithoutDelegatedTaskInput, Prisma.SessionUpdateWithoutDelegatedTaskInput>, Prisma.SessionUncheckedUpdateWithoutDelegatedTaskInput>
 }
 
 export type SessionCreateNestedOneWithoutChildrenInput = {
@@ -3244,6 +3288,8 @@ export type SessionCreateWithoutStartedByInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -3349,6 +3395,8 @@ export type SessionUncheckedCreateWithoutStartedByInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -3539,6 +3587,8 @@ export type SessionCreateWithoutWorkspaceInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -3644,6 +3694,8 @@ export type SessionUncheckedCreateWithoutWorkspaceInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -3765,6 +3817,8 @@ export type SessionCreateWithoutComputerInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -3870,6 +3924,8 @@ export type SessionUncheckedCreateWithoutComputerInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -3991,6 +4047,8 @@ export type SessionCreateWithoutTeammateInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -4096,6 +4154,8 @@ export type SessionUncheckedCreateWithoutTeammateInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -4217,6 +4277,8 @@ export type SessionCreateWithoutReadsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -4322,6 +4384,8 @@ export type SessionUncheckedCreateWithoutReadsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -4433,6 +4497,8 @@ export type SessionUpdateWithoutReadsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -4538,6 +4604,8 @@ export type SessionUncheckedUpdateWithoutReadsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -4633,6 +4701,8 @@ export type SessionCreateWithoutPinsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -4738,6 +4808,8 @@ export type SessionUncheckedCreateWithoutPinsInput = {
   reads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -4849,6 +4921,8 @@ export type SessionUpdateWithoutPinsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -4954,6 +5028,8 @@ export type SessionUncheckedUpdateWithoutPinsInput = {
   reads?: Prisma.ThreadReadUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -5049,6 +5125,8 @@ export type SessionCreateWithoutLatersInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -5154,6 +5232,8 @@ export type SessionUncheckedCreateWithoutLatersInput = {
   reads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutSessionInput
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -5265,6 +5345,8 @@ export type SessionUpdateWithoutLatersInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -5370,6 +5452,856 @@ export type SessionUncheckedUpdateWithoutLatersInput = {
   reads?: Prisma.ThreadReadUncheckedUpdateManyWithoutSessionNestedInput
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
+  heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutSessionNestedInput
+  reportingSchedules?: Prisma.ScheduleUncheckedUpdateManyWithoutParentSessionNestedInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunUncheckedUpdateOneWithoutRootSessionNestedInput
+  mailMessages?: Prisma.MailMessageUncheckedUpdateManyWithoutSessionNestedInput
+  mailAliases?: Prisma.MailAliasUncheckedUpdateManyWithoutSessionNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedUpdateManyWithoutSessionNestedInput
+  following?: Prisma.ThreadFollowUncheckedUpdateManyWithoutFollowerNestedInput
+  followers?: Prisma.ThreadFollowUncheckedUpdateManyWithoutSessionNestedInput
+  folderBackups?: Prisma.FolderBackupUncheckedUpdateManyWithoutSessionNestedInput
+  coldChunks?: Prisma.ColdEventChunkUncheckedUpdateManyWithoutSessionNestedInput
+  eventVolume?: Prisma.ThreadEventVolumeUncheckedUpdateOneWithoutSessionNestedInput
+  listItems?: Prisma.ListItemThreadUncheckedUpdateManyWithoutSessionNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedUpdateManyWithoutSessionNestedInput
+  goals?: Prisma.GoalUncheckedUpdateManyWithoutSessionNestedInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedUpdateManyWithoutSessionNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutSessionNestedInput
+}
+
+export type SessionCreateWithoutChatTasksInput = {
+  id?: string
+  organizationId: string
+  title: string
+  status?: $Enums.SessionStatus
+  private?: boolean
+  othersMayPrompt?: boolean
+  controlledByMemberId?: string | null
+  askedByMemberId?: string | null
+  origin?: $Enums.SessionOrigin
+  rootId?: string | null
+  wakeEach?: boolean
+  side?: boolean
+  parentTeammateId?: string | null
+  awaited?: boolean
+  awaitUntil?: Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Date | string | null
+  reportDueAt?: Date | string | null
+  conversationKey?: string | null
+  archivedAt?: Date | string | null
+  doneAt?: Date | string | null
+  doneSummary?: string | null
+  doneByType?: $Enums.ActorType | null
+  doneById?: string | null
+  choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
+  lastSeq?: number
+  coldSeq?: number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Date | string | null
+  movedFrom?: string | null
+  movedSeq?: number | null
+  effort?: string | null
+  harness?: string | null
+  model?: string | null
+  runSeq?: number | null
+  browserPrivate?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  chatPause?: string | null
+  playbookTeammate?: string | null
+  surfacedAt?: Date | string | null
+  quiet?: boolean
+  chiefWordSeq?: number | null
+  workspace: Prisma.WorkspaceCreateNestedOneWithoutSessionsInput
+  teammate: Prisma.TeammateCreateNestedOneWithoutSessionsInput
+  startedBy: Prisma.MemberCreateNestedOneWithoutSessionsInput
+  computer: Prisma.ComputerCreateNestedOneWithoutSessionsInput
+  account?: Prisma.AccountCreateNestedOneWithoutSessionsInput
+  parent?: Prisma.SessionCreateNestedOneWithoutChildrenInput
+  children?: Prisma.SessionCreateNestedManyWithoutParentInput
+  trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
+  schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
+  events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
+  tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
+  teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
+  comments?: Prisma.CommentCreateNestedManyWithoutSessionInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutSessionInput
+  tickets?: Prisma.TicketCreateNestedManyWithoutSessionInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutSessionInput
+  attachments?: Prisma.ThreadAttachmentCreateNestedManyWithoutSessionInput
+  sentAttachments?: Prisma.AttachmentCreateNestedManyWithoutSessionInput
+  pullRequests?: Prisma.PullRequestCreateNestedManyWithoutSessionInput
+  reviewsOf?: Prisma.PullRequestCreateNestedManyWithoutReviewSessionInput
+  reads?: Prisma.ThreadReadCreateNestedManyWithoutSessionInput
+  pins?: Prisma.ThreadPinCreateNestedManyWithoutSessionInput
+  laters?: Prisma.ThreadLaterCreateNestedManyWithoutSessionInput
+  task?: Prisma.TaskCreateNestedOneWithoutSessionInput
+  startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
+  startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
+  project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
+  chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
+  heldCalls?: Prisma.HeldCallCreateNestedManyWithoutSessionInput
+  runnerCommands?: Prisma.RunnerCommandCreateNestedManyWithoutSessionInput
+  reportingSchedules?: Prisma.ScheduleCreateNestedManyWithoutParentSessionInput
+  playbookRun?: Prisma.PlaybookRunCreateNestedOneWithoutThreadsInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunCreateNestedOneWithoutRootSessionInput
+  mailMessages?: Prisma.MailMessageCreateNestedManyWithoutSessionInput
+  mailAliases?: Prisma.MailAliasCreateNestedManyWithoutSessionInput
+  playbookDryRuns?: Prisma.PlaybookDryRunCreateNestedManyWithoutSessionInput
+  following?: Prisma.ThreadFollowCreateNestedManyWithoutFollowerInput
+  followers?: Prisma.ThreadFollowCreateNestedManyWithoutSessionInput
+  folderBackups?: Prisma.FolderBackupCreateNestedManyWithoutSessionInput
+  coldChunks?: Prisma.ColdEventChunkCreateNestedManyWithoutSessionInput
+  eventVolume?: Prisma.ThreadEventVolumeCreateNestedOneWithoutSessionInput
+  listItems?: Prisma.ListItemThreadCreateNestedManyWithoutSessionInput
+  chiefDecisions?: Prisma.ChiefDecisionCreateNestedManyWithoutSessionInput
+  chiefDecision?: Prisma.ChiefDecisionCreateNestedOneWithoutChildInput
+  chiefPass?: Prisma.ChiefPassCreateNestedOneWithoutThreadInput
+  goals?: Prisma.GoalCreateNestedManyWithoutSessionInput
+  initiative?: Prisma.InitiativeCreateNestedOneWithoutSessionsInput
+  initiativeActions?: Prisma.InitiativeActionCreateNestedManyWithoutSessionInput
+  initiativeOutputs?: Prisma.InitiativeOutputCreateNestedManyWithoutSessionInput
+}
+
+export type SessionUncheckedCreateWithoutChatTasksInput = {
+  id?: string
+  organizationId: string
+  workspaceId: string
+  teammateId: string
+  startedByMemberId: string
+  computerId: string
+  accountId?: string | null
+  title: string
+  status?: $Enums.SessionStatus
+  private?: boolean
+  othersMayPrompt?: boolean
+  controlledByMemberId?: string | null
+  askedByMemberId?: string | null
+  origin?: $Enums.SessionOrigin
+  parentId?: string | null
+  rootId?: string | null
+  wakeEach?: boolean
+  side?: boolean
+  parentTeammateId?: string | null
+  awaited?: boolean
+  awaitUntil?: Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Date | string | null
+  reportDueAt?: Date | string | null
+  triggerId?: string | null
+  conversationKey?: string | null
+  scheduleId?: string | null
+  archivedAt?: Date | string | null
+  doneAt?: Date | string | null
+  doneSummary?: string | null
+  doneByType?: $Enums.ActorType | null
+  doneById?: string | null
+  choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
+  lastSeq?: number
+  coldSeq?: number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Date | string | null
+  movedFrom?: string | null
+  movedSeq?: number | null
+  effort?: string | null
+  harness?: string | null
+  model?: string | null
+  runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  taskId?: string | null
+  startedFromId?: string | null
+  projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  chatOfProjectId?: string | null
+  chatPause?: string | null
+  playbookRunId?: string | null
+  playbookTeammate?: string | null
+  surfacedAt?: Date | string | null
+  quiet?: boolean
+  chiefDecisionId?: string | null
+  chiefPassId?: string | null
+  chiefWordSeq?: number | null
+  initiativeId?: string | null
+  children?: Prisma.SessionUncheckedCreateNestedManyWithoutParentInput
+  events?: Prisma.SessionEventUncheckedCreateNestedManyWithoutSessionInput
+  tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutSessionInput
+  teammates?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutSessionInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutSessionInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutSessionInput
+  tickets?: Prisma.TicketUncheckedCreateNestedManyWithoutSessionInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutSessionInput
+  attachments?: Prisma.ThreadAttachmentUncheckedCreateNestedManyWithoutSessionInput
+  sentAttachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutSessionInput
+  pullRequests?: Prisma.PullRequestUncheckedCreateNestedManyWithoutSessionInput
+  reviewsOf?: Prisma.PullRequestUncheckedCreateNestedManyWithoutReviewSessionInput
+  reads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutSessionInput
+  pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
+  laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
+  startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
+  heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutSessionInput
+  reportingSchedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutParentSessionInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunUncheckedCreateNestedOneWithoutRootSessionInput
+  mailMessages?: Prisma.MailMessageUncheckedCreateNestedManyWithoutSessionInput
+  mailAliases?: Prisma.MailAliasUncheckedCreateNestedManyWithoutSessionInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedCreateNestedManyWithoutSessionInput
+  following?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutFollowerInput
+  followers?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutSessionInput
+  folderBackups?: Prisma.FolderBackupUncheckedCreateNestedManyWithoutSessionInput
+  coldChunks?: Prisma.ColdEventChunkUncheckedCreateNestedManyWithoutSessionInput
+  eventVolume?: Prisma.ThreadEventVolumeUncheckedCreateNestedOneWithoutSessionInput
+  listItems?: Prisma.ListItemThreadUncheckedCreateNestedManyWithoutSessionInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedCreateNestedManyWithoutSessionInput
+  goals?: Prisma.GoalUncheckedCreateNestedManyWithoutSessionInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedCreateNestedManyWithoutSessionInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedCreateNestedManyWithoutSessionInput
+}
+
+export type SessionCreateOrConnectWithoutChatTasksInput = {
+  where: Prisma.SessionWhereUniqueInput
+  create: Prisma.XOR<Prisma.SessionCreateWithoutChatTasksInput, Prisma.SessionUncheckedCreateWithoutChatTasksInput>
+}
+
+export type SessionCreateWithoutDelegatedTaskInput = {
+  id?: string
+  organizationId: string
+  title: string
+  status?: $Enums.SessionStatus
+  private?: boolean
+  othersMayPrompt?: boolean
+  controlledByMemberId?: string | null
+  askedByMemberId?: string | null
+  origin?: $Enums.SessionOrigin
+  rootId?: string | null
+  wakeEach?: boolean
+  side?: boolean
+  parentTeammateId?: string | null
+  awaited?: boolean
+  awaitUntil?: Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Date | string | null
+  reportDueAt?: Date | string | null
+  conversationKey?: string | null
+  archivedAt?: Date | string | null
+  doneAt?: Date | string | null
+  doneSummary?: string | null
+  doneByType?: $Enums.ActorType | null
+  doneById?: string | null
+  choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
+  lastSeq?: number
+  coldSeq?: number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Date | string | null
+  movedFrom?: string | null
+  movedSeq?: number | null
+  effort?: string | null
+  harness?: string | null
+  model?: string | null
+  runSeq?: number | null
+  browserPrivate?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  chatPause?: string | null
+  playbookTeammate?: string | null
+  surfacedAt?: Date | string | null
+  quiet?: boolean
+  chiefWordSeq?: number | null
+  workspace: Prisma.WorkspaceCreateNestedOneWithoutSessionsInput
+  teammate: Prisma.TeammateCreateNestedOneWithoutSessionsInput
+  startedBy: Prisma.MemberCreateNestedOneWithoutSessionsInput
+  computer: Prisma.ComputerCreateNestedOneWithoutSessionsInput
+  account?: Prisma.AccountCreateNestedOneWithoutSessionsInput
+  parent?: Prisma.SessionCreateNestedOneWithoutChildrenInput
+  children?: Prisma.SessionCreateNestedManyWithoutParentInput
+  trigger?: Prisma.TriggerCreateNestedOneWithoutSessionsInput
+  schedule?: Prisma.ScheduleCreateNestedOneWithoutSessionsInput
+  browserProfile?: Prisma.BrowserProfileCreateNestedOneWithoutSessionsInput
+  events?: Prisma.SessionEventCreateNestedManyWithoutSessionInput
+  tokenUsage?: Prisma.TokenUsageCreateNestedManyWithoutSessionInput
+  teammates?: Prisma.ThreadTeammateCreateNestedManyWithoutSessionInput
+  comments?: Prisma.CommentCreateNestedManyWithoutSessionInput
+  connectionCalls?: Prisma.ConnectionCallCreateNestedManyWithoutSessionInput
+  tickets?: Prisma.TicketCreateNestedManyWithoutSessionInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutSessionInput
+  attachments?: Prisma.ThreadAttachmentCreateNestedManyWithoutSessionInput
+  sentAttachments?: Prisma.AttachmentCreateNestedManyWithoutSessionInput
+  pullRequests?: Prisma.PullRequestCreateNestedManyWithoutSessionInput
+  reviewsOf?: Prisma.PullRequestCreateNestedManyWithoutReviewSessionInput
+  reads?: Prisma.ThreadReadCreateNestedManyWithoutSessionInput
+  pins?: Prisma.ThreadPinCreateNestedManyWithoutSessionInput
+  laters?: Prisma.ThreadLaterCreateNestedManyWithoutSessionInput
+  task?: Prisma.TaskCreateNestedOneWithoutSessionInput
+  startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
+  startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
+  project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
+  wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
+  replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
+  heldCalls?: Prisma.HeldCallCreateNestedManyWithoutSessionInput
+  runnerCommands?: Prisma.RunnerCommandCreateNestedManyWithoutSessionInput
+  reportingSchedules?: Prisma.ScheduleCreateNestedManyWithoutParentSessionInput
+  playbookRun?: Prisma.PlaybookRunCreateNestedOneWithoutThreadsInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunCreateNestedOneWithoutRootSessionInput
+  mailMessages?: Prisma.MailMessageCreateNestedManyWithoutSessionInput
+  mailAliases?: Prisma.MailAliasCreateNestedManyWithoutSessionInput
+  playbookDryRuns?: Prisma.PlaybookDryRunCreateNestedManyWithoutSessionInput
+  following?: Prisma.ThreadFollowCreateNestedManyWithoutFollowerInput
+  followers?: Prisma.ThreadFollowCreateNestedManyWithoutSessionInput
+  folderBackups?: Prisma.FolderBackupCreateNestedManyWithoutSessionInput
+  coldChunks?: Prisma.ColdEventChunkCreateNestedManyWithoutSessionInput
+  eventVolume?: Prisma.ThreadEventVolumeCreateNestedOneWithoutSessionInput
+  listItems?: Prisma.ListItemThreadCreateNestedManyWithoutSessionInput
+  chiefDecisions?: Prisma.ChiefDecisionCreateNestedManyWithoutSessionInput
+  chiefDecision?: Prisma.ChiefDecisionCreateNestedOneWithoutChildInput
+  chiefPass?: Prisma.ChiefPassCreateNestedOneWithoutThreadInput
+  goals?: Prisma.GoalCreateNestedManyWithoutSessionInput
+  initiative?: Prisma.InitiativeCreateNestedOneWithoutSessionsInput
+  initiativeActions?: Prisma.InitiativeActionCreateNestedManyWithoutSessionInput
+  initiativeOutputs?: Prisma.InitiativeOutputCreateNestedManyWithoutSessionInput
+}
+
+export type SessionUncheckedCreateWithoutDelegatedTaskInput = {
+  id?: string
+  organizationId: string
+  workspaceId: string
+  teammateId: string
+  startedByMemberId: string
+  computerId: string
+  accountId?: string | null
+  title: string
+  status?: $Enums.SessionStatus
+  private?: boolean
+  othersMayPrompt?: boolean
+  controlledByMemberId?: string | null
+  askedByMemberId?: string | null
+  origin?: $Enums.SessionOrigin
+  parentId?: string | null
+  rootId?: string | null
+  wakeEach?: boolean
+  side?: boolean
+  parentTeammateId?: string | null
+  awaited?: boolean
+  awaitUntil?: Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Date | string | null
+  reportDueAt?: Date | string | null
+  triggerId?: string | null
+  conversationKey?: string | null
+  scheduleId?: string | null
+  archivedAt?: Date | string | null
+  doneAt?: Date | string | null
+  doneSummary?: string | null
+  doneByType?: $Enums.ActorType | null
+  doneById?: string | null
+  choicesDismissedSeq?: number | null
+  choicesSeq?: number | null
+  choicesThrough?: number | null
+  lastSeq?: number
+  coldSeq?: number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Date | string | null
+  movedFrom?: string | null
+  movedSeq?: number | null
+  effort?: string | null
+  harness?: string | null
+  model?: string | null
+  runSeq?: number | null
+  browserProfileId?: string | null
+  browserPrivate?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  taskId?: string | null
+  startedFromId?: string | null
+  projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  chatOfProjectId?: string | null
+  chatPause?: string | null
+  playbookRunId?: string | null
+  playbookTeammate?: string | null
+  surfacedAt?: Date | string | null
+  quiet?: boolean
+  chiefDecisionId?: string | null
+  chiefPassId?: string | null
+  chiefWordSeq?: number | null
+  initiativeId?: string | null
+  children?: Prisma.SessionUncheckedCreateNestedManyWithoutParentInput
+  events?: Prisma.SessionEventUncheckedCreateNestedManyWithoutSessionInput
+  tokenUsage?: Prisma.TokenUsageUncheckedCreateNestedManyWithoutSessionInput
+  teammates?: Prisma.ThreadTeammateUncheckedCreateNestedManyWithoutSessionInput
+  comments?: Prisma.CommentUncheckedCreateNestedManyWithoutSessionInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedCreateNestedManyWithoutSessionInput
+  tickets?: Prisma.TicketUncheckedCreateNestedManyWithoutSessionInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutSessionInput
+  attachments?: Prisma.ThreadAttachmentUncheckedCreateNestedManyWithoutSessionInput
+  sentAttachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutSessionInput
+  pullRequests?: Prisma.PullRequestUncheckedCreateNestedManyWithoutSessionInput
+  reviewsOf?: Prisma.PullRequestUncheckedCreateNestedManyWithoutReviewSessionInput
+  reads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutSessionInput
+  pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
+  laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
+  startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
+  replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
+  heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutSessionInput
+  reportingSchedules?: Prisma.ScheduleUncheckedCreateNestedManyWithoutParentSessionInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunUncheckedCreateNestedOneWithoutRootSessionInput
+  mailMessages?: Prisma.MailMessageUncheckedCreateNestedManyWithoutSessionInput
+  mailAliases?: Prisma.MailAliasUncheckedCreateNestedManyWithoutSessionInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedCreateNestedManyWithoutSessionInput
+  following?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutFollowerInput
+  followers?: Prisma.ThreadFollowUncheckedCreateNestedManyWithoutSessionInput
+  folderBackups?: Prisma.FolderBackupUncheckedCreateNestedManyWithoutSessionInput
+  coldChunks?: Prisma.ColdEventChunkUncheckedCreateNestedManyWithoutSessionInput
+  eventVolume?: Prisma.ThreadEventVolumeUncheckedCreateNestedOneWithoutSessionInput
+  listItems?: Prisma.ListItemThreadUncheckedCreateNestedManyWithoutSessionInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedCreateNestedManyWithoutSessionInput
+  goals?: Prisma.GoalUncheckedCreateNestedManyWithoutSessionInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedCreateNestedManyWithoutSessionInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedCreateNestedManyWithoutSessionInput
+}
+
+export type SessionCreateOrConnectWithoutDelegatedTaskInput = {
+  where: Prisma.SessionWhereUniqueInput
+  create: Prisma.XOR<Prisma.SessionCreateWithoutDelegatedTaskInput, Prisma.SessionUncheckedCreateWithoutDelegatedTaskInput>
+}
+
+export type SessionUpsertWithoutChatTasksInput = {
+  update: Prisma.XOR<Prisma.SessionUpdateWithoutChatTasksInput, Prisma.SessionUncheckedUpdateWithoutChatTasksInput>
+  create: Prisma.XOR<Prisma.SessionCreateWithoutChatTasksInput, Prisma.SessionUncheckedCreateWithoutChatTasksInput>
+  where?: Prisma.SessionWhereInput
+}
+
+export type SessionUpdateToOneWithWhereWithoutChatTasksInput = {
+  where?: Prisma.SessionWhereInput
+  data: Prisma.XOR<Prisma.SessionUpdateWithoutChatTasksInput, Prisma.SessionUncheckedUpdateWithoutChatTasksInput>
+}
+
+export type SessionUpdateWithoutChatTasksInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  private?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  othersMayPrompt?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  controlledByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  askedByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  origin?: Prisma.EnumSessionOriginFieldUpdateOperationsInput | $Enums.SessionOrigin
+  rootId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wakeEach?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  side?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  parentTeammateId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  awaited?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  awaitUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportDueAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  conversationKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
+  doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  movedFrom?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  movedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  chiefWordSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSessionsNestedInput
+  teammate?: Prisma.TeammateUpdateOneRequiredWithoutSessionsNestedInput
+  startedBy?: Prisma.MemberUpdateOneRequiredWithoutSessionsNestedInput
+  computer?: Prisma.ComputerUpdateOneRequiredWithoutSessionsNestedInput
+  account?: Prisma.AccountUpdateOneWithoutSessionsNestedInput
+  parent?: Prisma.SessionUpdateOneWithoutChildrenNestedInput
+  children?: Prisma.SessionUpdateManyWithoutParentNestedInput
+  trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
+  schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
+  events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
+  tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
+  teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutSessionNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutSessionNestedInput
+  tickets?: Prisma.TicketUpdateManyWithoutSessionNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutSessionNestedInput
+  attachments?: Prisma.ThreadAttachmentUpdateManyWithoutSessionNestedInput
+  sentAttachments?: Prisma.AttachmentUpdateManyWithoutSessionNestedInput
+  pullRequests?: Prisma.PullRequestUpdateManyWithoutSessionNestedInput
+  reviewsOf?: Prisma.PullRequestUpdateManyWithoutReviewSessionNestedInput
+  reads?: Prisma.ThreadReadUpdateManyWithoutSessionNestedInput
+  pins?: Prisma.ThreadPinUpdateManyWithoutSessionNestedInput
+  laters?: Prisma.ThreadLaterUpdateManyWithoutSessionNestedInput
+  task?: Prisma.TaskUpdateOneWithoutSessionNestedInput
+  startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
+  startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
+  project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
+  chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
+  heldCalls?: Prisma.HeldCallUpdateManyWithoutSessionNestedInput
+  runnerCommands?: Prisma.RunnerCommandUpdateManyWithoutSessionNestedInput
+  reportingSchedules?: Prisma.ScheduleUpdateManyWithoutParentSessionNestedInput
+  playbookRun?: Prisma.PlaybookRunUpdateOneWithoutThreadsNestedInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunUpdateOneWithoutRootSessionNestedInput
+  mailMessages?: Prisma.MailMessageUpdateManyWithoutSessionNestedInput
+  mailAliases?: Prisma.MailAliasUpdateManyWithoutSessionNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUpdateManyWithoutSessionNestedInput
+  following?: Prisma.ThreadFollowUpdateManyWithoutFollowerNestedInput
+  followers?: Prisma.ThreadFollowUpdateManyWithoutSessionNestedInput
+  folderBackups?: Prisma.FolderBackupUpdateManyWithoutSessionNestedInput
+  coldChunks?: Prisma.ColdEventChunkUpdateManyWithoutSessionNestedInput
+  eventVolume?: Prisma.ThreadEventVolumeUpdateOneWithoutSessionNestedInput
+  listItems?: Prisma.ListItemThreadUpdateManyWithoutSessionNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUpdateManyWithoutSessionNestedInput
+  chiefDecision?: Prisma.ChiefDecisionUpdateOneWithoutChildNestedInput
+  chiefPass?: Prisma.ChiefPassUpdateOneWithoutThreadNestedInput
+  goals?: Prisma.GoalUpdateManyWithoutSessionNestedInput
+  initiative?: Prisma.InitiativeUpdateOneWithoutSessionsNestedInput
+  initiativeActions?: Prisma.InitiativeActionUpdateManyWithoutSessionNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUpdateManyWithoutSessionNestedInput
+}
+
+export type SessionUncheckedUpdateWithoutChatTasksInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  teammateId?: Prisma.StringFieldUpdateOperationsInput | string
+  startedByMemberId?: Prisma.StringFieldUpdateOperationsInput | string
+  computerId?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  private?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  othersMayPrompt?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  controlledByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  askedByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  origin?: Prisma.EnumSessionOriginFieldUpdateOperationsInput | $Enums.SessionOrigin
+  parentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  rootId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wakeEach?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  side?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  parentTeammateId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  awaited?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  awaitUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportDueAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  triggerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  conversationKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
+  doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  movedFrom?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  movedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  chiefDecisionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chiefPassId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chiefWordSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  initiativeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  children?: Prisma.SessionUncheckedUpdateManyWithoutParentNestedInput
+  events?: Prisma.SessionEventUncheckedUpdateManyWithoutSessionNestedInput
+  tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutSessionNestedInput
+  teammates?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutSessionNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutSessionNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutSessionNestedInput
+  tickets?: Prisma.TicketUncheckedUpdateManyWithoutSessionNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutSessionNestedInput
+  attachments?: Prisma.ThreadAttachmentUncheckedUpdateManyWithoutSessionNestedInput
+  sentAttachments?: Prisma.AttachmentUncheckedUpdateManyWithoutSessionNestedInput
+  pullRequests?: Prisma.PullRequestUncheckedUpdateManyWithoutSessionNestedInput
+  reviewsOf?: Prisma.PullRequestUncheckedUpdateManyWithoutReviewSessionNestedInput
+  reads?: Prisma.ThreadReadUncheckedUpdateManyWithoutSessionNestedInput
+  pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
+  laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
+  startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
+  wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
+  replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
+  heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
+  runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutSessionNestedInput
+  reportingSchedules?: Prisma.ScheduleUncheckedUpdateManyWithoutParentSessionNestedInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunUncheckedUpdateOneWithoutRootSessionNestedInput
+  mailMessages?: Prisma.MailMessageUncheckedUpdateManyWithoutSessionNestedInput
+  mailAliases?: Prisma.MailAliasUncheckedUpdateManyWithoutSessionNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUncheckedUpdateManyWithoutSessionNestedInput
+  following?: Prisma.ThreadFollowUncheckedUpdateManyWithoutFollowerNestedInput
+  followers?: Prisma.ThreadFollowUncheckedUpdateManyWithoutSessionNestedInput
+  folderBackups?: Prisma.FolderBackupUncheckedUpdateManyWithoutSessionNestedInput
+  coldChunks?: Prisma.ColdEventChunkUncheckedUpdateManyWithoutSessionNestedInput
+  eventVolume?: Prisma.ThreadEventVolumeUncheckedUpdateOneWithoutSessionNestedInput
+  listItems?: Prisma.ListItemThreadUncheckedUpdateManyWithoutSessionNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUncheckedUpdateManyWithoutSessionNestedInput
+  goals?: Prisma.GoalUncheckedUpdateManyWithoutSessionNestedInput
+  initiativeActions?: Prisma.InitiativeActionUncheckedUpdateManyWithoutSessionNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUncheckedUpdateManyWithoutSessionNestedInput
+}
+
+export type SessionUpsertWithoutDelegatedTaskInput = {
+  update: Prisma.XOR<Prisma.SessionUpdateWithoutDelegatedTaskInput, Prisma.SessionUncheckedUpdateWithoutDelegatedTaskInput>
+  create: Prisma.XOR<Prisma.SessionCreateWithoutDelegatedTaskInput, Prisma.SessionUncheckedCreateWithoutDelegatedTaskInput>
+  where?: Prisma.SessionWhereInput
+}
+
+export type SessionUpdateToOneWithWhereWithoutDelegatedTaskInput = {
+  where?: Prisma.SessionWhereInput
+  data: Prisma.XOR<Prisma.SessionUpdateWithoutDelegatedTaskInput, Prisma.SessionUncheckedUpdateWithoutDelegatedTaskInput>
+}
+
+export type SessionUpdateWithoutDelegatedTaskInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  private?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  othersMayPrompt?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  controlledByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  askedByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  origin?: Prisma.EnumSessionOriginFieldUpdateOperationsInput | $Enums.SessionOrigin
+  rootId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wakeEach?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  side?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  parentTeammateId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  awaited?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  awaitUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportDueAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  conversationKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
+  doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  movedFrom?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  movedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  chiefWordSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutSessionsNestedInput
+  teammate?: Prisma.TeammateUpdateOneRequiredWithoutSessionsNestedInput
+  startedBy?: Prisma.MemberUpdateOneRequiredWithoutSessionsNestedInput
+  computer?: Prisma.ComputerUpdateOneRequiredWithoutSessionsNestedInput
+  account?: Prisma.AccountUpdateOneWithoutSessionsNestedInput
+  parent?: Prisma.SessionUpdateOneWithoutChildrenNestedInput
+  children?: Prisma.SessionUpdateManyWithoutParentNestedInput
+  trigger?: Prisma.TriggerUpdateOneWithoutSessionsNestedInput
+  schedule?: Prisma.ScheduleUpdateOneWithoutSessionsNestedInput
+  browserProfile?: Prisma.BrowserProfileUpdateOneWithoutSessionsNestedInput
+  events?: Prisma.SessionEventUpdateManyWithoutSessionNestedInput
+  tokenUsage?: Prisma.TokenUsageUpdateManyWithoutSessionNestedInput
+  teammates?: Prisma.ThreadTeammateUpdateManyWithoutSessionNestedInput
+  comments?: Prisma.CommentUpdateManyWithoutSessionNestedInput
+  connectionCalls?: Prisma.ConnectionCallUpdateManyWithoutSessionNestedInput
+  tickets?: Prisma.TicketUpdateManyWithoutSessionNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutSessionNestedInput
+  attachments?: Prisma.ThreadAttachmentUpdateManyWithoutSessionNestedInput
+  sentAttachments?: Prisma.AttachmentUpdateManyWithoutSessionNestedInput
+  pullRequests?: Prisma.PullRequestUpdateManyWithoutSessionNestedInput
+  reviewsOf?: Prisma.PullRequestUpdateManyWithoutReviewSessionNestedInput
+  reads?: Prisma.ThreadReadUpdateManyWithoutSessionNestedInput
+  pins?: Prisma.ThreadPinUpdateManyWithoutSessionNestedInput
+  laters?: Prisma.ThreadLaterUpdateManyWithoutSessionNestedInput
+  task?: Prisma.TaskUpdateOneWithoutSessionNestedInput
+  startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
+  startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
+  project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
+  wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
+  replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
+  heldCalls?: Prisma.HeldCallUpdateManyWithoutSessionNestedInput
+  runnerCommands?: Prisma.RunnerCommandUpdateManyWithoutSessionNestedInput
+  reportingSchedules?: Prisma.ScheduleUpdateManyWithoutParentSessionNestedInput
+  playbookRun?: Prisma.PlaybookRunUpdateOneWithoutThreadsNestedInput
+  rootOfPlaybookRun?: Prisma.PlaybookRunUpdateOneWithoutRootSessionNestedInput
+  mailMessages?: Prisma.MailMessageUpdateManyWithoutSessionNestedInput
+  mailAliases?: Prisma.MailAliasUpdateManyWithoutSessionNestedInput
+  playbookDryRuns?: Prisma.PlaybookDryRunUpdateManyWithoutSessionNestedInput
+  following?: Prisma.ThreadFollowUpdateManyWithoutFollowerNestedInput
+  followers?: Prisma.ThreadFollowUpdateManyWithoutSessionNestedInput
+  folderBackups?: Prisma.FolderBackupUpdateManyWithoutSessionNestedInput
+  coldChunks?: Prisma.ColdEventChunkUpdateManyWithoutSessionNestedInput
+  eventVolume?: Prisma.ThreadEventVolumeUpdateOneWithoutSessionNestedInput
+  listItems?: Prisma.ListItemThreadUpdateManyWithoutSessionNestedInput
+  chiefDecisions?: Prisma.ChiefDecisionUpdateManyWithoutSessionNestedInput
+  chiefDecision?: Prisma.ChiefDecisionUpdateOneWithoutChildNestedInput
+  chiefPass?: Prisma.ChiefPassUpdateOneWithoutThreadNestedInput
+  goals?: Prisma.GoalUpdateManyWithoutSessionNestedInput
+  initiative?: Prisma.InitiativeUpdateOneWithoutSessionsNestedInput
+  initiativeActions?: Prisma.InitiativeActionUpdateManyWithoutSessionNestedInput
+  initiativeOutputs?: Prisma.InitiativeOutputUpdateManyWithoutSessionNestedInput
+}
+
+export type SessionUncheckedUpdateWithoutDelegatedTaskInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  teammateId?: Prisma.StringFieldUpdateOperationsInput | string
+  startedByMemberId?: Prisma.StringFieldUpdateOperationsInput | string
+  computerId?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  private?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  othersMayPrompt?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  controlledByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  askedByMemberId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  origin?: Prisma.EnumSessionOriginFieldUpdateOperationsInput | $Enums.SessionOrigin
+  parentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  rootId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  wakeEach?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  side?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  parentTeammateId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  awaited?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  awaitUntil?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  report?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  reportDeliveredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportDueAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  triggerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  conversationKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  scheduleId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  doneSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  doneByType?: Prisma.NullableEnumActorTypeFieldUpdateOperationsInput | $Enums.ActorType | null
+  doneById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  choicesDismissedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  choicesThrough?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  lastSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  coldSeq?: Prisma.IntFieldUpdateOperationsInput | number
+  move?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  movedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  movedFrom?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  movedSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  effort?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  harness?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  model?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  browserProfileId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  quiet?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  chiefDecisionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chiefPassId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chiefWordSeq?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  initiativeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  children?: Prisma.SessionUncheckedUpdateManyWithoutParentNestedInput
+  events?: Prisma.SessionEventUncheckedUpdateManyWithoutSessionNestedInput
+  tokenUsage?: Prisma.TokenUsageUncheckedUpdateManyWithoutSessionNestedInput
+  teammates?: Prisma.ThreadTeammateUncheckedUpdateManyWithoutSessionNestedInput
+  comments?: Prisma.CommentUncheckedUpdateManyWithoutSessionNestedInput
+  connectionCalls?: Prisma.ConnectionCallUncheckedUpdateManyWithoutSessionNestedInput
+  tickets?: Prisma.TicketUncheckedUpdateManyWithoutSessionNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutSessionNestedInput
+  attachments?: Prisma.ThreadAttachmentUncheckedUpdateManyWithoutSessionNestedInput
+  sentAttachments?: Prisma.AttachmentUncheckedUpdateManyWithoutSessionNestedInput
+  pullRequests?: Prisma.PullRequestUncheckedUpdateManyWithoutSessionNestedInput
+  reviewsOf?: Prisma.PullRequestUncheckedUpdateManyWithoutReviewSessionNestedInput
+  reads?: Prisma.ThreadReadUncheckedUpdateManyWithoutSessionNestedInput
+  pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
+  laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
+  startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -5465,6 +6397,8 @@ export type SessionCreateWithoutChildrenInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -5570,6 +6504,8 @@ export type SessionUncheckedCreateWithoutChildrenInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -5670,6 +6606,8 @@ export type SessionCreateWithoutParentInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -5775,6 +6713,8 @@ export type SessionUncheckedCreateWithoutParentInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -5880,6 +6820,8 @@ export type SessionCreateWithoutStartedThreadsInput = {
   task?: Prisma.TaskCreateNestedOneWithoutSessionInput
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -5985,6 +6927,8 @@ export type SessionUncheckedCreateWithoutStartedThreadsInput = {
   reads?: Prisma.ThreadReadUncheckedCreateNestedManyWithoutSessionInput
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -6085,6 +7029,8 @@ export type SessionCreateWithoutStartedFromInput = {
   task?: Prisma.TaskCreateNestedOneWithoutSessionInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -6190,6 +7136,8 @@ export type SessionUncheckedCreateWithoutStartedFromInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -6306,6 +7254,8 @@ export type SessionUpdateWithoutChildrenInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -6411,6 +7361,8 @@ export type SessionUncheckedUpdateWithoutChildrenInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -6533,6 +7485,8 @@ export type SessionUpdateWithoutStartedThreadsInput = {
   task?: Prisma.TaskUpdateOneWithoutSessionNestedInput
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -6638,6 +7592,8 @@ export type SessionUncheckedUpdateWithoutStartedThreadsInput = {
   reads?: Prisma.ThreadReadUncheckedUpdateManyWithoutSessionNestedInput
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -6749,6 +7705,8 @@ export type SessionCreateWithoutTaskInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -6854,6 +7812,8 @@ export type SessionUncheckedCreateWithoutTaskInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -6965,6 +7925,8 @@ export type SessionUpdateWithoutTaskInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -7070,6 +8032,8 @@ export type SessionUncheckedUpdateWithoutTaskInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -7166,6 +8130,8 @@ export type SessionCreateWithoutReportingSchedulesInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -7271,6 +8237,8 @@ export type SessionUncheckedCreateWithoutReportingSchedulesInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -7370,6 +8338,8 @@ export type SessionCreateWithoutScheduleInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -7475,6 +8445,8 @@ export type SessionUncheckedCreateWithoutScheduleInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -7592,6 +8564,8 @@ export type SessionUpdateWithoutReportingSchedulesInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -7697,6 +8671,8 @@ export type SessionUncheckedUpdateWithoutReportingSchedulesInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -7808,6 +8784,8 @@ export type SessionCreateWithoutChiefDecisionsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -7913,6 +8891,8 @@ export type SessionUncheckedCreateWithoutChiefDecisionsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -8013,6 +8993,8 @@ export type SessionCreateWithoutChiefDecisionInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -8117,6 +9099,8 @@ export type SessionUncheckedCreateWithoutChiefDecisionInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -8229,6 +9213,8 @@ export type SessionUpdateWithoutChiefDecisionsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -8334,6 +9320,8 @@ export type SessionUncheckedUpdateWithoutChiefDecisionsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -8440,6 +9428,8 @@ export type SessionUpdateWithoutChiefDecisionInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -8544,6 +9534,8 @@ export type SessionUncheckedUpdateWithoutChiefDecisionInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -8640,6 +9632,8 @@ export type SessionCreateWithoutChiefPassInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -8744,6 +9738,8 @@ export type SessionUncheckedCreateWithoutChiefPassInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -8856,6 +9852,8 @@ export type SessionUpdateWithoutChiefPassInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -8960,6 +9958,8 @@ export type SessionUncheckedUpdateWithoutChiefPassInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -9056,6 +10056,8 @@ export type SessionCreateWithoutGoalsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -9161,6 +10163,8 @@ export type SessionUncheckedCreateWithoutGoalsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -9272,6 +10276,8 @@ export type SessionUpdateWithoutGoalsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -9377,6 +10383,8 @@ export type SessionUncheckedUpdateWithoutGoalsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -9472,6 +10480,8 @@ export type SessionCreateWithoutWakeupsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallCreateNestedManyWithoutSessionInput
@@ -9577,6 +10587,8 @@ export type SessionUncheckedCreateWithoutWakeupsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
   runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutSessionInput
@@ -9688,6 +10700,8 @@ export type SessionUpdateWithoutWakeupsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUpdateManyWithoutSessionNestedInput
@@ -9793,6 +10807,8 @@ export type SessionUncheckedUpdateWithoutWakeupsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
   runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutSessionNestedInput
@@ -9888,6 +10904,8 @@ export type SessionCreateWithoutReplyWatchesInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallCreateNestedManyWithoutSessionInput
@@ -9993,6 +11011,8 @@ export type SessionUncheckedCreateWithoutReplyWatchesInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
   runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutSessionInput
@@ -10104,6 +11124,8 @@ export type SessionUpdateWithoutReplyWatchesInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUpdateManyWithoutSessionNestedInput
@@ -10209,6 +11231,8 @@ export type SessionUncheckedUpdateWithoutReplyWatchesInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
   runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutSessionNestedInput
@@ -10303,6 +11327,8 @@ export type SessionCreateWithoutTeammatesInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -10408,6 +11434,8 @@ export type SessionUncheckedCreateWithoutTeammatesInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -10519,6 +11547,8 @@ export type SessionUpdateWithoutTeammatesInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -10624,6 +11654,8 @@ export type SessionUncheckedUpdateWithoutTeammatesInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -10719,6 +11751,8 @@ export type SessionCreateWithoutEventsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -10824,6 +11858,8 @@ export type SessionUncheckedCreateWithoutEventsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -10935,6 +11971,8 @@ export type SessionUpdateWithoutEventsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -11040,6 +12078,8 @@ export type SessionUncheckedUpdateWithoutEventsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -11136,6 +12176,8 @@ export type SessionCreateWithoutColdChunksInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -11241,6 +12283,8 @@ export type SessionUncheckedCreateWithoutColdChunksInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -11352,6 +12396,8 @@ export type SessionUpdateWithoutColdChunksInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -11457,6 +12503,8 @@ export type SessionUncheckedUpdateWithoutColdChunksInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -11552,6 +12600,8 @@ export type SessionCreateWithoutEventVolumeInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -11657,6 +12707,8 @@ export type SessionUncheckedCreateWithoutEventVolumeInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -11768,6 +12820,8 @@ export type SessionUpdateWithoutEventVolumeInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -11873,6 +12927,8 @@ export type SessionUncheckedUpdateWithoutEventVolumeInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -11967,6 +13023,8 @@ export type SessionCreateWithoutTokenUsageInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -12072,6 +13130,8 @@ export type SessionUncheckedCreateWithoutTokenUsageInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -12183,6 +13243,8 @@ export type SessionUpdateWithoutTokenUsageInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -12288,6 +13350,8 @@ export type SessionUncheckedUpdateWithoutTokenUsageInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -12383,6 +13447,8 @@ export type SessionCreateWithoutAccountInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -12488,6 +13554,8 @@ export type SessionUncheckedCreateWithoutAccountInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -12609,6 +13677,8 @@ export type SessionCreateWithoutPullRequestsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -12714,6 +13784,8 @@ export type SessionUncheckedCreateWithoutPullRequestsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -12814,6 +13886,8 @@ export type SessionCreateWithoutReviewsOfInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -12919,6 +13993,8 @@ export type SessionUncheckedCreateWithoutReviewsOfInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -13030,6 +14106,8 @@ export type SessionUpdateWithoutPullRequestsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -13135,6 +14213,8 @@ export type SessionUncheckedUpdateWithoutPullRequestsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -13241,6 +14321,8 @@ export type SessionUpdateWithoutReviewsOfInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -13346,6 +14428,8 @@ export type SessionUncheckedUpdateWithoutReviewsOfInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -13441,6 +14525,8 @@ export type SessionCreateWithoutCommentsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -13546,6 +14632,8 @@ export type SessionUncheckedCreateWithoutCommentsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -13657,6 +14745,8 @@ export type SessionUpdateWithoutCommentsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -13762,6 +14852,8 @@ export type SessionUncheckedUpdateWithoutCommentsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -13857,6 +14949,8 @@ export type SessionCreateWithoutConnectionCallsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -13962,6 +15056,8 @@ export type SessionUncheckedCreateWithoutConnectionCallsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -14073,6 +15169,8 @@ export type SessionUpdateWithoutConnectionCallsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -14178,6 +15276,8 @@ export type SessionUncheckedUpdateWithoutConnectionCallsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -14273,6 +15373,8 @@ export type SessionCreateWithoutTriggerInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -14378,6 +15480,8 @@ export type SessionUncheckedCreateWithoutTriggerInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -14499,6 +15603,8 @@ export type SessionCreateWithoutTicketsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -14604,6 +15710,8 @@ export type SessionUncheckedCreateWithoutTicketsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -14715,6 +15823,8 @@ export type SessionUpdateWithoutTicketsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -14820,6 +15930,8 @@ export type SessionUncheckedUpdateWithoutTicketsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -14915,6 +16027,8 @@ export type SessionCreateWithoutDocumentsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -15020,6 +16134,8 @@ export type SessionUncheckedCreateWithoutDocumentsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -15131,6 +16247,8 @@ export type SessionUpdateWithoutDocumentsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -15236,6 +16354,8 @@ export type SessionUncheckedUpdateWithoutDocumentsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -15332,6 +16452,8 @@ export type SessionCreateWithoutListItemsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -15437,6 +16559,8 @@ export type SessionUncheckedCreateWithoutListItemsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -15548,6 +16672,8 @@ export type SessionUpdateWithoutListItemsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -15653,6 +16779,8 @@ export type SessionUncheckedUpdateWithoutListItemsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -15747,6 +16875,8 @@ export type SessionCreateWithoutSentAttachmentsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -15852,6 +16982,8 @@ export type SessionUncheckedCreateWithoutSentAttachmentsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -15963,6 +17095,8 @@ export type SessionUpdateWithoutSentAttachmentsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -16068,6 +17202,8 @@ export type SessionUncheckedUpdateWithoutSentAttachmentsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -16163,6 +17299,8 @@ export type SessionCreateWithoutAttachmentsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -16268,6 +17406,8 @@ export type SessionUncheckedCreateWithoutAttachmentsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -16379,6 +17519,8 @@ export type SessionUpdateWithoutAttachmentsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -16484,6 +17626,8 @@ export type SessionUncheckedUpdateWithoutAttachmentsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -16579,6 +17723,8 @@ export type SessionCreateWithoutProjectInput = {
   task?: Prisma.TaskCreateNestedOneWithoutSessionInput
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -16684,6 +17830,8 @@ export type SessionUncheckedCreateWithoutProjectInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -16790,6 +17938,8 @@ export type SessionCreateWithoutChatOfProjectInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallCreateNestedManyWithoutSessionInput
@@ -16894,6 +18044,8 @@ export type SessionUncheckedCreateWithoutChatOfProjectInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -17032,6 +18184,8 @@ export type SessionCreateWithoutRootOfPlaybookRunInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -17137,6 +18291,8 @@ export type SessionUncheckedCreateWithoutRootOfPlaybookRunInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -17237,6 +18393,8 @@ export type SessionCreateWithoutPlaybookRunInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -17341,6 +18499,8 @@ export type SessionUncheckedCreateWithoutPlaybookRunInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -17458,6 +18618,8 @@ export type SessionUpdateWithoutRootOfPlaybookRunInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -17563,6 +18725,8 @@ export type SessionUncheckedUpdateWithoutRootOfPlaybookRunInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -17674,6 +18838,8 @@ export type SessionCreateWithoutPlaybookDryRunsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -17779,6 +18945,8 @@ export type SessionUncheckedCreateWithoutPlaybookDryRunsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -17890,6 +19058,8 @@ export type SessionUpdateWithoutPlaybookDryRunsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -17995,6 +19165,8 @@ export type SessionUncheckedUpdateWithoutPlaybookDryRunsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -18090,6 +19262,8 @@ export type SessionCreateWithoutFollowersInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -18195,6 +19369,8 @@ export type SessionUncheckedCreateWithoutFollowersInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -18295,6 +19471,8 @@ export type SessionCreateWithoutFollowingInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -18400,6 +19578,8 @@ export type SessionUncheckedCreateWithoutFollowingInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -18511,6 +19691,8 @@ export type SessionUpdateWithoutFollowersInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -18616,6 +19798,8 @@ export type SessionUncheckedUpdateWithoutFollowersInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -18722,6 +19906,8 @@ export type SessionUpdateWithoutFollowingInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -18827,6 +20013,8 @@ export type SessionUncheckedUpdateWithoutFollowingInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -18922,6 +20110,8 @@ export type SessionCreateWithoutMailAliasesInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -19027,6 +20217,8 @@ export type SessionUncheckedCreateWithoutMailAliasesInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -19138,6 +20330,8 @@ export type SessionUpdateWithoutMailAliasesInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -19243,6 +20437,8 @@ export type SessionUncheckedUpdateWithoutMailAliasesInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -19338,6 +20534,8 @@ export type SessionCreateWithoutMailMessagesInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -19443,6 +20641,8 @@ export type SessionUncheckedCreateWithoutMailMessagesInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -19554,6 +20754,8 @@ export type SessionUpdateWithoutMailMessagesInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -19659,6 +20861,8 @@ export type SessionUncheckedUpdateWithoutMailMessagesInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -19754,6 +20958,8 @@ export type SessionCreateWithoutHeldCallsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -19859,6 +21065,8 @@ export type SessionUncheckedCreateWithoutHeldCallsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   runnerCommands?: Prisma.RunnerCommandUncheckedCreateNestedManyWithoutSessionInput
@@ -19970,6 +21178,8 @@ export type SessionUpdateWithoutHeldCallsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -20075,6 +21285,8 @@ export type SessionUncheckedUpdateWithoutHeldCallsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   runnerCommands?: Prisma.RunnerCommandUncheckedUpdateManyWithoutSessionNestedInput
@@ -20170,6 +21382,8 @@ export type SessionCreateWithoutRunnerCommandsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -20275,6 +21489,8 @@ export type SessionUncheckedCreateWithoutRunnerCommandsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -20386,6 +21602,8 @@ export type SessionUpdateWithoutRunnerCommandsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -20491,6 +21709,8 @@ export type SessionUncheckedUpdateWithoutRunnerCommandsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -20586,6 +21806,8 @@ export type SessionCreateWithoutFolderBackupsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -20691,6 +21913,8 @@ export type SessionUncheckedCreateWithoutFolderBackupsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -20802,6 +22026,8 @@ export type SessionUpdateWithoutFolderBackupsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -20907,6 +22133,8 @@ export type SessionUncheckedUpdateWithoutFolderBackupsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -21001,6 +22229,8 @@ export type SessionCreateWithoutBrowserProfileInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -21106,6 +22336,8 @@ export type SessionUncheckedCreateWithoutBrowserProfileInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -21228,6 +22460,8 @@ export type SessionCreateWithoutInitiativeInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -21332,6 +22566,8 @@ export type SessionUncheckedCreateWithoutInitiativeInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -21454,6 +22690,8 @@ export type SessionCreateWithoutInitiativeActionsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -21559,6 +22797,8 @@ export type SessionUncheckedCreateWithoutInitiativeActionsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -21670,6 +22910,8 @@ export type SessionUpdateWithoutInitiativeActionsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -21775,6 +23017,8 @@ export type SessionUncheckedUpdateWithoutInitiativeActionsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -21870,6 +23114,8 @@ export type SessionCreateWithoutInitiativeOutputsInput = {
   startedFrom?: Prisma.SessionCreateNestedOneWithoutStartedThreadsInput
   startedThreads?: Prisma.SessionCreateNestedManyWithoutStartedFromInput
   project?: Prisma.ProjectCreateNestedOneWithoutSessionsInput
+  chatTasks?: Prisma.ProjectChatTaskCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskCreateNestedOneWithoutThreadInput
   chatOfProject?: Prisma.ProjectCreateNestedOneWithoutChatsInput
   wakeups?: Prisma.WakeupCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchCreateNestedManyWithoutSessionInput
@@ -21975,6 +23221,8 @@ export type SessionUncheckedCreateWithoutInitiativeOutputsInput = {
   pins?: Prisma.ThreadPinUncheckedCreateNestedManyWithoutSessionInput
   laters?: Prisma.ThreadLaterUncheckedCreateNestedManyWithoutSessionInput
   startedThreads?: Prisma.SessionUncheckedCreateNestedManyWithoutStartedFromInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedCreateNestedManyWithoutChatInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedCreateNestedOneWithoutThreadInput
   wakeups?: Prisma.WakeupUncheckedCreateNestedManyWithoutSessionInput
   replyWatches?: Prisma.ReplyWatchUncheckedCreateNestedManyWithoutSessionInput
   heldCalls?: Prisma.HeldCallUncheckedCreateNestedManyWithoutSessionInput
@@ -22086,6 +23334,8 @@ export type SessionUpdateWithoutInitiativeOutputsInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -22191,6 +23441,8 @@ export type SessionUncheckedUpdateWithoutInitiativeOutputsInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -22350,6 +23602,8 @@ export type SessionUpdateWithoutStartedByInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -22455,6 +23709,8 @@ export type SessionUncheckedUpdateWithoutStartedByInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -22680,6 +23936,8 @@ export type SessionUpdateWithoutWorkspaceInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -22785,6 +24043,8 @@ export type SessionUncheckedUpdateWithoutWorkspaceInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -23010,6 +24270,8 @@ export type SessionUpdateWithoutComputerInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -23115,6 +24377,8 @@ export type SessionUncheckedUpdateWithoutComputerInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -23340,6 +24604,8 @@ export type SessionUpdateWithoutTeammateInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -23445,6 +24711,8 @@ export type SessionUncheckedUpdateWithoutTeammateInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -23735,6 +25003,8 @@ export type SessionUpdateWithoutParentInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -23840,6 +25110,8 @@ export type SessionUncheckedUpdateWithoutParentInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -24000,6 +25272,8 @@ export type SessionUpdateWithoutStartedFromInput = {
   task?: Prisma.TaskUpdateOneWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -24105,6 +25379,8 @@ export type SessionUncheckedUpdateWithoutStartedFromInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -24330,6 +25606,8 @@ export type SessionUpdateWithoutScheduleInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -24435,6 +25713,8 @@ export type SessionUncheckedUpdateWithoutScheduleInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -24660,6 +25940,8 @@ export type SessionUpdateWithoutAccountInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -24765,6 +26047,8 @@ export type SessionUncheckedUpdateWithoutAccountInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -24990,6 +26274,8 @@ export type SessionUpdateWithoutTriggerInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -25095,6 +26381,8 @@ export type SessionUncheckedUpdateWithoutTriggerInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -25385,6 +26673,8 @@ export type SessionUpdateWithoutProjectInput = {
   task?: Prisma.TaskUpdateOneWithoutSessionNestedInput
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -25490,6 +26780,8 @@ export type SessionUncheckedUpdateWithoutProjectInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -25651,6 +26943,8 @@ export type SessionUpdateWithoutChatOfProjectInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUpdateManyWithoutSessionNestedInput
@@ -25755,6 +27049,8 @@ export type SessionUncheckedUpdateWithoutChatOfProjectInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -25981,6 +27277,8 @@ export type SessionUpdateWithoutPlaybookRunInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -26085,6 +27383,8 @@ export type SessionUncheckedUpdateWithoutPlaybookRunInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -26310,6 +27610,8 @@ export type SessionUpdateWithoutBrowserProfileInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -26415,6 +27717,8 @@ export type SessionUncheckedUpdateWithoutBrowserProfileInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -26641,6 +27945,8 @@ export type SessionUpdateWithoutInitiativeInput = {
   startedFrom?: Prisma.SessionUpdateOneWithoutStartedThreadsNestedInput
   startedThreads?: Prisma.SessionUpdateManyWithoutStartedFromNestedInput
   project?: Prisma.ProjectUpdateOneWithoutSessionsNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUpdateOneWithoutThreadNestedInput
   chatOfProject?: Prisma.ProjectUpdateOneWithoutChatsNestedInput
   wakeups?: Prisma.WakeupUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUpdateManyWithoutSessionNestedInput
@@ -26745,6 +28051,8 @@ export type SessionUncheckedUpdateWithoutInitiativeInput = {
   pins?: Prisma.ThreadPinUncheckedUpdateManyWithoutSessionNestedInput
   laters?: Prisma.ThreadLaterUncheckedUpdateManyWithoutSessionNestedInput
   startedThreads?: Prisma.SessionUncheckedUpdateManyWithoutStartedFromNestedInput
+  chatTasks?: Prisma.ProjectChatTaskUncheckedUpdateManyWithoutChatNestedInput
+  delegatedTask?: Prisma.ProjectChatTaskUncheckedUpdateOneWithoutThreadNestedInput
   wakeups?: Prisma.WakeupUncheckedUpdateManyWithoutSessionNestedInput
   replyWatches?: Prisma.ReplyWatchUncheckedUpdateManyWithoutSessionNestedInput
   heldCalls?: Prisma.HeldCallUncheckedUpdateManyWithoutSessionNestedInput
@@ -26853,6 +28161,7 @@ export type SessionCountOutputType = {
   pins: number
   laters: number
   startedThreads: number
+  chatTasks: number
   wakeups: number
   replyWatches: number
   heldCalls: number
@@ -26889,6 +28198,7 @@ export type SessionCountOutputTypeSelect<ExtArgs extends runtime.Types.Extension
   pins?: boolean | SessionCountOutputTypeCountPinsArgs
   laters?: boolean | SessionCountOutputTypeCountLatersArgs
   startedThreads?: boolean | SessionCountOutputTypeCountStartedThreadsArgs
+  chatTasks?: boolean | SessionCountOutputTypeCountChatTasksArgs
   wakeups?: boolean | SessionCountOutputTypeCountWakeupsArgs
   replyWatches?: boolean | SessionCountOutputTypeCountReplyWatchesArgs
   heldCalls?: boolean | SessionCountOutputTypeCountHeldCallsArgs
@@ -27028,6 +28338,13 @@ export type SessionCountOutputTypeCountLatersArgs<ExtArgs extends runtime.Types.
  */
 export type SessionCountOutputTypeCountStartedThreadsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.SessionWhereInput
+}
+
+/**
+ * SessionCountOutputType without action
+ */
+export type SessionCountOutputTypeCountChatTasksArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ProjectChatTaskWhereInput
 }
 
 /**
@@ -27242,6 +28559,8 @@ export type SessionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   startedFrom?: boolean | Prisma.Session$startedFromArgs<ExtArgs>
   startedThreads?: boolean | Prisma.Session$startedThreadsArgs<ExtArgs>
   project?: boolean | Prisma.Session$projectArgs<ExtArgs>
+  chatTasks?: boolean | Prisma.Session$chatTasksArgs<ExtArgs>
+  delegatedTask?: boolean | Prisma.Session$delegatedTaskArgs<ExtArgs>
   chatOfProject?: boolean | Prisma.Session$chatOfProjectArgs<ExtArgs>
   wakeups?: boolean | Prisma.Session$wakeupsArgs<ExtArgs>
   replyWatches?: boolean | Prisma.Session$replyWatchesArgs<ExtArgs>
@@ -27531,6 +28850,8 @@ export type SessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs
   startedFrom?: boolean | Prisma.Session$startedFromArgs<ExtArgs>
   startedThreads?: boolean | Prisma.Session$startedThreadsArgs<ExtArgs>
   project?: boolean | Prisma.Session$projectArgs<ExtArgs>
+  chatTasks?: boolean | Prisma.Session$chatTasksArgs<ExtArgs>
+  delegatedTask?: boolean | Prisma.Session$delegatedTaskArgs<ExtArgs>
   chatOfProject?: boolean | Prisma.Session$chatOfProjectArgs<ExtArgs>
   wakeups?: boolean | Prisma.Session$wakeupsArgs<ExtArgs>
   replyWatches?: boolean | Prisma.Session$replyWatchesArgs<ExtArgs>
@@ -27648,6 +28969,8 @@ export type $SessionPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     startedFrom: Prisma.$SessionPayload<ExtArgs> | null
     startedThreads: Prisma.$SessionPayload<ExtArgs>[]
     project: Prisma.$ProjectPayload<ExtArgs> | null
+    chatTasks: Prisma.$ProjectChatTaskPayload<ExtArgs>[]
+    delegatedTask: Prisma.$ProjectChatTaskPayload<ExtArgs> | null
     chatOfProject: Prisma.$ProjectPayload<ExtArgs> | null
     /**
      * Times a teammate set to be prompted here again.
@@ -28359,6 +29682,8 @@ export interface Prisma__SessionClient<T, Null = never, ExtArgs extends runtime.
   startedFrom<T extends Prisma.Session$startedFromArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$startedFromArgs<ExtArgs>>): Prisma.Prisma__SessionClient<runtime.Types.Result.GetResult<Prisma.$SessionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   startedThreads<T extends Prisma.Session$startedThreadsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$startedThreadsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   project<T extends Prisma.Session$projectArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$projectArgs<ExtArgs>>): Prisma.Prisma__ProjectClient<runtime.Types.Result.GetResult<Prisma.$ProjectPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  chatTasks<T extends Prisma.Session$chatTasksArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$chatTasksArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ProjectChatTaskPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  delegatedTask<T extends Prisma.Session$delegatedTaskArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$delegatedTaskArgs<ExtArgs>>): Prisma.Prisma__ProjectChatTaskClient<runtime.Types.Result.GetResult<Prisma.$ProjectChatTaskPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   chatOfProject<T extends Prisma.Session$chatOfProjectArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$chatOfProjectArgs<ExtArgs>>): Prisma.Prisma__ProjectClient<runtime.Types.Result.GetResult<Prisma.$ProjectPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   wakeups<T extends Prisma.Session$wakeupsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$wakeupsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WakeupPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   replyWatches<T extends Prisma.Session$replyWatchesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Session$replyWatchesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ReplyWatchPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -29409,6 +30734,49 @@ export type Session$projectArgs<ExtArgs extends runtime.Types.Extensions.Interna
    */
   include?: Prisma.ProjectInclude<ExtArgs> | null
   where?: Prisma.ProjectWhereInput
+}
+
+/**
+ * Session.chatTasks
+ */
+export type Session$chatTasksArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ProjectChatTask
+   */
+  select?: Prisma.ProjectChatTaskSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ProjectChatTask
+   */
+  omit?: Prisma.ProjectChatTaskOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ProjectChatTaskInclude<ExtArgs> | null
+  where?: Prisma.ProjectChatTaskWhereInput
+  orderBy?: Prisma.ProjectChatTaskOrderByWithRelationInput | Prisma.ProjectChatTaskOrderByWithRelationInput[]
+  cursor?: Prisma.ProjectChatTaskWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ProjectChatTaskScalarFieldEnum | Prisma.ProjectChatTaskScalarFieldEnum[]
+}
+
+/**
+ * Session.delegatedTask
+ */
+export type Session$delegatedTaskArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ProjectChatTask
+   */
+  select?: Prisma.ProjectChatTaskSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ProjectChatTask
+   */
+  omit?: Prisma.ProjectChatTaskOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ProjectChatTaskInclude<ExtArgs> | null
+  where?: Prisma.ProjectChatTaskWhereInput
 }
 
 /**

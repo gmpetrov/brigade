@@ -31,6 +31,7 @@ import { chatHeld, workspaceHold, HOLD_MESSAGE } from './project-chat-hold.js'
 import { HTTPException } from 'hono/http-exception'
 import { audit, type Actor } from './audit.js'
 import { CHIEF_SOURCE, wakeupCommandId } from './chief-order.js'
+import { lockTasks, taskRows, taskRoster, type TaskTx } from './project-tasks.js'
 import { workOf } from './project-work.js'
 import { lastMessage, parentChanged, treeAtWork, reportOf } from './children.js'
 import { prisma, scoped, Prisma, type Scope, type ScopedDb } from './db.js'
@@ -249,25 +250,75 @@ export async function flushInbox(sessionId: string): Promise<void> {
 const changed = (scope: Scope, thread: { id: string; status: string }) =>
   void hubs.get(scope.workspaceId).broadcast(threadUpdated(thread.id, thread.status))
 
+/** A direct task has no worker to report after an interrupt. Keep one wake-up
+ * under the same hold as reports. Work explicitly paused by the lead stays paused. */
+async function keepInterruptedTask(tx: TaskTx, chatId: string) {
+  const task = await tx.projectChatTask.findFirst({
+    where: { chatId, state: 'active' },
+    select: { chat: { select: { teammateId: true } } },
+  })
+  if (
+    !task ||
+    (await tx.wakeup.count({
+      where: { sessionId: chatId, status: 'pending', sourceId: { startsWith: 'task-resume:' } },
+    }))
+  )
+    return
+  await tx.wakeup.create({
+    data: {
+      sessionId: chatId,
+      teammateId: task.chat.teammateId,
+      kind: 'report',
+      sourceId: 'task-resume:' + randomUUID(),
+      wakeAt: new Date(),
+      note: 'Direct work was interrupted. Read project_tasks and check actual effects against the saved checkpoint before continuing the active task. Never repeat an uncertain action. If no task is active, ignore this notice.',
+    } as never,
+  })
+}
+
 /** Hold a chat's inbox until the person writes. */
 export async function pauseChat(
   scope: Scope,
   thread: { id: string; status: string },
   why: 'stopped' | 'limit',
 ) {
-  const { count } = await scoped(scope).session.updateMany({
-    where: { id: thread.id, chatOfProjectId: { not: null }, chatPause: null },
-    data: { chatPause: why },
+  const { count } = await scoped(scope).$transaction(async (tx) => {
+    await lockTasks(tx, thread.id)
+    const updated = await tx.session.updateMany({
+      where: { id: thread.id, chatOfProjectId: { not: null }, chatPause: null },
+      data: { chatPause: why },
+    })
+    if (updated.count && why === 'stopped') await keepInterruptedTask(tx, thread.id)
+    return updated
   })
   if (count) changed(scope, thread)
 }
 
 /** The person wrote, or had a failed turn tried again: its inbox goes on after that turn. */
-export async function resumeChat(scope: Scope, thread: ChatRow & { id: string; status: string }) {
+export async function resumeChat(
+  scope: Scope,
+  thread: ChatRow & { id: string; status: string },
+  explicit = false,
+) {
   if (!isChat(thread)) return
-  const { count } = await scoped(scope).session.updateMany({
-    where: { id: thread.id, chatPause: { not: null } },
-    data: { chatPause: null },
+  const { count } = await scoped(scope).$transaction(async (tx) => {
+    await lockTasks(tx, thread.id)
+    const updated = await tx.session.updateMany({
+      where: { id: thread.id, chatPause: explicit ? 'stopped' : { not: null } },
+      data: { chatPause: null },
+    })
+    // An accepted member prompt or retry already brings the latest roster.
+    if (!explicit)
+      await tx.wakeup.updateMany({
+        where: {
+          sessionId: thread.id,
+          status: 'pending',
+          batchId: null,
+          sourceId: { startsWith: 'task-resume:' },
+        },
+        data: { status: 'cancelled' },
+      })
+    return updated
   })
   if (count) changed(scope, thread)
 }
@@ -394,6 +445,8 @@ export async function rosterOf(db: ScopedDb, chatId: string) {
     archivedAt: null,
     reviewsOf: { none: {} },
   }
+  const tasks = await taskRows(db, chatId)
+  const assignments = new Map(tasks.map((t) => [t.threadId, t.work]))
   const first = await db.session.findMany({
     where: { ...mine, parentId: chatId },
     select: ROSTER_SELECT,
@@ -413,7 +466,7 @@ export async function rosterOf(db: ScopedDb, chatId: string) {
     title: t.title,
     teammate: t.teammate.name,
     level,
-    work: workOf(t.chatWork, chatId),
+    work: assignments.get(t.id) ?? workOf(t.chatWork, chatId),
     reported: reportOf(t.report)?.summary,
     state: stateOf({
       status: t.status,
@@ -431,12 +484,18 @@ export async function rosterOf(db: ScopedDb, chatId: string) {
   const tops = first.map((t) => line(t, 1))
   const rank = (t: RosterThread) => (ACTIVE.includes(t.state) ? 0 : 1)
   tops.sort((a, b) => rank(a) - rank(b) || b.at.localeCompare(a.at))
-  return chatRoster(
-    tops.flatMap((t) => [
-      t,
-      // A settled thread's own sub-threads are its past: only those of one still active.
-      ...(rank(t) ? [] : second.filter((s) => s.parentId === t.id).map((s) => line(s, 2))),
-    ]),
+  const queue = taskRoster(tasks)
+  return (
+    queue +
+    chatRoster(
+      tops.flatMap((t) => [
+        t,
+        // A settled thread's own sub-threads are its past: only those of one still active.
+        ...(rank(t) ? [] : second.filter((s) => s.parentId === t.id).map((s) => line(s, 2))),
+      ]),
+      Date.now(),
+      39000 - queue.length,
+    )
   )
 }
 
@@ -518,6 +577,7 @@ export async function handToChat(db: ScopedDb, scope: WorkspaceScope, threadId: 
     fromLastMessage: true,
   }
   const wakeupId = await db.$transaction(async (tx) => {
+    await lockTasks(tx, chat.id)
     const { count } = await tx.session.updateMany({
       where: { id: thread.id, parentId: null, origin: 'member' },
       data: {
@@ -540,6 +600,21 @@ export async function handToChat(db: ScopedDb, scope: WorkspaceScope, threadId: 
       } as never,
     })
     if (!count) return null
+    await tx.projectChatTask.create({
+      data: {
+        chatId: chat.id,
+        threadId: thread.id,
+        state: 'delegated',
+        work: {
+          chatId: chat.id,
+          requestIds: [],
+          goal: thread.title,
+          expected: thread.title,
+          dependsOn: [],
+          decisions: [],
+        },
+      } as never,
+    })
     await tx.session.updateMany({ where: { parentId: thread.id }, data: { rootId: chat.id } })
     const wakeup = await tx.wakeup.create({
       data: {
@@ -577,6 +652,7 @@ export async function handToChat(db: ScopedDb, scope: WorkspaceScope, threadId: 
  */
 async function release(db: ScopedDb, scope: Scope, actor: Actor, chatId: string, threadId: string) {
   const { count } = await db.$transaction(async (tx) => {
+    await lockTasks(tx, chatId)
     const released = await tx.session.updateMany({
       where: { id: threadId, parentId: chatId, origin: 'child' },
       data: {
@@ -594,6 +670,8 @@ async function release(db: ScopedDb, scope: Scope, actor: Actor, chatId: string,
       },
     })
     if (released.count) {
+      // The member explicitly removed this work. Do not retain access to a released brief.
+      await tx.projectChatTask.deleteMany({ where: { chatId, threadId } })
       await tx.session.updateMany({ where: { parentId: threadId }, data: { rootId: threadId } })
       await tx.wakeup.updateMany({
         where: {
@@ -790,6 +868,10 @@ export async function setWorkspaceHold(db: ScopedDb, scope: WorkspaceScope, paus
     })
     for (const chat of active) {
       if (!(await workspaceHold(scope.workspaceId))) break
+      await db.$transaction(async (tx) => {
+        await lockTasks(tx, chat.id)
+        await keepInterruptedTask(tx, chat.id)
+      })
       const sent = await hub
         .dispatch(chat.computer, {
           type: 'thread.interrupt',

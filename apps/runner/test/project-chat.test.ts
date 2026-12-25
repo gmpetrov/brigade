@@ -257,6 +257,9 @@ test('a chat’s lead is told how to lead, and never to declare it done; other t
     instructions(spec(extra), memory as never, '/lib', { ready: true } as never)
   const chat = text({ chat: { roster: '' } })
   assert.match(chat, /## You lead the project “Launch”/)
+  assert.match(chat, /including edits/)
+  assert.match(chat, /save checkpoint and next/)
+  assert.doesNotMatch(chat, /Hand over what changes code/)
   assert.doesNotMatch(chat, /^## Done$/m)
   assert.doesNotMatch(chat, /Do work in this thread by default/)
   const other = text({})
@@ -273,6 +276,8 @@ test('only leads can select request IDs and save project decisions', async () =>
   const { startedThreadTools } = await import('../src/harness/tools.js')
   const ordinary = childTools(send, { child: false })
   assert.equal(ordinary.project_requests, undefined)
+  for (const name of ['create_project_task', 'project_tasks', 'update_project_task'])
+    assert.equal(ordinary[name], undefined)
   assert.equal(ordinary.update_project_work, undefined)
   const tools = {
     ...childTools(send, { child: false, chat: true }),
@@ -290,6 +295,30 @@ test('only leads can select request IDs and save project decisions', async () =>
     },
     { name: 'message_thread', threadId: 'b', text: 'Shorter', requestIds: [10] },
     { name: 'project_requests', before: 10 },
+    {
+      name: 'create_project_task',
+      goal: 'Tests',
+      expected: 'Pass',
+      priority: 'high',
+      requestIds: [6],
+    },
+    {
+      name: 'update_project_task',
+      taskId: 'a',
+      version: 4,
+      action: 'yield',
+      checkpoint: 'Build succeeded',
+      next: 'Check CI',
+    },
+    { name: 'project_tasks', taskId: 'a' },
+    {
+      name: 'start_child',
+      taskId: 'a',
+      taskVersion: 5,
+      title: 'Continue',
+      instructions: 'Check CI',
+      wait: true,
+    },
     { name: 'update_project_work', threadId: 'b', decision: 'Use the short version' },
   ]
   for (const { name, ...input } of ops) {

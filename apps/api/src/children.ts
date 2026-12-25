@@ -59,17 +59,21 @@ import { usableAccounts } from './routes/accounts.js'
 import { peopleMayWrite, writableThread } from './started-threads.js'
 
 import { chatHeld, HOLD_MESSAGE } from './project-chat-hold.js'
+import { projectRequests, requestContext, workOf } from './project-work.js'
 import {
-  projectRequests,
-  requestContext,
-  validDependencies,
-  updateWork,
-  workOf,
-} from './project-work.js'
+  assignTask,
+  changeTask,
+  projectTasks,
+  taskRows,
+  taskInstructions,
+} from './project-tasks.js'
 type ChildOperation = Extract<
   ScheduleOperation,
   {
     name:
+      | 'project_tasks'
+      | 'create_project_task'
+      | 'update_project_task'
       | 'project_requests'
       | 'update_project_work'
       | 'start_child'
@@ -83,6 +87,9 @@ type ChildOperation = Extract<
 >
 
 const CHILD_OPERATIONS = new Set([
+  'project_tasks',
+  'create_project_task',
+  'update_project_task',
   'project_requests',
   'update_project_work',
   'start_child',
@@ -1873,11 +1880,19 @@ export async function handleChildCall(
 ): Promise<object | { error: string }> {
   const actor: Actor = { type: 'teammate', id: teammate.id }
 
-  if (op.name === 'project_requests' || op.name === 'update_project_work') {
+  if (
+    op.name === 'project_requests' ||
+    op.name === 'update_project_work' ||
+    op.name === 'create_project_task' ||
+    op.name === 'update_project_task' ||
+    op.name === 'project_tasks'
+  ) {
     if (!isChat(session)) return { error: 'Only a project chat can manage project work.' }
-    return op.name === 'project_requests'
-      ? projectRequests(session, op.before)
-      : updateWork(db, session.id, op)
+    if (await chatHeld(scope.workspaceId, session.startedByMemberId)) return { error: HOLD_MESSAGE }
+    if (op.name === 'project_tasks') return projectTasks(db, session.id, op)
+    if (op.name === 'project_requests') return projectRequests(session, op.before)
+    if (session.chatPause) return { error: 'This chat is paused.' }
+    return changeTask(db, scope, session, op)
   }
   if (op.name === 'report') {
     if (!session.parentId || session.side)
@@ -2027,9 +2042,18 @@ export async function handleChildCall(
     // Read here whole: a project chat is not woken for it again.
     if (own && report && isChat(session)) await reportRead(db, session.id, child.id)
     const verdict = verdicts.get(child.id)
+    const assignment =
+      own && isChat(session)
+        ? await db.projectChatTask.findFirst({
+            where: { chatId: session.id, threadId: child.id },
+            select: { work: true },
+          })
+        : null
     return {
       ...(own ? brief(child) : followedBrief(child, following)),
-      ...(own && isChat(session) ? { work: workOf(own.chatWork, session.id) } : {}),
+      ...(own && isChat(session)
+        ? { work: workOf(assignment?.work ?? own.chatWork, session.id) }
+        : {}),
       // A review's verdict, ahead of its report's words.
       ...(verdict ? { verdict: verdictLine(verdict) } : {}),
       ...(report ? { report: { status: report.status, summary: report.summary } } : {}),
@@ -2166,13 +2190,40 @@ export async function handleChildCall(
   const awaited = op.wait && !each
   const rootId = session.rootId ?? (session.parentId ? await treeRoot(db, session) : session.id)
   const underChat = chat || !!(session.parentId && (await chatAtTop(db, rootId)))
-  if (!chat && (op.requestIds || op.expected || op.dependsOn))
+  if (!chat && (op.requestIds || op.expected || op.dependsOn || op.taskId || op.taskVersion))
     return { error: 'Only a project chat can delegate a project request.' }
-  const source = chat ? await requestContext(session, op.requestIds) : undefined
+  if (op.taskVersion && !op.taskId) return { error: 'Supply taskId with taskVersion.' }
+  const task = op.taskId
+    ? (await taskRows(db, session.id)).find((t) => t.id === op.taskId)
+    : undefined
+  if (op.taskId && (!task || task.version !== op.taskVersion))
+    return { error: 'Read project_tasks for the current task ID and version.' }
+  if (task?.threadId)
+    return {
+      error: 'This task already has a worker. Use return_to_thread if needed, then message_thread.',
+    }
+  if (task && !task.work.requestIds.length)
+    return { error: 'Link the owner’s request IDs to the task before delegating.' }
+  if (task && (op.requestIds || op.expected || op.dependsOn))
+    return { error: 'Change the task first. Delegation uses its saved brief and request IDs.' }
+  const source = chat
+    ? await requestContext(session, task?.work.requestIds ?? op.requestIds)
+    : undefined
   if (source && 'error' in source) return { error: source.error! }
   const words = source?.words
-  // One start at a time in a tree, counted and started under its lock: two at once never both
-  // take the last place.
+  const work =
+    task?.work ??
+    (source
+      ? {
+          chatId: session.id,
+          requestIds: source.ids,
+          goal: op.title,
+          expected: op.expected ?? op.instructions.slice(0, 500),
+          decisions: [],
+          dependsOn: op.dependsOn ?? [],
+        }
+      : undefined)
+  const instructions = taskInstructions(op.instructions, task?.work)
   // The tree's cap is checked with the sub-thread's row, under the tree's lock, in one short
   // transaction (startThread's guard): two starts at once never both take the last place.
   let working = 0
@@ -2188,22 +2239,11 @@ export async function handleChildCall(
           ? session.accountId
           : null,
       title: op.title,
-      ...(source
-        ? {
-            chatWork: {
-              chatId: session.id,
-              requestIds: source.ids,
-              goal: op.title,
-              expected: op.expected ?? op.instructions.slice(0, 500),
-              decisions: [],
-              dependsOn: op.dependsOn ?? [],
-            },
-          }
-        : {}),
+      ...(work ? { chatWork: work } : {}),
       text: childPrompt({
         from: teammate.name,
         parentTitle: session.title,
-        instructions: op.instructions,
+        instructions,
         inputs: {
           ...(op.repos?.length ? { repos: op.repos } : {}),
           ...(target.computer.id !== parent.computer.id ? { computer: target.computer.name } : {}),
@@ -2227,6 +2267,7 @@ export async function handleChildCall(
       chiefWord: session.chiefWordSeq != null,
       guard: {
         lock: `tree:${rootId}`,
+        assign: work ? (tx, id) => assignTask(tx, session, id, work, task) : undefined,
         check: async (tx) => {
           working = await treeAtWork(tx, rootId)
           if (underChat) {
@@ -2243,8 +2284,6 @@ export async function handleChildCall(
             if (chat) {
               const refusal = await startRefusal(tx, top)
               if (refusal) return refusal
-              if (op.dependsOn && !(await validDependencies(tx, session.id, op.dependsOn)))
-                return 'Dependencies must be distinct threads you lead.'
             }
             return chatTreeFull(tx, rootId, session.id)
           }
@@ -2259,6 +2298,7 @@ export async function handleChildCall(
     await parentChanged(scope, session.id)
     return {
       threadId: thread.id,
+      ...(chat ? { taskId: task?.id ?? thread.id, taskVersion: (task?.version ?? 0) + 1 } : {}),
       title: thread.title,
       teammate: assignee.name,
       level: level + 1,

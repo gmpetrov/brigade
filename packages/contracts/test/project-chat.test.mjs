@@ -131,3 +131,26 @@ test('request IDs are positive owner event sequences, never free text or approva
     false,
   )
 })
+
+test('task tools validate versions, status transitions, priorities and bounded context', () => {
+  const update = { name: 'update_project_task', taskId: 'a', version: 2, action: 'activate' }
+  assert.deepEqual(ScheduleOperation.parse(update), update)
+  for (const change of [
+    { version: 0 },
+    { priority: 'force' },
+    { action: 'skip' },
+    { checkpoint: 'x'.repeat(701) },
+    { requestIds: [-1] },
+  ]) {
+    assert.equal(ScheduleOperation.safeParse({ ...update, ...change }).success, false)
+  }
+  const delegate = {
+    name: 'start_child',
+    taskId: 'a',
+    taskVersion: 3,
+    title: 'Test',
+    instructions: 'Check tests',
+    wait: true,
+  }
+  assert.deepEqual(ScheduleOperation.parse(delegate), delegate)
+})

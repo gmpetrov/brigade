@@ -395,7 +395,20 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     const text = prompts(billing.threadId)[0]!.text
     assert.match(text, /Revise billing.*Use Checkout/s)
     assert.doesNotMatch(text, /newsletter/)
-    const letter = await start(id, { requestIds: [requests[1].id], dependsOn: [billing.threadId] })
+    assert.match(
+      (await start(id, { requestIds: [requests[1].id], dependsOn: [billing.taskId] })).error,
+      /prerequisite/,
+    )
+    await report(billing.threadId, 'Checkout is ready')
+    const verified = await call(id, {
+      name: 'update_project_task',
+      taskId: billing.taskId,
+      version: billing.taskVersion,
+      action: 'finish',
+      result: 'Checkout verified',
+    })
+    assert.equal(verified.task?.state, 'done', JSON.stringify(verified))
+    const letter = await start(id, { requestIds: [requests[1].id], dependsOn: [billing.taskId] })
     assert.ok(letter.threadId, JSON.stringify(letter))
     const update = {
       name: 'update_project_work',
@@ -435,6 +448,223 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     assert.equal((await request('/threads/' + letter.threadId + '/chat/work')).status, 404)
     await request('/threads/' + letter.threadId + '/chat', 'PUT', { on: false })
     assert.equal((await row(letter.threadId)).chatWork, null)
+  })
+
+  test('direct work keeps checkpoints across preemption and rejects stale versions, cycles and foreign tasks', async () => {
+    const { id } = await chat()
+    const other = await chat()
+    const create = (goal: string, extra: object = {}) =>
+      call(id, { name: 'create_project_task', goal, expected: 'verified ' + goal, ...extra })
+    const update = (task: any, extra: object) =>
+      call(id, { name: 'update_project_task', taskId: task.id, version: task.version, ...extra })
+    const a = (await create('Inspect logs')).task
+    assert.ok(a)
+    assert.equal((await create('Inspect logs')).task.id, a.id)
+    const b = (await create('Verify the fix', { dependsOn: [a.id] })).task
+    const c = (await create('Urgent invoice', { priority: 'high' })).task
+    assert.equal((await call(id, { name: 'project_tasks' })).tasks[0].id, c.id)
+    assert.equal((await call(other.id, { name: 'project_tasks', taskId: a.id })).task, undefined)
+    assert.match(
+      (
+        await call(other.id, {
+          name: 'create_project_task',
+          goal: 'Test',
+          expected: 'test',
+          dependsOn: [a.id],
+        })
+      ).error,
+      /this chat/,
+    )
+    assert.match((await update(a, { dependsOn: [b.id] })).error, /cycle/)
+    assert.match((await update(b, { action: 'activate' })).error, /prerequisite/)
+    assert.match((await start(id, { taskId: b.id, taskVersion: b.version })).error, /prerequisite/)
+    assert.equal(
+      (await json(await request('/threads/' + id + '/chat/work'))).find((r: any) => r.id === b.id)
+        .state,
+      'blocked',
+    )
+    const active = (await update(a, { action: 'activate' })).task
+    assert.match((await update(c, { action: 'activate' })).error, /active task/)
+    assert.match((await update(a, { priority: 'low' })).error, /changed/)
+    assert.match((await update(active, { action: 'yield' })).error, /checkpoint/)
+    const yielded = (
+      await update(active, {
+        action: 'yield',
+        checkpoint: 'Log inspected',
+        next: 'Check Dashboard',
+      })
+    ).task
+    const urgent = (await update(c, { action: 'activate' })).task
+    assert.equal(
+      (await update(urgent, { action: 'finish', result: 'Invoice inspected' })).task.state,
+      'done',
+    )
+    const resumed = (await update(yielded, { action: 'activate' })).task
+    assert.equal(resumed.work.next, 'Check Dashboard')
+    assert.match(await chats.rosterOf(db, id), /Log inspected/)
+    await update(resumed, { action: 'finish', result: 'No errors' })
+    assert.deepEqual((await call(id, { name: 'project_tasks', taskId: b.id })).task.blockedBy, [])
+    assert.equal(await waitingFor(id), 1)
+    await ends(id)
+    await until(() => prompts(id).length === 2, 'next task ready')
+    assert.match(prompts(id)[1]!.thread.chat.roster, /Verify the fix/)
+    await reads(id)
+    await ends(id)
+    await until(async () => (await waitingFor(id)) === 0, 'queue notice settled once')
+    assert.equal(prompts(id).length, 2)
+  })
+
+  test('delegation binds one worker, preserves context and requires lead verification before unblocking', async () => {
+    const { id } = await chat('Please check the release')
+    const t = (
+      await call(id, {
+        name: 'create_project_task',
+        goal: 'Check release',
+        expected: 'Tests green',
+      })
+    ).task
+    const next = (
+      await call(id, {
+        name: 'create_project_task',
+        goal: 'Draft launch notes',
+        expected: 'Draft',
+        dependsOn: [t.id],
+      })
+    ).task
+    const update = (task: any, extra: object) =>
+      call(id, { name: 'update_project_task', taskId: task.id, version: task.version, ...extra })
+    const active = (
+      await update(t, {
+        action: 'activate',
+        decision: 'Use staging',
+        checkpoint: 'Already built',
+        next: 'Run tests',
+      })
+    ).task
+    await emit(id, { type: 'message.user', text: 'Unrelated shopping list', memberId: ids.member })
+    const delegate = () => start(id, { taskId: t.id, taskVersion: active.version })
+    const results = await Promise.all([delegate(), delegate()])
+    assert.equal(results.filter((r) => r.threadId).length, 1, JSON.stringify(results))
+    const worker = results.find((r) => r.threadId)!
+    assert.equal(worker.taskId, t.id)
+    assert.equal(await db.session.count({ where: { parentId: id } }), 1)
+    await until(() => prompts(worker.threadId).length > 0, 'delegation')
+    const text = prompts(worker.threadId)[0]!.text
+    assert.match(text, /Already built/)
+    assert.match(text, /Use staging/)
+    assert.match(text, /Please check the release/)
+    assert.doesNotMatch(text, /shopping/)
+    const read = async (taskId: string) => (await call(id, { name: 'project_tasks', taskId })).task
+    assert.match((await update(await read(t.id), { action: 'take_back' })).error, /busy/)
+    await report(worker.threadId, 'Tests passed')
+    assert.deepEqual((await read(next.id)).blockedBy, [t.id])
+    const panel = await json(await request('/threads/' + id + '/chat/work'))
+    assert.equal(panel.length, 2)
+    assert.equal(panel.find((r: any) => r.task.id === t.id).state, 'review')
+    const back = (await update(await read(t.id), { action: 'take_back' })).task
+    assert.equal(back.state, 'active')
+    assert.equal(back.id, t.id)
+    assert.equal(back.work.next, 'Run tests')
+    const { messageThread } = await import('../src/started-threads.js')
+    const refused = await inWorkspaceHub(ids.workspace, async () =>
+      messageThread(
+        db,
+        scope,
+        await row(id),
+        { id: ids.riley, name: 'Riley' },
+        { threadId: worker.threadId, text: 'Do more' },
+      ),
+    )
+    assert.ok('error' in refused)
+    const returned = (
+      await update(back, {
+        action: 'return_to_thread',
+        checkpoint: 'CI green',
+        next: 'Verify artifacts',
+      })
+    ).task
+    assert.equal(returned.threadId, worker.threadId)
+    const posted = await inWorkspaceHub(ids.workspace, async () =>
+      messageThread(
+        db,
+        scope,
+        await row(id),
+        { id: ids.riley, name: 'Riley' },
+        { threadId: worker.threadId, text: 'Continue' },
+      ),
+    )
+    assert.ok('ok' in posted)
+    await until(() => prompts(worker.threadId).length === 2, 'second handoff')
+    assert.match(prompts(worker.threadId)[1]!.text, /CI green.*Verify artifacts/s)
+    assert.match((await update(returned, { action: 'take_back' })).error, /changed/)
+    await report(worker.threadId, 'Artifacts checked')
+    await update(await read(t.id), { action: 'finish', result: 'Verified CI and artifacts' })
+    assert.deepEqual((await read(next.id)).blockedBy, [])
+  })
+
+  test('a long queue has a bounded summary, complete pages, one notification and a single active task', async () => {
+    const { id } = await chat()
+    for (let i = 0; i < 21; i++) {
+      await call(id, {
+        name: 'create_project_task',
+        goal: 'Item ' + i + ' marker',
+        expected: 'Pass',
+        priority: i === 20 ? 'high' : 'normal',
+      })
+    }
+    const roster = await chats.rosterOf(db, id)
+    assert.match(roster, /21 ready, 11 omitted/)
+    assert.match(roster, /Item 20 marker.*Item 0 marker/s)
+    assert.doesNotMatch(roster, /Item 9 marker/)
+    const first = await call(id, { name: 'project_tasks' })
+    const last = await call(id, { name: 'project_tasks', offset: first.offset })
+    assert.equal(last.tasks.length, 1)
+    assert.equal(new Set([...first.tasks, ...last.tasks].map((t) => t.id)).size, 21)
+    assert.equal(await waitingFor(id), 1)
+    const results = await Promise.all(
+      first.tasks.slice(0, 2).map((t: any) =>
+        call(id, {
+          name: 'update_project_task',
+          taskId: t.id,
+          version: t.version,
+          action: 'activate',
+        }),
+      ),
+    )
+    assert.equal(results.filter((r) => r.task?.state === 'active').length, 1)
+    const hidden = first.tasks[2].id
+    await flag(false)
+    try {
+      assert.ok(
+        (
+          await request('/threads/' + id + '/chat/tasks/' + hidden, 'POST', {
+            action: 'pause',
+            version: 1,
+          })
+        ).status >= 400,
+      )
+      assert.ok((await call(id, { name: 'project_tasks' })).error)
+    } finally {
+      await flag(true)
+    }
+  })
+
+  test('member controls are versioned, preserve pauses and never finish a task', async () => {
+    const { id } = await chat()
+    const t = (await call(id, { name: 'create_project_task', goal: 'Audit', expected: 'Report' }))
+      .task
+    const url = '/threads/' + id + '/chat/tasks/' + t.id
+    assert.equal((await request(url, 'POST', { action: 'finish', version: 1 })).status, 400)
+    assert.equal((await request(url, 'POST', { action: 'pause', version: 1 })).status, 200)
+    assert.equal(await waitingFor(id), 0)
+    assert.equal((await request(url, 'POST', { action: 'resume', version: 1 })).status, 409)
+    const changed = await json(await request(url, 'POST', { priority: 'high', version: 2 }))
+    assert.equal(changed.state, 'paused')
+    assert.equal(changed.priority, 'high')
+    await chats.pauseChat(scope, await row(id), 'stopped')
+    assert.equal((await request(url, 'POST', { action: 'resume', version: 3 })).status, 200)
+    assert.equal((await row(id)).chatPause, 'stopped')
+    assert.equal(await waitingFor(id), 1)
   })
 
   test('a workspace hold blocks existing leads and new starts, keeps reports and preserves individual stops', async () => {
@@ -552,6 +782,42 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await ends(id, { quiet: true }, { type: 'message.done', id: 'm2', text: 'Noted.' })
     const summary = await json(await request(`/projects/${(await row(id)).chatOfProjectId}/chat`))
     assert.equal(summary.said, 'It is live.')
+  })
+
+  test('Resume brings back interrupted direct work even with no child to report', async () => {
+    const { id } = await chat()
+    const { task } = await call(id, {
+      name: 'create_project_task',
+      goal: 'Check the draft',
+      expected: 'Proofread',
+    })
+    const active = await call(id, {
+      name: 'update_project_task',
+      taskId: task.id,
+      version: 1,
+      action: 'activate',
+    })
+    assert.match(
+      (await start(id, { taskId: task.id, taskVersion: active.task.version })).error,
+      /checkpoint/,
+    )
+    await call(id, {
+      name: 'update_project_task',
+      taskId: task.id,
+      version: active.task.version,
+      checkpoint: 'First page checked',
+      next: 'Read page two',
+    })
+    assert.equal(await waitingFor(id), 0)
+    assert.equal((await request('/threads/' + id + '/interrupt', 'POST', {})).status, 200)
+    await ends(id, { finishReason: 'interrupted' })
+    assert.equal(await waitingFor(id), 1)
+    assert.equal(prompts(id).length, 1)
+    assert.equal((await request('/threads/' + id + '/chat/resume', 'POST')).status, 200)
+    await until(() => prompts(id).length === 2, 'resume direct work')
+    assert.match(prompts(id)[1]!.text, /Direct work was interrupted/)
+    assert.match(prompts(id)[1]!.thread.chat.roster, /First page checked.*Read page two/)
+    assert.equal(await waitingFor(id), 0)
   })
 
   test('stopped, it takes nothing until it is resumed or the person writes', async () => {

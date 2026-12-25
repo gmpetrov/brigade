@@ -46,12 +46,16 @@ export const chatFirst = <T extends { chatOfProjectId?: string | null; startedBy
     ? shown.find((t) => t.chatOfProjectId === projectId && t.startedBy.id === memberId)
     : undefined
 
-export function workGroups<T extends { state: import('@brigade/contracts').TreeNodeState }>(
-  work: T[],
-) {
+export function workGroups<
+  T extends { state: import('@brigade/contracts').ProjectWorkRow['state'] },
+>(work: T[]) {
   const groups = [
     { label: 'Needs you', states: ['needs_you', 'failed'] },
     { label: 'Working', states: ['working', 'waiting', 'needs_parent'] },
+    { label: 'In review', states: ['review'] },
+    { label: 'Ready', states: ['ready'] },
+    { label: 'Blocked', states: ['blocked'] },
+    { label: 'Paused', states: ['paused'] },
     { label: 'Done', states: ['done'] },
     { label: 'Stopped', states: ['idle', 'cancelled'] },
   ]

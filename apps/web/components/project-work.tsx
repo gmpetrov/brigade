@@ -1,5 +1,5 @@
 'use client'
-import type { ProjectWorkRow } from '@brigade/contracts'
+import type { ProjectWorkRow, TaskPriority } from '@brigade/contracts'
 import { ChevronRight, MessageSquare, RotateCcw, Square, Pause, Play } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -73,11 +73,13 @@ export function WorkspaceHold({ hold }: { hold: ReturnType<typeof useChatHold> }
 
 function WorkRow({
   row,
+  held,
   rows,
   reload,
   close,
 }: {
   row: ProjectWorkRow
+  held: boolean
   rows: ProjectWorkRow[]
   reload: () => unknown
   close: () => void
@@ -89,6 +91,26 @@ function WorkRow({
   const [sent, setSent] = useState(false)
   const [messageId, setMessageId] = useState('')
   const work = row.work
+  const task = row.task
+  const manage = async (change: { action: 'pause' | 'resume' } | { priority: TaskPriority }) => {
+    if (!task || busy || held) return
+    setBusy(true)
+    setError('')
+    try {
+      await api('/threads/' + row.parentId + '/chat/tasks/' + task.id, {
+        body: { version: task.version, ...change },
+      })
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      await reload()
+      setBusy(false)
+    }
+  }
+  const dependency = (id: string) =>
+    rows.find((r) => (r.task?.id ?? r.id) === id)?.title ?? 'Detached task'
+  const editTask = !!task && row.mayManage && task.state !== 'done'
+  const paused = task?.state === 'paused'
   const run = async (action: 'interrupt' | 'retry' | 'messages') => {
     if (busy) return
     setBusy(true)
@@ -112,6 +134,10 @@ function WorkRow({
   const retry = row.status === 'failed'
   const running = ['running', 'starting'].includes(row.status)
   const status = {
+    review: 'Waiting for verification',
+    ready: '',
+    paused: '',
+    blocked: '',
     failed: 'Failed',
     needs_parent: 'Waiting for the lead',
     waiting: 'Waiting for sub-threads',
@@ -125,7 +151,7 @@ function WorkRow({
     <li className="py-2">
       <div className="flex items-center gap-1">
         <Link
-          href={'/app/threads/' + row.id}
+          href={'/app/threads/' + (row.lead ? row.parentId : row.id)}
           onClick={close}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 hover:bg-accent"
         >
@@ -133,10 +159,40 @@ function WorkRow({
           <span className="min-w-0">
             <span className="block text-sm font-medium wrap-anywhere">{row.title}</span>
             <span className="block truncate text-xs text-muted-foreground">
-              {[row.teammate.name, status, sent && 'Message sent'].filter(Boolean).join(' · ')}
+              {[
+                row.teammate.name,
+                row.lead && 'Project lead',
+                status,
+                task?.priority === 'high' && 'High priority',
+                task?.priority === 'low' && 'Low priority',
+                sent && 'Message sent',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
+            {!!task?.blockedBy.length && (
+              <span className="block truncate text-xs text-muted-foreground">
+                Waiting for {task.blockedBy.map(dependency).join(', ')}
+              </span>
+            )}
+            {work?.next && !task?.blockedBy.length && (
+              <span className="line-clamp-2 text-xs text-muted-foreground">Next · {work.next}</span>
+            )}
           </span>
         </Link>
+        {editTask && (task.state === 'queued' || paused) && (
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            disabled={busy || held}
+            tooltip={paused ? 'Resume task' : 'Pause task'}
+            aria-label={(paused ? 'Resume ' : 'Pause ') + row.title}
+            onClick={() => void manage({ action: paused ? 'resume' : 'pause' })}
+          >
+            {paused ? <Play /> : <Pause />}
+          </Button>
+        )}
         {row.mayWrite && (
           <>
             <Button
@@ -202,20 +258,44 @@ function WorkRow({
       {(work || row.report) && (
         <details className="mt-1 ml-9 text-xs text-muted-foreground">
           <summary className="cursor-pointer hover:text-foreground">
-            {work?.result || row.report ? 'Result' : 'Brief and decisions'}
+            {work?.result ? 'Verified result' : row.report ? 'Report and details' : 'Task details'}
           </summary>
           <div className="mt-2 space-y-1.5 wrap-anywhere">
             {work && (
               <>
+                {editTask && (
+                  <label className="flex items-center gap-2">
+                    Priority
+                    <select
+                      className="rounded-md bg-muted px-2 py-1 text-foreground"
+                      aria-label={'Priority for ' + row.title}
+                      value={task.priority}
+                      disabled={busy || held}
+                      onChange={(e) => void manage({ priority: e.target.value as TaskPriority })}
+                    >
+                      <option value="high">High</option>
+                      <option value="normal">Normal</option>
+                      <option value="low">Low</option>
+                    </select>
+                  </label>
+                )}
+                {row.lead && task?.threadId && (
+                  <Link
+                    className="underline"
+                    href={'/app/threads/' + task.threadId}
+                    onClick={close}
+                  >
+                    Open earlier thread
+                  </Link>
+                )}
                 {work.goal !== row.title && <p>Goal · {work.goal}</p>}
+                {work.checkpoint && <p>Checkpoint · {work.checkpoint}</p>}
                 <p>Expected · {work.expected}</p>
                 {work.decisions.map((v, i) => (
                   <p key={i}>Decision · {v}</p>
                 ))}
                 {work.dependsOn.map((id) => (
-                  <p key={id}>
-                    Depends on · {rows.find((r) => r.id === id)?.title ?? 'Detached thread'}
-                  </p>
+                  <p key={id}>Depends on · {dependency(id)}</p>
                 ))}
               </>
             )}
@@ -269,6 +349,8 @@ export function ProjectWork({
   })
   const groups = workGroups(work.data ?? [])
   const paused = hold.data?.paused
+  const visible = groups.length > 3 ? groups.slice(0, 2) : groups
+  const more = groups.slice(visible.length).reduce((sum, g) => sum + g.rows.length, 0)
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
@@ -278,7 +360,7 @@ export function ProjectWork({
           aria-label="Show project work"
         >
           {paused && <span className="text-warning">Workspace paused</span>}
-          {groups.map(({ label, rows }, i) => (
+          {visible.map(({ label, rows }, i) => (
             <span key={label} className={cn(label === 'Needs you' && 'font-medium text-warning')}>
               {i > 0 && <span className="mr-2 text-muted-foreground">·</span>}
               {rows.length}{' '}
@@ -289,6 +371,7 @@ export function ProjectWork({
                 : label.toLowerCase()}
             </span>
           ))}
+          {more > 0 && <span>· {more} more</span>}
           {!groups.length && 'Project work'}
           <ChevronRight className="size-3.5" />
         </button>
@@ -296,7 +379,7 @@ export function ProjectWork({
       <SheetContent className="w-full gap-0 sm:max-w-md">
         <SheetHeader>
           <SheetTitle>Project work</SheetTitle>
-          <SheetDescription>Follow progress or message a teammate directly.</SheetDescription>
+          <SheetDescription>Manage the queue or message a teammate directly.</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-2">
           {open && children}
@@ -307,7 +390,7 @@ export function ProjectWork({
           ) : (
             !groups.length && (
               <p className="text-sm text-muted-foreground">
-                {work.data ? 'No threads yet.' : 'Loading…'}
+                {work.data ? 'No tasks yet.' : 'Loading…'}
               </p>
             )
           )}
@@ -321,7 +404,8 @@ export function ProjectWork({
               </li>,
               ...rows.map((row) => (
                 <WorkRow
-                  key={row.id}
+                  key={row.task?.id ?? row.id}
+                  held={!!paused}
                   row={row}
                   rows={work.data ?? []}
                   reload={work.reload}

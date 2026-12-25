@@ -423,6 +423,7 @@ model Workspace {
   pullRequestReviews    PullRequestReview[]
   tasks                 Task[]
   schedules             Schedule[]
+  chatTasks             ProjectChatTask[]
   wakeups               Wakeup[]
   chiefDecisions        ChiefDecision[]
   chiefPasses           ChiefPass[]
@@ -745,6 +746,26 @@ enum SessionOrigin {
   child
 }
 
+model ProjectChatTask {
+  id             String    @id @default(cuid())
+  organizationId String
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chatId         String
+  chat           Session   @relation("ChatTasks", fields: [chatId], references: [id], onDelete: Cascade)
+  /// Most recent worker, retained for context after the lead takes over.
+  threadId       String?   @unique
+  thread         Session?  @relation("TaskExecutor", fields: [threadId], references: [id], onDelete: SetNull)
+  state          String    @default("queued")
+  priority       String    @default("normal")
+  version        Int       @default(1)
+  work           Json
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([chatId, state, createdAt])
+}
+
 model Session {
   id                   String             @id @default(cuid())
   organizationId       String
@@ -890,6 +911,8 @@ model Session {
   /// Set on a member's chat of a project (docs/project-chat.md), one per member and project: its
   /// teammate leads the work there. Null on any other thread, and once the project is deleted.
   chatWork             Json?
+  chatTasks            ProjectChatTask[]  @relation("ChatTasks")
+  delegatedTask        ProjectChatTask?   @relation("TaskExecutor")
   chatOfProjectId      String?
   chatOfProject        Project?           @relation("ProjectChats", fields: [chatOfProjectId], references: [id], onDelete: SetNull)
   /// A project chat whose inbox is held until the person writes (ChatPause): stopped, they stopped

@@ -75,6 +75,7 @@ export const ModelName = {
   SidebarOrder: 'SidebarOrder',
   ThreadLater: 'ThreadLater',
   HomeDismissal: 'HomeDismissal',
+  ProjectChatTask: 'ProjectChatTask',
   Session: 'Session',
   Task: 'Task',
   Schedule: 'Schedule',
@@ -553,6 +554,23 @@ export const HomeDismissalScalarFieldEnum = {
 } as const
 
 export type HomeDismissalScalarFieldEnum = (typeof HomeDismissalScalarFieldEnum)[keyof typeof HomeDismissalScalarFieldEnum]
+
+
+export const ProjectChatTaskScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  chatId: 'chatId',
+  threadId: 'threadId',
+  state: 'state',
+  priority: 'priority',
+  version: 'version',
+  work: 'work',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ProjectChatTaskScalarFieldEnum = (typeof ProjectChatTaskScalarFieldEnum)[keyof typeof ProjectChatTaskScalarFieldEnum]
 
 
 export const SessionScalarFieldEnum = {

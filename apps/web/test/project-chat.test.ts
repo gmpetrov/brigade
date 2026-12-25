@@ -54,6 +54,10 @@ test('the work strip groups each thread once, with decisions and failures first'
   const states = [
     'idle',
     'working',
+    'ready',
+    'review',
+    'paused',
+    'blocked',
     'needs_parent',
     'done',
     'needs_you',
@@ -66,6 +70,10 @@ test('the work strip groups each thread once, with decisions and failures first'
     [
       ['Needs you', 2],
       ['Working', 3],
+      ['In review', 1],
+      ['Ready', 1],
+      ['Blocked', 1],
+      ['Paused', 1],
       ['Done', 1],
       ['Stopped', 2],
     ],

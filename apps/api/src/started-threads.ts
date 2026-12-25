@@ -21,7 +21,8 @@ import { markOnChiefsWord } from './chief-answers.js'
 import { machineRefusal, messageChild } from './children.js'
 import { prisma, type Scope, type ScopedDb } from './db.js'
 import { pickLines, projectOf } from './lists.js'
-import { requestContext, updateWork } from './project-work.js'
+import { changeTask, lockTasks, taskInstructions } from './project-tasks.js'
+import { requestContext, workOf } from './project-work.js'
 import { usableProject } from './projects.js'
 import { setThreadArchived } from './thread-archive.js'
 import { reopenThread } from './thread-done.js'
@@ -424,25 +425,51 @@ export async function messageThread(
   const found = await writableThread(db, session, teammate, op.threadId)
   if (!found) return refusal(db, session, teammate, op.threadId)
   // A child of this thread is told more as a child: it carries on and reports again.
+  // A concurrent take_back must either prevent this dispatch or observe a new version.
+  let instructions = op.text
+  const maySend = async () => {
+    if (!session.chatOfProjectId || found.kind !== 'child') return true
+    return db.$transaction(async (tx) => {
+      await lockTasks(tx, session.id)
+      const task = await tx.projectChatTask.findFirst({
+        where: { chatId: session.id, threadId: found.id },
+        select: { id: true, state: true, work: true },
+      })
+      if (!task) return true
+      if (task.state !== 'delegated') return false
+      instructions = taskInstructions(op.text, workOf(task.work, session.id))
+      await tx.projectChatTask.update({
+        where: { id: task.id },
+        data: { version: { increment: 1 } },
+      })
+      return true
+    })
+  }
+  const changed = {
+    error:
+      'The lead owns this task. Use project_tasks and return_to_thread before sending more work.',
+  }
   if (op.requestIds) {
     if (!session.chatOfProjectId || found.kind !== 'child')
       return { error: 'Request IDs only apply to your project chat’s own threads.' }
     const source = await requestContext(session, op.requestIds)
     if ('error' in source) return { error: source.error! }
+    if (!(await maySend())) return changed
     const posted = await messageChild(
       db,
       scope,
       session,
       teammate,
       found.id,
-      op.text + '\n\n' + PERSON_WORDS_HEAD + '\n\n' + source.words.replace(/^/gm, '> '),
+      instructions + '\n\n' + PERSON_WORDS_HEAD + '\n\n' + source.words.replace(/^/gm, '> '),
     )
     if ('error' in posted) return posted
     // Delivery already succeeded. A concurrent hand-back or storage failure must
     // never turn that success into a retry of the message.
-    const saved = await updateWork(
+    const saved = await changeTask(
       db,
-      session.id,
+      scope,
+      { ...session, teammateId: teammate.id },
       { name: 'update_project_work', threadId: found.id },
       source.ids,
     ).catch(() => null)
@@ -453,7 +480,9 @@ export async function messageThread(
       }
     return posted
   }
-  if (found.kind === 'child') return messageChild(db, scope, session, teammate, found.id, op.text)
+  if (!(await maySend())) return changed
+  if (found.kind === 'child')
+    return messageChild(db, scope, session, teammate, found.id, instructions)
   const mine = found.kind === 'mine'
   // A pull request's review is asked to look again by the thread whose pull request it reads.
   if (

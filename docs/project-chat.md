@@ -1,8 +1,7 @@
 # Project chat
 
-One conversation per person and project, whose teammate **leads** the work there. The person talks
-with it about everything; it hands the work to threads of its own, hears all they report in one
-inbox, and writes to the person only when it matters. Behind the `project_chat` feature
+One conversation per person and project. Its lead answers questions, works on a task or hands it to
+a sub-thread. Reports arrive in one inbox. The lead writes to the person when it matters. Behind the `project_chat` feature
 ([feature-flags.md](feature-flags.md)): an experiment, tried by the team first.
 
 Everything here applies to a project chat only. Each place it changes asks `isChat(thread)` first
@@ -46,6 +45,40 @@ only what it sends with `message_user`; the rest folds into “Worked…”. Wit
 and leave a read chat read. A news turn that ends with
 neither is asked for a reply, as any turn (`ReplyWatch`); one with either is not.
 
+## Tasks and execution
+
+A `ProjectChatTask` belongs to the project chat. Its ID stays stable when its executor changes.
+A short answer needs no task. For a deliverable the lead calls `create_project_task` with a goal,
+an expected result and the relevant requests. A repeated goal for the same requests returns the
+existing task. The chat can have one active lead task and multiple delegated tasks at once.
+This queue is separate from Board lists and ordinary threads.
+
+| Action             | Effect                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `activate`         | Claim a ready task for direct work, including file changes and checks.                                                                     |
+| `yield`            | Save the checkpoint and next step. Put the task back in the queue.                                                                         |
+| `pause` / `resume` | Hold queued or active work until explicitly returned to the queue. Pausing active work requires a checkpoint and next step.                |
+| `start_child`      | Use taskId and taskVersion to transfer queued or active work. A new task is created automatically for a one-step delegation without an ID. |
+| `take_back`        | Reclaim an assignment after the worker settles. Keep the same task and a link to the worker.                                               |
+| `return_to_thread` | Assign it back to that worker. Send instructions with `message_thread`.                                                                    |
+| `finish`           | Record a verified result, which satisfies dependencies. A report alone leaves the task in review.                                          |
+| `reopen`           | Queue finished work again, retaining its earlier result in the checkpoint. Resolve active or completed dependents first.                   |
+
+`apps/api/src/project-tasks.ts` serializes edits and assignment on the same tree lock as worker
+creation. `update_project_task` requires the current version. Dependencies can only reference
+distinct tasks in this chat. The server rejects cycles and unfinished prerequisites at activation,
+delegation and completion. A missing dependency stays blocked until the lead revises it.
+Priority orders ready tasks high, normal, low and then oldest first. A higher priority request
+can prompt a switch at a safe point. A priority change never terminates an in-flight command.
+The lead checks real effects against saved notes before repeating a step. An interrupt during
+direct work saves a notice in the held inbox. Resume delivers the notice even when no worker
+has news. An accepted member prompt or retry already includes the current task and checkpoint.
+
+Changes that make work runnable enqueue one pending notification in the existing inbox. The
+lead can drain the queue immediately, cancelling an unclaimed notification. Reading the queue
+does not schedule another turn. Normal inbox holds and limits still apply. The model chooses
+which ready outcome to work on and verifies the result. The API enforces the state transitions.
+
 ## Requests and memory
 
 The lead looks up the chat owner's messages with `project_requests` (12 at a time). It selects
@@ -54,19 +87,21 @@ owner message is unambiguous. With several, the API refuses to pick one. It veri
 sequences in this chat and quotes them in order, marking excerpts for long requests. A report
 cannot supply a request ID of its own. The lead can choose the thread's model and effort.
 
-Each direct thread keeps its goal, expected result, dependencies, decisions, request IDs and
-verified result in `Session.chatWork`. Follow-ups via `message_thread` can link further owner
-messages. The lead records changes with `update_project_work`. These notes inform the lead's
-planning. It decides when prerequisites are ready. Each prompt includes a bounded roster of
-recent work (up to 40 rows), its state, notes, reports, open asks and pull requests. The lead can
-retrieve full notes via `read_child` even after conversation compaction. Taking a thread back
-clears the association and its chat notes. Its own conversation stays intact.
+Tasks retain the goal, expectation, prerequisites, owner message IDs, decisions, checkpoint,
+next step and verified result. `message_thread` can link more requests. The lead receives a
+summary including its current task and up to ten ready tasks, plus recent worker reports,
+questions and pull requests. `project_tasks` pages through work in groups of 20, or returns
+the full record by ID. `read_child` includes the linked task notes. `update_project_work`
+can still annotate a delegation by thread ID. The migration imports earlier `Session.chatWork`
+briefs. When the member explicitly removes a thread from the project chat, the linked task
+and its notes leave the queue. The worker's own conversation stays intact.
 
 ## Project work and decisions
 
-The project page and chat both show a compact count of threads. Open it for Needs you, Working,
-Done and Stopped. Both levels appear. A person can inspect results, send instructions directly,
-stop a running thread or retry a failure. The panel shows pull requests waiting on a person
+The project page and chat both show a compact summary. Project work shows lead and delegated
+tasks, each once, plus helpers, grouped by state. The chat owner can adjust priority in Task
+details and pause or resume queued work. People can inspect results, message a worker, stop a
+running thread or retry a failure. The panel shows pull requests waiting on a person
 using the same rules as Today and the same review and merge controls as the thread.
 
 The project page, chat and work panel show one request at a time. The answer goes straight to
@@ -112,16 +147,17 @@ Resume lets the next tick drain pending reports. Individual stops, errors and li
 
 ## API
 
-| Route                           | What it does                                                      |
-| ------------------------------- | ----------------------------------------------------------------- |
-| `POST /threads` (`projectChat`) | Starts the member's chat of `projectId`                           |
-| `GET /projects/:id/chat`        | Its state for the project's page, or null                         |
-| `GET /threads/:id/chat/work`    | Threads and their decisions, results and waiting pull requests    |
-| `GET /projects/chat/hold`       | Read the workspace pause                                          |
-| `PUT /projects/chat/hold`       | Pause or resume orchestration for this workspace (owner/admin)    |
-| `GET /threads/:id/asks`         | What its threads wait on a person for                             |
-| `POST /threads/:id/chat/resume` | Goes on after Stop                                                |
-| `PUT /threads/:id/chat`         | Hands a thread to the chat (`on: true`), or takes it back (false) |
+| Route                                  | What it does                                                      |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| `POST /threads` (`projectChat`)        | Starts the member's chat of `projectId`                           |
+| `GET /projects/:id/chat`               | Its state for the project's page, or null                         |
+| `GET /threads/:id/chat/work`           | Tasks, workers, results and waiting pull requests                 |
+| `POST /threads/:id/chat/tasks/:taskId` | Change priority or pause or resume a queued task by version       |
+| `GET /projects/chat/hold`              | Read the workspace pause                                          |
+| `PUT /projects/chat/hold`              | Pause or resume orchestration for this workspace (owner/admin)    |
+| `GET /threads/:id/asks`                | What its threads wait on a person for                             |
+| `POST /threads/:id/chat/resume`        | Goes on after Stop                                                |
+| `PUT /threads/:id/chat`                | Hands a thread to the chat (`on: true`), or takes it back (false) |
 
 ## Closing the experiment
 

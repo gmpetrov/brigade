@@ -6,10 +6,12 @@ import type { WorkspaceScope } from './scope.js'
 import {
   type ProjectWorkRow,
   type ChatWork,
-  type ScheduleOperation,
+  type ChatTask,
   PERSON_WORDS_MAX,
 } from '@brigade/contracts'
 import { Prisma, prisma, type ScopedDb } from './db.js'
+
+import { taskRows } from './project-tasks.js'
 
 type Chat = { id: string; startedByMemberId: string }
 
@@ -26,7 +28,7 @@ async function requests(chat: Chat, ids?: number[], before?: number) {
      AND data->>'text' IS NOT NULL
      ${ids ? Prisma.sql`AND seq IN (${Prisma.join(ids)})` : Prisma.empty}
      ${before ? Prisma.sql`AND seq < ${before}` : Prisma.empty}
-   ORDER BY seq DESC LIMIT 12`
+   ORDER BY seq DESC LIMIT ${ids?.length ?? 12}`
 }
 
 export async function projectRequests(chat: Chat, before?: number) {
@@ -61,64 +63,6 @@ export function workOf(value: unknown, chatId: string) {
   return work?.chatId === chatId ? work : undefined
 }
 
-export async function validDependencies(
-  db: Pick<ScopedDb, 'session'>,
-  chatId: string,
-  ids: string[],
-  self?: string,
-) {
-  return (
-    !ids.length ||
-    (!ids.includes(self ?? '') &&
-      (await db.session.count({
-        where: { parentId: chatId, origin: 'child', id: { in: ids }, archivedAt: null },
-      })) === ids.length)
-  )
-}
-
-type Update = Extract<ScheduleOperation, { name: 'update_project_work' }>
-/** Serialize corrections and new instructions with a row lock. Never overwrite a
- * concurrent hand-back. Notes describe work and can't grant a permission. */
-export async function updateWork(
-  db: ScopedDb,
-  chatId: string,
-  op: Update,
-  requestIds: number[] = [],
-) {
-  return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "Session" WHERE id=${op.threadId} AND "parentId"=${chatId} FOR UPDATE`
-    const child = await tx.session.findFirst({
-      where: { id: op.threadId, parentId: chatId, origin: 'child' },
-      select: { title: true, chatWork: true },
-    })
-    if (!child) return { error: 'Choose a thread you currently lead.' }
-    if (op.dependsOn && !(await validDependencies(tx, chatId, op.dependsOn, op.threadId)))
-      return { error: 'Dependencies must be distinct other threads you lead.' }
-    const old = workOf(child.chatWork, chatId)
-    const work: ChatWork = {
-      chatId,
-      goal: old?.goal ?? child.title,
-      requestIds: [...new Set([...(old?.requestIds ?? []), ...requestIds])],
-      expected: op.expected ?? old?.expected ?? child.title,
-      decisions: [
-        ...(old?.decisions ?? []),
-        ...(op.decision && old?.decisions.at(-1) !== op.decision ? [op.decision] : []),
-      ],
-      dependsOn: op.dependsOn ?? old?.dependsOn ?? [],
-      ...(op.result
-        ? { result: op.result }
-        : old?.result && !requestIds.length && !op.expected
-          ? { result: old.result }
-          : {}),
-    }
-    await tx.session.updateMany({
-      where: { id: op.threadId, parentId: chatId },
-      data: { chatWork: work },
-    })
-    return { work }
-  })
-}
-
 /** Both levels, including reviews. Pulls use the same waiting rules as Today.
  * Skip the tree's file and usage queries on the hot path above the composer. */
 export async function projectWork(
@@ -149,20 +93,73 @@ export async function projectWork(
   const running = new Set(
     rows.filter((r) => r.status === 'running' || r.status === 'starting').map((r) => r.parentId),
   )
-  return rows.map((t) => ({
-    id: t.id,
-    title: t.title,
-    teammate: t.teammate,
-    parentId: t.parentId ?? chatId,
-    status: t.status,
-    mayWrite: !t.controlledByMemberId && mayWrite(t, scope),
-    state: stateOf({
-      ...t,
-      tickets: t._count.tickets + t.pullRequests.length,
-      childrenAtWork: running.has(t.id) ? 1 : 0,
-    }),
-    pulls: t.pullRequests,
-    work: workOf(t.chatWork, chatId),
-    report: reportOf(t.report)?.summary.slice(0, 320),
-  }))
+  const tasks = await taskRows(db, chatId)
+  const lead = await db.session.findFirstOrThrow({
+    where: { id: chatId },
+    select: {
+      startedByMemberId: true,
+      controlledByMemberId: true,
+      teammate: { select: { id: true, name: true } },
+    },
+  })
+  const linked = new Map(tasks.map((t) => [t.threadId, t]))
+  const manage = lead.startedByMemberId === scope.memberId && !lead.controlledByMemberId
+  const result: ProjectWorkRow[] = []
+  const describe = (task: ChatTask, row?: ProjectWorkRow): ProjectWorkRow => {
+    const { work, ...info } = task
+    const direct =
+      task.state !== 'delegated' && (task.state !== 'done' || work.finishedBy === 'lead' || !row)
+    const state =
+      task.state === 'queued'
+        ? task.blockedBy.length
+          ? 'blocked'
+          : 'ready'
+        : task.state === 'active'
+          ? 'working'
+          : task.state === 'delegated'
+            ? row?.state === 'done'
+              ? 'review'
+              : (row?.state ?? 'paused')
+            : task.state
+    const attention = row && ['needs_you', 'working', 'waiting', 'failed'].includes(row.state)
+    return {
+      id: row?.id ?? task.id,
+      parentId: chatId,
+      title: row && task.id === row.id ? row.title : work.goal,
+      teammate: direct ? lead.teammate : (row?.teammate ?? lead.teammate),
+      lead: direct,
+      state: attention ? row.state : state,
+      status: row?.status ?? 'idle',
+      mayWrite: !direct && !!row?.mayWrite,
+      mayManage: manage,
+      task: info,
+      work,
+      pulls: row?.pulls ?? [],
+      report: row?.report,
+    }
+  }
+  for (const t of rows) {
+    const row: ProjectWorkRow = {
+      id: t.id,
+      title: t.title,
+      teammate: t.teammate,
+      parentId: t.parentId ?? chatId,
+      status: t.status,
+      mayWrite: !t.controlledByMemberId && mayWrite(t, scope),
+      state: stateOf({
+        ...t,
+        tickets: t._count.tickets + t.pullRequests.length,
+        childrenAtWork: running.has(t.id) ? 1 : 0,
+      }),
+      pulls: t.pullRequests,
+      work: workOf(t.chatWork, chatId),
+      report: reportOf(t.report)?.summary.slice(0, 320),
+    }
+    const task = linked.get(t.id)
+    result.push(task ? describe(task, row) : row)
+  }
+  for (const task of tasks) if (!task.threadId) result.push(describe(task))
+  const order = new Map(tasks.map((t, i) => [t.id, i]))
+  const rank = (r: ProjectWorkRow) => order.get(r.task?.id ?? '') ?? tasks.length
+  return result.sort((a, b) => rank(a) - rank(b))
 }

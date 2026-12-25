@@ -107,6 +107,44 @@ export type SubthreadWake = z.infer<typeof SubthreadWake>
 
 /** The child operations of a teammate's schedule tools, sent by the runner and checked by the API. */
 export const ChildOperations = [
+  z.object({
+    name: z.literal('project_tasks'),
+    taskId: Text.max(64).optional(),
+    offset: z.number().int().nonnegative().optional(),
+  }),
+  z.object({
+    name: z.literal('create_project_task'),
+    goal: Text.max(120),
+    expected: Text.max(500),
+    requestIds: z.array(z.number().int().positive()).min(1).max(8).optional(),
+    priority: z.enum(['high', 'normal', 'low']).optional(),
+    dependsOn: z.array(Text.max(64)).max(12).optional(),
+  }),
+  z.object({
+    name: z.literal('update_project_task'),
+    taskId: Text.max(64),
+    version: z.number().int().positive(),
+    action: z
+      .enum([
+        'activate',
+        'pause',
+        'yield',
+        'resume',
+        'take_back',
+        'return_to_thread',
+        'finish',
+        'reopen',
+      ])
+      .optional(),
+    priority: z.enum(['high', 'normal', 'low']).optional(),
+    requestIds: z.array(z.number().int().positive()).min(1).max(8).optional(),
+    checkpoint: Text.max(700).optional(),
+    next: Text.max(500).optional(),
+    decision: Text.max(500).optional(),
+    expected: Text.max(500).optional(),
+    dependsOn: z.array(Text.max(64)).max(12).optional(),
+    result: Text.max(500).optional(),
+  }),
   z.object({ name: z.literal('project_requests'), before: z.number().int().positive().optional() }),
   z.object({
     name: z.literal('update_project_work'),
@@ -118,6 +156,8 @@ export const ChildOperations = [
   }),
   z.object({
     name: z.literal('start_child'),
+    taskId: Text.max(64).optional(),
+    taskVersion: z.number().int().positive().optional(),
     title: Text.max(120),
     instructions: Text.max(20_000),
     requestIds: z.array(z.number().int().positive()).min(1).max(8).optional(),

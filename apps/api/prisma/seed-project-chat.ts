@@ -24,6 +24,11 @@ export async function seedProjectChat() {
   })
   if (!workspace) return
   const inWorkspace = { organizationId: organization.id, workspaceId: workspace.id }
+  const existing = await prisma.session.findFirst({
+    where: { ...inWorkspace, chatOfProjectId: { not: null }, title: 'Fall launch chat' },
+    select: { id: true },
+  })
+  if (existing) return seedTasks(inWorkspace, existing.id)
   if (await prisma.session.count({ where: { ...inWorkspace, chatOfProjectId: { not: null } } }))
     return
   const [riley, maya, sam, ada, computer, launch] = await Promise.all([
@@ -332,5 +337,63 @@ export async function seedProjectChat() {
   await prisma.session.update({
     where: { id: chat.id },
     data: { lastSeq: events.length, updatedAt: at(events.length - 1) },
+  })
+  await seedTasks(inWorkspace, chat.id)
+}
+
+async function seedTasks(scope: { organizationId: string; workspaceId: string }, chatId: string) {
+  const workers = await prisma.session.findMany({
+    where: { ...scope, parentId: chatId },
+    select: { id: true, title: true, chatWork: true },
+  })
+  const deck = workers.find((t) => t.title === 'Sales deck')
+  if (!deck) return
+  await prisma.projectChatTask.createMany({
+    skipDuplicates: true,
+    data: [
+      ...workers
+        .filter((t) => t.chatWork)
+        .map((t) => ({
+          ...scope,
+          chatId,
+          id: t.id,
+          threadId: t.id,
+          work: t.chatWork as Prisma.InputJsonValue,
+          state: (t.chatWork as { result?: string }).result ? 'done' : 'delegated',
+        })),
+      {
+        ...scope,
+        chatId,
+        id: chatId + '-brief',
+        state: 'paused',
+        priority: 'normal',
+        work: {
+          chatId,
+          requestIds: [1],
+          goal: 'Write the launch recap',
+          expected: 'A short update for the team',
+          dependsOn: [],
+          decisions: ['Keep the recap to three bullet points.'],
+          checkpoint: 'Checked the page on mobile. No announcement sent.',
+          next: 'Summarize the launch in three points.',
+        },
+      },
+      {
+        ...scope,
+        chatId,
+        id: chatId + '-check',
+        state: 'queued',
+        priority: 'high',
+        work: {
+          chatId,
+          requestIds: [1],
+          goal: 'Verify prices across the launch',
+          expected: 'Every price matches the published page',
+          dependsOn: [deck.id],
+          decisions: [],
+          next: 'Compare the deck with the landing page.',
+        },
+      },
+    ],
   })
 }

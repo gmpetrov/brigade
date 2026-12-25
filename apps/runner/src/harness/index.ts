@@ -616,6 +616,9 @@ function createAgent(
                   ...(spec.chat
                     ? [
                         ...Object.keys(chatTools),
+                        'create_project_task',
+                        'project_tasks',
+                        'update_project_task',
                         'project_requests',
                         'update_project_work',
                         'start_child',
@@ -726,7 +729,15 @@ function createAgent(
           'Sub-threads: start, list, read, cancel and follow child threads.',
           // A lead starts and answers threads in nearly every turn.
           spec.chat
-            ? new Set(['start_child', 'read_child', 'project_requests', 'update_project_work'])
+            ? new Set([
+                'start_child',
+                'read_child',
+                'project_requests',
+                'update_project_work',
+                'create_project_task',
+                'project_tasks',
+                'update_project_task',
+              ])
             : REPORT_ONLY,
         ),
         // Reviews of its pull requests, a child thread's too, which reports once its review is done; a

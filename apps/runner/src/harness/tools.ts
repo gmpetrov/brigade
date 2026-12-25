@@ -3292,7 +3292,7 @@ const dependsField = {
   type: 'array',
   items: { type: 'string' },
   description:
-    'Other direct thread IDs this work depends on. Clear with []. This records dependencies, it does not delay a start.',
+    'Task IDs in this chat. Each must have a verified result before the task can start. Clear with [].',
 } as const
 export function childTools(
   call: ScheduleCaller,
@@ -3400,6 +3400,8 @@ export function childTools(
       }),
   })
   type StartInput = {
+    taskId?: string
+    taskVersion?: number
     requestIds?: number[]
     expected?: string
     dependsOn?: string[]
@@ -3421,7 +3423,7 @@ export function childTools(
         "person's accounts, shown under this chat, where they can open it and write. First look for one on the " +
         'same thing in the list you are given: send it more with `message_thread` instead. It sees nothing of ' +
         'this chat: write instructions that stand alone (the goal, inputs by name, where the result goes, what ' +
-        'done looks like). Choose requestIds via project_requests. Each of its reports ' +
+        'done looks like). Pass taskId and taskVersion to delegate a saved task with its notes and requests. For new work choose requestIds via project_requests. Each of its reports ' +
         `comes to you. At most ${CHAT_THREADS_AT_WORK} at work at once, each with sub-threads of its own if it needs them.`
       : 'Start work in a child thread (a sub-thread) of this one: a fresh context, on the accounts of the person in ' +
         'this thread, out of their sidebar and shown here. Do the work yourself unless it splits into parts that are ' +
@@ -3452,6 +3454,15 @@ export function childTools(
         },
         ...(chat
           ? {
+              taskId: {
+                type: 'string',
+                description:
+                  'Existing queued or active task. Omit requestIds, expected and dependsOn when using this.',
+              },
+              taskVersion: {
+                type: 'integer',
+                description: 'Required with taskId. Read project_tasks for the latest version.',
+              },
               requestIds: requestIdsField,
               expected: expectedField,
               dependsOn: dependsField,
@@ -3534,6 +3545,7 @@ export function childTools(
           wait: input.wait ?? true,
           ...(input.timeoutMinutes ? { timeoutMinutes: Math.round(input.timeoutMinutes) } : {}),
           ...(tree ? subthreadFields(input) : {}),
+          ...(chat && input.taskId ? { taskId: input.taskId, taskVersion: input.taskVersion } : {}),
           ...(chat && input.requestIds ? { requestIds: input.requestIds } : {}),
           ...(chat && input.expected ? { expected: input.expected } : {}),
           ...(chat && input.dependsOn ? { dependsOn: input.dependsOn } : {}),
@@ -3638,6 +3650,92 @@ export function childTools(
                 operation: { name: 'project_requests', before: input.before },
                 toolCallId,
                 toolName: 'project_requests',
+                input,
+              }),
+          }),
+          project_tasks: tool({
+            description:
+              'Current project tasks in priority order, 20 per page. Pass taskId to read a complete task before resuming, including version, checkpoint, decisions, dependencies and worker.',
+            inputSchema: jsonSchema<{ taskId?: string; offset?: number }>({
+              type: 'object',
+              properties: { taskId: { type: 'string' }, offset: { type: 'integer' } },
+            }),
+            execute: (input, { toolCallId }) =>
+              call({
+                operation: { ...input, name: 'project_tasks' },
+                toolCallId,
+                toolName: 'project_tasks',
+                input,
+              }),
+          }),
+          create_project_task: tool({
+            description:
+              'Queue one outcome you will do, delegate or wait for. Include the relevant owner request IDs. Search existing tasks first. Returns the task and version.',
+            inputSchema: jsonSchema<
+              Omit<Extract<ScheduleOperation, { name: 'create_project_task' }>, 'name'>
+            >({
+              type: 'object',
+              properties: {
+                goal: { type: 'string', maxLength: 120 },
+                expected: expectedField,
+                requestIds: requestIdsField,
+                priority: { type: 'string', enum: ['high', 'normal', 'low'] },
+                dependsOn: dependsField,
+              },
+              required: ['goal', 'expected'],
+            }),
+            execute: (input, { toolCallId }) =>
+              call({
+                operation: { ...input, name: 'create_project_task' },
+                toolCallId,
+                toolName: 'create_project_task',
+                input,
+              }),
+          }),
+          update_project_task: tool({
+            description:
+              'Use the latest version. Activate before working here. Before switching, yield (ready again) or pause (until resume) with checkpoint and next. Take_back a settled assignment to work here. Return_to_thread restores its owner, then send message_thread. Finish only with a verified result. Reopen for changes. Without action, edit notes, request IDs, prerequisites or priority.',
+            inputSchema: jsonSchema<
+              Omit<Extract<ScheduleOperation, { name: 'update_project_task' }>, 'name'>
+            >({
+              type: 'object',
+              properties: {
+                taskId: { type: 'string' },
+                version: { type: 'integer' },
+                action: {
+                  type: 'string',
+                  enum: [
+                    'activate',
+                    'pause',
+                    'yield',
+                    'resume',
+                    'take_back',
+                    'return_to_thread',
+                    'finish',
+                    'reopen',
+                  ],
+                },
+                checkpoint: {
+                  type: 'string',
+                  description:
+                    'Last verified effects, paths and uncertainties. Never put secrets here.',
+                  maxLength: 700,
+                },
+                next: { type: 'string', maxLength: 500 },
+                decision: { type: 'string', maxLength: 500 },
+                result: { type: 'string', maxLength: 500 },
+                expected: expectedField,
+                priority: { type: 'string', enum: ['high', 'normal', 'low'] },
+                dependsOn: dependsField,
+                requestIds: requestIdsField,
+              },
+              required: ['taskId', 'version'],
+            }),
+            execute: (input, { toolCallId }) =>
+              call({
+                operation: { ...input, name: 'update_project_task' },
+                toolCallId,
+                toolName: 'update_project_task',
                 input,
               }),
           }),

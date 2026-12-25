@@ -125,6 +125,7 @@ import {
   requireChatStart,
   resumeChat,
 } from '../project-chat.js'
+import { changeTask } from '../project-tasks.js'
 import { projectWork } from '../project-work.js'
 import { checkChat } from '../project-chat-hold.js'
 import { projectWhere, usableProject } from '../projects.js'
@@ -813,8 +814,36 @@ export const threads = new Hono<AppEnv>()
     return c.json(await threadTree(c.var.db, c.var.scope.workspaceId, thread))
   })
 
+  .post('/:id/chat/tasks/:taskId', async (c) => {
+    const { db, scope } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'project_chat')
+    const chat = await loadThread(db, c.req.param('id'))
+    if (!isChat(chat) || chat.startedByMemberId !== scope.memberId)
+      throw new HTTPException(404, { message: 'Project chat not found' })
+    requireMayPrompt(scope, chat)
+    await checkChat(chat)
+    const input = await parseBody(
+      c.req.raw,
+      z
+        .object({
+          version: z.number().int().positive(),
+          priority: z.enum(['high', 'normal', 'low']).optional(),
+          action: z.enum(['pause', 'resume']).optional(),
+        })
+        .strict()
+        .refine((v) => v.priority || v.action),
+    )
+    const result = await changeTask(db, scope, chat, {
+      ...input,
+      name: 'update_project_task',
+      taskId: c.req.param('taskId'),
+    })
+    if ('error' in result) throw new HTTPException(409, { message: result.error })
+    return c.json(result.task)
+  })
   .get('/:id/chat/work', async (c) => {
     const { db, scope } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'project_chat')
     const chat = await db.session.findFirst({
       where: { id: c.req.param('id'), chatOfProjectId: { not: null } },
       select: { id: true },
@@ -848,7 +877,7 @@ export const threads = new Hono<AppEnv>()
     await checkChat(thread)
     if (thread.chatPause !== 'stopped')
       throw new HTTPException(409, { message: 'Only a stopped chat can resume.' })
-    await resumeChat(scope, thread)
+    await resumeChat(scope, thread, true)
     await flushInbox(thread.id)
     return c.json({ ok: true })
   })
