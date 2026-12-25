@@ -3924,6 +3924,9 @@ model RunnerCommand {
   status         RunnerCommandStatus @default(pending)
   /// Times it was sent.
   attempts       Int                 @default(0)
+  /// Give a pending project chat command a fresh delivery window on release.
+  /// Its original createdAt still determines delivery order.
+  releasedAt     DateTime?
   sentAt         DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt

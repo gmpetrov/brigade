@@ -475,28 +475,35 @@ async function holdForHours(cutoff: Date, now: number) {
 export async function giveUp(now = Date.now()) {
   const cutoff = new Date(now - GIVE_UP_MS)
   await holdForHours(cutoff, now)
-  const old = await prisma.runnerCommand.findMany({
-    where: {
-      status: 'pending',
-      createdAt: { lt: cutoff },
-      // A member or workspace pause can last longer than the delivery timeout.
-      NOT: {
-        session: {
-          chatOfProjectId: { not: null },
-          OR: [{ chatPause: { not: null } }, { workspace: { projectChatsPaused: true } }],
-        },
+  const due = {
+    status: 'pending' as const,
+    OR: [{ releasedAt: null }, { releasedAt: { lt: cutoff } }],
+    createdAt: { lt: cutoff },
+    // A member or workspace pause can last longer than the delivery timeout.
+    NOT: {
+      session: {
+        chatOfProjectId: { not: null },
+        OR: [{ chatPause: { not: null } }, { workspace: { projectChatsPaused: true } }],
       },
-      computer: { OR: [{ hoursHeldAt: null }, { hoursHeldAt: { lt: cutoff } }] },
     },
+    computer: { OR: [{ hoursHeldAt: null }, { hoursHeldAt: { lt: cutoff } }] },
+  }
+  const candidates = await prisma.runnerCommand.findMany({
+    where: due,
+    select: { id: true },
     orderBy: { createdAt: 'asc' },
     // Each with its message, up to a megabyte: a few at a time (pendingCommands).
     take: 20,
   })
-  if (!old.length) return 0
-  await prisma.runnerCommand.updateMany({
-    where: { id: { in: old.map((r) => r.id) }, status: 'pending' },
+  if (!candidates.length) return 0
+  // A pause, release or acknowledgement can race the scan. Only open
+  // tickets for commands that still qualify and were marked failed here.
+  const old = await prisma.runnerCommand.updateManyAndReturn({
+    where: { ...due, id: { in: candidates.map((r) => r.id) } },
     data: { status: 'failed' },
   })
+  if (!old.length) return 0
+  old.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
   noteFailure('runner-commands', `${old.length} command(s) not through in 24 hours`)
   for (const [key, rows] of Map.groupBy(old, (r) => r.sessionId ?? `computer:${r.computerId}`)) {
     const first = rows[0]!

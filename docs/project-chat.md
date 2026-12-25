@@ -151,7 +151,8 @@ leads. A disconnected computer may not receive the interrupt immediately. Runner
 `project_turn` before invoking a lead, including locally queued turns and retries. A turn blocked
 there shows a retryable error. Retry delivers the input that was waiting. Questions and
 approvals on the lead stay open during a pause. Existing workers continue independently.
-Reports stay pending. An interrupted lead gets one reminder to verify unfinished work,
+Reports stay pending. A pending command gets a fresh 24 hours for delivery after Resume,
+without changing its place in line. An interrupted lead gets one reminder to verify unfinished work,
 including a turn that was only handling reports.
 Resume lets the next tick drain pending reports. Individual stops, errors and limits still apply.
 

@@ -264,8 +264,16 @@ async function keepInterruptedTask(tx: TaskTx, chatId: string) {
   })
   // An unstarted prompt is still in the command queue. An idle question
   // waits on the person. Neither should start an additional news turn.
+  // A connector approval can leave a live turn in waiting, while a
+  // completed turn asking a question only needs the person's answer.
+  let interrupted = lead.status === 'running'
+  if (!task && lead.status === 'waiting') {
+    const [last] = await tx.$queryRaw<{ type: string }[]>`SELECT type FROM "SessionEvent"
+      WHERE "sessionId"=${chatId} AND type IN ('turn.started','turn.completed','error') ORDER BY seq DESC LIMIT 1`
+    interrupted = last?.type === 'turn.started'
+  }
   if (
-    (!task && lead.status !== 'running') ||
+    (!task && !interrupted) ||
     (await tx.wakeup.count({
       where: { sessionId: chatId, status: 'pending', sourceId: { startsWith: 'task-resume:' } },
     }))
@@ -310,18 +318,27 @@ export async function resumeChat(
   explicit = false,
 ) {
   // Only release the pause this request observed. A later Stop wins.
-  if (!isChat(thread) || !thread.chatPause) return
+  if (!isChat(thread)) return
   const { count } = await scoped(scope).$transaction(async (tx) => {
     await lockTasks(tx, thread.id)
-    const updated = await tx.session.updateMany({
-      where: { id: thread.id, chatPause: explicit ? 'stopped' : thread.chatPause },
-      data: { chatPause: null },
-    })
-    // An accepted member prompt or retry already brings the latest roster.
-    if (!explicit && updated.count)
+    const updated = thread.chatPause
+      ? await tx.session.updateMany({
+          where: { id: thread.id, chatPause: explicit ? 'stopped' : thread.chatPause },
+          data: { chatPause: null },
+        })
+      : { count: 0 }
+    if (updated.count)
+      await tx.runnerCommand.updateMany({
+        where: { sessionId: thread.id, status: 'pending' },
+        data: { releasedAt: new Date() },
+      })
+    // An accepted member prompt or retry already brings the latest roster,
+    // including after a workspace hold. Never clear a newer Stop's reminder.
+    if (!explicit)
       await tx.wakeup.updateMany({
         where: {
           sessionId: thread.id,
+          session: { chatPause: null, workspace: { projectChatsPaused: false } },
           status: 'pending',
           batchId: null,
           sourceId: { startsWith: 'task-resume:' },
@@ -891,13 +908,17 @@ async function lastSaid(chatId: string) {
 /** One switch across every member's chats. Stop current leads, leave their
  * children alone. On release the normal tick drains each unpaused inbox. */
 export async function setWorkspaceHold(db: ScopedDb, scope: WorkspaceScope, paused: boolean) {
-  const { count } = await prisma.workspace.updateMany({
-    where: {
-      id: scope.workspaceId,
-      organizationId: scope.organizationId,
-      projectChatsPaused: !paused,
-    },
-    data: { projectChatsPaused: paused },
+  const { count } = await db.$transaction(async (tx) => {
+    const changed = await tx.workspace.updateMany({
+      where: { projectChatsPaused: !paused },
+      data: { projectChatsPaused: paused },
+    })
+    if (changed.count && !paused)
+      await tx.runnerCommand.updateMany({
+        where: { status: 'pending', session: { chatOfProjectId: { not: null } } },
+        data: { releasedAt: new Date() },
+      })
+    return changed
   })
   if (!count) return { paused, unreachable: 0 }
   const hub = hubs.get(scope.workspaceId)

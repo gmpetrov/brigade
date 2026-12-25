@@ -1081,6 +1081,32 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     assert.match(prompts(id)[2]!.thread.chat.roster, /Ready for verification/)
   })
 
+  test('Stop retains a live approval turn but not an already completed question', async () => {
+    for (const running of [true, false]) {
+      const { id } = await chat()
+      if (!running) await ends(id, { waiting: true })
+      await db.session.updateMany({ where: { id }, data: { status: 'waiting' } })
+      await chats.pauseChat(scope, await row(id), 'stopped')
+      assert.equal(await waitingFor(id), running ? 1 : 0)
+    }
+  })
+
+  test('a member turn after a workspace release consumes the unclaimed reminder', async () => {
+    const { id } = await chat()
+    assert.equal((await request('/projects/chat/hold', 'PUT', { paused: true })).status, 200)
+    try {
+      await ends(id, { finishReason: 'interrupted' })
+      assert.equal(await waitingFor(id), 1)
+    } finally {
+      assert.equal((await request('/projects/chat/hold', 'PUT', { paused: false })).status, 200)
+    }
+    const wrote = await request('/threads/' + id + '/messages', 'POST', {
+      text: 'Continue the work.',
+    })
+    assert.equal(wrote.status, 200)
+    assert.equal(await waitingFor(id), 0)
+  })
+
   test('a message accepted before Stop cannot undo a later stop', async () => {
     const { id } = await chat()
     const before = await row(id)
@@ -1147,11 +1173,16 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         'pending',
       )
     } finally {
-      await prisma.workspace.update({
-        where: { id: ids.workspace },
-        data: { projectChatsPaused: false },
-      })
+      assert.equal((await request('/projects/chat/hold', 'PUT', { paused: false })).status, 200)
     }
+    // A disconnected computer has not yet acknowledged the original command.
+    await giveUp()
+    const released = await prisma.runnerCommand.findUniqueOrThrow({ where: { id: commandId } })
+    assert.equal(released.status, 'pending')
+    assert.ok(
+      released.releasedAt &&
+        released.releasedAt.getTime() - released.createdAt.getTime() > GIVE_UP_MS,
+    )
     await sendPending()
     await until(() => prompts(id).length === 2, 'pending prompt after release')
     assert.equal(prompts(id)[1]!.commandId, commandId)
@@ -1219,6 +1250,11 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       const after = (await call(id, { name: 'project_tasks', taskId: task.id })).task
       assert.equal(after.state, 'queued')
       assert.equal(after.threadId, null)
+      assert.equal(
+        await waitingFor(id),
+        0,
+        'an offline worker does not wake the lead to retry itself',
+      )
       assert.ok(after.version > task.version)
       assert.match((await start(id)).error, /offline/)
       assert.equal(await db.projectChatTask.count({ where: { chatId: id } }), 1)

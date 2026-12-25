@@ -454,7 +454,9 @@ export async function undoAssignment(
         where: { id: assigned.id },
         data: { state: restore ? 'active' : 'queued', version: { increment: 1 } },
       })
-      await syncQueue(tx, chat, await taskRows(tx, chat.id), true)
+      // The lead receives the failure in this turn. Do not start a new
+      // turn to retry the same unreachable worker.
+      await syncQueue(tx, chat, await taskRows(tx, chat.id), false)
     }
     return true
   })

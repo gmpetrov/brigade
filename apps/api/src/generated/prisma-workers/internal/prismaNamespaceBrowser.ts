@@ -2204,6 +2204,7 @@ export const RunnerCommandScalarFieldEnum = {
   message: 'message',
   status: 'status',
   attempts: 'attempts',
+  releasedAt: 'releasedAt',
   sentAt: 'sentAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
