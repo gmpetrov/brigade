@@ -1109,10 +1109,18 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
 
   test('a message accepted before Stop cannot undo a later stop', async () => {
     const { id } = await chat()
+    const requestedAt = new Date()
     const before = await row(id)
     await chats.pauseChat(scope, before, 'stopped')
-    await chats.resumeChat(scope, before)
+    await chats.resumeChat(scope, before, { requestedAt })
     assert.equal((await row(id)).chatPause, 'stopped')
+    assert.equal(await waitingFor(id), 1)
+    // The delayed request can also finish after Resume but before flushInbox.
+    await inWorkspaceHub(ids.workspace, async () =>
+      chats.resumeChat(scope, await row(id), 'resume'),
+    )
+    await chats.resumeChat(scope, before, { requestedAt })
+    assert.equal((await row(id)).chatPause, null)
     assert.equal(await waitingFor(id), 1)
   })
 

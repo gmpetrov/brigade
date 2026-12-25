@@ -877,7 +877,7 @@ export const threads = new Hono<AppEnv>()
     await checkChat(thread)
     if (thread.chatPause !== 'stopped')
       throw new HTTPException(409, { message: 'Only a stopped chat can resume.' })
-    await resumeChat(scope, thread, true)
+    await resumeChat(scope, thread, 'resume')
     await flushInbox(thread.id)
     return c.json({ ok: true })
   })
@@ -1744,6 +1744,7 @@ export const threads = new Hono<AppEnv>()
   })
 
   .post('/:id/messages', async (c) => {
+    const requestedAt = new Date()
     const { scope, db } = c.var
     const thread = await loadThread(db, c.req.param('id'))
     requireMayPrompt(scope, thread)
@@ -1822,7 +1823,7 @@ export const threads = new Hono<AppEnv>()
         message: 'That computer is offline. Start its runner and try again.',
       })
     // The person's word: a project chat's held inbox goes on after it.
-    await resumeChat(scope, thread)
+    await resumeChat(scope, thread, { requestedAt })
     if (picking) await applyPick(db, scope, { type: 'member', id: scope.memberId }, picking)
     // Written in again, an archived thread is back in the sidebar.
     if (thread.archivedAt) await setThreadArchived(scope, thread.id, false)
@@ -2133,11 +2134,12 @@ export const threads = new Hono<AppEnv>()
 
   /** The latest turn failed: its teammate tries it again, told the error it stopped on. */
   .post('/:id/retry', async (c) => {
+    const requestedAt = new Date()
     const { scope, db } = c.var
     const thread = await loadThread(db, c.req.param('id'))
     requireMayPrompt(scope, thread)
     await retryThread(db, scope, thread, scope.memberId)
-    await resumeChat(scope, thread)
+    await resumeChat(scope, thread, { requestedAt })
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },

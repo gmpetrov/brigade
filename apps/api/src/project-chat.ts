@@ -315,7 +315,7 @@ export async function pauseChat(
 export async function resumeChat(
   scope: Scope,
   thread: ChatRow & { id: string; status: string; chatPause: string | null; computerId: string },
-  explicit = false,
+  reason: 'resume' | { requestedAt: Date },
 ) {
   // Only release the pause this request observed. A later Stop wins.
   if (!isChat(thread)) return
@@ -323,7 +323,7 @@ export async function resumeChat(
     await lockTasks(tx, thread.id)
     const updated = thread.chatPause
       ? await tx.session.updateMany({
-          where: { id: thread.id, chatPause: explicit ? 'stopped' : thread.chatPause },
+          where: { id: thread.id, chatPause: reason === 'resume' ? 'stopped' : thread.chatPause },
           data: { chatPause: null },
         })
       : { count: 0 }
@@ -334,11 +334,14 @@ export async function resumeChat(
       })
     // An accepted member prompt or retry already brings the latest roster,
     // including after a workspace hold. Never clear a newer Stop's reminder.
-    if (!explicit)
+    if (reason !== 'resume')
       await tx.wakeup.updateMany({
         where: {
           sessionId: thread.id,
           session: { chatPause: null, workspace: { projectChatsPaused: false } },
+          // Stop may already have been resumed again during dispatch. A
+          // task-resume notice is due at the instant we record it.
+          wakeAt: { lt: reason.requestedAt },
           status: 'pending',
           batchId: null,
           sourceId: { startsWith: 'task-resume:' },
