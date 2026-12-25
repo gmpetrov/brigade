@@ -2384,13 +2384,16 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     interleaved: 'Retry keeps a queued message ahead of a later answer',
     manual: 'Retry can recover an idle chat interrupted between answers',
     continue: 'A new prompt follows the remaining answer in an idle chat',
+    waiting: 'Reconnect restores an interrupted retry when the first turn asks another question',
+    late: 'Reconnect restores an interrupted retry when the first completion arrives after welcome',
     shutdown: 'Reconnect delivers the second answer after shutdown between retry turns',
     held: 'Reconnect waits for workspace release before restoring an interrupted retry',
   }))
     test(title, async () => {
       const restart = mode === 'restart'
       const interleaved = mode === 'interleaved'
-      const shutdown = ['shutdown', 'held', 'manual', 'continue'].includes(mode)
+      const shutdown = ['shutdown', 'held', 'manual', 'continue', 'waiting', 'late'].includes(mode)
+      const delayed: Event[] = []
       let stopping: Promise<void> | undefined
       const deferred = mode === 'deferred'
       const later = mode === 'later'
@@ -2482,7 +2485,16 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
               run: async (input: any) => {
                 if (input.kind === 'prompt') texts.push(input.text)
                 received.push(spec.teammate.id + '/' + (input.questionId ?? input.kind))
-                output.push({ type: 'turn.completed', finishReason: 'stop' })
+                const waiting = mode === 'waiting' && received.length === 1
+                if (waiting)
+                  output.push({
+                    type: 'question.asked',
+                    teammateId: ids.riley,
+                    questionId: 'size',
+                    questions: [{ id: 'size', question: 'Which size?', allowFreeForm: true }],
+                  })
+                const events = mode === 'late' && received.length === 1 ? delayed : output
+                events.push({ type: 'turn.completed', finishReason: 'stop', waiting })
                 return { status: 'idle' }
               },
             },
@@ -2637,7 +2649,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           assert.ok(stopping)
           await stopping
           assert.deepEqual(received, [ids.riley + '/color'])
-          assert.equal((await row(id)).status, 'idle')
+          assert.equal(
+            (await row(id)).status,
+            mode === 'waiting' ? 'waiting' : mode === 'late' ? 'running' : 'idle',
+          )
           await until(
             async () =>
               !(await prisma.runnerCommand.count({ where: { sessionId: id, status: 'pending' } })),
@@ -2663,6 +2678,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             assert.deepEqual(restored(), [])
             close()
             await connectRunner()
+            if (mode === 'late') {
+              await emit(id, ...delayed)
+              await until(() => restored().length > 0, 'remaining answer after late completion')
+            }
             if (mode === 'held') {
               assert.deepEqual(restored(), [])
               assert.equal(

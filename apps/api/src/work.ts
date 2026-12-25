@@ -225,7 +225,7 @@ export async function promptThread(
   )
   const [first, ...then] = specs
   const commandId = options.commandId ?? randomUUID()
-  if (thread.chatOfProjectId && (prompt.memberId || thread.status === 'idle'))
+  if (thread.chatOfProjectId && (prompt.memberId || betweenTurns(thread)))
     await resumeProjectInputs(db, thread, prompt.memberId ?? thread.startedByMemberId, commandId)
   let sent: Awaited<ReturnType<typeof promptThread>>
   try {
@@ -265,10 +265,14 @@ export async function promptThread(
   return sent
 }
 
-// The runner acknowledges a batch before its turns run. Between two
-// turns the first may have completed successfully, leaving the chat idle
-// even though a replacement runner still owes the rest of the batch.
-export async function recoverIdleProjectInputs(
+// A successful turn can leave another question open. A replacement
+// runner still owes the rest of the batch in either state.
+const betweenTurns = (thread: Pick<Thread, 'status'>) =>
+  thread.status === 'idle' || thread.status === 'waiting'
+
+// The runner acknowledges a batch before its turns run. Check delivery
+// receipts when a connection returns or a hold ends.
+export async function recoverProjectInputs(
   db: ScopedDb,
   target: { computerId?: string; id?: string },
 ) {
@@ -277,7 +281,7 @@ export async function recoverIdleProjectInputs(
       ...target,
       chatOfProjectId: { not: null },
       chatPause: null,
-      status: 'idle',
+      status: { in: ['idle', 'waiting'] },
       archivedAt: null,
       controlledByMemberId: null,
       move: { equals: Prisma.DbNull },
@@ -292,7 +296,7 @@ export async function recoverIdleProjectInputs(
       if (
         !thread.chatOfProjectId ||
         thread.chatPause ||
-        thread.status !== 'idle' ||
+        !betweenTurns(thread) ||
         thread.controlledByMemberId ||
         thread.archivedAt ||
         thread.move ||
@@ -323,7 +327,7 @@ export async function resumeProjectInputs(
   memberId: string,
   commandId: string = randomUUID(),
 ) {
-  if (thread.chatOfProjectId && (thread.status === 'failed' || thread.status === 'idle'))
+  if (thread.chatOfProjectId && (thread.status === 'failed' || betweenTurns(thread)))
     await queueProjectInputs(db, thread, memberId, 'pending-' + commandId)
 }
 
@@ -400,7 +404,7 @@ export async function retryThread(
     })
   if (
     thread.chatOfProjectId &&
-    thread.status === 'idle' &&
+    betweenTurns(thread) &&
     (await queueProjectInputs(db, thread, memberId, commandId))
   )
     return

@@ -164,8 +164,9 @@ even on a replacement computer. A redundant approval starts no turn. A new messa
 approval from the owner also restores pending inputs first. Messages originally read together
 stay together on Retry. The first queue event fixes a message's position among answers,
 and the read event provides its final text. If a runner stops between turns in a batch,
-the chat may already be idle. On reconnect or release of a pause, Brigade checks idle chats
-for missing delivery receipts and sends just the outstanding inputs.
+the chat may be idle or waiting on a new question. On reconnect or release of a pause, Brigade
+checks both states for missing delivery receipts and sends just the outstanding inputs. If the
+runner reports completion after reconnecting, Brigade checks again when that event arrives.
 Questions and approvals on the lead stay open during a pause.
 Existing workers continue independently.
 Reports stay pending. A pending command gets a fresh 24 hours for delivery after Resume,

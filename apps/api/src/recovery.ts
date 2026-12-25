@@ -237,7 +237,7 @@ export async function pendingProjectInputs(
   return (await pendingProjectBatches(db, [thread])).get(thread.id) ?? []
 }
 
-/** On reconnect check the computer's idle leads in one read. Keep input order
+/** On reconnect check the computer's leads in one read. Keep input order
  * within each session and ignore receipts belonging to another session. */
 export async function pendingProjectBatches(
   db: ScopedDb,
