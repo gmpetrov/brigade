@@ -1,0 +1,310 @@
+// The sample workspace's project chat (docs/project-chat.md): Ada's, for the Fall launch, led by
+// Riley: three threads it started (one reported, one that asks her something, one at work), news it
+// had nothing to say of, and what it told her. Added to the Acme sample once, also to a sample
+// seeded before project chats existed (seed.ts runs it on each preview start).
+import { randomBytes } from 'node:crypto'
+import { inboxLine, inboxNote, type ChildReport } from '@brigade/contracts'
+import { prisma, type Prisma } from '../src/db.js'
+
+type Draft = { type: string; [key: string]: unknown }
+
+const minutes = (n: number) => new Date(Date.now() - n * 60_000)
+const id = () => randomBytes(8).toString('hex')
+
+export async function seedProjectChat() {
+  const organization = await prisma.organization.findFirst({
+    where: { slug: 'acme' },
+    select: { id: true },
+  })
+  if (!organization) return
+  const workspace = await prisma.workspace.findFirst({
+    where: { organizationId: organization.id },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  })
+  if (!workspace) return
+  const inWorkspace = { organizationId: organization.id, workspaceId: workspace.id }
+  if (await prisma.session.count({ where: { ...inWorkspace, chatOfProjectId: { not: null } } }))
+    return
+  const [riley, maya, sam, ada, computer, launch] = await Promise.all([
+    prisma.teammate.findFirst({ where: { ...inWorkspace, name: 'Riley' } }),
+    prisma.teammate.findFirst({ where: { ...inWorkspace, name: 'Maya' } }),
+    prisma.teammate.findFirst({ where: { ...inWorkspace, name: 'Sam' } }),
+    prisma.member.findFirst({
+      where: { organizationId: organization.id, role: 'owner' },
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.computer.findFirst({ where: inWorkspace, orderBy: { createdAt: 'asc' } }),
+    prisma.project.findFirst({ where: { ...inWorkspace, name: { contains: 'launch' } } }),
+  ])
+  if (!riley || !maya || !sam || !ada || !computer || !launch) return
+  const account = await prisma.account.findFirst({
+    where: { ...inWorkspace, memberId: ada.id, provider: 'claude_code' },
+  })
+  if (!account) return
+
+  const thread = async (data: {
+    title: string
+    teammateId: string
+    status: 'idle' | 'running' | 'waiting'
+    startedAt: Date
+    /** Between two events, in seconds. */
+    pace?: number
+    events: Draft[]
+    chatOfProjectId?: string
+    parentId?: string
+    report?: Prisma.InputJsonValue
+  }) => {
+    const { events, startedAt, pace = 40, parentId, ...rest } = data
+    const at = (i: number) => new Date(startedAt.getTime() + i * pace * 1000)
+    const session = await prisma.session.create({
+      data: {
+        ...inWorkspace,
+        ...rest,
+        // As start_child makes one under a chat (src/children.ts).
+        ...(parentId
+          ? {
+              parentId,
+              rootId: parentId,
+              origin: 'child' as const,
+              parentTeammateId: riley.id,
+              wakeEach: true,
+              ...(data.report ? { reportDeliveredAt: at(events.length) } : {}),
+            }
+          : {}),
+        startedByMemberId: ada.id,
+        computerId: computer.id,
+        accountId: account.id,
+        projectId: launch.id,
+        lastSeq: events.length,
+        createdAt: startedAt,
+        updatedAt: at(events.length),
+      },
+    })
+    await prisma.threadTeammate.create({
+      data: {
+        ...inWorkspace,
+        sessionId: session.id,
+        teammateId: data.teammateId,
+        joinedAt: startedAt,
+        lastTurnAt: at(events.length),
+      },
+    })
+    await writeEvents(session.id, events, at)
+    return session
+  }
+  const writeEvents = (sessionId: string, events: Draft[], at: (i: number) => Date) =>
+    prisma.sessionEvent.createMany({
+      data: events.map((event, i) => ({
+        ...inWorkspace,
+        sessionId,
+        seq: i + 1,
+        type: event.type,
+        data: { ...event, at: at(i).toISOString() } as Prisma.InputJsonValue,
+        at: at(i),
+      })),
+    })
+
+  const started = (teammateId: string): Draft => ({
+    type: 'turn.started',
+    teammateId,
+    accountId: account.id,
+    turnId: id(),
+  })
+  const said = (teammateId: string, text: string, extra = {}): Draft => ({
+    type: 'message.done',
+    id: id(),
+    text,
+    teammateId,
+    ...extra,
+  })
+  const ended = (teammateId: string, extra = {}): Draft => ({
+    type: 'turn.completed',
+    finishReason: 'stop',
+    teammateId,
+    ...extra,
+  })
+  const tool = (teammateId: string, name: string, input: unknown, output: unknown): Draft[] => {
+    const toolCallId = `call_${id()}`
+    const toolName = `mcp__harness-tools__${name}`
+    return [
+      { type: 'tool.started', toolCallId, toolName, input, teammateId },
+      { type: 'tool.finished', toolCallId, toolName, output, isError: false, teammateId },
+    ]
+  }
+
+  const chat = await thread({
+    title: `${launch.name} chat`,
+    teammateId: riley.id,
+    status: 'idle',
+    startedAt: minutes(95),
+    chatOfProjectId: launch.id,
+    events: [],
+  })
+
+  const page: ChildReport = {
+    status: 'report',
+    summary:
+      'The Teams page is built: hero, the three roles, pricing per seat and an FAQ. It loads in 1.2 s on a phone, and every link was opened.',
+    at: minutes(24).toISOString(),
+  }
+  const pageDraft: ChildReport = {
+    status: 'report',
+    summary: 'A first version of the page is up, without the pricing block, which needs numbers.',
+    at: minutes(70).toISOString(),
+  }
+  const landing = await thread({
+    title: 'Landing page for Acme Teams',
+    teammateId: riley.id,
+    status: 'idle',
+    startedAt: minutes(92),
+    pace: 900,
+    parentId: chat.id,
+    report: page as unknown as Prisma.InputJsonValue,
+    events: [
+      {
+        type: 'message.user',
+        text: 'Build the landing page for Acme Teams: hero, the three roles, pricing per seat, an FAQ.',
+        memberId: null,
+      },
+      started(riley.id),
+      said(riley.id, page.summary),
+      ended(riley.id),
+    ],
+  })
+
+  const questionId = `q_${id()}`
+  const questions = [
+    {
+      id: 'audience',
+      header: 'Audience',
+      question:
+        'Should the newsletter go to every customer, or only to those on a plan with more than one seat?',
+      options: [
+        { id: 'all', label: 'Every customer', description: '4,120 people' },
+        { id: 'seats', label: 'More than one seat', description: '1,380 people' },
+      ],
+    },
+  ]
+  const newsletter = await thread({
+    title: 'Launch newsletter',
+    teammateId: maya.id,
+    status: 'waiting',
+    startedAt: minutes(91),
+    pace: 900,
+    parentId: chat.id,
+    events: [
+      {
+        type: 'message.user',
+        text: 'Write the newsletter that announces Acme Teams, and get it ready to send.',
+        memberId: null,
+      },
+      started(maya.id),
+      { type: 'question.asked', questionId, questions, teammateId: maya.id },
+    ],
+  })
+  await prisma.ticket.create({
+    data: {
+      ...inWorkspace,
+      sessionId: newsletter.id,
+      type: 'question',
+      title: `Maya asks: ${questions[0]!.question}`,
+      payload: { source: 'harness', teammateId: maya.id, questionId, questions },
+      createdAt: minutes(60),
+    },
+  })
+
+  const deck = await thread({
+    title: 'Sales deck',
+    teammateId: sam.id,
+    status: 'running',
+    startedAt: minutes(9),
+    pace: 60,
+    parentId: chat.id,
+    events: [
+      {
+        type: 'message.user',
+        text: 'Make the sales deck for Acme Teams: ten slides, with the prices of the landing page.',
+        memberId: null,
+      },
+      started(sam.id),
+    ],
+  })
+
+  const start = (t: { id: string; title: string }, teammate: string) =>
+    tool(
+      riley.id,
+      'start_child',
+      { title: t.title, teammate },
+      { threadId: t.id, status: 'started' },
+    )
+  const line = (report: ChildReport) =>
+    inboxLine({ id: landing.id, title: landing.title, teammate: 'Riley', report })
+  const news = (notes: string[]): Draft => ({
+    type: 'message.user',
+    text: inboxNote(notes),
+    memberId: null,
+  })
+  const events: Draft[] = [
+    {
+      type: 'message.user',
+      text: 'Acme Teams launches in three weeks. Get the landing page, the newsletter and the sales deck ready. Prices are $12 per seat, $9 billed yearly.',
+      memberId: ada.id,
+    },
+    started(riley.id),
+    ...start(landing, 'Riley'),
+    ...start(newsletter, 'Maya'),
+    said(
+      riley.id,
+      'Under way: the landing page is with a thread of mine, and Maya writes the newsletter. Sam makes the deck once the page is final, so that both show the same prices.',
+    ),
+    ended(riley.id),
+    // Nothing for Ada: sent back, then a follow-up that needed no word.
+    news([line(pageDraft)]),
+    started(riley.id),
+    ...tool(riley.id, 'read_child', { child: landing.id }, { summary: pageDraft.summary }),
+    ...tool(
+      riley.id,
+      'message_thread',
+      { thread: landing.id, message: 'The prices are $12 per seat, $9 billed yearly.' },
+      { sent: true },
+    ),
+    ...tool(
+      riley.id,
+      'end_turn',
+      { reason: 'The page lacked its prices, which you had given: sent back.' },
+      { ended: true },
+    ),
+    ended(riley.id, { quiet: true }),
+    // Worth a word.
+    news([line(page)]),
+    started(riley.id),
+    ...tool(riley.id, 'read_child', { child: landing.id }, { summary: page.summary }),
+    ...start(deck, 'Sam'),
+    ...tool(riley.id, 'message_user', { text: 'The landing page is ready.' }, { sent: true }),
+    said(
+      riley.id,
+      'The landing page is ready: roles, prices per seat and an FAQ, 1.2 s to load on a phone. Sam is making the deck from it now.\n\nMaya needs one answer from you before the newsletter can go: who gets it.',
+      { said: true },
+    ),
+    ended(riley.id),
+  ]
+  // Each turn when its news came, its steps seconds apart.
+  const turnStarts = [95, 69, 23]
+  const times: Date[] = []
+  let turn = -1
+  let step = 0
+  for (const event of events) {
+    if (event.type === 'message.user') {
+      turn++
+      step = 0
+    }
+    times.push(new Date(minutes(turnStarts[turn]!).getTime() + step++ * 4_000))
+  }
+  const at = (i: number) => times[i]!
+  await writeEvents(chat.id, events, at)
+  await prisma.session.update({
+    where: { id: chat.id },
+    data: { lastSeq: events.length, updatedAt: at(events.length - 1) },
+  })
+}

@@ -144,6 +144,7 @@ import {
   ParentLink,
   QueuedReports,
 } from '@/components/thread-children'
+import { ChatAsks, ChatPaused } from '@/components/project-chat'
 import { TicketRow } from '@/components/ticket-row'
 import { useThreadOutputs } from '@/components/thread-outputs'
 import { ChangesPanel } from '@/components/changes-panel'
@@ -2586,7 +2587,8 @@ export function ThreadConversation({
                   {!busy && (
                     <ChildrenWorking className="mt-4" children={t.children} teammate={t.teammate} />
                   )}
-                  <ChildrenWaiting children={t.children} />
+                  {/* A project's chat has them above its box, answered there. */}
+                  {!t.chatOfProjectId && <ChildrenWaiting children={t.children} />}
                 </FileLinksProvider>
               </ThreadLoaded>
             )}
@@ -2617,6 +2619,19 @@ export function ThreadConversation({
                   if (m) discardOutgoing(m)
                 }}
               />
+              {t.chatOfProjectId && (
+                <>
+                  <ChatAsks threadId={t.id} />
+                  {t.chatPause && (
+                    <ChatPaused
+                      threadId={t.id}
+                      pause={t.chatPause}
+                      teammateName={t.teammate.name}
+                      onChange={() => thread.reload()}
+                    />
+                  )}
+                </>
+              )}
               {offerCloud && (
                 <Card className="mb-2 gap-2 rounded-xl p-3 text-sm shadow-sm">
                   <p className="flex items-center gap-2 font-medium">

@@ -138,6 +138,14 @@ export const WIDGET_GUIDE_TOOL = 'widget_guide'
  */
 export const ANSWER_MESSAGE_TOOL = 'answer_message'
 /**
+ * In a project's chat (docs/project-chat.md), in a turn no person's message started: what the lead
+ * tells the person. The runner records it as the teammate's message (message.done's `said`), and
+ * the call itself shows nothing.
+ */
+export const MESSAGE_USER_TOOL = 'message_user'
+/** In such a turn: nothing to tell the person. The turn folds away (turn.completed's `quiet`). */
+export const END_TURN_TOOL = 'end_turn'
+/**
  * Steps that are no work of their own, by bare tool name: the reply written
  * before one still answers the turn. A closing card counts even when it was
  * refused and called again; so do a wake-up, a thread declared done (an old thread's task closed) after the
@@ -154,6 +162,8 @@ export const ASIDE_TOOLS: ReadonlySet<string> = new Set([
   OFFER_CHOICES_TOOL,
   PROPOSE_TEAM_TOOL,
   ANSWER_MESSAGE_TOOL,
+  MESSAGE_USER_TOOL,
+  END_TURN_TOOL,
   'set_wakeup',
   'cancel_wakeup',
   // An old thread's task closed (the Tasks board is gone).
@@ -591,6 +601,11 @@ export const AgentEvent = z.discriminatedUnion('type', [
      * than fold away with the turn's steps.
      */
     answers: z.string().optional(),
+    /**
+     * Written with message_user, in a turn of a project's chat no person's message started: it is
+     * what that turn says to the person, and the turn's other words fold away with its steps.
+     */
+    said: z.literal(true).optional(),
   }),
   /**
    * The images a finished message shows (`![…](path)` or a link to one), put in the
@@ -764,6 +779,11 @@ export const AgentEvent = z.discriminatedUnion('type', [
      * answered a message written instead of an answer (ASIDE_PROTOCOL).
      */
     waiting: z.boolean().optional(),
+    /**
+     * A turn of a project's chat no person's message started, that ended with nothing to tell them
+     * (end_turn, and no message_user): it is no news, and folds away whole.
+     */
+    quiet: z.literal(true).optional(),
   }),
   /**
    * What the person who wrote last may write next, guessed by the teammate's harness once its

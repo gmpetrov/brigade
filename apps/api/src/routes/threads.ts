@@ -113,6 +113,18 @@ import { requireGuestRoom } from '../guests.js'
 import { hubs, scheduleUpdated, threadUpdated } from '../hub.js'
 import { codeFiles, findSource, readThreadFile, writeThreadFile } from '../runner-requests.js'
 import { contentTypeFor, isText } from '../library.js'
+import {
+  chatAsks,
+  chatOf,
+  chatPaused,
+  flushInbox,
+  handToChat,
+  isChat,
+  pauseChat,
+  releaseFromChat,
+  requireChatStart,
+  resumeChat,
+} from '../project-chat.js'
 import { projectWhere, usableProject } from '../projects.js'
 import { localPreviewUrl } from '../preview-gateway.js'
 import {
@@ -532,6 +544,18 @@ export const threads = new Hono<AppEnv>()
           ...onPinnedLists,
         ]),
       ].filter((id) => !loaded.has(id))
+      // And their project chats, each at the top of its project however quiet (src/project-chat.ts).
+      const chats = await c.var.db.session.findMany({
+        where: {
+          startedByMemberId: c.var.scope.memberId,
+          chatOfProjectId: { not: null },
+          archivedAt: null,
+        },
+        select: { id: true },
+      })
+      missing.push(
+        ...chats.map((s) => s.id).filter((id) => !loaded.has(id) && !missing.includes(id)),
+      )
       // A child thread shows only in its parent, unless this member pinned it.
       const pinnedIds = new Set(pins.map((p) => p.sessionId))
       if (missing.length)
@@ -787,6 +811,42 @@ export const threads = new Hono<AppEnv>()
     return c.json(await threadTree(c.var.db, c.var.scope.workspaceId, thread))
   })
 
+  /** What a project chat's threads wait on a person for, answered from the chat (docs/project-chat.md). */
+  .get('/:id/asks', async (c) => {
+    const thread = await c.var.db.session.findFirst({
+      where: { id: c.req.param('id') },
+      select: { id: true, chatOfProjectId: true },
+    })
+    if (!thread) throw new HTTPException(404, { message: 'Thread not found' })
+    if (!isChat(thread)) return c.json([])
+    return c.json(
+      await chatAsks(
+        c.var.db,
+        thread.id,
+        (t) => !t.controlledByMemberId && mayWrite(t, c.var.scope),
+      ),
+    )
+  })
+
+  /** A project chat its person stopped goes on: what waited for it comes now. */
+  .post('/:id/chat/resume', async (c) => {
+    const { scope, db } = c.var
+    const thread = await loadThread(db, c.req.param('id'))
+    requireMayPrompt(scope, thread)
+    await resumeChat(scope, thread)
+    await flushInbox(thread.id)
+    return c.json({ ok: true })
+  })
+
+  /** Hand one of the member's threads to their project chat (on), or take it back (off). */
+  .put('/:id/chat', async (c) => {
+    const { on } = await parseBody(c.req.raw, z.object({ on: z.boolean() }))
+    const id = c.req.param('id')
+    if (on) return c.json(await handToChat(c.var.db, c.var.scope, id))
+    await releaseFromChat(c.var.db, c.var.scope, id)
+    return c.json({ chatId: null })
+  })
+
   /**
    * A side chat beside it (docs/side-panel.md): a new tab of its panel, with no message yet. `open`:
    * the side chats in a tab already, never taken up (dashboards before it send no body).
@@ -984,6 +1044,8 @@ export const threads = new Hono<AppEnv>()
     return c.json({
       ...thread,
       goal,
+      // A project's chat: why its inbox is held, if it is.
+      chatPause: isChat(thread) ? chatPaused(thread) : null,
       // Whether it is there, for everyone in the thread: /computers lists only the member's own.
       computer: {
         ...computer,
@@ -1554,6 +1616,11 @@ export const threads = new Hono<AppEnv>()
     const firstLine = mentionsToText(asked).split('\n')[0]!
     if ('error' in project) throw project.error
     const projectId = project.id
+    // The member's chat of the project (docs/project-chat.md): one, named after it.
+    const chatProject = input.projectChat
+      ? await db.project.findFirst({ where: { id: projectId! }, select: { id: true, name: true } })
+      : null
+    if (chatProject) await requireChatStart(db, scope, chatProject.id, computer.id)
     const listItemIds = input.listLines
       ? await linesToStartOn(db, scope, scope.memberId, input.listLines)
       : undefined
@@ -1566,6 +1633,7 @@ export const threads = new Hono<AppEnv>()
       accountId: input.accountId ?? null,
       // A recording sent from Home without a note: what the thread is for, not its files' names.
       title:
+        (chatProject && `${chatProject.name} chat`) ||
         firstLine ||
         (messageCommand(input.text)?.command === 'teach'
           ? MESSAGE_COMMANDS.teach.label
@@ -1573,6 +1641,7 @@ export const threads = new Hono<AppEnv>()
       text: input.text,
       attachmentIds: input.attachmentIds,
       projectId,
+      ...(chatProject ? { chatOfProjectId: chatProject.id } : {}),
       effort: input.effort ?? null,
       run: input.run ?? null,
       browserProfileId: pickedProfileId,
@@ -1588,6 +1657,13 @@ export const threads = new Hono<AppEnv>()
         // Made by the other and gone since (it did not start): onboarding tries again.
         throw new HTTPException(409, { message: 'Chief is still starting your setup thread' })
       }
+      // Two chats of one project started at once: the first one is it.
+      if (
+        chatProject &&
+        (error as { code?: string }).code === 'P2002' &&
+        (await chatOf(db, chatProject.id, scope.memberId))
+      )
+        throw new HTTPException(409, { message: 'You already have a chat for this project.' })
       return idTaken(error, input.id)
     })
     if (outcome === 'existing') return c.json({ id: thread.id, paused: false }, 200)
@@ -1700,6 +1776,8 @@ export const threads = new Hono<AppEnv>()
       throw new HTTPException(409, {
         message: 'That computer is offline. Start its runner and try again.',
       })
+    // The person's word: a project chat's held inbox goes on after it.
+    await resumeChat(scope, thread)
     if (picking) await applyPick(db, scope, { type: 'member', id: scope.memberId }, picking)
     // Written in again, an archived thread is back in the sidebar.
     if (thread.archivedAt) await setThreadArchived(scope, thread.id, false)
@@ -1989,6 +2067,9 @@ export const threads = new Hono<AppEnv>()
     requireMayPrompt(scope, thread)
     // The body is optional: without a turn, whichever runs stops.
     const turnId = InterruptThread.safeParse(await c.req.json().catch(() => ({}))).data?.turnId
+    // Stopped, a project chat takes nothing more until the person writes: held before the turn
+    // ends, which would otherwise bring its inbox at once.
+    if (isChat(thread)) await pauseChat(scope, thread, 'stopped')
     await deliver(thread.computer, {
       type: 'thread.interrupt',
       commandId: randomUUID(),
@@ -2010,6 +2091,7 @@ export const threads = new Hono<AppEnv>()
     const thread = await loadThread(db, c.req.param('id'))
     requireMayPrompt(scope, thread)
     await retryThread(db, scope, thread, scope.memberId)
+    await resumeChat(scope, thread)
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },
@@ -2562,6 +2644,8 @@ export const threads = new Hono<AppEnv>()
     const { scope, db } = c.var
     const thread = await loadThread(db, c.req.param('id'))
     const { projectId } = await parseBody(c.req.raw, SetProject)
+    if (isChat(thread))
+      throw new HTTPException(409, { message: 'A project chat stays in its project.' })
     const next = (await usableProject(db, projectId)) ?? null
     // Moving is not activity: the thread keeps its place in lists.
     await db.session.updateMany({

@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
   ANSWER_MESSAGE_TOOL,
+  END_TURN_TOOL,
   modelEffort,
   parseEndpointModel,
   runModel,
@@ -323,6 +324,21 @@ type Seat = {
   told: Set<string>
   /** What the running turn runs in the background now: shells, Monitors, agents. */
   background: BackgroundWork[]
+  /**
+   * In a turn of a project's chat no person's message started (docs/project-chat.md): whether its
+   * lead told the person something (message_user) or that there is nothing to tell (end_turn).
+   */
+  news?: { said: boolean; ended: boolean } | undefined
+}
+
+/** Such a turn's events as they go by: its end is quiet when it had nothing to tell (turn.completed). */
+export function quietTurn(news: NonNullable<Seat['news']>, event: AgentEvent): AgentEvent {
+  if (event.type === 'message.done' && event.said) news.said = true
+  if (event.type === 'tool.started' && bareToolName(event.toolName) === END_TURN_TOOL)
+    news.ended = true
+  return event.type === 'turn.completed' && news.ended && !news.said && !event.waiting
+    ? { ...event, quiet: true }
+    : event
 }
 
 export { backgroundTasks }
@@ -432,6 +448,8 @@ type Thread = {
    * starts with it as notes (sideNote), so it starts empty again.
    */
   sideLog: Map<string, (SideExchange & { messageId: string })[]>
+  /** A person's message is among those the next turn starts with (Seat.news). */
+  fromPerson?: boolean
   /** A memory run is queued or running: a new message waits for it. */
   memorizing: boolean
   /** Set while a person holds control: no teammate acts in the thread. */
@@ -1468,7 +1486,8 @@ export class Threads {
                       : (await this.catchUp(spec, undefined, true)) ||
                         input.text ||
                         (await this.catchUp(spec, undefined))
-                  return [note, lost, this.memoryNews(spec, seat), told]
+                  // A project chat's lead is told what its threads are at, each turn.
+                  return [note, lost, this.memoryNews(spec, seat), spec.chat?.roster, told]
                     .filter(Boolean)
                     .join('\n\n')
                 })(),
@@ -1522,11 +1541,18 @@ export class Threads {
         })
         seat.turn = []
         seat.spec = spec
+        // A project chat's turn that no person's message started: whether it had news for them.
+        seat.news =
+          spec.chat && input === 'prompt' && !thread.fromPerson
+            ? { said: false, ended: false }
+            : undefined
+        thread.fromPerson = false
         thread.memoryStop = undefined
         const outcome = await seat.harness.run(turn, spec, controller.signal, {
           // Limited without a time it ends, the turn fails to be tried again (failed) while tries
           // are left; then it pauses.
           retryLimits: this.retriesOnItsOwn(thread, RATE_LIMITED_ERROR),
+          news: !!seat.news,
         })
         // Who its account is signed in as, now and then, once the turn is over (account-identity.ts).
         this.options.accountUsed?.(spec.account)
@@ -1964,6 +1990,11 @@ export class Threads {
   private show(thread: Thread, message: Message, steered = false) {
     const spec = message.specs[0]!
     message.state = steered ? 'steered' : 'shown'
+    // Theirs once a person writes in it (Seat.news).
+    if (message.memberId !== null) {
+      if (steered) for (const seat of thread.harnesses.values()) seat.news = undefined
+      else thread.fromPerson = true
+    }
     thread.messages.delete(message.id)
     this.options.emit(spec.sessionId, {
       at: new Date().toISOString(),
@@ -2851,6 +2882,7 @@ export class Threads {
         paths.state,
         (event) => {
           event = this.harnessEvent(thread, event)
+          if (seat!.news) event = quietTurn(seat!.news, event)
           // In a thread with several teammates, each event says whose it is.
           this.options.emit(spec.sessionId, { ...event, teammateId })
           // A stream that ended, or a turn cut short: its log has what it spent.

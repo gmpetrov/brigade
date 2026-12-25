@@ -51,6 +51,7 @@ import {
 import { noteMailLeft, noteThreadFailed } from '../mail/outcomes.js'
 import { noteGoalTurnEnded, noteMeasured } from '../goals.js'
 import { movesOn, onReleased } from '../move.js'
+import { noteChatEvents, noteQuietTurns } from '../project-chat.js'
 import { catchUpMissed } from '../offline-runs.js'
 import { noteFailure } from '../ops/failures.js'
 import { noteDryRunEvents } from '../playbook-dry-runs.js'
@@ -919,6 +920,10 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
       session.choicesThrough === session.lastSeq
         ? { choicesSeq: choicesAfter(session.choicesSeq, fresh), choicesThrough: lastSeq }
         : {}
+    // A project chat's quiet turn is no news to its people: before their lists read it again.
+    await noteQuietTurns(session, fresh).catch((error: unknown) =>
+      console.warn(`thread ${session.id}: quiet turn not marked read: ${String(error)}`),
+    )
     await prisma.session.update({
       where: { id: session.id },
       data: { lastSeq, status, ...choices },
@@ -1004,6 +1009,8 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     }
     // A thread at the top others follow (follow_thread): the end of its turn tells them.
     else void noteFollowedEvents(session, fresh).catch(console.error)
+    // A project chat's turn ended: what came for it meanwhile goes now. Not awaited.
+    void noteChatEvents(session, fresh).catch(console.error)
     // A dry run's event is done once its turn ends: the next one starts.
     if (session.playbookRunId) void noteDryRunEvents(session, fresh).catch(console.error)
   }

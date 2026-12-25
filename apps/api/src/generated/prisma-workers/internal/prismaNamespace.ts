@@ -10613,6 +10613,8 @@ export const SessionScalarFieldEnum = {
   taskId: 'taskId',
   startedFromId: 'startedFromId',
   projectId: 'projectId',
+  chatOfProjectId: 'chatOfProjectId',
+  chatPause: 'chatPause',
   playbookRunId: 'playbookRunId',
   playbookTeammate: 'playbookTeammate',
   surfacedAt: 'surfacedAt',
@@ -10791,7 +10793,8 @@ export const WakeupScalarFieldEnum = {
   status: 'status',
   firedAt: 'firedAt',
   createdAt: 'createdAt',
-  sourceId: 'sourceId'
+  sourceId: 'sourceId',
+  batchId: 'batchId'
 } as const
 
 export type WakeupScalarFieldEnum = (typeof WakeupScalarFieldEnum)[keyof typeof WakeupScalarFieldEnum]

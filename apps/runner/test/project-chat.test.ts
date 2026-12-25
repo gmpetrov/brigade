@@ -1,0 +1,254 @@
+// A project's chat on the runner (docs/project-chat.md): its lead's tools and instructions, which
+// no other thread gets, and the turns its threads' news starts, quiet when they told the person
+// nothing. The harness is a stand-in whose turns end when told.
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { test } from 'node:test'
+import type { AgentEvent, ThreadSpec } from '@brigade/contracts'
+
+const home = await mkdtemp(join(tmpdir(), 'brigade-chat-'))
+process.env.BRIGADE_HOME = home
+await mkdir(join(home, 'state'), { recursive: true })
+const { Threads, quietTurn } = await import('../src/threads.js')
+const { EventMapper } = await import('../src/harness/events.js')
+const { asksOpenAtOnce } = await import('../src/harness/codex-asks.js')
+const { chatTools, childTools } = await import('../src/harness/tools.js')
+const { instructions } = await import('../src/instructions.js')
+const { layerMemory } = await import('../src/memory-layers.js')
+
+const at = '2026-12-25T09:00:00.000Z'
+
+/** Ends the turn running now, after what its harness emits. */
+let end: (...events: AgentEvent[]) => void = () => {}
+const told: string[] = []
+const seats: { news?: { said: boolean; ended: boolean }; parkTimer?: NodeJS.Timeout }[] = []
+const out: AgentEvent[] = []
+const threads = new Threads({
+  concurrency: 4,
+  emit: (_: string, event: AgentEvent) => out.push(event),
+  folders: {
+    arrive: async () => undefined,
+    ready: async () => undefined,
+    takeNote: async () => '',
+    touch: () => undefined,
+  },
+  previews: { threadBusy: async () => undefined },
+  attachments: { deliver: async () => [] },
+  context: { memoryFor: () => ({ workspace: '', teammate: '' }) },
+} as unknown as ConstructorParameters<typeof Threads>[0])
+;(threads as unknown as { harness: (thread: unknown, spec: ThreadSpec) => unknown }).harness = (
+  _,
+  spec,
+) => {
+  const seat = {
+    news: undefined as { said: boolean; ended: boolean } | undefined,
+    harness: {
+      active: false,
+      run: async (turn: { text?: string }) => {
+        told.push(turn.text ?? '')
+        const events = await new Promise<AgentEvent[]>((resolve) => (end = (...e) => resolve(e)))
+        // As the harness's own events pass: marked with what the turn told the person.
+        for (const event of events) out.push(seat.news ? quietTurn(seat.news, event) : event)
+        return { status: 'idle' }
+      },
+      park: async () => undefined,
+      backup: async () => undefined,
+      awaitingPerson: async () => false,
+      holdsMessages: async () => false,
+      decidesNothing: () => false,
+      awaitsApproval: async () => true,
+      holdsAnswer: () => false,
+      keepsAnswer: async () => false,
+      answersToGive: async () => [],
+      forkable: false,
+      stopDrain: async () => undefined,
+    },
+    folder: { key: `${spec.sessionId}-riley`, workDir: join(home, spec.sessionId) },
+    parkTimer: undefined,
+    turn: [],
+    waiting: false,
+    told: new Set(),
+  }
+  seats.push(seat as never)
+  return seat
+}
+test.after(async () => {
+  for (const thread of (
+    threads as unknown as { threads: Map<string, { quietTimer?: NodeJS.Timeout }> }
+  ).threads.values())
+    clearTimeout(thread.quietTimer)
+  for (const seat of seats) clearTimeout(seat.parkTimer)
+  await rm(home, { recursive: true, force: true })
+})
+
+const riley = { id: 'riley', name: 'Riley', harness: 'claude_code' }
+let sent = 0
+const prompt = (sessionId: string, text: string, memberId: string | null, chat?: object) =>
+  threads.handle({
+    type: 'thread.prompt',
+    commandId: `c${++sent}`,
+    thread: {
+      sessionId,
+      teammate: riley,
+      teammates: [riley],
+      account: { id: 'acct' },
+      attachments: [],
+      ...(chat ? { chat } : {}),
+    } as unknown as ThreadSpec,
+    text,
+    memberId,
+    then: [],
+    attachments: [],
+  } as never)
+const until = async (check: () => boolean, what: string) => {
+  for (let i = 0; i < 200; i++) {
+    if (check()) return
+    await sleep(10)
+  }
+  assert.fail(`timed out waiting for ${what}`)
+}
+
+const ended = (extra: object = {}): AgentEvent =>
+  ({ at, type: 'turn.completed', finishReason: 'stop', ...extra }) as AgentEvent
+const endTurn = {
+  at,
+  type: 'tool.started',
+  toolCallId: 'e1',
+  toolName: 'mcp__harness-tools__end_turn',
+  input: { reason: 'Nothing new' },
+} as AgentEvent
+const said = { at, type: 'message.done', id: 'm1', text: 'It is live.', said: true } as AgentEvent
+
+/** Runs one turn to its end; its last event. */
+async function turn(
+  sessionId: string,
+  text: string,
+  memberId: string | null,
+  events: AgentEvent[],
+  chat: object | null = { roster: 'Your project’s threads as of now:\nNone yet.' },
+) {
+  const before = told.length
+  void prompt(sessionId, text, memberId, chat ?? undefined)
+  await until(() => told.length > before, 'the turn')
+  const from = out.length
+  end(...events)
+  await until(() => out.slice(from).some((e) => e.type === 'turn.completed'), 'its end')
+  await sleep(20)
+  return out.slice(from).find((e) => e.type === 'turn.completed') as { quiet?: true }
+}
+
+test('each turn of a chat starts with its roster; any other thread’s does not', async () => {
+  await turn('roster', 'Ship it', 'm1', [ended()])
+  assert.match(told.at(-1)!, /None yet\.\n\nShip it$/)
+  await turn('plain', 'Ship it', 'm1', [ended()], null)
+  assert.doesNotMatch(told.at(-1)!, /None yet/)
+})
+
+test('a news turn that ends with nothing to tell is quiet; the person’s own turn never is', async () => {
+  assert.equal((await turn('quiet', 'News', null, [endTurn, ended()])).quiet, true)
+  assert.equal((await turn('quiet', 'News', null, [said, endTurn, ended()])).quiet, undefined)
+  assert.equal((await turn('quiet', 'News', null, [ended()])).quiet, undefined)
+  // Still waiting on work in the background: it is not over.
+  assert.equal(
+    (await turn('quiet', 'News', null, [endTurn, ended({ waiting: true })])).quiet,
+    undefined,
+  )
+  assert.equal((await turn('quiet', 'Hello', 'm1', [endTurn, ended()])).quiet, undefined)
+  // And the turn after theirs is judged on its own.
+  assert.equal((await turn('quiet', 'News', null, [endTurn, ended()])).quiet, true)
+  assert.equal((await turn('other', 'News', null, [endTurn, ended()], null)).quiet, undefined)
+})
+
+test('message_user is the teammate’s message, marked as said to the person', () => {
+  const events: AgentEvent[] = []
+  const mapper = new EventMapper(
+    (event) => events.push(event),
+    undefined,
+    undefined,
+    undefined,
+    () => 'msg2',
+  )
+  const call = { toolCallId: 'c1', toolName: 'mcp__harness-tools__message_user' }
+  mapper.map({ type: 'tool-call', ...call, input: { text: ' It is live.\n' } } as never)
+  mapper.map({ type: 'tool-result', ...call, output: {} } as never)
+  assert.deepEqual(
+    events.map(({ at: _, ...event }) => event),
+    [{ type: 'message.done', id: 'c1', text: 'It is live.', said: true }],
+  )
+})
+
+test('message_user refuses an empty message', async () => {
+  const run = (input: unknown) =>
+    chatTools.message_user!.execute!(input as never, { toolCallId: 'c1', messages: [] } as never)
+  await assert.rejects(async () => run({ text: ' ' }), /Give your message/)
+})
+
+test('a chat’s start_child takes a model and an effort, and no wait; any other’s is as before', () => {
+  const nothing = async () => ({})
+  const tree = { level: 0, rootId: 'r' }
+  const fields = (chat: boolean) =>
+    Object.keys(
+      (
+        childTools(nothing, { child: false, follow: true, tree, chat }).start_child!
+          .inputSchema as unknown as { jsonSchema: { properties: object } }
+      ).jsonSchema.properties,
+    )
+  assert.ok(['model', 'effort'].every((f) => fields(true).includes(f)))
+  assert.ok(!['wait', 'wake', 'timeoutMinutes'].some((f) => fields(true).includes(f)))
+  assert.ok(!['model', 'effort'].some((f) => fields(false).includes(f)))
+  assert.ok(fields(false).includes('wait'))
+})
+
+test('a chat’s tickets hold no turn on Claude Code', () => {
+  assert.ok(asksOpenAtOnce('claude_code', true).has('open_ticket'))
+  assert.ok(!asksOpenAtOnce('claude_code').has('open_ticket'))
+})
+
+test('a chat’s lead is told how to lead, and never to declare it done; other threads are not', () => {
+  const memory = {
+    dir: '/t',
+    workspace: layerMemory('', 'workspace'),
+    project: layerMemory('', 'project'),
+    teammate: layerMemory('', 'teammate'),
+  }
+  const spec = (extra: object) =>
+    ({
+      sessionId: 's',
+      starter: true,
+      origin: 'member',
+      teammate: { ...riley, kind: 'teammate', instructions: '' },
+      connectors: [],
+      fallbacks: [],
+      harnesses: ['claude_code'],
+      skills: [],
+      items: [],
+      designSystems: [],
+      projects: [],
+      project: {
+        id: 'p',
+        name: 'Launch',
+        brief: '',
+        memory: '',
+        folder: null,
+        repositories: [],
+        connections: [],
+        reviewPolicy: 'teammate',
+      },
+      library: 'read',
+      libraryFolders: [],
+      tree: { level: 0, rootId: 's' },
+      ...extra,
+    }) as unknown as ThreadSpec
+  const text = (extra: object) =>
+    instructions(spec(extra), memory as never, '/lib', { ready: true } as never)
+  const chat = text({ chat: { roster: '' } })
+  assert.match(chat, /## You lead the project “Launch”/)
+  assert.doesNotMatch(chat, /^## Done$/m)
+  assert.doesNotMatch(chat, /Do work in this thread by default/)
+  const other = text({})
+  assert.match(other, /^## Done$/m)
+  assert.doesNotMatch(other, /You lead|message_user|end_turn/)
+})

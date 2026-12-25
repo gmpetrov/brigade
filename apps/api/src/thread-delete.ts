@@ -15,6 +15,7 @@ import {
 import { forgetPreviewAddress } from './cloud.js'
 import { prisma, type Scope, type ScopedDb } from './db.js'
 import { hubs, scheduleUpdated } from './hub.js'
+import { isChat, releaseAll } from './project-chat.js'
 
 /** While a teammate works in it, the thread's computer is still writing to it. */
 const BUSY = new Set(['starting', 'running'])
@@ -97,13 +98,15 @@ export async function threadObjectKeys(db: ScopedDb, scope: Scope, sessionId: st
 export async function deleteThread(db: ScopedDb, scope: Scope, actor: Actor, sessionId: string) {
   const thread = await db.session.findFirst({
     where: { id: sessionId },
-    select: { id: true, title: true, status: true, computerId: true },
+    select: { id: true, title: true, status: true, computerId: true, chatOfProjectId: true },
   })
   if (!thread) throw new HTTPException(404, { message: 'Thread not found' })
   if (BUSY.has(thread.status))
     throw new HTTPException(409, {
       message: 'A teammate is working in this thread. Stop it first.',
     })
+  // The threads a project chat led are the person's work, not part of it: each stands on its own.
+  if (isChat(thread)) await releaseAll(db, scope, actor, thread.id)
   // Its child threads go with it, their files too: none may be at work, nor their reviews.
   const children = await db.session.findMany({
     where: { parentId: sessionId },

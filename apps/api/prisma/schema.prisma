@@ -885,7 +885,14 @@ model Session {
   startedThreads       Session[]          @relation("StartedThreads")
   /// The project the thread works in: its brief, memory, folder and repositories come with each turn.
   projectId            String?
-  project              Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project              Project?           @relation("ProjectThreads", fields: [projectId], references: [id], onDelete: SetNull)
+  /// Set on a member's chat of a project (docs/project-chat.md), one per member and project: its
+  /// teammate leads the work there. Null on any other thread, and once the project is deleted.
+  chatOfProjectId      String?
+  chatOfProject        Project?           @relation("ProjectChats", fields: [chatOfProjectId], references: [id], onDelete: SetNull)
+  /// A project chat whose inbox is held until the person writes (ChatPause): stopped, they stopped
+  /// its turn; limit, its threads' news started too many turns without them.
+  chatPause            String?
   /// Times a teammate set to be prompted here again.
   wakeups              Wakeup[]
   replyWatches         ReplyWatch[]
@@ -964,6 +971,7 @@ model Session {
   @@index([workspaceId, doneAt])
   @@index([startedFromId])
   @@index([initiativeId])
+  @@unique([chatOfProjectId, startedByMemberId])
 }
 
 /// One AgentEvent with its sequence number. Append-only.
@@ -1320,9 +1328,13 @@ model Wakeup {
   createdAt      DateTime     @default(now())
   /// What brought it, for a reply: the email's id (gmail:<message id>), so reading it again wakes nobody twice.
   sourceId       String?
+  /// In a project's chat: the first wake-up of the group it went with, in one prompt
+  /// (src/project-chat.ts), whose id the prompt and its message have. Null: on its own.
+  batchId        String?
 
   @@unique([sessionId, sourceId])
   @@index([status, wakeAt])
+  @@index([batchId])
   @@index([sessionId, status])
 }
 
@@ -3168,7 +3180,9 @@ model Project {
   createdAt              DateTime               @default(now())
   updatedAt              DateTime               @updatedAt
   repositories           ProjectRepository[]
-  sessions               Session[]
+  sessions               Session[]              @relation("ProjectThreads")
+  /// Its members' chats (Session.chatOfProjectId).
+  chats                  Session[]              @relation("ProjectChats")
   tasks                  Task[]
   schedules              Schedule[]
   triggers               Trigger[]

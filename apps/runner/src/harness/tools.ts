@@ -60,6 +60,9 @@ import {
   EFFORTS,
   type Effort,
   scheduleModelIds,
+  CHAT_THREADS_AT_WORK,
+  END_TURN_TOOL,
+  MESSAGE_USER_TOOL,
 } from '@brigade/contracts'
 import { ComputerUseError, Line, type RequestOptions } from '../computer-use.js'
 import type { AppInput } from './desktop-tools.js'
@@ -955,6 +958,54 @@ export const answerMessageTool = tool({
     return { shown: true, next: 'Shown under their message. Go on with the work.' }
   },
 })
+
+/**
+ * A project chat's lead (docs/project-chat.md), in a turn no person's message started: what it tells
+ * the person, which EventMapper records as its message, or that there is nothing to tell them. All
+ * else it writes in such a turn folds away.
+ */
+export const chatTools: Record<string, Tool> = {
+  [MESSAGE_USER_TOOL]: tool({
+    description:
+      'Tell the person something in a turn their message did not start (their project’s threads’ news, a ' +
+      'wake-up): the only thing they read of it. A result they wait for, a problem, a choice only they can ' +
+      'make: the point first, in a few lines, with links. Once a turn at most. In a turn their message ' +
+      'started, just reply.',
+    inputSchema: jsonSchema<{ text: string }>({
+      type: 'object',
+      properties: {
+        text: {
+          type: 'string',
+          description: 'Your message, in Markdown, as you would write it to them',
+        },
+      },
+      required: ['text'],
+    }),
+    execute: async (input) => {
+      if (!answerText(input)) throw new Error('Give your message as text')
+      return {
+        shown: true,
+        next: 'Shown to them. Finish what remains, then end your turn without repeating it.',
+      }
+    },
+  }),
+  [END_TURN_TOOL]: tool({
+    description:
+      'End a turn the person’s message did not start with nothing to tell them: it folds away and notifies ' +
+      'nobody. Call it last, then write nothing more.',
+    inputSchema: jsonSchema<{ reason: string }>({
+      type: 'object',
+      properties: {
+        reason: {
+          type: 'string',
+          description: 'What you did, in a few words, e.g. "Sent the review back for two fixes"',
+        },
+      },
+      required: ['reason'],
+    }),
+    execute: async () => ({ ended: true, next: 'Write nothing more.' }),
+  }),
+}
 
 /** The chief's proposal of teammates, shown as a card a person edits and accepts. */
 export const proposeTeamTool = tool({
@@ -3221,9 +3272,15 @@ export function reviewTools(call: ScheduleCaller): Record<string, Tool> {
  */
 export function childTools(
   call: ScheduleCaller,
-  options: { child: boolean; follow?: boolean; tree?: { level: number; rootId: string } },
+  options: {
+    child: boolean
+    follow?: boolean
+    tree?: { level: number; rootId: string }
+    /** A project chat's lead (docs/project-chat.md): each thread it starts wakes it as it reports. */
+    chat?: boolean
+  },
 ): Record<string, Tool> {
-  const { tree } = options
+  const { tree, chat } = options
   const starts = !options.child || (!!tree && tree.level < SUBTHREAD_DEPTH)
   const threadId = { type: 'string', description: 'A child thread, from list_children' } as const
   const list_children = tool({
@@ -3328,26 +3385,34 @@ export function childTools(
     files?: string[]
     repos?: { repository: string; branch: string }[]
     wake?: 'all' | 'each'
+    model?: string
+    effort?: string
   }
   const start_child = tool({
-    description:
-      'Start work in a child thread (a sub-thread) of this one: a fresh context, on the accounts of the person in ' +
-      'this thread, out of their sidebar and shown here. Do the work yourself unless it splits into parts that are ' +
-      'independent, long, or need another computer or teammate; otherwise use your own sub-agents for parallel ' +
-      'parts if you have them. Prefer few sub-threads with full briefs to many small ones. The child does not see this ' +
-      'conversation: write instructions that stand alone (the goal, inputs by name, where the result goes, what ' +
-      'done looks like), with one line on why this part is a sub-thread' +
-      (tree ? ' and why on that computer' : '') +
-      '. Its files are not visible from here: its report brings back what it found, and the ' +
-      'files it sends with it come to your working folder. With wait (default), you are woken here once, with ' +
-      'one note, when every child you wait for has reported: start them all, then end your turn; never wait or poll. ' +
-      (tree
-        ? `At most ${SUBTHREADS_AT_WORK} at work at once in this whole tree, over both levels; sub-threads go ` +
-          `${SUBTHREAD_DEPTH} levels deep at most.` +
-          (tree.level > 0
-            ? ' You are a sub-thread: start one only for a part that splits again, never to hand your whole task down.'
-            : '')
-        : `At most ${SUBTHREADS_AT_WORK} at work at once.`),
+    description: chat
+      ? 'Start a thread of this project that does a piece of work and reports to you: a fresh context, on the ' +
+        "person's accounts, shown under this chat, where they can open it and write. First look for one on the " +
+        'same thing in the list you are given: send it more with `message_thread` instead. It sees nothing of ' +
+        'this chat: write instructions that stand alone (the goal, inputs by name, where the result goes, what ' +
+        'done looks like). Brigade adds what the person last wrote here, word for word. Each of its reports ' +
+        `comes to you. At most ${CHAT_THREADS_AT_WORK} at work at once, each with sub-threads of its own if it needs them.`
+      : 'Start work in a child thread (a sub-thread) of this one: a fresh context, on the accounts of the person in ' +
+        'this thread, out of their sidebar and shown here. Do the work yourself unless it splits into parts that are ' +
+        'independent, long, or need another computer or teammate; otherwise use your own sub-agents for parallel ' +
+        'parts if you have them. Prefer few sub-threads with full briefs to many small ones. The child does not see this ' +
+        'conversation: write instructions that stand alone (the goal, inputs by name, where the result goes, what ' +
+        'done looks like), with one line on why this part is a sub-thread' +
+        (tree ? ' and why on that computer' : '') +
+        '. Its files are not visible from here: its report brings back what it found, and the ' +
+        'files it sends with it come to your working folder. With wait (default), you are woken here once, with ' +
+        'one note, when every child you wait for has reported: start them all, then end your turn; never wait or poll. ' +
+        (tree
+          ? `At most ${SUBTHREADS_AT_WORK} at work at once in this whole tree, over both levels; sub-threads go ` +
+            `${SUBTHREAD_DEPTH} levels deep at most.` +
+            (tree.level > 0
+              ? ' You are a sub-thread: start one only for a part that splits again, never to hand your whole task down.'
+              : '')
+          : `At most ${SUBTHREADS_AT_WORK} at work at once.`),
     inputSchema: jsonSchema<StartInput>({
       type: 'object',
       properties: {
@@ -3358,15 +3423,31 @@ export function childTools(
           description:
             "Who does it: a teammate id or name. In a playbook's thread, one of its teammates by its key (e.g. developer). Unset: you.",
         },
-        wait: {
-          type: 'boolean',
-          description:
-            'true (default): woken when it and the others you wait for reported. false: woken only if it reports something, needs you, or fails.',
-        },
-        timeoutMinutes: {
-          type: 'number',
-          description: `Stop waiting after this long and hear what is done (default ${CHILD_WAIT_MINUTES}, at most ${CHILD_WAIT_MAX_MINUTES})`,
-        },
+        ...(chat
+          ? {
+              model: {
+                type: 'string',
+                description:
+                  'The model it runs on instead of its teammate’s own, by id: when the person asks for one, or the ' +
+                  `work clearly needs less or more. One of: ${scheduleModelIds().join(', ')}.`,
+              },
+              effort: {
+                type: 'string',
+                enum: EFFORT_IDS,
+                description: 'How hard it thinks, when it should differ from this chat.',
+              },
+            }
+          : {
+              wait: {
+                type: 'boolean',
+                description:
+                  'true (default): woken when it and the others you wait for reported. false: woken only if it reports something, needs you, or fails.',
+              },
+              timeoutMinutes: {
+                type: 'number',
+                description: `Stop waiting after this long and hear what is done (default ${CHILD_WAIT_MINUTES}, at most ${CHILD_WAIT_MAX_MINUTES})`,
+              },
+            }),
         ...(tree
           ? {
               computer: {
@@ -3397,13 +3478,17 @@ export function childTools(
                   'Branches it starts from: each is pushed to GitHub from your checkout first (commit your changes ' +
                   'before: refused otherwise), and it checks it out and works on a branch of its own from it.',
               },
-              wake: {
-                type: 'string',
-                enum: ['all', 'each'],
-                description:
-                  'all (default): woken once, when all you wait for reported. each: woken by each of its reports, as ' +
-                  'it comes, to go on without waiting for the slowest.',
-              },
+              ...(chat
+                ? {}
+                : {
+                    wake: {
+                      type: 'string',
+                      enum: ['all', 'each'],
+                      description:
+                        'all (default): woken once, when all you wait for reported. each: woken by each of its reports, as ' +
+                        'it comes, to go on without waiting for the slowest.',
+                    },
+                  }),
             }
           : {}),
       },
@@ -3419,6 +3504,8 @@ export function childTools(
           wait: input.wait ?? true,
           ...(input.timeoutMinutes ? { timeoutMinutes: Math.round(input.timeoutMinutes) } : {}),
           ...(tree ? subthreadFields(input) : {}),
+          ...(chat && input.model ? { model: input.model } : {}),
+          ...(chat && input.effort ? { effort: input.effort as Effort } : {}),
         },
         toolCallId,
         toolName: 'start_child',

@@ -4,7 +4,13 @@
 // wake-up): told it showed nothing, the teammate wrote its answer a second time.
 // The runner tells Claude Code that every tool may end a turn (terminalTools),
 // and asks itself, once, when the turn is over and it knows all of it.
-import { ASIDE_TOOLS, bareToolName, hasVisibleText, type AgentEvent } from '@brigade/contracts'
+import {
+  ASIDE_TOOLS,
+  bareToolName,
+  END_TURN_TOOL,
+  hasVisibleText,
+  type AgentEvent,
+} from '@brigade/contracts'
 
 /** A local download offered as the answer. Never upload a link target automatically:
  * the model must check the request, sharing scope and source of the file first. */
@@ -61,9 +67,14 @@ export class ReplyWatch {
   private askedNothing = false
   private checkFiles = false
   private local = false
+  /** A project chat's turn no person started: it owes them nothing once it said so (end_turn, message_user). */
+  private news = false
+  private settled = false
 
-  /** A person's message starts the turn. */
-  start(checkFiles = false) {
+  /** A person's message starts the turn, or, in a project chat, its threads' news (`news`). */
+  start(checkFiles = false, news = false) {
+    this.news = news
+    this.settled = false
     this.checkFiles = checkFiles
     this.local = false
     this.read = 'nothing'
@@ -72,11 +83,15 @@ export class ReplyWatch {
 
   /** A person's message steered into the turn: it needs a reply of its own, after what they read. */
   steered() {
+    this.news = false
+    this.settled = false
     this.owe()
   }
 
   /** The turn goes on after a restart. */
   resume() {
+    this.news = false
+    this.settled = false
     this.checkFiles = false
     this.local = false
     this.read = 'unknown'
@@ -84,6 +99,13 @@ export class ReplyWatch {
   }
 
   see(event: AgentEvent) {
+    if (
+      this.news &&
+      (event.type === 'message.done'
+        ? event.said
+        : event.type === 'tool.started' && bareToolName(event.toolName) === END_TURN_TOOL)
+    )
+      this.settled = true
     if (event.type === 'message.done' && hasVisibleText(event.text)) {
       this.local = this.checkFiles && localDownload(event.text)
       this.read = 'after'
@@ -99,11 +121,13 @@ export class ReplyWatch {
 
   /** The turn owes the person a reply (what ask asks for), without asking. */
   owes() {
+    if (this.settled) return false
     return this.read === 'nothing' || this.read === 'before' || this.local
   }
 
   /** What to tell the teammate once its turn is over, if it owes the person a reply. Asked once. */
   ask(): string | undefined {
+    if (this.settled) return undefined
     const ask =
       this.read === 'nothing'
         ? NO_REPLY

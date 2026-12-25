@@ -295,6 +295,12 @@ export const ThreadSpec = z.object({
    */
   tree: z.object({ level: z.number().int().min(0), rootId: z.string() }).nullish(),
   /**
+   * PROJECT_CHAT_PROTOCOL: a project's chat (docs/project-chat.md): its teammate leads the work
+   * there. `roster`: every thread it leads and what each is at, as the prompt was sent (chatRoster),
+   * which the runner gives it with the turn, unseen in the thread.
+   */
+  chat: z.object({ roster: z.string().max(40_000) }).nullish(),
+  /**
    * SIDE_CHAT_PROTOCOL: a side chat (docs/side-panel.md, Side chat): a conversation beside the
    * thread `parentId`, on the same teammate, computer and folder. It works in that thread's
    * folder; its first turn starts from a copy of that thread's conversation (`starter`: the

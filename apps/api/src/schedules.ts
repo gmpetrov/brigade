@@ -669,7 +669,7 @@ const brief = (s: {
 })
 
 /** The model a teammate's tool names by its id alone (scheduleRunOf), or why none runs it. */
-function toolRun(harness: string, model: string): HarnessRun | { error: string } {
+export function toolRun(harness: string, model: string): HarnessRun | { error: string } {
   const run = scheduleRunOf(harness as HarnessRun['harness'], model)
   return (
     run ?? {

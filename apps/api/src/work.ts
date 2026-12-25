@@ -674,6 +674,8 @@ export async function startThread(
      * throws a 409 with what `check` said, and nothing is made.
      */
     guard?: StartGuard
+    /** The member's chat of this project (src/project-chat.ts), one per member and project. */
+    chatOfProjectId?: string
   },
 ) {
   // Nor a new thread, before its row is made (members, triggers, schedules, teammates, children).
@@ -718,6 +720,7 @@ export async function startThread(
         title: input.title.slice(0, 120),
         ...(input.startedFromId ? { startedFromId: input.startedFromId } : {}),
         ...(input.projectId ? { projectId: input.projectId } : {}),
+        ...(input.chatOfProjectId ? { chatOfProjectId: input.chatOfProjectId } : {}),
         ...(input.initiativeId ? { initiativeId: input.initiativeId } : {}),
         ...(input.effort ? { effort: input.effort } : {}),
         ...(input.run ? { harness: input.run.harness, model: input.run.model } : {}),
@@ -864,7 +867,9 @@ export async function startThread(
       // A member's thread gets a better title than its first line; an event's or a schedule's keeps its own.
       {
         isNew: true,
-        ...(input.origin || input.chiefPassId ? {} : { nameThread: created.title }),
+        ...(input.origin || input.chiefPassId || input.chatOfProjectId
+          ? {}
+          : { nameThread: created.title }),
         ...(input.commandId ? { commandId: input.commandId } : {}),
       },
     ).catch(async (error: unknown) => {

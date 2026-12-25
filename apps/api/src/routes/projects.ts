@@ -12,7 +12,9 @@ import {
   setProjectRepositories,
   updateProject,
 } from '../projects.js'
+import { featuresOfMember, requireFeature } from '../features.js'
 import { LOGO_HEADERS } from '../logos.js'
+import { chatSummary } from '../project-chat.js'
 import { describeSite, readSite } from '../project-sites.js'
 import { parseBody, requireUser, requireWorkspace, type AppEnv } from '../scope.js'
 
@@ -33,6 +35,18 @@ export const projects = new Hono<AppEnv>()
     })
     if (!project) throw new HTTPException(404, { message: 'Project not found' })
     return c.json(project.folder ? await projectDecisions(c.var.scope, project.folder) : [])
+  })
+
+  /** The member's chat of it (docs/project-chat.md), as its page shows it; null: none yet. */
+  .get('/:id/chat', async (c) => {
+    const { db, scope } = c.var
+    requireFeature(await featuresOfMember(scope.memberId, scope.workspaceId), 'project_chat')
+    const project = await db.project.findFirst({
+      where: { id: c.req.param('id') },
+      select: { id: true },
+    })
+    if (!project) throw new HTTPException(404, { message: 'Project not found' })
+    return c.json(await chatSummary(db, project.id, scope.memberId))
   })
 
   /** Its logo. The URL names the version (`?v=`), so a browser keeps it for good. */
