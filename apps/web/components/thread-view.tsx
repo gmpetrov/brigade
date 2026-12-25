@@ -229,7 +229,7 @@ import { inGap, type EventGap } from '@/lib/use-thread-events'
 import { messageRuns, runPlace, type RunEntry } from '@/lib/message-runs'
 import { revealSeq } from '@/lib/reveal'
 import { closeOpenMarkdown, useSmoothText } from '@/lib/stream-text'
-import { pauseLabel, pauses } from '@/lib/thread-times'
+import { duration, pauseLabel, pauses } from '@/lib/thread-times'
 import { useMemberNames } from '@/lib/member-names'
 import { cn } from '@/lib/utils'
 import { FirstTurns, runChanged, turnModelLabel, type TurnRun } from '@/lib/turn-run'
@@ -1882,15 +1882,6 @@ function layoutThread(items: Item[], working: boolean) {
   return Object.assign(laid, { running: steered ?? running, live })
 }
 
-/** "45s", "1m 52s", "2h 5m". */
-function duration(ms: number) {
-  const s = Math.round(ms / 1000)
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return s % 60 ? `${m}m ${s % 60}s` : `${m}m`
-  return m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h`
-}
-
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`)
 
 /** What kind of step a tool call is, by its name in any harness. */
@@ -3022,6 +3013,7 @@ export function ThreadItems({
   eventsWaitingSince,
   computerDown,
   childThreads,
+  projectChildStates,
   drafting = false,
   onRetry,
   admin = false,
@@ -3092,6 +3084,8 @@ export function ThreadItems({
    * Required: left out, every child would show as still working, with no report.
    */
   childThreads: ThreadChild[]
+  /** Project chats show live states inline, with the full list in Project work. */
+  projectChildStates?: ReadonlyMap<string, string>
   /** The person is writing a message: the buttons a teammate suggested step aside, their words win. */
   drafting?: boolean
   /** Tries the turn that failed last again. Unset when they cannot write in the thread. */
@@ -3558,6 +3552,9 @@ export function ThreadItems({
               threadId={child.threadId}
               title={child.title}
               children={childThreads}
+              state={
+                projectChildStates ? (projectChildStates.get(child.threadId) ?? null) : 'working'
+              }
             />
           )
         const restyled = themeChanged(item)

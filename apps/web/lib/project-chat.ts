@@ -47,19 +47,39 @@ export const chatFirst = <T extends { chatOfProjectId?: string | null; startedBy
     : undefined
 
 export function workGroups<
-  T extends { state: import('@brigade/contracts').ProjectWorkRow['state'] },
+  T extends {
+    state: import('@brigade/contracts').ProjectWorkRow['state']
+    queue?: { since: string }
+  },
 >(work: T[]) {
   const groups = [
     { label: 'Needs you', states: ['needs_you', 'failed'] },
-    { label: 'Working', states: ['working', 'waiting', 'needs_parent'] },
+    { label: 'Queued', states: ['queued'], queue: true },
+    { label: 'Ready', states: ['ready'], queue: true },
+    { label: 'Working', states: ['working'] },
     { label: 'In review', states: ['review'] },
-    { label: 'Ready', states: ['ready'] },
+    { label: 'Waiting', states: ['waiting', 'needs_parent'] },
     { label: 'Blocked', states: ['blocked'] },
     { label: 'Paused', states: ['paused'] },
     { label: 'Done', states: ['done'] },
     { label: 'Stopped', states: ['idle', 'cancelled'] },
   ]
   return groups
-    .map((g) => ({ ...g, rows: work.filter((r) => g.states.includes(r.state)) }))
+    .map((g) => {
+      const rows = work.filter((r) => g.states.includes(r.state))
+      // The lead's priorities order Ready. The runner reports no position across computers.
+      if (g.label === 'Queued')
+        rows.sort((a, b) => (a.queue?.since ?? '').localeCompare(b.queue?.since ?? ''))
+      return { ...g, rows }
+    })
     .filter((g) => g.rows.length)
+}
+
+/** Give waiting work its own line, even with many other states to summarize. */
+export function workSummary<T extends { queue?: boolean; rows: unknown[] }>(groups: T[]) {
+  const queue = groups.filter((g) => g.queue)
+  const rest = groups.filter((g) => !g.queue)
+  const visible = rest.length > 3 ? rest.slice(0, 2) : rest
+  const more = rest.slice(visible.length).reduce((sum, g) => sum + g.rows.length, 0)
+  return { queue, visible, more }
 }

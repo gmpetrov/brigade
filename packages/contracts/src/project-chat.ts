@@ -119,6 +119,7 @@ export type RosterThread = {
 
 const STATES: Record<string, string> = {
   working: 'working',
+  queued: 'queued on its computer, not running yet',
   waiting: 'waiting for its own sub-threads',
   needs_you: 'needs the person',
   needs_parent: 'waits for your answer',
@@ -219,7 +220,10 @@ export type ProjectWorkRow = {
   title: string
   teammate: { id: string; name: string }
   parentId: string
-  state: import('./children.js').TreeNodeState | 'ready' | 'blocked' | 'paused' | 'review'
+  state:
+    import('./children.js').TreeNodeState | 'ready' | 'blocked' | 'paused' | 'review' | 'queued'
+  /** The executor is waiting for its computer. A task awaiting assignment is 'ready' instead. */
+  queue?: { reason: 'slot' | 'memory'; since: string; computer: string }
   task?: Omit<ChatTask, 'work'>
   mayManage?: boolean
   lead?: boolean

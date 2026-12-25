@@ -668,6 +668,8 @@ export const ApiToBrowser = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('thread.updated'),
     sessionId: z.string(),
+    /** Lets the lead refresh even before a new worker appears in its list. */
+    rootId: z.string().optional(),
     status: z.string(),
     /** Its computer changed, or a move to another started or ended: fetch the thread again. */
     moved: z.boolean().optional(),

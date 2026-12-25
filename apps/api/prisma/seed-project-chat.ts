@@ -1,9 +1,9 @@
 // The sample workspace's project chat (docs/project-chat.md): Ada's, for the Fall launch, led by
-// Riley: three threads it started (one reported, one that asks her something, one at work), news it
+// Riley: four threads (one reported, one asks her something, one at work, one queued), news it
 // had nothing to say of, and what it told her. Added to the Acme sample once, also to a sample
 // seeded before project chats existed (seed.ts runs it on each preview start).
 import { randomBytes } from 'node:crypto'
-import { inboxLine, inboxNote, type ChildReport } from '@brigade/contracts'
+import { inboxLine, inboxNote, TURN_WAITING_SOURCE, type ChildReport } from '@brigade/contracts'
 import { prisma, type Prisma } from '../src/db.js'
 
 type Draft = { type: string; [key: string]: unknown }
@@ -51,7 +51,7 @@ export async function seedProjectChat() {
   const thread = async (data: {
     title: string
     teammateId: string
-    status: 'idle' | 'running' | 'waiting'
+    status: 'idle' | 'running' | 'waiting' | 'starting'
     startedAt: Date
     /** Between two events, in seconds. */
     pace?: number
@@ -146,6 +146,25 @@ export async function seedProjectChat() {
     startedAt: minutes(95),
     chatOfProjectId: launch.id,
     events: [],
+  })
+
+  const links = await thread({
+    title: 'Check the launch links',
+    chatWork: {
+      chatId: chat.id,
+      requestIds: [1],
+      goal: 'Check the launch links',
+      expected: 'A list of any broken links on the landing page',
+      dependsOn: [],
+      decisions: [],
+    },
+    teammateId: riley.id,
+    status: 'starting',
+    startedAt: minutes(1),
+    parentId: chat.id,
+    events: [
+      { type: 'raw', source: TURN_WAITING_SOURCE, value: { teammateId: riley.id, running: 4 } },
+    ],
   })
 
   const page: ChildReport = {
@@ -312,6 +331,7 @@ export async function seedProjectChat() {
     started(riley.id),
     ...tool(riley.id, 'read_child', { child: landing.id }, { summary: page.summary }),
     ...start(deck, 'Sam'),
+    ...start(links, 'Riley'),
     ...tool(riley.id, 'message_user', { text: 'The landing page is ready.' }, { sent: true }),
     said(
       riley.id,
@@ -361,6 +381,21 @@ async function seedTasks(scope: { organizationId: string; workspaceId: string },
           work: t.chatWork as Prisma.InputJsonValue,
           state: (t.chatWork as { result?: string }).result ? 'done' : 'delegated',
         })),
+      {
+        ...scope,
+        chatId,
+        id: chatId + '-faq',
+        state: 'queued',
+        priority: 'high',
+        work: {
+          chatId,
+          requestIds: [1],
+          goal: 'Proofread the FAQ',
+          expected: 'Final wording for the launch page',
+          dependsOn: [],
+          decisions: [],
+        },
+      },
       {
         ...scope,
         chatId,

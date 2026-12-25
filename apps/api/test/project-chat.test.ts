@@ -602,6 +602,96 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     assert.deepEqual((await read(next.id)).blockedBy, [])
   })
 
+  test('project work follows a computer queue through memory pressure and the actual start', async () => {
+    const { id } = await chat()
+    const { threadId } = await start(id)
+    const work = async () => (await json(await request('/threads/' + id + '/chat/work')))[0]
+    const { browserSocket } = await import('../src/hub.js')
+    const heard: Sent[] = []
+    const dashboard = browserSocket({
+      ...scope,
+      userId: ids.user,
+      memberId: ids.member,
+      role: 'owner',
+    })
+    dashboard.onOpen({
+      send: (raw: string) => heard.push(JSON.parse(raw)),
+      close: () => {},
+    } as never)
+    const changed = () =>
+      until(
+        () =>
+          heard.some(
+            (m) => m.type === 'thread.updated' && m.sessionId === threadId && m.rootId === id,
+          ),
+        'the project work strip to hear of the change',
+      )
+    try {
+      const at = new Date().toISOString()
+      await emit(threadId, {
+        type: 'raw',
+        source: 'turn.waiting',
+        value: { teammateId: ids.cody, running: 4 },
+        at,
+      })
+      const first = await work()
+      assert.equal(first.state, 'queued')
+      assert.deepEqual(first.queue, { reason: 'slot', computer: 'Laptop', since: at })
+      assert.equal(first.task.state, 'delegated')
+      assert.match(await chats.rosterOf(db, id), /queued on its computer/)
+      await changed()
+      heard.length = 0
+      await emit(threadId, { type: 'message.user', text: 'Write the page', memberId: null })
+      assert.equal((await work()).state, 'queued')
+      await changed()
+      heard.length = 0
+      await emit(threadId, { type: 'raw', source: 'turn.memory', value: { teammateId: ids.cody } })
+      assert.equal((await work()).queue.reason, 'memory')
+      await changed()
+      heard.length = 0
+      await emit(threadId, { type: 'turn.started', teammateId: ids.cody, accountId: ids.account })
+      const working = await work()
+      assert.equal(working.state, 'working')
+      assert.equal(working.queue, undefined)
+      assert.doesNotMatch(await chats.rosterOf(db, id), /queued on its computer/)
+      await changed()
+      await emit(threadId, { type: 'raw', source: 'turn.memory', value: { teammateId: ids.cody } })
+      await ends(threadId, { finishReason: 'interrupted' })
+      await emit(threadId, { type: 'message.user', text: 'Retry', memberId: null })
+      assert.equal((await work()).queue, undefined)
+    } finally {
+      dashboard.onClose()
+    }
+  })
+
+  test('a queued lead turn follows only its active task and clears on cancellation', async () => {
+    const { id } = await chat()
+    const create = async (goal: string) =>
+      (await call(id, { name: 'create_project_task', goal, expected: 'Report' })).task
+    const active = await create('Check prices')
+    await create('Check links')
+    await call(id, {
+      name: 'update_project_task',
+      taskId: active.id,
+      version: 1,
+      action: 'activate',
+    })
+    const work = async () => json(await request('/threads/' + id + '/chat/work'))
+    await ends(id)
+    await emit(id, { type: 'raw', source: 'turn.memory', value: { teammateId: ids.riley } })
+    const rows = await work()
+    assert.deepEqual(
+      rows.map((r: any) => r.state),
+      ['queued', 'ready'],
+    )
+    assert.equal(rows[0].queue.reason, 'memory')
+    assert.equal(rows[1].queue, undefined)
+    await emit(id, { type: 'message.cancelled', messageId: 'stopped', memberId: ids.member })
+    const after = await work()
+    assert.equal(after[0].queue, undefined)
+    assert.equal(after[0].state, 'waiting')
+  })
+
   test('a long queue has a bounded summary, complete pages, one notification and a single active task', async () => {
     const { id } = await chat()
     for (let i = 0; i < 21; i++) {

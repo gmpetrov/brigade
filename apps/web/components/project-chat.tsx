@@ -32,7 +32,7 @@ import { QuestionCard, TicketCard } from '@/components/thread-view'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ProjectWork, WorkspaceHold, useChatHold } from '@/components/project-work'
+import { ProjectWork, WorkspaceHold, useChatHold, useProjectWork } from '@/components/project-work'
 import { TicketRow } from '@/components/ticket-row'
 import { api, isList, useApi, type ProjectDetail, type Ticket, type Teammate } from '@/lib/api'
 import { useReplyDraft } from '@/lib/reply-drafts'
@@ -55,6 +55,8 @@ function ChatCard({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const href = `/app/threads/${chat.id}`
+  const work = useProjectWork(chat.id)
+  const queued = work.data?.some((row) => row.lead && row.state === 'queued')
   const working = chat.status === 'running' || chat.status === 'starting'
 
   async function send(e?: FormEvent) {
@@ -91,7 +93,13 @@ function ChatCard({
                   chat.pause ? 'text-warning' : 'text-muted-foreground',
                 )}
               >
-                {chat.pause ? 'Paused' : working ? 'Working' : timeAgo(chat.updatedAt)}
+                {chat.pause
+                  ? 'Paused'
+                  : queued
+                    ? 'Queued'
+                    : working
+                      ? 'Working'
+                      : timeAgo(chat.updatedAt)}
               </span>
             </span>
             {chat.said && (
@@ -103,7 +111,7 @@ function ChatCard({
           <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         </Link>
         <div className="px-2">
-          <ProjectWork threadId={chat.id} hold={hold}>
+          <ProjectWork work={work} hold={hold}>
             <ChatAsks threadId={chat.id} />
           </ProjectWork>
         </div>

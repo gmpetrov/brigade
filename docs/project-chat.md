@@ -104,6 +104,21 @@ details and pause or resume queued work. People can inspect results, message a w
 running thread or retry a failure. The panel shows pull requests waiting on a person
 using the same rules as Today and the same review and merge controls as the thread.
 
+The summary keeps **Queued** and **Ready** visible even when it folds other counts. Open
+Project work to see what each task is waiting for.
+
+- **Queued** means the computer reported a wait for a free slot or memory. Each row shows the
+  computer and time spent waiting for that resource, longest first. A slot on one computer
+  can free up before one on another, so this order does not predict which turn starts next.
+- **Ready** means the lead can pick up or delegate the task. Priority orders this list.
+  **Blocked** names the prerequisites the lead still needs to verify.
+- **Waiting** groups work waiting for the lead or a sub-thread. It is counted separately
+  from **Working**.
+
+The panel, inline sub-thread links and the lead's roster use the runner's recorded queue events.
+Starting a turn clears its wait, even when the thread status stays the same. No change to scheduling
+or concurrency limits is required.
+
 The project page, chat and work panel show one request at a time. The answer goes straight to
 the thread that asked. Approvals use the existing Tickets permissions, preview and resolution
 endpoint. When an action requires the original thread, Open takes you there. Quoted requests,

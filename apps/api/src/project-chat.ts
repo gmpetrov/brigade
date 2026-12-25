@@ -32,7 +32,7 @@ import { HTTPException } from 'hono/http-exception'
 import { audit, type Actor } from './audit.js'
 import { CHIEF_SOURCE, wakeupCommandId } from './chief-order.js'
 import { lockTasks, taskRows, taskRoster, type TaskTx } from './project-tasks.js'
-import { workOf } from './project-work.js'
+import { computerQueue, workOf } from './project-work.js'
 import { lastMessage, parentChanged, treeAtWork, reportOf } from './children.js'
 import { prisma, scoped, Prisma, type Scope, type ScopedDb } from './db.js'
 import { featuresOfMember } from './features.js'
@@ -417,10 +417,12 @@ export async function chatTreeFull(
     : null
 }
 
-const ACTIVE = ['needs_you', 'needs_parent', 'working', 'waiting', 'failed']
+const ACTIVE = ['queued', 'needs_you', 'needs_parent', 'working', 'waiting', 'failed']
 
 const ROSTER_SELECT = {
   chatWork: true,
+  lastSeq: true,
+  computer: { select: { name: true } },
   id: true,
   title: true,
   status: true,
@@ -461,6 +463,7 @@ export async function rosterOf(db: ScopedDb, chatId: string) {
         take: 200,
       })
     : []
+  const waits = await computerQueue([...first, ...second])
   const line = (t: (typeof first)[number], level: number): RosterThread => ({
     id: t.id,
     title: t.title,
@@ -468,15 +471,18 @@ export async function rosterOf(db: ScopedDb, chatId: string) {
     level,
     work: assignments.get(t.id) ?? workOf(t.chatWork, chatId),
     reported: reportOf(t.report)?.summary,
-    state: stateOf({
-      status: t.status,
-      report: t.report,
-      doneAt: t.doneAt,
-      tickets: t.tickets.length,
-      childrenAtWork: second.filter(
-        (s) => s.parentId === t.id && (s.status === 'starting' || s.status === 'running'),
-      ).length,
-    }),
+    state:
+      waits.has(t.id) && !t.tickets.length
+        ? 'queued'
+        : stateOf({
+            status: t.status,
+            report: t.report,
+            doneAt: t.doneAt,
+            tickets: t.tickets.length,
+            childrenAtWork: second.filter(
+              (s) => s.parentId === t.id && (s.status === 'starting' || s.status === 'running'),
+            ).length,
+          }),
     asks: t.tickets.map((a) => a.title),
     pullRequests: t.pullRequests,
     at: t.updatedAt.toISOString(),

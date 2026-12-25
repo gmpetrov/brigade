@@ -1,8 +1,16 @@
 'use client'
 import type { ProjectWorkRow, TaskPriority } from '@brigade/contracts'
-import { ChevronRight, MessageSquare, RotateCcw, Square, Pause, Play } from 'lucide-react'
+import {
+  ChevronRight,
+  ListOrdered,
+  MessageSquare,
+  RotateCcw,
+  Square,
+  Pause,
+  Play,
+} from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isAdmin, TeammateAvatar, useDashboard } from '@/components/dashboard'
 import { PullCard } from '@/components/pull-card'
 import { Button } from '@/components/ui/button'
@@ -16,7 +24,8 @@ import {
 } from '@/components/ui/sheet'
 import { api, isList, useApi } from '@/lib/api'
 import { useLive } from '@/lib/use-live'
-import { workGroups } from '@/lib/project-chat'
+import { workGroups, workSummary } from '@/lib/project-chat'
+import { duration } from '@/lib/thread-times'
 import { cn } from '@/lib/utils'
 
 export function useChatHold(enabled: boolean) {
@@ -68,6 +77,23 @@ export function WorkspaceHold({ hold }: { hold: ReturnType<typeof useChatHold> }
         </p>
       )}
     </div>
+  )
+}
+
+function ComputerWait({ wait }: { wait: NonNullable<ProjectWorkRow['queue']> }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <span className="block text-xs wrap-anywhere">
+      Waiting for {wait.reason === 'memory' ? 'memory' : 'a free slot'} on {wait.computer}
+      <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+        {' · '}
+        {duration(Math.max(0, now - Date.parse(wait.since)))}
+      </span>
+    </span>
   )
 }
 
@@ -132,15 +158,16 @@ function WorkRow({
     }
   }
   const retry = row.status === 'failed'
-  const running = ['running', 'starting'].includes(row.status)
+  const running = !row.queue && ['running', 'starting'].includes(row.status)
   const status = {
     review: 'Waiting for verification',
+    queued: '',
     ready: '',
     paused: '',
     blocked: '',
     failed: 'Failed',
     needs_parent: 'Waiting for the lead',
-    waiting: 'Waiting for sub-threads',
+    waiting: row.lead ? 'Waiting for the lead' : 'Waiting for sub-threads',
     cancelled: 'Cancelled',
     idle: 'Idle',
     needs_you: '',
@@ -158,6 +185,7 @@ function WorkRow({
           <TeammateAvatar teammate={row.teammate} className="size-6 shrink-0" />
           <span className="min-w-0">
             <span className="block text-sm font-medium wrap-anywhere">{row.title}</span>
+            {row.queue && <ComputerWait wait={row.queue} />}
             <span className="block truncate text-xs text-muted-foreground">
               {[
                 row.teammate.name,
@@ -263,7 +291,7 @@ function WorkRow({
           <div className="mt-2 space-y-1.5 wrap-anywhere">
             {work && (
               <>
-                {editTask && (
+                {editTask && !row.queue && (
                   <label className="flex items-center gap-2">
                     Priority
                     <select
@@ -314,18 +342,9 @@ function WorkRow({
   )
 }
 
-export function ProjectWork({
-  threadId,
-  hold,
-  children,
-}: {
-  threadId: string
-  children: ReactNode
-  hold: ReturnType<typeof useChatHold>
-}) {
-  const [open, setOpen] = useState(false)
+export function useProjectWork(threadId: string | null) {
   const work = useApi<ProjectWorkRow[]>(
-    '/threads/' + threadId + '/chat/work',
+    threadId ? '/threads/' + threadId + '/chat/work' : null,
     ['tickets.updated', 'pulls.updated'],
     isList,
   )
@@ -340,40 +359,81 @@ export function ProjectWork({
     [threadId],
   )
   useLive((m) => {
-    if (m.type !== 'thread.updated' || timer.current) return
-    if (m.sessionId !== threadId && !work.data?.some((r) => r.id === m.sessionId)) return
+    if (!threadId || m.type !== 'thread.updated' || timer.current) return
+    if (
+      m.sessionId !== threadId &&
+      m.rootId !== threadId &&
+      !work.data?.some((r) => r.id === m.sessionId)
+    )
+      return
     timer.current = setTimeout(() => {
       timer.current = undefined
       void work.reload()
     }, 200)
   })
-  const groups = workGroups(work.data ?? [])
+  const groups = useMemo(() => workGroups(threadId ? (work.data ?? []) : []), [threadId, work.data])
+  const childStates = useMemo(() => {
+    const labels = new Map<string, string>()
+    for (const { rows, label } of groups)
+      for (const row of rows)
+        if (!row.lead) labels.set(row.id, row.state === 'failed' ? 'failed' : label.toLowerCase())
+    return labels
+  }, [groups])
+  return { ...work, groups, childStates }
+}
+
+export function ProjectWork({
+  work,
+  hold,
+  children,
+}: {
+  work: ReturnType<typeof useProjectWork>
+  children: ReactNode
+  hold: ReturnType<typeof useChatHold>
+}) {
+  const [open, setOpen] = useState(false)
+  const { groups } = work
   const paused = hold.data?.paused
-  const visible = groups.length > 3 ? groups.slice(0, 2) : groups
-  const more = groups.slice(visible.length).reduce((sum, g) => sum + g.rows.length, 0)
+  const summaryId = useId()
+  const { queue, visible, more } = workSummary(groups)
+  const first = queue[0]?.rows[0]
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <button
           type="button"
-          className="mb-1 flex w-full flex-wrap items-center gap-x-2 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent"
+          className="mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent"
           aria-label="Show project work"
+          aria-describedby={summaryId}
         >
-          {paused && <span className="text-warning">Workspace paused</span>}
-          {visible.map(({ label, rows }, i) => (
-            <span key={label} className={cn(label === 'Needs you' && 'font-medium text-warning')}>
-              {i > 0 && <span className="mr-2 text-muted-foreground">·</span>}
-              {rows.length}{' '}
-              {label === 'Needs you'
-                ? rows.length === 1
-                  ? 'needs you'
-                  : 'need you'
-                : label.toLowerCase()}
-            </span>
-          ))}
-          {more > 0 && <span>· {more} more</span>}
-          {!groups.length && 'Project work'}
-          <ChevronRight className="size-3.5" />
+          <span id={summaryId} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {paused && <span className="text-warning">Workspace paused</span>}
+            {visible.map(({ label, rows }, i) => (
+              <span key={label} className={cn(label === 'Needs you' && 'font-medium text-warning')}>
+                {i > 0 && <span className="mr-2 text-muted-foreground">·</span>}
+                {rows.length}{' '}
+                {label === 'Needs you'
+                  ? rows.length === 1
+                    ? 'needs you'
+                    : 'need you'
+                  : label.toLowerCase()}
+              </span>
+            ))}
+            {more > 0 && <span>· {more} more</span>}
+            {!groups.length && 'Project work'}
+            {first && (
+              <span className="flex min-w-0 basis-full items-center gap-2">
+                <ListOrdered aria-hidden className="size-3.5 shrink-0" />
+                <span className="shrink-0 font-medium text-foreground">
+                  {queue.map((g) => g.rows.length + ' ' + g.label.toLowerCase()).join(' · ')}
+                </span>
+                <span className="truncate" title={first.title}>
+                  {first.title}
+                </span>
+              </span>
+            )}
+          </span>
+          <ChevronRight className="ml-auto size-3.5 shrink-0" />
         </button>
       </SheetTrigger>
       <SheetContent className="w-full gap-0 sm:max-w-md">
@@ -401,6 +461,14 @@ export function ProjectWork({
                 <h3 className="px-1 text-[13px] font-semibold">
                   {label} <span className="ml-1 text-muted-foreground">{rows.length}</span>
                 </h3>
+                {label === 'Ready' && (
+                  <p className="px-1 text-xs text-muted-foreground">
+                    For the project lead, in priority order
+                  </p>
+                )}
+                {label === 'Queued' && rows.length > 1 && (
+                  <p className="px-1 text-xs text-muted-foreground">Longest wait first</p>
+                )}
               </li>,
               ...rows.map((row) => (
                 <WorkRow

@@ -55,6 +55,7 @@ test('the work strip groups each thread once, with decisions and failures first'
     'idle',
     'working',
     'ready',
+    'queued',
     'review',
     'paused',
     'blocked',
@@ -69,9 +70,11 @@ test('the work strip groups each thread once, with decisions and failures first'
     workGroups(states.map((state) => ({ state }))).map((group) => [group.label, group.rows.length]),
     [
       ['Needs you', 2],
-      ['Working', 3],
-      ['In review', 1],
+      ['Queued', 1],
       ['Ready', 1],
+      ['Working', 1],
+      ['In review', 1],
+      ['Waiting', 2],
       ['Blocked', 1],
       ['Paused', 1],
       ['Done', 1],
@@ -79,4 +82,32 @@ test('the work strip groups each thread once, with decisions and failures first'
     ],
   )
   assert.deepEqual(workGroups([]), [])
+})
+
+test('the queue stays visible on a busy project with the oldest wait first and ready tasks in priority order', async () => {
+  const { workGroups, workSummary } = await import('../lib/project-chat')
+  const groups = workGroups([
+    { state: 'needs_you' },
+    { state: 'working' },
+    { state: 'done' },
+    { state: 'blocked' },
+    { state: 'ready', title: 'Priority task' },
+    { state: 'queued', title: 'Later', queue: { since: '2026-12-25T10:01:00Z' } },
+    { state: 'ready', title: 'Second' },
+    { state: 'queued', title: 'First', queue: { since: '2026-12-25T10:00:00Z' } },
+  ])
+  const { queue, visible, more } = workSummary(groups)
+  assert.deepEqual(
+    queue.map((g) => [g.label, g.rows.map((r) => r.title)]),
+    [
+      ['Queued', ['First', 'Later']],
+      ['Ready', ['Priority task', 'Second']],
+    ],
+  )
+  assert.deepEqual(
+    visible.map((g) => g.label),
+    ['Needs you', 'Working'],
+  )
+  assert.equal(more, 2)
+  assert.deepEqual(workSummary([]), { queue: [], visible: [], more: 0 })
 })

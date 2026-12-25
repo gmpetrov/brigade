@@ -8,6 +8,9 @@ import {
   type ChatWork,
   type ChatTask,
   PERSON_WORDS_MAX,
+  TURN_MEMORY_SOURCE,
+  TURN_PREPARING_SOURCE,
+  TURN_WAITING_SOURCE,
 } from '@brigade/contracts'
 import { Prisma, prisma, type ScopedDb } from './db.js'
 
@@ -63,6 +66,38 @@ export function workOf(value: unknown, chatId: string) {
   return work?.chatId === chatId ? work : undefined
 }
 
+/** A computer can queue a turn before it reads the message, even on an idle
+ * thread. Read just the latest transition at each scoped thread's checkpoint.
+ * The starter and the worker may be on different computers. */
+export async function computerQueue(
+  threads: { id: string; status: string; lastSeq: number; computer: { name: string } }[],
+) {
+  const live = threads.filter(
+    (t) => t.lastSeq && ['starting', 'running', 'idle'].includes(t.status),
+  )
+  const queue = new Map<string, NonNullable<ProjectWorkRow['queue']>>()
+  if (!live.length) return queue
+  const names = new Map(live.map((t) => [t.id, t.computer.name]))
+  const waits = await prisma.$queryRaw<{ id: string; source: string; at: Date }[]>`
+    SELECT t.id, e.source, e.at
+    FROM (VALUES ${Prisma.join(live.map((t) => Prisma.sql`(${t.id}, ${t.lastSeq}::int)`))}) AS t(id, head)
+    CROSS JOIN LATERAL (
+      SELECT at, CASE WHEN type='raw' THEN data->>'source' END AS source FROM "SessionEvent"
+      WHERE "sessionId" = t.id AND seq <= t.head AND (
+        type IN ('turn.started', 'turn.completed', 'error', 'control.changed', 'message.cancelled')
+        OR (type = 'raw' AND data->>'source' IN (${TURN_WAITING_SOURCE}, ${TURN_MEMORY_SOURCE}, ${TURN_PREPARING_SOURCE}))
+      )
+      ORDER BY seq DESC LIMIT 1
+    ) AS e WHERE e.source IN (${TURN_WAITING_SOURCE}, ${TURN_MEMORY_SOURCE})`
+  for (const w of waits)
+    queue.set(w.id, {
+      reason: w.source === TURN_MEMORY_SOURCE ? 'memory' : 'slot',
+      since: w.at.toISOString(),
+      computer: names.get(w.id)!,
+    })
+  return queue
+}
+
 /** Both levels, including reviews. Pulls use the same waiting rules as Today.
  * Skip the tree's file and usage queries on the hot path above the composer. */
 export async function projectWork(
@@ -77,6 +112,7 @@ export async function projectWork(
       id: true,
       title: true,
       status: true,
+      lastSeq: true,
       report: true,
       doneAt: true,
       chatWork: true,
@@ -85,7 +121,7 @@ export async function projectWork(
       startedByMemberId: true,
       othersMayPrompt: true,
       controlledByMemberId: true,
-      computer: { select: { kind: true } },
+      computer: { select: { kind: true, name: true } },
       _count: { select: { tickets: { where: { status: 'open' } } } },
       pullRequests: { where: waitingNow, select: { repository: true, number: true, title: true } },
     },
@@ -97,11 +133,25 @@ export async function projectWork(
   const lead = await db.session.findFirstOrThrow({
     where: { id: chatId },
     select: {
+      id: true,
+      status: true,
+      chatPause: true,
+      lastSeq: true,
+      computer: { select: { name: true } },
       startedByMemberId: true,
       controlledByMemberId: true,
       teammate: { select: { id: true, name: true } },
     },
   })
+  const queue = await computerQueue(
+    !lead.chatPause && tasks.some((t) => t.state === 'active') ? [...rows, lead] : rows,
+  )
+  const leadState = (): ProjectWorkRow['state'] => {
+    if (lead.chatPause || lead.status === 'paused') return 'paused'
+    if (lead.status === 'failed') return 'failed'
+    if (lead.status === 'waiting') return 'needs_you'
+    return lead.status === 'running' || lead.status === 'starting' ? 'working' : 'waiting'
+  }
   const linked = new Map(tasks.map((t) => [t.threadId, t]))
   const manage = lead.startedByMemberId === scope.memberId && !lead.controlledByMemberId
   const result: ProjectWorkRow[] = []
@@ -115,7 +165,7 @@ export async function projectWork(
           ? 'blocked'
           : 'ready'
         : task.state === 'active'
-          ? 'working'
+          ? leadState()
           : task.state === 'delegated'
             ? row?.state === 'done'
               ? 'review'
@@ -159,6 +209,14 @@ export async function projectWork(
     result.push(task ? describe(task, row) : row)
   }
   for (const task of tasks) if (!task.threadId) result.push(describe(task))
+  for (const row of result) {
+    if (row.state === 'needs_you' || (row.lead && row.task?.state !== 'active')) continue
+    const wait = queue.get(row.lead ? chatId : row.id)
+    if (wait) {
+      row.state = 'queued'
+      row.queue = wait
+    }
+  }
   const order = new Map(tasks.map((t, i) => [t.id, i]))
   const rank = (r: ProjectWorkRow) => order.get(r.task?.id ?? '') ?? tasks.length
   return result.sort((a, b) => rank(a) - rank(b))

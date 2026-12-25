@@ -144,7 +144,7 @@ import {
   ParentLink,
   QueuedReports,
 } from '@/components/thread-children'
-import { ProjectWork, useChatHold } from '@/components/project-work'
+import { ProjectWork, useChatHold, useProjectWork } from '@/components/project-work'
 import { ChatAsks, ChatPaused } from '@/components/project-chat'
 import { TicketRow } from '@/components/ticket-row'
 import { useThreadOutputs } from '@/components/thread-outputs'
@@ -372,9 +372,9 @@ export function ThreadConversation({
   const fetched = useApi<Thread>(`/threads/${id}`)
   // Taking control or handing it back shows here at once, while the API takes it.
   const thread = { ...fetched, data: useControlled(fetched.data) }
-  const hold = useChatHold(
-    !!thread.data?.chatOfProjectId && !!me.features?.includes('project_chat'),
-  )
+  const projectChat = !!thread.data?.chatOfProjectId && !!me.features?.includes('project_chat')
+  const hold = useChatHold(projectChat)
+  const projectWork = useProjectWork(projectChat ? id : null)
   const controlPending = useControlPending(id)
   const computers = useApi<ComputersResponse>('/computers')
   const accounts = useApi<Account[]>('/accounts')
@@ -2491,6 +2491,7 @@ export function ThreadConversation({
                       />
                     )}
                     childThreads={t.chatOfProjectId ? [] : t.children}
+                    projectChildStates={t.chatOfProjectId ? projectWork.childStates : undefined}
                     {...(t.mayPrompt
                       ? {
                           onSideAction: (messageId: string, action: SideAction) =>
@@ -2626,9 +2627,11 @@ export function ThreadConversation({
               />
               {t.chatOfProjectId && (
                 <>
-                  <ProjectWork threadId={t.id} hold={hold}>
-                    <ChatAsks threadId={t.id} />
-                  </ProjectWork>
+                  {projectChat && (
+                    <ProjectWork work={projectWork} hold={hold}>
+                      <ChatAsks threadId={t.id} />
+                    </ProjectWork>
+                  )}
                   {!me.features?.includes('project_chat') && (
                     <p className="px-2 text-sm text-muted-foreground">
                       Project chat is disabled. Your threads remain available.

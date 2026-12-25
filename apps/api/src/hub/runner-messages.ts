@@ -9,6 +9,9 @@ import {
   RETRY_RECOVER_WINDOW_MS,
   RETRY_RESUME_PROTOCOL,
   SIDE_CHAT_PROTOCOL,
+  TURN_MEMORY_SOURCE,
+  TURN_PREPARING_SOURCE,
+  TURN_WAITING_SOURCE,
   RunnerToApi,
   type AgentEvent,
   type ApiToRunner,
@@ -956,9 +959,31 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     if ((status === 'failed') !== (session.status === 'failed'))
       void noteThreadFailed(session).catch(console.error)
     hub.broadcast({ type: 'events', events: fresh }, session.id)
-    // Its status changed, or its preview did: the sidebar marks a thread with one up.
-    if (status !== session.status || fresh.some((e) => e.event.type === 'preview.changed'))
-      hub.broadcast({ type: 'thread.updated', sessionId: session.id, status })
+    // The project work panel also follows the computer queue. Entering it and
+    // actually starting a turn can both leave the thread's status unchanged.
+    const queueChanged =
+      (session.chatOfProjectId || session.parentId) &&
+      fresh.some(
+        ({ event }) =>
+          event.type === 'turn.started' ||
+          event.type === 'message.cancelled' ||
+          event.type === 'turn.completed' ||
+          (event.type === 'raw' &&
+            [TURN_WAITING_SOURCE, TURN_MEMORY_SOURCE, TURN_PREPARING_SOURCE].includes(
+              event.source,
+            )),
+      )
+    if (
+      status !== session.status ||
+      queueChanged ||
+      fresh.some((e) => e.event.type === 'preview.changed')
+    )
+      hub.broadcast({
+        type: 'thread.updated',
+        sessionId: session.id,
+        status,
+        ...(session.parentId && { rootId: session.rootId ?? session.parentId }),
+      })
     // A preview that stopped for good: its public address stops working.
     notePreviewEvents(session.id, fresh)
     // A move waiting on the turn goes once it ends.
