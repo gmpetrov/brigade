@@ -2111,6 +2111,90 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       JSON.stringify({ task: result.task?.state, worker: (await row(threadId)).status }),
     )
   })
+  test('a refused attempt to resume a chat cannot change library access', async () => {
+    const { id } = await chat()
+    await ends(id, { waiting: true })
+    await emit(
+      id,
+      {
+        type: 'question.answered',
+        questionId: 'color',
+        teammateId: ids.riley,
+        memberId: ids.member,
+        projectInputId: randomUUID(),
+        answer: { action: 'declined' },
+      },
+      {
+        type: 'error',
+        beforeProjectTurn: true,
+        teammateId: ids.riley,
+        message: 'Admission failed',
+      },
+    )
+    const userId = 'admin-' + suffix
+    const memberId = 'admin-member-' + suffix
+    await prisma.user.create({ data: { id: userId, email: userId + '@test.local', name: 'Admin' } })
+    await prisma.member.create({
+      data: { id: memberId, userId, organizationId: ids.org, role: 'admin' },
+    })
+    const before = await db.teammate.update({
+      where: { id: ids.riley },
+      data: { libraryAccess: 'read' },
+    })
+    try {
+      const ticket = await db.ticket.create({
+        data: {
+          sessionId: id,
+          type: 'request',
+          title: 'Library access',
+          payload: {
+            source: 'harness',
+            requestId: randomUUID(),
+            teammateId: ids.riley,
+            asks: [
+              { id: 'grant', type: 'access', kind: 'library', library: { scope: 'read_write' } },
+            ],
+          },
+        } as never,
+      })
+      const { answerTicket } = await import('../src/decide.js')
+      const answer = {
+        action: 'answered',
+        replies: { grant: { type: 'access', granted: true, libraryScope: 'library' } },
+      } as const
+      await assert.rejects(
+        answerTicket({ ...scope, memberId, userId, role: 'admin' }, ticket.id, answer),
+        { status: 403 },
+      )
+      assert.equal(
+        (await db.teammate.findFirstOrThrow({ where: { id: ids.riley } })).libraryAccess,
+        before.libraryAccess,
+      )
+      assert.equal((await db.ticket.findFirstOrThrow({ where: { id: ticket.id } })).status, 'open')
+      const from = sent.length
+      await answerTicket(
+        { ...scope, memberId: ids.member, userId: ids.user, role: 'owner' },
+        ticket.id,
+        answer,
+      )
+      assert.deepEqual(
+        sent
+          .slice(from)
+          .filter((m) => m.thread?.sessionId === id)
+          .map((m) => m.type),
+        ['thread.retry', 'thread.ticket'],
+      )
+      assert.equal(
+        (await db.teammate.findFirstOrThrow({ where: { id: ids.riley } })).libraryAccess,
+        'read_write',
+      )
+    } finally {
+      await db.teammate.update({ where: { id: ids.riley }, data: { libraryAccess: 'read_write' } })
+      await prisma.member.delete({ where: { id: memberId } })
+      await prisma.user.delete({ where: { id: userId } })
+    }
+  })
+
   test('a denied retry of a turn that started with a decision can be retried again', async () => {
     const { id } = await chat()
     await ends(id, { waiting: true })
@@ -2150,6 +2234,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     later: 'A new answer after a restart delivers the earlier blocked answer first',
     pair: 'Retry delivers two blocked messages exactly once in their own turns',
     grouped: 'Retry keeps joined messages together on a runner without the log',
+    local: 'Retry reads the whole group once from the original runner log',
     same: 'Retry keeps both accepted answers when paused during the first preflight',
     restart: 'Retry keeps both accepted answers across restarts and a second pause',
     deferred: 'Retry restores an answer released by approval but paused before delivery',
@@ -2163,7 +2248,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       const later = mode === 'later'
       const pair = mode === 'pair'
       const leading = mode === 'leading' || pair
-      const grouped = mode === 'grouped'
+      const local = mode === 'local'
+      const grouped = mode === 'grouped' || local
       const mixed = mode === 'mixed' || grouped
       const write = mode === 'write'
       const { id } = await chat()
@@ -2220,7 +2306,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           attachments: { deliver: async () => [] },
           context: { memoryFor: () => ({ workspace: '', teammate: '' }) },
         } as never)
-        if (!pair) {
+        if (!pair && !local) {
           runner.note = async () => 1
           runner.catchUp = async () => (write ? freshText : '')
         }
@@ -2384,7 +2470,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           return command
         }
         const firstRetry = await retry(
-          restart || write || deferred || grouped ? makeRunner() : runner,
+          restart || write || deferred || mode === 'grouped' ? makeRunner() : runner,
         )
         if (restart) {
           assert.deepEqual(received, [ids.riley + '/color'])
@@ -2398,7 +2484,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         if (mixed || write || pair) expected.push(ids.riley + '/prompt')
         assert.deepEqual(received, expected)
         if (leading || mixed || write) assert.ok(texts[0]?.includes(freshText))
-        if (grouped) assert.ok(texts[0]?.includes(freshText + '\n\n' + more))
+        if (local) assert.ok(texts[0]?.includes(more))
+        if (grouped && !local) assert.ok(texts[0]?.includes(freshText + '\n\n' + more))
         if (pair) {
           assert.equal(texts[0]?.includes(more), false)
           assert.ok(texts[1]?.includes(more))

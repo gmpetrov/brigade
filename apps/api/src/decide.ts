@@ -353,6 +353,9 @@ async function answerClaimed(
       for (const teammateId of new Set(teammates))
         credentialHolders.push({ credentialId, teammateId })
   }
+  // A workspace admin can grant access but cannot resume another
+  // member's pending project work. Resolve that before changing access.
+  await resumeProjectInputs(db, thread, scope.memberId)
   for (const [i, account] of accounts.entries())
     await grantAccount(db, scope, holders[i]!.id, account, grants[i]!.app.scope)
   for (const [i, grant] of libraryGrants.entries())
@@ -370,7 +373,6 @@ async function answerClaimed(
     throw new HTTPException(409, {
       message: 'This ticket is being answered, or was just answered. Reload to see it.',
     })
-  await resumeProjectInputs(db, thread, scope.memberId)
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
     type: 'thread.ticket',
     commandId: randomUUID(),
