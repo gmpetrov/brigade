@@ -125,6 +125,8 @@ import {
   requireChatStart,
   resumeChat,
 } from '../project-chat.js'
+import { projectWork } from '../project-work.js'
+import { checkChat } from '../project-chat-hold.js'
 import { projectWhere, usableProject } from '../projects.js'
 import { localPreviewUrl } from '../preview-gateway.js'
 import {
@@ -811,6 +813,16 @@ export const threads = new Hono<AppEnv>()
     return c.json(await threadTree(c.var.db, c.var.scope.workspaceId, thread))
   })
 
+  .get('/:id/chat/work', async (c) => {
+    const { db, scope } = c.var
+    const chat = await db.session.findFirst({
+      where: { id: c.req.param('id'), chatOfProjectId: { not: null } },
+      select: { id: true },
+    })
+    if (!chat) throw new HTTPException(404, { message: 'Project chat not found' })
+    return c.json(await projectWork(db, scope, chat.id))
+  })
+
   /** What a project chat's threads wait on a person for, answered from the chat (docs/project-chat.md). */
   .get('/:id/asks', async (c) => {
     const thread = await c.var.db.session.findFirst({
@@ -833,6 +845,9 @@ export const threads = new Hono<AppEnv>()
     const { scope, db } = c.var
     const thread = await loadThread(db, c.req.param('id'))
     requireMayPrompt(scope, thread)
+    await checkChat(thread)
+    if (thread.chatPause !== 'stopped')
+      throw new HTTPException(409, { message: 'Only a stopped chat can resume.' })
     await resumeChat(scope, thread)
     await flushInbox(thread.id)
     return c.json({ ok: true })
@@ -1703,6 +1718,7 @@ export const threads = new Hono<AppEnv>()
     const { scope, db } = c.var
     const thread = await loadThread(db, c.req.param('id'))
     requireMayPrompt(scope, thread)
+    if (isChat(thread)) await checkChat(thread)
     await requireGuestRoom(c.var.userId, scope.workspaceId)
     const refused = thread.status === 'waiting' ? await waitingRefusal(db, thread) : undefined
     if (refused) throw new HTTPException(409, { message: refused })

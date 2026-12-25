@@ -48,3 +48,27 @@ test('on a project, the member’s own chat comes first; another member’s stay
   assert.equal(chatFirst(shown, undefined, 'me'), undefined)
   assert.equal(chatFirst(shown, 'p', 'eve'), undefined)
 })
+
+test('the work strip groups each thread once, with decisions and failures first', async () => {
+  const { workGroups } = await import('../lib/project-chat')
+  const states = [
+    'idle',
+    'working',
+    'needs_parent',
+    'done',
+    'needs_you',
+    'waiting',
+    'failed',
+    'cancelled',
+  ] as const
+  assert.deepEqual(
+    workGroups(states.map((state) => ({ state }))).map((group) => [group.label, group.rows.length]),
+    [
+      ['Needs you', 2],
+      ['Working', 3],
+      ['Done', 1],
+      ['Stopped', 2],
+    ],
+  )
+  assert.deepEqual(workGroups([]), [])
+})

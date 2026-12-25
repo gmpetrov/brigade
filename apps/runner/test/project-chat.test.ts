@@ -28,6 +28,7 @@ const seats: { news?: { said: boolean; ended: boolean }; parkTimer?: NodeJS.Time
 const out: AgentEvent[] = []
 const threads = new Threads({
   concurrency: 4,
+  callSchedule: async (id: string) => ({ allowed: id !== 'suspended' }),
   emit: (_: string, event: AgentEvent) => out.push(event),
   folders: {
     arrive: async () => undefined,
@@ -140,6 +141,16 @@ async function turn(
   return out.slice(from).find((e) => e.type === 'turn.completed') as { quiet?: true }
 }
 
+test('a project turn already on the runner respects a workspace pause before calling a model', async () => {
+  const before = told.length
+  const from = out.length
+  await prompt('suspended', 'Queued before the pause', 'm1', { roster: 'None' })
+  await until(
+    () => out.slice(from).some((e) => e.type === 'error' && e.message.includes('paused')),
+    'workspace hold',
+  )
+  assert.equal(told.length, before)
+})
 test('each turn of a chat starts with its roster; any other thread’s does not', async () => {
   await turn('roster', 'Ship it', 'm1', [ended()])
   assert.match(told.at(-1)!, /None yet\.\n\nShip it$/)
@@ -251,4 +262,38 @@ test('a chat’s lead is told how to lead, and never to declare it done; other t
   const other = text({})
   assert.match(other, /^## Done$/m)
   assert.doesNotMatch(other, /You lead|message_user|end_turn/)
+})
+
+test('only leads can select request IDs and save project decisions', async () => {
+  const calls: unknown[] = []
+  const send = async ({ operation }: { operation: unknown }) => {
+    calls.push(operation)
+    return {}
+  }
+  const { startedThreadTools } = await import('../src/harness/tools.js')
+  const ordinary = childTools(send, { child: false })
+  assert.equal(ordinary.project_requests, undefined)
+  assert.equal(ordinary.update_project_work, undefined)
+  const tools = {
+    ...childTools(send, { child: false, chat: true }),
+    ...startedThreadTools(send, { playbook: false, chat: true }),
+  }
+  assert.equal(tools.start_thread, undefined)
+  const ops = [
+    {
+      name: 'start_child',
+      title: 'Brief',
+      instructions: 'Draft copy',
+      expected: 'A draft',
+      requestIds: [1, 6],
+      dependsOn: ['a'],
+    },
+    { name: 'message_thread', threadId: 'b', text: 'Shorter', requestIds: [10] },
+    { name: 'project_requests', before: 10 },
+    { name: 'update_project_work', threadId: 'b', decision: 'Use the short version' },
+  ]
+  for (const { name, ...input } of ops) {
+    await tools[name]!.execute!(input as never, { toolCallId: name, messages: [] } as never)
+  }
+  assert.deepEqual(calls, [{ ...ops[0], wait: true }, ...ops.slice(1)])
 })

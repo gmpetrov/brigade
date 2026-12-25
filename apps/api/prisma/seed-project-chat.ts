@@ -51,6 +51,7 @@ export async function seedProjectChat() {
     /** Between two events, in seconds. */
     pace?: number
     events: Draft[]
+    chatWork?: Prisma.InputJsonValue
     chatOfProjectId?: string
     parentId?: string
     report?: Prisma.InputJsonValue
@@ -155,6 +156,15 @@ export async function seedProjectChat() {
   }
   const landing = await thread({
     title: 'Landing page for Acme Teams',
+    chatWork: {
+      chatId: chat.id,
+      requestIds: [1],
+      goal: 'Launch Acme Teams',
+      expected: 'A mobile landing page with roles, prices and FAQ',
+      dependsOn: [],
+      decisions: ['Show both monthly and annual prices per seat.'],
+      result: page.summary,
+    },
     teammateId: riley.id,
     status: 'idle',
     startedAt: minutes(92),
@@ -188,6 +198,14 @@ export async function seedProjectChat() {
   ]
   const newsletter = await thread({
     title: 'Launch newsletter',
+    chatWork: {
+      chatId: chat.id,
+      requestIds: [1],
+      goal: 'Announce Acme Teams',
+      expected: 'A newsletter ready for approval',
+      dependsOn: [],
+      decisions: [],
+    },
     teammateId: maya.id,
     status: 'waiting',
     startedAt: minutes(91),
@@ -216,6 +234,14 @@ export async function seedProjectChat() {
 
   const deck = await thread({
     title: 'Sales deck',
+    chatWork: {
+      chatId: chat.id,
+      requestIds: [1],
+      goal: 'Equip the sales team',
+      expected: 'A ten-slide deck',
+      dependsOn: [landing.id],
+      decisions: ['Use the same prices as the landing page.'],
+    },
     teammateId: sam.id,
     status: 'running',
     startedAt: minutes(9),

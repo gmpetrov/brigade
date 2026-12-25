@@ -107,10 +107,22 @@ export type SubthreadWake = z.infer<typeof SubthreadWake>
 
 /** The child operations of a teammate's schedule tools, sent by the runner and checked by the API. */
 export const ChildOperations = [
+  z.object({ name: z.literal('project_requests'), before: z.number().int().positive().optional() }),
+  z.object({
+    name: z.literal('update_project_work'),
+    threadId: Text.max(64),
+    expected: Text.max(500).optional(),
+    decision: Text.max(500).optional(),
+    dependsOn: z.array(Text.max(64)).max(12).optional(),
+    result: Text.max(500).optional(),
+  }),
   z.object({
     name: z.literal('start_child'),
     title: Text.max(120),
     instructions: Text.max(20_000),
+    requestIds: z.array(z.number().int().positive()).min(1).max(8).optional(),
+    expected: Text.max(500).optional(),
+    dependsOn: z.array(Text.max(64)).max(12).optional(),
     /** A teammate's id or name; unset: the teammate calling. */
     teammate: z.string().max(200).optional(),
     /** Wait for its report with the others: woken once they all reported. */
@@ -286,7 +298,7 @@ export function childPrompt(input: {
   parentTitle: string
   instructions: string
   inputs?: ChildInputs
-  /** From a project's chat: the person's latest message there, as they wrote it. */
+  /** From a project's chat: the messages behind this work, quoted by the API. */
   personWords?: string
 }) {
   return (

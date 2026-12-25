@@ -614,7 +614,14 @@ function createAgent(
                   ...ALWAYS_LOADED,
                   // A project chat's lead uses these in nearly every turn.
                   ...(spec.chat
-                    ? [...Object.keys(chatTools), 'start_child', 'read_child', 'message_thread']
+                    ? [
+                        ...Object.keys(chatTools),
+                        'project_requests',
+                        'update_project_work',
+                        'start_child',
+                        'read_child',
+                        'message_thread',
+                      ]
                     : []),
                   ...machineToolsInView(spec, machine),
                   ...(chief ? [PROPOSE_TEAM_TOOL] : []),
@@ -673,7 +680,7 @@ function createAgent(
         // Threads it starts at the top, and writes in later; a playbook's run starts none outside it
         // and writes only in its children (the API refuses them too).
         ...defer(
-          startedThreadTools(callSchedule, { playbook: !!spec.playbook }),
+          startedThreadTools(callSchedule, { playbook: !!spec.playbook, chat: !!spec.chat }),
           'brigade_threads',
           'Start standalone threads and send messages to other threads.',
         ),
@@ -718,7 +725,9 @@ function createAgent(
           'brigade_children',
           'Sub-threads: start, list, read, cancel and follow child threads.',
           // A lead starts and answers threads in nearly every turn.
-          spec.chat ? new Set(['start_child', 'read_child']) : REPORT_ONLY,
+          spec.chat
+            ? new Set(['start_child', 'read_child', 'project_requests', 'update_project_work'])
+            : REPORT_ONLY,
         ),
         // Reviews of its pull requests, a child thread's too, which reports once its review is done; a
         // playbook decides.

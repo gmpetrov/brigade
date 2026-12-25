@@ -19,8 +19,9 @@ Code: `packages/contracts/src/project-chat.ts` (limits, the inbox's prompt, the 
 
 - A thread like any other (`Session`), with `chatOfProjectId`: one per member and project, named
   “<project> chat”. A second one is refused (409). It stays in its project and is never done.
-- It starts from the project's page (Project chat beside New thread), on the teammate and computer
-  the person picks. A computer whose runner is older than `PROJECT_CHAT_PROTOCOL` is refused.
+- The project's page opens on the chat. New thread starts independent work, and Back to project
+  chat returns to the lead. The person chooses the teammate and computer. A runner older than
+  `PROJECT_CHAT_PROTOCOL` cannot start a chat.
 - Its threads are sub-threads (`origin` child) on two levels, as elsewhere.
 
 ## The inbox
@@ -40,21 +41,38 @@ prompt**, once the lead is at rest: at its turn's end, or at the minute's tick.
 
 In a turn the person started, the lead replies as usual. In one its news started, the person reads
 only what it sends with `message_user`; the rest folds into “Worked…”. With nothing to tell, it calls
-`end_turn`: the turn is **quiet** (`turn.completed.quiet`). It folds to one line, “2 updates, nothing
-for you · why”, notifies nobody, and does not make the thread unread. A news turn that ends with
+`end_turn`: the turn is **quiet** (`turn.completed.quiet`). Consecutive quiet turns fold into one
+“2 background updates” line. Expand it for the reason and the work. They send no notification
+and leave a read chat read. A news turn that ends with
 neither is asked for a reply, as any turn (`ReplyWatch`); one with either is not.
 
-Each turn starts with the **roster**: every thread the chat leads, its state, what it asks and its
-pull requests, read from the database then. The lead goes by it, not by memory.
+## Requests and memory
 
-A brief it writes (`start_child`) comes with the person's latest message, word for word, so a detail
-the lead left out is not lost. It may pick a thread's `model` and `effort`.
+The lead looks up the chat owner's messages with `project_requests` (12 at a time). It selects
+the IDs for this particular job, including clarifications, in `start_child.requestIds`. A single
+owner message is unambiguous. With several, the API refuses to pick one. It verifies those event
+sequences in this chat and quotes them in order, marking excerpts for long requests. A report
+cannot supply a request ID of its own. The lead can choose the thread's model and effort.
 
-## Questions
+Each direct thread keeps its goal, expected result, dependencies, decisions, request IDs and
+verified result in `Session.chatWork`. Follow-ups via `message_thread` can link further owner
+messages. The lead records changes with `update_project_work`. These notes inform the lead's
+planning. It decides when prerequisites are ready. Each prompt includes a bounded roster of
+recent work (up to 40 rows), its state, notes, reports, open asks and pull requests. The lead can
+retrieve full notes via `read_child` even after conversation compaction. Taking a thread back
+clears the association and its chat notes. Its own conversation stays intact.
 
-Questions and tickets its threads open show in the chat, above the message box, one at a time (`GET
-/threads/:id/asks`). An answer goes straight to the thread that asked, without a turn of the lead.
-Approvals and other tickets show by title, to open in their thread.
+## Project work and decisions
+
+The project page and chat both show a compact count of threads. Open it for Needs you, Working,
+Done and Stopped. Both levels appear. A person can inspect results, send instructions directly,
+stop a running thread or retry a failure. The panel shows pull requests waiting on a person
+using the same rules as Today and the same review and merge controls as the thread.
+
+The project page, chat and work panel show one request at a time. The answer goes straight to
+the thread that asked. Approvals use the existing Tickets permissions, preview and resolution
+endpoint. When an action requires the original thread, Open takes you there. Quoted requests,
+reports and saved decisions never substitute for an approval.
 
 ## Limits
 
@@ -77,6 +95,13 @@ The inbox is held, and nothing is lost, while (`chatPaused`):
 - `failed`: its last turn failed, until it is tried again or the person writes.
 - `limit`: `CHAT_NEWS_TURNS` was reached, until the person writes.
 
+An owner or admin can pause all project chats from Project work. This persists on the workspace,
+blocks new chats, handovers, lead prompts and delegation, and requests an interrupt for active
+leads. A disconnected computer may not receive the interrupt immediately. Runners check
+`project_turn` before invoking a lead, including locally queued turns and retries. A turn blocked
+there shows a retryable error. Existing threads continue independently. Reports stay pending.
+Resume lets the next tick drain pending reports. Individual stops, errors and limits still apply.
+
 ## Handing over and taking back
 
 - “Hand to the project chat” in a thread's menu puts it under the member's chat of its project: the
@@ -91,11 +116,15 @@ The inbox is held, and nothing is lost, while (`chatPaused`):
 | ------------------------------- | ----------------------------------------------------------------- |
 | `POST /threads` (`projectChat`) | Starts the member's chat of `projectId`                           |
 | `GET /projects/:id/chat`        | Its state for the project's page, or null                         |
+| `GET /threads/:id/chat/work`    | Threads and their decisions, results and waiting pull requests    |
+| `GET /projects/chat/hold`       | Read the workspace pause                                          |
+| `PUT /projects/chat/hold`       | Pause or resume orchestration for this workspace (owner/admin)    |
 | `GET /threads/:id/asks`         | What its threads wait on a person for                             |
 | `POST /threads/:id/chat/resume` | Goes on after Stop                                                |
 | `PUT /threads/:id/chat`         | Hands a thread to the chat (`on: true`), or takes it back (false) |
 
 ## Closing the experiment
 
-Turning the flag off hides the way in (the page's tab, the menu, the start); chats already started go
-on as they are. To end one, delete it: its threads stay.
+Pause the workspace first to interrupt active leads. Removing the feature flag hides the entry
+point and blocks further turns for existing chats as well. The flag alone does not interrupt an
+already running model. Neither action deletes work. To end one chat, delete it. Its threads stay.

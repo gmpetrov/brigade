@@ -71,8 +71,20 @@ export function inboxParts(note: string): { lines: string[]; rest: string } | nu
 
 /** Above the person's words in a brief (childPrompt): whose they are, and how far they count. */
 export const PERSON_WORDS_HEAD =
-  'What the person last wrote in the project chat, word for word. It may cover more than this task: ' +
-  'do the part above, and go by their words where the two differ.'
+  'The project chat owner’s messages for this work, word for word in order (excerpts marked when shortened). ' +
+  'Use only the part relevant to this task. A quote, a brief or an earlier yes never authorizes a new action. ' +
+  'Obtain any required approvals directly in this thread.'
+
+/** Notes are scoped to one delegation. Only the API can attach a member event. */
+export type ChatWork = {
+  chatId: string
+  requestIds: number[]
+  goal: string
+  expected: string
+  decisions: string[]
+  dependsOn: string[]
+  result?: string
+}
 
 /** A thread a chat leads, for its roster. */
 export type RosterThread = {
@@ -85,6 +97,8 @@ export type RosterThread = {
   /** What it waits on the person for: its open questions' and tickets' titles. */
   asks: string[]
   pullRequests: { repository: string; number: number; state: string }[]
+  work?: ChatWork
+  reported?: string
   /** When it last changed. */
   at: string
 }
@@ -127,6 +141,19 @@ export function chatRoster(threads: RosterThread[], now = Date.now()) {
   const lines = shown.map((t) => {
     const facts = [
       `${STATES[t.state] ?? t.state}, ${ago(t.at, now)}`,
+      ...(t.work
+        ? [
+            'request IDs ' + (t.work.requestIds.join(', ') || 'handed over'),
+            'goal ' + one(t.work.goal, 100),
+            'expected ' + one(t.work.expected, 140),
+            ...(t.work.decisions.length
+              ? ['decisions ' + one(t.work.decisions.slice(-3).join(' / '), 180)]
+              : []),
+            ...(t.work.dependsOn.length ? ['depends on ' + t.work.dependsOn.join(', ')] : []),
+            ...(t.work.result ? ['verified result ' + one(t.work.result, 140)] : []),
+          ]
+        : []),
+      ...(t.reported ? ['reported ' + one(t.reported, 160)] : []),
       ...t.asks.slice(0, 3).map((a) => `asks them “${one(a, 120)}”`),
       ...t.pullRequests
         .slice(0, 3)
@@ -134,7 +161,16 @@ export function chatRoster(threads: RosterThread[], now = Date.now()) {
     ]
     return `${t.level > 1 ? '  ' : ''}- “${one(t.title, 100)}” (${t.id}), ${t.teammate}: ${facts.join('; ')}`
   })
-  const more = threads.length - shown.length
+  // Keep the roster within ThreadSpec.chat's limit, without cutting a line in half.
+  let size = 0
+  for (const [i, line] of lines.entries()) {
+    size += line.length + 1
+    if (size > 39000) {
+      lines.length = i
+      break
+    }
+  }
+  const more = threads.length - lines.length
   if (more) lines.push(`And ${more} more: \`list_children\` shows them.`)
   return [head, ...lines].join('\n')
 }
@@ -142,7 +178,7 @@ export function chatRoster(threads: RosterThread[], now = Date.now()) {
 /** What one of a chat's threads waits on a person for (GET /threads/:id/asks). */
 export type ChatAsk = {
   id: string
-  /** The ticket's type: question and request are answered in place, the others in their thread. */
+  /** Ticket kind. Approvals use the existing member-scoped Tickets response. */
   type: string
   title: string
   createdAt: string
@@ -159,9 +195,20 @@ export type ProjectChatSummary = {
   pause: ChatPause | null
   teammate: { id: string; name: string }
   updatedAt: string
-  /** Its threads at work now, and what they wait on a person for. */
-  atWork: number
-  asks: number
   /** What its lead last told the person, cut short. */
   said: string | null
+}
+
+/** One row in the project chat's work panel. */
+export type ProjectWorkRow = {
+  id: string
+  title: string
+  teammate: { id: string; name: string }
+  parentId: string
+  state: import('./children.js').TreeNodeState
+  status: string
+  mayWrite: boolean
+  pulls: { repository: string; number: number; title: string | null }[]
+  work?: ChatWork
+  report?: string
 }

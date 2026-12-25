@@ -9,6 +9,7 @@
 import { OUTBOX_PROTOCOL, piAccountRuns, PI_KEYS_ONLY, type ApiToRunner } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { chiefGateOf, chiefOpenIn, keepForPass, keepInOrder, passOfCommand } from './chief-order.js'
+import { chatHeld } from './project-chat-hold.js'
 import { prisma, scoped } from './db.js'
 import { goalOpenIn } from './goals.js'
 import { noteFailure } from './ops/failures.js'
@@ -274,12 +275,21 @@ export async function asOfNow(computerId: string, message: DurableCommand) {
       movedAt: true,
       movedFrom: true,
       movedSeq: true,
+      workspaceId: true,
+      startedByMemberId: true,
+      chatOfProjectId: true,
       computer: { select: { kind: true, name: true } },
       side: true,
       parentId: true,
       parent: { select: { computerId: true, move: true } },
     },
   })
+  if (
+    (message.type === 'thread.prompt' || message.type === 'thread.retry') &&
+    session?.chatOfProjectId &&
+    (await chatHeld(session.workspaceId, session.startedByMemberId))
+  )
+    return null
   // A side chat works in its thread's folder (docs/side-panel.md): no new turn goes once that
   // thread is moving or gone elsewhere. Kept before this check, so a move that began meanwhile
   // saw it pending and waits for it (sideChatsAtWork): once expired, it goes on (movesOn). A

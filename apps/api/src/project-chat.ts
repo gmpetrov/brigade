@@ -6,6 +6,7 @@
 // Its inbox: what comes for it (its threads' reports, a wake-up it set, a merge, a reply) is kept as
 // wake-ups, as for any thread, but never queues behind its turn. Once the lead is at rest, all of it
 // goes in one prompt (flushInbox). Held while the chat is paused, until the person writes.
+import { randomUUID } from 'node:crypto'
 import {
   CHAT_HELPERS_AT_WORK,
   CHAT_NEWS_TURNS,
@@ -20,20 +21,22 @@ import {
   forPeople,
   inboxNote,
   isInboxLine,
-  PERSON_WORDS_MAX,
   PROJECT_CHAT_PROTOCOL,
   type ProjectChatSummary,
   REPORT_MAX,
   type RosterThread,
 } from '@brigade/contracts'
+import { chatHeld, workspaceHold, HOLD_MESSAGE } from './project-chat-hold.js'
+
 import { HTTPException } from 'hono/http-exception'
 import { audit, type Actor } from './audit.js'
 import { CHIEF_SOURCE, wakeupCommandId } from './chief-order.js'
-import { lastMessage, parentChanged, treeAtWork } from './children.js'
+import { workOf } from './project-work.js'
+import { lastMessage, parentChanged, treeAtWork, reportOf } from './children.js'
 import { prisma, scoped, Prisma, type Scope, type ScopedDb } from './db.js'
 import { featuresOfMember } from './features.js'
 import { GOAL_SOURCE } from './goals.js'
-import { hubs, threadUpdated } from './hub.js'
+import { hubs, threadUpdated, projectsUpdated } from './hub.js'
 import type { WorkspaceScope } from './scope.js'
 import { loadThread } from './thread-spec.js'
 import { stateOf } from './thread-tree.js'
@@ -67,6 +70,7 @@ export const goesAlone = (sourceId: string | null) =>
 export const CHAT_HELD = {
   chatOfProjectId: { not: null },
   OR: [
+    { workspace: { projectChatsPaused: true } },
     { chatPause: { not: null } },
     { status: { in: ['failed', 'starting', 'running', 'paused'] } },
   ],
@@ -93,25 +97,19 @@ async function atRest(db: ScopedDb, thread: { id: string; status: string }) {
   return last?.type === 'turn.completed'
 }
 
-/** When a person last wrote in the thread, and what. */
-async function lastWords(db: ScopedDb, sessionId: string) {
-  const [row] = await prisma.$queryRaw<{ at: Date; text: string | null }[]>`
-    SELECT at, data->>'text' AS text FROM "SessionEvent"
+/** When a person last wrote in the thread. */
+async function lastWords(sessionId: string) {
+  const [row] = await prisma.$queryRaw<{ at: Date }[]>`
+    SELECT at FROM "SessionEvent"
     WHERE "sessionId" = ${sessionId} AND type = 'message.user' AND data->>'memberId' IS NOT NULL
     ORDER BY seq DESC LIMIT 1`
   return row ?? null
 }
 
-/** The person's latest message in a chat, for the briefs of the threads it starts. */
-export async function personWords(db: ScopedDb, chatId: string) {
-  const text = (await lastWords(db, chatId))?.text?.trim()
-  return text ? clipReport(text, PERSON_WORDS_MAX) : undefined
-}
-
 /** The turns its inbox started since the person last wrote, in the last 24 hours at most. */
 async function newsTurns(db: ScopedDb, chatId: string) {
   const day = Date.now() - DAY_MS
-  const since = new Date(Math.max(day, (await lastWords(db, chatId))?.at.getTime() ?? 0))
+  const since = new Date(Math.max(day, (await lastWords(chatId))?.at.getTime() ?? 0))
   const groups = await db.wakeup.findMany({
     where: { sessionId: chatId, status: 'fired', batchId: { not: null }, firedAt: { gt: since } },
     distinct: ['batchId'],
@@ -216,7 +214,7 @@ export async function flushInbox(sessionId: string): Promise<void> {
   const waiting = await db.wakeup.count({
     where: { sessionId, status: 'pending', wakeAt: { lte: now } },
   })
-  if (!waiting) return
+  if (!waiting || (await chatHeld(scope.workspaceId, thread.startedByMemberId))) return
   if ((await newsTurns(db, sessionId)) >= CHAT_NEWS_TURNS) return pauseChat(scope, thread, 'limit')
   const group = await claim(db, sessionId, now)
   if (!group.length) return
@@ -330,7 +328,7 @@ export async function chatAtTop(db: ScopedDb, rootId: string) {
 
 /** Why a chat's lead may start no thread now, before its tree is counted; null when it may. */
 export async function startRefusal(
-  db: ScopedDb,
+  db: Pick<ScopedDb, 'session'>,
   chat: { id: string; chatPause?: string | null; status: string },
 ) {
   // Failed says nothing here: a call comes from a turn at work.
@@ -371,6 +369,7 @@ export async function chatTreeFull(
 const ACTIVE = ['needs_you', 'needs_parent', 'working', 'waiting', 'failed']
 
 const ROSTER_SELECT = {
+  chatWork: true,
   id: true,
   title: true,
   status: true,
@@ -414,6 +413,8 @@ export async function rosterOf(db: ScopedDb, chatId: string) {
     title: t.title,
     teammate: t.teammate.name,
     level,
+    work: workOf(t.chatWork, chatId),
+    reported: reportOf(t.report)?.summary,
     state: stateOf({
       status: t.status,
       report: t.report,
@@ -455,6 +456,8 @@ export async function requireChatStart(
 ) {
   if (!(await featuresOfMember(scope.memberId, scope.workspaceId)).has('project_chat'))
     throw new HTTPException(404, { message: 'Project chat is not open to you' })
+  if (await workspaceHold(scope.workspaceId))
+    throw new HTTPException(409, { message: HOLD_MESSAGE })
   if (await chatOf(db, projectId, scope.memberId))
     throw new HTTPException(409, { message: 'You already have a chat for this project.' })
   const protocol = await hubs
@@ -476,6 +479,8 @@ export async function handToChat(db: ScopedDb, scope: WorkspaceScope, threadId: 
   const thread = await loadThread(db, threadId)
   if (!(await featuresOfMember(scope.memberId, scope.workspaceId)).has('project_chat'))
     throw new HTTPException(404, { message: 'Project chat is not open to you' })
+  if (await workspaceHold(scope.workspaceId))
+    throw new HTTPException(409, { message: HOLD_MESSAGE })
   if (thread.startedByMemberId !== scope.memberId)
     throw new HTTPException(403, {
       message: 'Only the member who started this thread can hand it over',
@@ -517,6 +522,14 @@ export async function handToChat(db: ScopedDb, scope: WorkspaceScope, threadId: 
       where: { id: thread.id, parentId: null, origin: 'member' },
       data: {
         parentId: chat.id,
+        chatWork: {
+          chatId: chat.id,
+          requestIds: [],
+          goal: thread.title,
+          expected: thread.title,
+          dependsOn: [],
+          decisions: [],
+        },
         rootId: chat.id,
         origin: 'child',
         parentTeammateId: chat.teammateId,
@@ -569,6 +582,7 @@ async function release(db: ScopedDb, scope: Scope, actor: Actor, chatId: string,
       data: {
         parentId: null,
         rootId: null,
+        chatWork: Prisma.DbNull,
         origin: 'member',
         parentTeammateId: null,
         awaited: false,
@@ -717,27 +731,13 @@ export async function chatSummary(
     },
   })
   if (!chat) return null
-  const [atWork, asks, said] = await Promise.all([
-    db.session.count({
-      where: {
-        parentId: chat.id,
-        origin: 'child',
-        archivedAt: null,
-        status: { in: ['starting', 'running'] },
-      },
-    }),
-    chatAsks(db, chat.id, () => true),
-    // What it last told the person: message_user's words, or an answer to them.
-    lastSaid(chat.id),
-  ])
+  const said = await lastSaid(chat.id)
   return {
     id: chat.id,
     status: chat.status,
     pause: chatPaused(chat),
     teammate: chat.teammate,
     updatedAt: chat.updatedAt.toISOString(),
-    atWork,
-    asks: asks.length,
     said: said ? clipReport(said, 600) : null,
   }
 }
@@ -756,4 +756,49 @@ async function lastSaid(chatId: string) {
               AND t.type = 'turn.completed' AND t.seq > m.seq AND t.seq < e.seq)))
     ORDER BY m.seq DESC LIMIT 1`
   return row?.text?.trim() || null
+}
+
+/** One switch across every member's chats. Stop current leads, leave their
+ * children alone. On release the normal tick drains each unpaused inbox. */
+export async function setWorkspaceHold(db: ScopedDb, scope: WorkspaceScope, paused: boolean) {
+  const { count } = await prisma.workspace.updateMany({
+    where: {
+      id: scope.workspaceId,
+      organizationId: scope.organizationId,
+      projectChatsPaused: !paused,
+    },
+    data: { projectChatsPaused: paused },
+  })
+  if (!count) return { paused, unreachable: 0 }
+  const hub = hubs.get(scope.workspaceId)
+  await hub.broadcast(projectsUpdated)
+  await audit({
+    ...scope,
+    actor: { type: 'member', id: scope.memberId },
+    action: 'workspace.project_chats',
+    target: { type: 'workspace', id: scope.workspaceId },
+    data: { paused },
+  })
+  let unreachable = 0
+  if (paused) {
+    const active = await db.session.findMany({
+      where: {
+        chatOfProjectId: { not: null },
+        status: { in: ['running', 'starting', 'waiting', 'failed'] },
+      },
+      select: { id: true, computer: { select: { id: true, kind: true, workspaceId: true } } },
+    })
+    for (const chat of active) {
+      if (!(await workspaceHold(scope.workspaceId))) break
+      const sent = await hub
+        .dispatch(chat.computer, {
+          type: 'thread.interrupt',
+          commandId: randomUUID(),
+          sessionId: chat.id,
+        })
+        .catch(() => 'offline')
+      if (sent !== 'sent') unreachable++
+    }
+  }
+  return { paused, unreachable }
 }

@@ -374,6 +374,136 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     assert.equal(prompts(id).length, 2)
   })
 
+  test('interleaved requests retain the right source and structured work across turns', async () => {
+    const { id } = await chat('Revise billing.')
+    await emit(
+      id,
+      { type: 'message.user', text: 'Write the newsletter.', memberId: ids.member },
+      { type: 'message.user', text: 'Use Checkout for billing.', memberId: ids.member },
+      { type: 'message.user', text: 'A report, not a request', memberId: null },
+    )
+    const { requests } = await call(id, { name: 'project_requests' })
+    assert.equal(requests.length, 3)
+    assert.match((await start(id)).error, /requestIds/)
+    assert.match((await start(id, { requestIds: [(await row(id)).lastSeq] })).error, /requestIds/)
+    const billing = await start(id, {
+      requestIds: [requests[0].id, requests[2].id],
+      expected: 'A working checkout',
+    })
+    assert.ok(billing.threadId, JSON.stringify(billing))
+    await until(() => prompts(billing.threadId).length > 0, 'billing')
+    const text = prompts(billing.threadId)[0]!.text
+    assert.match(text, /Revise billing.*Use Checkout/s)
+    assert.doesNotMatch(text, /newsletter/)
+    const letter = await start(id, { requestIds: [requests[1].id], dependsOn: [billing.threadId] })
+    assert.ok(letter.threadId, JSON.stringify(letter))
+    const update = {
+      name: 'update_project_work',
+      threadId: letter.threadId,
+      decision: 'Launch on Tuesday',
+    }
+    assert.match((await call(id, { ...update, threadId: id })).error, /currently lead/)
+    assert.match((await call(letter.threadId, update)).error, /Only a project chat/)
+    await Promise.all([call(id, update), call(id, { ...update, decision: 'English only' })])
+    const work = (await call(id, { name: 'read_child', threadId: letter.threadId })).work
+    assert.deepEqual(work.requestIds, [requests[1].id])
+    assert.deepEqual(work.dependsOn, [billing.threadId])
+    assert.deepEqual(work.decisions.sort(), ['English only', 'Launch on Tuesday'])
+    assert.match(await chats.rosterOf(db, id), /English only/)
+    await emit(id, { type: 'message.user', text: 'Send me only a draft.', memberId: ids.member })
+    const more = await call(id, { name: 'project_requests' })
+    const { messageThread } = await import('../src/started-threads.js')
+    const follow = await inWorkspaceHub(ids.workspace, async () =>
+      messageThread(
+        db,
+        scope,
+        await row(id),
+        { id: ids.riley, name: 'Riley' },
+        { threadId: letter.threadId, text: 'Draft only', requestIds: [more.requests[0].id] },
+      ),
+    )
+    assert.ok('ok' in follow, JSON.stringify(follow))
+    await until(() => prompts(letter.threadId).length === 2, 'linked clarification')
+    assert.match(prompts(letter.threadId)[1]!.text, /Send me only a draft/)
+    assert.doesNotMatch(prompts(letter.threadId)[1]!.text, /Checkout/)
+    const panel = await json(await request('/threads/' + id + '/chat/work'))
+    assert.equal(panel.length, 2)
+    assert.deepEqual(panel.find((r: any) => r.id === letter.threadId).work.requestIds, [
+      requests[1].id,
+      more.requests[0].id,
+    ])
+    assert.equal((await request('/threads/' + letter.threadId + '/chat/work')).status, 404)
+    await request('/threads/' + letter.threadId + '/chat', 'PUT', { on: false })
+    assert.equal((await row(letter.threadId)).chatWork, null)
+  })
+
+  test('a workspace hold blocks existing leads and new starts, keeps reports and preserves individual stops', async () => {
+    const first = await chat()
+    const second = await chat()
+    const child = await start(first.id)
+    await chats.pauseChat(scope, await row(second.id), 'stopped')
+    const canRun = async () => {
+      const { handleScheduleCall } = await import('../src/schedules.js')
+      let allowed: boolean | undefined
+      await handleScheduleCall(
+        { computerId: ids.computer, ...scope },
+        {
+          type: 'schedule.call',
+          callId: randomUUID(),
+          sessionId: first.id,
+          teammateId: ids.riley,
+          operation: { name: 'project_turn' },
+        },
+        (m) => {
+          if (m.type === 'connector.result' && m.ok)
+            allowed = (m.output as { allowed: boolean }).allowed
+        },
+      )
+      return allowed
+    }
+    assert.equal(await canRun(), true)
+    const hold = (paused: boolean) => request('/projects/chat/hold', 'PUT', { paused })
+    try {
+      await prisma.member.update({ where: { id: ids.member }, data: { role: 'member' } })
+      try {
+        assert.equal((await hold(true)).status, 403)
+      } finally {
+        await prisma.member.update({ where: { id: ids.member }, data: { role: 'owner' } })
+      }
+      assert.equal((await hold(true)).status, 200)
+      assert.ok(sent.some((m) => m.type === 'thread.interrupt' && m.sessionId === first.id))
+      assert.ok(!sent.some((m) => m.type === 'thread.interrupt' && m.sessionId === child.threadId))
+      assert.equal((await json(await request('/projects/chat/hold'))).paused, true)
+      assert.equal(await canRun(), false)
+      assert.match((await start(first.id)).error, /paused/)
+      assert.equal(
+        (await request('/threads/' + first.id + '/messages', 'POST', { text: 'Next' })).status,
+        409,
+      )
+      await ends(first.id, { finishReason: 'interrupted' })
+      await report(child.threadId, 'Pending result.')
+      await until(async () => (await waitingFor(first.id)) === 1, 'held report')
+      await inWorkspaceHub(ids.workspace, () => wakeups.fireDueWakeups(ids.workspace))
+      assert.equal(prompts(first.id).length, 1)
+    } finally {
+      await hold(false)
+    }
+    assert.equal(await canRun(), true)
+    await inWorkspaceHub(ids.workspace, () => wakeups.fireDueWakeups(ids.workspace))
+    await until(() => prompts(first.id).length === 2, 'resume')
+    assert.equal((await row(second.id)).chatPause, 'stopped')
+    await flag(false)
+    try {
+      assert.match((await start(first.id)).error, /paused/)
+      assert.equal(
+        (await request('/threads/' + first.id + '/messages', 'POST', { text: 'Hey' })).status,
+        409,
+      )
+    } finally {
+      await flag(true)
+    }
+  })
+
   test('a report read in full is not told again', async () => {
     const { id } = await chat()
     const a = await start(id)
@@ -636,6 +766,9 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         ['approval', 'Send the email', a.threadId, true, false],
       ],
     )
+    const work = await json(await request('/threads/' + id + '/chat/work'))
+    assert.equal(work.length, 2)
+    assert.ok(work.every((r: any) => r.state === 'needs_you' && r.mayWrite))
     const answered = await request(`/threads/${deep.threadId}/answers`, 'POST', {
       questionId: 'q1',
       answer: { action: 'answered', answers: { colour: { optionIds: ['red'] } } },

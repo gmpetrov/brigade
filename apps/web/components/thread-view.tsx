@@ -2717,15 +2717,20 @@ function NothingToTell({
     <Collapsible className="flex min-w-0 flex-col gap-4">
       <CollapsibleTrigger className="group flex max-w-full items-center gap-1 self-start text-left text-xs text-muted-foreground hover:text-foreground">
         <span className="flex-none tabular-nums">
-          {news > 0 ? `${plural(news, '1 update', 'updates')}, nothing for you` : 'Nothing for you'}
+          {news > 0
+            ? plural(news, '1 background update', 'background updates')
+            : 'Background updates'}
         </span>
-        {reason && <span className="min-w-0 truncate">· {reason}</span>}
+
         <ChevronRight
           className="size-3 flex-none transition-transform group-data-[state=open]:rotate-90"
           aria-hidden
         />
       </CollapsibleTrigger>
-      <CollapsibleContent className="flex flex-col gap-4">{children}</CollapsibleContent>
+      <CollapsibleContent className="flex flex-col gap-4">
+        {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
+        {children}
+      </CollapsibleContent>
     </Collapsible>
   )
 }

@@ -1520,6 +1520,32 @@ export class Threads {
           (await seat.harness.keepsAnswer(turn))
         )
           return
+        // A lead may already be queued locally or resuming after a restart.
+        // Confirm that the workspace still allows it before spending a model turn.
+        if (spec.chat) {
+          const permission = (await this.options
+            .callSchedule(spec.sessionId, me, {
+              operation: { name: 'project_turn' },
+              toolCallId: turnId,
+              toolName: 'project_turn',
+              input: {},
+            })
+            .catch(() => null)) as { allowed?: boolean } | null
+          if (this.stopping) return
+          if (permission?.allowed !== true) {
+            this.settleFailure(thread)
+            this.options.emit(spec.sessionId, {
+              type: 'error',
+              at: new Date().toISOString(),
+              teammateId: me,
+              message:
+                permission?.allowed === false
+                  ? 'Project chats are paused. Retry after they resume.'
+                  : 'Could not check whether project chats are paused. Retry when connected.',
+            })
+            return
+          }
+        }
         thread.failed?.quotaProbe?.start()
         turnStarted = true
         if (thread.running?.turnId === turnId) thread.running.started = true

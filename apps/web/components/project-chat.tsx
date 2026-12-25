@@ -12,7 +12,15 @@ import {
   type QuestionAnswer,
   type TicketAnswer,
 } from '@brigade/contracts'
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, CirclePause, Play } from 'lucide-react'
+import {
+  Plus,
+  ArrowUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CirclePause,
+  Play,
+} from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -24,30 +32,24 @@ import { QuestionCard, TicketCard } from '@/components/thread-view'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { api, isList, useApi, type ProjectDetail, type Teammate } from '@/lib/api'
+import { ProjectWork, WorkspaceHold, useChatHold } from '@/components/project-work'
+import { TicketRow } from '@/components/ticket-row'
+import { api, isList, useApi, type ProjectDetail, type Ticket, type Teammate } from '@/lib/api'
 import { useReplyDraft } from '@/lib/reply-drafts'
-import { useRememberedFlag } from '@/lib/use-remembered'
+
 import { cn } from '@/lib/utils'
 
-/** "3 threads at work · 1 question for you", or how it stands with neither. */
-function chatLine(chat: ProjectChatSummary) {
-  const parts = [
-    chat.atWork > 0 && `${chat.atWork} thread${chat.atWork === 1 ? '' : 's'} at work`,
-    chat.asks > 0 && `${chat.asks} question${chat.asks === 1 ? '' : 's'} for you`,
-    chat.pause === 'stopped'
-      ? 'Paused'
-      : chat.pause === 'limit'
-        ? 'Waits for a word from you'
-        : chat.pause === 'failed'
-          ? 'Its last turn failed'
-          : null,
-  ].filter(Boolean)
-  return parts.length ? parts.join(' · ') : `Quiet since ${timeAgo(chat.updatedAt)}`
-}
-
 /** The member's chat on its project's page: where it stands, what it last told them, and a box. */
-function ChatCard({ chat, project }: { chat: ProjectChatSummary; project: ProjectDetail }) {
+function ChatCard({
+  chat,
+  project,
+  hold,
+}: {
+  chat: ProjectChatSummary
+  project: ProjectDetail
+  hold: ReturnType<typeof useChatHold>
+}) {
+  const paused = hold.data?.paused
   const router = useRouter()
   const [text, setText] = useReplyDraft(chat.id)
   const [busy, setBusy] = useState(false)
@@ -57,7 +59,7 @@ function ChatCard({ chat, project }: { chat: ProjectChatSummary; project: Projec
 
   async function send(e?: FormEvent) {
     e?.preventDefault()
-    if (!text.trim() || busy) return
+    if (!text.trim() || busy || paused) return
     setBusy(true)
     setError(undefined)
     try {
@@ -73,64 +75,74 @@ function ChatCard({ chat, project }: { chat: ProjectChatSummary; project: Projec
   }
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-3xl p-0 shadow-sm">
-      <Link
-        href={href}
-        className="flex items-start gap-3 px-4 pt-4 pb-3 transition-colors hover:bg-accent/60"
-      >
-        <TeammateAvatar teammate={chat.teammate} className="size-8 flex-none" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex min-w-0 items-baseline gap-2 text-sm">
-            <span className="shrink-0 font-semibold">{chat.teammate.name}</span>
-            <span
-              className={cn(
-                'min-w-0 truncate text-xs',
-                chat.asks > 0 || chat.pause ? 'text-warning' : 'text-muted-foreground',
-              )}
-            >
-              {working && chat.atWork === 0 && chat.asks === 0 ? 'Working' : chatLine(chat)}
+    <div className="flex flex-col gap-2">
+      <Card className="gap-0 overflow-hidden rounded-3xl p-0 shadow-sm">
+        <Link
+          href={href}
+          className="flex items-start gap-3 px-4 pt-4 pb-3 transition-colors hover:bg-accent/60"
+        >
+          <TeammateAvatar teammate={chat.teammate} className="size-8 flex-none" />
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="flex min-w-0 items-baseline gap-2 text-sm">
+              <span className="shrink-0 font-semibold">{chat.teammate.name}</span>
+              <span
+                className={cn(
+                  'min-w-0 truncate text-xs',
+                  chat.pause ? 'text-warning' : 'text-muted-foreground',
+                )}
+              >
+                {chat.pause ? 'Paused' : working ? 'Working' : timeAgo(chat.updatedAt)}
+              </span>
             </span>
+            {chat.said && (
+              <span className="line-clamp-3 text-sm wrap-anywhere text-muted-foreground">
+                {mentionsToText(chat.said).replace(/[*_`#>]+/g, '')}
+              </span>
+            )}
           </span>
-          {chat.said && (
-            <span className="line-clamp-3 text-sm wrap-anywhere text-muted-foreground">
-              {mentionsToText(chat.said).replace(/[*_`#>]+/g, '')}
-            </span>
-          )}
-        </span>
-        <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      </Link>
-      <form
-        onSubmit={(e) => void send(e)}
-        data-composer-frame
-        className="relative flex items-end gap-1 border-t p-2"
-      >
-        <div className="min-w-0 flex-1">
-          <Composer
-            bare
-            rows={1}
-            threadId={chat.id}
-            value={text}
-            onChange={setText}
-            onSubmit={() => void send()}
-            disabled={busy}
-            typeToFocus
-            placeholder={`Tell ${chat.teammate.name} what’s next for ${project.name}`}
-          />
+          <ChevronRight aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        </Link>
+        <div className="px-2">
+          <ProjectWork threadId={chat.id} hold={hold}>
+            <ChatAsks threadId={chat.id} />
+          </ProjectWork>
         </div>
-        {text.trim() && (
-          <Button
-            size="icon-sm"
-            className="mb-1 rounded-full [&_svg:not([class*='size-'])]:size-5"
-            disabled={busy}
-            aria-label={busy ? 'Sending…' : 'Send'}
-            tooltip={busy ? 'Sending…' : 'Send (↵)'}
+        {!paused && (
+          <form
+            onSubmit={(e) => void send(e)}
+            data-composer-frame
+            className="relative flex items-end gap-1 border-t p-2"
           >
-            <ArrowUp aria-hidden />
-          </Button>
+            <div className="min-w-0 flex-1">
+              <Composer
+                bare
+                rows={1}
+                threadId={chat.id}
+                value={text}
+                onChange={setText}
+                onSubmit={() => void send()}
+                disabled={busy}
+                typeToFocus
+                placeholder={`Tell ${chat.teammate.name} what’s next for ${project.name}`}
+              />
+            </div>
+            {text.trim() && (
+              <Button
+                size="icon-sm"
+                className="mb-1 rounded-full [&_svg:not([class*='size-'])]:size-5"
+                disabled={busy}
+                aria-label={busy ? 'Sending…' : 'Send'}
+                tooltip={busy ? 'Sending…' : 'Send (↵)'}
+              >
+                <ArrowUp aria-hidden />
+              </Button>
+            )}
+          </form>
         )}
-      </form>
-      {error && <p className="px-4 pb-3 text-sm text-destructive-text">{error}</p>}
-    </Card>
+        {error && <p className="px-4 pb-3 text-sm text-destructive-text">{error}</p>}
+      </Card>
+      <ChatAsks threadId={chat.id} />
+    </div>
   )
 }
 
@@ -143,7 +155,9 @@ export function ProjectBox({ project }: { project: ProjectDetail }) {
   const on = !!me.features?.includes('project_chat')
   const [chosen, choose] = useLastTeammate()
   const teammate = teammates.find((t) => t.id === chosen) ?? teammates[0]
-  const [alone, setAlone] = useRememberedFlag('brigade.project.new-thread', false)
+  const [independent, setIndependent] = useState<string>()
+  const alone = independent === project.id
+  const hold = useChatHold(on)
   const chat = useApi<ProjectChatSummary | null>(on ? `/projects/${project.id}/chat` : null, [
     'thread.updated',
     'tickets.updated',
@@ -170,21 +184,38 @@ export function ProjectBox({ project }: { project: ProjectDetail }) {
   if (!on) return box(false)
   return (
     <div className="flex flex-col gap-2">
-      <Tabs
-        value={alone ? 'thread' : 'chat'}
-        onValueChange={(value) => setAlone(value === 'thread')}
-        className="gap-0"
-      >
-        <TabsList className="group-data-[orientation=horizontal]/tabs:h-8">
-          <TabsTrigger value="chat">Project chat</TabsTrigger>
-          <TabsTrigger value="thread">New thread</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <h2 className="text-sm font-semibold">{alone ? 'New thread' : 'Project chat'}</h2>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          className="text-muted-foreground"
+          onClick={() => setIndependent(alone ? undefined : project.id)}
+        >
+          {alone ? (
+            'Back to project chat'
+          ) : (
+            <>
+              <Plus />
+              New thread
+            </>
+          )}
+        </Button>
+      </div>
+      {!alone && hold.error && <p role="alert">{hold.error.message}</p>}
+      {!alone && hold.data?.paused && (
+        <p className="px-1 text-sm text-muted-foreground">
+          Project chats are paused across this workspace. Existing threads continue.
+        </p>
+      )}
       {alone ? (
         box(false)
       ) : chat.data ? (
-        <ChatCard chat={chat.data} project={project} />
-      ) : chat.data === undefined && !chat.error ? (
+        <ChatCard key={chat.data.id} chat={chat.data} project={project} hold={hold} />
+      ) : chat.error ? (
+        <p role="alert">{chat.error.message}</p>
+      ) : hold.data?.paused ? null : chat.data === undefined ? (
         <Skeleton className="h-28 w-full rounded-3xl" />
       ) : (
         <>
@@ -195,6 +226,7 @@ export function ProjectBox({ project }: { project: ProjectDetail }) {
           </p>
         </>
       )}
+      {!alone && (!chat.data || hold.data?.paused) && <WorkspaceHold hold={hold} />}
     </div>
   )
 }
@@ -260,6 +292,44 @@ function AskCard({
   teammates: Teammate[]
   onAnswered: () => unknown
 }) {
+  const { me } = useDashboard()
+  const tickets = useApi<Ticket[]>(
+    ask.type === 'approval' || ask.type === 'cap' ? '/tickets' : null,
+    ['tickets.updated'],
+    isList,
+  )
+  const [error, setError] = useState('')
+  const ticket = tickets.data?.find(
+    (t) => t.id === ask.id && t.session?.id === ask.thread.id && t.status === 'open',
+  )
+  if (ticket && me.role !== 'viewer')
+    return (
+      <div className="rounded-2xl border text-sm">
+        <ul>
+          <TicketRow
+            me={me}
+            ticket={ticket}
+            onResolve={async (id, approved, always, edited) => {
+              setError('')
+              try {
+                await api('/tickets/' + id + '/resolve', {
+                  body: { approved, ...(always ? { always } : {}), ...(edited ? { edited } : {}) },
+                })
+                void onAnswered()
+              } catch (e) {
+                setError((e as Error).message)
+                throw e
+              }
+            }}
+          />
+        </ul>
+        {error && (
+          <p role="alert" className="px-4 pb-2 text-destructive-text">
+            {error}
+          </p>
+        )}
+      </div>
+    )
   const answer = (path: string, body: object) =>
     api(`/threads/${ask.thread.id}/${path}`, { body }).then(() => void onAnswered())
   const payload = ask.payload as {
@@ -330,7 +400,14 @@ export function ChatAsks({ threadId }: { threadId: string }) {
   )
   const [at, setAt] = useState<string>()
   const [folded, setFolded] = useState(false)
+  const [resolved, setResolved] = useState<{ id: string; remaining: string[] }>()
   const list = asks.data ?? []
+  if (asks.error)
+    return (
+      <p role="alert" className="text-xs text-destructive-text">
+        {asks.error.message}
+      </p>
+    )
   if (!list.length) return null
   // The one shown was answered: the first of those left.
   const i = Math.max(
@@ -338,6 +415,19 @@ export function ChatAsks({ threadId }: { threadId: string }) {
     list.findIndex((a) => a.id === at),
   )
   const ask = list[i]!
+  if (
+    resolved &&
+    !list.some((t) => t.id === resolved.id) &&
+    list.some((t) => resolved.remaining.includes(t.id))
+  )
+    return (
+      <div role="status" className="mb-2 flex items-center justify-between gap-2 px-2 text-sm">
+        <span>Answer sent</span>
+        <Button variant="outline" size="xs" onClick={() => setResolved(undefined)}>
+          Next request <ChevronRight />
+        </Button>
+      </div>
+    )
   const step = (by: number, label: string, icon: ReactNode) => (
     <Button
       type="button"
@@ -384,7 +474,15 @@ export function ChatAsks({ threadId }: { threadId: string }) {
       </div>
       {!folded && (
         <div className="max-h-[45vh] overflow-y-auto">
-          <AskCard key={ask.id} ask={ask} teammates={teammates} onAnswered={asks.reload} />
+          <AskCard
+            key={ask.id}
+            ask={ask}
+            teammates={teammates}
+            onAnswered={() => {
+              if (list.length > 1) setResolved({ id: ask.id, remaining: list.map((a) => a.id) })
+              return asks.reload()
+            }}
+          />
         </div>
       )}
     </section>

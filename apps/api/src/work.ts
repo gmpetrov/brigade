@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   type AgentEvent,
+  type ChatWork,
   type Effort,
   loginName,
   loginOf,
@@ -20,6 +21,7 @@ import { audit } from './audit.js'
 import { capLabel, turnCapReached } from './caps.js'
 import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
 import { scoped, type Scope, type ScopedDb } from './db.js'
+import { checkChat } from './project-chat-hold.js'
 import { refuseWhileDeleting } from './deletion-fence.js'
 import { describeError, hubs, threadUpdated } from './hub.js'
 import { commandExpired, isKept } from './runner-commands.js'
@@ -113,6 +115,7 @@ export async function promptThread(
 ): Promise<'sent' | 'queued' | 'offline' | 'paused'> {
   // Every turn starts here: none in a workspace being deleted, whose computer and Apps are going.
   await refuseWhileDeleting(scope.workspaceId)
+  if (thread.chatOfProjectId) await checkChat(thread)
   // Whose requests it works on: Brigade's own notes (a wake-up, a report) change nothing.
   const asker = prompt.memberId ?? prompt.onBehalfOf
   if (asker) await noteAsker(db, thread.id, asker)
@@ -262,6 +265,7 @@ export async function retryThread(
   memberId: string,
   commandId: string = randomUUID(),
 ) {
+  if (thread.chatOfProjectId) await checkChat(thread)
   // A side chat whose thread moved away tries nothing again on the old computer.
   const sideRefused = await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])
   if (sideRefused) throw new HTTPException(409, { message: sideRefused })
@@ -674,6 +678,8 @@ export async function startThread(
      * throws a 409 with what `check` said, and nothing is made.
      */
     guard?: StartGuard
+    /** The original request and outcome expected of a delegated thread. */
+    chatWork?: ChatWork
     /** The member's chat of this project (src/project-chat.ts), one per member and project. */
     chatOfProjectId?: string
   },
@@ -720,6 +726,7 @@ export async function startThread(
         title: input.title.slice(0, 120),
         ...(input.startedFromId ? { startedFromId: input.startedFromId } : {}),
         ...(input.projectId ? { projectId: input.projectId } : {}),
+        ...(input.chatWork ? { chatWork: input.chatWork } : {}),
         ...(input.chatOfProjectId ? { chatOfProjectId: input.chatOfProjectId } : {}),
         ...(input.initiativeId ? { initiativeId: input.initiativeId } : {}),
         ...(input.effort ? { effort: input.effort } : {}),

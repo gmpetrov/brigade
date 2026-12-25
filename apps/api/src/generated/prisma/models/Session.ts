@@ -227,6 +227,7 @@ export type SessionCountAggregateOutputType = {
   taskId: number
   startedFromId: number
   projectId: number
+  chatWork: number
   chatOfProjectId: number
   chatPause: number
   playbookRunId: number
@@ -442,6 +443,7 @@ export type SessionCountAggregateInputType = {
   taskId?: true
   startedFromId?: true
   projectId?: true
+  chatWork?: true
   chatOfProjectId?: true
   chatPause?: true
   playbookRunId?: true
@@ -594,6 +596,7 @@ export type SessionGroupByOutputType = {
   taskId: string | null
   startedFromId: string | null
   projectId: string | null
+  chatWork: runtime.JsonValue | null
   chatOfProjectId: string | null
   chatPause: string | null
   playbookRunId: string | null
@@ -682,6 +685,7 @@ export type SessionWhereInput = {
   taskId?: Prisma.StringNullableFilter<"Session"> | string | null
   startedFromId?: Prisma.StringNullableFilter<"Session"> | string | null
   projectId?: Prisma.StringNullableFilter<"Session"> | string | null
+  chatWork?: Prisma.JsonNullableFilter<"Session">
   chatOfProjectId?: Prisma.StringNullableFilter<"Session"> | string | null
   chatPause?: Prisma.StringNullableFilter<"Session"> | string | null
   playbookRunId?: Prisma.StringNullableFilter<"Session"> | string | null
@@ -799,6 +803,7 @@ export type SessionOrderByWithRelationInput = {
   taskId?: Prisma.SortOrderInput | Prisma.SortOrder
   startedFromId?: Prisma.SortOrderInput | Prisma.SortOrder
   projectId?: Prisma.SortOrderInput | Prisma.SortOrder
+  chatWork?: Prisma.SortOrderInput | Prisma.SortOrder
   chatOfProjectId?: Prisma.SortOrderInput | Prisma.SortOrder
   chatPause?: Prisma.SortOrderInput | Prisma.SortOrder
   playbookRunId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -922,6 +927,7 @@ export type SessionWhereUniqueInput = Prisma.AtLeast<{
   updatedAt?: Prisma.DateTimeFilter<"Session"> | Date | string
   startedFromId?: Prisma.StringNullableFilter<"Session"> | string | null
   projectId?: Prisma.StringNullableFilter<"Session"> | string | null
+  chatWork?: Prisma.JsonNullableFilter<"Session">
   chatOfProjectId?: Prisma.StringNullableFilter<"Session"> | string | null
   chatPause?: Prisma.StringNullableFilter<"Session"> | string | null
   playbookRunId?: Prisma.StringNullableFilter<"Session"> | string | null
@@ -1037,6 +1043,7 @@ export type SessionOrderByWithAggregationInput = {
   taskId?: Prisma.SortOrderInput | Prisma.SortOrder
   startedFromId?: Prisma.SortOrderInput | Prisma.SortOrder
   projectId?: Prisma.SortOrderInput | Prisma.SortOrder
+  chatWork?: Prisma.SortOrderInput | Prisma.SortOrder
   chatOfProjectId?: Prisma.SortOrderInput | Prisma.SortOrder
   chatPause?: Prisma.SortOrderInput | Prisma.SortOrder
   playbookRunId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -1110,6 +1117,7 @@ export type SessionScalarWhereWithAggregatesInput = {
   taskId?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
   startedFromId?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
   projectId?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
+  chatWork?: Prisma.JsonNullableWithAggregatesFilter<"Session">
   chatOfProjectId?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
   chatPause?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
   playbookRunId?: Prisma.StringNullableWithAggregatesFilter<"Session"> | string | null
@@ -1163,6 +1171,7 @@ export type SessionCreateInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -1275,6 +1284,7 @@ export type SessionUncheckedCreateInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -1363,6 +1373,7 @@ export type SessionUpdateInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1475,6 +1486,7 @@ export type SessionUncheckedUpdateInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1575,6 +1587,7 @@ export type SessionCreateManyInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -1628,6 +1641,7 @@ export type SessionUpdateManyMutationInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1688,6 +1702,7 @@ export type SessionUncheckedUpdateManyInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1778,6 +1793,7 @@ export type SessionCountOrderByAggregateInput = {
   taskId?: Prisma.SortOrder
   startedFromId?: Prisma.SortOrder
   projectId?: Prisma.SortOrder
+  chatWork?: Prisma.SortOrder
   chatOfProjectId?: Prisma.SortOrder
   chatPause?: Prisma.SortOrder
   playbookRunId?: Prisma.SortOrder
@@ -3195,6 +3211,7 @@ export type SessionCreateWithoutStartedByInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -3305,6 +3322,7 @@ export type SessionUncheckedCreateWithoutStartedByInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -3434,6 +3452,7 @@ export type SessionScalarWhereInput = {
   taskId?: Prisma.StringNullableFilter<"Session"> | string | null
   startedFromId?: Prisma.StringNullableFilter<"Session"> | string | null
   projectId?: Prisma.StringNullableFilter<"Session"> | string | null
+  chatWork?: Prisma.JsonNullableFilter<"Session">
   chatOfProjectId?: Prisma.StringNullableFilter<"Session"> | string | null
   chatPause?: Prisma.StringNullableFilter<"Session"> | string | null
   playbookRunId?: Prisma.StringNullableFilter<"Session"> | string | null
@@ -3487,6 +3506,7 @@ export type SessionCreateWithoutWorkspaceInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -3597,6 +3617,7 @@ export type SessionUncheckedCreateWithoutWorkspaceInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -3711,6 +3732,7 @@ export type SessionCreateWithoutComputerInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -3821,6 +3843,7 @@ export type SessionUncheckedCreateWithoutComputerInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -3935,6 +3958,7 @@ export type SessionCreateWithoutTeammateInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -4045,6 +4069,7 @@ export type SessionUncheckedCreateWithoutTeammateInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -4159,6 +4184,7 @@ export type SessionCreateWithoutReadsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -4270,6 +4296,7 @@ export type SessionUncheckedCreateWithoutReadsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -4373,6 +4400,7 @@ export type SessionUpdateWithoutReadsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -4484,6 +4512,7 @@ export type SessionUncheckedUpdateWithoutReadsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4571,6 +4600,7 @@ export type SessionCreateWithoutPinsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -4682,6 +4712,7 @@ export type SessionUncheckedCreateWithoutPinsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -4785,6 +4816,7 @@ export type SessionUpdateWithoutPinsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -4896,6 +4928,7 @@ export type SessionUncheckedUpdateWithoutPinsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4983,6 +5016,7 @@ export type SessionCreateWithoutLatersInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -5094,6 +5128,7 @@ export type SessionUncheckedCreateWithoutLatersInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -5197,6 +5232,7 @@ export type SessionUpdateWithoutLatersInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -5308,6 +5344,7 @@ export type SessionUncheckedUpdateWithoutLatersInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5395,6 +5432,7 @@ export type SessionCreateWithoutChildrenInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -5506,6 +5544,7 @@ export type SessionUncheckedCreateWithoutChildrenInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -5598,6 +5637,7 @@ export type SessionCreateWithoutParentInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -5708,6 +5748,7 @@ export type SessionUncheckedCreateWithoutParentInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -5806,6 +5847,7 @@ export type SessionCreateWithoutStartedThreadsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -5917,6 +5959,7 @@ export type SessionUncheckedCreateWithoutStartedThreadsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -6009,6 +6052,7 @@ export type SessionCreateWithoutStartedFromInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -6119,6 +6163,7 @@ export type SessionUncheckedCreateWithoutStartedFromInput = {
   updatedAt?: Date | string
   taskId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -6228,6 +6273,7 @@ export type SessionUpdateWithoutChildrenInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -6339,6 +6385,7 @@ export type SessionUncheckedUpdateWithoutChildrenInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6453,6 +6500,7 @@ export type SessionUpdateWithoutStartedThreadsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -6564,6 +6612,7 @@ export type SessionUncheckedUpdateWithoutStartedThreadsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6667,6 +6716,7 @@ export type SessionCreateWithoutTaskInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -6777,6 +6827,7 @@ export type SessionUncheckedCreateWithoutTaskInput = {
   updatedAt?: Date | string
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -6881,6 +6932,7 @@ export type SessionUpdateWithoutTaskInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -6991,6 +7043,7 @@ export type SessionUncheckedUpdateWithoutTaskInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7079,6 +7132,7 @@ export type SessionCreateWithoutReportingSchedulesInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -7190,6 +7244,7 @@ export type SessionUncheckedCreateWithoutReportingSchedulesInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -7282,6 +7337,7 @@ export type SessionCreateWithoutScheduleInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -7392,6 +7448,7 @@ export type SessionUncheckedCreateWithoutScheduleInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -7501,6 +7558,7 @@ export type SessionUpdateWithoutReportingSchedulesInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -7612,6 +7670,7 @@ export type SessionUncheckedUpdateWithoutReportingSchedulesInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7715,6 +7774,7 @@ export type SessionCreateWithoutChiefDecisionsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -7826,6 +7886,7 @@ export type SessionUncheckedCreateWithoutChiefDecisionsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -7918,6 +7979,7 @@ export type SessionCreateWithoutChiefDecisionInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -8029,6 +8091,7 @@ export type SessionUncheckedCreateWithoutChiefDecisionInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -8132,6 +8195,7 @@ export type SessionUpdateWithoutChiefDecisionsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -8243,6 +8307,7 @@ export type SessionUncheckedUpdateWithoutChiefDecisionsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8341,6 +8406,7 @@ export type SessionUpdateWithoutChiefDecisionInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -8452,6 +8518,7 @@ export type SessionUncheckedUpdateWithoutChiefDecisionInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8539,6 +8606,7 @@ export type SessionCreateWithoutChiefPassInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -8650,6 +8718,7 @@ export type SessionUncheckedCreateWithoutChiefPassInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -8753,6 +8822,7 @@ export type SessionUpdateWithoutChiefPassInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -8864,6 +8934,7 @@ export type SessionUncheckedUpdateWithoutChiefPassInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8951,6 +9022,7 @@ export type SessionCreateWithoutGoalsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -9062,6 +9134,7 @@ export type SessionUncheckedCreateWithoutGoalsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -9165,6 +9238,7 @@ export type SessionUpdateWithoutGoalsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -9276,6 +9350,7 @@ export type SessionUncheckedUpdateWithoutGoalsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9363,6 +9438,7 @@ export type SessionCreateWithoutWakeupsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -9474,6 +9550,7 @@ export type SessionUncheckedCreateWithoutWakeupsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -9577,6 +9654,7 @@ export type SessionUpdateWithoutWakeupsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -9688,6 +9766,7 @@ export type SessionUncheckedUpdateWithoutWakeupsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9775,6 +9854,7 @@ export type SessionCreateWithoutReplyWatchesInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -9886,6 +9966,7 @@ export type SessionUncheckedCreateWithoutReplyWatchesInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -9989,6 +10070,7 @@ export type SessionUpdateWithoutReplyWatchesInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -10100,6 +10182,7 @@ export type SessionUncheckedUpdateWithoutReplyWatchesInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10187,6 +10270,7 @@ export type SessionCreateWithoutTeammatesInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -10298,6 +10382,7 @@ export type SessionUncheckedCreateWithoutTeammatesInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -10401,6 +10486,7 @@ export type SessionUpdateWithoutTeammatesInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -10512,6 +10598,7 @@ export type SessionUncheckedUpdateWithoutTeammatesInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10599,6 +10686,7 @@ export type SessionCreateWithoutEventsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -10710,6 +10798,7 @@ export type SessionUncheckedCreateWithoutEventsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -10813,6 +10902,7 @@ export type SessionUpdateWithoutEventsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -10924,6 +11014,7 @@ export type SessionUncheckedUpdateWithoutEventsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11011,6 +11102,7 @@ export type SessionCreateWithoutColdChunksInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -11122,6 +11214,7 @@ export type SessionUncheckedCreateWithoutColdChunksInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -11225,6 +11318,7 @@ export type SessionUpdateWithoutColdChunksInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -11336,6 +11430,7 @@ export type SessionUncheckedUpdateWithoutColdChunksInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11423,6 +11518,7 @@ export type SessionCreateWithoutEventVolumeInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -11534,6 +11630,7 @@ export type SessionUncheckedCreateWithoutEventVolumeInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -11637,6 +11734,7 @@ export type SessionUpdateWithoutEventVolumeInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -11748,6 +11846,7 @@ export type SessionUncheckedUpdateWithoutEventVolumeInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11835,6 +11934,7 @@ export type SessionCreateWithoutTokenUsageInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -11946,6 +12046,7 @@ export type SessionUncheckedCreateWithoutTokenUsageInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -12049,6 +12150,7 @@ export type SessionUpdateWithoutTokenUsageInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -12160,6 +12262,7 @@ export type SessionUncheckedUpdateWithoutTokenUsageInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12247,6 +12350,7 @@ export type SessionCreateWithoutAccountInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -12357,6 +12461,7 @@ export type SessionUncheckedCreateWithoutAccountInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -12471,6 +12576,7 @@ export type SessionCreateWithoutPullRequestsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -12582,6 +12688,7 @@ export type SessionUncheckedCreateWithoutPullRequestsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -12674,6 +12781,7 @@ export type SessionCreateWithoutReviewsOfInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -12785,6 +12893,7 @@ export type SessionUncheckedCreateWithoutReviewsOfInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -12888,6 +12997,7 @@ export type SessionUpdateWithoutPullRequestsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -12999,6 +13109,7 @@ export type SessionUncheckedUpdateWithoutPullRequestsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -13097,6 +13208,7 @@ export type SessionUpdateWithoutReviewsOfInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -13208,6 +13320,7 @@ export type SessionUncheckedUpdateWithoutReviewsOfInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -13295,6 +13408,7 @@ export type SessionCreateWithoutCommentsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -13406,6 +13520,7 @@ export type SessionUncheckedCreateWithoutCommentsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -13509,6 +13624,7 @@ export type SessionUpdateWithoutCommentsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -13620,6 +13736,7 @@ export type SessionUncheckedUpdateWithoutCommentsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -13707,6 +13824,7 @@ export type SessionCreateWithoutConnectionCallsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -13818,6 +13936,7 @@ export type SessionUncheckedCreateWithoutConnectionCallsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -13921,6 +14040,7 @@ export type SessionUpdateWithoutConnectionCallsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -14032,6 +14152,7 @@ export type SessionUncheckedUpdateWithoutConnectionCallsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14119,6 +14240,7 @@ export type SessionCreateWithoutTriggerInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -14229,6 +14351,7 @@ export type SessionUncheckedCreateWithoutTriggerInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -14343,6 +14466,7 @@ export type SessionCreateWithoutTicketsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -14454,6 +14578,7 @@ export type SessionUncheckedCreateWithoutTicketsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -14557,6 +14682,7 @@ export type SessionUpdateWithoutTicketsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -14668,6 +14794,7 @@ export type SessionUncheckedUpdateWithoutTicketsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14755,6 +14882,7 @@ export type SessionCreateWithoutDocumentsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -14866,6 +14994,7 @@ export type SessionUncheckedCreateWithoutDocumentsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -14969,6 +15098,7 @@ export type SessionUpdateWithoutDocumentsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -15080,6 +15210,7 @@ export type SessionUncheckedUpdateWithoutDocumentsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -15167,6 +15298,7 @@ export type SessionCreateWithoutListItemsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -15278,6 +15410,7 @@ export type SessionUncheckedCreateWithoutListItemsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -15381,6 +15514,7 @@ export type SessionUpdateWithoutListItemsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -15492,6 +15626,7 @@ export type SessionUncheckedUpdateWithoutListItemsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -15579,6 +15714,7 @@ export type SessionCreateWithoutSentAttachmentsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -15690,6 +15826,7 @@ export type SessionUncheckedCreateWithoutSentAttachmentsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -15793,6 +15930,7 @@ export type SessionUpdateWithoutSentAttachmentsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -15904,6 +16042,7 @@ export type SessionUncheckedUpdateWithoutSentAttachmentsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -15991,6 +16130,7 @@ export type SessionCreateWithoutAttachmentsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -16102,6 +16242,7 @@ export type SessionUncheckedCreateWithoutAttachmentsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -16205,6 +16346,7 @@ export type SessionUpdateWithoutAttachmentsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -16316,6 +16458,7 @@ export type SessionUncheckedUpdateWithoutAttachmentsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -16403,6 +16546,7 @@ export type SessionCreateWithoutProjectInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -16513,6 +16657,7 @@ export type SessionUncheckedCreateWithoutProjectInput = {
   updatedAt?: Date | string
   taskId?: string | null
   startedFromId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -16611,6 +16756,7 @@ export type SessionCreateWithoutChatOfProjectInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -16722,6 +16868,7 @@ export type SessionUncheckedCreateWithoutChatOfProjectInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookRunId?: string | null
   playbookTeammate?: string | null
@@ -16851,6 +16998,7 @@ export type SessionCreateWithoutRootOfPlaybookRunInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -16962,6 +17110,7 @@ export type SessionUncheckedCreateWithoutRootOfPlaybookRunInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -17054,6 +17203,7 @@ export type SessionCreateWithoutPlaybookRunInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -17165,6 +17315,7 @@ export type SessionUncheckedCreateWithoutPlaybookRunInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookTeammate?: string | null
@@ -17273,6 +17424,7 @@ export type SessionUpdateWithoutRootOfPlaybookRunInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -17384,6 +17536,7 @@ export type SessionUncheckedUpdateWithoutRootOfPlaybookRunInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17487,6 +17640,7 @@ export type SessionCreateWithoutPlaybookDryRunsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -17598,6 +17752,7 @@ export type SessionUncheckedCreateWithoutPlaybookDryRunsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -17701,6 +17856,7 @@ export type SessionUpdateWithoutPlaybookDryRunsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -17812,6 +17968,7 @@ export type SessionUncheckedUpdateWithoutPlaybookDryRunsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17899,6 +18056,7 @@ export type SessionCreateWithoutFollowersInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -18010,6 +18168,7 @@ export type SessionUncheckedCreateWithoutFollowersInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -18102,6 +18261,7 @@ export type SessionCreateWithoutFollowingInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -18213,6 +18373,7 @@ export type SessionUncheckedCreateWithoutFollowingInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -18316,6 +18477,7 @@ export type SessionUpdateWithoutFollowersInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -18427,6 +18589,7 @@ export type SessionUncheckedUpdateWithoutFollowersInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -18525,6 +18688,7 @@ export type SessionUpdateWithoutFollowingInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -18636,6 +18800,7 @@ export type SessionUncheckedUpdateWithoutFollowingInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -18723,6 +18888,7 @@ export type SessionCreateWithoutMailAliasesInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -18834,6 +19000,7 @@ export type SessionUncheckedCreateWithoutMailAliasesInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -18937,6 +19104,7 @@ export type SessionUpdateWithoutMailAliasesInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -19048,6 +19216,7 @@ export type SessionUncheckedUpdateWithoutMailAliasesInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19135,6 +19304,7 @@ export type SessionCreateWithoutMailMessagesInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -19246,6 +19416,7 @@ export type SessionUncheckedCreateWithoutMailMessagesInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -19349,6 +19520,7 @@ export type SessionUpdateWithoutMailMessagesInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -19460,6 +19632,7 @@ export type SessionUncheckedUpdateWithoutMailMessagesInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19547,6 +19720,7 @@ export type SessionCreateWithoutHeldCallsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -19658,6 +19832,7 @@ export type SessionUncheckedCreateWithoutHeldCallsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -19761,6 +19936,7 @@ export type SessionUpdateWithoutHeldCallsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -19872,6 +20048,7 @@ export type SessionUncheckedUpdateWithoutHeldCallsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19959,6 +20136,7 @@ export type SessionCreateWithoutRunnerCommandsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -20070,6 +20248,7 @@ export type SessionUncheckedCreateWithoutRunnerCommandsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -20173,6 +20352,7 @@ export type SessionUpdateWithoutRunnerCommandsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -20284,6 +20464,7 @@ export type SessionUncheckedUpdateWithoutRunnerCommandsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20371,6 +20552,7 @@ export type SessionCreateWithoutFolderBackupsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -20482,6 +20664,7 @@ export type SessionUncheckedCreateWithoutFolderBackupsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -20585,6 +20768,7 @@ export type SessionUpdateWithoutFolderBackupsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -20696,6 +20880,7 @@ export type SessionUncheckedUpdateWithoutFolderBackupsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20783,6 +20968,7 @@ export type SessionCreateWithoutBrowserProfileInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -20893,6 +21079,7 @@ export type SessionUncheckedCreateWithoutBrowserProfileInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -21007,6 +21194,7 @@ export type SessionCreateWithoutInitiativeInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -21118,6 +21306,7 @@ export type SessionUncheckedCreateWithoutInitiativeInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -21231,6 +21420,7 @@ export type SessionCreateWithoutInitiativeActionsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -21342,6 +21532,7 @@ export type SessionUncheckedCreateWithoutInitiativeActionsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -21445,6 +21636,7 @@ export type SessionUpdateWithoutInitiativeActionsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -21556,6 +21748,7 @@ export type SessionUncheckedUpdateWithoutInitiativeActionsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21643,6 +21836,7 @@ export type SessionCreateWithoutInitiativeOutputsInput = {
   browserPrivate?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookTeammate?: string | null
   surfacedAt?: Date | string | null
@@ -21754,6 +21948,7 @@ export type SessionUncheckedCreateWithoutInitiativeOutputsInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -21857,6 +22052,7 @@ export type SessionUpdateWithoutInitiativeOutputsInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -21968,6 +22164,7 @@ export type SessionUncheckedUpdateWithoutInitiativeOutputsInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22066,6 +22263,7 @@ export type SessionCreateManyStartedByInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -22119,6 +22317,7 @@ export type SessionUpdateWithoutStartedByInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -22229,6 +22428,7 @@ export type SessionUncheckedUpdateWithoutStartedByInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22328,6 +22528,7 @@ export type SessionUncheckedUpdateManyWithoutStartedByInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22392,6 +22593,7 @@ export type SessionCreateManyWorkspaceInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -22445,6 +22647,7 @@ export type SessionUpdateWithoutWorkspaceInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -22555,6 +22758,7 @@ export type SessionUncheckedUpdateWithoutWorkspaceInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22654,6 +22858,7 @@ export type SessionUncheckedUpdateManyWithoutWorkspaceInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22718,6 +22923,7 @@ export type SessionCreateManyComputerInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -22771,6 +22977,7 @@ export type SessionUpdateWithoutComputerInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -22881,6 +23088,7 @@ export type SessionUncheckedUpdateWithoutComputerInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22980,6 +23188,7 @@ export type SessionUncheckedUpdateManyWithoutComputerInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23044,6 +23253,7 @@ export type SessionCreateManyTeammateInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -23097,6 +23307,7 @@ export type SessionUpdateWithoutTeammateInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -23207,6 +23418,7 @@ export type SessionUncheckedUpdateWithoutTeammateInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23306,6 +23518,7 @@ export type SessionUncheckedUpdateManyWithoutTeammateInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23370,6 +23583,7 @@ export type SessionCreateManyParentInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -23434,6 +23648,7 @@ export type SessionCreateManyStartedFromInput = {
   updatedAt?: Date | string
   taskId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -23487,6 +23702,7 @@ export type SessionUpdateWithoutParentInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -23597,6 +23813,7 @@ export type SessionUncheckedUpdateWithoutParentInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23696,6 +23913,7 @@ export type SessionUncheckedUpdateManyWithoutParentInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23749,6 +23967,7 @@ export type SessionUpdateWithoutStartedFromInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -23859,6 +24078,7 @@ export type SessionUncheckedUpdateWithoutStartedFromInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23958,6 +24178,7 @@ export type SessionUncheckedUpdateManyWithoutStartedFromInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24022,6 +24243,7 @@ export type SessionCreateManyScheduleInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -24075,6 +24297,7 @@ export type SessionUpdateWithoutScheduleInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -24185,6 +24408,7 @@ export type SessionUncheckedUpdateWithoutScheduleInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24284,6 +24508,7 @@ export type SessionUncheckedUpdateManyWithoutScheduleInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24348,6 +24573,7 @@ export type SessionCreateManyAccountInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -24401,6 +24627,7 @@ export type SessionUpdateWithoutAccountInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -24511,6 +24738,7 @@ export type SessionUncheckedUpdateWithoutAccountInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24610,6 +24838,7 @@ export type SessionUncheckedUpdateManyWithoutAccountInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24674,6 +24903,7 @@ export type SessionCreateManyTriggerInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -24727,6 +24957,7 @@ export type SessionUpdateWithoutTriggerInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -24837,6 +25068,7 @@ export type SessionUncheckedUpdateWithoutTriggerInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24936,6 +25168,7 @@ export type SessionUncheckedUpdateManyWithoutTriggerInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -25000,6 +25233,7 @@ export type SessionCreateManyProjectInput = {
   updatedAt?: Date | string
   taskId?: string | null
   startedFromId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -25065,6 +25299,7 @@ export type SessionCreateManyChatOfProjectInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: string | null
   playbookRunId?: string | null
   playbookTeammate?: string | null
@@ -25117,6 +25352,7 @@ export type SessionUpdateWithoutProjectInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -25227,6 +25463,7 @@ export type SessionUncheckedUpdateWithoutProjectInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -25326,6 +25563,7 @@ export type SessionUncheckedUpdateManyWithoutProjectInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -25379,6 +25617,7 @@ export type SessionUpdateWithoutChatOfProjectInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -25490,6 +25729,7 @@ export type SessionUncheckedUpdateWithoutChatOfProjectInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -25589,6 +25829,7 @@ export type SessionUncheckedUpdateManyWithoutChatOfProjectInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -25653,6 +25894,7 @@ export type SessionCreateManyPlaybookRunInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookTeammate?: string | null
@@ -25705,6 +25947,7 @@ export type SessionUpdateWithoutPlaybookRunInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -25816,6 +26059,7 @@ export type SessionUncheckedUpdateWithoutPlaybookRunInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -25915,6 +26159,7 @@ export type SessionUncheckedUpdateManyWithoutPlaybookRunInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -25978,6 +26223,7 @@ export type SessionCreateManyBrowserProfileInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -26031,6 +26277,7 @@ export type SessionUpdateWithoutBrowserProfileInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -26141,6 +26388,7 @@ export type SessionUncheckedUpdateWithoutBrowserProfileInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -26240,6 +26488,7 @@ export type SessionUncheckedUpdateManyWithoutBrowserProfileInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -26305,6 +26554,7 @@ export type SessionCreateManyInitiativeInput = {
   taskId?: string | null
   startedFromId?: string | null
   projectId?: string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: string | null
   chatPause?: string | null
   playbookRunId?: string | null
@@ -26357,6 +26607,7 @@ export type SessionUpdateWithoutInitiativeInput = {
   browserPrivate?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookTeammate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   surfacedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -26468,6 +26719,7 @@ export type SessionUncheckedUpdateWithoutInitiativeInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -26567,6 +26819,7 @@ export type SessionUncheckedUpdateManyWithoutInitiativeInput = {
   taskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   startedFromId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   projectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  chatWork?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   chatOfProjectId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   chatPause?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playbookRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -26950,6 +27203,7 @@ export type SessionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   taskId?: boolean
   startedFromId?: boolean
   projectId?: boolean
+  chatWork?: boolean
   chatOfProjectId?: boolean
   chatPause?: boolean
   playbookRunId?: boolean
@@ -27068,6 +27322,7 @@ export type SessionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   taskId?: boolean
   startedFromId?: boolean
   projectId?: boolean
+  chatWork?: boolean
   chatOfProjectId?: boolean
   chatPause?: boolean
   playbookRunId?: boolean
@@ -27150,6 +27405,7 @@ export type SessionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   taskId?: boolean
   startedFromId?: boolean
   projectId?: boolean
+  chatWork?: boolean
   chatOfProjectId?: boolean
   chatPause?: boolean
   playbookRunId?: boolean
@@ -27232,6 +27488,7 @@ export type SessionSelectScalar = {
   taskId?: boolean
   startedFromId?: boolean
   projectId?: boolean
+  chatWork?: boolean
   chatOfProjectId?: boolean
   chatPause?: boolean
   playbookRunId?: boolean
@@ -27244,7 +27501,7 @@ export type SessionSelectScalar = {
   initiativeId?: boolean
 }
 
-export type SessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "startedByMemberId" | "computerId" | "accountId" | "title" | "status" | "private" | "othersMayPrompt" | "controlledByMemberId" | "askedByMemberId" | "origin" | "parentId" | "rootId" | "wakeEach" | "side" | "parentTeammateId" | "awaited" | "awaitUntil" | "report" | "reportDeliveredAt" | "reportDueAt" | "triggerId" | "conversationKey" | "scheduleId" | "archivedAt" | "doneAt" | "doneSummary" | "doneByType" | "doneById" | "choicesDismissedSeq" | "choicesSeq" | "choicesThrough" | "lastSeq" | "coldSeq" | "move" | "movedAt" | "movedFrom" | "movedSeq" | "effort" | "harness" | "model" | "runSeq" | "browserProfileId" | "browserPrivate" | "createdAt" | "updatedAt" | "taskId" | "startedFromId" | "projectId" | "chatOfProjectId" | "chatPause" | "playbookRunId" | "playbookTeammate" | "surfacedAt" | "quiet" | "chiefDecisionId" | "chiefPassId" | "chiefWordSeq" | "initiativeId", ExtArgs["result"]["session"]>
+export type SessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "workspaceId" | "teammateId" | "startedByMemberId" | "computerId" | "accountId" | "title" | "status" | "private" | "othersMayPrompt" | "controlledByMemberId" | "askedByMemberId" | "origin" | "parentId" | "rootId" | "wakeEach" | "side" | "parentTeammateId" | "awaited" | "awaitUntil" | "report" | "reportDeliveredAt" | "reportDueAt" | "triggerId" | "conversationKey" | "scheduleId" | "archivedAt" | "doneAt" | "doneSummary" | "doneByType" | "doneById" | "choicesDismissedSeq" | "choicesSeq" | "choicesThrough" | "lastSeq" | "coldSeq" | "move" | "movedAt" | "movedFrom" | "movedSeq" | "effort" | "harness" | "model" | "runSeq" | "browserProfileId" | "browserPrivate" | "createdAt" | "updatedAt" | "taskId" | "startedFromId" | "projectId" | "chatWork" | "chatOfProjectId" | "chatPause" | "playbookRunId" | "playbookTeammate" | "surfacedAt" | "quiet" | "chiefDecisionId" | "chiefPassId" | "chiefWordSeq" | "initiativeId", ExtArgs["result"]["session"]>
 export type SessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   teammate?: boolean | Prisma.TeammateDefaultArgs<ExtArgs>
@@ -27631,6 +27888,7 @@ export type $SessionPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
      * Set on a member's chat of a project (docs/project-chat.md), one per member and project: its
      * teammate leads the work there. Null on any other thread, and once the project is deleted.
      */
+    chatWork: runtime.JsonValue | null
     chatOfProjectId: string | null
     /**
      * A project chat whose inbox is held until the person writes (ChatPause): stopped, they stopped
@@ -28206,6 +28464,7 @@ export interface SessionFieldRefs {
   readonly taskId: Prisma.FieldRef<"Session", 'String'>
   readonly startedFromId: Prisma.FieldRef<"Session", 'String'>
   readonly projectId: Prisma.FieldRef<"Session", 'String'>
+  readonly chatWork: Prisma.FieldRef<"Session", 'Json'>
   readonly chatOfProjectId: Prisma.FieldRef<"Session", 'String'>
   readonly chatPause: Prisma.FieldRef<"Session", 'String'>
   readonly playbookRunId: Prisma.FieldRef<"Session", 'String'>

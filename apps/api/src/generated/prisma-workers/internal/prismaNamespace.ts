@@ -10428,6 +10428,7 @@ export type InvitationSendScalarFieldEnum = (typeof InvitationSendScalarFieldEnu
 
 
 export const WorkspaceScalarFieldEnum = {
+  projectChatsPaused: 'projectChatsPaused',
   id: 'id',
   organizationId: 'organizationId',
   name: 'name',
@@ -10613,6 +10614,7 @@ export const SessionScalarFieldEnum = {
   taskId: 'taskId',
   startedFromId: 'startedFromId',
   projectId: 'projectId',
+  chatWork: 'chatWork',
   chatOfProjectId: 'chatOfProjectId',
   chatPause: 'chatPause',
   playbookRunId: 'playbookRunId',

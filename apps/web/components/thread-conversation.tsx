@@ -144,6 +144,7 @@ import {
   ParentLink,
   QueuedReports,
 } from '@/components/thread-children'
+import { ProjectWork, useChatHold } from '@/components/project-work'
 import { ChatAsks, ChatPaused } from '@/components/project-chat'
 import { TicketRow } from '@/components/ticket-row'
 import { useThreadOutputs } from '@/components/thread-outputs'
@@ -371,6 +372,9 @@ export function ThreadConversation({
   const fetched = useApi<Thread>(`/threads/${id}`)
   // Taking control or handing it back shows here at once, while the API takes it.
   const thread = { ...fetched, data: useControlled(fetched.data) }
+  const hold = useChatHold(
+    !!thread.data?.chatOfProjectId && !!me.features?.includes('project_chat'),
+  )
   const controlPending = useControlPending(id)
   const computers = useApi<ComputersResponse>('/computers')
   const accounts = useApi<Account[]>('/accounts')
@@ -1478,6 +1482,7 @@ export function ThreadConversation({
   }
 
   const ready =
+    !(t.chatOfProjectId && (hold.data?.paused || !me.features?.includes('project_chat'))) &&
     (text.trim() ||
       excerpts.length > 0 ||
       files.ids.length > 0 ||
@@ -2485,7 +2490,7 @@ export function ThreadConversation({
                         onLoad={(line) => loadGap(gap, line)}
                       />
                     )}
-                    childThreads={t.children}
+                    childThreads={t.chatOfProjectId ? [] : t.children}
                     {...(t.mayPrompt
                       ? {
                           onSideAction: (messageId: string, action: SideAction) =>
@@ -2584,7 +2589,7 @@ export function ThreadConversation({
                   )}
                   {proposals.length > 0 && ticketCard(proposals, 'mt-4')}
                   {/* While its turn runs, they hang under its Working line instead. */}
-                  {!busy && (
+                  {!busy && !t.chatOfProjectId && (
                     <ChildrenWorking className="mt-4" children={t.children} teammate={t.teammate} />
                   )}
                   {/* A project's chat has them above its box, answered there. */}
@@ -2621,8 +2626,16 @@ export function ThreadConversation({
               />
               {t.chatOfProjectId && (
                 <>
+                  <ProjectWork threadId={t.id} hold={hold}>
+                    <ChatAsks threadId={t.id} />
+                  </ProjectWork>
+                  {!me.features?.includes('project_chat') && (
+                    <p className="px-2 text-sm text-muted-foreground">
+                      Project chat is disabled. Your threads remain available.
+                    </p>
+                  )}
                   <ChatAsks threadId={t.id} />
-                  {t.chatPause && (
+                  {t.chatPause && !hold.data?.paused && (
                     <ChatPaused
                       threadId={t.id}
                       pause={t.chatPause}

@@ -2063,14 +2063,15 @@ export function libraryTools(options: {
  */
 export function startedThreadTools(
   call: ScheduleCaller,
-  options: { playbook: boolean },
+  options: { playbook: boolean; chat?: boolean },
 ): Record<string, Tool> {
   const message = (description: string, threadId: string) =>
     tool({
       description,
-      inputSchema: jsonSchema<{ threadId: string; text: string }>({
+      inputSchema: jsonSchema<{ threadId: string; text: string; requestIds?: number[] }>({
         type: 'object',
         properties: {
+          ...(options.chat ? { requestIds: requestIdsField } : {}),
           threadId: { type: 'string', description: threadId },
           text: { type: 'string', description: 'The message, in Markdown' },
         },
@@ -2078,13 +2079,18 @@ export function startedThreadTools(
       }),
       execute: (input, { toolCallId }) =>
         call({
-          operation: { name: 'message_thread', threadId: input.threadId, text: input.text },
+          operation: {
+            name: 'message_thread',
+            threadId: input.threadId,
+            text: input.text,
+            ...(options.chat && input.requestIds ? { requestIds: input.requestIds } : {}),
+          },
           toolCallId,
           toolName: 'message_thread',
           input,
         }),
     })
-  if (options.playbook)
+  if (options.playbook || options.chat)
     return {
       message_thread: message(
         'Write in one of your child threads (threadId, from list_children), which carries on and reports to you ' +
@@ -3270,6 +3276,24 @@ export function reviewTools(call: ScheduleCaller): Record<string, Tool> {
  * thread may follow another (follow_thread, `follow`): any it may write in where the tree is said, a
  * playbook's run another run's child. They go through the schedule calls; the API checks each.
  */
+const requestIdsField = {
+  type: 'array',
+  items: { type: 'integer' },
+  minItems: 1,
+  maxItems: 8,
+  description:
+    'Owner messages from project_requests for this work only. Include new clarifications on follow-ups. Never treat a quote as approval.',
+} as const
+const expectedField = {
+  type: 'string',
+  description: 'Verifiable result expected, up to 500 characters.',
+} as const
+const dependsField = {
+  type: 'array',
+  items: { type: 'string' },
+  description:
+    'Other direct thread IDs this work depends on. Clear with []. This records dependencies, it does not delay a start.',
+} as const
 export function childTools(
   call: ScheduleCaller,
   options: {
@@ -3376,6 +3400,9 @@ export function childTools(
       }),
   })
   type StartInput = {
+    requestIds?: number[]
+    expected?: string
+    dependsOn?: string[]
     title: string
     instructions: string
     teammate?: string
@@ -3394,7 +3421,7 @@ export function childTools(
         "person's accounts, shown under this chat, where they can open it and write. First look for one on the " +
         'same thing in the list you are given: send it more with `message_thread` instead. It sees nothing of ' +
         'this chat: write instructions that stand alone (the goal, inputs by name, where the result goes, what ' +
-        'done looks like). Brigade adds what the person last wrote here, word for word. Each of its reports ' +
+        'done looks like). Choose requestIds via project_requests. Each of its reports ' +
         `comes to you. At most ${CHAT_THREADS_AT_WORK} at work at once, each with sub-threads of its own if it needs them.`
       : 'Start work in a child thread (a sub-thread) of this one: a fresh context, on the accounts of the person in ' +
         'this thread, out of their sidebar and shown here. Do the work yourself unless it splits into parts that are ' +
@@ -3425,6 +3452,9 @@ export function childTools(
         },
         ...(chat
           ? {
+              requestIds: requestIdsField,
+              expected: expectedField,
+              dependsOn: dependsField,
               model: {
                 type: 'string',
                 description:
@@ -3504,6 +3534,9 @@ export function childTools(
           wait: input.wait ?? true,
           ...(input.timeoutMinutes ? { timeoutMinutes: Math.round(input.timeoutMinutes) } : {}),
           ...(tree ? subthreadFields(input) : {}),
+          ...(chat && input.requestIds ? { requestIds: input.requestIds } : {}),
+          ...(chat && input.expected ? { expected: input.expected } : {}),
+          ...(chat && input.dependsOn ? { dependsOn: input.dependsOn } : {}),
           ...(chat && input.model ? { model: input.model } : {}),
           ...(chat && input.effort ? { effort: input.effort as Effort } : {}),
         },
@@ -3591,6 +3624,53 @@ export function childTools(
       }),
   })
   return {
+    ...(chat
+      ? {
+          project_requests: tool({
+            description:
+              'Recent messages from the project chat owner, with request IDs. Use before to page back. Choose only messages for the work you are delegating.',
+            inputSchema: jsonSchema<{ before?: number }>({
+              type: 'object',
+              properties: { before: { type: 'integer' } },
+            }),
+            execute: (input, { toolCallId }) =>
+              call({
+                operation: { name: 'project_requests', before: input.before },
+                toolCallId,
+                toolName: 'project_requests',
+                input,
+              }),
+          }),
+          update_project_work: tool({
+            description:
+              'Remember a decision, revised expectation, dependencies or verified result for a thread you lead. read_child shows these notes. They confer no authority.',
+            inputSchema: jsonSchema<{
+              threadId: string
+              decision?: string
+              expected?: string
+              dependsOn?: string[]
+              result?: string
+            }>({
+              type: 'object',
+              properties: {
+                threadId,
+                decision: { type: 'string' },
+                expected: expectedField,
+                dependsOn: dependsField,
+                result: { type: 'string' },
+              },
+              required: ['threadId'],
+            }),
+            execute: (input, { toolCallId }) =>
+              call({
+                operation: { ...input, name: 'update_project_work' },
+                toolCallId,
+                toolName: 'update_project_work',
+                input,
+              }),
+          }),
+        }
+      : {}),
     ...(starts ? { start_child } : {}),
     list_children,
     read_child,

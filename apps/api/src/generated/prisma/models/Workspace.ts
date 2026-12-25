@@ -25,6 +25,7 @@ export type AggregateWorkspace = {
 }
 
 export type WorkspaceMinAggregateOutputType = {
+  projectChatsPaused: boolean | null
   id: string | null
   organizationId: string | null
   name: string | null
@@ -37,6 +38,7 @@ export type WorkspaceMinAggregateOutputType = {
 }
 
 export type WorkspaceMaxAggregateOutputType = {
+  projectChatsPaused: boolean | null
   id: string | null
   organizationId: string | null
   name: string | null
@@ -49,6 +51,7 @@ export type WorkspaceMaxAggregateOutputType = {
 }
 
 export type WorkspaceCountAggregateOutputType = {
+  projectChatsPaused: number
   id: number
   organizationId: number
   name: number
@@ -64,6 +67,7 @@ export type WorkspaceCountAggregateOutputType = {
 
 
 export type WorkspaceMinAggregateInputType = {
+  projectChatsPaused?: true
   id?: true
   organizationId?: true
   name?: true
@@ -76,6 +80,7 @@ export type WorkspaceMinAggregateInputType = {
 }
 
 export type WorkspaceMaxAggregateInputType = {
+  projectChatsPaused?: true
   id?: true
   organizationId?: true
   name?: true
@@ -88,6 +93,7 @@ export type WorkspaceMaxAggregateInputType = {
 }
 
 export type WorkspaceCountAggregateInputType = {
+  projectChatsPaused?: true
   id?: true
   organizationId?: true
   name?: true
@@ -174,6 +180,7 @@ export type WorkspaceGroupByArgs<ExtArgs extends runtime.Types.Extensions.Intern
 }
 
 export type WorkspaceGroupByOutputType = {
+  projectChatsPaused: boolean
   id: string
   organizationId: string
   name: string
@@ -208,6 +215,7 @@ export type WorkspaceWhereInput = {
   AND?: Prisma.WorkspaceWhereInput | Prisma.WorkspaceWhereInput[]
   OR?: Prisma.WorkspaceWhereInput[]
   NOT?: Prisma.WorkspaceWhereInput | Prisma.WorkspaceWhereInput[]
+  projectChatsPaused?: Prisma.BoolFilter<"Workspace"> | boolean
   id?: Prisma.StringFilter<"Workspace"> | string
   organizationId?: Prisma.StringFilter<"Workspace"> | string
   name?: Prisma.StringFilter<"Workspace"> | string
@@ -310,6 +318,7 @@ export type WorkspaceWhereInput = {
 }
 
 export type WorkspaceOrderByWithRelationInput = {
+  projectChatsPaused?: Prisma.SortOrder
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
@@ -416,6 +425,7 @@ export type WorkspaceWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.WorkspaceWhereInput | Prisma.WorkspaceWhereInput[]
   OR?: Prisma.WorkspaceWhereInput[]
   NOT?: Prisma.WorkspaceWhereInput | Prisma.WorkspaceWhereInput[]
+  projectChatsPaused?: Prisma.BoolFilter<"Workspace"> | boolean
   organizationId?: Prisma.StringFilter<"Workspace"> | string
   name?: Prisma.StringFilter<"Workspace"> | string
   logo?: Prisma.StringNullableFilter<"Workspace"> | string | null
@@ -517,6 +527,7 @@ export type WorkspaceWhereUniqueInput = Prisma.AtLeast<{
 }, "id">
 
 export type WorkspaceOrderByWithAggregationInput = {
+  projectChatsPaused?: Prisma.SortOrder
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
@@ -536,6 +547,7 @@ export type WorkspaceScalarWhereWithAggregatesInput = {
   AND?: Prisma.WorkspaceScalarWhereWithAggregatesInput | Prisma.WorkspaceScalarWhereWithAggregatesInput[]
   OR?: Prisma.WorkspaceScalarWhereWithAggregatesInput[]
   NOT?: Prisma.WorkspaceScalarWhereWithAggregatesInput | Prisma.WorkspaceScalarWhereWithAggregatesInput[]
+  projectChatsPaused?: Prisma.BoolWithAggregatesFilter<"Workspace"> | boolean
   id?: Prisma.StringWithAggregatesFilter<"Workspace"> | string
   organizationId?: Prisma.StringWithAggregatesFilter<"Workspace"> | string
   name?: Prisma.StringWithAggregatesFilter<"Workspace"> | string
@@ -549,6 +561,7 @@ export type WorkspaceScalarWhereWithAggregatesInput = {
 }
 
 export type WorkspaceCreateInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -650,6 +663,7 @@ export type WorkspaceCreateInput = {
 }
 
 export type WorkspaceUncheckedCreateInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -751,6 +765,7 @@ export type WorkspaceUncheckedCreateInput = {
 }
 
 export type WorkspaceUpdateInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -852,6 +867,7 @@ export type WorkspaceUpdateInput = {
 }
 
 export type WorkspaceUncheckedUpdateInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -953,6 +969,7 @@ export type WorkspaceUncheckedUpdateInput = {
 }
 
 export type WorkspaceCreateManyInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -966,6 +983,7 @@ export type WorkspaceCreateManyInput = {
 }
 
 export type WorkspaceUpdateManyMutationInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -978,6 +996,7 @@ export type WorkspaceUpdateManyMutationInput = {
 }
 
 export type WorkspaceUncheckedUpdateManyInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1006,6 +1025,7 @@ export type WorkspaceOrderByRelationAggregateInput = {
 }
 
 export type WorkspaceCountOrderByAggregateInput = {
+  projectChatsPaused?: Prisma.SortOrder
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
@@ -1019,6 +1039,7 @@ export type WorkspaceCountOrderByAggregateInput = {
 }
 
 export type WorkspaceMaxOrderByAggregateInput = {
+  projectChatsPaused?: Prisma.SortOrder
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
@@ -1031,6 +1052,7 @@ export type WorkspaceMaxOrderByAggregateInput = {
 }
 
 export type WorkspaceMinOrderByAggregateInput = {
+  projectChatsPaused?: Prisma.SortOrder
   id?: Prisma.SortOrder
   organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
@@ -2337,6 +2359,7 @@ export type WorkspaceUpdateOneRequiredWithoutIncludedAiCallsNestedInput = {
 }
 
 export type WorkspaceCreateWithoutBillingSubscriptionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -2437,6 +2460,7 @@ export type WorkspaceCreateWithoutBillingSubscriptionsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutBillingSubscriptionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -2553,6 +2577,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutBillingSubscriptionsInput = {
 }
 
 export type WorkspaceUpdateWithoutBillingSubscriptionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2653,6 +2678,7 @@ export type WorkspaceUpdateWithoutBillingSubscriptionsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutBillingSubscriptionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -2753,6 +2779,7 @@ export type WorkspaceUncheckedUpdateWithoutBillingSubscriptionsInput = {
 }
 
 export type WorkspaceCreateWithoutOrganizationInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -2853,6 +2880,7 @@ export type WorkspaceCreateWithoutOrganizationInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutOrganizationInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -2982,6 +3010,7 @@ export type WorkspaceScalarWhereInput = {
   AND?: Prisma.WorkspaceScalarWhereInput | Prisma.WorkspaceScalarWhereInput[]
   OR?: Prisma.WorkspaceScalarWhereInput[]
   NOT?: Prisma.WorkspaceScalarWhereInput | Prisma.WorkspaceScalarWhereInput[]
+  projectChatsPaused?: Prisma.BoolFilter<"Workspace"> | boolean
   id?: Prisma.StringFilter<"Workspace"> | string
   organizationId?: Prisma.StringFilter<"Workspace"> | string
   name?: Prisma.StringFilter<"Workspace"> | string
@@ -2995,6 +3024,7 @@ export type WorkspaceScalarWhereInput = {
 }
 
 export type WorkspaceCreateWithoutComputersInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -3095,6 +3125,7 @@ export type WorkspaceCreateWithoutComputersInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutComputersInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -3211,6 +3242,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutComputersInput = {
 }
 
 export type WorkspaceUpdateWithoutComputersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3311,6 +3343,7 @@ export type WorkspaceUpdateWithoutComputersInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutComputersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -3411,6 +3444,7 @@ export type WorkspaceUncheckedUpdateWithoutComputersInput = {
 }
 
 export type WorkspaceCreateWithoutRunnersInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -3511,6 +3545,7 @@ export type WorkspaceCreateWithoutRunnersInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutRunnersInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -3627,6 +3662,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutRunnersInput = {
 }
 
 export type WorkspaceUpdateWithoutRunnersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3727,6 +3763,7 @@ export type WorkspaceUpdateWithoutRunnersInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutRunnersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -3827,6 +3864,7 @@ export type WorkspaceUncheckedUpdateWithoutRunnersInput = {
 }
 
 export type WorkspaceCreateWithoutTeammatesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -3927,6 +3965,7 @@ export type WorkspaceCreateWithoutTeammatesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutTeammatesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -4043,6 +4082,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutTeammatesInput = {
 }
 
 export type WorkspaceUpdateWithoutTeammatesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4143,6 +4183,7 @@ export type WorkspaceUpdateWithoutTeammatesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutTeammatesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -4243,6 +4284,7 @@ export type WorkspaceUncheckedUpdateWithoutTeammatesInput = {
 }
 
 export type WorkspaceCreateWithoutThreadReadsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -4343,6 +4385,7 @@ export type WorkspaceCreateWithoutThreadReadsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutThreadReadsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -4459,6 +4502,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutThreadReadsInput = {
 }
 
 export type WorkspaceUpdateWithoutThreadReadsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4559,6 +4603,7 @@ export type WorkspaceUpdateWithoutThreadReadsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutThreadReadsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -4659,6 +4704,7 @@ export type WorkspaceUncheckedUpdateWithoutThreadReadsInput = {
 }
 
 export type WorkspaceCreateWithoutThreadPinsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -4759,6 +4805,7 @@ export type WorkspaceCreateWithoutThreadPinsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutThreadPinsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -4875,6 +4922,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutThreadPinsInput = {
 }
 
 export type WorkspaceUpdateWithoutThreadPinsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4975,6 +5023,7 @@ export type WorkspaceUpdateWithoutThreadPinsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutThreadPinsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -5075,6 +5124,7 @@ export type WorkspaceUncheckedUpdateWithoutThreadPinsInput = {
 }
 
 export type WorkspaceCreateWithoutSidebarOrdersInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -5175,6 +5225,7 @@ export type WorkspaceCreateWithoutSidebarOrdersInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutSidebarOrdersInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -5291,6 +5342,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutSidebarOrdersInput = {
 }
 
 export type WorkspaceUpdateWithoutSidebarOrdersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5391,6 +5443,7 @@ export type WorkspaceUpdateWithoutSidebarOrdersInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutSidebarOrdersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -5491,6 +5544,7 @@ export type WorkspaceUncheckedUpdateWithoutSidebarOrdersInput = {
 }
 
 export type WorkspaceCreateWithoutThreadLatersInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -5591,6 +5645,7 @@ export type WorkspaceCreateWithoutThreadLatersInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutThreadLatersInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -5707,6 +5762,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutThreadLatersInput = {
 }
 
 export type WorkspaceUpdateWithoutThreadLatersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5807,6 +5863,7 @@ export type WorkspaceUpdateWithoutThreadLatersInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutThreadLatersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -5907,6 +5964,7 @@ export type WorkspaceUncheckedUpdateWithoutThreadLatersInput = {
 }
 
 export type WorkspaceCreateWithoutHomeDismissalsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -6007,6 +6065,7 @@ export type WorkspaceCreateWithoutHomeDismissalsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutHomeDismissalsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -6123,6 +6182,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutHomeDismissalsInput = {
 }
 
 export type WorkspaceUpdateWithoutHomeDismissalsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6223,6 +6283,7 @@ export type WorkspaceUpdateWithoutHomeDismissalsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutHomeDismissalsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -6323,6 +6384,7 @@ export type WorkspaceUncheckedUpdateWithoutHomeDismissalsInput = {
 }
 
 export type WorkspaceCreateWithoutSessionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -6423,6 +6485,7 @@ export type WorkspaceCreateWithoutSessionsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutSessionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -6539,6 +6602,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutSessionsInput = {
 }
 
 export type WorkspaceUpdateWithoutSessionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6639,6 +6703,7 @@ export type WorkspaceUpdateWithoutSessionsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutSessionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -6739,6 +6804,7 @@ export type WorkspaceUncheckedUpdateWithoutSessionsInput = {
 }
 
 export type WorkspaceCreateWithoutTasksInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -6839,6 +6905,7 @@ export type WorkspaceCreateWithoutTasksInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutTasksInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -6955,6 +7022,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutTasksInput = {
 }
 
 export type WorkspaceUpdateWithoutTasksInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7055,6 +7123,7 @@ export type WorkspaceUpdateWithoutTasksInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutTasksInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -7155,6 +7224,7 @@ export type WorkspaceUncheckedUpdateWithoutTasksInput = {
 }
 
 export type WorkspaceCreateWithoutSchedulesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -7255,6 +7325,7 @@ export type WorkspaceCreateWithoutSchedulesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutSchedulesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -7371,6 +7442,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutSchedulesInput = {
 }
 
 export type WorkspaceUpdateWithoutSchedulesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7471,6 +7543,7 @@ export type WorkspaceUpdateWithoutSchedulesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutSchedulesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -7571,6 +7644,7 @@ export type WorkspaceUncheckedUpdateWithoutSchedulesInput = {
 }
 
 export type WorkspaceCreateWithoutChiefDecisionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -7671,6 +7745,7 @@ export type WorkspaceCreateWithoutChiefDecisionsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutChiefDecisionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -7787,6 +7862,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutChiefDecisionsInput = {
 }
 
 export type WorkspaceUpdateWithoutChiefDecisionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7887,6 +7963,7 @@ export type WorkspaceUpdateWithoutChiefDecisionsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutChiefDecisionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -7987,6 +8064,7 @@ export type WorkspaceUncheckedUpdateWithoutChiefDecisionsInput = {
 }
 
 export type WorkspaceCreateWithoutChiefPassesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -8087,6 +8165,7 @@ export type WorkspaceCreateWithoutChiefPassesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutChiefPassesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -8203,6 +8282,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutChiefPassesInput = {
 }
 
 export type WorkspaceUpdateWithoutChiefPassesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8303,6 +8383,7 @@ export type WorkspaceUpdateWithoutChiefPassesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutChiefPassesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -8403,6 +8484,7 @@ export type WorkspaceUncheckedUpdateWithoutChiefPassesInput = {
 }
 
 export type WorkspaceCreateWithoutGoalsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -8503,6 +8585,7 @@ export type WorkspaceCreateWithoutGoalsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutGoalsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -8619,6 +8702,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutGoalsInput = {
 }
 
 export type WorkspaceUpdateWithoutGoalsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8719,6 +8803,7 @@ export type WorkspaceUpdateWithoutGoalsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutGoalsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -8819,6 +8904,7 @@ export type WorkspaceUncheckedUpdateWithoutGoalsInput = {
 }
 
 export type WorkspaceCreateWithoutWakeupsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -8919,6 +9005,7 @@ export type WorkspaceCreateWithoutWakeupsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutWakeupsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -9035,6 +9122,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutWakeupsInput = {
 }
 
 export type WorkspaceUpdateWithoutWakeupsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9135,6 +9223,7 @@ export type WorkspaceUpdateWithoutWakeupsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutWakeupsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -9235,6 +9324,7 @@ export type WorkspaceUncheckedUpdateWithoutWakeupsInput = {
 }
 
 export type WorkspaceCreateWithoutConnectorLeasesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -9335,6 +9425,7 @@ export type WorkspaceCreateWithoutConnectorLeasesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutConnectorLeasesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -9451,6 +9542,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutConnectorLeasesInput = {
 }
 
 export type WorkspaceUpdateWithoutConnectorLeasesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9551,6 +9643,7 @@ export type WorkspaceUpdateWithoutConnectorLeasesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutConnectorLeasesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -9651,6 +9744,7 @@ export type WorkspaceUncheckedUpdateWithoutConnectorLeasesInput = {
 }
 
 export type WorkspaceCreateWithoutReplyWatchesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -9751,6 +9845,7 @@ export type WorkspaceCreateWithoutReplyWatchesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutReplyWatchesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -9867,6 +9962,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutReplyWatchesInput = {
 }
 
 export type WorkspaceUpdateWithoutReplyWatchesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9967,6 +10063,7 @@ export type WorkspaceUpdateWithoutReplyWatchesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutReplyWatchesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -10067,6 +10164,7 @@ export type WorkspaceUncheckedUpdateWithoutReplyWatchesInput = {
 }
 
 export type WorkspaceCreateWithoutThreadSeatsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -10167,6 +10265,7 @@ export type WorkspaceCreateWithoutThreadSeatsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutThreadSeatsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -10283,6 +10382,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutThreadSeatsInput = {
 }
 
 export type WorkspaceUpdateWithoutThreadSeatsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10383,6 +10483,7 @@ export type WorkspaceUpdateWithoutThreadSeatsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutThreadSeatsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -10483,6 +10584,7 @@ export type WorkspaceUncheckedUpdateWithoutThreadSeatsInput = {
 }
 
 export type WorkspaceCreateWithoutSessionEventsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -10583,6 +10685,7 @@ export type WorkspaceCreateWithoutSessionEventsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutSessionEventsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -10699,6 +10802,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutSessionEventsInput = {
 }
 
 export type WorkspaceUpdateWithoutSessionEventsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10799,6 +10903,7 @@ export type WorkspaceUpdateWithoutSessionEventsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutSessionEventsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -10899,6 +11004,7 @@ export type WorkspaceUncheckedUpdateWithoutSessionEventsInput = {
 }
 
 export type WorkspaceCreateWithoutEventDaysInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -10999,6 +11105,7 @@ export type WorkspaceCreateWithoutEventDaysInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutEventDaysInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -11115,6 +11222,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutEventDaysInput = {
 }
 
 export type WorkspaceUpdateWithoutEventDaysInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11215,6 +11323,7 @@ export type WorkspaceUpdateWithoutEventDaysInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutEventDaysInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -11315,6 +11424,7 @@ export type WorkspaceUncheckedUpdateWithoutEventDaysInput = {
 }
 
 export type WorkspaceCreateWithoutTokenUsageInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -11415,6 +11525,7 @@ export type WorkspaceCreateWithoutTokenUsageInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutTokenUsageInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -11531,6 +11642,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutTokenUsageInput = {
 }
 
 export type WorkspaceUpdateWithoutTokenUsageInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11631,6 +11743,7 @@ export type WorkspaceUpdateWithoutTokenUsageInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutTokenUsageInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -11731,6 +11844,7 @@ export type WorkspaceUncheckedUpdateWithoutTokenUsageInput = {
 }
 
 export type WorkspaceCreateWithoutAccountsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -11831,6 +11945,7 @@ export type WorkspaceCreateWithoutAccountsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutAccountsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -11947,6 +12062,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutAccountsInput = {
 }
 
 export type WorkspaceUpdateWithoutAccountsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12047,6 +12163,7 @@ export type WorkspaceUpdateWithoutAccountsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutAccountsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -12147,6 +12264,7 @@ export type WorkspaceUncheckedUpdateWithoutAccountsInput = {
 }
 
 export type WorkspaceCreateWithoutPullRequestsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -12247,6 +12365,7 @@ export type WorkspaceCreateWithoutPullRequestsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutPullRequestsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -12363,6 +12482,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutPullRequestsInput = {
 }
 
 export type WorkspaceUpdateWithoutPullRequestsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12463,6 +12583,7 @@ export type WorkspaceUpdateWithoutPullRequestsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutPullRequestsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -12563,6 +12684,7 @@ export type WorkspaceUncheckedUpdateWithoutPullRequestsInput = {
 }
 
 export type WorkspaceCreateWithoutPullRequestReviewsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -12663,6 +12785,7 @@ export type WorkspaceCreateWithoutPullRequestReviewsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutPullRequestReviewsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -12779,6 +12902,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutPullRequestReviewsInput = {
 }
 
 export type WorkspaceUpdateWithoutPullRequestReviewsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -12879,6 +13003,7 @@ export type WorkspaceUpdateWithoutPullRequestReviewsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutPullRequestReviewsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -12979,6 +13104,7 @@ export type WorkspaceUncheckedUpdateWithoutPullRequestReviewsInput = {
 }
 
 export type WorkspaceCreateWithoutCommentsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -13079,6 +13205,7 @@ export type WorkspaceCreateWithoutCommentsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutCommentsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -13195,6 +13322,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutCommentsInput = {
 }
 
 export type WorkspaceUpdateWithoutCommentsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -13295,6 +13423,7 @@ export type WorkspaceUpdateWithoutCommentsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutCommentsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -13395,6 +13524,7 @@ export type WorkspaceUncheckedUpdateWithoutCommentsInput = {
 }
 
 export type WorkspaceCreateWithoutAppsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -13495,6 +13625,7 @@ export type WorkspaceCreateWithoutAppsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutAppsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -13611,6 +13742,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutAppsInput = {
 }
 
 export type WorkspaceUpdateWithoutAppsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -13711,6 +13843,7 @@ export type WorkspaceUpdateWithoutAppsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutAppsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -13811,6 +13944,7 @@ export type WorkspaceUncheckedUpdateWithoutAppsInput = {
 }
 
 export type WorkspaceCreateWithoutConnectionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -13911,6 +14045,7 @@ export type WorkspaceCreateWithoutConnectionsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutConnectionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -14027,6 +14162,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutConnectionsInput = {
 }
 
 export type WorkspaceUpdateWithoutConnectionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14127,6 +14263,7 @@ export type WorkspaceUpdateWithoutConnectionsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutConnectionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -14227,6 +14364,7 @@ export type WorkspaceUncheckedUpdateWithoutConnectionsInput = {
 }
 
 export type WorkspaceCreateWithoutVaultSecretsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -14327,6 +14465,7 @@ export type WorkspaceCreateWithoutVaultSecretsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutVaultSecretsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -14443,6 +14582,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutVaultSecretsInput = {
 }
 
 export type WorkspaceUpdateWithoutVaultSecretsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14543,6 +14683,7 @@ export type WorkspaceUpdateWithoutVaultSecretsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutVaultSecretsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -14643,6 +14784,7 @@ export type WorkspaceUncheckedUpdateWithoutVaultSecretsInput = {
 }
 
 export type WorkspaceCreateWithoutCredentialsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -14743,6 +14885,7 @@ export type WorkspaceCreateWithoutCredentialsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutCredentialsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -14859,6 +15002,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutCredentialsInput = {
 }
 
 export type WorkspaceUpdateWithoutCredentialsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -14959,6 +15103,7 @@ export type WorkspaceUpdateWithoutCredentialsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutCredentialsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -15059,6 +15204,7 @@ export type WorkspaceUncheckedUpdateWithoutCredentialsInput = {
 }
 
 export type WorkspaceCreateWithoutCredentialGrantsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -15159,6 +15305,7 @@ export type WorkspaceCreateWithoutCredentialGrantsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutCredentialGrantsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -15275,6 +15422,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutCredentialGrantsInput = {
 }
 
 export type WorkspaceUpdateWithoutCredentialGrantsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -15375,6 +15523,7 @@ export type WorkspaceUpdateWithoutCredentialGrantsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutCredentialGrantsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -15475,6 +15624,7 @@ export type WorkspaceUncheckedUpdateWithoutCredentialGrantsInput = {
 }
 
 export type WorkspaceCreateWithoutGrantsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -15575,6 +15725,7 @@ export type WorkspaceCreateWithoutGrantsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutGrantsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -15691,6 +15842,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutGrantsInput = {
 }
 
 export type WorkspaceUpdateWithoutGrantsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -15791,6 +15943,7 @@ export type WorkspaceUpdateWithoutGrantsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutGrantsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -15891,6 +16044,7 @@ export type WorkspaceUncheckedUpdateWithoutGrantsInput = {
 }
 
 export type WorkspaceCreateWithoutConnectionCallsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -15991,6 +16145,7 @@ export type WorkspaceCreateWithoutConnectionCallsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutConnectionCallsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -16107,6 +16262,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutConnectionCallsInput = {
 }
 
 export type WorkspaceUpdateWithoutConnectionCallsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -16207,6 +16363,7 @@ export type WorkspaceUpdateWithoutConnectionCallsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutConnectionCallsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -16307,6 +16464,7 @@ export type WorkspaceUncheckedUpdateWithoutConnectionCallsInput = {
 }
 
 export type WorkspaceCreateWithoutTriggersInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -16407,6 +16565,7 @@ export type WorkspaceCreateWithoutTriggersInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutTriggersInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -16523,6 +16682,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutTriggersInput = {
 }
 
 export type WorkspaceUpdateWithoutTriggersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -16623,6 +16783,7 @@ export type WorkspaceUpdateWithoutTriggersInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutTriggersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -16723,6 +16884,7 @@ export type WorkspaceUncheckedUpdateWithoutTriggersInput = {
 }
 
 export type WorkspaceCreateWithoutSubscriptionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -16823,6 +16985,7 @@ export type WorkspaceCreateWithoutSubscriptionsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutSubscriptionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -16939,6 +17102,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutSubscriptionsInput = {
 }
 
 export type WorkspaceUpdateWithoutSubscriptionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17039,6 +17203,7 @@ export type WorkspaceUpdateWithoutSubscriptionsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutSubscriptionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -17139,6 +17304,7 @@ export type WorkspaceUncheckedUpdateWithoutSubscriptionsInput = {
 }
 
 export type WorkspaceCreateWithoutTicketsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -17239,6 +17405,7 @@ export type WorkspaceCreateWithoutTicketsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutTicketsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -17355,6 +17522,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutTicketsInput = {
 }
 
 export type WorkspaceUpdateWithoutTicketsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17455,6 +17623,7 @@ export type WorkspaceUpdateWithoutTicketsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutTicketsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -17555,6 +17724,7 @@ export type WorkspaceUncheckedUpdateWithoutTicketsInput = {
 }
 
 export type WorkspaceCreateWithoutDocumentsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -17655,6 +17825,7 @@ export type WorkspaceCreateWithoutDocumentsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutDocumentsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -17771,6 +17942,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutDocumentsInput = {
 }
 
 export type WorkspaceUpdateWithoutDocumentsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -17871,6 +18043,7 @@ export type WorkspaceUpdateWithoutDocumentsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutDocumentsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -17971,6 +18144,7 @@ export type WorkspaceUncheckedUpdateWithoutDocumentsInput = {
 }
 
 export type WorkspaceCreateWithoutListItemsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -18071,6 +18245,7 @@ export type WorkspaceCreateWithoutListItemsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutListItemsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -18187,6 +18362,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutListItemsInput = {
 }
 
 export type WorkspaceUpdateWithoutListItemsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -18287,6 +18463,7 @@ export type WorkspaceUpdateWithoutListItemsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutListItemsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -18387,6 +18564,7 @@ export type WorkspaceUncheckedUpdateWithoutListItemsInput = {
 }
 
 export type WorkspaceCreateWithoutListItemThreadsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -18487,6 +18665,7 @@ export type WorkspaceCreateWithoutListItemThreadsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutListItemThreadsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -18603,6 +18782,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutListItemThreadsInput = {
 }
 
 export type WorkspaceUpdateWithoutListItemThreadsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -18703,6 +18883,7 @@ export type WorkspaceUpdateWithoutListItemThreadsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutListItemThreadsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -18803,6 +18984,7 @@ export type WorkspaceUncheckedUpdateWithoutListItemThreadsInput = {
 }
 
 export type WorkspaceCreateWithoutListItemPullsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -18903,6 +19085,7 @@ export type WorkspaceCreateWithoutListItemPullsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutListItemPullsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -19019,6 +19202,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutListItemPullsInput = {
 }
 
 export type WorkspaceUpdateWithoutListItemPullsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19119,6 +19303,7 @@ export type WorkspaceUpdateWithoutListItemPullsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutListItemPullsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -19219,6 +19404,7 @@ export type WorkspaceUncheckedUpdateWithoutListItemPullsInput = {
 }
 
 export type WorkspaceCreateWithoutListPinsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -19319,6 +19505,7 @@ export type WorkspaceCreateWithoutListPinsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutListPinsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -19435,6 +19622,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutListPinsInput = {
 }
 
 export type WorkspaceUpdateWithoutListPinsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19535,6 +19723,7 @@ export type WorkspaceUpdateWithoutListPinsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutListPinsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -19635,6 +19824,7 @@ export type WorkspaceUncheckedUpdateWithoutListPinsInput = {
 }
 
 export type WorkspaceCreateWithoutDocumentPinsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -19735,6 +19925,7 @@ export type WorkspaceCreateWithoutDocumentPinsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutDocumentPinsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -19851,6 +20042,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutDocumentPinsInput = {
 }
 
 export type WorkspaceUpdateWithoutDocumentPinsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -19951,6 +20143,7 @@ export type WorkspaceUpdateWithoutDocumentPinsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutDocumentPinsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -20051,6 +20244,7 @@ export type WorkspaceUncheckedUpdateWithoutDocumentPinsInput = {
 }
 
 export type WorkspaceCreateWithoutLibraryFoldersInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -20151,6 +20345,7 @@ export type WorkspaceCreateWithoutLibraryFoldersInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutLibraryFoldersInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -20267,6 +20462,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutLibraryFoldersInput = {
 }
 
 export type WorkspaceUpdateWithoutLibraryFoldersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20367,6 +20563,7 @@ export type WorkspaceUpdateWithoutLibraryFoldersInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutLibraryFoldersInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -20467,6 +20664,7 @@ export type WorkspaceUncheckedUpdateWithoutLibraryFoldersInput = {
 }
 
 export type WorkspaceCreateWithoutLibraryFolderGrantsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -20567,6 +20765,7 @@ export type WorkspaceCreateWithoutLibraryFolderGrantsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutLibraryFolderGrantsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -20683,6 +20882,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutLibraryFolderGrantsInput = {
 }
 
 export type WorkspaceUpdateWithoutLibraryFolderGrantsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -20783,6 +20983,7 @@ export type WorkspaceUpdateWithoutLibraryFolderGrantsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutLibraryFolderGrantsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -20883,6 +21084,7 @@ export type WorkspaceUncheckedUpdateWithoutLibraryFolderGrantsInput = {
 }
 
 export type WorkspaceCreateWithoutLibrarySharesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -20983,6 +21185,7 @@ export type WorkspaceCreateWithoutLibrarySharesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutLibrarySharesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -21099,6 +21302,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutLibrarySharesInput = {
 }
 
 export type WorkspaceUpdateWithoutLibrarySharesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21199,6 +21403,7 @@ export type WorkspaceUpdateWithoutLibrarySharesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutLibrarySharesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -21299,6 +21504,7 @@ export type WorkspaceUncheckedUpdateWithoutLibrarySharesInput = {
 }
 
 export type WorkspaceCreateWithoutToolStatesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -21399,6 +21605,7 @@ export type WorkspaceCreateWithoutToolStatesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutToolStatesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -21515,6 +21722,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutToolStatesInput = {
 }
 
 export type WorkspaceUpdateWithoutToolStatesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -21615,6 +21823,7 @@ export type WorkspaceUpdateWithoutToolStatesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutToolStatesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -21715,6 +21924,7 @@ export type WorkspaceUncheckedUpdateWithoutToolStatesInput = {
 }
 
 export type WorkspaceCreateWithoutThemesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -21815,6 +22025,7 @@ export type WorkspaceCreateWithoutThemesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutThemesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -21931,6 +22142,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutThemesInput = {
 }
 
 export type WorkspaceUpdateWithoutThemesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22031,6 +22243,7 @@ export type WorkspaceUpdateWithoutThemesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutThemesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -22131,6 +22344,7 @@ export type WorkspaceUncheckedUpdateWithoutThemesInput = {
 }
 
 export type WorkspaceCreateWithoutThemeChangesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -22231,6 +22445,7 @@ export type WorkspaceCreateWithoutThemeChangesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutThemeChangesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -22347,6 +22562,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutThemeChangesInput = {
 }
 
 export type WorkspaceUpdateWithoutThemeChangesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22447,6 +22663,7 @@ export type WorkspaceUpdateWithoutThemeChangesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutThemeChangesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -22547,6 +22764,7 @@ export type WorkspaceUncheckedUpdateWithoutThemeChangesInput = {
 }
 
 export type WorkspaceCreateWithoutToolAccountsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -22647,6 +22865,7 @@ export type WorkspaceCreateWithoutToolAccountsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutToolAccountsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -22763,6 +22982,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutToolAccountsInput = {
 }
 
 export type WorkspaceUpdateWithoutToolAccountsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -22863,6 +23083,7 @@ export type WorkspaceUpdateWithoutToolAccountsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutToolAccountsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -22963,6 +23184,7 @@ export type WorkspaceUncheckedUpdateWithoutToolAccountsInput = {
 }
 
 export type WorkspaceCreateWithoutAuditEntriesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -23063,6 +23285,7 @@ export type WorkspaceCreateWithoutAuditEntriesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutAuditEntriesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -23179,6 +23402,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutAuditEntriesInput = {
 }
 
 export type WorkspaceUpdateWithoutAuditEntriesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23279,6 +23503,7 @@ export type WorkspaceUpdateWithoutAuditEntriesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutAuditEntriesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -23379,6 +23604,7 @@ export type WorkspaceUncheckedUpdateWithoutAuditEntriesInput = {
 }
 
 export type WorkspaceCreateWithoutAttachmentsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -23479,6 +23705,7 @@ export type WorkspaceCreateWithoutAttachmentsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutAttachmentsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -23595,6 +23822,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutAttachmentsInput = {
 }
 
 export type WorkspaceUpdateWithoutAttachmentsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -23695,6 +23923,7 @@ export type WorkspaceUpdateWithoutAttachmentsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutAttachmentsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -23795,6 +24024,7 @@ export type WorkspaceUncheckedUpdateWithoutAttachmentsInput = {
 }
 
 export type WorkspaceCreateWithoutThreadAttachmentsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -23895,6 +24125,7 @@ export type WorkspaceCreateWithoutThreadAttachmentsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutThreadAttachmentsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -24011,6 +24242,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutThreadAttachmentsInput = {
 }
 
 export type WorkspaceUpdateWithoutThreadAttachmentsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24111,6 +24343,7 @@ export type WorkspaceUpdateWithoutThreadAttachmentsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutThreadAttachmentsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -24211,6 +24444,7 @@ export type WorkspaceUncheckedUpdateWithoutThreadAttachmentsInput = {
 }
 
 export type WorkspaceCreateWithoutFeedbackInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -24311,6 +24545,7 @@ export type WorkspaceCreateWithoutFeedbackInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutFeedbackInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -24427,6 +24662,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutFeedbackInput = {
 }
 
 export type WorkspaceUpdateWithoutFeedbackInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24527,6 +24763,7 @@ export type WorkspaceUpdateWithoutFeedbackInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutFeedbackInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -24627,6 +24864,7 @@ export type WorkspaceUncheckedUpdateWithoutFeedbackInput = {
 }
 
 export type WorkspaceCreateWithoutDesignSystemsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -24727,6 +24965,7 @@ export type WorkspaceCreateWithoutDesignSystemsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutDesignSystemsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -24843,6 +25082,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutDesignSystemsInput = {
 }
 
 export type WorkspaceUpdateWithoutDesignSystemsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -24943,6 +25183,7 @@ export type WorkspaceUpdateWithoutDesignSystemsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutDesignSystemsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -25043,6 +25284,7 @@ export type WorkspaceUncheckedUpdateWithoutDesignSystemsInput = {
 }
 
 export type WorkspaceCreateWithoutSkillsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -25143,6 +25385,7 @@ export type WorkspaceCreateWithoutSkillsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutSkillsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -25259,6 +25502,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutSkillsInput = {
 }
 
 export type WorkspaceUpdateWithoutSkillsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -25359,6 +25603,7 @@ export type WorkspaceUpdateWithoutSkillsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutSkillsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -25459,6 +25704,7 @@ export type WorkspaceUncheckedUpdateWithoutSkillsInput = {
 }
 
 export type WorkspaceCreateWithoutSkillPacksInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -25559,6 +25805,7 @@ export type WorkspaceCreateWithoutSkillPacksInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutSkillPacksInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -25675,6 +25922,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutSkillPacksInput = {
 }
 
 export type WorkspaceUpdateWithoutSkillPacksInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -25775,6 +26023,7 @@ export type WorkspaceUpdateWithoutSkillPacksInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutSkillPacksInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -25875,6 +26124,7 @@ export type WorkspaceUncheckedUpdateWithoutSkillPacksInput = {
 }
 
 export type WorkspaceCreateWithoutPreviewRecipesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -25975,6 +26225,7 @@ export type WorkspaceCreateWithoutPreviewRecipesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutPreviewRecipesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -26091,6 +26342,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutPreviewRecipesInput = {
 }
 
 export type WorkspaceUpdateWithoutPreviewRecipesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -26191,6 +26443,7 @@ export type WorkspaceUpdateWithoutPreviewRecipesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutPreviewRecipesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -26291,6 +26544,7 @@ export type WorkspaceUncheckedUpdateWithoutPreviewRecipesInput = {
 }
 
 export type WorkspaceCreateWithoutVmRunsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -26391,6 +26645,7 @@ export type WorkspaceCreateWithoutVmRunsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutVmRunsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -26507,6 +26762,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutVmRunsInput = {
 }
 
 export type WorkspaceUpdateWithoutVmRunsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -26607,6 +26863,7 @@ export type WorkspaceUpdateWithoutVmRunsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutVmRunsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -26707,6 +26964,7 @@ export type WorkspaceUncheckedUpdateWithoutVmRunsInput = {
 }
 
 export type WorkspaceCreateWithoutPreviewVariablesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -26807,6 +27065,7 @@ export type WorkspaceCreateWithoutPreviewVariablesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutPreviewVariablesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -26923,6 +27182,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutPreviewVariablesInput = {
 }
 
 export type WorkspaceUpdateWithoutPreviewVariablesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -27023,6 +27283,7 @@ export type WorkspaceUpdateWithoutPreviewVariablesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutPreviewVariablesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -27123,6 +27384,7 @@ export type WorkspaceUncheckedUpdateWithoutPreviewVariablesInput = {
 }
 
 export type WorkspaceCreateWithoutProjectsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -27223,6 +27485,7 @@ export type WorkspaceCreateWithoutProjectsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutProjectsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -27339,6 +27602,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutProjectsInput = {
 }
 
 export type WorkspaceUpdateWithoutProjectsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -27439,6 +27703,7 @@ export type WorkspaceUpdateWithoutProjectsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutProjectsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -27539,6 +27804,7 @@ export type WorkspaceUncheckedUpdateWithoutProjectsInput = {
 }
 
 export type WorkspaceCreateWithoutProjectRepositoriesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -27639,6 +27905,7 @@ export type WorkspaceCreateWithoutProjectRepositoriesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutProjectRepositoriesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -27755,6 +28022,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutProjectRepositoriesInput = {
 }
 
 export type WorkspaceUpdateWithoutProjectRepositoriesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -27855,6 +28123,7 @@ export type WorkspaceUpdateWithoutProjectRepositoriesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutProjectRepositoriesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -27955,6 +28224,7 @@ export type WorkspaceUncheckedUpdateWithoutProjectRepositoriesInput = {
 }
 
 export type WorkspaceCreateWithoutPushNoticesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -28055,6 +28325,7 @@ export type WorkspaceCreateWithoutPushNoticesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutPushNoticesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -28171,6 +28442,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutPushNoticesInput = {
 }
 
 export type WorkspaceUpdateWithoutPushNoticesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -28271,6 +28543,7 @@ export type WorkspaceUpdateWithoutPushNoticesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutPushNoticesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -28371,6 +28644,7 @@ export type WorkspaceUncheckedUpdateWithoutPushNoticesInput = {
 }
 
 export type WorkspaceCreateWithoutPlaybookInstallationsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -28471,6 +28745,7 @@ export type WorkspaceCreateWithoutPlaybookInstallationsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutPlaybookInstallationsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -28587,6 +28862,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutPlaybookInstallationsInput = {
 }
 
 export type WorkspaceUpdateWithoutPlaybookInstallationsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -28687,6 +28963,7 @@ export type WorkspaceUpdateWithoutPlaybookInstallationsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutPlaybookInstallationsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -28787,6 +29064,7 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookInstallationsInput = {
 }
 
 export type WorkspaceCreateWithoutPlaybookActionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -28887,6 +29165,7 @@ export type WorkspaceCreateWithoutPlaybookActionsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutPlaybookActionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -29003,6 +29282,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutPlaybookActionsInput = {
 }
 
 export type WorkspaceUpdateWithoutPlaybookActionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -29103,6 +29383,7 @@ export type WorkspaceUpdateWithoutPlaybookActionsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutPlaybookActionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -29203,6 +29484,7 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookActionsInput = {
 }
 
 export type WorkspaceCreateWithoutPlaybookRunsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -29303,6 +29585,7 @@ export type WorkspaceCreateWithoutPlaybookRunsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutPlaybookRunsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -29419,6 +29702,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutPlaybookRunsInput = {
 }
 
 export type WorkspaceUpdateWithoutPlaybookRunsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -29519,6 +29803,7 @@ export type WorkspaceUpdateWithoutPlaybookRunsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutPlaybookRunsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -29619,6 +29904,7 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookRunsInput = {
 }
 
 export type WorkspaceCreateWithoutPlaybookDryRunsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -29719,6 +30005,7 @@ export type WorkspaceCreateWithoutPlaybookDryRunsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutPlaybookDryRunsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -29835,6 +30122,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutPlaybookDryRunsInput = {
 }
 
 export type WorkspaceUpdateWithoutPlaybookDryRunsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -29935,6 +30223,7 @@ export type WorkspaceUpdateWithoutPlaybookDryRunsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutPlaybookDryRunsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -30035,6 +30324,7 @@ export type WorkspaceUncheckedUpdateWithoutPlaybookDryRunsInput = {
 }
 
 export type WorkspaceCreateWithoutThreadFollowsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -30135,6 +30425,7 @@ export type WorkspaceCreateWithoutThreadFollowsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutThreadFollowsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -30251,6 +30542,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutThreadFollowsInput = {
 }
 
 export type WorkspaceUpdateWithoutThreadFollowsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -30351,6 +30643,7 @@ export type WorkspaceUpdateWithoutThreadFollowsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutThreadFollowsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -30451,6 +30744,7 @@ export type WorkspaceUncheckedUpdateWithoutThreadFollowsInput = {
 }
 
 export type WorkspaceCreateWithoutMailProjectsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -30551,6 +30845,7 @@ export type WorkspaceCreateWithoutMailProjectsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutMailProjectsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -30667,6 +30962,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutMailProjectsInput = {
 }
 
 export type WorkspaceUpdateWithoutMailProjectsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -30767,6 +31063,7 @@ export type WorkspaceUpdateWithoutMailProjectsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutMailProjectsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -30867,6 +31164,7 @@ export type WorkspaceUncheckedUpdateWithoutMailProjectsInput = {
 }
 
 export type WorkspaceCreateWithoutMailAliasesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -30967,6 +31265,7 @@ export type WorkspaceCreateWithoutMailAliasesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutMailAliasesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -31083,6 +31382,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutMailAliasesInput = {
 }
 
 export type WorkspaceUpdateWithoutMailAliasesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -31183,6 +31483,7 @@ export type WorkspaceUpdateWithoutMailAliasesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutMailAliasesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -31283,6 +31584,7 @@ export type WorkspaceUncheckedUpdateWithoutMailAliasesInput = {
 }
 
 export type WorkspaceCreateWithoutMailMessagesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -31383,6 +31685,7 @@ export type WorkspaceCreateWithoutMailMessagesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutMailMessagesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -31499,6 +31802,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutMailMessagesInput = {
 }
 
 export type WorkspaceUpdateWithoutMailMessagesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -31599,6 +31903,7 @@ export type WorkspaceUpdateWithoutMailMessagesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutMailMessagesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -31699,6 +32004,7 @@ export type WorkspaceUncheckedUpdateWithoutMailMessagesInput = {
 }
 
 export type WorkspaceCreateWithoutMailDomainsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -31799,6 +32105,7 @@ export type WorkspaceCreateWithoutMailDomainsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutMailDomainsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -31915,6 +32222,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutMailDomainsInput = {
 }
 
 export type WorkspaceUpdateWithoutMailDomainsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -32015,6 +32323,7 @@ export type WorkspaceUpdateWithoutMailDomainsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutMailDomainsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -32115,6 +32424,7 @@ export type WorkspaceUncheckedUpdateWithoutMailDomainsInput = {
 }
 
 export type WorkspaceCreateWithoutContactsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -32215,6 +32525,7 @@ export type WorkspaceCreateWithoutContactsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutContactsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -32331,6 +32642,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutContactsInput = {
 }
 
 export type WorkspaceUpdateWithoutContactsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -32431,6 +32743,7 @@ export type WorkspaceUpdateWithoutContactsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutContactsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -32531,6 +32844,7 @@ export type WorkspaceUncheckedUpdateWithoutContactsInput = {
 }
 
 export type WorkspaceCreateWithoutMailMutesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -32631,6 +32945,7 @@ export type WorkspaceCreateWithoutMailMutesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutMailMutesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -32747,6 +33062,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutMailMutesInput = {
 }
 
 export type WorkspaceUpdateWithoutMailMutesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -32847,6 +33163,7 @@ export type WorkspaceUpdateWithoutMailMutesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutMailMutesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -32947,6 +33264,7 @@ export type WorkspaceUncheckedUpdateWithoutMailMutesInput = {
 }
 
 export type WorkspaceCreateWithoutContactHandlesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -33047,6 +33365,7 @@ export type WorkspaceCreateWithoutContactHandlesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutContactHandlesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -33163,6 +33482,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutContactHandlesInput = {
 }
 
 export type WorkspaceUpdateWithoutContactHandlesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -33263,6 +33583,7 @@ export type WorkspaceUpdateWithoutContactHandlesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutContactHandlesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -33363,6 +33684,7 @@ export type WorkspaceUncheckedUpdateWithoutContactHandlesInput = {
 }
 
 export type WorkspaceCreateWithoutHeldCallsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -33463,6 +33785,7 @@ export type WorkspaceCreateWithoutHeldCallsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutHeldCallsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -33579,6 +33902,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutHeldCallsInput = {
 }
 
 export type WorkspaceUpdateWithoutHeldCallsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -33679,6 +34003,7 @@ export type WorkspaceUpdateWithoutHeldCallsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutHeldCallsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -33779,6 +34104,7 @@ export type WorkspaceUncheckedUpdateWithoutHeldCallsInput = {
 }
 
 export type WorkspaceCreateWithoutRunnerCommandsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -33879,6 +34205,7 @@ export type WorkspaceCreateWithoutRunnerCommandsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutRunnerCommandsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -33995,6 +34322,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutRunnerCommandsInput = {
 }
 
 export type WorkspaceUpdateWithoutRunnerCommandsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -34095,6 +34423,7 @@ export type WorkspaceUpdateWithoutRunnerCommandsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutRunnerCommandsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -34195,6 +34524,7 @@ export type WorkspaceUncheckedUpdateWithoutRunnerCommandsInput = {
 }
 
 export type WorkspaceCreateWithoutSpecPartsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -34295,6 +34625,7 @@ export type WorkspaceCreateWithoutSpecPartsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutSpecPartsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -34411,6 +34742,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutSpecPartsInput = {
 }
 
 export type WorkspaceUpdateWithoutSpecPartsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -34511,6 +34843,7 @@ export type WorkspaceUpdateWithoutSpecPartsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutSpecPartsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -34611,6 +34944,7 @@ export type WorkspaceUncheckedUpdateWithoutSpecPartsInput = {
 }
 
 export type WorkspaceCreateWithoutTriggerDeliveriesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -34711,6 +35045,7 @@ export type WorkspaceCreateWithoutTriggerDeliveriesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutTriggerDeliveriesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -34827,6 +35162,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutTriggerDeliveriesInput = {
 }
 
 export type WorkspaceUpdateWithoutTriggerDeliveriesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -34927,6 +35263,7 @@ export type WorkspaceUpdateWithoutTriggerDeliveriesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutTriggerDeliveriesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -35027,6 +35364,7 @@ export type WorkspaceUncheckedUpdateWithoutTriggerDeliveriesInput = {
 }
 
 export type WorkspaceCreateWithoutBrowserProfilesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -35127,6 +35465,7 @@ export type WorkspaceCreateWithoutBrowserProfilesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutBrowserProfilesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -35243,6 +35582,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutBrowserProfilesInput = {
 }
 
 export type WorkspaceUpdateWithoutBrowserProfilesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -35343,6 +35683,7 @@ export type WorkspaceUpdateWithoutBrowserProfilesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutBrowserProfilesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -35443,6 +35784,7 @@ export type WorkspaceUncheckedUpdateWithoutBrowserProfilesInput = {
 }
 
 export type WorkspaceCreateWithoutBrowserProfileGrantsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -35543,6 +35885,7 @@ export type WorkspaceCreateWithoutBrowserProfileGrantsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutBrowserProfileGrantsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -35659,6 +36002,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutBrowserProfileGrantsInput = {
 }
 
 export type WorkspaceUpdateWithoutBrowserProfileGrantsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -35759,6 +36103,7 @@ export type WorkspaceUpdateWithoutBrowserProfileGrantsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutBrowserProfileGrantsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -35859,6 +36204,7 @@ export type WorkspaceUncheckedUpdateWithoutBrowserProfileGrantsInput = {
 }
 
 export type WorkspaceCreateWithoutBrowserProfileBackupsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -35959,6 +36305,7 @@ export type WorkspaceCreateWithoutBrowserProfileBackupsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutBrowserProfileBackupsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -36075,6 +36422,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutBrowserProfileBackupsInput = {
 }
 
 export type WorkspaceUpdateWithoutBrowserProfileBackupsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -36175,6 +36523,7 @@ export type WorkspaceUpdateWithoutBrowserProfileBackupsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutBrowserProfileBackupsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -36275,6 +36624,7 @@ export type WorkspaceUncheckedUpdateWithoutBrowserProfileBackupsInput = {
 }
 
 export type WorkspaceCreateWithoutSpecPullsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -36375,6 +36725,7 @@ export type WorkspaceCreateWithoutSpecPullsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutSpecPullsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -36491,6 +36842,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutSpecPullsInput = {
 }
 
 export type WorkspaceUpdateWithoutSpecPullsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -36591,6 +36943,7 @@ export type WorkspaceUpdateWithoutSpecPullsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutSpecPullsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -36691,6 +37044,7 @@ export type WorkspaceUncheckedUpdateWithoutSpecPullsInput = {
 }
 
 export type WorkspaceCreateWithoutInitiativesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -36791,6 +37145,7 @@ export type WorkspaceCreateWithoutInitiativesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutInitiativesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -36907,6 +37262,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutInitiativesInput = {
 }
 
 export type WorkspaceUpdateWithoutInitiativesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -37007,6 +37363,7 @@ export type WorkspaceUpdateWithoutInitiativesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutInitiativesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -37107,6 +37464,7 @@ export type WorkspaceUncheckedUpdateWithoutInitiativesInput = {
 }
 
 export type WorkspaceCreateWithoutInitiativeActionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -37207,6 +37565,7 @@ export type WorkspaceCreateWithoutInitiativeActionsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutInitiativeActionsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -37323,6 +37682,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutInitiativeActionsInput = {
 }
 
 export type WorkspaceUpdateWithoutInitiativeActionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -37423,6 +37783,7 @@ export type WorkspaceUpdateWithoutInitiativeActionsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutInitiativeActionsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -37523,6 +37884,7 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeActionsInput = {
 }
 
 export type WorkspaceCreateWithoutInitiativeOutputsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -37623,6 +37985,7 @@ export type WorkspaceCreateWithoutInitiativeOutputsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutInitiativeOutputsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -37739,6 +38102,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutInitiativeOutputsInput = {
 }
 
 export type WorkspaceUpdateWithoutInitiativeOutputsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -37839,6 +38203,7 @@ export type WorkspaceUpdateWithoutInitiativeOutputsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutInitiativeOutputsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -37939,6 +38304,7 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeOutputsInput = {
 }
 
 export type WorkspaceCreateWithoutInitiativeValuesInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -38039,6 +38405,7 @@ export type WorkspaceCreateWithoutInitiativeValuesInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutInitiativeValuesInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -38155,6 +38522,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutInitiativeValuesInput = {
 }
 
 export type WorkspaceUpdateWithoutInitiativeValuesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -38255,6 +38623,7 @@ export type WorkspaceUpdateWithoutInitiativeValuesInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutInitiativeValuesInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -38355,6 +38724,7 @@ export type WorkspaceUncheckedUpdateWithoutInitiativeValuesInput = {
 }
 
 export type WorkspaceCreateWithoutIncludedAiPeriodsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -38455,6 +38825,7 @@ export type WorkspaceCreateWithoutIncludedAiPeriodsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutIncludedAiPeriodsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -38571,6 +38942,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutIncludedAiPeriodsInput = {
 }
 
 export type WorkspaceUpdateWithoutIncludedAiPeriodsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -38671,6 +39043,7 @@ export type WorkspaceUpdateWithoutIncludedAiPeriodsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutIncludedAiPeriodsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -38771,6 +39144,7 @@ export type WorkspaceUncheckedUpdateWithoutIncludedAiPeriodsInput = {
 }
 
 export type WorkspaceCreateWithoutIncludedAiCallsInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -38871,6 +39245,7 @@ export type WorkspaceCreateWithoutIncludedAiCallsInput = {
 }
 
 export type WorkspaceUncheckedCreateWithoutIncludedAiCallsInput = {
+  projectChatsPaused?: boolean
   id?: string
   organizationId: string
   name: string
@@ -38987,6 +39362,7 @@ export type WorkspaceUpdateToOneWithWhereWithoutIncludedAiCallsInput = {
 }
 
 export type WorkspaceUpdateWithoutIncludedAiCallsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -39087,6 +39463,7 @@ export type WorkspaceUpdateWithoutIncludedAiCallsInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutIncludedAiCallsInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
@@ -39187,6 +39564,7 @@ export type WorkspaceUncheckedUpdateWithoutIncludedAiCallsInput = {
 }
 
 export type WorkspaceCreateManyOrganizationInput = {
+  projectChatsPaused?: boolean
   id?: string
   name: string
   logo?: string | null
@@ -39199,6 +39577,7 @@ export type WorkspaceCreateManyOrganizationInput = {
 }
 
 export type WorkspaceUpdateWithoutOrganizationInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -39299,6 +39678,7 @@ export type WorkspaceUpdateWithoutOrganizationInput = {
 }
 
 export type WorkspaceUncheckedUpdateWithoutOrganizationInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -39399,6 +39779,7 @@ export type WorkspaceUncheckedUpdateWithoutOrganizationInput = {
 }
 
 export type WorkspaceUncheckedUpdateManyWithoutOrganizationInput = {
+  projectChatsPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   logo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -40225,6 +40606,7 @@ export type WorkspaceCountOutputTypeCountInitiativeValuesArgs<ExtArgs extends ru
 
 
 export type WorkspaceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  projectChatsPaused?: boolean
   id?: boolean
   organizationId?: boolean
   name?: boolean
@@ -40328,6 +40710,7 @@ export type WorkspaceSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
 }, ExtArgs["result"]["workspace"]>
 
 export type WorkspaceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  projectChatsPaused?: boolean
   id?: boolean
   organizationId?: boolean
   name?: boolean
@@ -40342,6 +40725,7 @@ export type WorkspaceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
 }, ExtArgs["result"]["workspace"]>
 
 export type WorkspaceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
+  projectChatsPaused?: boolean
   id?: boolean
   organizationId?: boolean
   name?: boolean
@@ -40356,6 +40740,7 @@ export type WorkspaceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
 }, ExtArgs["result"]["workspace"]>
 
 export type WorkspaceSelectScalar = {
+  projectChatsPaused?: boolean
   id?: boolean
   organizationId?: boolean
   name?: boolean
@@ -40368,7 +40753,7 @@ export type WorkspaceSelectScalar = {
   builtinSkillsOff?: boolean
 }
 
-export type WorkspaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "name" | "logo" | "stripeCustomerId" | "hubMode" | "deletingAt" | "createdAt" | "updatedAt" | "builtinSkillsOff", ExtArgs["result"]["workspace"]>
+export type WorkspaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"projectChatsPaused" | "id" | "organizationId" | "name" | "logo" | "stripeCustomerId" | "hubMode" | "deletingAt" | "createdAt" | "updatedAt" | "builtinSkillsOff", ExtArgs["result"]["workspace"]>
 export type WorkspaceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   computers?: boolean | Prisma.Workspace$computersArgs<ExtArgs>
@@ -40565,6 +40950,7 @@ export type $WorkspacePayload<ExtArgs extends runtime.Types.Extensions.InternalA
     initiativeValues: Prisma.$InitiativeValuePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
+    projectChatsPaused: boolean
     id: string
     organizationId: string
     name: string
@@ -40678,8 +41064,8 @@ export interface WorkspaceDelegate<ExtArgs extends runtime.Types.Extensions.Inte
    * // Get first 10 Workspaces
    * const workspaces = await prisma.workspace.findMany({ take: 10 })
    * 
-   * // Only select the `id`
-   * const workspaceWithIdOnly = await prisma.workspace.findMany({ select: { id: true } })
+   * // Only select the `projectChatsPaused`
+   * const workspaceWithProjectChatsPausedOnly = await prisma.workspace.findMany({ select: { projectChatsPaused: true } })
    * 
    */
   findMany<T extends WorkspaceFindManyArgs>(args?: Prisma.SelectSubset<T, WorkspaceFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WorkspacePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -40723,9 +41109,9 @@ export interface WorkspaceDelegate<ExtArgs extends runtime.Types.Extensions.Inte
    *   ]
    * })
    * 
-   * // Create many Workspaces and only return the `id`
-   * const workspaceWithIdOnly = await prisma.workspace.createManyAndReturn({
-   *   select: { id: true },
+   * // Create many Workspaces and only return the `projectChatsPaused`
+   * const workspaceWithProjectChatsPausedOnly = await prisma.workspace.createManyAndReturn({
+   *   select: { projectChatsPaused: true },
    *   data: [
    *     // ... provide data here
    *   ]
@@ -40814,9 +41200,9 @@ export interface WorkspaceDelegate<ExtArgs extends runtime.Types.Extensions.Inte
    *   ]
    * })
    * 
-   * // Update zero or more Workspaces and only return the `id`
-   * const workspaceWithIdOnly = await prisma.workspace.updateManyAndReturn({
-   *   select: { id: true },
+   * // Update zero or more Workspaces and only return the `projectChatsPaused`
+   * const workspaceWithProjectChatsPausedOnly = await prisma.workspace.updateManyAndReturn({
+   *   select: { projectChatsPaused: true },
    *   where: {
    *     // ... provide filter here
    *   },
@@ -41107,6 +41493,7 @@ export interface Prisma__WorkspaceClient<T, Null = never, ExtArgs extends runtim
  * Fields of the Workspace model
  */
 export interface WorkspaceFieldRefs {
+  readonly projectChatsPaused: Prisma.FieldRef<"Workspace", 'Boolean'>
   readonly id: Prisma.FieldRef<"Workspace", 'String'>
   readonly organizationId: Prisma.FieldRef<"Workspace", 'String'>
   readonly name: Prisma.FieldRef<"Workspace", 'String'>

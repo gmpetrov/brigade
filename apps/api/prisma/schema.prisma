@@ -370,6 +370,7 @@ enum HubMode {
 }
 
 model Workspace {
+  projectChatsPaused    Boolean                @default(false)
   id                    String                 @id @default(cuid())
   organizationId        String
   organization          Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -888,6 +889,7 @@ model Session {
   project              Project?           @relation("ProjectThreads", fields: [projectId], references: [id], onDelete: SetNull)
   /// Set on a member's chat of a project (docs/project-chat.md), one per member and project: its
   /// teammate leads the work there. Null on any other thread, and once the project is deleted.
+  chatWork             Json?
   chatOfProjectId      String?
   chatOfProject        Project?           @relation("ProjectChats", fields: [chatOfProjectId], references: [id], onDelete: SetNull)
   /// A project chat whose inbox is held until the person writes (ChatPause): stopped, they stopped

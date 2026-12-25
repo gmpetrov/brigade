@@ -1,0 +1,340 @@
+'use client'
+import type { ProjectWorkRow } from '@brigade/contracts'
+import { ChevronRight, MessageSquare, RotateCcw, Square, Pause, Play } from 'lucide-react'
+import Link from 'next/link'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { isAdmin, TeammateAvatar, useDashboard } from '@/components/dashboard'
+import { PullCard } from '@/components/pull-card'
+import { Button } from '@/components/ui/button'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import { api, isList, useApi } from '@/lib/api'
+import { useLive } from '@/lib/use-live'
+import { workGroups } from '@/lib/project-chat'
+import { cn } from '@/lib/utils'
+
+export function useChatHold(enabled: boolean) {
+  return useApi<{ paused: boolean }>(enabled ? '/projects/chat/hold' : null, ['projects.updated'])
+}
+
+/** Available even before this member has a chat. A workspace hold never resumes an individual stop. */
+export function WorkspaceHold({ hold }: { hold: ReturnType<typeof useChatHold> }) {
+  const { me } = useDashboard()
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const paused = hold.data?.paused
+  if (paused === undefined || !isAdmin(me)) return null
+  const toggle = async () => {
+    if (
+      busy ||
+      !confirm(
+        paused
+          ? 'Resume project chats for everyone in this workspace? Individually stopped chats stay stopped.'
+          : 'Pause all project chats in this workspace? Leads stop and reports wait. Threads already doing the work continue.',
+      )
+    )
+      return
+    setBusy(true)
+    setNotice('')
+    try {
+      const result = await api<{ unreachable: number }>('/projects/chat/hold', {
+        method: 'PUT',
+        body: { paused: !paused },
+      })
+      if (result.unreachable)
+        setNotice('Some computers did not confirm the stop. New work is on hold.')
+    } catch (e) {
+      setNotice((e as Error).message)
+    } finally {
+      await hold.reload()
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="text-xs text-muted-foreground">
+      <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={toggle}>
+        {paused ? <Play /> : <Pause />}
+        {paused ? 'Resume all project chats' : 'Pause all project chats'}
+      </Button>
+      {notice && (
+        <p role="status" className="px-2 pt-1">
+          {notice}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function WorkRow({
+  row,
+  rows,
+  reload,
+  close,
+}: {
+  row: ProjectWorkRow
+  rows: ProjectWorkRow[]
+  reload: () => unknown
+  close: () => void
+}) {
+  const [guide, setGuide] = useState(false)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
+  const [messageId, setMessageId] = useState('')
+  const work = row.work
+  const run = async (action: 'interrupt' | 'retry' | 'messages') => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await api('/threads/' + row.id + '/' + action, {
+        body: action === 'messages' ? { text, messageId } : {},
+      })
+      if (action === 'messages') {
+        setGuide(false)
+        setText('')
+        setSent(true)
+      }
+      await reload()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const retry = row.status === 'failed'
+  const running = ['running', 'starting'].includes(row.status)
+  const status = {
+    failed: 'Failed',
+    needs_parent: 'Waiting for the lead',
+    waiting: 'Waiting for sub-threads',
+    cancelled: 'Cancelled',
+    idle: 'Idle',
+    needs_you: '',
+    done: '',
+    working: '',
+  }[row.state]
+  return (
+    <li className="py-2">
+      <div className="flex items-center gap-1">
+        <Link
+          href={'/app/threads/' + row.id}
+          onClick={close}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 hover:bg-accent"
+        >
+          <TeammateAvatar teammate={row.teammate} className="size-6 shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-sm font-medium wrap-anywhere">{row.title}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {[row.teammate.name, status, sent && 'Message sent'].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+        </Link>
+        {row.mayWrite && (
+          <>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              tooltip="Send instructions"
+              aria-label={'Message ' + row.title}
+              disabled={busy}
+              onClick={() => {
+                setGuide(!guide)
+                setSent(false)
+              }}
+            >
+              <MessageSquare />
+            </Button>
+            {(running || retry) && (
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                disabled={busy}
+                tooltip={retry ? 'Retry' : 'Stop'}
+                aria-label={(retry ? 'Retry ' : 'Stop ') + row.title}
+                onClick={() => void run(retry ? 'retry' : 'interrupt')}
+              >
+                {retry ? <RotateCcw /> : <Square />}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+      {guide && (
+        <form
+          className="mt-1 flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (text.trim()) void run('messages')
+          }}
+        >
+          <textarea
+            autoFocus
+            aria-label={'Instructions for ' + row.title}
+            className="min-w-0 flex-1 resize-none rounded-xl bg-muted p-2 text-sm"
+            disabled={busy}
+            value={text}
+            placeholder={'Message ' + row.teammate.name + ' directly'}
+            onChange={(e) => {
+              setText(e.target.value)
+              setMessageId(crypto.randomUUID?.() ?? 'guide-' + Date.now().toString(36))
+            }}
+          />
+          <Button size="sm" disabled={busy || !text.trim()}>
+            Send
+          </Button>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="text-xs text-destructive-text">
+          {error}
+        </p>
+      )}
+      {(work || row.report) && (
+        <details className="mt-1 ml-9 text-xs text-muted-foreground">
+          <summary className="cursor-pointer hover:text-foreground">
+            {work?.result || row.report ? 'Result' : 'Brief and decisions'}
+          </summary>
+          <div className="mt-2 space-y-1.5 wrap-anywhere">
+            {work && (
+              <>
+                {work.goal !== row.title && <p>Goal · {work.goal}</p>}
+                <p>Expected · {work.expected}</p>
+                {work.decisions.map((v, i) => (
+                  <p key={i}>Decision · {v}</p>
+                ))}
+                {work.dependsOn.map((id) => (
+                  <p key={id}>
+                    Depends on · {rows.find((r) => r.id === id)?.title ?? 'Detached thread'}
+                  </p>
+                ))}
+              </>
+            )}
+            {(work?.result || row.report) && (
+              <p className="text-foreground">{work?.result || row.report}</p>
+            )}
+          </div>
+        </details>
+      )}
+      {row.pulls.map((p) => (
+        <div key={p.repository + p.number} className="mt-2">
+          <PullCard {...p} />
+        </div>
+      ))}
+    </li>
+  )
+}
+
+export function ProjectWork({
+  threadId,
+  hold,
+  children,
+}: {
+  threadId: string
+  children: ReactNode
+  hold: ReturnType<typeof useChatHold>
+}) {
+  const [open, setOpen] = useState(false)
+  const work = useApi<ProjectWorkRow[]>(
+    '/threads/' + threadId + '/chat/work',
+    ['tickets.updated', 'pulls.updated'],
+    isList,
+  )
+  // Reports often arrive together. One refresh covers a burst, and unrelated threads
+  // elsewhere in the workspace should not reload a project's full history.
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      timer.current = undefined
+    },
+    [threadId],
+  )
+  useLive((m) => {
+    if (m.type !== 'thread.updated' || timer.current) return
+    if (m.sessionId !== threadId && !work.data?.some((r) => r.id === m.sessionId)) return
+    timer.current = setTimeout(() => {
+      timer.current = undefined
+      void work.reload()
+    }, 200)
+  })
+  const groups = workGroups(work.data ?? [])
+  const paused = hold.data?.paused
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <button
+          type="button"
+          className="mb-1 flex w-full flex-wrap items-center gap-x-2 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent"
+          aria-label="Show project work"
+        >
+          {paused && <span className="text-warning">Workspace paused</span>}
+          {groups.map(({ label, rows }, i) => (
+            <span key={label} className={cn(label === 'Needs you' && 'font-medium text-warning')}>
+              {i > 0 && <span className="mr-2 text-muted-foreground">·</span>}
+              {rows.length}{' '}
+              {label === 'Needs you'
+                ? rows.length === 1
+                  ? 'needs you'
+                  : 'need you'
+                : label.toLowerCase()}
+            </span>
+          ))}
+          {!groups.length && 'Project work'}
+          <ChevronRight className="size-3.5" />
+        </button>
+      </SheetTrigger>
+      <SheetContent className="w-full gap-0 sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>Project work</SheetTitle>
+          <SheetDescription>Follow progress or message a teammate directly.</SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-2">
+          {open && children}
+          {work.error ? (
+            <p role="alert" className="text-sm">
+              {work.error.message}
+            </p>
+          ) : (
+            !groups.length && (
+              <p className="text-sm text-muted-foreground">
+                {work.data ? 'No threads yet.' : 'Loading…'}
+              </p>
+            )
+          )}
+          {/* Keep each row under one parent so a live status change preserves its draft. */}
+          <ul>
+            {groups.flatMap(({ label, rows }) => [
+              <li key={label} className="mt-5 first:mt-0">
+                <h3 className="px-1 text-[13px] font-semibold">
+                  {label} <span className="ml-1 text-muted-foreground">{rows.length}</span>
+                </h3>
+              </li>,
+              ...rows.map((row) => (
+                <WorkRow
+                  key={row.id}
+                  row={row}
+                  rows={work.data ?? []}
+                  reload={work.reload}
+                  close={() => setOpen(false)}
+                />
+              )),
+            ])}
+          </ul>
+        </div>
+        <div className="flex justify-end p-3">
+          <WorkspaceHold hold={hold} />
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}

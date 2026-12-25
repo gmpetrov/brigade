@@ -49,14 +49,7 @@ import { featuresOfMember } from './features.js'
 import { hubs, threadUpdated } from './hub.js'
 import { noteThreadFailed } from './mail/outcomes.js'
 import { markOnChiefsWord } from './chief-answers.js'
-import {
-  chatAtTop,
-  chatTreeFull,
-  isChat,
-  personWords,
-  reportRead,
-  startRefusal,
-} from './project-chat.js'
+import { chatAtTop, chatTreeFull, isChat, reportRead, startRefusal } from './project-chat.js'
 import { looksTaken, REVIEW_THREAD, reviewUnderWay } from './review-state.js'
 import { toolRun } from './schedules.js'
 import { askedBy, loadThread, noSuchTeammate, takesThreadRun } from './thread-spec.js'
@@ -65,10 +58,20 @@ import { promptThread, startThread } from './work.js'
 import { usableAccounts } from './routes/accounts.js'
 import { peopleMayWrite, writableThread } from './started-threads.js'
 
+import { chatHeld, HOLD_MESSAGE } from './project-chat-hold.js'
+import {
+  projectRequests,
+  requestContext,
+  validDependencies,
+  updateWork,
+  workOf,
+} from './project-work.js'
 type ChildOperation = Extract<
   ScheduleOperation,
   {
     name:
+      | 'project_requests'
+      | 'update_project_work'
       | 'start_child'
       | 'list_children'
       | 'read_child'
@@ -80,6 +83,8 @@ type ChildOperation = Extract<
 >
 
 const CHILD_OPERATIONS = new Set([
+  'project_requests',
+  'update_project_work',
   'start_child',
   'list_children',
   'read_child',
@@ -125,6 +130,7 @@ export const reportOf = (value: unknown): ChildReport | null =>
   value ? (ChildReport.safeParse(value).data ?? null) : null
 
 const CHILD_SELECT = {
+  chatWork: true,
   id: true,
   title: true,
   status: true,
@@ -1867,6 +1873,12 @@ export async function handleChildCall(
 ): Promise<object | { error: string }> {
   const actor: Actor = { type: 'teammate', id: teammate.id }
 
+  if (op.name === 'project_requests' || op.name === 'update_project_work') {
+    if (!isChat(session)) return { error: 'Only a project chat can manage project work.' }
+    return op.name === 'project_requests'
+      ? projectRequests(session, op.before)
+      : updateWork(db, session.id, op)
+  }
   if (op.name === 'report') {
     if (!session.parentId || session.side)
       return {
@@ -2017,6 +2029,7 @@ export async function handleChildCall(
     const verdict = verdicts.get(child.id)
     return {
       ...(own ? brief(child) : followedBrief(child, following)),
+      ...(own && isChat(session) ? { work: workOf(own.chatWork, session.id) } : {}),
       // A review's verdict, ahead of its report's words.
       ...(verdict ? { verdict: verdictLine(verdict) } : {}),
       ...(report ? { report: { status: report.status, summary: report.summary } } : {}),
@@ -2099,6 +2112,7 @@ export async function handleChildCall(
     return { error: 'model and effort are only for the threads a project chat starts.' }
   // A project chat has its own limits: its threads' reports are its work, not it checking again.
   if (chat) {
+    if (await chatHeld(scope.workspaceId, session.startedByMemberId)) return { error: HOLD_MESSAGE }
     const refused = await startRefusal(db, session)
     if (refused) return { error: refused }
   } else if ((await firedInARow(db, session.id)) >= WAKEUPS_IN_A_ROW)
@@ -2152,7 +2166,11 @@ export async function handleChildCall(
   const awaited = op.wait && !each
   const rootId = session.rootId ?? (session.parentId ? await treeRoot(db, session) : session.id)
   const underChat = chat || !!(session.parentId && (await chatAtTop(db, rootId)))
-  const words = chat ? await personWords(db, session.id) : undefined
+  if (!chat && (op.requestIds || op.expected || op.dependsOn))
+    return { error: 'Only a project chat can delegate a project request.' }
+  const source = chat ? await requestContext(session, op.requestIds) : undefined
+  if (source && 'error' in source) return { error: source.error! }
+  const words = source?.words
   // One start at a time in a tree, counted and started under its lock: two at once never both
   // take the last place.
   // The tree's cap is checked with the sub-thread's row, under the tree's lock, in one short
@@ -2170,6 +2188,18 @@ export async function handleChildCall(
           ? session.accountId
           : null,
       title: op.title,
+      ...(source
+        ? {
+            chatWork: {
+              chatId: session.id,
+              requestIds: source.ids,
+              goal: op.title,
+              expected: op.expected ?? op.instructions.slice(0, 500),
+              decisions: [],
+              dependsOn: op.dependsOn ?? [],
+            },
+          }
+        : {}),
       text: childPrompt({
         from: teammate.name,
         parentTitle: session.title,
@@ -2199,7 +2229,25 @@ export async function handleChildCall(
         lock: `tree:${rootId}`,
         check: async (tx) => {
           working = await treeAtWork(tx, rootId)
-          if (underChat) return chatTreeFull(tx, rootId, session.id)
+          if (underChat) {
+            const top = await tx.session.findFirst({
+              where: { id: rootId, chatOfProjectId: { not: null } },
+              select: {
+                id: true,
+                chatPause: true,
+                status: true,
+                workspace: { select: { projectChatsPaused: true } },
+              },
+            })
+            if (!top || top.workspace.projectChatsPaused) return 'Project chats are paused.'
+            if (chat) {
+              const refusal = await startRefusal(tx, top)
+              if (refusal) return refusal
+              if (op.dependsOn && !(await validDependencies(tx, session.id, op.dependsOn)))
+                return 'Dependencies must be distinct threads you lead.'
+            }
+            return chatTreeFull(tx, rootId, session.id)
+          }
           return working >= SUBTHREADS_AT_WORK ? treeFull(working) : null
         },
       },

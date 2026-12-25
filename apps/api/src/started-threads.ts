@@ -5,6 +5,7 @@
 // thread's starter, on its computer, for whoever asked there, and says who started it and from
 // where (Session.startedFromId).
 import {
+  PERSON_WORDS_HEAD,
   startedThreadBrief,
   threadComment,
   treeMessage,
@@ -20,6 +21,7 @@ import { markOnChiefsWord } from './chief-answers.js'
 import { machineRefusal, messageChild } from './children.js'
 import { prisma, type Scope, type ScopedDb } from './db.js'
 import { pickLines, projectOf } from './lists.js'
+import { requestContext, updateWork } from './project-work.js'
 import { usableProject } from './projects.js'
 import { setThreadArchived } from './thread-archive.js'
 import { reopenThread } from './thread-done.js'
@@ -38,6 +40,7 @@ export const isStartedThreadOperation = (op: ScheduleOperation): op is StartedTh
 
 /** The thread calling, as handleScheduleCall reads it. */
 type Caller = {
+  chatOfProjectId?: string | null
   id: string
   title: string
   startedByMemberId: string
@@ -415,12 +418,41 @@ export async function messageThread(
   scope: Scope,
   session: Caller,
   teammate: { id: string; name: string },
-  op: { threadId: string; text: string },
+  op: { threadId: string; text: string; requestIds?: number[] },
 ): Promise<object | { error: string }> {
   if (op.threadId === session.id) return { error: 'That is this thread: just reply here.' }
   const found = await writableThread(db, session, teammate, op.threadId)
   if (!found) return refusal(db, session, teammate, op.threadId)
   // A child of this thread is told more as a child: it carries on and reports again.
+  if (op.requestIds) {
+    if (!session.chatOfProjectId || found.kind !== 'child')
+      return { error: 'Request IDs only apply to your project chat’s own threads.' }
+    const source = await requestContext(session, op.requestIds)
+    if ('error' in source) return { error: source.error! }
+    const posted = await messageChild(
+      db,
+      scope,
+      session,
+      teammate,
+      found.id,
+      op.text + '\n\n' + PERSON_WORDS_HEAD + '\n\n' + source.words.replace(/^/gm, '> '),
+    )
+    if ('error' in posted) return posted
+    // Delivery already succeeded. A concurrent hand-back or storage failure must
+    // never turn that success into a retry of the message.
+    const saved = await updateWork(
+      db,
+      session.id,
+      { name: 'update_project_work', threadId: found.id },
+      source.ids,
+    ).catch(() => null)
+    if (!saved || 'error' in saved)
+      return {
+        ...posted,
+        note: posted.note + ' The request link could not be saved. Do not resend the message.',
+      }
+    return posted
+  }
   if (found.kind === 'child') return messageChild(db, scope, session, teammate, found.id, op.text)
   const mine = found.kind === 'mine'
   // A pull request's review is asked to look again by the thread whose pull request it reads.

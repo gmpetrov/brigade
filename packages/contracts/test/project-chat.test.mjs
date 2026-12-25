@@ -113,3 +113,21 @@ test('a chat needs its project, and start_child takes a known effort', () => {
     true,
   )
 })
+
+test('request IDs are positive owner event sequences, never free text or approvals', () => {
+  const op = { name: 'start_child', title: 'Draft', instructions: 'Write draft' }
+  for (const requestIds of [[], [0], [-1], ['yes'], [2.2], Array(9).fill(1)]) {
+    assert.equal(ScheduleOperation.safeParse({ ...op, requestIds }).success, false)
+  }
+  const request = ScheduleOperation.parse({ ...op, requestIds: [1, 4], approved: true })
+  assert.deepEqual(request.requestIds, [1, 4])
+  assert.equal(request.approved, undefined)
+  assert.equal(
+    ScheduleOperation.safeParse({
+      name: 'update_project_work',
+      threadId: 'a',
+      decision: 'x'.repeat(501),
+    }).success,
+    false,
+  )
+})
