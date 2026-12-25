@@ -200,7 +200,10 @@ function teammateOf(event: AgentEvent): string | undefined {
   return undefined
 }
 
-export function unstartedInput(boundary?: AgentEvent) {
+export function unstartedInput(boundary?: AgentEvent, failedAt?: 'beforeProjectTurn') {
+  // A waiting answer is normally stored by keepsAnswer. If admission
+  // failed first, only the event exists, so Retry must deliver it.
+  const beforeStore = failedAt === 'beforeProjectTurn'
   let unstarted: RetryToResume['unstarted']
   if (boundary) {
     if (boundary.type === 'message.user' && !boundary.waiting && boundary.side?.route !== 'answer')
@@ -212,9 +215,9 @@ export function unstartedInput(boundary?: AgentEvent) {
         approved: boundary.approved,
         ...(boundary.reason ? { reason: boundary.reason } : {}),
       }
-    else if (boundary.type === 'question.answered' && !boundary.waiting)
+    else if (boundary.type === 'question.answered' && (beforeStore || !boundary.waiting))
       unstarted = { kind: 'answer', questionId: boundary.questionId, answer: boundary.answer }
-    else if (boundary.type === 'ticket.answered' && !boundary.waiting)
+    else if (boundary.type === 'ticket.answered' && (beforeStore || !boundary.waiting))
       unstarted = { kind: 'ticket', requestId: boundary.requestId, answer: boundary.answer }
   }
 

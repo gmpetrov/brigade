@@ -1127,6 +1127,10 @@ export type RunnerToApi = z.infer<typeof RunnerToApi>
 export const ThreadPrompt = z.object({
   type: z.literal('thread.prompt'),
   commandId: z.string(),
+  /** API checks a lead's follow-up against this assignment when it queues the command. */
+  projectTask: z
+    .object({ chatId: z.string(), id: z.string(), version: z.number().int() })
+    .optional(),
   /** The teammate that answers first. */
   thread: ThreadSpec,
   text: z.string(),

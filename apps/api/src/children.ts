@@ -35,6 +35,7 @@ import {
   wakesParent,
   loginOf,
   type StoredHarness,
+  type ThreadPrompt,
   loginName,
   SUBTHREAD_DEPTH,
   SUBTHREADS_AT_WORK,
@@ -645,7 +646,12 @@ export async function wakeFollowers(
   let failed = 0
   const access = await db.session.findFirst({
     where: { id: sessionId },
-    select: { startedByMemberId: true, othersMayPrompt: true, computerId: true },
+    select: {
+      startedByMemberId: true,
+      chatOfProjectId: true,
+      othersMayPrompt: true,
+      computerId: true,
+    },
   })
   for (const follow of follows) {
     // Its people may no longer read it (the thread was closed to others, a member left): the
@@ -1625,7 +1631,12 @@ async function followThread(
     (await installationOf(db, thread.playbookRunId)) === installationId
   const access = await db.session.findFirst({
     where: { id: thread.id },
-    select: { startedByMemberId: true, othersMayPrompt: true, computerId: true },
+    select: {
+      startedByMemberId: true,
+      chatOfProjectId: true,
+      othersMayPrompt: true,
+      computerId: true,
+    },
   })
   if (
     !otherRun &&
@@ -1773,6 +1784,7 @@ export async function messageChild(
   teammate: { id: string; name: string },
   childId: string,
   text: string,
+  projectTask?: ThreadPrompt['projectTask'],
 ): Promise<{ error: string } | { ok: true; note: string }> {
   const child = await ownChild(db, parent.id, childId)
   if (!child)
@@ -1831,12 +1843,25 @@ export async function messageChild(
   if (reviewed) await outlast(db, parent.id, until)
   // Work handed on Chief's word goes on it there too; a review stays the review it is.
   if (!reviewed) await markOnChiefsWord(db, child.id, { chiefWordSeq: parent.chiefWordSeq ?? null })
-  const outcome = await promptThread(db, scope, thread, {
-    text: parentMessage({ from: teammate.name, parentTitle: parent.title, text }),
-    memberId: null,
-    // Whoever asked for it in the parent asks in the child too.
-    onBehalfOf: await askedBy(db, parent.id),
-  })
+  let outcome
+  try {
+    outcome = await promptThread(
+      db,
+      scope,
+      thread,
+      {
+        text: parentMessage({ from: teammate.name, parentTitle: parent.title, text }),
+        memberId: null,
+        // Whoever asked for it in the parent asks in the child too.
+        onBehalfOf: await askedBy(db, parent.id),
+        ...(projectTask ? { messageId: randomUUID() } : {}),
+      },
+      { projectTask },
+    )
+  } catch (error) {
+    if (projectTask && error instanceof HTTPException) return { error: error.message }
+    throw error
+  }
   if (outcome === 'offline') return { error: "That child thread's computer is offline." }
   // Taken in: it works again, and its parent waits for it again. The tree's cap is on new
   // sub-threads only (start_child), never on one that goes on with its work (docs/sub-threads.md).
@@ -1962,6 +1987,7 @@ export async function handleChildCall(
           select: {
             ...CHILD_SELECT,
             startedByMemberId: true,
+            chatOfProjectId: true,
             othersMayPrompt: true,
             computerId: true,
           },
@@ -2012,7 +2038,12 @@ export async function handleChildCall(
     if (!own) {
       const access = await db.session.findFirst({
         where: { id: child.id },
-        select: { startedByMemberId: true, othersMayPrompt: true, computerId: true },
+        select: {
+          startedByMemberId: true,
+          chatOfProjectId: true,
+          othersMayPrompt: true,
+          computerId: true,
+        },
       })
       if (!access || !(await peopleMayWrite(db, session, access)))
         return {

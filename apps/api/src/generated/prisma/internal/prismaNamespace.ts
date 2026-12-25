@@ -10709,6 +10709,7 @@ export const SessionScalarFieldEnum = {
   chatWork: 'chatWork',
   chatOfProjectId: 'chatOfProjectId',
   chatPause: 'chatPause',
+  chatPauseVersion: 'chatPauseVersion',
   playbookRunId: 'playbookRunId',
   playbookTeammate: 'playbookTeammate',
   surfacedAt: 'surfacedAt',

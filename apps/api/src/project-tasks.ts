@@ -1,3 +1,4 @@
+import { lockTasks } from './project-dispatch.js'
 import type { ChatTask, ChatWork, ScheduleOperation, TaskPriority } from '@brigade/contracts'
 import type { Scope, ScopedDb } from './db.js'
 import { computerQueue, requestContext } from './project-work.js'
@@ -16,10 +17,6 @@ type Create = Extract<ScheduleOperation, { name: 'create_project_task' }>
 const stale = 'This task changed. Read project_tasks again before acting.'
 const blocked = 'Finish and verify the prerequisite tasks first.'
 const priorities: Record<TaskPriority, number> = { high: 0, normal: 1, low: 2 }
-
-export async function lockTasks(tx: TaskTx, chatId: string) {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tree:' + chatId}, 0))`
-}
 
 /** The graph is local to one lead. Only verified outcomes satisfy an edge.
  * Never silently unblock a task if a prerequisite has disappeared. */
@@ -199,6 +196,13 @@ async function workerBusy(tx: TaskTx, chatId: string, threadId: string) {
     // A follow-up can be queued between turns, before the next slot update.
     (
       await tx.$queryRaw<{ pending: boolean }[]>`SELECT EXISTS (
+      -- Acknowledgement can arrive before the first queue or read event.
+      SELECT FROM "RunnerCommand" c WHERE c."sessionId"=${threadId} AND c.status='acked'
+      AND c.type='thread.prompt' AND c.message->'projectTask'->>'chatId'=${chatId}
+      AND NOT EXISTS (SELECT FROM "SessionEvent" e
+        WHERE e."sessionId"=c."sessionId" AND e.type IN ('message.user','message.cancelled')
+        AND e.data->>'messageId'=c.message->>'messageId')
+      UNION ALL
       SELECT FROM "SessionEvent" q WHERE q."sessionId"=${threadId}
       AND q.type='message.queued' AND q.at >= NOW() - INTERVAL '7 days'
       AND NOT EXISTS (SELECT FROM "SessionEvent" e

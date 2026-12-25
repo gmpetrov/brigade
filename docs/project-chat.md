@@ -65,7 +65,9 @@ This queue is separate from Board lists and ordinary threads.
 | `reopen`           | Queue finished work again, retaining its earlier result in the checkpoint. Resolve active or completed dependents first.                   |
 
 `apps/api/src/project-tasks.ts` serializes edits and assignment on the same tree lock as worker
-creation. `update_project_task` requires the current version. Dependencies can only reference
+creation. A follow-up checks the assignment version in the transaction that queues the message.
+The lead cannot take the task back while that message is waiting to reach its worker.
+`update_project_task` requires the current version. Dependencies can only reference
 distinct tasks in this chat. The server rejects cycles and unfinished prerequisites at activation,
 delegation and completion. A missing dependency stays blocked until the lead revises it.
 Priority orders ready tasks high, normal, low and then oldest first. A higher priority request
@@ -145,11 +147,15 @@ The inbox is held, and nothing is lost, while (`chatPaused`):
 - `failed`: its last turn failed, until it is tried again or the person writes.
 - `limit`: `CHAT_NEWS_TURNS` was reached, until the person writes.
 
+Only the chat's owner can retry it, including when resuming multiple threads after a usage limit.
+Each Stop has a version, so a delayed message or Resume cannot undo a later Stop.
+
 An owner or admin can pause all project chats from Project work. This persists on the workspace,
 blocks new chats, handovers, lead prompts and delegation, and requests an interrupt for active
 leads. A disconnected computer may not receive the interrupt immediately. Runners check
 `project_turn` before invoking a lead, including locally queued turns and retries. A turn blocked
-there shows a retryable error. Retry delivers the input that was waiting. Questions and
+or interrupted during this check shows a retryable error. Retry sends the waiting input,
+including an answer to a question, to the teammate that was about to respond. Questions and
 approvals on the lead stay open during a pause. Existing workers continue independently.
 Reports stay pending. A pending command gets a fresh 24 hours for delivery after Resume,
 without changing its place in line. An interrupted lead gets one reminder to verify unfinished work,

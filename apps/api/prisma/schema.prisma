@@ -918,6 +918,8 @@ model Session {
   /// A project chat whose inbox is held until the person writes (ChatPause): stopped, they stopped
   /// its turn; limit, its threads' news started too many turns without them.
   chatPause            String?
+  /// Distinguish two Stops separated by a Resume, including delayed requests.
+  chatPauseVersion     Int                @default(0)
   /// Times a teammate set to be prompted here again.
   wakeups              Wakeup[]
   replyWatches         ReplyWatch[]

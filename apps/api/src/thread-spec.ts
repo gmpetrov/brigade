@@ -837,6 +837,7 @@ export function requireMayPrompt(
   scope: WorkspaceScope,
   thread: {
     startedByMemberId: string
+    chatOfProjectId: string | null
     othersMayPrompt: boolean
     computer: { kind: string }
     controlledByMemberId: string | null

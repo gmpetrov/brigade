@@ -117,7 +117,12 @@ export async function answerQuestion(
  */
 export function mayAnswer(
   scope: WorkspaceScope,
-  thread: { startedByMemberId: string; othersMayPrompt: boolean; computer: { kind: string } },
+  thread: {
+    startedByMemberId: string
+    chatOfProjectId: string | null
+    othersMayPrompt: boolean
+    computer: { kind: string }
+  },
 ) {
   return scope.role === 'owner' || scope.role === 'admin' || mayWrite(thread, scope)
 }

@@ -833,6 +833,19 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await until(() => prompts(worker.threadId).length === 2, 'second handoff')
     assert.match(prompts(worker.threadId)[1]!.text, /CI green.*Verify artifacts/s)
     assert.match((await update(returned, { action: 'take_back' })).error, /changed/)
+    const followUp = prompts(worker.threadId)[1]!
+    await until(
+      async () =>
+        !!(await db.runnerCommand.count({ where: { id: followUp.commandId, status: 'acked' } })),
+      'acknowledgement before queue events',
+    )
+    assert.match((await update(await read(t.id), { action: 'take_back' })).error, /busy/)
+    await emit(worker.threadId, {
+      type: 'message.user',
+      text: followUp.text,
+      memberId: null,
+      messageId: followUp.messageId,
+    })
     await report(worker.threadId, 'Artifacts checked')
     await update(await read(t.id), { action: 'finish', result: 'Verified CI and artifacts' })
     assert.deepEqual((await read(next.id)).blockedBy, [])
@@ -1688,5 +1701,230 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     const { id } = await chat()
     const quick = await start(id, { effort: 'low' })
     assert.equal((await row(quick.threadId)).effort, 'low')
+  })
+  test('a message started under the first stop does not undo a second stop', async () => {
+    const { id } = await chat()
+    await ends(id)
+    assert.equal((await request('/threads/' + id + '/interrupt', 'POST', {})).status, 200)
+    const req = new Request('http://localhost/api/threads/' + id + '/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'Before the second stop.' }),
+    })
+    const arrived = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const read = req.json.bind(req)
+    req.json = async () => {
+      arrived.resolve()
+      await release.promise
+      return read()
+    }
+    const delayed = app.fetch(req)
+    await arrived.promise
+    try {
+      assert.equal((await request('/threads/' + id + '/chat/resume', 'POST', {})).status, 200)
+      assert.equal((await request('/threads/' + id + '/interrupt', 'POST', {})).status, 200)
+      assert.equal((await row(id)).chatPause, 'stopped')
+    } finally {
+      release.resolve()
+    }
+    const res = await delayed
+    assert.equal(res.status, 200, await res.clone().text())
+    assert.equal((await row(id)).chatPause, 'stopped', 'delivery count: ' + prompts(id).length)
+  })
+  test('retry delivers a blocked request to the responder named in the message', async () => {
+    const { id } = await chat()
+    await ends(id)
+    const text = 'Please review this @[Cody](teammate:' + ids.cody + ')'
+    const res = await request('/threads/' + id + '/messages', 'POST', { text })
+    assert.equal(res.status, 200, await res.clone().text())
+    assert.equal(prompts(id).at(-1)?.thread.teammate.id, ids.cody)
+    await emit(
+      id,
+      { type: 'message.user', text, memberId: ids.member },
+      {
+        type: 'error',
+        beforeProjectTurn: true,
+        teammateId: ids.cody,
+        message: 'Could not check whether project chats are paused. Retry when connected.',
+      },
+    )
+    const r = await request('/threads/' + id + '/retry', 'POST', {})
+    assert.equal(r.status, 200, await r.clone().text())
+    const retry = sent.find((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+    assert.equal(retry?.unstarted?.text, text)
+    assert.equal(
+      retry?.thread.teammate.id,
+      ids.cody,
+      'retry target: ' + retry?.thread.teammate.name,
+    )
+  })
+  test('a decision flagged waiting before preflight is preserved after a runner restart', async () => {
+    const { id } = await chat()
+    await ends(id, { waiting: true })
+    const answer = { action: 'answered', answers: { color: { optionIds: ['red'] } } }
+    await emit(
+      id,
+      {
+        type: 'question.answered',
+        questionId: 'q',
+        teammateId: ids.riley,
+        memberId: ids.member,
+        answer,
+        waiting: true,
+      },
+      {
+        type: 'error',
+        beforeProjectTurn: true,
+        teammateId: ids.riley,
+        message: 'Could not check whether project chats are paused. Retry when connected.',
+      },
+    )
+    const res = await request('/threads/' + id + '/retry', 'POST', {})
+    assert.equal(res.status, 200, await res.clone().text())
+    const retry = sent.find((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+    assert.deepEqual(retry?.unstarted, { kind: 'answer', questionId: 'q', answer })
+  })
+  test('a retry queued for the wrong member expires before delivery on reconnect', async () => {
+    const { id } = await chat()
+    const { keepCommand, asOfNow } = await import('../src/runner-commands.js')
+    const retry = {
+      type: 'thread.retry' as const,
+      commandId: randomUUID(),
+      thread: prompts(id)[0]!.thread,
+      memberId: 'other-' + suffix,
+    }
+    await keepCommand({ id: ids.computer, ...scope }, retry)
+    assert.equal(await asOfNow(ids.computer, retry), null)
+    const command = await db.runnerCommand.findFirstOrThrow({ where: { id: retry.commandId } })
+    assert.equal(command.status, 'expired')
+  })
+
+  test('another member cannot retry a cloud project chat via bulk usage recovery', async () => {
+    const { id } = await chat()
+    await emit(id, {
+      type: 'account.switched',
+      fromAccountId: ids.account,
+      toAccountId: null,
+      reason: 'usage_limit',
+      resetsAt: new Date(Date.now() + 3600000).toISOString(),
+    })
+    await until(
+      async () =>
+        !!(await db.ticket.count({
+          where: { sessionId: id, status: 'open', type: 'usage_limit' },
+        })),
+      'usage ticket',
+    )
+    const { auth } = await import('../src/auth.js')
+    const { accounts } = await import('../src/routes/accounts.js')
+    const api = new Hono().route('/api/accounts', accounts)
+    const get = auth.api.getSession
+    const user = 'u2-' + suffix
+    await prisma.user.create({ data: { id: user, email: user + '@test.local', name: 'Bob' } })
+    await prisma.member.create({
+      data: { id: 'm2-' + suffix, userId: user, organizationId: ids.org, role: 'member' },
+    })
+    await db.computer.update({
+      where: { id: ids.computer },
+      data: { kind: 'cloud', memberId: null },
+    })
+    try {
+      ;(auth.api as any).getSession = sessionStub(() => ({
+        user: { id: user },
+        session: {
+          id: 's2-' + suffix,
+          activeOrganizationId: ids.org,
+          activeWorkspaceId: ids.workspace,
+        },
+      }))
+      const { runStaggeredUsageResume } = await import('../src/usage-resume.js')
+      const delayed = await runStaggeredUsageResume(
+        JSON.stringify({ ...scope, memberId: 'm2-' + suffix, sessionId: id, watchAccountIds: [] }),
+        { retry: async () => assert.fail('stale job retried a personal lead') },
+      )
+      assert.equal(delayed, 'skipped')
+      const single = await request('/threads/' + id + '/retry', 'POST', {})
+      assert.equal(single.status, 403, await single.clone().text())
+      const res = await api.request('/api/accounts/resume-paused', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: 'claude_code' }),
+      })
+      assert.equal(res.status, 200, await res.clone().text())
+      assert.equal(
+        sent.some(
+          (m) =>
+            m.type === 'thread.retry' && m.thread.sessionId === id && m.memberId === 'm2-' + suffix,
+        ),
+        false,
+        await res.text(),
+      )
+    } finally {
+      ;(auth.api as any).getSession = get
+      await db.computer.update({
+        where: { id: ids.computer },
+        data: { kind: 'member_machine', memberId: ids.member },
+      })
+      await prisma.member.deleteMany({ where: { userId: user } })
+      await prisma.user.delete({ where: { id: user } })
+    }
+  })
+  test('a follow-up being dispatched prevents take_back even with a fresh version', async () => {
+    const { id } = await chat()
+    const worker = await start(id)
+    await report(worker.threadId, 'Finished draft.')
+    await until(async () => !!(await row(worker.threadId)).reportDeliveredAt, 'worker settled')
+    const { messageThread } = await import('../src/started-threads.js')
+    const busy = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const delayed = db.$extends({
+      query: {
+        session: {
+          async findFirst({ args, query }) {
+            const result = await query(args)
+            if (
+              args.where?.id === worker.threadId &&
+              args.select?.report &&
+              args.select?.reportDeliveredAt &&
+              !args.where?.parentId
+            ) {
+              busy.resolve()
+              await release.promise
+            }
+            return result
+          },
+        },
+      },
+    })
+    const sentNow = inWorkspaceHub(ids.workspace, async () =>
+      messageThread(
+        delayed as never,
+        scope,
+        await row(id),
+        { id: ids.riley, name: 'Riley' },
+        { threadId: worker.threadId, text: 'Please finish the draft.' },
+      ),
+    )
+    await Promise.race([busy.promise, sentNow.then(() => assert.fail('never reached dispatch'))])
+    let take
+    try {
+      const current = (await call(id, { name: 'project_tasks', taskId: worker.taskId })).task
+      assert.equal(current.state, 'delegated')
+      take = await call(id, {
+        name: 'update_project_task',
+        taskId: current.id,
+        version: current.version,
+        action: 'take_back',
+      })
+    } finally {
+      release.resolve()
+    }
+    const posted = await sentNow
+    assert.ok(
+      take.error || 'error' in posted,
+      JSON.stringify({ state: take.task?.state, posted, sent: prompts(worker.threadId).length }),
+    )
+    if (!take.error) assert.equal(prompts(worker.threadId).length, 1)
   })
 })

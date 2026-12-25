@@ -126,6 +126,7 @@ export async function projectWork(
       parentId: true,
       teammate: { select: { id: true, name: true } },
       startedByMemberId: true,
+      chatOfProjectId: true,
       othersMayPrompt: true,
       controlledByMemberId: true,
       computer: { select: { kind: true, name: true } },

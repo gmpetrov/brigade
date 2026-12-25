@@ -21,7 +21,7 @@ import { markOnChiefsWord } from './chief-answers.js'
 import { machineRefusal, messageChild } from './children.js'
 import { prisma, type Scope, type ScopedDb } from './db.js'
 import { pickLines, projectOf } from './lists.js'
-import { changeTask, lockTasks, taskInstructions } from './project-tasks.js'
+import { changeTask, taskInstructions } from './project-tasks.js'
 import { requestContext, workOf } from './project-work.js'
 import { usableProject } from './projects.js'
 import { setThreadArchived } from './thread-archive.js'
@@ -347,7 +347,12 @@ export async function writableThread(
 export async function peopleMayWrite(
   db: ScopedDb,
   session: { id: string; startedByMemberId: string },
-  target: { startedByMemberId: string | null; othersMayPrompt: boolean; computerId: string },
+  target: {
+    startedByMemberId: string | null
+    chatOfProjectId: string | null
+    othersMayPrompt: boolean
+    computerId: string
+  },
 ) {
   const asker = await askedBy(db, session.id)
   for (const memberId of new Set([session.startedByMemberId, ...(asker ? [asker] : [])]))
@@ -371,7 +376,12 @@ async function refusal(
       error:
         "A playbook's run writes only in its own child threads (list_children): that is not one of them.",
     }
-  const access = { startedByMemberId: true, othersMayPrompt: true, computerId: true } as const
+  const access = {
+    startedByMemberId: true,
+    chatOfProjectId: true,
+    othersMayPrompt: true,
+    computerId: true,
+  } as const
   const thread = await db.session.findFirst({
     where: { id: threadId },
     select: {
@@ -425,36 +435,27 @@ export async function messageThread(
   const found = await writableThread(db, session, teammate, op.threadId)
   if (!found) return refusal(db, session, teammate, op.threadId)
   // A child of this thread is told more as a child: it carries on and reports again.
-  // A concurrent take_back must either prevent this dispatch or observe a new version.
-  let instructions = op.text
-  const maySend = async () => {
-    if (!session.chatOfProjectId || found.kind !== 'child') return true
-    return db.$transaction(async (tx) => {
-      await lockTasks(tx, session.id)
-      const task = await tx.projectChatTask.findFirst({
-        where: { chatId: session.id, threadId: found.id },
-        select: { id: true, state: true, work: true },
-      })
-      if (!task) return true
-      if (task.state !== 'delegated') return false
-      instructions = taskInstructions(op.text, workOf(task.work, session.id))
-      await tx.projectChatTask.update({
-        where: { id: task.id },
-        data: { version: { increment: 1 } },
-      })
-      return true
-    })
-  }
+  // The brief and its version travel together. The hub checks this
+  // snapshot under the task lock when it records the command.
+  const task =
+    session.chatOfProjectId && found.kind === 'child'
+      ? await db.projectChatTask.findFirst({
+          where: { chatId: session.id, threadId: found.id },
+          select: { id: true, chatId: true, state: true, version: true, work: true },
+        })
+      : null
+  const assignment = task ? { chatId: task.chatId, id: task.id, version: task.version } : undefined
+  const instructions = task ? taskInstructions(op.text, workOf(task.work, session.id)) : op.text
   const changed = {
     error:
       'The lead owns this task. Use project_tasks and return_to_thread before sending more work.',
   }
+  if (task && task.state !== 'delegated') return changed
   if (op.requestIds) {
     if (!session.chatOfProjectId || found.kind !== 'child')
       return { error: 'Request IDs only apply to your project chat’s own threads.' }
     const source = await requestContext(session, op.requestIds)
     if ('error' in source) return { error: source.error! }
-    if (!(await maySend())) return changed
     const posted = await messageChild(
       db,
       scope,
@@ -462,6 +463,7 @@ export async function messageThread(
       teammate,
       found.id,
       instructions + '\n\n' + PERSON_WORDS_HEAD + '\n\n' + source.words.replace(/^/gm, '> '),
+      assignment,
     )
     if ('error' in posted) return posted
     // Delivery already succeeded. A concurrent hand-back or storage failure must
@@ -480,9 +482,8 @@ export async function messageThread(
       }
     return posted
   }
-  if (!(await maySend())) return changed
   if (found.kind === 'child')
-    return messageChild(db, scope, session, teammate, found.id, instructions)
+    return messageChild(db, scope, session, teammate, found.id, instructions, assignment)
   const mine = found.kind === 'mine'
   // A pull request's review is asked to look again by the thread whose pull request it reads.
   if (

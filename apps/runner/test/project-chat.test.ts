@@ -28,9 +28,15 @@ const seats: { news?: { said: boolean; ended: boolean }; parkTimer?: NodeJS.Time
 const out: AgentEvent[] = []
 let allowed = false
 let checks = 0
+const admissionStarted = Promise.withResolvers<void>()
+const admissionGate = Promise.withResolvers<{ allowed: boolean }>()
 const threads = new Threads({
   concurrency: 4,
   callSchedule: async (id: string) => {
+    if (id === 'mid-check') {
+      admissionStarted.resolve()
+      return admissionGate.promise
+    }
     if (id === 'unstable' && ++checks === 1) throw new Error('disconnected')
     return { allowed: id !== 'suspended' || allowed, news: id === 'retry-news' }
   },
@@ -145,6 +151,26 @@ async function turn(
   await sleep(20)
   return out.slice(from).find((e) => e.type === 'turn.completed') as { quiet?: true }
 }
+
+test('a project turn interrupted during admission has a retryable input', async () => {
+  const sessionId = 'mid-check'
+  const from = out.length
+  const calls = told.length
+  prompt(sessionId, 'Review this file', 'm1', { roster: 'Roster' })
+  await admissionStarted.promise
+  threads.handle({ type: 'thread.interrupt', commandId: 'hold', sessionId } as never)
+  await until(
+    () => out.slice(from).some((e) => e.type === 'error' && e.beforeProjectTurn),
+    'retryable admission failure',
+  )
+  admissionGate.resolve({ allowed: true })
+  assert.equal(told.length, calls)
+  retry(sessionId)
+  await until(() => told.length > calls, 'retry the interrupted input')
+  end(ended())
+  await until(() => out.slice(from).some((e) => e.type === 'turn.completed'), 'end')
+  assert.match(told.at(-1)!, /Review this file/)
+})
 
 test('a project turn already on the runner respects a workspace pause before calling a model', async () => {
   const before = told.length

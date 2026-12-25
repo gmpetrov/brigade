@@ -1480,25 +1480,34 @@ export class Threads {
           const recovering =
             input !== 'prompt' && ['retry', 'lost', 'recover-prompt'].includes(input.kind)
           let permission: { allowed?: boolean; news?: boolean } | undefined
+          // Stop must settle even if the permission RPC never returns. The
+          // RPC only reads state, so a late reply cannot start this turn.
+          const interrupted = aborted(controller.signal)
           for (const delay of [0, 250, 1000, 2500, 5000]) {
             if (delay) await sleep(delay, undefined, { signal: controller.signal }).catch(() => {})
-            if (this.stopping || controller.signal.aborted) return
+            if (this.stopping || controller.signal.aborted) break
             try {
-              permission = (await this.options.callSchedule(spec.sessionId, me, {
-                operation: { name: 'project_turn', recovering },
-                toolCallId: turnId,
-                toolName: 'project_turn',
-                input: {},
-              })) as typeof permission
+              permission = (await Promise.race([
+                interrupted,
+                this.options.callSchedule(spec.sessionId, me, {
+                  operation: { name: 'project_turn', recovering },
+                  toolCallId: turnId,
+                  toolName: 'project_turn',
+                  input: {},
+                }),
+              ])) as typeof permission
               break
             } catch {
               // The runner may be reconnecting while its turn comes off the queue.
             }
           }
-          if (this.stopping || controller.signal.aborted) return
-          if (permission?.allowed !== true) {
-            const message =
-              permission?.allowed === false
+          // Shutdown hands the unfinished turn to welcome recovery. A
+          // personal or workspace interrupt leaves a retryable input.
+          if (this.stopping) return
+          if (controller.signal.aborted || permission?.allowed !== true) {
+            const message = controller.signal.aborted
+              ? 'Stopped before the project turn started. Retry to deliver the waiting input.'
+              : permission?.allowed === false
                 ? 'Project chats are paused. Retry after they resume.'
                 : 'Could not check whether project chats are paused. Retry when connected.'
             this.failed(thread, spec, message, false, undefined, input)

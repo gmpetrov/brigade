@@ -9,6 +9,7 @@
 import { OUTBOX_PROTOCOL, piAccountRuns, PI_KEYS_ONLY, type ApiToRunner } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { chiefGateOf, chiefOpenIn, keepForPass, keepInOrder, passOfCommand } from './chief-order.js'
+import { claimFollowUp } from './project-dispatch.js'
 import { chatHeld } from './project-chat-hold.js'
 import { prisma, scoped } from './db.js'
 import { goalOpenIn } from './goals.js'
@@ -101,6 +102,14 @@ export async function keepCommand(
   // A retry of Chief's pass in the person's name: kept only while their pass is on.
   const pass = passOfCommand(message.commandId)
   try {
+    const task = message.type === 'thread.prompt' && message.projectTask
+    if (task && sessionId) {
+      await prisma.$transaction(async (tx) => {
+        await claimFollowUp(tx, sessionId, task)
+        await tx.runnerCommand.create({ data: row })
+      })
+      return 'kept'
+    }
     if (pass) return await keepForPass(row, pass)
     if (
       gate &&
@@ -286,6 +295,18 @@ export async function asOfNow(computerId: string, message: DurableCommand) {
       parent: { select: { computerId: true, move: true } },
     },
   })
+  // A retry can outlive the account recovery request that queued it.
+  if (
+    message.type === 'thread.retry' &&
+    session?.chatOfProjectId &&
+    message.memberId !== session.startedByMemberId
+  ) {
+    await prisma.runnerCommand.updateMany({
+      where: { id: message.commandId, status: 'pending' },
+      data: { status: 'expired' },
+    })
+    return null
+  }
   if (
     'thread' in message &&
     session?.chatOfProjectId &&

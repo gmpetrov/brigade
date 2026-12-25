@@ -297,6 +297,7 @@ async function focusThreadBrowser(
 function mayPrompt(
   thread: {
     startedByMemberId: string | null
+    chatOfProjectId: string | null
     othersMayPrompt: boolean
     computer: { kind: string }
   },
@@ -385,6 +386,7 @@ function mayChange(
   scope: WorkspaceScope,
   thread: {
     startedByMemberId: string | null
+    chatOfProjectId: string | null
     othersMayPrompt: boolean
     computer: { kind: string }
   },
@@ -648,6 +650,7 @@ export const threads = new Hono<AppEnv>()
               computer: { select: { kind: true, name: true } },
               // For its menu in the sidebar, as a thread's own row has it (thread-menu.tsx).
               startedByMemberId: true,
+              chatOfProjectId: true,
               othersMayPrompt: true,
               doneAt: true,
               // A pull request's review: the sidebar leaves it out (see `review` below).
@@ -732,6 +735,7 @@ export const threads = new Hono<AppEnv>()
       computerId,
       computer,
       startedByMemberId,
+      chatOfProjectId,
       othersMayPrompt,
       _count,
       ...child
@@ -745,7 +749,7 @@ export const threads = new Hono<AppEnv>()
       // and this member's pin and Later on it.
       parent: { id: parentId! },
       startedBy: { id: startedByMemberId },
-      othersMayPrompt: openToOthers({ othersMayPrompt, computer }),
+      othersMayPrompt: openToOthers({ chatOfProjectId, othersMayPrompt, computer }),
       pinnedAt: pins.find((p) => p.sessionId === child.id)?.pinnedAt.toISOString() ?? null,
       laterAt: laters.get(child.id)?.at.toISOString() ?? null,
       snoozedUntil: laters.get(child.id)?.until.toISOString() ?? null,
@@ -962,6 +966,7 @@ export const threads = new Hono<AppEnv>()
             reportDueAt: true,
             createdAt: true,
             startedByMemberId: true,
+            chatOfProjectId: true,
             othersMayPrompt: true,
             computer: { select: { kind: true } },
             teammate: { select: { id: true, name: true } },
@@ -1117,7 +1122,7 @@ export const threads = new Hono<AppEnv>()
       })),
       // Whether this member may send a child's report now (POST /:id/report), as in the child itself.
       children: thread.children.map(
-        ({ startedByMemberId, othersMayPrompt, computer, ...child }) => {
+        ({ startedByMemberId, chatOfProjectId, othersMayPrompt, computer, ...child }) => {
           // Its line shows the start of its report; the child keeps the whole of it.
           const report = reportOf(child.report)
           const below = ticketsBelow
@@ -1129,7 +1134,10 @@ export const threads = new Hono<AppEnv>()
             ...(report
               ? { report: { ...report, summary: clipReport(report.summary, REPORT_START) } }
               : {}),
-            mayPrompt: mayWrite({ startedByMemberId, othersMayPrompt, computer }, c.var.scope),
+            mayPrompt: mayWrite(
+              { startedByMemberId, chatOfProjectId, othersMayPrompt, computer },
+              c.var.scope,
+            ),
           }
         },
       ),

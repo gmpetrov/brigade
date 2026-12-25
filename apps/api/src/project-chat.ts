@@ -31,7 +31,8 @@ import { chatHeld, workspaceHold, HOLD_MESSAGE } from './project-chat-hold.js'
 import { HTTPException } from 'hono/http-exception'
 import { audit, type Actor } from './audit.js'
 import { CHIEF_SOURCE, wakeupCommandId } from './chief-order.js'
-import { lockTasks, taskRows, taskRoster, type TaskTx } from './project-tasks.js'
+import { lockTasks } from './project-dispatch.js'
+import { taskRows, taskRoster, type TaskTx } from './project-tasks.js'
 import { computerQueue, workOf } from './project-work.js'
 import { lastMessage, parentChanged, treeAtWork, reportOf } from './children.js'
 import { prisma, scoped, Prisma, type Scope, type ScopedDb } from './db.js'
@@ -302,8 +303,14 @@ export async function pauseChat(
   const { count } = await scoped(scope).$transaction(async (tx) => {
     await lockTasks(tx, thread.id)
     const updated = await tx.session.updateMany({
-      where: { id: thread.id, chatOfProjectId: { not: null }, chatPause: null },
-      data: { chatPause: why },
+      where: {
+        id: thread.id,
+        chatOfProjectId: { not: null },
+        ...(why === 'stopped'
+          ? { OR: [{ chatPause: null }, { chatPause: 'stopped' }] }
+          : { chatPause: null }),
+      },
+      data: { chatPause: why, chatPauseVersion: { increment: 1 } },
     })
     if (updated.count && why === 'stopped') await keepInterruptedTask(tx, thread.id)
     return updated
@@ -314,7 +321,13 @@ export async function pauseChat(
 /** The person wrote, or had a failed turn tried again: its inbox goes on after that turn. */
 export async function resumeChat(
   scope: Scope,
-  thread: ChatRow & { id: string; status: string; chatPause: string | null; computerId: string },
+  thread: ChatRow & {
+    id: string
+    status: string
+    chatPause: string | null
+    chatPauseVersion: number
+    computerId: string
+  },
   reason: 'resume' | { requestedAt: Date },
 ) {
   // Only release the pause this request observed. A later Stop wins.
@@ -323,7 +336,11 @@ export async function resumeChat(
     await lockTasks(tx, thread.id)
     const updated = thread.chatPause
       ? await tx.session.updateMany({
-          where: { id: thread.id, chatPause: reason === 'resume' ? 'stopped' : thread.chatPause },
+          where: {
+            id: thread.id,
+            chatPauseVersion: thread.chatPauseVersion,
+            chatPause: reason === 'resume' ? 'stopped' : thread.chatPause,
+          },
           data: { chatPause: null },
         })
       : { count: 0 }
@@ -338,7 +355,11 @@ export async function resumeChat(
       await tx.wakeup.updateMany({
         where: {
           sessionId: thread.id,
-          session: { chatPause: null, workspace: { projectChatsPaused: false } },
+          session: {
+            chatPause: null,
+            chatPauseVersion: thread.chatPauseVersion,
+            workspace: { projectChatsPaused: false },
+          },
           // Stop may already have been resumed again during dispatch. A
           // task-resume notice is due at the instant we record it.
           wakeAt: { lt: reason.requestedAt },
@@ -812,6 +833,7 @@ export async function chatAsks(
   chatId: string,
   mayAnswer: (thread: {
     startedByMemberId: string
+    chatOfProjectId: string | null
     othersMayPrompt: boolean
     computer: { kind: string }
     controlledByMemberId: string | null
@@ -838,6 +860,7 @@ export async function chatAsks(
           id: true,
           title: true,
           startedByMemberId: true,
+          chatOfProjectId: true,
           othersMayPrompt: true,
           controlledByMemberId: true,
           computer: { select: { kind: true } },
