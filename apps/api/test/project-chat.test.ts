@@ -1702,6 +1702,21 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     const quick = await start(id, { effort: 'low' })
     assert.equal((await row(quick.threadId)).effort, 'low')
   })
+  test('Stop during a news limit prevents a delayed message from releasing it', async () => {
+    const { id } = await chat()
+    await ends(id)
+    await chats.pauseChat(scope, await row(id), 'limit')
+    const limited = await row(id)
+    const requestedAt = new Date()
+    await chats.pauseChat(scope, limited, 'stopped')
+    await chats.resumeChat(scope, limited, { requestedAt })
+    assert.equal((await row(id)).chatPause, 'limit')
+    assert.equal((await request('/threads/' + id + '/chat/resume', 'POST', {})).status, 409)
+    const res = await request('/threads/' + id + '/messages', 'POST', { text: 'Continue now.' })
+    assert.equal(res.status, 200, await res.clone().text())
+    assert.equal((await row(id)).chatPause, null)
+  })
+
   test('a message started under the first stop does not undo a second stop', async () => {
     const { id } = await chat()
     await ends(id)

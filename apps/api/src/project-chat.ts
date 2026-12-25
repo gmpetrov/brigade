@@ -312,6 +312,14 @@ export async function pauseChat(
       },
       data: { chatPause: why, chatPauseVersion: { increment: 1 } },
     })
+    if (why === 'stopped' && !updated.count) {
+      // A limit still requires a new message. Keep that stronger hold,
+      // but invalidate any message that was already on its way.
+      return tx.session.updateMany({
+        where: { id: thread.id, chatOfProjectId: { not: null }, chatPause: 'limit' },
+        data: { chatPauseVersion: { increment: 1 } },
+      })
+    }
     if (updated.count && why === 'stopped') await keepInterruptedTask(tx, thread.id)
     return updated
   })
