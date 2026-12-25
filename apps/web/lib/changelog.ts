@@ -45,7 +45,7 @@ export const RELEASES: ChangelogRelease[] = [
           },
           {
             title: 'Retries that survive a restart',
-            text: 'When a turn fails on an error that passes, such as a network cut, Brigade tries it again on its own. If the computer or its runner restarts during the wait, that retry now resumes with the tries it had left, instead of leaving the thread failed until someone writes in it.',
+            text: 'When a turn fails on an error that passes, such as a network cut, Brigade tries it again on its own. If the computer or its runner restarts during the wait and is back within a day, that retry now resumes with the tries it had left, instead of leaving the thread failed until someone writes in it.',
             prs: [1183],
           },
         ],
@@ -70,7 +70,7 @@ export const RELEASES: ChangelogRelease[] = [
           },
           {
             title: 'Files in a reply',
-            text: 'Teammates are told to save a finished file you asked for to the library and link it from there, so it opens in the thread. One that still answers with a link to a file on its own computer is asked, once, to correct it.',
+            text: 'Outside private threads, a teammate that can save to the library is told to save a finished file you asked for there and link it, so it opens in the thread. If its reply to you still links a file on its own computer, such as a PDF or a video, it is asked once to correct it.',
             prs: [1193],
           },
         ],
