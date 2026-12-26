@@ -980,22 +980,18 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
         console.warn(`thread ${session.id}: not reopened yet: ${String(error)}`)
         return advanceLater(hub, conn, session.id)
       }
-    const through = conn.replayThrough?.get(session.id)
-    const status = fresh.reduce<SessionStatus>((current, { seq, event }) => {
-      // The runner records a decision before admission. Replaying that
-      // receipt between turns must not invent a running turn that was
-      // absent from welcome. Only a subsequent start owns the decision.
+    const status = fresh.reduce<SessionStatus>((current, { event }) => {
+      // A project decision is recorded before admission. Live and replayed
+      // receipts must leave the same state: the runner may restart after
+      // this write but before saving its ack. Only turn.started consumes it.
       if (
         session.chatOfProjectId &&
-        through !== undefined &&
-        seq <= through &&
-        current !== 'running' &&
         (event.type === 'question.answered' ||
           event.type === 'ticket.answered' ||
           event.type === 'approval.resolved') &&
         event.projectInputId
       )
-        return current === 'paused' ? current : 'waiting'
+        return current === 'paused' || current === 'running' ? current : 'waiting'
       return statusAfter(current, event)
     }, session.status)
     // The choices card it now ends on (src/choices-waiting.ts), from the one it noted: only
@@ -1118,6 +1114,7 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     // Until the runner's last buffered event has been applied, even a
     // completed turn can be followed by more receipts. With an empty
     // outbox (0) or a hibernated connection, wait for a completion.
+    const through = conn.replayThrough?.get(session.id)
     const ready = through
       ? lastSeq >= through
       : (!conn.replayThrough || through === 0) &&

@@ -2774,9 +2774,24 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     )
   })
 
+  // The API and the runner can stop at different points in [turn end, answer].
+  // Exercise every possible prefix stored by the API and acknowledged on disk.
+  const restarts = new Map<
+    string,
+    { end: 'completed' | 'paused' | 'failed'; stored: number; acked: number }
+  >()
+  for (const end of ['completed', 'paused', 'failed'] as const)
+    for (let stored = 0; stored <= 2; stored++)
+      for (let acked = 0; acked <= stored; acked++)
+        restarts.set('buffered-' + end + '-' + stored + '-' + acked, { end, stored, acked })
+
   for (const [mode, title] of Object.entries({
-    bufferedPaused: 'A buffered answer behind a usage pause waits until the failed turn resumes',
-    bufferedFailed: 'Reconnect restores a buffered answer after the preceding turn failed',
+    ...Object.fromEntries(
+      [...restarts].map(([key, { end, stored, acked }]) => [
+        key,
+        `A buffered answer after a ${end} turn (stored ${stored}, acknowledged ${acked})`,
+      ]),
+    ),
     buffered: 'Reconnect restores a buffered answer before its first turn starts',
     later: 'A new answer after a restart delivers the earlier blocked answer first',
     pair: 'Retry delivers two blocked messages exactly once in their own turns',
@@ -2804,7 +2819,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     held: 'Reconnect waits for workspace release before restoring an interrupted retry',
   }))
     test(title, async () => {
-      const buffered = mode.startsWith('buffered')
+      const restartAt = restarts.get(mode)
+      const buffered = mode === 'buffered' || !!restartAt
       const restart = mode === 'restart'
       const interleaved = mode === 'interleaved'
       const split = mode === 'split'
@@ -2952,14 +2968,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             questions: [{ id: questionId, question: questionId + '?', allowFreeForm: true }],
           })),
         )
-        if (mode === 'bufferedPaused')
+        if (restartAt)
           await emit(id, { type: 'turn.started', teammateId: ids.riley, accountId: ids.account })
-        if (mode === 'bufferedFailed')
-          await emit(
-            id,
-            { type: 'turn.started', teammateId: ids.riley, accountId: ids.account },
-            { type: 'error', teammateId: ids.riley, message: 'Turn failed' },
-          )
         const sendMessage = (text = freshText) =>
           runner.handle({
             ...prompts(id)[0],
@@ -3018,16 +3028,40 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           const { Outbox } = await import('../../runner/src/outbox.js')
           const outbox = new Outbox(home)
           outbox.arrive(id, new Date().toISOString(), (await row(id)).lastSeq)
-          if (mode === 'bufferedPaused')
+          const at = new Date().toISOString()
+          if (restartAt?.end === 'paused')
             outbox.push(id, {
               type: 'account.switched',
-              at: new Date().toISOString(),
+              at,
               fromAccountId: ids.account,
               toAccountId: null,
               reason: 'usage_limit',
               resetsAt: null,
             })
-          const answer = outbox.push(id, output.shift() as never)
+          else if (restartAt?.end === 'completed')
+            outbox.push(id, { type: 'turn.completed', at, finishReason: 'stop', waiting: true })
+          else if (restartAt?.end === 'failed')
+            outbox.push(id, { type: 'error', at, teammateId: ids.riley, message: 'Turn failed' })
+          outbox.push(id, output.shift() as never)
+          const transmit = async (batch: ReturnType<typeof outbox.unacknowledged>) => {
+            if (!batch.length) return
+            const before = sent.length
+            send({ type: 'events', events: batch })
+            await until(
+              () =>
+                sent
+                  .slice(before)
+                  .some(
+                    (m) => m.type === 'ack' && m.sessionId === id && m.seq === batch.at(-1)!.seq,
+                  ),
+              'events stored',
+            )
+          }
+          if (restartAt) {
+            const events = outbox.unacknowledged()
+            await transmit(events.slice(0, restartAt.stored))
+            if (restartAt.acked) outbox.ack(id, events[restartAt.acked - 1]!.seq)
+          }
           const fresh = makeRunner()
           const from = sent.length
           close()
@@ -3042,16 +3076,15 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           await fresh.threads.get(id)?.queue
           assert.deepEqual(received, [])
           assert.deepEqual(output, [])
-          send({ type: 'events', events: restored.unacknowledged() })
-          await until(
-            () =>
-              sent
-                .slice(from)
-                .some((m) => m.type === 'ack' && m.sessionId === id && m.seq === answer.seq),
-            'answer replayed',
-          )
+          await transmit(restored.unacknowledged())
           let after = from
-          if (mode === 'bufferedPaused') {
+          if (restartAt?.end === 'paused') {
+            assert.equal(
+              await db.ticket.count({
+                where: { sessionId: id, type: 'usage_limit', status: 'open' },
+              }),
+              1,
+            )
             assert.equal((await row(id)).status, 'paused')
             assert.ok(
               !sent.slice(from).some((m) => m.type === 'thread.retry' && m.thread.sessionId === id),
