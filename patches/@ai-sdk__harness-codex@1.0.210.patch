@@ -1,8 +1,96 @@
 diff --git a/dist/bridge/index.mjs b/dist/bridge/index.mjs
-index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafefbea87ae4 100644
+index 8cd1ef291364e78836bb7d7771458351909ea62b..6bb576915475314c9da86dc32520fd962934da1b 100644
 --- a/dist/bridge/index.mjs
 +++ b/dist/bridge/index.mjs
-@@ -972,6 +972,7 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
+@@ -5,6 +5,7 @@ import { argv, env, pid, stdout } from "node:process";
+ import { WebSocketServer } from "ws";
+ import { Buffer as Buffer$1 } from "node:buffer";
+ import path from "node:path";
++import { homedir } from "node:os";
+ import { fileURLToPath } from "node:url";
+ import { spawn } from "node:child_process";
+ import { isDeepStrictEqual } from "node:util";
+@@ -771,6 +772,29 @@ var CodexAppServerRequestError = class extends Error {
+ 		this.data = error.data;
+ 	}
+ };
++// Brigade: what app-server last wrote to stderr goes into the error its exit makes, which people read
++// and Brigade keeps: without its secrets, the person's email or their home folder.
++const STDERR_KEPT = 16384;
++const STDERR_SHOWN = 2048;
++/** How long an exit waits for the rest of stderr, which a process it left behind may hold open. */
++const STDERR_WAIT_MS = 500;
++function redactStderr(text, environment = process.env, home = homedir()) {
++	let clean = text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r/g, "");
++	for (const [name, value] of Object.entries(environment)) if (value && value.length >= 8 && /key|token|secret|password|passwd|credential|auth/i.test(name) && !/^(?:[~\/]|[A-Za-z]:[\\/])/.test(value)) clean = clean.replaceAll(value, "[redacted]");
++	for (const folder of new Set([home, environment.HOME, environment.USERPROFILE])) if (folder && folder.length > 3) for (const written of new Set([folder, folder.replaceAll("\\", "\\\\"), folder.replaceAll("\\", "/")])) clean = clean.replaceAll(written, "~");
++	return clean
++		.replace(/-----BEGIN [^-]*-----[\s\S]*?(?:-----END [^-]*-----|$)/g, "[redacted]")
++		.replace(/(\/(?:Users|home)\/|[A-Za-z]:[\\/]+Users[\\/]+)[^\\/\n"':]+/gi, "~")
++		.replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s\/@]+@/gi, "$1[redacted]@")
++		.replace(/(https?:\/\/[^\s?#"']+)[?#][^\s"']*/gi, "$1?[redacted]")
++		.replace(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi, "[email]")
++		.replace(/\b((?:proxy-)?authorization|(?:set-)?cookie)(["']?\s*[:=]\s*).*/gi, "$1$2[redacted]")
++		.replace(/\b(bearer|basic)\s+[\w.~+\/=-]{8,}/gi, "$1 [redacted]")
++		.replace(/\b([\w-]*(?:token|secret|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key))(["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;}]+)/gi, "$1$2[redacted]")
++		.replace(/\b(?:sk|pk|rk|ghp|gho|ghs|ghu|github_pat|xox[a-z])[-_][\w-]{8,}/g, "[redacted]")
++		.replace(/\beyJ[\w-]+(?:\.[\w-]*)*/g, "[redacted]")
++		.replace(/(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{32,}/g, "[redacted]");
++}
+ var CodexAppServerClient = class {
+ 	constructor({ executable, args, cwd, env, onNotification, onRequest, onStderr }) {
+ 		this.pending = /* @__PURE__ */ new Map();
+@@ -780,6 +804,7 @@ var CodexAppServerClient = class {
+ 		this.closed = false;
+ 		this.resolveFailure = () => {};
+ 		this.exitResult = null;
++		this.stderrTail = "";
+ 		this.onNotification = onNotification;
+ 		this.onRequest = onRequest;
+ 		this.onStderr = onStderr;
+@@ -801,7 +826,15 @@ var CodexAppServerClient = class {
+ 					code,
+ 					signal
+ 				};
+-				this.fail(/* @__PURE__ */ new Error(`Codex app-server exited (code ${code ?? "null"}, signal ${signal ?? "null"}).`));
++				// Brigade: its last words can still be on their way when it exits.
++				let timer;
++				const failed = () => {
++					clearTimeout(timer);
++					const said = this.lastWords();
++					this.fail(/* @__PURE__ */ new Error(`Codex app-server exited (code ${code ?? "null"}, signal ${signal ?? "null"}).${said ? `\n${said}` : ""}`));
++				};
++				this.child.once("close", failed);
++				timer = setTimeout(failed, STDERR_WAIT_MS);
+ 				resolve(this.exitResult);
+ 			});
+ 		});
+@@ -809,7 +842,23 @@ var CodexAppServerClient = class {
+ 		this.child.stdout.setEncoding("utf8");
+ 		this.child.stdout.on("data", (chunk) => this.consumeStdout(String(chunk)));
+ 		this.child.stderr.setEncoding("utf8");
+-		this.child.stderr.on("data", (chunk) => this.onStderr(String(chunk)));
++		this.child.stderr.on("data", (chunk) => {
++			this.stderrTail += String(chunk);
++			// Cut at a line's end: the rest of a secret cut in two would no longer look like one.
++			if (this.stderrTail.length > STDERR_KEPT) {
++				const cut = this.stderrTail.indexOf("\n", this.stderrTail.length - STDERR_KEPT);
++				this.stderrTail = cut < 0 ? "" : this.stderrTail.slice(cut + 1);
++			}
++			this.onStderr(String(chunk));
++		});
++		// Brigade: written to as it exits, its stdin breaks (EPIPE): the exit says why, not that.
++		this.child.stdin.on("error", () => {});
++	}
++	lastWords() {
++		const said = redactStderr(this.stderrTail).trim();
++		if (said.length <= STDERR_SHOWN) return said;
++		const tail = said.slice(-STDERR_SHOWN);
++		return tail.slice(tail.indexOf("\n") + 1);
+ 	}
+ 	async initialize({ clientName, clientVersion }) {
+ 		await this.request({
+@@ -972,6 +1021,7 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
  	const textByItem = /* @__PURE__ */ new Map();
  	const reasoningByItem = /* @__PURE__ */ new Map();
  	const nativeToolCalls = /* @__PURE__ */ new Map();
@@ -10,7 +98,7 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  	let resolveCompletion = () => {};
  	const completion = new Promise((resolve) => {
  		resolveCompletion = resolve;
-@@ -997,6 +998,39 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
+@@ -997,6 +1047,39 @@ function createAppServerEventHandler({ stepTracker, emitStreamEvent, emitWarning
  			if (call?.name === "apply_patch" && item.type === "fileChange") call.successConfirmed = item.status === "completed";
  			else if (call?.name === "view_image" && item.type === "imageView") call.successConfirmed = true;
  		}
@@ -50,7 +138,7 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  		const normalized = normalizeItem({
  			item,
  			textByItem,
-@@ -1514,6 +1548,9 @@ function createCodexAppServerRuntime() {
+@@ -1514,6 +1597,9 @@ function createCodexAppServerRuntime() {
  				onRequest: (request) => {
  					const active = activeTurn;
  					const params = asRecord(request.params);
@@ -60,7 +148,18 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  					if (client !== created || active == null || params?.threadId !== active.threadId || params?.turnId !== active.turnId || active.turnId == null) return Promise.reject(/* @__PURE__ */ new Error("Codex app-server requested a tool for an inactive turn."));
  					return handleAppServerRequest({
  						request,
-@@ -1637,8 +1674,50 @@ function createCodexAppServerRuntime() {
+@@ -1541,7 +1627,9 @@ function createCodexAppServerRuntime() {
+ 		}
+ 		const runningClient = client;
+ 		const clientFailure = runningClient.waitUntilFailure();
+-		const exitFailure = runningClient.waitUntilExit().then(({ code, signal }) => {
++		const exitFailure = runningClient.waitUntilExit().then(async ({ code, signal }) => {
++			// Brigade: the failure that carries what it last said comes just after its exit.
++			await clientFailure;
+ 			throw new Error(`Codex app-server exited before the turn completed (code ${code ?? "null"}, signal ${signal ?? "null"}).`);
+ 		});
+ 		let removeAbortListener = () => {};
+@@ -1637,8 +1725,50 @@ function createCodexAppServerRuntime() {
  				}) }),
  				hook: trustedHook
  			});
@@ -112,7 +211,7 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  				const threadResponse = await raceWithProcess({ operation: runningClient.request({
  					method: threadMethod,
  					params: threadId == null ? {
-@@ -1686,12 +1765,19 @@ function createCodexAppServerRuntime() {
+@@ -1686,12 +1816,19 @@ function createCodexAppServerRuntime() {
  			currentTurn.turnId = readNestedString({
  				value: await raceWithProcess({ operation: runningClient.request({
  					method: "turn/start",
@@ -138,7 +237,7 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  				}) }),
  				path: ["turn", "id"],
  				method: "turn/start"
-@@ -1699,12 +1785,11 @@ function createCodexAppServerRuntime() {
+@@ -1699,12 +1836,11 @@ function createCodexAppServerRuntime() {
  			handler.setTurnId(currentTurn.turnId);
  			userMessageLoop();
  			const result = await raceWithProcess({ operation: handler.waitForCompletion() });
@@ -155,7 +254,7 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  		} catch (error) {
  			if (turn.abortSignal.aborted && currentTurn.turnId != null) {
  				let timer;
-@@ -1748,9 +1833,13 @@ function createCodexAppServerArgs({ cliOverrides = [] } = {}) {
+@@ -1748,9 +1884,13 @@ function createCodexAppServerArgs({ cliOverrides = [] } = {}) {
  }
  function splitModelProviderConfig(codexConfig) {
  	const { model_provider: modelProvider, model_providers: modelProviders, ...threadConfig } = codexConfig;
@@ -170,7 +269,7 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  	};
  }
  function createThreadParams({ start, workdir, codexModel, codexConfig }) {
-@@ -1791,6 +1880,28 @@ function createTurnParams({ threadId, start, codexModel, disableEnvironments = f
+@@ -1791,6 +1931,28 @@ function createTurnParams({ threadId, start, codexModel, disableEnvironments = f
  		...start.responseFormat?.type === "json" && start.responseFormat.schema != null ? { outputSchema: start.responseFormat.schema } : {}
  	};
  }
@@ -199,7 +298,7 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  function assertCodexThreadPermissions({ response, method }) {
  	const value = asRecord(response);
  	const sandbox = asRecord(value?.sandbox);
-@@ -1807,6 +1918,9 @@ function createDynamicTools(tools) {
+@@ -1807,6 +1969,9 @@ function createDynamicTools(tools) {
  	const originalNameByAlias = /* @__PURE__ */ new Map();
  	const specs = [];
  	const deferredSpecs = [];
@@ -209,7 +308,7 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  	tools.forEach((tool, index) => {
  		let alias = tool.name;
  		if (!isValidDynamicToolName(alias) || usedAliases.has(alias)) {
-@@ -1817,13 +1931,23 @@ function createDynamicTools(tools) {
+@@ -1817,13 +1982,23 @@ function createDynamicTools(tools) {
  		}
  		usedAliases.add(alias);
  		originalNameByAlias.set(alias, tool.name);
@@ -235,7 +334,7 @@ index 8cd1ef291364e78836bb7d7771458351909ea62b..bd427b93540c8c8d9d41e04620cbafef
  			...spec,
  			deferLoading: true
  		});
-@@ -1836,7 +1960,7 @@ function createDynamicTools(tools) {
+@@ -1836,7 +2011,7 @@ function createDynamicTools(tools) {
  		tools: deferredSpecs
  	});
  	return {
@@ -389,10 +488,20 @@ index f5ca689ca86c803a3977e2088a9b6930a402ef60..c75d10897857b20ee5761bc6fa5c396b
     * When `true`, allow the underlying runtime to use live web search.
     */
 diff --git a/dist/index.js b/dist/index.js
-index 05226f78f32077736dcd782799f88113f7e28d95..e78a9ce6a1e0528c2ac78ecd85be1b3691e6b683 100644
+index 05226f78f32077736dcd782799f88113f7e28d95..95e09dd5f5bb7ccf81307820713ee1147a504c92 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -387,7 +387,9 @@ const startMessageSchema = harnessV1BridgeStartBaseSchema.extend({
+@@ -26,6 +26,9 @@ async function getCodexBootstrap() {
+ 	cachedBootstrap = {
+ 		harnessId: "codex",
+ 		bootstrapDir: CODEX_BOOTSTRAP_DIR,
++		// Brigade: whose native program must be there for the install to count (applyBootstrapRecipe in
++		// the harness). Not part of the recipe's identity.
++		nativePackages: ["@openai/codex"],
+ 		files: [
+ 			{
+ 				path: `${CODEX_BOOTSTRAP_DIR}/package.json`,
+@@ -387,7 +390,9 @@ const startMessageSchema = harnessV1BridgeStartBaseSchema.extend({
  		"medium",
  		"high",
  		"xhigh",
@@ -403,7 +512,7 @@ index 05226f78f32077736dcd782799f88113f7e28d95..e78a9ce6a1e0528c2ac78ecd85be1b36
  	]).optional(),
  	webSearch: z.boolean().optional(),
  	codexConfig: z.record(z.string(), z.unknown()).optional(),
-@@ -743,9 +745,14 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
+@@ -743,9 +748,14 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
  			instructions,
  			tools
  		});
@@ -420,7 +529,7 @@ index 05226f78f32077736dcd782799f88113f7e28d95..e78a9ce6a1e0528c2ac78ecd85be1b36
  		return { restartThread };
  	};
  	const wireTurn = (turnOpts) => {
-@@ -1077,15 +1084,22 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
+@@ -1077,15 +1087,22 @@ function createSession({ sessionId, channel, proc, model, reasoningEffort, webSe
  		}
  	};
  }

@@ -913,7 +913,9 @@ export class EventMapper {
       }
       case 'error': {
         const message = errorMessage(part.error)
-        const exhausted = EventMapper.exhaustedBy(message)
+        // What app-server last wrote before it exited is a log, not the provider's answer.
+        const exited = message.startsWith(CODEX_EXITED)
+        const exhausted = exited ? undefined : EventMapper.exhaustedBy(message)
         // Its text rarely says when the limit resets; the rate limit event before it may have.
         if (exhausted)
           return void (this.exhausted = {
@@ -922,6 +924,7 @@ export class EventMapper {
           })
         this.error ??= message
         // No failure of the teammate's: the thread goes on in a new session (HarnessThread.run).
+        if (exited) return this.emit({ at, type: 'error', message })
         if (EventMapper.sessionLost(message)) return void (this.lost = true)
         if (modelRefused(message)) return void (this.refusedModel = true)
         return this.emit({ at, type: 'error', message })
@@ -1004,6 +1007,9 @@ export function toolErrorText(error: unknown): string {
   return error == null ? 'Failed' : errorMessage(error)
 }
 
+/** What the error of a Codex that exited during a turn starts with (errorMessage). */
+export const CODEX_EXITED = 'Codex stopped unexpectedly'
+
 export function errorMessage(error: unknown): string {
   // Read the bridge message before formatting the error. A path can include
   // quotes, and neither the path nor the stack belongs in the recovery text.
@@ -1031,7 +1037,28 @@ export function errorMessage(error: unknown): string {
     if (/[/\\]config\.toml: (?:invalid|incomplete) utf-8/i.test(message))
       return 'Codex could not read config.toml. Save it as UTF-8 and retry, or add ChatGPT separately in Settings → AI Accounts and make it the default.'
   }
+  // Why it exited is only in what it last wrote (its secrets already removed by the bridge).
+  const exit =
+    typeof message === 'string' &&
+    /^Codex app-server exited (?:before the turn completed )?\(code (\w+), signal (\w+)\)\.\n?([\s\S]*)$/.exec(
+      message,
+    )
+  if (exit) {
+    const [, code, signal, said] = exit
+    const how = code !== 'null' ? ` (exit code ${code})` : signal !== 'null' ? ` (${signal})` : ''
+    return (
+      `${CODEX_EXITED}${how}. Try again. If it keeps happening, contact Brigade support with this message.` +
+      (said ? `\n\nCodex's last output:\n${said}` : ' Codex gave no reason.')
+    )
+  }
   if (error instanceof Error) return error.message
   if (typeof error === 'string') return error
+  // An error as a harness's bridge sends it: its message, never its stack.
+  if (
+    typeof message === 'string' &&
+    message &&
+    Object.keys(error as object).every((key) => ['name', 'message', 'stack'].includes(key))
+  )
+    return message
   return JSON.stringify(error)
 }

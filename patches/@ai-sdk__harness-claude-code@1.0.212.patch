@@ -1,5 +1,5 @@
 diff --git a/dist/bridge/index.mjs b/dist/bridge/index.mjs
-index 9ea98c5..294a35a 100644
+index 9ea98c50674b93e866978752387558a94ae70fe4..294a35a0d6c5f7121388457a9e4c7dc76706ee06 100644
 --- a/dist/bridge/index.mjs
 +++ b/dist/bridge/index.mjs
 @@ -1,12 +1,21 @@
@@ -1244,7 +1244,7 @@ index 9ea98c5..294a35a 100644
  	});
  }
 diff --git a/dist/bridge/package.json b/dist/bridge/package.json
-index 9038f07..5723073 100644
+index 9038f075fcd52f914501677f2d2d83ad8a4461ac..572307307b8200e73fefd4698b3e28f483aca0ed 100644
 --- a/dist/bridge/package.json
 +++ b/dist/bridge/package.json
 @@ -4,8 +4,8 @@
@@ -1259,7 +1259,7 @@ index 9038f07..5723073 100644
      "ws": "8.21.0",
      "zod": "4.6.7"
 diff --git a/dist/bridge/pnpm-lockfile.yaml b/dist/bridge/pnpm-lockfile.yaml
-index 581040d..987bc46 100644
+index 581040df519b9e83caa32a43a88c28453a4c9d07..987bc46a4b13c1c913f062c41abfcb5ddb36ac18 100644
 --- a/dist/bridge/pnpm-lockfile.yaml
 +++ b/dist/bridge/pnpm-lockfile.yaml
 @@ -9,11 +9,11 @@ importers:
@@ -1557,7 +1557,7 @@ index 581040d..987bc46 100644
  
    ajv@8.20.0:
 diff --git a/dist/index.js b/dist/index.js
-index dfb7f02..70cae1f 100644
+index dfb7f02985b440e7e11432e12a4fb9868bde2727..5840d46351f085592c035c27b50d2dc46ad4c557 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -5,6 +5,7 @@ import { generateId, isRecord, safeParseJSON, tool } from "@ai-sdk/provider-util
@@ -1568,7 +1568,17 @@ index dfb7f02..70cae1f 100644
  import { readFileSync } from "node:fs";
  import { homedir } from "node:os";
  import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
-@@ -313,6 +314,7 @@ const skillOverridesSchema = z.record(z.string(), z.enum([
+@@ -28,6 +29,9 @@ async function getClaudeCodeBootstrap() {
+ 	cachedBootstrap = {
+ 		harnessId: "claude-code",
+ 		bootstrapDir: CLAUDE_CODE_BOOTSTRAP_DIR,
++		// Brigade: whose native program must be there for the install to count (applyBootstrapRecipe in
++		// the harness). Not part of the recipe's identity.
++		nativePackages: ["@anthropic-ai/claude-agent-sdk", "@anthropic-ai/claude-code"],
+ 		files: [
+ 			{
+ 				path: `${CLAUDE_CODE_BOOTSTRAP_DIR}/package.json`,
+@@ -313,6 +317,7 @@ const skillOverridesSchema = z.record(z.string(), z.enum([
  const startMessageSchema = harnessV1BridgeStartBaseSchema.extend({
  	prompt: harnessPromptContentSchema,
  	readableSkillRoots: z.array(z.string()).optional(),
@@ -1576,7 +1586,7 @@ index dfb7f02..70cae1f 100644
  	instructions: z.string().optional(),
  	thinking: thinkingSchema,
  	effort: z.enum([
-@@ -350,6 +352,25 @@ const VERSION = "1.0.212";
+@@ -350,6 +355,25 @@ const VERSION = "1.0.212";
  //#endregion
  //#region src/claude-code-harness.ts
  /**
@@ -1602,7 +1612,7 @@ index dfb7f02..70cae1f 100644
  * Value to use in User-Agent and `x-client-app` headers.
  */
  const CLAUDE_CODE_CLIENT_APP = `ai-sdk-harness-claude-code/${VERSION}`;
-@@ -1101,10 +1122,14 @@ function createClaudeCode(settings = {}) {
+@@ -1101,10 +1125,14 @@ function createClaudeCode(settings = {}) {
  					portEndpointOverride: settings.portEndpoint
  				});
  				const attachChannel = new SandboxChannel({
@@ -1617,7 +1627,7 @@ index dfb7f02..70cae1f 100644
  						onHello
  					}),
  					outboundSchema: outboundMessageSchema,
-@@ -1161,12 +1186,11 @@ function createClaudeCode(settings = {}) {
+@@ -1161,12 +1189,11 @@ function createClaudeCode(settings = {}) {
  					turnStartTimeoutMs: settings.turnStartTimeoutMs ?? 12e4
  				});
  			} catch {
@@ -1635,7 +1645,7 @@ index dfb7f02..70cae1f 100644
  			}
  			let respawnStrategy = isResume ? "rerun" : void 0;
  			if (coords && isContinue) {
-@@ -1314,6 +1338,22 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1314,6 +1341,22 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  	let stopPromise;
  	let pendingResumeFlag = continueOnFirstPrompt;
  	let lastClaudeSessionId = resumeSessionId;
@@ -1658,7 +1668,7 @@ index dfb7f02..70cae1f 100644
  	let activeStartId = startId;
  	const wireTurn = (turnOpts) => {
  		activeStartId = turnOpts.startId;
-@@ -1361,6 +1401,8 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1361,6 +1404,8 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  		const settleError = (err) => {
  			if (isSettled) return;
  			isSettled = true;
@@ -1667,7 +1677,7 @@ index dfb7f02..70cae1f 100644
  			clearPendingStart();
  			userMessageSubmitter?.close(err);
  			for (const u of unsubs) u();
-@@ -1435,6 +1477,8 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1435,6 +1480,8 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  			if (!belongsToTurn(msg)) return;
  			const metadata = msg.harnessMetadata?.["claude-code"]?.sessionId;
  			if (typeof metadata === "string" && metadata.length > 0) lastClaudeSessionId = metadata;
@@ -1676,7 +1686,7 @@ index dfb7f02..70cae1f 100644
  			forward(msg);
  			settleSuccess();
  		}));
-@@ -1511,12 +1555,16 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1511,12 +1558,16 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  			}
  		};
  	};
@@ -1694,7 +1704,7 @@ index dfb7f02..70cae1f 100644
  			sandbox,
  			homePath: sandboxHomeDir,
  			skillsDir: ".claude/skills",
-@@ -1525,7 +1573,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1525,7 +1576,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  			invalidSkillNameMessage: ({ name }) => `Invalid Claude Code skill name: ${name}`,
  			invalidSkillFilePathMessage: ({ skillName, filePath }) => `Invalid Claude Code skill file path for ${skillName}: ${filePath}`,
  			trailingNewline: true
@@ -1703,7 +1713,7 @@ index dfb7f02..70cae1f 100644
  		return wireTurn({
  			emit: turnOpts.emit,
  			abortSignal: turnOpts.abortSignal,
-@@ -1544,11 +1592,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1544,11 +1595,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  			const startMessage = {
  				type: "start",
  				prompt: extractHarnessPromptContent({ prompt: promptOpts.prompt }),
@@ -1716,7 +1726,7 @@ index dfb7f02..70cae1f 100644
  				...promptOpts.responseFormat == null ? {} : { responseFormat: promptOpts.responseFormat },
  				...promptOpts.instructions ? { instructions: promptOpts.instructions } : {},
  				model: promptOpts.model,
-@@ -1592,11 +1636,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
+@@ -1592,11 +1639,7 @@ function createSession({ sessionId, channel, startId, finishListenerAttachment,
  				sendStart({
  					type: "start",
  					prompt: "Continue.",
