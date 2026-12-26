@@ -93,6 +93,13 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   keeps the copy it started from when the link moves on, so the runner notes those processes beside the copy
   (`.holders`, by pid and start time). The runner's tidy (every 6 hours) also moves on the links of teammates idle since
   an update, which a turn would otherwise move: each one kept its old copy (680 MB) for good.
+- **An install counts only once its native program is there.** pnpm takes a CLI's program for this platform
+  (`@openai/codex-<platform>-<arch>`, Claude's Agent SDK and Claude Code's) for an optional package: when its download
+  fails, `pnpm install` still ends well, and the CLI then exits at once on every turn. Brigade's patch of
+  `@ai-sdk/harness` (`applyBootstrapRecipe`) looks for the programs of a recipe's `nativePackages` before it writes the
+  `.bootstrap-<identity>.ok` marker, installs once more from nothing when one is missing, then fails the turn saying so.
+  The marker names the programs it found and each turn only tests that they are still there; a marker from an older
+  runner, which names none, is checked once. Shared copies go through the same recipe.
 - **Teammates find the runner's Node first** (`asTeammate` in `apps/runner/src/thread-net.ts`). sudo gives what a
   teammate runs the computer's `secure_path`, whose `node` is the system's (v20 on Ubuntu 24.04), too old for the
   workspace's projects: each teammate, and the preview scripts, downloaded a Node of their own. Turns, previews,
