@@ -166,7 +166,10 @@ stay together on Retry. The first queue event fixes a message's position among a
 and the read event provides its final text. If a runner stops between turns in a batch,
 the chat may be idle or waiting on a new question. On reconnect or release of a pause, Brigade
 checks both states for missing delivery receipts and sends just the outstanding inputs. If the
-runner reports completion after reconnecting, Brigade checks again when that event arrives.
+runner reports completion after reconnecting, Brigade checks again when that event arrives,
+even if it also reported the start late. Unread messages share the same recovery batch as
+decisions. An edit keeps the original queue position, and a cancellation removes the message.
+A waiting chat stays waiting when its computer reconnects during a workspace hold.
 Questions and approvals on the lead stay open during a pause.
 Existing workers continue independently.
 Reports stay pending. A pending command gets a fresh 24 hours for delivery after Resume,

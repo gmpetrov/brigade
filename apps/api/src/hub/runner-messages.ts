@@ -387,8 +387,8 @@ async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
 
 // A runner flushes unsent events after welcome. One of these turns may
 // already have finished offline, leaving the next input undelivered.
-const runningChatsAtHello = perHub(
-  'running-chats-at-hello',
+const unsettledChatsAtHello = perHub(
+  'unsettled-chats-at-hello',
   () => new WeakMap<RunnerConn, Set<string>>(),
 )
 
@@ -510,13 +510,21 @@ async function hello(
     where: { ...compatible, computerId: runner.computerId, status: { in: ['running', 'waiting'] } },
     select: { id: true, status: true, side: true, chatOfProjectId: true },
   })
-  if (!fenced && !oldForChats)
-    runningChatsAtHello().set(
+  // The runner may have completed an entire retry offline, including
+  // its start. The last status we saw can therefore still be failed.
+  if (!fenced && !oldForChats) {
+    const failed = await prisma.session.findMany({
+      where: { computerId: runner.computerId, chatOfProjectId: { not: null }, status: 'failed' },
+      select: { id: true },
+    })
+    unsettledChatsAtHello().set(
       conn,
-      new Set(
-        inProgress.filter((s) => s.chatOfProjectId && s.status === 'running').map((s) => s.id),
-      ),
+      new Set([
+        ...inProgress.filter((s) => s.chatOfProjectId).map((s) => s.id),
+        ...failed.map((s) => s.id),
+      ]),
     )
+  }
   const runningThreads = inProgress.filter((s) => s.status === 'running').map((s) => s.id)
   // A runner too old for side chats (ThreadSpec.side) resumes none and is handed none of their
   // queued messages: it would run one in a folder of its own, without its thread's conversation.
@@ -1072,12 +1080,12 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
       session.chatOfProjectId &&
       (status === 'idle' || status === 'waiting') &&
       fresh.some((e) => e.event.type === 'turn.completed') &&
-      runningChatsAtHello().get(conn)?.has(session.id) &&
+      unsettledChatsAtHello().get(conn)?.has(session.id) &&
       hub.runners.get(conn.computerId) === conn
     ) {
       try {
         await recoverProjectInputs(scoped(session), { id: session.id, computerId: conn.computerId })
-        runningChatsAtHello().get(conn)?.delete(session.id)
+        unsettledChatsAtHello().get(conn)?.delete(session.id)
       } catch (error) {
         console.error(`chat ${session.id}: retry recovery after reconnect failed`, error)
       }

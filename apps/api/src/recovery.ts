@@ -12,6 +12,7 @@ import {
   type ThreadSpec,
 } from '@brigade/contracts'
 import { scoped, type ScopedDb } from './db.js'
+import { chatHeld } from './project-chat-hold.js'
 import { beingDeleted } from './deletion-fence.js'
 import {
   currentTeammate,
@@ -45,6 +46,14 @@ export async function turnsToResume(runner: Runner, sessionIds: string[]) {
     try {
       const thread = await loadThread(db, id)
       if (thread.controlledByMemberId) continue
+      // Checking a lost waiting turn on the runner invokes project_turn.
+      // During a hold that would turn an open question into a failure.
+      if (
+        thread.chatOfProjectId &&
+        thread.status === 'waiting' &&
+        (thread.chatPause || (await chatHeld(thread.workspaceId, thread.startedByMemberId)))
+      )
+        continue
       specs.push(await specFor(db, thread, { teammate: await turnTeammate(db, thread) }))
     } catch (error) {
       console.warn(`thread ${id}: its turn cannot be continued: ${String(error)}`)
@@ -108,7 +117,7 @@ async function turnTeammate(db: ScopedDb, thread: LoadedThread) {
 }
 
 /** The teammates a message is for, as when it was sent: those it mentions, else whoever was asked last. */
-function responders(thread: LoadedThread, text: string) {
+export function responders(thread: LoadedThread, text: string) {
   const mentioned = [...new Set(mentionedIds(text, 'teammate'))].filter((id) =>
     thread.teammates.some((t) => t.teammateId === id),
   )
@@ -243,7 +252,9 @@ export async function pendingProjectBatches(
   db: ScopedDb,
   threads: Pick<LoadedThread, 'id' | 'lastSeq'>[],
 ) {
-  type Pending = { id: string; teammateId: string; input: NonNullable<RetryToResume['unstarted']> }
+  type Pending =
+    | { id: string; teammateId: string; input: NonNullable<RetryToResume['unstarted']> }
+    | { queued: QueuedMessage['queued'] }
   const batches = new Map<string, Pending[]>()
   if (!threads.length) return batches
   const targets = threads.map(({ id, lastSeq }) => ({ id, lastSeq }))
@@ -258,6 +269,20 @@ export async function pendingProjectBatches(
       WHERE seq<=chats."lastSeq"
         AND type IN ('question.answered','ticket.answered','approval.resolved')
         AND data->>'projectInputId' IS NOT NULL
+      UNION ALL
+      -- An unread prompt and a decision share one queue. Edits change
+      -- only the text, never the prompt's position relative to decisions.
+      SELECT q."sessionId", min(q.seq), max(q.seq),
+        (array_agg(q.data ORDER BY q.seq DESC))[1], NULL, NULL
+      FROM "SessionEvent" q JOIN chats ON q."sessionId"=chats.id
+      WHERE q.type='message.queued' AND q.seq<=chats."lastSeq"
+        AND NOT EXISTS (
+          SELECT FROM "SessionEvent" r
+          WHERE r."sessionId"=q."sessionId" AND r.seq>q.seq
+            AND r.type IN ('message.user','message.cancelled')
+            AND r.data->>'messageId'=q.data->>'messageId'
+        )
+      GROUP BY q."sessionId", q.data->>'messageId'
       UNION ALL
       -- A later answer may be recorded while this prompt is still
       -- queued. Keep its first position even after an edit, but recover
@@ -289,12 +314,17 @@ export async function pendingProjectBatches(
     )
     ORDER BY seq, received`
   for (const { sessionId, data, id, teammateId } of rows) {
+    const batch = batches.get(sessionId) ?? []
+    if (data.type === 'message.queued') {
+      batch.push({ queued: data })
+      batches.set(sessionId, batch)
+      continue
+    }
     const input =
       data.type === 'message.user'
         ? { kind: 'prompt' as const, text: data.text, messageId: data.messageId }
         : unstartedInput(data, 'beforeProjectTurn')
     if (!id || !teammateId || !input) continue
-    const batch = batches.get(sessionId) ?? []
     batch.push({ id, teammateId, input })
     batches.set(sessionId, batch)
   }

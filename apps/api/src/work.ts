@@ -23,7 +23,12 @@ import { capLabel, turnCapReached } from './caps.js'
 import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
 import { Prisma, scoped, type Scope, type ScopedDb } from './db.js'
 import { claimFollowUp } from './project-dispatch.js'
-import { pendingProjectBatches, pendingProjectInputs, unstartedInput } from './recovery.js'
+import {
+  pendingProjectBatches,
+  pendingProjectInputs,
+  responders,
+  unstartedInput,
+} from './recovery.js'
 import { chatHeld, checkChat } from './project-chat-hold.js'
 import { refuseWhileDeleting } from './deletion-fence.js'
 import { describeError, hubs, threadUpdated } from './hub.js'
@@ -346,7 +351,27 @@ async function queueProjectInputs(
     // A retry can move to a new computer. Resolve every original responder
     // before dispatching anything, and preserve the order of the answers.
     const specs = new Map<string, Awaited<ReturnType<typeof specFor>>>()
-    for (const { teammateId } of inputs) {
+    const projectInputs = inputs.map((item) => {
+      if (!('queued' in item)) return item
+      const { messageId, text, memberId, attachments, replyTo } = item.queued
+      const [first, ...then] = responders(thread, text).map((t) => t.id)
+      return {
+        id: 'queued-' + messageId,
+        teammateId: first!,
+        input: {
+          kind: 'queued' as const,
+          messageId,
+          text,
+          memberId,
+          replyTo,
+          then,
+          attachmentIds: attachments?.map((a) => a.id) ?? [],
+        },
+      }
+    })
+    for (const teammateId of projectInputs.flatMap(({ teammateId, input }) =>
+      input.kind === 'queued' ? [teammateId, ...input.then] : [teammateId],
+    )) {
       if (specs.has(teammateId)) continue
       const original = teammateIn(thread, teammateId)
       if (original.id !== teammateId)
@@ -360,7 +385,7 @@ async function queueProjectInputs(
     const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
       type: 'thread.retry',
       commandId,
-      projectInputs: inputs,
+      projectInputs,
       thread: first!,
       ...(then.length ? { then } : {}),
       error: retryError,

@@ -2370,6 +2370,72 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await retry()
   })
 
+  test('an unread message keeps its first place and latest text until read or cancelled', async () => {
+    const { id } = await chat()
+    const queued = (messageId: string, text: string) => ({
+      type: 'message.queued',
+      memberId: ids.member,
+      messageId,
+      text,
+      waitingFor: 'turn',
+    })
+    const cancel = (messageId: string) => ({
+      type: 'message.cancelled',
+      memberId: ids.member,
+      messageId,
+    })
+    await ends(
+      id,
+      {},
+      queued('first', 'Draft'),
+      queued('removed', 'Never'),
+      {
+        type: 'question.answered',
+        projectInputId: randomUUID(),
+        teammateId: ids.riley,
+        questionId: 'color',
+        memberId: ids.member,
+        answer: { action: 'declined' },
+      },
+      queued('last', 'Continue'),
+      queued('first', 'Edited'),
+      cancel('removed'),
+    )
+    const before = sent.length
+    close()
+    await connectRunner()
+    const retry = sent
+      .slice(before)
+      .find((m) => m.type === 'thread.retry' && m.thread.sessionId === id)!
+    const inputs = (m: any) => m.projectInputs.map((p: any) => p.input.text ?? p.input.questionId)
+    assert.deepEqual(inputs(retry), ['Edited', 'color', 'Continue'])
+    // The runner's acknowledgement can be lost. Re-sending that same
+    // command must account for intervening edits, reads and cancellation.
+    const { asOfNow } = await import('../src/runner-commands.js')
+    await emit(id, queued('last', 'Do this instead'), cancel('first'))
+    assert.deepEqual(inputs(await asOfNow(ids.computer, retry as never)), [
+      'color',
+      'Do this instead',
+    ])
+    await emit(id, {
+      type: 'message.user',
+      memberId: ids.member,
+      messageId: 'last',
+      text: 'Do this instead',
+    })
+    assert.deepEqual(inputs(await asOfNow(ids.computer, retry as never)), ['color'])
+    await ends(
+      id,
+      {},
+      {
+        type: 'turn.started',
+        teammateId: ids.riley,
+        accountId: ids.account,
+        projectInputId: retry.projectInputs[1].id,
+      },
+    )
+  })
+
   for (const [mode, title] of Object.entries({
     later: 'A new answer after a restart delivers the earlier blocked answer first',
     pair: 'Retry delivers two blocked messages exactly once in their own turns',
@@ -2387,6 +2453,12 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     waiting: 'Reconnect restores an interrupted retry when the first turn asks another question',
     split: 'Reconnect waits for the last completion when multiple turns arrive in separate batches',
     late: 'Reconnect restores an interrupted retry when the first completion arrives after welcome',
+    ahead: 'Reconnect delivers the second decision before the prompt that resumed the batch',
+    whole: 'Reconnect recovers after the complete first turn arrives from the outbox',
+    wholeAhead: 'Reconnect restores a queued prompt and the next answer from a fully delayed turn',
+    waitingHold:
+      'Reconnect keeps a waiting chat intact during a hold, then delivers the remaining answer',
+    aheadHold: 'Reconnect keeps a queued prompt behind the remaining answer through a hold',
     shutdown: 'Reconnect delivers the second answer after shutdown between retry turns',
     held: 'Reconnect waits for workspace release before restoring an interrupted retry',
   }))
@@ -2394,8 +2466,16 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       const restart = mode === 'restart'
       const interleaved = mode === 'interleaved'
       const split = mode === 'split'
+      const whole = mode === 'whole' || mode === 'wholeAhead'
+      const ahead = mode === 'ahead' || mode === 'aheadHold' || mode === 'wholeAhead'
+      const hold = mode === 'held' || mode === 'waitingHold' || mode === 'aheadHold'
+      const asksAgain = mode === 'waiting' || mode === 'waitingHold'
       const shutdown =
-        split || ['shutdown', 'held', 'manual', 'continue', 'waiting', 'late'].includes(mode)
+        ahead ||
+        hold ||
+        asksAgain ||
+        split ||
+        ['shutdown', 'whole', 'manual', 'continue', 'late'].includes(mode)
       const delayed: Event[] = []
       let stopping: Promise<void> | undefined
       const deferred = mode === 'deferred'
@@ -2405,7 +2485,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       const local = mode === 'local'
       const grouped = mode === 'grouped' || local
       const mixed = mode === 'mixed' || grouped
-      const write = mode === 'write'
+      const write = mode === 'write' || ahead
       const { id } = await chat()
       const { mkdir, mkdtemp, rm } = await import('node:fs/promises')
       const { tmpdir } = await import('node:os')
@@ -2464,7 +2544,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           attachments: { deliver: async () => [] },
           context: { memoryFor: () => ({ workspace: '', teammate: '' }) },
         } as never)
-        if (!pair && !local) {
+        if (!pair && !local && !ahead) {
           runner.note = async () => 1
           runner.catchUp = async () => (write ? freshText : '')
         }
@@ -2472,6 +2552,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         runner.harness = (_: unknown, spec: any) => {
           const seat = {
             harness: {
+              cutOff: async () => false,
               holdsAnswer: () => deferred && !received.length,
               keepsAnswer: async (answer: any) => {
                 if (!deferred || received.length) return false
@@ -2488,7 +2569,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
               run: async (input: any) => {
                 if (input.kind === 'prompt') texts.push(input.text)
                 received.push(spec.teammate.id + '/' + (input.questionId ?? input.kind))
-                const waiting = mode === 'waiting' && received.length === 1
+                const waiting = asksAgain && received.length === 1
                 if (waiting)
                   output.push({
                     type: 'question.asked',
@@ -2498,7 +2579,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
                   })
                 const events = mode === 'late' && received.length === 1 ? delayed : output
                 events.push({ type: 'turn.completed', finishReason: 'stop', waiting })
-                return { status: 'idle' }
+                return { status: waiting ? 'waiting' : 'idle' }
               },
             },
             folder: { key: id, workDir: home },
@@ -2637,9 +2718,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             output.some((e) => e.type === 'question.answered'),
             false,
           )
+          if (whole) delayed.push(...output.splice(0))
           if (split)
             delayed.push(...output.splice(output.findIndex((e) => e.type === 'turn.completed')))
-          await emit(id, ...output.splice(0))
+          if (output.length) await emit(id, ...output.splice(0))
           return command
         }
         const firstRetry = await retry(
@@ -2660,14 +2742,21 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           )
           assert.equal(
             (await row(id)).status,
-            mode === 'waiting' ? 'waiting' : mode === 'late' || split ? 'running' : 'idle',
+            whole
+              ? 'failed'
+              : asksAgain
+                ? 'waiting'
+                : mode === 'late' || split
+                  ? 'running'
+                  : 'idle',
           )
           await until(
             async () =>
               !(await prisma.runnerCommand.count({ where: { sessionId: id, status: 'pending' } })),
             'acknowledged',
           )
-          if (mode === 'held')
+          const fresh = makeRunner()
+          if (hold)
             assert.equal(
               (await request('/projects/chat/hold', 'PUT', { paused: true })).status,
               200,
@@ -2695,11 +2784,29 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
               assert.equal((await row(id)).status, 'running')
               assert.deepEqual(restored(), [])
             }
-            if (mode === 'late' || split) {
+            if (delayed.length) {
               await emit(id, ...delayed)
               await until(() => restored().length > 0, 'remaining answer after late completion')
             }
-            if (mode === 'held') {
+            // Restore in the same order as the runner's welcome handler.
+            const welcome = sent.slice(before).findLast((m) => m.type === 'welcome')!
+            fresh.resumeLost(
+              (welcome.resume ?? []).filter((s: any) => s.sessionId === id),
+              welcome.runningThreads,
+              () => delayed.at(-1),
+            )
+            fresh.requeueLost(
+              (welcome.requeue ?? []).filter((m: any) => m.thread.sessionId === id),
+              () => delayed,
+            )
+            fresh.resumeRetries(
+              (welcome.retries ?? []).filter((m: any) => m.thread.sessionId === id),
+              () => delayed,
+            )
+            if (hold) {
+              if (fresh.threads.get(id)) await fresh.threads.get(id).queue
+              if (output.length) await emit(id, ...output.splice(0))
+              assert.equal((await row(id)).status, asksAgain ? 'waiting' : 'idle')
               assert.deepEqual(restored(), [])
               assert.equal(
                 (await request('/projects/chat/hold', 'PUT', { paused: false })).status,
@@ -2709,11 +2816,13 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           }
           assert.equal(restored().length, 1)
           assert.deepEqual(
-            restored()[0]!.projectInputs.map((p: any) => p.input.questionId),
-            [qs.at(-1)],
+            restored()[0]!.projectInputs.map((p: any) => p.input.questionId ?? p.input.kind),
+            ahead ? [qs.at(-1), 'queued'] : [qs.at(-1)],
           )
-          const fresh = makeRunner()
-          fresh.handle(restored()[0])
+          const { ApiToRunner } = await import('@brigade/contracts')
+          const replay = ApiToRunner.parse(restored()[0])
+          fresh.handle(replay)
+          fresh.handle(replay)
           if (mode === 'continue') {
             const follow = prompts(id).at(-1)!
             assert.ok(sent.indexOf(follow) > sent.indexOf(restored()[0]!))
@@ -2721,6 +2830,15 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           }
           await fresh.threads.get(id).queue
           await emit(id, ...output.splice(0))
+          if (ahead) {
+            // A cancellation or read still in the runner outbox also
+            // suppresses the message before its receipt reaches the API.
+            const cold = makeRunner()
+            const queued = restored()[0]!.projectInputs.at(-1).input
+            cold.handle(replay, () => [{ type: 'message.cancelled', messageId: queued.messageId }])
+            await cold.threads.get(id).queue
+            assert.deepEqual(output, [])
+          }
         }
         const expected = qs.map((q, i) => responders[i] + '/' + q)
         if (interleaved) expected.splice(1, 0, ids.riley + '/prompt')

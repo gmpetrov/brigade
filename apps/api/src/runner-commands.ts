@@ -344,6 +344,39 @@ export async function asOfNow(computerId: string, message: DurableCommand) {
     }
     return null
   }
+  // A retry can survive both the runner and its acknowledgement. Check
+  // messages again at dispatch, just as project_turn checks decisions.
+  if (
+    message.type === 'thread.retry' &&
+    message.projectInputs?.some((p) => p.input.kind === 'queued')
+  ) {
+    const ids = message.projectInputs.flatMap((p) =>
+      p.input.kind === 'queued' ? [p.input.messageId] : [],
+    )
+    const latest = await prisma.$queryRaw<{ id: string; type: string; text: string }[]>`
+      SELECT DISTINCT ON (data->>'messageId') data->>'messageId' AS id, type, data->>'text' AS text
+      FROM "SessionEvent"
+      WHERE "sessionId"=${message.thread.sessionId}
+        AND type IN ('message.queued','message.user','message.cancelled')
+        AND data->>'messageId'=ANY(${ids}::text[])
+      ORDER BY data->>'messageId',seq DESC`
+    const open = new Map(
+      latest.filter((m) => m.type === 'message.queued').map((m) => [m.id, m.text]),
+    )
+    const projectInputs = message.projectInputs.flatMap((p) => {
+      if (p.input.kind !== 'queued') return [p]
+      const text = open.get(p.input.messageId)
+      return text === undefined ? [] : [{ ...p, input: { ...p.input, text } }]
+    })
+    if (!projectInputs.length) {
+      await prisma.runnerCommand.updateMany({
+        where: { id: message.commandId, status: 'pending' },
+        data: { status: 'expired' },
+      })
+      return null
+    }
+    message = { ...message, projectInputs }
+  }
   const moved = movedOf(session)
   if (!('thread' in message)) {
     if (!moved || message.moved?.at === moved.at) return message

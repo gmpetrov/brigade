@@ -1530,7 +1530,17 @@ export const ApiToRunner = z.discriminatedUnion('type', [
         z.object({
           id: z.string(),
           teammateId: z.string(),
-          input: RetryToResume.shape.unstarted.unwrap(),
+          input: z.union([
+            RetryToResume.shape.unstarted.unwrap(),
+            // Still queued at restart. Unlike an already read prompt this
+            // must go through the normal message queue, with its files.
+            ThreadPrompt.pick({ text: true, memberId: true, replyTo: true }).extend({
+              kind: z.literal('queued'),
+              messageId: z.string(),
+              attachmentIds: z.array(z.string()),
+              then: z.array(z.string()),
+            }),
+          ]),
         }),
       )
       .optional(),

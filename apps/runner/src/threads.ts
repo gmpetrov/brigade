@@ -371,6 +371,7 @@ const answerOf = (turn: Seat['turn']) =>
  */
 type Message = {
   id: string
+  decisionCount?: number
   /** The teammate that answers first, then the others, in order. */
   specs: ThreadSpec[]
   text: string
@@ -480,6 +481,8 @@ type Thread = {
   answers: Map<string, number>
   /** Project decisions queued here or already taken by a harness, keyed by their original command. */
   projectInputs?: Set<string>
+  /** Consecutive prompts can be joined only on the same side of a decision. */
+  decisionCount?: number
   /** After an interrupted check, later answers must wait for this one to be retried. */
   blockedProjectInput?: string
   /** Handoffs since a member last wrote. */
@@ -618,7 +621,7 @@ export class Threads {
     },
   ) {}
 
-  handle(command: Command) {
+  handle(command: Command, unacknowledged: (sessionId: string) => AgentEvent[] = () => []) {
     if (command.type === 'thread.interrupt') {
       const thread = this.threads.get(command.sessionId)
       // An interrupt meant for a turn that already ended does not stop the next one.
@@ -654,10 +657,34 @@ export class Threads {
         // Several answers can be waiting at once, independently of the
         // latest failure. Restore each one to the harness that asked.
         const responders = new Map(specs.map((s) => [s.teammate.id, s]))
-        for (const { id, teammateId, input } of command.projectInputs) {
+        const original = (teammateId: string) => {
           const responder = responders.get(teammateId)
           if (!responder?.chat || responder.sessionId !== spec.sessionId)
             throw new Error('Invalid project input')
+          return responder
+        }
+        for (const { id, teammateId, input } of command.projectInputs) {
+          const responder = original(teammateId)
+          if (input.kind === 'queued') {
+            if (
+              this.held(spec.sessionId, input.messageId, unacknowledged) ||
+              this.threads.get(spec.sessionId)?.projectInputs?.has(id)
+            )
+              continue
+            this.handle({
+              type: 'thread.prompt',
+              commandId: id,
+              thread: responder,
+              then: input.then.map(original),
+              text: input.text,
+              memberId: input.memberId,
+              messageId: input.messageId,
+              replyTo: input.replyTo,
+              settled: true,
+              attachments: responder.attachments.filter((a) => input.attachmentIds.includes(a.id)),
+            })
+            continue
+          }
           this.enqueue(responder, recoverInput(input)!, undefined, undefined, false, id)
         }
         return
@@ -676,9 +703,15 @@ export class Threads {
       const thread = this.thread(spec.sessionId)
       // Sent twice (a person's second click to run a settled message): it waits here already.
       if (command.messageId && thread.messages.has(command.messageId)) return
+      if (spec.chat && command.messageId) {
+        const key = 'queued-' + command.messageId
+        thread.projectInputs ??= new Set()
+        thread.projectInputs.add(key)
+      }
       thread.handoffs = 0
       const message: Message = {
         id: command.messageId ?? randomUUID(),
+        decisionCount: thread.decisionCount,
         specs,
         text: command.text,
         memberId: command.memberId,
@@ -1388,6 +1421,7 @@ export class Threads {
       thread.projectInputs ??= new Set()
       if (thread.projectInputs.has(projectInputId)) return
       thread.projectInputs.add(projectInputId)
+      thread.decisionCount = (thread.decisionCount ?? 0) + 1
     }
     // A side chat's folder is its parent's: while it works there, that folder is in use (inUse).
     if (spec.side) this.sideParents.set(spec.sessionId, spec.side.parentId)
@@ -2097,6 +2131,7 @@ export class Threads {
     let last: { upTo: number; spec: ThreadSpec } | undefined
     for (const next of [...thread.messages.values()]) {
       if (next === message || next.joined) continue
+      if (next.decisionCount !== message.decisionCount) break
       if (next.state !== 'queued' || next.specs[0]!.teammate.id !== teammateId) break
       chars += this.promptText(next, next.specs[0]!).length
       if (chars > JOIN_CHARS || ++count > JOIN_MESSAGES) break
