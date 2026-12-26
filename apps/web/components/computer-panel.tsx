@@ -707,6 +707,8 @@ export function ComputerPanel({
   const teammate = thread.teammate
   const cloud = thread.computer.kind === 'cloud'
   const mine = !!memberId && thread.controlledByMemberId === memberId
+  // One never written in has nothing to come back to: "Side chat" in the + menu takes it up again.
+  const sideChats = thread.sideChats?.filter((chat) => chat.used) ?? []
 
   return (
     <Frame
@@ -763,10 +765,10 @@ export function ComputerPanel({
 
       {thread.children.length > 0 && <Tree thread={thread} onChange={onChange} />}
 
-      {onOpenSideChat && !!thread.sideChats?.length && (
-        <Section title={`Side chats · ${thread.sideChats.length}`}>
+      {onOpenSideChat && sideChats.length > 0 && (
+        <Section title={`Side chats · ${sideChats.length}`}>
           <div className="flex flex-col gap-1">
-            {thread.sideChats.map((chat) => (
+            {sideChats.map((chat) => (
               <button
                 key={chat.id}
                 type="button"
@@ -775,7 +777,6 @@ export function ComputerPanel({
               >
                 <MessagesSquare aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{chat.title}</span>
-                {!chat.used && <span className="text-xs text-muted-foreground">Not used</span>}
                 <StatusBadge status={chat.status} />
               </button>
             ))}
