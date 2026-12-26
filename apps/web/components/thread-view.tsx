@@ -23,6 +23,7 @@ import {
   PREVIEW_REPLACED,
   PROPOSE_TEAM_TOOL,
   mergedPull,
+  replyCard,
   resolveConflictsNote,
   SHOW_WIDGET_TOOL,
   splitPreviewElements,
@@ -746,7 +747,7 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
             ...(e.answers ? { answers: e.answers } : {}),
             ...(e.said ? { said: true as const } : {}),
           }
-          tracker.messageDone(
+          const message = tracker.messageDone(
             `m${e.teammateId ?? ''}:${e.id}`,
             shown,
             () => ({
@@ -763,6 +764,23 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
               Object.assign(item, { text: e.text, done: true, ...answers })
             },
           )
+          // Older runners left the replies block inside message_user. Reuse the normal
+          // button item so answering, drafting and read-only views hide it as usual.
+          if (shown && e.said && /^ {0,3}(?:`{3,}|~{3,})[ \t]*replies\b/m.test(e.text)) {
+            const { text, replies, choices } = replyCard(e.text)
+            if (!choices) message.text = text
+            if (replies)
+              items.push({
+                kind: 'tool',
+                key: `replies${seq}`,
+                seq,
+                toolName: SUGGEST_REPLIES_TOOL,
+                input: replies,
+                output: { shown: replies.replies.length },
+                finished: true,
+                isError: false,
+              })
+          }
           break
         }
         case 'message.images': {

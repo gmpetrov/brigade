@@ -272,6 +272,34 @@ test('message_user is the teammate’s message, marked as said to the person', (
   )
 })
 
+test('message_user puts suggested replies under the update once and cannot close the chat', () => {
+  const events: AgentEvent[] = []
+  const mapper = new EventMapper(
+    (event) => events.push(event),
+    undefined,
+    undefined,
+    undefined,
+    () => 'msg2',
+    true,
+  )
+  const call = { toolCallId: 'c1', toolName: 'mcp__harness-tools__message_user' }
+  const text =
+    'I found the cause.\n\n```replies\nFix the install bug\nNot now\n```\n```done\nDone\n```'
+  const part = { type: 'tool-call', ...call, input: { text } } as const
+  mapper.map(part)
+  mapper.map(part)
+  mapper.map({ type: 'tool-result', ...call, output: {} } as never)
+  const card = { toolCallId: 'c1:suggest_replies', toolName: 'suggest_replies' }
+  assert.deepEqual(
+    events.map(({ at: _, ...event }) => event),
+    [
+      { type: 'message.done', id: 'c1', text: 'I found the cause.', said: true },
+      { type: 'tool.started', ...card, input: { replies: ['Fix the install bug', 'Not now'] } },
+      { type: 'tool.finished', ...card, output: { shown: 2 }, isError: false },
+    ],
+  )
+})
+
 test('message_user refuses an empty message', async () => {
   const run = (input: unknown) =>
     chatTools.message_user!.execute!(input as never, { toolCallId: 'c1', messages: [] } as never)
