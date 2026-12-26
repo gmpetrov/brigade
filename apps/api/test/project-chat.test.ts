@@ -2775,6 +2775,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
   })
 
   for (const [mode, title] of Object.entries({
+    bufferedPaused: 'A buffered answer behind a usage pause waits until the failed turn resumes',
     bufferedFailed: 'Reconnect restores a buffered answer after the preceding turn failed',
     buffered: 'Reconnect restores a buffered answer before its first turn starts',
     later: 'A new answer after a restart delivers the earlier blocked answer first',
@@ -2803,7 +2804,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     held: 'Reconnect waits for workspace release before restoring an interrupted retry',
   }))
     test(title, async () => {
-      const buffered = mode === 'buffered' || mode === 'bufferedFailed'
+      const buffered = mode.startsWith('buffered')
       const restart = mode === 'restart'
       const interleaved = mode === 'interleaved'
       const split = mode === 'split'
@@ -2951,6 +2952,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             questions: [{ id: questionId, question: questionId + '?', allowFreeForm: true }],
           })),
         )
+        if (mode === 'bufferedPaused')
+          await emit(id, { type: 'turn.started', teammateId: ids.riley, accountId: ids.account })
         if (mode === 'bufferedFailed')
           await emit(
             id,
@@ -3015,6 +3018,15 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           const { Outbox } = await import('../../runner/src/outbox.js')
           const outbox = new Outbox(home)
           outbox.arrive(id, new Date().toISOString(), (await row(id)).lastSeq)
+          if (mode === 'bufferedPaused')
+            outbox.push(id, {
+              type: 'account.switched',
+              at: new Date().toISOString(),
+              fromAccountId: ids.account,
+              toAccountId: null,
+              reason: 'usage_limit',
+              resetsAt: null,
+            })
           const answer = outbox.push(id, output.shift() as never)
           const fresh = makeRunner()
           const from = sent.length
@@ -3029,6 +3041,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           )
           await fresh.threads.get(id)?.queue
           assert.deepEqual(received, [])
+          assert.deepEqual(output, [])
           send({ type: 'events', events: restored.unacknowledged() })
           await until(
             () =>
@@ -3037,8 +3050,31 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
                 .some((m) => m.type === 'ack' && m.sessionId === id && m.seq === answer.seq),
             'answer replayed',
           )
+          let after = from
+          if (mode === 'bufferedPaused') {
+            assert.equal((await row(id)).status, 'paused')
+            assert.ok(
+              !sent.slice(from).some((m) => m.type === 'thread.retry' && m.thread.sessionId === id),
+            )
+            await db.account.update({ where: { id: ids.account }, data: { exhaustedUntil: null } })
+            const res = await request('/threads/' + id + '/retry', 'POST', {})
+            assert.equal(res.status, 200, await res.clone().text())
+            after = sent.length
+            await ends(
+              id,
+              {},
+              { type: 'turn.started', teammateId: ids.riley, accountId: ids.account },
+            )
+            await until(
+              () =>
+                sent
+                  .slice(after)
+                  .some((m) => m.type === 'thread.retry' && m.thread.sessionId === id),
+              'answer after usage returns',
+            )
+          }
           const retries = sent
-            .slice(from)
+            .slice(after)
             .filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
           assert.equal(retries.length, 1)
           fresh.handle(retries[0])

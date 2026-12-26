@@ -215,18 +215,19 @@ export class Outbox {
   /** Last pending turn state for welcome. A queue edit or log line
    * after a pause must not make the runner resume the paused turn. */
   lastUnacknowledged(sessionId: string): AgentEvent | undefined {
-    return this.streams
-      .get(sessionId)
-      ?.pending.findLast(
-        ({ event }) =>
-          outOfTurn(event) ||
-          event.type === 'turn.started' ||
-          event.type === 'account.switched' ||
-          (event.type === 'message.user' && event.side?.route !== 'answer') ||
-          event.type === 'question.answered' ||
+    return this.streams.get(sessionId)?.pending.findLast(
+      ({ event }) =>
+        outOfTurn(event) ||
+        event.type === 'turn.started' ||
+        event.type === 'account.switched' ||
+        (event.type === 'message.user' && event.side?.route !== 'answer') ||
+        // Project decisions are receipts until their own turn starts.
+        // An unstarted answer must not hide a preceding usage pause.
+        ((event.type === 'question.answered' ||
           event.type === 'ticket.answered' ||
-          event.type === 'approval.resolved',
-      )?.event
+          event.type === 'approval.resolved') &&
+          !event.projectInputId),
+    )?.event
   }
 
   /** A thread's events the API has not acknowledged yet, in order. */
