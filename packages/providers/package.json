@@ -19,11 +19,11 @@
     "windows": "tsx scripts/windows.ts"
   },
   "dependencies": {
-    "@boatdev/sdk": "1.10.0",
+    "@boatdev/sdk": "1.17.0",
     "@brigade/contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
-    "tsx": "4.23.15"
+    "tsx": "4.23.16"
   }
 }
