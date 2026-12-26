@@ -631,7 +631,7 @@ export class Threads {
       if (thread) this.settleFailure(thread)
       return
     }
-    if (command.type === 'thread.queued') return this.queued(command)
+    if (command.type === 'thread.queued') return this.queued(command, unacknowledged)
     const spec = command.thread
     const specs = 'then' in command && command.then ? [spec, ...command.then] : [spec]
     if (!SAFE_ID.test(spec.sessionId) || specs.some((s) => !SAFE_ID.test(s.teammate.id)))
@@ -671,12 +671,15 @@ export class Threads {
               this.threads.get(spec.sessionId)?.projectInputs?.has(id)
             )
               continue
+            const edit = unacknowledged(spec.sessionId).findLast(
+              (e) => e.type === 'message.queued' && e.messageId === input.messageId,
+            )
             this.handle({
               type: 'thread.prompt',
               commandId: id,
               thread: responder,
               then: input.then.map(original),
-              text: input.text,
+              text: edit?.type === 'message.queued' ? edit.text : input.text,
               memberId: input.memberId,
               messageId: input.messageId,
               replyTo: input.replyTo,
@@ -2255,9 +2258,35 @@ export class Threads {
    * side reply passes to the running turn, keep leaves it for after the turn. (One its side
    * reply settled is no longer queued: the API sends it again to have it run.)
    */
-  private queued(command: Extract<Command, { type: 'thread.queued' }>) {
+  private queued(
+    command: Extract<Command, { type: 'thread.queued' }>,
+    unacknowledged: (sessionId: string) => AgentEvent[],
+  ) {
     const thread = this.threads.get(command.sessionId)
     const message = thread?.messages.get(command.messageId)
+    if (!message && command.projectQueued) {
+      // The API holds this message during a pause. Record the change
+      // without starting a turn or resurrecting a read still in flight.
+      const { sessionId, messageId, memberId } = command
+      if (
+        thread?.projectInputs?.has('queued-' + messageId) ||
+        this.held(sessionId, messageId, unacknowledged)
+      )
+        return
+      const at = new Date().toISOString()
+      if (command.action === 'cancel')
+        this.options.emit(sessionId, { type: 'message.cancelled', at, messageId, memberId })
+      else if (command.action === 'edit' && command.text?.trim())
+        this.options.emit(sessionId, {
+          type: 'message.queued',
+          at,
+          messageId,
+          memberId,
+          text: command.text,
+          ...command.projectQueued,
+        })
+      return
+    }
     // Already read, or never here (a restart): the thread shows what became of it.
     if (!thread || !message || message.state === 'steering') return
     // Brigade's own (a child's report, a wake-up) goes to the teammate as it was.

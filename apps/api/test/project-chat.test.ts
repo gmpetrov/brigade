@@ -133,7 +133,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await connectRunner()
   })
 
-  async function connectRunner(protocolVersion: number = PROTOCOL_VERSION) {
+  async function connectRunner(
+    protocolVersion: number = PROTOCOL_VERSION,
+    replayThrough: { sessionId: string; seq: number }[] = [],
+  ) {
     const before = sent.length
     const { runnerSocket } = await import('../src/hub.js')
     const handle = runnerSocket({ id: ids.runner, computerId: ids.computer, ...scope })
@@ -149,6 +152,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     send = (message) => handle.onMessage(JSON.stringify(message), ws as never)
     await send({
       type: 'hello',
+      replayThrough,
       protocolVersion,
       version: '0.0.0',
       platform: 'linux-x64',
@@ -2370,6 +2374,66 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await retry()
   })
 
+  for (const split of [false, true])
+    test(
+      'an idle chat recovers the last queued prompt after replay in ' +
+        (split ? 'two batches' : 'one batch'),
+      async () => {
+        const { id } = await chat()
+        await ends(id, {})
+        const state = await row(id)
+        assert.equal(state.status, 'idle')
+        const turn = (messageId: string) => [
+          { type: 'turn.started', teammateId: ids.riley, accountId: ids.account },
+          {
+            type: 'message.queued',
+            memberId: ids.member,
+            messageId,
+            text: messageId,
+            waitingFor: 'turn',
+          },
+          { type: 'turn.completed', finishReason: 'stop' },
+        ]
+        const batches = split
+          ? [
+              turn('old'),
+              [
+                { type: 'message.user', memberId: ids.member, messageId: 'old', text: 'old' },
+                ...turn('next'),
+              ],
+            ]
+          : [turn('next')]
+        const before = sent.length
+        const restored = () =>
+          sent.slice(before).filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+        close()
+        let seq = state.lastSeq
+        await connectRunner(PROTOCOL_VERSION, [{ sessionId: id, seq: seq + batches.flat().length }])
+        for (const batch of batches) {
+          assert.deepEqual(restored(), [])
+          seq += batch.length
+          await emit(id, ...batch)
+          await until(
+            () =>
+              sent
+                .slice(before)
+                .some((m) => m.type === 'ack' && m.sessionId === id && m.seq === seq),
+            'replay acknowledged',
+          )
+        }
+        assert.equal(restored().length, 1)
+        assert.deepEqual(
+          restored()[0]!.projectInputs.map((p: any) => p.input.messageId),
+          ['next'],
+        )
+        await ends(
+          id,
+          {},
+          { type: 'message.user', memberId: ids.member, messageId: 'next', text: 'next' },
+        )
+      },
+    )
+
   test('an unread message keeps its first place and latest text until read or cancelled', async () => {
     const { id } = await chat()
     const queued = (messageId: string, text: string) => ({
@@ -2378,11 +2442,6 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       messageId,
       text,
       waitingFor: 'turn',
-    })
-    const cancel = (messageId: string) => ({
-      type: 'message.cancelled',
-      memberId: ids.member,
-      messageId,
     })
     await ends(
       id,
@@ -2398,12 +2457,39 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         answer: { action: 'declined' },
       },
       queued('last', 'Continue'),
-      queued('first', 'Edited'),
-      cancel('removed'),
     )
+    const hold = async (paused: boolean) =>
+      assert.equal((await request('/projects/chat/hold', 'PUT', { paused })).status, 200)
+    await hold(true)
     const before = sent.length
     close()
     await connectRunner()
+    const { Threads } = await import('../../runner/src/threads.js')
+    const { ApiToRunner } = await import('@brigade/contracts')
+    const output: Event[] = []
+    const fresh = new Threads({ emit: (_: string, event: Event) => output.push(event) } as never)
+    const change = async (messageId: string, text?: string) => {
+      const from = sent.length
+      const response = await request(
+        '/threads/' + id + '/messages/' + messageId,
+        'POST',
+        text ? { action: 'edit', text } : { action: 'cancel' },
+      )
+      assert.equal(response.status, 200, await response.clone().text())
+      const command = ApiToRunner.parse(
+        sent.slice(from).find((m) => m.type === 'thread.queued' && m.sessionId === id),
+      )
+      assert.equal(command.type, 'thread.queued')
+      fresh.handle(command)
+      assert.equal(output.length, 1)
+      await emit(id, ...output.splice(0))
+    }
+    await change('first', 'Edited')
+    await change('removed')
+    assert.ok(
+      !sent.slice(before).some((m) => m.type === 'thread.retry' && m.thread.sessionId === id),
+    )
+    await hold(false)
     const retry = sent
       .slice(before)
       .find((m) => m.type === 'thread.retry' && m.thread.sessionId === id)!
@@ -2412,7 +2498,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     // The runner's acknowledgement can be lost. Re-sending that same
     // command must account for intervening edits, reads and cancellation.
     const { asOfNow } = await import('../src/runner-commands.js')
-    await emit(id, queued('last', 'Do this instead'), cancel('first'))
+    await change('last', 'Do this instead')
+    await change('first')
     assert.deepEqual(inputs(await asOfNow(ids.computer, retry as never)), [
       'color',
       'Do this instead',
@@ -2775,7 +2862,12 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             await connectRunner(PROJECT_CHAT_PROTOCOL - 1)
             assert.deepEqual(restored(), [])
             close()
-            await connectRunner()
+            await connectRunner(
+              PROTOCOL_VERSION,
+              delayed.length
+                ? [{ sessionId: id, seq: (await row(id)).lastSeq + delayed.length }]
+                : [],
+            )
             if (split) {
               await emit(
                 id,

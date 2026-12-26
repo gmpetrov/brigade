@@ -659,7 +659,12 @@ export class WorkspaceHub {
     // A side chat's (ThreadSpec.side), queued while its computer was away, for a runner too old
     // to run it in its parent's folder from its conversation: it would start afresh elsewhere.
     // It stays pending for one that is updated, as a settle does.
-    if ('thread' in kept && kept.thread.chat && protocol < PROJECT_CHAT_PROTOCOL) return
+    if (
+      protocol < PROJECT_CHAT_PROTOCOL &&
+      (('thread' in kept && kept.thread.chat) ||
+        (kept.type === 'thread.queued' && kept.projectQueued))
+    )
+      return
     if (sidesFor(kept) && protocol < SIDE_CHAT_PROTOCOL) return
     // Not where its thread is now: not sent.
     if (!(await asOfNow(computerId, kept))) return

@@ -69,7 +69,6 @@ import { readableEvents, storableForms, storableJson } from '../storable-json.js
 import { handleTaskCall } from '../legacy-tasks.js'
 import { noteLoggedResponses, noteTokenUsage, noteUsageRun } from '../usage.js'
 import { handoffThread, recoverProjectInputs, titleThread } from '../work.js'
-import { perHub } from './context.js'
 import type { RunnerConn } from './host.js'
 import {
   failureCounted,
@@ -385,13 +384,6 @@ async function handle(hub: WorkspaceHub, conn: RunnerConn, raw: string) {
     console.warn(`runner ${runner.id}: command ${message.commandId} failed: ${message.error}`)
 }
 
-// A runner flushes unsent events after welcome. One of these turns may
-// already have finished offline, leaving the next input undelivered.
-const unsettledChatsAtHello = perHub(
-  'unsettled-chats-at-hello',
-  () => new WeakMap<RunnerConn, Set<string>>(),
-)
-
 /** A runner said hello: it is its computer's connection now, and is told what to carry on. */
 async function hello(
   hub: WorkspaceHub,
@@ -510,21 +502,12 @@ async function hello(
     where: { ...compatible, computerId: runner.computerId, status: { in: ['running', 'waiting'] } },
     select: { id: true, status: true, side: true, chatOfProjectId: true },
   })
-  // The runner may have completed an entire retry offline, including
-  // its start. The last status we saw can therefore still be failed.
-  if (!fenced && !oldForChats) {
-    const failed = await prisma.session.findMany({
-      where: { computerId: runner.computerId, chatOfProjectId: { not: null }, status: 'failed' },
-      select: { id: true },
-    })
-    unsettledChatsAtHello().set(
-      conn,
-      new Set([
-        ...inProgress.filter((s) => s.chatOfProjectId).map((s) => s.id),
-        ...failed.map((s) => s.id),
-      ]),
-    )
-  }
+  conn.replayThrough =
+    message.replayThrough && new Map(message.replayThrough.map((e) => [e.sessionId, e.seq]))
+  // Even an empty outbox can leave a running turn for resumeLost to finish.
+  for (const chat of inProgress)
+    if (chat.chatOfProjectId && chat.status === 'running' && !conn.replayThrough?.has(chat.id))
+      conn.replayThrough?.set(chat.id, 0)
   const runningThreads = inProgress.filter((s) => s.status === 'running').map((s) => s.id)
   // A runner too old for side chats (ThreadSpec.side) resumes none and is handed none of their
   // queued messages: it would run one in a folder of its own, without its thread's conversation.
@@ -621,9 +604,11 @@ async function hello(
     )
   hub.touch(runner.computerId)
   if (!fenced && !oldForChats && hub.runners.get(runner.computerId) === conn)
-    await recoverProjectInputs(scoped(runner), { computerId: runner.computerId }).catch(
-      console.error,
-    )
+    await recoverProjectInputs(
+      scoped(runner),
+      { computerId: runner.computerId },
+      conn.replayThrough,
+    ).catch(console.error)
   await hub.flushQueue(runner.computerId, conn)
   // Running now, as written above: a status a dashboard kept (stopped, error) is over.
   hub.broadcastComputer(runner.computerId, computer.status)
@@ -1074,18 +1059,23 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     }
     // A thread at the top others follow (follow_thread): the end of its turn tells them.
     else void noteFollowedEvents(session, fresh).catch(console.error)
-    // Replay may span several batches. A completion followed by another
-    // start in the same batch still leaves the chat running.
+    // Until the runner's last buffered event has been applied, even a
+    // completed turn can be followed by more receipts. Without a replay
+    // boundary (e.g. a hibernated connection), check at each completion.
+    const through = conn.replayThrough?.get(session.id)
     if (
       session.chatOfProjectId &&
+      (conn.protocolVersion ?? 0) >= PROJECT_CHAT_PROTOCOL &&
+      !conn.heldBack &&
       (status === 'idle' || status === 'waiting') &&
-      fresh.some((e) => e.event.type === 'turn.completed') &&
-      unsettledChatsAtHello().get(conn)?.has(session.id) &&
+      (conn.replayThrough
+        ? through !== undefined && lastSeq >= through
+        : fresh.some((e) => e.event.type === 'turn.completed')) &&
       hub.runners.get(conn.computerId) === conn
     ) {
       try {
         await recoverProjectInputs(scoped(session), { id: session.id, computerId: conn.computerId })
-        unsettledChatsAtHello().get(conn)?.delete(session.id)
+        conn.replayThrough?.delete(session.id)
       } catch (error) {
         console.error(`chat ${session.id}: retry recovery after reconnect failed`, error)
       }

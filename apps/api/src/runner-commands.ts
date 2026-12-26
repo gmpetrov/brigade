@@ -6,7 +6,13 @@
 // So an API restart, a cloud computer slow to start, or a connection that died before anyone
 // noticed loses nothing. Nothing is dropped silently either: a command not through in 24 hours
 // opens a ticket. A runner too old to acknowledge takes each command once, as before.
-import { OUTBOX_PROTOCOL, piAccountRuns, PI_KEYS_ONLY, type ApiToRunner } from '@brigade/contracts'
+import {
+  OUTBOX_PROTOCOL,
+  piAccountRuns,
+  PI_KEYS_ONLY,
+  type ApiToRunner,
+  type AgentEvent,
+} from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { chiefGateOf, chiefOpenIn, keepForPass, keepInOrder, passOfCommand } from './chief-order.js'
 import { claimFollowUp } from './project-dispatch.js'
@@ -286,6 +292,27 @@ export async function unclaim(id: string) {
  * it the runner numbers the thread's events from its own count, and the API drops them.
  */
 export async function asOfNow(computerId: string, message: DurableCommand) {
+  if (message.type === 'thread.queued' && message.projectQueued) {
+    // A replacement runner may need to record the change while a
+    // project is on hold. Never recreate an already read message.
+    const last = await prisma.sessionEvent.findFirst({
+      where: {
+        sessionId: message.sessionId,
+        session: { computerId, chatOfProjectId: { not: null } },
+        type: { in: ['message.queued', 'message.user', 'message.cancelled'] },
+        data: { path: ['messageId'], equals: message.messageId },
+      },
+      orderBy: { seq: 'desc' },
+      select: { data: true },
+    })
+    const event = last?.data as AgentEvent | undefined
+    if (event?.type === 'message.queued' && event.memberId === message.memberId) return message
+    await prisma.runnerCommand.updateMany({
+      where: { id: message.commandId, status: 'pending' },
+      data: { status: 'expired' },
+    })
+    return null
+  }
   if (!('thread' in message) && message.type !== 'thread.settle') return message
   const session = await prisma.session.findUnique({
     where: { id: 'thread' in message ? message.thread.sessionId : message.sessionId },

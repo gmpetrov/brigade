@@ -280,6 +280,7 @@ const betweenTurns = (thread: Pick<Thread, 'status'>) =>
 export async function recoverProjectInputs(
   db: ScopedDb,
   target: { computerId?: string; id?: string },
+  replayThrough?: Map<string, number>,
 ) {
   const chats = await db.session.findMany({
     where: {
@@ -295,7 +296,12 @@ export async function recoverProjectInputs(
     },
     select: { id: true, lastSeq: true },
   })
-  for (const [id, inputs] of await pendingProjectBatches(db, chats)) {
+  const ready = chats.filter(({ id, lastSeq }) => {
+    if ((replayThrough?.get(id) ?? 0) > lastSeq) return false
+    replayThrough?.delete(id)
+    return true
+  })
+  for (const [id, inputs] of await pendingProjectBatches(db, ready)) {
     try {
       const thread = await loadThread(db, id)
       if (

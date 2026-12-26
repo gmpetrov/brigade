@@ -167,7 +167,10 @@ and the read event provides its final text. If a runner stops between turns in a
 the chat may be idle or waiting on a new question. On reconnect or release of a pause, Brigade
 checks both states for missing delivery receipts and sends just the outstanding inputs. If the
 runner reports completion after reconnecting, Brigade checks again when that event arrives,
-even if it also reported the start late. Unread messages share the same recovery batch as
+even if it also reported the start late. The runner reports the last event it has buffered per
+thread when connecting. Recovery waits for events through that sequence, including when a
+whole turn happened offline or the events come in several batches.
+Unread messages share the same recovery batch as
 decisions. An edit keeps the original queue position, and a cancellation removes the message.
 A waiting chat stays waiting when its computer reconnects during a workspace hold.
 Questions and approvals on the lead stay open during a pause.

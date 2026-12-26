@@ -32,6 +32,7 @@ import {
   FOCUS_PROTOCOL,
   REPORT_START,
   RETRY_PROTOCOL,
+  PROJECT_CHAT_PROTOCOL,
   VIEWABLE_FILE,
   AnswerQuestion,
   AnswerTicket,
@@ -1883,7 +1884,7 @@ export const threads = new Hono<AppEnv>()
       orderBy: { seq: 'desc' },
       select: { data: true },
     })
-    const data = queued?.data as { memberId?: string | null; text?: string } | undefined
+    const data = queued?.data as Extract<AgentEvent, { type: 'message.queued' }> | undefined
     const memberId = data?.memberId
     // Another member's own words are theirs to change: anyone who may write steers them in.
     if (memberId && memberId !== scope.memberId && input.action !== 'steer')
@@ -1906,7 +1907,7 @@ export const threads = new Hono<AppEnv>()
         throw new HTTPException(409, { message: 'This message was already read.' })
     }
     const protocol = await hubs.get(thread.workspaceId).runnerProtocol(thread.computer.id)
-    if (protocol !== undefined && protocol < 11)
+    if (protocol !== undefined && protocol < (isChat(thread) ? PROJECT_CHAT_PROTOCOL : 11))
       throw new HTTPException(409, {
         message: "This computer's runner is too old to change queued messages. Update it.",
       })
@@ -1975,6 +1976,15 @@ export const threads = new Hono<AppEnv>()
     const command = (action: 'cancel' | 'edit' | 'steer' | 'keep' | 'queue', text?: string) =>
       deliver(thread.computer, {
         type: 'thread.queued',
+        ...(isChat(thread) && data && (action === 'edit' || action === 'cancel')
+          ? {
+              projectQueued: {
+                waitingFor: data.waitingFor,
+                replyTo: data.replyTo,
+                attachments: data.attachments,
+              },
+            }
+          : {}),
         commandId: randomUUID(),
         sessionId: thread.id,
         messageId,

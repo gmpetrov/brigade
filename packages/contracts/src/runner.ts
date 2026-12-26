@@ -1,7 +1,7 @@
 // Messages on the one WebSocket between a runner and the API.
 import { z } from 'zod'
 import { TerminalCols, TerminalRows } from './terminals.js'
-import { ThreadAttachmentRef } from './attachments.js'
+import { MessageAttachment, ThreadAttachmentRef } from './attachments.js'
 import { ThreadBrowserProfile } from './browser-profiles.js'
 import { CredentialUse, TeammateCredentialSave } from './credentials.js'
 import { TeammateDesignSystem, ThreadDesignSystem } from './design.js'
@@ -534,6 +534,10 @@ const MachineLogin = z.object({
 export const RunnerToApi = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('hello'),
+    /** Last buffered event per thread. Recovery waits for contiguous replay through it. */
+    replayThrough: z
+      .array(z.object({ sessionId: z.string(), seq: z.number().int().positive() }))
+      .optional(),
     protocolVersion: z.number().int(),
     version: z.string(),
     platform: z.string(),
@@ -1567,6 +1571,14 @@ export const ApiToRunner = z.discriminatedUnion('type', [
    */
   z.object({
     type: z.literal('thread.queued'),
+    /** An open project message can be held by the API across a restart. */
+    projectQueued: z
+      .object({
+        waitingFor: z.enum(['turn', 'person']),
+        attachments: z.array(MessageAttachment).optional(),
+        replyTo: ReplyTo.optional(),
+      })
+      .optional(),
     commandId: z.string(),
     sessionId: z.string(),
     messageId: z.string(),

@@ -197,8 +197,14 @@ export class Connection {
         this.checkWaiting()
       }, HEARTBEAT_MS)
       const extra = await this.hello().catch(() => ({}))
+      // Name only the last sequence. The events themselves can span many
+      // batches and still arrive after welcome, including entire turns.
+      const buffered = new Map<string, number>()
+      for (const { sessionId, seq } of this.outbox.unacknowledged())
+        buffered.set(sessionId, Math.max(buffered.get(sessionId) ?? 0, seq))
       this.send({
         ...extra,
+        replayThrough: Array.from(buffered, ([sessionId, seq]) => ({ sessionId, seq })),
         type: 'hello',
         protocolVersion: PROTOCOL_VERSION,
         version: VERSION,
