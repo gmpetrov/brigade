@@ -22,15 +22,24 @@ export function arrivalOf(
 }
 
 /** Events after which a thread is no longer running a turn. */
-export const OUT_OF_TURN = new Set<AgentEvent['type']>([
-  'turn.completed',
-  'error',
+const OUT_OF_TURN = new Set<AgentEvent['type']>([
   'approval.requested',
   'question.asked',
   'ticket.opened',
   'control.changed',
-  'account.switched',
 ])
+
+export function turnEnded(event: AgentEvent) {
+  return (
+    event.type === 'turn.completed' ||
+    event.type === 'error' ||
+    (event.type === 'account.switched' && event.toAccountId === null)
+  )
+}
+
+export function outOfTurn(event: AgentEvent) {
+  return OUT_OF_TURN.has(event.type) || turnEnded(event)
+}
 
 type Stream = {
   lastSeq: number
@@ -203,9 +212,21 @@ export class Outbox {
     return (this.streams.get(sessionId)?.pending.length ?? 0) === 0
   }
 
-  /** The latest event of a thread the API has not acknowledged yet. */
+  /** Last pending turn state for welcome. A queue edit or log line
+   * after a pause must not make the runner resume the paused turn. */
   lastUnacknowledged(sessionId: string): AgentEvent | undefined {
-    return this.streams.get(sessionId)?.pending.at(-1)?.event
+    return this.streams
+      .get(sessionId)
+      ?.pending.findLast(
+        ({ event }) =>
+          outOfTurn(event) ||
+          event.type === 'turn.started' ||
+          event.type === 'account.switched' ||
+          (event.type === 'message.user' && event.side?.route !== 'answer') ||
+          event.type === 'question.answered' ||
+          event.type === 'ticket.answered' ||
+          event.type === 'approval.resolved',
+      )?.event
   }
 
   /** A thread's events the API has not acknowledged yet, in order. */
@@ -243,9 +264,7 @@ export class Outbox {
     for (const [sessionId, { pending }] of this.streams) {
       const last = pending.at(-1)
       if (!last) continue
-      const start = pending.findLast(
-        (e) => e.event.type === 'turn.started' || OUT_OF_TURN.has(e.event.type),
-      )
+      const start = pending.findLast((e) => e.event.type === 'turn.started' || outOfTurn(e.event))
       through.push({
         sessionId,
         seq: last.seq,

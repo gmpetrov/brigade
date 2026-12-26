@@ -2424,53 +2424,145 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       },
     )
 
-  test('an offline start without a completion resumes before the next queued message', async (t) => {
-    const { id } = await chat()
-    await ends(id, {})
-    const { mkdtemp, rm } = await import('node:fs/promises')
-    const { tmpdir } = await import('node:os')
-    const home = await mkdtemp(tmpdir() + '/brigade-replay-')
-    t.after(() => rm(home, { recursive: true, force: true }))
-    const { Outbox } = await import('../../runner/src/outbox.js')
-    const outbox = new Outbox(home)
-    const at = new Date().toISOString()
-    const { lastSeq } = await row(id)
-    outbox.arrive(id, at, lastSeq)
-    outbox.push(id, { type: 'turn.started', at, teammateId: ids.riley, accountId: ids.account })
-    outbox.push(id, {
-      type: 'message.queued',
-      at,
-      memberId: ids.member,
-      messageId: 'pending',
-      text: 'afterwards',
-      waitingFor: 'turn',
+  for (const paused of [false, true])
+    test(
+      'a restarted chat drains unread messages after retrying a ' +
+        (paused ? 'usage pause' : 'failed turn'),
+      async () => {
+        const { id } = await chat()
+        const queue = ['first', 'second'].map((messageId) => ({
+          type: 'message.queued',
+          waitingFor: 'turn',
+          messageId,
+          text: messageId,
+          memberId: ids.member,
+        }))
+        await emit(
+          id,
+          ...queue,
+          paused
+            ? {
+                type: 'account.switched',
+                fromAccountId: ids.account,
+                toAccountId: null,
+                reason: 'usage_limit',
+                resetsAt: new Date(Date.now() + 3600000).toISOString(),
+              }
+            : { type: 'error', teammateId: ids.riley, message: 'Turn failed' },
+        )
+        assert.equal((await row(id)).status, paused ? 'paused' : 'failed')
+        const from = sent.length
+        const retries = () =>
+          sent.slice(from).filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+        close()
+        await connectRunner()
+        const welcome = sent.slice(from).find((m) => m.type === 'welcome')!
+        assert.ok(!welcome.requeue.some((m: any) => m.thread.sessionId === id))
+        assert.deepEqual(retries(), [])
+        if (paused)
+          await db.account.update({ where: { id: ids.account }, data: { exhaustedUntil: null } })
+        const res = await request('/threads/' + id + '/retry', 'POST', {})
+        assert.equal(res.status, 200, await res.clone().text())
+        assert.equal(retries().length, 1)
+        assert.equal(retries()[0]!.projectInputs, undefined)
+        await emit(id, { type: 'turn.started', teammateId: ids.riley, accountId: ids.account })
+        assert.equal(retries().length, 1)
+        await ends(id, { waiting: paused })
+        const { lastSeq } = await row(id)
+        await until(
+          () =>
+            sent
+              .slice(from)
+              .some((m) => m.type === 'ack' && m.sessionId === id && m.seq === lastSeq),
+          'completion acknowledged',
+        )
+        assert.equal(retries().length, 2)
+        assert.deepEqual(
+          retries()[1]!.projectInputs.map((p: any) => p.input.messageId),
+          ['first', 'second'],
+        )
+        await ends(id, {}, ...queue.map((m) => ({ ...m, type: 'message.user' })))
+      },
+    )
+
+  for (const change of ['none', 'switch', 'pause'])
+    test('an offline start before a queued message, account change: ' + change, async (t) => {
+      const active = change !== 'pause'
+      const { id } = await chat()
+      await ends(id, {})
+      const { mkdtemp, rm } = await import('node:fs/promises')
+      const { tmpdir } = await import('node:os')
+      const home = await mkdtemp(tmpdir() + '/brigade-replay-')
+      t.after(() => rm(home, { recursive: true, force: true }))
+      const { Outbox } = await import('../../runner/src/outbox.js')
+      const outbox = new Outbox(home)
+      const at = new Date().toISOString()
+      const { lastSeq } = await row(id)
+      outbox.arrive(id, at, lastSeq)
+      outbox.push(id, {
+        type: 'turn.started',
+        at,
+        teammateId: ids.riley,
+        accountId: change === 'none' ? ids.account : 'previous',
+      })
+      if (change !== 'none')
+        outbox.push(id, {
+          type: 'account.switched',
+          at,
+          fromAccountId: 'previous',
+          toAccountId: active ? ids.account : null,
+          reason: 'usage_limit',
+          resetsAt: null,
+        })
+      const last = outbox.push(id, {
+        type: 'message.queued',
+        at,
+        memberId: ids.member,
+        messageId: 'pending',
+        text: 'afterwards',
+        waitingFor: 'turn',
+      })
+      const restored = new Outbox(home)
+      const before = sent.length
+      close()
+      await connectRunner(PROTOCOL_VERSION, restored.replayThrough())
+      const welcome = sent.slice(before).find((m) => m.type === 'welcome')!
+      assert.equal(welcome.runningThreads.includes(id), active)
+      assert.equal(
+        welcome.resume.some((s: any) => s.sessionId === id && s.teammate.id === ids.riley),
+        active,
+      )
+      send({ type: 'events', events: restored.unacknowledged() })
+      await until(
+        () =>
+          sent
+            .slice(before)
+            .some((m) => m.type === 'ack' && m.sessionId === id && m.seq === last.seq),
+        'start and queue replayed',
+      )
+      assert.equal((await row(id)).status, active ? 'running' : 'paused')
+      const retries = () =>
+        sent.slice(before).filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+      assert.deepEqual(retries(), [])
+      // If the server had already received the start, the runner also
+      // uses this event to decide whether to resume the lost turn.
+      const { turnEnded } = await import('../../runner/src/outbox.js')
+      assert.equal(turnEnded(restored.lastUnacknowledged(id)!), !active)
+      if (!active) return
+      const completion = restored.push(id, { at, type: 'turn.completed', finishReason: 'stop' })
+      assert.deepEqual(restored.replayThrough(), [{ sessionId: id, seq: completion.seq }])
+      send({ type: 'events', events: [completion] })
+      await until(() => retries().length > 0, 'remaining message')
+      assert.deepEqual(
+        retries()[0]!.projectInputs.map((p: any) => p.input.messageId),
+        ['pending'],
+      )
+      await ends(
+        id,
+        {},
+        { type: 'message.user', memberId: ids.member, messageId: 'pending', text: 'afterwards' },
+      )
     })
-    const restored = new Outbox(home)
-    const before = sent.length
-    close()
-    await connectRunner(PROTOCOL_VERSION, restored.replayThrough())
-    const welcome = sent.slice(before).find((m) => m.type === 'welcome')!
-    assert.ok(welcome.runningThreads.includes(id))
-    assert.ok(welcome.resume.some((s: any) => s.sessionId === id && s.teammate.id === ids.riley))
-    send({ type: 'events', events: restored.unacknowledged() })
-    await until(async () => (await row(id)).lastSeq === lastSeq + 2, 'start and queue replayed')
-    const retries = () =>
-      sent.slice(before).filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
-    assert.deepEqual(retries(), [])
-    const completion = restored.push(id, { at, type: 'turn.completed', finishReason: 'stop' })
-    assert.deepEqual(restored.replayThrough(), [{ sessionId: id, seq: completion.seq }])
-    send({ type: 'events', events: [completion] })
-    await until(() => retries().length > 0, 'remaining message')
-    assert.deepEqual(
-      retries()[0]!.projectInputs.map((p: any) => p.input.messageId),
-      ['pending'],
-    )
-    await ends(
-      id,
-      {},
-      { type: 'message.user', memberId: ids.member, messageId: 'pending', text: 'afterwards' },
-    )
-  })
 
   for (const split of [false, true])
     test(
@@ -2659,6 +2751,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
   })
 
   for (const [mode, title] of Object.entries({
+    bufferedFailed: 'Reconnect restores a buffered answer after the preceding turn failed',
+    buffered: 'Reconnect restores a buffered answer before its first turn starts',
     later: 'A new answer after a restart delivers the earlier blocked answer first',
     pair: 'Retry delivers two blocked messages exactly once in their own turns',
     grouped: 'Retry keeps joined messages together on a runner without the log',
@@ -2685,6 +2779,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     held: 'Reconnect waits for workspace release before restoring an interrupted retry',
   }))
     test(title, async () => {
+      const buffered = mode === 'buffered' || mode === 'bufferedFailed'
       const restart = mode === 'restart'
       const interleaved = mode === 'interleaved'
       const split = mode === 'split'
@@ -2816,7 +2911,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         return runner
       }
       const runner = makeRunner()
-      const qs = deferred || mixed || leading ? ['color'] : ['color', 'shape']
+      const qs = deferred || mixed || leading || buffered ? ['color'] : ['color', 'shape']
       if (split) qs.push('size')
       const responders = [ids.riley, restart ? ids.cody : ids.riley, ids.riley]
       const { joinThread } = await import('../src/work.js')
@@ -2832,6 +2927,12 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
             questions: [{ id: questionId, question: questionId + '?', allowFreeForm: true }],
           })),
         )
+        if (mode === 'bufferedFailed')
+          await emit(
+            id,
+            { type: 'turn.started', teammateId: ids.riley, accountId: ids.account },
+            { type: 'error', teammateId: ids.riley, message: 'Turn failed' },
+          )
         const sendMessage = (text = freshText) =>
           runner.handle({
             ...prompts(id)[0],
@@ -2878,6 +2979,53 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           }),
           initial.length,
         )
+        if (buffered) {
+          const stopped = runner.stop()
+          gate.resolve()
+          await stopped
+          assert.deepEqual(received, [])
+          assert.deepEqual(
+            output.map((e) => e.type),
+            ['question.answered'],
+          )
+          const { Outbox } = await import('../../runner/src/outbox.js')
+          const outbox = new Outbox(home)
+          outbox.arrive(id, new Date().toISOString(), (await row(id)).lastSeq)
+          const answer = outbox.push(id, output.shift() as never)
+          const fresh = makeRunner()
+          const from = sent.length
+          close()
+          const restored = new Outbox(home)
+          await connectRunner(PROTOCOL_VERSION, restored.replayThrough())
+          const welcome = sent.slice(from).find((m) => m.type === 'welcome')!
+          fresh.resumeLost(
+            welcome.resume.filter((s: any) => s.sessionId === id),
+            welcome.runningThreads,
+            () => restored.lastUnacknowledged(id),
+          )
+          await fresh.threads.get(id)?.queue
+          assert.deepEqual(received, [])
+          send({ type: 'events', events: restored.unacknowledged() })
+          await until(
+            () =>
+              sent
+                .slice(from)
+                .some((m) => m.type === 'ack' && m.sessionId === id && m.seq === answer.seq),
+            'answer replayed',
+          )
+          const retries = sent
+            .slice(from)
+            .filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+          assert.equal(retries.length, 1)
+          fresh.handle(retries[0])
+          fresh.handle(retries[0])
+          await fresh.threads.get(id).queue
+          assert.deepEqual(received, [ids.riley + '/color'])
+          await emit(id, ...output)
+          const { pendingProjectInputs } = await import('../src/recovery.js')
+          assert.deepEqual(await pendingProjectInputs(db, await row(id)), [])
+          return
+        }
         if (pair) sendMessage(more)
         if (mixed) sendMessage()
         if (grouped) sendMessage(more)

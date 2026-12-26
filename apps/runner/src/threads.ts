@@ -88,7 +88,7 @@ import {
   type ThreadInput,
 } from './harness/index.js'
 import { forgetHeldIn } from './harness/held.js'
-import { OUT_OF_TURN } from './outbox.js'
+import { outOfTurn, turnEnded } from './outbox.js'
 import { NotTaken } from './connection.js'
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
@@ -260,9 +260,6 @@ function stoppedBackground(background: BackgroundWork[]) {
 
 /** A queued message's note while a person has control of its thread. */
 const HELD_FOR_HANDBACK = 'A person has control of this thread. It runs once they hand it back.'
-
-/** Events that end a turn: one still on its way to the API says the turn was over. */
-const TURN_ENDED = new Set<AgentEvent['type']>(['turn.completed', 'error'])
 
 /**
  * A thread the API had in progress here when this runner connected. running:
@@ -826,7 +823,7 @@ export class Threads {
       this.enqueue(spec, {
         kind: 'lost',
         running: running.includes(spec.sessionId),
-        ended: !!last && TURN_ENDED.has(last.type),
+        ended: !!last && turnEnded(last),
       })
     }
   }
@@ -983,7 +980,7 @@ export class Threads {
     for (const sessionId of sessionIds) {
       if (!SAFE_ID.test(sessionId) || this.inUse(sessionId)) continue
       const last = lastUnacknowledged(sessionId)
-      if (last && OUT_OF_TURN.has(last.type)) continue
+      if (last && outOfTurn(last)) continue
       this.closeInterrupted(sessionId)
     }
   }

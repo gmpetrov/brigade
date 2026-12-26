@@ -970,10 +970,24 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
         console.warn(`thread ${session.id}: not reopened yet: ${String(error)}`)
         return advanceLater(hub, conn, session.id)
       }
-    const status = fresh.reduce<SessionStatus>(
-      (current, e) => statusAfter(current, e.event),
-      session.status,
-    )
+    const through = conn.replayThrough?.get(session.id)
+    const status = fresh.reduce<SessionStatus>((current, { seq, event }) => {
+      // The runner records a decision before admission. Replaying that
+      // receipt between turns must not invent a running turn that was
+      // absent from welcome. Only a subsequent start owns the decision.
+      if (
+        session.chatOfProjectId &&
+        through !== undefined &&
+        seq <= through &&
+        current !== 'running' &&
+        (event.type === 'question.answered' ||
+          event.type === 'ticket.answered' ||
+          event.type === 'approval.resolved') &&
+        event.projectInputId
+      )
+        return current === 'paused' ? current : 'waiting'
+      return statusAfter(current, event)
+    }, session.status)
     // The choices card it now ends on (src/choices-waiting.ts), from the one it noted: only
     // when that one is true up to here. Else it is looked up in its events when next asked.
     const choices =
@@ -1091,18 +1105,30 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     }
     // A thread at the top others follow (follow_thread): the end of its turn tells them.
     else void noteFollowedEvents(session, fresh).catch(console.error)
+    // A restart while failed or out of usage has no active turn in
+    // welcome. Wait for the retried turn to finish before draining its
+    // backlog, even if its start and completion arrive separately.
+    if (
+      session.chatOfProjectId &&
+      through === undefined &&
+      (session.status === 'failed' || session.status === 'paused') &&
+      fresh.some((e) => e.event.type === 'turn.started' || e.event.type === 'turn.completed')
+    )
+      conn.replayThrough?.set(session.id, 0)
     // Until the runner's last buffered event has been applied, even a
-    // completed turn can be followed by more receipts. Without a replay
-    // boundary (e.g. a hibernated connection), check at each completion.
-    const through = conn.replayThrough?.get(session.id)
+    // completed turn can be followed by more receipts. With an empty
+    // outbox (0) or a hibernated connection, wait for a completion.
+    const boundary = conn.replayThrough?.get(session.id)
+    const ready = boundary
+      ? lastSeq >= boundary
+      : (!conn.replayThrough || boundary === 0) &&
+        fresh.some((e) => e.event.type === 'turn.completed')
     if (
       session.chatOfProjectId &&
       (conn.protocolVersion ?? 0) >= PROJECT_CHAT_PROTOCOL &&
       !conn.heldBack &&
       (status === 'idle' || status === 'waiting') &&
-      (conn.replayThrough
-        ? through !== undefined && lastSeq >= through
-        : fresh.some((e) => e.event.type === 'turn.completed')) &&
+      ready &&
       hub.runners.get(conn.computerId) === conn
     ) {
       try {
