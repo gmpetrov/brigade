@@ -50,15 +50,16 @@ export async function turnsToResume(
     try {
       const thread = await loadThread(db, id)
       if (thread.controlledByMemberId) continue
+      const interrupted = buffered?.get(id)
+      if (interrupted && (thread.archivedAt || thread.move || thread.status === 'paused')) continue
       // Checking a lost waiting turn on the runner invokes project_turn.
       // During a hold that would turn an open question into a failure.
       if (
         thread.chatOfProjectId &&
-        (thread.status === 'waiting' || buffered?.has(id)) &&
+        (thread.status === 'waiting' || interrupted) &&
         (thread.chatPause || (await chatHeld(thread.workspaceId, thread.startedByMemberId)))
       )
         continue
-      const interrupted = buffered?.get(id)
       const teammate = interrupted
         ? teammateIn(thread, interrupted)
         : await turnTeammate(db, thread)

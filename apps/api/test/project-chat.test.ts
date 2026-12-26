@@ -2374,6 +2374,56 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await retry()
   })
 
+  for (const archived of [false, true])
+    test(
+      archived
+        ? 'an archived buffered turn can be closed but cannot run'
+        : 'a buffered handoff supersedes the last running responder',
+      async (t) => {
+        const { id } = await chat()
+        const { joinThread } = await import('../src/work.js')
+        await joinThread(db, id, [ids.cody])
+        if (archived) {
+          await ends(id, {})
+          await db.session.update({ where: { id }, data: { archivedAt: new Date() } })
+        }
+        const state = await row(id)
+        assert.equal(state.status, archived ? 'idle' : 'running')
+        const at = new Date().toISOString()
+        const { mkdtemp, rm } = await import('node:fs/promises')
+        const { tmpdir } = await import('node:os')
+        const home = await mkdtemp(tmpdir() + '/brigade-handoff-')
+        t.after(() => rm(home, { recursive: true, force: true }))
+        const { Outbox } = await import('../../runner/src/outbox.js')
+        const outbox = new Outbox(home)
+        outbox.arrive(id, at, state.lastSeq)
+        if (!archived) outbox.push(id, { at, type: 'turn.completed', finishReason: 'stop' })
+        outbox.push(id, { at, type: 'turn.started', teammateId: ids.cody, accountId: ids.account })
+        const before = sent.length
+        close()
+        await connectRunner(PROTOCOL_VERSION, outbox.replayThrough())
+        const welcome = sent.slice(before).find((m) => m.type === 'welcome')!
+        assert.deepEqual(
+          welcome.runningThreads.filter((s: string) => s === id),
+          [id],
+        )
+        assert.deepEqual(
+          welcome.resume.filter((s: any) => s.sessionId === id).map((s: any) => s.teammate.id),
+          archived ? [] : [ids.cody],
+        )
+        outbox.push(id, {
+          at,
+          type: 'turn.completed',
+          finishReason: archived ? 'interrupted' : 'stop',
+        })
+        send({ type: 'events', events: outbox.unacknowledged() })
+        await until(
+          async () => (await row(id)).lastSeq === outbox.unacknowledged().at(-1)!.seq,
+          'buffered turn applied',
+        )
+      },
+    )
+
   test('an offline start without a completion resumes before the next queued message', async (t) => {
     const { id } = await chat()
     await ends(id, {})

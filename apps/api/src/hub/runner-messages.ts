@@ -508,7 +508,7 @@ async function hello(
   for (const chat of inProgress)
     if (chat.chatOfProjectId && chat.status === 'running' && !conn.replayThrough?.has(chat.id))
       conn.replayThrough?.set(chat.id, 0)
-  const runningThreads = inProgress.filter((s) => s.status === 'running').map((s) => s.id)
+  const runningThreads = new Set(inProgress.filter((s) => s.status === 'running').map((s) => s.id))
   // The crash may also have cut a turn off before its start reached us.
   // Resume it with its own responder, subject to the same scope and holds.
   const interrupted = new Map<string, string>()
@@ -523,18 +523,16 @@ async function hello(
         id: { in: [...starts.keys()] },
         computerId: runner.computerId,
         chatOfProjectId: { not: null },
-        status: { in: ['idle', 'failed', 'waiting'] },
-        archivedAt: null,
-        controlledByMemberId: null,
-        move: { equals: Prisma.DbNull },
       },
       select: { id: true, lastSeq: true },
     })
     for (const chat of chats) {
       const start = starts.get(chat.id)!
       if (start.seq <= chat.lastSeq) continue
+      // A newer start also supersedes a different responder still
+      // shown as running. If it cannot resume, closeLost closes it.
       interrupted.set(chat.id, start.teammateId)
-      runningThreads.push(chat.id)
+      runningThreads.add(chat.id)
     }
   }
   // A runner too old for side chats (ThreadSpec.side) resumes none and is handed none of their
@@ -600,7 +598,7 @@ async function hello(
     // Its workspace: the runner connects to its hub with it from now on.
     workspaceId: runner.workspaceId,
     ...(bundle ? { bundle } : {}),
-    runningThreads: fenced ? [] : runningThreads,
+    runningThreads: fenced ? [] : [...runningThreads],
     queuedMessages: fenced
       ? []
       : queuedMessages.map(({ sessionId, messageId }) => ({ sessionId, messageId })),
