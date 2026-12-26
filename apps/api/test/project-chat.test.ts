@@ -948,6 +948,32 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     const after = await work()
     assert.equal(after[0].queue, undefined)
     assert.equal(after[0].state, 'waiting')
+
+    // Once the person has answered, the lead can still be waiting for
+    // memory. The queue must not ask the person for that decision again.
+    for (const decision of [
+      { type: 'question.answered', questionId: 'color', answer: { action: 'declined' } },
+      { type: 'ticket.answered', requestId: 'review', answer: { action: 'declined' } },
+      { type: 'approval.resolved', approvalId: 'access', approved: false },
+    ]) {
+      const projectInputId = randomUUID()
+      await emit(
+        id,
+        { ...decision, projectInputId, teammateId: ids.riley, memberId: ids.member },
+        { type: 'raw', source: 'turn.memory', value: { teammateId: ids.riley } },
+      )
+      const queued = await work()
+      assert.equal(queued[0].state, 'queued', decision.type)
+      assert.equal(queued[0].queue.reason, 'memory')
+      await emit(id, {
+        type: 'turn.started',
+        teammateId: ids.riley,
+        accountId: ids.account,
+        projectInputId,
+      })
+      assert.equal((await work())[0].state, 'working')
+      await ends(id, { waiting: true })
+    }
   })
 
   test('a long queue has a bounded summary, complete pages, one notification and a single active task', async () => {

@@ -68,7 +68,12 @@ import { packCommand, takesParts } from '../spec-parts.js'
 import { readableEvents, storableForms, storableJson } from '../storable-json.js'
 import { handleTaskCall } from '../legacy-tasks.js'
 import { noteLoggedResponses, noteTokenUsage, noteUsageRun } from '../usage.js'
-import { handoffThread, recoverProjectInputs, titleThread } from '../work.js'
+import {
+  canRecoverProjectInputs,
+  handoffThread,
+  recoverProjectInputs,
+  titleThread,
+} from '../work.js'
 import type { RunnerConn } from './host.js'
 import {
   failureCounted,
@@ -990,8 +995,19 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
           event.type === 'ticket.answered' ||
           event.type === 'approval.resolved') &&
         event.projectInputId
+      ) {
+        if (current === 'paused' || current === 'running') return current
+        // A held answer still waits for approval. Otherwise the person
+        // has already answered and the turn may be queued for a slot.
+        return 'waiting' in event && event.waiting ? 'waiting' : 'starting'
+      }
+      if (
+        session.chatOfProjectId &&
+        current === 'starting' &&
+        event.type === 'raw' &&
+        event.source === 'project.approval.redundant'
       )
-        return current === 'paused' || current === 'running' ? current : 'waiting'
+        return 'waiting'
       return statusAfter(current, event)
     }, session.status)
     // The choices card it now ends on (src/choices-waiting.ts), from the one it noted: only
@@ -1123,7 +1139,7 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
       session.chatOfProjectId &&
       (conn.protocolVersion ?? 0) >= PROJECT_CHAT_PROTOCOL &&
       !conn.heldBack &&
-      (status === 'idle' || status === 'waiting') &&
+      canRecoverProjectInputs(status) &&
       ready &&
       hub.runners.get(conn.computerId) === conn
     ) {

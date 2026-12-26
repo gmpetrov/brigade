@@ -230,7 +230,7 @@ export async function promptThread(
   )
   const [first, ...then] = specs
   const commandId = options.commandId ?? randomUUID()
-  if (thread.chatOfProjectId && (prompt.memberId || betweenTurns(thread)))
+  if (thread.chatOfProjectId && (prompt.memberId || canRecoverProjectInputs(thread.status)))
     await resumeProjectInputs(db, thread, prompt.memberId ?? thread.startedByMemberId, commandId)
   let sent: Awaited<ReturnType<typeof promptThread>>
   try {
@@ -270,10 +270,12 @@ export async function promptThread(
   return sent
 }
 
-// A successful turn can leave another question open. A replacement
-// runner still owes the rest of the batch in either state.
-const betweenTurns = (thread: Pick<Thread, 'status'>) =>
-  thread.status === 'idle' || thread.status === 'waiting'
+// A project decision can be accepted before admission (starting),
+// or held for another approval (waiting). Both still need a receipt
+// from the turn that actually takes them.
+const recoverableStatuses: Thread['status'][] = ['idle', 'waiting', 'starting']
+export const canRecoverProjectInputs = (status: Thread['status']) =>
+  recoverableStatuses.includes(status)
 
 // The runner acknowledges a batch before its turns run. Check delivery
 // receipts when a connection returns or a hold ends.
@@ -287,7 +289,7 @@ export async function recoverProjectInputs(
       ...target,
       chatOfProjectId: { not: null },
       chatPause: null,
-      status: { in: ['idle', 'waiting'] },
+      status: { in: recoverableStatuses },
       archivedAt: null,
       controlledByMemberId: null,
       move: { equals: Prisma.DbNull },
@@ -307,7 +309,7 @@ export async function recoverProjectInputs(
       if (
         !thread.chatOfProjectId ||
         thread.chatPause ||
-        !betweenTurns(thread) ||
+        !canRecoverProjectInputs(thread.status) ||
         thread.controlledByMemberId ||
         thread.archivedAt ||
         thread.move ||
@@ -338,7 +340,11 @@ export async function resumeProjectInputs(
   memberId: string,
   commandId: string = randomUUID(),
 ) {
-  if (thread.chatOfProjectId && (thread.status === 'failed' || betweenTurns(thread)))
+  if (
+    thread.chatOfProjectId &&
+    thread.lastSeq &&
+    (thread.status === 'failed' || canRecoverProjectInputs(thread.status))
+  )
     await queueProjectInputs(db, thread, memberId, 'pending-' + commandId)
 }
 
@@ -435,7 +441,7 @@ export async function retryThread(
     })
   if (
     thread.chatOfProjectId &&
-    betweenTurns(thread) &&
+    canRecoverProjectInputs(thread.status) &&
     (await queueProjectInputs(db, thread, memberId, commandId))
   )
     return
