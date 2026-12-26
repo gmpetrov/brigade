@@ -509,12 +509,23 @@ async function hello(
       computerId: runner.computerId,
       OR: [
         { status: { in: ['running', 'waiting'] } },
+        // A decision may arrive before the turn that asked finishes.
+        // Let the runner check for a cut-off turn before taking the
+        // answer, without closing an already finished turn as interrupted.
+        {
+          chatOfProjectId: { not: null },
+          status: 'starting',
+          lastSeq: { gt: 0 },
+          archivedAt: null,
+        },
         { chatOfProjectId: { not: null }, archivedAt: null, status: { in: ['failed', 'paused'] } },
       ],
     },
     select: { id: true, status: true, side: true, chatOfProjectId: true },
   })
-  const inProgress = recoverable.filter((s) => s.status === 'running' || s.status === 'waiting')
+  const inProgress = recoverable.filter(
+    (s) => s.status === 'running' || s.status === 'waiting' || s.status === 'starting',
+  )
   conn.replayThrough =
     message.replayThrough && new Map(message.replayThrough.map((e) => [e.sessionId, e.seq]))
   // Even with an empty outbox the runner may have lost the messages

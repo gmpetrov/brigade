@@ -256,7 +256,7 @@ const changed = (scope: Scope, thread: { id: string; status: string }) =>
 async function keepInterruptedTask(tx: TaskTx, chatId: string) {
   const lead = await tx.session.findFirst({
     where: { id: chatId },
-    select: { teammateId: true, status: true },
+    select: { teammateId: true, status: true, lastSeq: true },
   })
   if (!lead) return
   const task = await tx.projectChatTask.findFirst({
@@ -265,12 +265,13 @@ async function keepInterruptedTask(tx: TaskTx, chatId: string) {
   })
   // An unstarted prompt is still in the command queue. An idle question
   // waits on the person. Neither should start an additional news turn.
-  // A connector approval can leave a live turn in waiting, while a
-  // completed turn asking a question only needs the person's answer.
+  // Both the question and its answer can arrive before the asking
+  // turn finishes. Check only events applied to this chat so far.
   let interrupted = lead.status === 'running'
-  if (!task && lead.status === 'waiting') {
+  if (!task && (lead.status === 'waiting' || lead.status === 'starting')) {
     const [last] = await tx.$queryRaw<{ type: string }[]>`SELECT type FROM "SessionEvent"
-      WHERE "sessionId"=${chatId} AND type IN ('turn.started','turn.completed','error') ORDER BY seq DESC LIMIT 1`
+      WHERE "sessionId"=${chatId} AND seq<=${lead.lastSeq}
+        AND type IN ('turn.started','turn.completed','error') ORDER BY seq DESC LIMIT 1`
     interrupted = last?.type === 'turn.started'
   }
   if (

@@ -51,12 +51,17 @@ export async function turnsToResume(
       const thread = await loadThread(db, id)
       if (thread.controlledByMemberId) continue
       const interrupted = buffered?.get(id)
-      if (interrupted && (thread.archivedAt || thread.move || thread.status === 'paused')) continue
-      // Checking a lost waiting turn on the runner invokes project_turn.
-      // During a hold that would turn an open question into a failure.
+      const checkStart = thread.chatOfProjectId && thread.status === 'starting'
+      if (
+        (interrupted || checkStart) &&
+        (thread.archivedAt || thread.move || thread.status === 'paused')
+      )
+        continue
+      // Checking for a lost turn on the runner invokes project_turn.
+      // During a hold that would turn an open question or answer into a failure.
       if (
         thread.chatOfProjectId &&
-        (thread.status === 'waiting' || interrupted) &&
+        (thread.status === 'waiting' || checkStart || interrupted) &&
         (thread.chatPause || (await chatHeld(thread.workspaceId, thread.startedByMemberId)))
       )
         continue

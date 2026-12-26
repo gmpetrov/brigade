@@ -1113,6 +1113,45 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     }
   })
 
+  for (const finished of [false, true])
+    test(`Stop holds an accepted answer after reconnect (original turn finished: ${finished})`, async () => {
+      const { id } = await chat()
+      await emit(id, {
+        type: 'question.asked',
+        teammateId: ids.riley,
+        questionId: 'color',
+        questions: [{ id: 'color', question: 'Which color?', allowFreeForm: true }],
+      })
+      if (finished) await ends(id, { waiting: true })
+      const projectInputId = randomUUID()
+      await emit(id, {
+        type: 'question.answered',
+        questionId: 'color',
+        projectInputId,
+        teammateId: ids.riley,
+        memberId: ids.member,
+        answer: { action: 'declined' },
+      })
+      assert.equal((await request('/threads/' + id + '/interrupt', 'POST', {})).status, 200)
+      close()
+      const from = sent.length
+      await connectRunner()
+      const welcome = sent.slice(from).find((m) => m.type === 'welcome')!
+      assert.ok(!welcome.resume.some((s: any) => s.sessionId === id))
+      const retries = () =>
+        sent.slice(from).filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+      assert.equal(retries().length, 0)
+      assert.equal(await waitingFor(id), finished ? 0 : 1, 'only a cut-off turn needs a reminder')
+      assert.equal((await request('/threads/' + id + '/chat/resume', 'POST')).status, 200)
+      await until(() => retries().length === 1, 'the answer after Resume')
+      assert.equal(retries()[0]!.projectInputs[0].id, projectInputId)
+      await ends(
+        id,
+        {},
+        { type: 'turn.started', teammateId: ids.riley, accountId: ids.account, projectInputId },
+      )
+    })
+
   test('stopping a report-only turn retains one reminder to verify the interrupted work', async () => {
     const { id } = await chat()
     const worker = await start(id)
@@ -1439,6 +1478,9 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
 
   test('the minute’s tick brings what an idle chat missed, and leaves a held or busy one', async () => {
     const { id } = await chat()
+    // dueWakeups returns entire workspaces. Use a tick before the other
+    // fixtures, so their reports cannot make this busy chat look due.
+    const tick = new Date('2020-01-01T00:00:00Z')
     const wake = () =>
       prisma.wakeup.create({
         data: {
@@ -1446,11 +1488,11 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           sessionId: id,
           teammateId: ids.riley,
           note: 'Check the deploy.',
-          wakeAt: new Date(Date.now() - 1_000),
+          wakeAt: tick,
         } as never,
       })
     await wake()
-    const due = () => wakeups.dueWakeups().then((d) => JSON.stringify(d).includes(ids.workspace))
+    const due = () => wakeups.dueWakeups(tick).then((idsDue) => idsDue.includes(ids.workspace))
     assert.equal(await due(), false, 'busy: its turn’s end brings it')
     await prisma.session.update({ where: { id }, data: { status: 'idle' } })
     assert.equal(await due(), true)
@@ -2818,6 +2860,8 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         `A buffered answer after a ${end} turn (stored ${stored}, acknowledged ${acked})`,
       ]),
     ),
+    cutQuestion: 'Reconnect resumes a cut-off turn before its acknowledged question answer',
+    cutTicket: 'Reconnect resumes a cut-off turn before its acknowledged ticket answer',
     buffered: 'Reconnect restores a buffered answer before its first turn starts',
     later: 'A new answer after a restart delivers the earlier blocked answer first',
     pair: 'Retry delivers two blocked messages exactly once in their own turns',
@@ -2845,6 +2889,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     held: 'Reconnect waits for workspace release before restoring an interrupted retry',
   }))
     test(title, async () => {
+      const cutOff = mode === 'cutQuestion' || mode === 'cutTicket'
       const restartAt = restarts.get(mode)
       const buffered = mode === 'buffered' || !!restartAt
       const restart = mode === 'restart'
@@ -2936,7 +2981,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         runner.harness = (_: unknown, spec: any) => {
           const seat = {
             harness: {
-              cutOff: async () => false,
+              cutOff: async () => cutOff && !received.length,
               holdsAnswer: () => deferred && !received.length,
               keepsAnswer: async (answer: any) => {
                 if (!deferred || received.length) return false
@@ -2984,6 +3029,66 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       const { joinThread } = await import('../src/work.js')
       if (restart) await joinThread(db, id, [ids.cody])
       try {
+        if (cutOff) {
+          // A person can answer before the turn that asked has finished.
+          // All events are acknowledged, so the fresh outbox has no start.
+          const ticket = mode === 'cutTicket'
+          const projectInputId = randomUUID()
+          await emit(
+            id,
+            ticket
+              ? {
+                  type: 'ticket.opened',
+                  teammateId: ids.riley,
+                  requestId: 'review',
+                  title: 'Review',
+                  asks: [{ id: 'check', type: 'action', title: 'Review the page' }],
+                }
+              : {
+                  type: 'question.asked',
+                  teammateId: ids.riley,
+                  questionId: 'color',
+                  questions: [{ id: 'color', question: 'Which color?', allowFreeForm: true }],
+                },
+            {
+              ...(ticket
+                ? { type: 'ticket.answered', requestId: 'review' }
+                : { type: 'question.answered', questionId: 'color' }),
+              projectInputId,
+              teammateId: ids.riley,
+              memberId: ids.member,
+              answer: { action: 'declined' },
+            },
+          )
+          close()
+          const from = sent.length
+          await connectRunner()
+          const welcome = sent.slice(from).find((m) => m.type === 'welcome')!
+          assert.ok(!welcome.runningThreads.includes(id))
+          runner.resumeLost(
+            welcome.resume.filter((s: any) => s.sessionId === id),
+            welcome.runningThreads,
+            () => undefined,
+          )
+          const retry = sent
+            .slice(from)
+            .find((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+          assert.deepEqual(
+            retry?.projectInputs.map((p: any) => p.id),
+            [projectInputId],
+          )
+          runner.handle(retry)
+          gate.resolve()
+          await runner.threads.get(id).queue
+          assert.deepEqual(received, [
+            ids.riley + '/resume',
+            ids.riley + (ticket ? '/ticket' : '/color'),
+          ])
+          await emit(id, ...output)
+          const { pendingProjectInputs } = await import('../src/recovery.js')
+          assert.deepEqual(await pendingProjectInputs(db, await row(id)), [])
+          return
+        }
         await ends(
           id,
           { waiting: true },
