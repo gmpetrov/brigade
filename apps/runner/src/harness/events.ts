@@ -639,6 +639,48 @@ export class EventMapper {
     this.send(event)
   }
 
+  /** A regular reply or an update sent with message_user. An update never closes the chat. */
+  private reply(at: string, id: string, raw: string, said = false) {
+    const { text, replies, choices, done } = replyCard(raw, { allowMerge: !said })
+    this.emit({ at, type: 'message.done', id, text, ...(said ? { said: true as const } : {}) })
+    // A card written at the end of the reply, recorded as the card tools recorded one: threads read it as before.
+    const card = replies
+      ? { toolName: SUGGEST_REPLIES_TOOL, input: replies, shown: replies.replies.length }
+      : choices && {
+          toolName: OFFER_CHOICES_TOOL,
+          input: choices,
+          shown: choices.options.length,
+        }
+    if (card) {
+      const toolCallId = `${id}:${card.toolName}`
+      this.emit({
+        at,
+        type: 'tool.started',
+        toolCallId,
+        toolName: card.toolName,
+        input: card.input,
+      })
+      this.emit({
+        at,
+        type: 'tool.finished',
+        toolCallId,
+        toolName: card.toolName,
+        output: { shown: card.shown },
+        isError: false,
+      })
+    }
+    // Declared done, after the reply and its card: recorded as complete_thread was, its
+    // result to come from Brigade (declaredDone).
+    if (!said && done !== undefined && this.closes)
+      this.emit({
+        at,
+        type: 'tool.started',
+        toolCallId: `${id}:${COMPLETE_THREAD_TOOL}`,
+        toolName: COMPLETE_THREAD_TOOL,
+        input: { summary: doneLine(done, text) },
+      })
+  }
+
   map(part: Part) {
     const at = new Date().toISOString()
     switch (part.type) {
@@ -691,45 +733,7 @@ export class EventMapper {
           }
           return
         }
-        const { text, replies, choices, done } = replyCard(raw)
-        this.emit({ at, type: 'message.done', id, text })
-        // A card written at the end of the reply, recorded as the card tools recorded one: threads read it as before.
-        const card = replies
-          ? { toolName: SUGGEST_REPLIES_TOOL, input: replies, shown: replies.replies.length }
-          : choices && {
-              toolName: OFFER_CHOICES_TOOL,
-              input: choices,
-              shown: choices.options.length,
-            }
-        if (card) {
-          const toolCallId = `${id}:${card.toolName}`
-          this.emit({
-            at,
-            type: 'tool.started',
-            toolCallId,
-            toolName: card.toolName,
-            input: card.input,
-          })
-          this.emit({
-            at,
-            type: 'tool.finished',
-            toolCallId,
-            toolName: card.toolName,
-            output: { shown: card.shown },
-            isError: false,
-          })
-        }
-        // Declared done, after the reply and its card: recorded as complete_thread was, its
-        // result to come from Brigade (declaredDone).
-        if (done !== undefined && this.closes)
-          this.emit({
-            at,
-            type: 'tool.started',
-            toolCallId: `${id}:${COMPLETE_THREAD_TOOL}`,
-            toolName: COMPLETE_THREAD_TOOL,
-            input: { summary: doneLine(done, text) },
-          })
-        return
+        return this.reply(at, id, raw)
       }
       case 'reasoning-delta':
         return void this.reasoning.set(part.id, (this.reasoning.get(part.id) ?? '') + part.text)
@@ -767,14 +771,14 @@ export class EventMapper {
           said || bareToolName(toolName) === ANSWER_MESSAGE_TOOL ? answerText(input) : undefined
         if (answer) {
           this.answers.add(part.toolCallId)
-          const answers = said ? undefined : this.steered()
+          if (said) return this.reply(at, part.toolCallId, answer, true)
+          const answers = this.steered()
           return this.emit({
             at,
             type: 'message.done',
             id: part.toolCallId,
             text: answer,
             ...(answers ? { answers } : {}),
-            ...(said ? { said: true as const } : {}),
           })
         }
         // The harness's own question tool: a person answers, then the turn continues.
