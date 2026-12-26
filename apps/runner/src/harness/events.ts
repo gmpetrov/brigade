@@ -641,7 +641,7 @@ export class EventMapper {
 
   /** A regular reply or an update sent with message_user. An update never closes the chat. */
   private reply(at: string, id: string, raw: string, said = false) {
-    const { text, replies, choices, done } = replyCard(raw)
+    const { text, replies, choices, done } = replyCard(raw, { allowMerge: !said })
     this.emit({ at, type: 'message.done', id, text, ...(said ? { said: true as const } : {}) })
     // A card written at the end of the reply, recorded as the card tools recorded one: threads read it as before.
     const card = replies

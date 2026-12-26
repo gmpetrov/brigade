@@ -767,7 +767,7 @@ export function useThreadItems(events: SequencedEvent[], firstSeq = 1, gaps: Eve
           // Older runners left the replies block inside message_user. Reuse the normal
           // button item so answering, drafting and read-only views hide it as usual.
           if (shown && e.said && /^ {0,3}(?:`{3,}|~{3,})[ \t]*replies\b/m.test(e.text)) {
-            const { text, replies, choices } = replyCard(e.text)
+            const { text, replies, choices } = replyCard(e.text, { allowMerge: false })
             if (!choices) message.text = text
             if (replies)
               items.push({

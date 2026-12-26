@@ -300,6 +300,29 @@ test('message_user puts suggested replies under the update once and cannot close
   )
 })
 
+test('message_user cannot offer a merge against the last PR opened in the chat', () => {
+  const events: AgentEvent[] = []
+  const mapper = new EventMapper((event) => events.push(event))
+  const pull = { toolName: 'github_create_pull_request', toolCallId: 'site' }
+  mapper.map({ type: 'tool-call', ...pull, input: { repository: 'acme/site' } })
+  mapper.map({
+    type: 'tool-result',
+    ...pull,
+    output: { url: 'https://github.com/acme/site/pull/42' },
+  })
+  const news = 'The API fix is ready. https://github.com/acme/api/pull/42'
+  mapper.map({
+    type: 'tool-call',
+    toolName: 'message_user',
+    toolCallId: 'api',
+    input: { text: news + '\n```replies\n[merge] Merge #42\nNot now\n```' },
+  })
+  const [message, card] = events.slice(2)
+  assert.ok(message?.type === 'message.done' && message.text === news && message.said)
+  assert.ok(card?.type === 'tool.started' && card.toolName === 'suggest_replies')
+  assert.deepEqual(card.input, { replies: ['Not now'] })
+})
+
 test('message_user refuses an empty message', async () => {
   const run = (input: unknown) =>
     chatTools.message_user!.execute!(input as never, { toolCallId: 'c1', messages: [] } as never)

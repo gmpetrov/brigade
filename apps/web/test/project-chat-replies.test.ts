@@ -70,3 +70,24 @@ test('a saved update filters unsafe buttons just like a new reply', () => {
   assert.ok(card?.kind === 'tool')
   assert.deepEqual(card.input, { replies: ['Not now'] })
 })
+
+test('a saved update about another repository cannot reuse the chat’s earlier PR for a merge', () => {
+  const call = { at, toolName: 'github_create_pull_request', toolCallId: 'site' }
+  const output = { url: 'https://github.com/acme/site/pull/42' }
+  const opened: AgentEvent[] = [
+    { type: 'tool.started', ...call, input: { repository: 'acme/site' } },
+    { type: 'tool.finished', ...call, output, isError: false },
+  ]
+  const news = 'The API fix is ready. https://github.com/acme/api/pull/42'
+  const saved = (extra: string) =>
+    read([
+      ...opened,
+      { ...update, text: news + '\n```replies\n[merge] Merge #42\n' + extra + '```' },
+    ])
+  const [pull, message, card] = saved('Not now\n')
+  assert.deepEqual(pull, read(opened)[0])
+  assert.ok(message?.kind === 'assistant' && message.text === news)
+  assert.ok(card?.kind === 'tool' && card.toolName === 'suggest_replies')
+  assert.deepEqual(card.input, { replies: ['Not now'] })
+  assert.deepEqual(saved(''), [pull, message])
+})
