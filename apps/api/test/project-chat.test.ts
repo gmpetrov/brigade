@@ -2485,7 +2485,13 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       },
     )
 
-  for (const change of ['none', 'switch', 'pause'])
+  for (const change of [
+    'none',
+    'switch',
+    'pause',
+    'switch after error',
+    'switch after acknowledged error',
+  ])
     test('an offline start before a queued message, account change: ' + change, async (t) => {
       const active = change !== 'pause'
       const { id } = await chat()
@@ -2505,9 +2511,27 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         teammateId: ids.riley,
         accountId: change === 'none' ? ids.account : 'previous',
       })
+      if (change.endsWith('error')) {
+        const error = outbox.push(id, {
+          type: 'error',
+          at,
+          teammateId: ids.riley,
+          message: 'Request failed',
+        })
+        if (change === 'switch after acknowledged error') {
+          send({ type: 'events', events: outbox.unacknowledged() })
+          await until(
+            () => sent.some((m) => m.type === 'ack' && m.sessionId === id && m.seq === error.seq),
+            'error acknowledged',
+          )
+          outbox.ack(id, error.seq)
+          assert.equal((await row(id)).status, 'failed')
+        }
+      }
       if (change !== 'none')
         outbox.push(id, {
           type: 'account.switched',
+          ...(change.endsWith('error') ? { teammateId: ids.riley } : {}),
           at,
           fromAccountId: 'previous',
           toAccountId: active ? ids.account : null,

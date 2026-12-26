@@ -540,7 +540,7 @@ export const RunnerToApi = z.discriminatedUnion('type', [
         z.object({
           sessionId: z.string(),
           seq: z.number().int().positive(),
-          /** A buffered turn.started with no subsequent boundary. */
+          /** A buffered start or successful account switch with no subsequent turn boundary. */
           started: z
             .object({ seq: z.number().int().positive(), teammateId: z.string() })
             .optional(),

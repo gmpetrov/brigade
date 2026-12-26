@@ -264,12 +264,20 @@ export class Outbox {
     for (const [sessionId, { pending }] of this.streams) {
       const last = pending.at(-1)
       if (!last) continue
-      const start = pending.findLast((e) => e.event.type === 'turn.started' || outOfTurn(e.event))
+      // The old account's error may already have reached the API.
+      // A successful switch continues the turn with the same responder,
+      // even when its original start is no longer in the outbox.
+      const boundary = pending.findLast(
+        ({ event }) =>
+          event.type === 'turn.started' ||
+          outOfTurn(event) ||
+          (event.type === 'account.switched' && !!event.teammateId),
+      )
       through.push({
         sessionId,
         seq: last.seq,
-        ...(start?.event.type === 'turn.started'
-          ? { started: { seq: start.seq, teammateId: start.event.teammateId } }
+        ...(boundary && !outOfTurn(boundary.event) && boundary.event.teammateId
+          ? { started: { seq: boundary.seq, teammateId: boundary.event.teammateId } }
           : {}),
       })
     }
