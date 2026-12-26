@@ -3092,6 +3092,24 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
           if (split)
             delayed.push(...output.splice(output.findIndex((e) => e.type === 'turn.completed')))
           if (output.length) await emit(id, ...output.splice(0))
+          if (mode === 'continue' || mode === 'manual') {
+            // This runner has the whole batch. A completion on the same
+            // connection must not dispatch the next answer a second time.
+            const { lastSeq } = await row(id)
+            await until(
+              () =>
+                sent
+                  .slice(before)
+                  .some((m) => m.type === 'ack' && m.sessionId === id && m.seq === lastSeq),
+              'first turn acknowledged',
+            )
+            assert.equal(
+              sent
+                .slice(before)
+                .filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id).length,
+              1,
+            )
+          }
           return command
         }
         const firstRetry = await retry(

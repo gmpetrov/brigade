@@ -498,15 +498,25 @@ async function hello(
   // Keep chat turns and queued work for a compatible connection.
   const oldForChats = message.protocolVersion < PROJECT_CHAT_PROTOCOL
   const compatible = oldForChats ? { chatOfProjectId: null } : {}
-  const inProgress = await prisma.session.findMany({
-    where: { ...compatible, computerId: runner.computerId, status: { in: ['running', 'waiting'] } },
+  const recoverable = await prisma.session.findMany({
+    where: {
+      ...compatible,
+      computerId: runner.computerId,
+      OR: [
+        { status: { in: ['running', 'waiting'] } },
+        { chatOfProjectId: { not: null }, archivedAt: null, status: { in: ['failed', 'paused'] } },
+      ],
+    },
     select: { id: true, status: true, side: true, chatOfProjectId: true },
   })
+  const inProgress = recoverable.filter((s) => s.status === 'running' || s.status === 'waiting')
   conn.replayThrough =
     message.replayThrough && new Map(message.replayThrough.map((e) => [e.sessionId, e.seq]))
-  // Even an empty outbox can leave a running turn for resumeLost to finish.
-  for (const chat of inProgress)
-    if (chat.chatOfProjectId && chat.status === 'running' && !conn.replayThrough?.has(chat.id))
+  // Even with an empty outbox the runner may have lost the messages
+  // behind an active, failed or usage-paused turn. Only active turns
+  // go in welcome. The others drain their backlog once Retry finishes.
+  for (const chat of recoverable)
+    if (chat.chatOfProjectId && chat.status !== 'waiting' && !conn.replayThrough?.has(chat.id))
       conn.replayThrough?.set(chat.id, 0)
   const runningThreads = new Set(inProgress.filter((s) => s.status === 'running').map((s) => s.id))
   // The crash may also have cut a turn off before its start reached us.
@@ -1105,23 +1115,12 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     }
     // A thread at the top others follow (follow_thread): the end of its turn tells them.
     else void noteFollowedEvents(session, fresh).catch(console.error)
-    // A restart while failed or out of usage has no active turn in
-    // welcome. Wait for the retried turn to finish before draining its
-    // backlog, even if its start and completion arrive separately.
-    if (
-      session.chatOfProjectId &&
-      through === undefined &&
-      (session.status === 'failed' || session.status === 'paused') &&
-      fresh.some((e) => e.event.type === 'turn.started' || e.event.type === 'turn.completed')
-    )
-      conn.replayThrough?.set(session.id, 0)
     // Until the runner's last buffered event has been applied, even a
     // completed turn can be followed by more receipts. With an empty
     // outbox (0) or a hibernated connection, wait for a completion.
-    const boundary = conn.replayThrough?.get(session.id)
-    const ready = boundary
-      ? lastSeq >= boundary
-      : (!conn.replayThrough || boundary === 0) &&
+    const ready = through
+      ? lastSeq >= through
+      : (!conn.replayThrough || through === 0) &&
         fresh.some((e) => e.event.type === 'turn.completed')
     if (
       session.chatOfProjectId &&
