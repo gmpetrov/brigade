@@ -12,6 +12,9 @@ costs the member. The teammates' instructions say so (see Fanning out), and the 
 
 Decided in `Projects/Brigade/decisions/agent-swarm-spec.md` (library, 28 Nov 2026).
 
+A project's chat leads its sub-threads under other rules: one inbox, limits of its own, quiet turns
+([project-chat.md](project-chat.md)).
+
 Code: `packages/contracts/src/children.ts` (limits, operations, notes, the tree's types),
 `apps/api/src/children.ts` (start, reports, waking, follows, the tree's cap),
 `apps/api/src/started-threads.ts` (`message_thread`, `writableThread`, `treeRelation`),

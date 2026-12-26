@@ -9,6 +9,10 @@ import {
   RETRY_RECOVER_WINDOW_MS,
   RETRY_RESUME_PROTOCOL,
   SIDE_CHAT_PROTOCOL,
+  PROJECT_CHAT_PROTOCOL,
+  TURN_MEMORY_SOURCE,
+  TURN_PREPARING_SOURCE,
+  TURN_WAITING_SOURCE,
   RunnerToApi,
   type AgentEvent,
   type ApiToRunner,
@@ -25,7 +29,7 @@ import { ensureSetup, giveHomesBackOnceRestored, stopWithoutPlan } from '../clou
 import { onRestored, restoreFor } from '../cloud-replace.js'
 import { handleConnectorCall } from '../connector-calls.js'
 import { handleCredentialRequest } from '../credentials.js'
-import { Prisma, prisma } from '../db.js'
+import { Prisma, prisma, scoped } from '../db.js'
 import { beingDeleted } from '../deletion-fence.js'
 import { noteAbuse } from '../computer-abuse.js'
 import { noteDisk } from '../computer-disk.js'
@@ -51,6 +55,7 @@ import {
 import { noteMailLeft, noteThreadFailed } from '../mail/outcomes.js'
 import { noteGoalTurnEnded, noteMeasured } from '../goals.js'
 import { movesOn, onReleased } from '../move.js'
+import { noteChatEvents, noteQuietTurns } from '../project-chat.js'
 import { catchUpMissed } from '../offline-runs.js'
 import { noteFailure } from '../ops/failures.js'
 import { noteDryRunEvents } from '../playbook-dry-runs.js'
@@ -63,7 +68,12 @@ import { packCommand, takesParts } from '../spec-parts.js'
 import { readableEvents, storableForms, storableJson } from '../storable-json.js'
 import { handleTaskCall } from '../legacy-tasks.js'
 import { noteLoggedResponses, noteTokenUsage, noteUsageRun } from '../usage.js'
-import { handoffThread, titleThread } from '../work.js'
+import {
+  canRecoverProjectInputs,
+  handoffThread,
+  recoverProjectInputs,
+  titleThread,
+} from '../work.js'
 import type { RunnerConn } from './host.js'
 import {
   failureCounted,
@@ -489,34 +499,99 @@ async function hello(
     conn.heldBack = fenced
     hub.host.persist(conn)
   }
-  const inProgress = await prisma.session.findMany({
-    where: { computerId: runner.computerId, status: { in: ['running', 'waiting'] } },
-    select: { id: true, status: true, side: true },
+  // The runner must understand the lead's tools and admission check.
+  // Keep chat turns and queued work for a compatible connection.
+  const oldForChats = message.protocolVersion < PROJECT_CHAT_PROTOCOL
+  const compatible = oldForChats ? { chatOfProjectId: null } : {}
+  const recoverable = await prisma.session.findMany({
+    where: {
+      ...compatible,
+      computerId: runner.computerId,
+      OR: [
+        { status: { in: ['running', 'waiting'] } },
+        // A decision may arrive before the turn that asked finishes.
+        // Let the runner check for a cut-off turn before taking the
+        // answer, without closing an already finished turn as interrupted.
+        {
+          chatOfProjectId: { not: null },
+          status: 'starting',
+          lastSeq: { gt: 0 },
+          archivedAt: null,
+        },
+        { chatOfProjectId: { not: null }, archivedAt: null, status: { in: ['failed', 'paused'] } },
+      ],
+    },
+    select: { id: true, status: true, side: true, chatOfProjectId: true },
   })
-  const runningThreads = inProgress.filter((s) => s.status === 'running').map((s) => s.id)
+  const inProgress = recoverable.filter(
+    (s) => s.status === 'running' || s.status === 'waiting' || s.status === 'starting',
+  )
+  conn.replayThrough =
+    message.replayThrough && new Map(message.replayThrough.map((e) => [e.sessionId, e.seq]))
+  // Even with an empty outbox the runner may have lost the messages
+  // behind an active, failed or usage-paused turn. Only active turns
+  // go in welcome. The others drain their backlog once Retry finishes.
+  for (const chat of recoverable)
+    if (chat.chatOfProjectId && chat.status !== 'waiting' && !conn.replayThrough?.has(chat.id))
+      conn.replayThrough?.set(chat.id, 0)
+  const runningThreads = new Set(inProgress.filter((s) => s.status === 'running').map((s) => s.id))
+  // The crash may also have cut a turn off before its start reached us.
+  // Resume it with its own responder, subject to the same scope and holds.
+  const interrupted = new Map<string, string>()
+  const starts = new Map(
+    message.replayThrough?.flatMap((e) =>
+      e.started && e.started.seq <= e.seq ? [[e.sessionId, e.started] as const] : [],
+    ),
+  )
+  if (!fenced && !oldForChats && starts.size) {
+    const chats = await prisma.session.findMany({
+      where: {
+        id: { in: [...starts.keys()] },
+        computerId: runner.computerId,
+        chatOfProjectId: { not: null },
+      },
+      select: { id: true, lastSeq: true },
+    })
+    for (const chat of chats) {
+      const start = starts.get(chat.id)!
+      if (start.seq <= chat.lastSeq) continue
+      // A newer start also supersedes a different responder still
+      // shown as running. If it cannot resume, closeLost closes it.
+      interrupted.set(chat.id, start.teammateId)
+      runningThreads.add(chat.id)
+    }
+  }
   // A runner too old for side chats (ThreadSpec.side) resumes none and is handed none of their
   // queued messages: it would run one in a folder of its own, without its thread's conversation.
   // A turn it had is still closed as interrupted (runningThreads), which runs nothing; queued
   // messages wait for a runner that runs them, as their kept commands do (WorkspaceHub.sendKept).
   const oldForSides = message.protocolVersion < SIDE_CHAT_PROTOCOL
-  const sides = oldForSides
-    ? new Set(
-        (
-          await prisma.session.findMany({
-            where: { computerId: runner.computerId, side: true },
-            select: { id: true },
-          })
-        ).map((s) => s.id),
-      )
-    : undefined
+  const unsupported =
+    oldForSides || oldForChats
+      ? new Set(
+          (
+            await prisma.session.findMany({
+              where: {
+                computerId: runner.computerId,
+                OR: [
+                  ...(oldForSides ? [{ side: true }] : []),
+                  ...(oldForChats ? [{ chatOfProjectId: { not: null } }] : []),
+                ],
+              },
+              select: { id: true },
+            })
+          ).map((s) => s.id),
+        )
+      : undefined
   const queuedMessages = (await queuedMessagesOn(runner.computerId)).filter(
-    (q) => !sides?.has(q.sessionId),
+    (q) => !unsupported?.has(q.sessionId),
   )
   const resumes = message.protocolVersion >= RESUME_PROTOCOL
   const retryCandidates =
     !fenced && message.protocolVersion >= RETRY_RESUME_PROTOCOL
       ? await prisma.session.findMany({
           where: {
+            ...compatible,
             computerId: runner.computerId,
             status: 'failed',
             archivedAt: null,
@@ -533,7 +608,7 @@ async function hello(
       ? await retriesToResume(
           runner,
           retryCandidates.filter((s) => !(oldForSides && s.side)).map((s) => s.id),
-          new Set((requeue ?? []).map((p) => p.thread.sessionId)),
+          new Set([...interrupted.keys(), ...(requeue ?? []).map((p) => p.thread.sessionId)]),
         )
       : undefined
   // The new VM of a replacement puts back what the old one had, before anything runs.
@@ -549,7 +624,7 @@ async function hello(
     // Its workspace: the runner connects to its hub with it from now on.
     workspaceId: runner.workspaceId,
     ...(bundle ? { bundle } : {}),
-    runningThreads: fenced ? [] : runningThreads,
+    runningThreads: fenced ? [] : [...runningThreads],
     queuedMessages: fenced
       ? []
       : queuedMessages.map(({ sessionId, messageId }) => ({ sessionId, messageId })),
@@ -557,7 +632,13 @@ async function hello(
       ? {
           resume: await turnsToResume(
             runner,
-            inProgress.filter((s) => !(oldForSides && s.side)).map((s) => s.id),
+            [
+              ...inProgress
+                .filter((s) => !(oldForSides && s.side) && !interrupted.has(s.id))
+                .map((s) => s.id),
+              ...interrupted.keys(),
+            ],
+            interrupted,
           ),
           requeue,
         }
@@ -580,6 +661,12 @@ async function hello(
       `runner ${runner.id}: bundle ${message.bundle.slice(0, 12)} → ${bundle.slice(0, 12)}`,
     )
   hub.touch(runner.computerId)
+  if (!fenced && !oldForChats && hub.runners.get(runner.computerId) === conn)
+    await recoverProjectInputs(
+      scoped(runner),
+      { computerId: runner.computerId },
+      conn.replayThrough,
+    ).catch(console.error)
   await hub.flushQueue(runner.computerId, conn)
   // Running now, as written above: a status a dashboard kept (stopped, error) is over.
   hub.broadcastComputer(runner.computerId, computer.status)
@@ -909,16 +996,41 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
         console.warn(`thread ${session.id}: not reopened yet: ${String(error)}`)
         return advanceLater(hub, conn, session.id)
       }
-    const status = fresh.reduce<SessionStatus>(
-      (current, e) => statusAfter(current, e.event),
-      session.status,
-    )
+    const status = fresh.reduce<SessionStatus>((current, { event }) => {
+      // A project decision is recorded before admission. Live and replayed
+      // receipts must leave the same state: the runner may restart after
+      // this write but before saving its ack. Only turn.started consumes it.
+      if (
+        session.chatOfProjectId &&
+        (event.type === 'question.answered' ||
+          event.type === 'ticket.answered' ||
+          event.type === 'approval.resolved') &&
+        event.projectInputId
+      ) {
+        if (current === 'paused' || current === 'running') return current
+        // A held answer still waits for approval. Otherwise the person
+        // has already answered and the turn may be queued for a slot.
+        return 'waiting' in event && event.waiting ? 'waiting' : 'starting'
+      }
+      if (
+        session.chatOfProjectId &&
+        current === 'starting' &&
+        event.type === 'raw' &&
+        event.source === 'project.approval.redundant'
+      )
+        return 'waiting'
+      return statusAfter(current, event)
+    }, session.status)
     // The choices card it now ends on (src/choices-waiting.ts), from the one it noted: only
     // when that one is true up to here. Else it is looked up in its events when next asked.
     const choices =
       session.choicesThrough === session.lastSeq
         ? { choicesSeq: choicesAfter(session.choicesSeq, fresh), choicesThrough: lastSeq }
         : {}
+    // A project chat's quiet turn is no news to its people: before their lists read it again.
+    await noteQuietTurns(session, fresh).catch((error: unknown) =>
+      console.warn(`thread ${session.id}: quiet turn not marked read: ${String(error)}`),
+    )
     await prisma.session.update({
       where: { id: session.id },
       data: { lastSeq, status, ...choices },
@@ -951,9 +1063,31 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     if ((status === 'failed') !== (session.status === 'failed'))
       void noteThreadFailed(session).catch(console.error)
     hub.broadcast({ type: 'events', events: fresh }, session.id)
-    // Its status changed, or its preview did: the sidebar marks a thread with one up.
-    if (status !== session.status || fresh.some((e) => e.event.type === 'preview.changed'))
-      hub.broadcast({ type: 'thread.updated', sessionId: session.id, status })
+    // The project work panel also follows the computer queue. Entering it and
+    // actually starting a turn can both leave the thread's status unchanged.
+    const queueChanged =
+      (session.chatOfProjectId || session.parentId) &&
+      fresh.some(
+        ({ event }) =>
+          event.type === 'turn.started' ||
+          event.type === 'message.cancelled' ||
+          event.type === 'turn.completed' ||
+          (event.type === 'raw' &&
+            [TURN_WAITING_SOURCE, TURN_MEMORY_SOURCE, TURN_PREPARING_SOURCE].includes(
+              event.source,
+            )),
+      )
+    if (
+      status !== session.status ||
+      queueChanged ||
+      fresh.some((e) => e.event.type === 'preview.changed')
+    )
+      hub.broadcast({
+        type: 'thread.updated',
+        sessionId: session.id,
+        status,
+        ...(session.parentId && { rootId: session.rootId ?? session.parentId }),
+      })
     // A preview that stopped for good: its public address stops working.
     notePreviewEvents(session.id, fresh)
     // A move waiting on the turn goes once it ends.
@@ -1004,6 +1138,31 @@ async function advance(hub: WorkspaceHub, conn: RunnerConn, session: Session) {
     }
     // A thread at the top others follow (follow_thread): the end of its turn tells them.
     else void noteFollowedEvents(session, fresh).catch(console.error)
+    // Until the runner's last buffered event has been applied, even a
+    // completed turn can be followed by more receipts. With an empty
+    // outbox (0) or a hibernated connection, wait for a completion.
+    const through = conn.replayThrough?.get(session.id)
+    const ready = through
+      ? lastSeq >= through
+      : (!conn.replayThrough || through === 0) &&
+        fresh.some((e) => e.event.type === 'turn.completed')
+    if (
+      session.chatOfProjectId &&
+      (conn.protocolVersion ?? 0) >= PROJECT_CHAT_PROTOCOL &&
+      !conn.heldBack &&
+      canRecoverProjectInputs(status) &&
+      ready &&
+      hub.runners.get(conn.computerId) === conn
+    ) {
+      try {
+        await recoverProjectInputs(scoped(session), { id: session.id, computerId: conn.computerId })
+        conn.replayThrough?.delete(session.id)
+      } catch (error) {
+        console.error(`chat ${session.id}: retry recovery after reconnect failed`, error)
+      }
+    }
+    // A project chat's turn ended: what came for it meanwhile goes now. Not awaited.
+    void noteChatEvents(session, fresh).catch(console.error)
     // A dry run's event is done once its turn ends: the next one starts.
     if (session.playbookRunId) void noteDryRunEvents(session, fresh).catch(console.error)
   }

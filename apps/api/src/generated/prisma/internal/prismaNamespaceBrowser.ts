@@ -75,6 +75,7 @@ export const ModelName = {
   SidebarOrder: 'SidebarOrder',
   ThreadLater: 'ThreadLater',
   HomeDismissal: 'HomeDismissal',
+  ProjectChatTask: 'ProjectChatTask',
   Session: 'Session',
   Task: 'Task',
   Schedule: 'Schedule',
@@ -422,6 +423,7 @@ export type InvitationSendScalarFieldEnum = (typeof InvitationSendScalarFieldEnu
 
 
 export const WorkspaceScalarFieldEnum = {
+  projectChatsPaused: 'projectChatsPaused',
   id: 'id',
   organizationId: 'organizationId',
   name: 'name',
@@ -554,6 +556,23 @@ export const HomeDismissalScalarFieldEnum = {
 export type HomeDismissalScalarFieldEnum = (typeof HomeDismissalScalarFieldEnum)[keyof typeof HomeDismissalScalarFieldEnum]
 
 
+export const ProjectChatTaskScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  workspaceId: 'workspaceId',
+  chatId: 'chatId',
+  threadId: 'threadId',
+  state: 'state',
+  priority: 'priority',
+  version: 'version',
+  work: 'work',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ProjectChatTaskScalarFieldEnum = (typeof ProjectChatTaskScalarFieldEnum)[keyof typeof ProjectChatTaskScalarFieldEnum]
+
+
 export const SessionScalarFieldEnum = {
   id: 'id',
   organizationId: 'organizationId',
@@ -607,6 +626,10 @@ export const SessionScalarFieldEnum = {
   taskId: 'taskId',
   startedFromId: 'startedFromId',
   projectId: 'projectId',
+  chatWork: 'chatWork',
+  chatOfProjectId: 'chatOfProjectId',
+  chatPause: 'chatPause',
+  chatPauseVersion: 'chatPauseVersion',
   playbookRunId: 'playbookRunId',
   playbookTeammate: 'playbookTeammate',
   surfacedAt: 'surfacedAt',
@@ -785,7 +808,8 @@ export const WakeupScalarFieldEnum = {
   status: 'status',
   firedAt: 'firedAt',
   createdAt: 'createdAt',
-  sourceId: 'sourceId'
+  sourceId: 'sourceId',
+  batchId: 'batchId'
 } as const
 
 export type WakeupScalarFieldEnum = (typeof WakeupScalarFieldEnum)[keyof typeof WakeupScalarFieldEnum]
@@ -2181,6 +2205,7 @@ export const RunnerCommandScalarFieldEnum = {
   message: 'message',
   status: 'status',
   attempts: 'attempts',
+  releasedAt: 'releasedAt',
   sentAt: 'sentAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'

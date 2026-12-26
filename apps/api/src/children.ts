@@ -20,6 +20,9 @@ import {
   type PostedVerdict,
   FOLLOWERS_PER_THREAD,
   followNote,
+  harnessClosed,
+  harnessOpen,
+  inboxLine,
   REPORT_AFTER_PERSON_MINUTES,
   REPORT_MAX,
   REPORT_START,
@@ -32,6 +35,7 @@ import {
   wakesParent,
   loginOf,
   type StoredHarness,
+  type ThreadPrompt,
   loginName,
   SUBTHREAD_DEPTH,
   SUBTHREADS_AT_WORK,
@@ -42,20 +46,38 @@ import { HTTPException } from 'hono/http-exception'
 import { attachToThread } from './attachments.js'
 import { audit, type Actor } from './audit.js'
 import { prisma, scoped, Prisma, type Scope, type ScopedDb } from './db.js'
+import { featuresOfMember } from './features.js'
 import { hubs, threadUpdated } from './hub.js'
 import { noteThreadFailed } from './mail/outcomes.js'
 import { markOnChiefsWord } from './chief-answers.js'
+import { chatAtTop, chatTreeFull, isChat, reportRead, startRefusal } from './project-chat.js'
 import { looksTaken, REVIEW_THREAD, reviewUnderWay } from './review-state.js'
-import { askedBy, loadThread, noSuchTeammate } from './thread-spec.js'
+import { toolRun } from './schedules.js'
+import { askedBy, loadThread, noSuchTeammate, takesThreadRun } from './thread-spec.js'
 import { fireNow, firedInARow, wakeupHold, wakeupMessageId } from './wakeups.js'
 import { promptThread, startThread } from './work.js'
 import { usableAccounts } from './routes/accounts.js'
 import { peopleMayWrite, writableThread } from './started-threads.js'
 
+import { chatHeld, HOLD_MESSAGE } from './project-chat-hold.js'
+import { projectRequests, requestContext, workOf } from './project-work.js'
+import {
+  assignTask,
+  undoAssignment,
+  changeTask,
+  projectTasks,
+  taskRows,
+  taskInstructions,
+} from './project-tasks.js'
 type ChildOperation = Extract<
   ScheduleOperation,
   {
     name:
+      | 'project_tasks'
+      | 'create_project_task'
+      | 'update_project_task'
+      | 'project_requests'
+      | 'update_project_work'
       | 'start_child'
       | 'list_children'
       | 'read_child'
@@ -67,6 +89,11 @@ type ChildOperation = Extract<
 >
 
 const CHILD_OPERATIONS = new Set([
+  'project_tasks',
+  'create_project_task',
+  'update_project_task',
+  'project_requests',
+  'update_project_work',
   'start_child',
   'list_children',
   'read_child',
@@ -102,6 +129,9 @@ type Session = {
   playbookTeammate?: string | null
   /** Its work goes on Chief's word (src/chief-answers.ts): a child it starts goes on it too. */
   chiefWordSeq?: number | null
+  /** A project's chat (src/project-chat.ts), and why its inbox is held. */
+  chatOfProjectId?: string | null
+  chatPause?: string | null
 }
 
 /** A report as stored, or null when there is none (or it is not one Brigade wrote). */
@@ -109,6 +139,7 @@ export const reportOf = (value: unknown): ChildReport | null =>
   value ? (ChildReport.safeParse(value).data ?? null) : null
 
 const CHILD_SELECT = {
+  chatWork: true,
   id: true,
   title: true,
   status: true,
@@ -212,7 +243,7 @@ async function reportUnread(db: ScopedDb, sessionId: string) {
   const last = await db.wakeup.findFirst({
     where: { sessionId, kind: 'report', status: { in: ['pending', 'fired'] } },
     orderBy: { createdAt: 'desc' },
-    select: { id: true, status: true, firedAt: true },
+    select: { id: true, status: true, firedAt: true, batchId: true },
   })
   return (
     !!last &&
@@ -223,7 +254,7 @@ async function reportUnread(db: ScopedDb, sessionId: string) {
           where: {
             sessionId,
             type: 'message.user',
-            data: { path: ['messageId'], equals: wakeupMessageId(last.id) },
+            data: { path: ['messageId'], equals: wakeupMessageId(last.batchId ?? last.id) },
           },
           select: { seq: true },
         }))))
@@ -260,8 +291,13 @@ export async function holdForReview(
   options: { until: Date; askedBy?: string },
 ) {
   const db = scoped(scope)
-  const child = await db.session.findFirst({ where: { id: childId }, select: { parentId: true } })
+  const child = await db.session.findFirst({
+    where: { id: childId },
+    select: { parentId: true, wakeEach: true, parent: { select: { chatOfProjectId: true } } },
+  })
   if (!child?.parentId) return
+  // A project chat hears each of its threads as it reports: none waits for the others.
+  const alone = child.wakeEach && isChat(child.parent)
   if (options.askedBy)
     await db.session.updateMany({
       where: { id: childId },
@@ -269,8 +305,7 @@ export async function holdForReview(
         report: Prisma.DbNull,
         reportDeliveredAt: null,
         reportDueAt: null,
-        awaited: true,
-        awaitUntil: waitUntil(undefined),
+        ...(alone ? {} : { awaited: true, awaitUntil: waitUntil(undefined) }),
         parentTeammateId: options.askedBy,
       },
     })
@@ -508,6 +543,10 @@ export async function deliverReport(scope: Scope, childId: string, fence?: TurnF
   }
   const parentId = child.parentId
   const stamp = new Date()
+  const parent = await db.session.findFirst({
+    where: { id: parentId },
+    select: { chatOfProjectId: true },
+  })
   // With wake `each`, every report wakes it, nothing new included: it asked to hear each.
   const wakes = wakesParent(report.status) || child.wakeEach
   // Claimed and its parent's wake-up stored in one transaction: a report delivered that wakes its
@@ -531,18 +570,27 @@ export async function deliverReport(scope: Scope, childId: string, fence?: TurnF
             tx,
             parentId,
             child.parentTeammateId,
-            singleNote({
-              id: child.id,
-              title: child.title,
-              teammate: child.teammate.name,
-              schedule: child.schedule?.title ?? null,
-              report,
-              // It was waited for once (start_child, message_thread), and the wait ran out. Not
-              // one that needs its parent while it still waits for it.
-              late: !child.awaited && !!child.awaitUntil,
-              // A review's verdict goes ahead of its report's words.
-              review: (await reviewVerdicts(tx, [child.id])).get(child.id),
-            }),
+            // A project chat reads its threads' reports together, a line each (src/project-chat.ts).
+            isChat(parent) && !child.schedule
+              ? inboxLine({
+                  id: child.id,
+                  title: child.title,
+                  teammate: child.teammate.name,
+                  report,
+                  review: (await reviewVerdicts(tx, [child.id])).get(child.id),
+                })
+              : singleNote({
+                  id: child.id,
+                  title: child.title,
+                  teammate: child.teammate.name,
+                  schedule: child.schedule?.title ?? null,
+                  report,
+                  // It was waited for once (start_child, message_thread), and the wait ran out. Not
+                  // one that needs its parent while it still waits for it.
+                  late: !child.awaited && !!child.awaitUntil,
+                  // A review's verdict goes ahead of its report's words.
+                  review: (await reviewVerdicts(tx, [child.id])).get(child.id),
+                }),
             reportSource(child.id, stamp),
           )
         : null
@@ -598,7 +646,12 @@ export async function wakeFollowers(
   let failed = 0
   const access = await db.session.findFirst({
     where: { id: sessionId },
-    select: { startedByMemberId: true, othersMayPrompt: true, computerId: true },
+    select: {
+      startedByMemberId: true,
+      chatOfProjectId: true,
+      othersMayPrompt: true,
+      computerId: true,
+    },
   })
   for (const follow of follows) {
     // Its people may no longer read it (the thread was closed to others, a member left): the
@@ -887,7 +940,7 @@ export async function noteFollowedEvents(
 }
 
 /** What a child's latest answer said: its report when it ended its turn without one. */
-async function lastMessage(sessionId: string, atOrBefore?: number) {
+export async function lastMessage(sessionId: string, atOrBefore?: number) {
   const event = await prisma.sessionEvent.findFirst({
     where: {
       sessionId,
@@ -1578,7 +1631,12 @@ async function followThread(
     (await installationOf(db, thread.playbookRunId)) === installationId
   const access = await db.session.findFirst({
     where: { id: thread.id },
-    select: { startedByMemberId: true, othersMayPrompt: true, computerId: true },
+    select: {
+      startedByMemberId: true,
+      chatOfProjectId: true,
+      othersMayPrompt: true,
+      computerId: true,
+    },
   })
   if (
     !otherRun &&
@@ -1726,6 +1784,7 @@ export async function messageChild(
   teammate: { id: string; name: string },
   childId: string,
   text: string,
+  projectTask?: ThreadPrompt['projectTask'],
 ): Promise<{ error: string } | { ok: true; note: string }> {
   const child = await ownChild(db, parent.id, childId)
   if (!child)
@@ -1784,12 +1843,25 @@ export async function messageChild(
   if (reviewed) await outlast(db, parent.id, until)
   // Work handed on Chief's word goes on it there too; a review stays the review it is.
   if (!reviewed) await markOnChiefsWord(db, child.id, { chiefWordSeq: parent.chiefWordSeq ?? null })
-  const outcome = await promptThread(db, scope, thread, {
-    text: parentMessage({ from: teammate.name, parentTitle: parent.title, text }),
-    memberId: null,
-    // Whoever asked for it in the parent asks in the child too.
-    onBehalfOf: await askedBy(db, parent.id),
-  })
+  let outcome
+  try {
+    outcome = await promptThread(
+      db,
+      scope,
+      thread,
+      {
+        text: parentMessage({ from: teammate.name, parentTitle: parent.title, text }),
+        memberId: null,
+        // Whoever asked for it in the parent asks in the child too.
+        onBehalfOf: await askedBy(db, parent.id),
+        ...(projectTask ? { messageId: randomUUID() } : {}),
+      },
+      { projectTask },
+    )
+  } catch (error) {
+    if (projectTask && error instanceof HTTPException) return { error: error.message }
+    throw error
+  }
   if (outcome === 'offline') return { error: "That child thread's computer is offline." }
   // Taken in: it works again, and its parent waits for it again. The tree's cap is on new
   // sub-threads only (start_child), never on one that goes on with its work (docs/sub-threads.md).
@@ -1834,6 +1906,20 @@ export async function handleChildCall(
 ): Promise<object | { error: string }> {
   const actor: Actor = { type: 'teammate', id: teammate.id }
 
+  if (
+    op.name === 'project_requests' ||
+    op.name === 'update_project_work' ||
+    op.name === 'create_project_task' ||
+    op.name === 'update_project_task' ||
+    op.name === 'project_tasks'
+  ) {
+    if (!isChat(session)) return { error: 'Only a project chat can manage project work.' }
+    if (await chatHeld(scope.workspaceId, session.startedByMemberId)) return { error: HOLD_MESSAGE }
+    if (op.name === 'project_tasks') return projectTasks(db, session.id, op)
+    if (op.name === 'project_requests') return projectRequests(session, op.before)
+    if (session.chatPause) return { error: 'This chat is paused.' }
+    return changeTask(db, scope, session, op)
+  }
   if (op.name === 'report') {
     if (!session.parentId || session.side)
       return {
@@ -1901,6 +1987,7 @@ export async function handleChildCall(
           select: {
             ...CHILD_SELECT,
             startedByMemberId: true,
+            chatOfProjectId: true,
             othersMayPrompt: true,
             computerId: true,
           },
@@ -1951,7 +2038,12 @@ export async function handleChildCall(
     if (!own) {
       const access = await db.session.findFirst({
         where: { id: child.id },
-        select: { startedByMemberId: true, othersMayPrompt: true, computerId: true },
+        select: {
+          startedByMemberId: true,
+          chatOfProjectId: true,
+          othersMayPrompt: true,
+          computerId: true,
+        },
       })
       if (!access || !(await peopleMayWrite(db, session, access)))
         return {
@@ -1979,9 +2071,22 @@ export async function handleChildCall(
         where: { sessionId: child.id, followerId: session.id, endedAt: null },
       })) > 0
     const report = reportOf(child.report)
+    // Read here whole: a project chat is not woken for it again.
+    if (own?.reportDeliveredAt && report && isChat(session))
+      await reportRead(db, session.id, reportSource(child.id, own.reportDeliveredAt))
     const verdict = verdicts.get(child.id)
+    const assignment =
+      own && isChat(session)
+        ? await db.projectChatTask.findFirst({
+            where: { chatId: session.id, threadId: child.id },
+            select: { work: true },
+          })
+        : null
     return {
       ...(own ? brief(child) : followedBrief(child, following)),
+      ...(own && isChat(session)
+        ? { work: workOf(assignment?.work ?? own.chatWork, session.id) }
+        : {}),
       // A review's verdict, ahead of its report's words.
       ...(verdict ? { verdict: verdictLine(verdict) } : {}),
       ...(report ? { report: { status: report.status, summary: report.summary } } : {}),
@@ -2059,7 +2164,15 @@ export async function handleChildCall(
         `This sub-thread is ${level} levels deep, the most Brigade allows: do the work here, or say ` +
         'in your report what else is needed.',
     }
-  if ((await firedInARow(db, session.id)) >= WAKEUPS_IN_A_ROW)
+  const chat = isChat(session)
+  if ((op.model || op.effort) && !chat)
+    return { error: 'model and effort are only for the threads a project chat starts.' }
+  // A project chat has its own limits: its threads' reports are its work, not it checking again.
+  if (chat) {
+    if (await chatHeld(scope.workspaceId, session.startedByMemberId)) return { error: HOLD_MESSAGE }
+    const refused = await startRefusal(db, session)
+    if (refused) return { error: refused }
+  } else if ((await firedInARow(db, session.id)) >= WAKEUPS_IN_A_ROW)
     return {
       error:
         `You were woken ${WAKEUPS_IN_A_ROW} times in a row in this thread with no word from a person. ` +
@@ -2080,10 +2193,22 @@ export async function handleChildCall(
       : await db.teammate.findFirst({ where: { id: teammate.id } })
   if (!assignee) return { error: await noSuchTeammate(db, ref ?? teammate.name) }
   const parent = await loadThread(db, session.id)
-  const login = loginOf(assignee.harness, assignee.model)
+  const run = op.model ? toolRun(assignee.harness, op.model) : null
+  if (run && 'error' in run) return run
+  if (run) {
+    const features = await featuresOfMember(session.startedByMemberId, scope.workspaceId)
+    if (!harnessOpen(features, run)) return { error: harnessClosed(run, features) }
+  }
+  /** What it runs on: the model asked for it, else its teammate's own. */
+  const runs = run ?? assignee
+  const login = loginOf(runs.harness, runs.model)
   // Where it runs: its parent's computer, or one chosen, refused at once with why.
-  const target = await childComputer(db, scope, session, parent.computer, op.computer, assignee)
+  const target = await childComputer(db, scope, session, parent.computer, op.computer, runs)
   if ('error' in target) return target
+  if (run && !(await takesThreadRun(scope.workspaceId, target.computer.id)))
+    return {
+      error: `Brigade on ${target.computer.name} is too old to run a thread on another model than its teammate's: start it without \`model\`.`,
+    }
   // The files it is handed: its parent's runner sent them first, from this thread.
   const files = op.files?.length ? [...new Set(op.files)] : []
   if (
@@ -2093,11 +2218,45 @@ export async function handleChildCall(
     })) !== files.length
   )
     return { error: 'A file for this sub-thread was not found here: call start_child again.' }
-  const each = op.wake === 'each'
+  // A project chat hears each of its threads as it reports.
+  const each = chat || op.wake === 'each'
   const awaited = op.wait && !each
   const rootId = session.rootId ?? (session.parentId ? await treeRoot(db, session) : session.id)
-  // One start at a time in a tree, counted and started under its lock: two at once never both
-  // take the last place.
+  const underChat = chat || !!(session.parentId && (await chatAtTop(db, rootId)))
+  if (!chat && (op.requestIds || op.expected || op.dependsOn || op.taskId || op.taskVersion))
+    return { error: 'Only a project chat can delegate a project request.' }
+  if (op.taskVersion && !op.taskId) return { error: 'Supply taskId with taskVersion.' }
+  const task = op.taskId
+    ? (await taskRows(db, session.id)).find((t) => t.id === op.taskId)
+    : undefined
+  if (op.taskId && (!task || task.version !== op.taskVersion))
+    return { error: 'Read project_tasks for the current task ID and version.' }
+  if (task?.threadId)
+    return {
+      error: 'This task already has a worker. Use return_to_thread if needed, then message_thread.',
+    }
+  if (task && !task.work.requestIds.length)
+    return { error: 'Link the owner’s request IDs to the task before delegating.' }
+  if (task && (op.requestIds || op.expected || op.dependsOn))
+    return { error: 'Change the task first. Delegation uses its saved brief and request IDs.' }
+  const source = chat
+    ? await requestContext(session, task?.work.requestIds ?? op.requestIds)
+    : undefined
+  if (source && 'error' in source) return { error: source.error! }
+  const words = source?.words
+  const work =
+    task?.work ??
+    (source
+      ? {
+          chatId: session.id,
+          requestIds: source.ids,
+          goal: op.title,
+          expected: op.expected ?? op.instructions.slice(0, 500),
+          decisions: [],
+          dependsOn: op.dependsOn ?? [],
+        }
+      : undefined)
+  const instructions = taskInstructions(op.instructions, task?.work)
   // The tree's cap is checked with the sub-thread's row, under the tree's lock, in one short
   // transaction (startThread's guard): two starts at once never both take the last place.
   let working = 0
@@ -2113,14 +2272,16 @@ export async function handleChildCall(
           ? session.accountId
           : null,
       title: op.title,
+      ...(work ? { chatWork: work } : {}),
       text: childPrompt({
         from: teammate.name,
         parentTitle: session.title,
-        instructions: op.instructions,
+        instructions,
         inputs: {
           ...(op.repos?.length ? { repos: op.repos } : {}),
           ...(target.computer.id !== parent.computer.id ? { computer: target.computer.name } : {}),
         },
+        ...(words ? { personWords: words } : {}),
       }),
       ...(files.length ? { attachmentIds: files } : {}),
       origin: {
@@ -2133,24 +2294,62 @@ export async function handleChildCall(
         ...(handoff.key !== undefined ? { playbookTeammate: handoff.key } : {}),
       },
       projectId: session.projectId,
-      effort: (parent.effort as never) ?? null,
+      effort: op.effort ?? (parent.effort as never) ?? null,
+      ...(run ? { run } : {}),
       // Started on Chief's word: the child's work goes on it too (src/chief-answers.ts).
       chiefWord: session.chiefWordSeq != null,
       guard: {
         lock: `tree:${rootId}`,
+        undoAssignment: work ? (id) => undoAssignment(db, session, id, task) : undefined,
+        assign: work ? (tx, id) => assignTask(tx, session, id, work, task) : undefined,
         check: async (tx) => {
+          // A handoff can change both the root and the depth while tools select a computer.
+          if (
+            !(await tx.session.findFirst({
+              where: { id: session.id, parentId: session.parentId, rootId: session.rootId },
+              select: { id: true },
+            }))
+          )
+            return 'This thread changed parents. Try again.'
           working = await treeAtWork(tx, rootId)
+          if (underChat) {
+            const top = await tx.session.findFirst({
+              where: { id: rootId, chatOfProjectId: { not: null } },
+              select: {
+                id: true,
+                chatPause: true,
+                status: true,
+                workspace: { select: { projectChatsPaused: true } },
+              },
+            })
+            if (!top || top.workspace.projectChatsPaused) return 'Project chats are paused.'
+            if (chat) {
+              const refusal = await startRefusal(tx, top)
+              if (refusal) return refusal
+            }
+            return chatTreeFull(tx, rootId, session.id)
+          }
           return working >= SUBTHREADS_AT_WORK ? treeFull(working) : null
         },
       },
     })
-    if (outcome === 'offline')
+    if (outcome === 'offline') {
+      if (chat) await parentChanged(scope, session.id)
+      const current = task
+        ? await db.projectChatTask.findFirst({
+            where: { id: task.id, chatId: session.id },
+            select: { id: true, version: true },
+          })
+        : null
       return {
+        ...(current ? { taskId: current.id, taskVersion: current.version } : {}),
         error: `${target.computer.id === parent.computer.id ? 'This computer' : target.computer.name} is offline; the sub-thread could not start.`,
       }
+    }
     await parentChanged(scope, session.id)
     return {
       threadId: thread.id,
+      ...(chat ? { taskId: task?.id ?? thread.id, taskVersion: (task?.version ?? 0) + 1 } : {}),
       title: thread.title,
       teammate: assignee.name,
       level: level + 1,
@@ -2228,10 +2427,16 @@ export const inTree = (rootId: string) =>
  * request, which Brigade starts (one per pull request, its looks capped by REVIEW_LOOKS): the cap is
  * on the work teammates hand out, and a review is never refused for it.
  */
-export async function treeAtWork(db: Pick<ScopedDb, 'session'>, rootId: string) {
+export async function treeAtWork(
+  db: Pick<ScopedDb, 'session'>,
+  rootId: string,
+  /** Only those right under this thread of the tree. */
+  under?: string,
+) {
   return db.session.count({
     where: {
       ...inTree(rootId),
+      ...(under ? { parentId: under } : {}),
       origin: 'child',
       reviewsOf: { none: {} },
       reportDeliveredAt: null,

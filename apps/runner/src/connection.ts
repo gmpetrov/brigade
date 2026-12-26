@@ -199,6 +199,7 @@ export class Connection {
       const extra = await this.hello().catch(() => ({}))
       this.send({
         ...extra,
+        replayThrough: this.outbox.replayThrough(),
         type: 'hello',
         protocolVersion: PROTOCOL_VERSION,
         version: VERSION,

@@ -72,7 +72,7 @@ import {
   type Transcript,
 } from './harness/index.js'
 import { EventFiles } from './event-files.js'
-import { Outbox } from './outbox.js'
+import { arrivalOf, Outbox } from './outbox.js'
 import { SeenCommands } from './seen-commands.js'
 import { imageStore } from './reply-images.js'
 import { bundleStore, cleanStaging, libraryMessage, uploadForTeammate } from './uploads.js'
@@ -626,7 +626,8 @@ async function start() {
   /** The first welcome's taking up of what the runner before this one left, then its stops. */
   let settling: Promise<void> | undefined
   const onCommand = async (message: ApiToRunner) => {
-    if ('thread' in message) arrive(message.thread)
+    const arrival = arrivalOf(message)
+    if (arrival) arrive(arrival)
     switch (message.type) {
       case 'welcome': {
         // What sign-ins could not say while away (its hello kept them).
@@ -671,8 +672,6 @@ async function start() {
         return threads.closeLost(message.runningThreads ?? [], last)
       }
       case 'thread.settle':
-        // Numbered after the thread's history here, as a spec's arrival does.
-        arrive(message)
         return threads.settleApproval(message)
       case 'thread.prompt':
       case 'thread.approval':
@@ -682,7 +681,7 @@ async function start() {
       case 'thread.queued':
       case 'thread.retry':
         try {
-          threads.handle(message)
+          threads.handle(message, (sessionId) => outbox.unacknowledgedFor(sessionId))
         } catch (error) {
           connection.send({
             type: 'command.failed',

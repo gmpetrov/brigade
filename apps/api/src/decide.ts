@@ -11,9 +11,11 @@ import {
   type Question,
   type QuestionAnswer,
   type ThreadAttachmentRef,
+  type ThreadPrompt,
   type TicketAnswer,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
+import { checkDecision } from './project-chat-hold.js'
 import { mayWrite } from './account-sharing.js'
 import { usableIn } from './apps.js'
 import { audit } from './audit.js'
@@ -34,7 +36,7 @@ import { decideActivation } from './playbooks.js'
 import { decideSkillProposal } from './skills.js'
 import { decideMissionAction, type MissionActionPayload } from './initiatives.js'
 import { loadThread, noteAsker, specFor, teammateIn } from './thread-spec.js'
-import { handBack, joinThread, promptThread } from './work.js'
+import { handBack, joinThread, promptThread, resumeProjectInputs } from './work.js'
 
 /**
  * A person answers the harness's question. Answers go to the thread as its
@@ -58,6 +60,7 @@ export async function answerQuestion(
     throw new HTTPException(403, {
       message: 'Only who may write in the thread, or an admin, can answer',
     })
+  await checkDecision(ticket.session)
   if (answer.action !== 'declined') {
     const questions = new Map((payload.questions ?? []).map((q) => [q.id, q]))
     for (const [id, a] of Object.entries(answer.answers)) {
@@ -79,7 +82,8 @@ export async function answerQuestion(
     }
   }
   const thread = await loadThread(db, ticket.sessionId)
-  // What they answer the teammate goes on with (a decline's note too): they ask in it too.
+  // A refused answer must not change who has asked in the thread.
+  await resumeProjectInputs(db, thread, scope.memberId)
   if (answer.action !== 'declined' || answer.note?.trim())
     await noteAsker(db, thread.id, scope.memberId)
   const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {
@@ -115,7 +119,12 @@ export async function answerQuestion(
  */
 export function mayAnswer(
   scope: WorkspaceScope,
-  thread: { startedByMemberId: string; othersMayPrompt: boolean; computer: { kind: string } },
+  thread: {
+    startedByMemberId: string
+    chatOfProjectId: string | null
+    othersMayPrompt: boolean
+    computer: { kind: string }
+  },
 ) {
   return scope.role === 'owner' || scope.role === 'admin' || mayWrite(thread, scope)
 }
@@ -138,6 +147,7 @@ export async function answerTicket(scope: WorkspaceScope, ticketId: string, answ
     throw new HTTPException(403, {
       message: 'Only who may write in the thread, or an admin, can answer',
     })
+  await checkDecision(ticket.session)
   // One answer at a time: two at once (an approval and a decline from two windows) would both
   // give what theirs gives, whichever closes the ticket. The ticket is taken first, and let go
   // if the answer does not go.
@@ -343,6 +353,9 @@ async function answerClaimed(
       for (const teammateId of new Set(teammates))
         credentialHolders.push({ credentialId, teammateId })
   }
+  // A workspace admin can grant access but cannot resume another
+  // member's pending project work. Resolve that before changing access.
+  await resumeProjectInputs(db, thread, scope.memberId)
   for (const [i, account] of accounts.entries())
     await grantAccount(db, scope, holders[i]!.id, account, grants[i]!.app.scope)
   for (const [i, grant] of libraryGrants.entries())
@@ -682,6 +695,7 @@ type TicketPayload = {
   asks?: Ask[]
   /** A turn held back by a cap, and who answers it. */
   pending?: {
+    projectTask?: ThreadPrompt['projectTask']
     text: string
     memberId: string | null
     teammateIds?: string[]
@@ -764,6 +778,8 @@ export async function resolveTicket(
   })
   if (!ticket) throw new HTTPException(404, { message: 'Ticket not found or already resolved' })
   const payload = ticket.payload as TicketPayload
+  if (ticket.session && (ticket.type === 'cap' || ticket.type === 'approval'))
+    await checkDecision(ticket.session)
   const isAdmin = scope.role === 'owner' || scope.role === 'admin'
   const isStarter = ticket.session?.startedByMemberId === scope.memberId
   const actor = { type: 'member' as const, id: scope.memberId }
@@ -780,7 +796,39 @@ export async function resolveTicket(
     if (payload.connectionId) {
       return { ok: true, live: await decideTicket(scope, ticket.id, input) }
     }
-    await close(input.approved ? 'approved' : 'denied')
+    const assignment = payload.pending?.projectTask
+    if (input.approved && assignment && ticket.sessionId && payload.pending) {
+      // The open ticket reserves the worker. Notes or priority may have changed
+      // since the cap was reached. Recheck this snapshot when queuing the command
+      // and close the ticket in that same transaction (keepCommand).
+      const thread = await loadThread(db, ticket.sessionId)
+      const task = await db.projectChatTask.findFirst({
+        where: {
+          id: assignment.id,
+          chatId: assignment.chatId,
+          threadId: thread.id,
+          state: 'delegated',
+        },
+        select: { version: true },
+      })
+      if (!task) throw new HTTPException(409, { message: 'This task has changed hands.' })
+      const sent = await promptThread(db, scope, thread, payload.pending, {
+        skipCaps: true,
+        commandId: 'project-cap-' + ticket.id,
+        projectTask: {
+          ...assignment,
+          version: task.version,
+          capApproval: { ticketId: ticket.id, memberId: scope.memberId },
+        },
+      })
+      if (sent === 'offline')
+        throw new HTTPException(409, {
+          message: 'That computer is offline. Try again when it connects.',
+        })
+    } else {
+      const closed = await close(input.approved ? 'approved' : 'denied')
+      if (!closed.count) throw new HTTPException(409, { message: 'This cap was already decided.' })
+    }
     await audit({
       ...scope,
       actor,
@@ -789,6 +837,12 @@ export async function resolveTicket(
       ...(input.reason ? { data: reason } : {}),
     })
     if (!ticket.sessionId) return { ok: true, live: false }
+    if (assignment) {
+      // Only the follow-up was held. Denying it must not end a live turn
+      // or undo the status reported by one that has finished meanwhile.
+      void hubs.get(scope.workspaceId).notifyList('tickets.updated')
+      return { ok: true, live: true }
+    }
     const thread = await loadThread(db, ticket.sessionId)
     if (input.approved && payload.pending) {
       const { commandId, ...pending } = payload.pending
@@ -876,6 +930,7 @@ export async function resolveTicket(
     if (!ticket.sessionId || !payload.approvalId)
       throw new HTTPException(409, { message: 'This approval has no thread' })
     const thread = await loadThread(db, ticket.sessionId)
+    await resumeProjectInputs(db, thread, scope.memberId)
     // Allowed, or told why not: they ask in it too.
     if (input.approved || input.reason) await noteAsker(db, thread.id, scope.memberId)
     const sent = await hubs.get(thread.computer.workspaceId).dispatch(thread.computer, {

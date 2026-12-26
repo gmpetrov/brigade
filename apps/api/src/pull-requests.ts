@@ -2257,7 +2257,7 @@ async function reportUnread(
       kind: 'report',
       sourceId: reportSource(row.sessionId, thread.reportDeliveredAt),
     },
-    select: { id: true, status: true },
+    select: { id: true, status: true, batchId: true },
   })
   // None: delivered before its wake-up kept reportSource (deliverReport stores both at once), as
   // auto-merge then did not wait for it. Not held, as before.
@@ -2270,7 +2270,7 @@ async function reportUnread(
     where: {
       sessionId: thread.parentId,
       type: 'message.user',
-      data: { path: ['messageId'], equals: wakeupMessageId(wakeup.id) },
+      data: { path: ['messageId'], equals: wakeupMessageId(wakeup.batchId ?? wakeup.id) },
     },
     orderBy: { seq: 'desc' },
     select: { seq: true },

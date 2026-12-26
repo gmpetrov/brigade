@@ -190,6 +190,7 @@ import { backgroundTasks, backgroundWait, reportWaitsFor } from './background.js
 import { StallWatch, WORK_STALL_MS } from './stall.js'
 import {
   answerMessageTool,
+  chatTools,
   ASK_USER_TOOL,
   appTools,
   boardTools,
@@ -295,8 +296,8 @@ export type ThreadInput =
   /** The computer stopped during a turn: continue it. `text`: what was said since, if anything. */
   | { kind: 'resume'; text: string }
   | { kind: 'approval'; approvalId: string; approved: boolean; reason?: string }
-  | { kind: 'answer'; questionId: string; answer: QuestionAnswer }
-  | { kind: 'ticket'; requestId: string; answer: TicketAnswer }
+  | { kind: 'answer'; questionId: string; answer: QuestionAnswer; projectInputId?: string }
+  | { kind: 'ticket'; requestId: string; answer: TicketAnswer; projectInputId?: string }
 
 /** A person's answer to a question or a ticket. */
 type AnswerInput = Extract<ThreadInput, { kind: 'answer' | 'ticket' }>
@@ -611,6 +612,20 @@ function createAgent(
               toolHints: Object.fromEntries(
                 [
                   ...ALWAYS_LOADED,
+                  // A project chat's lead uses these in nearly every turn.
+                  ...(spec.chat
+                    ? [
+                        ...Object.keys(chatTools),
+                        'create_project_task',
+                        'project_tasks',
+                        'update_project_task',
+                        'project_requests',
+                        'update_project_work',
+                        'start_child',
+                        'read_child',
+                        'message_thread',
+                      ]
+                    : []),
                   ...machineToolsInView(spec, machine),
                   ...(chief ? [PROPOSE_TEAM_TOOL] : []),
                   // A pass's ways out, loaded with no tool search before them.
@@ -668,7 +683,7 @@ function createAgent(
         // Threads it starts at the top, and writes in later; a playbook's run starts none outside it
         // and writes only in its children (the API refuses them too).
         ...defer(
-          startedThreadTools(callSchedule, { playbook: !!spec.playbook }),
+          startedThreadTools(callSchedule, { playbook: !!spec.playbook, chat: !!spec.chat }),
           'brigade_threads',
           'Start standalone threads and send messages to other threads.',
         ),
@@ -708,10 +723,22 @@ function createAgent(
             child: !!spec.parent,
             follow: spec.playbook ? !spec.playbook.dryRun : !!spec.tree,
             ...(spec.tree && !spec.playbook?.dryRun ? { tree: spec.tree } : {}),
+            ...(spec.chat ? { chat: true } : {}),
           }),
           'brigade_children',
           'Sub-threads: start, list, read, cancel and follow child threads.',
-          REPORT_ONLY,
+          // A lead starts and answers threads in nearly every turn.
+          spec.chat
+            ? new Set([
+                'start_child',
+                'read_child',
+                'project_requests',
+                'update_project_work',
+                'create_project_task',
+                'project_tasks',
+                'update_project_task',
+              ])
+            : REPORT_ONLY,
         ),
         // Reviews of its pull requests, a child thread's too, which reports once its review is done; a
         // playbook decides.
@@ -770,7 +797,8 @@ function createAgent(
         ...doneTools(callSchedule, {
           child: !!spec.parent,
           playbook: !!spec.playbook,
-          scheduled: spec.origin === 'schedule',
+          // Nor a project's chat, which goes on for as long as the project does.
+          scheduled: spec.origin === 'schedule' || !!spec.chat,
         }),
         // Previews run a checked-out repo or an app built in the thread folder.
         ...defer(
@@ -826,7 +854,7 @@ function createAgent(
         // person cannot go on under a new bridge (the ACP adapter replays it only through the
         // bridge it ran under), so it never waits on one. On Claude Code, questions do too
         // (asksOpenAtOnce); its tickets wait.
-        ...asksAtOnce(spec.teammate.harness, openAsk, closedApps),
+        ...asksAtOnce(spec.teammate.harness, openAsk, closedApps, !!spec.chat),
         // show_widget, preview_widget and widget_guide (widget-tools.ts).
         ...defer(
           widgetTools(library.widgets),
@@ -835,6 +863,8 @@ function createAgent(
         ),
         // A person's message given to the running turn, answered at once (steeredText in threads.ts).
         [ANSWER_MESSAGE_TOOL]: answerMessageTool,
+        // A project chat's lead (docs/project-chat.md): what it says in a turn no person started.
+        ...(spec.chat ? chatTools : {}),
         // Replies and choices are blocks in the reply (replyCard); the team, with its long instructions, a tool.
         ...(chief ? { [PROPOSE_TEAM_TOOL]: proposeTeamTool } : {}),
         // Chief writes people's rules with them.
@@ -970,6 +1000,9 @@ export const agentKey = (spec: ThreadSpec) =>
     ...(spec.machine ? ['machine'] : []),
     // Device simulator tools come and go with the devices feature flag; left out when off.
     ...(spec.devices ? ['devices'] : []),
+    // A project's chat, whose lead has tools and instructions of its own; its roster changes each
+    // turn and comes with it. Left out elsewhere, as before it.
+    ...(spec.chat ? ['chat'] : []),
     // Its harness: a teammate moved to another one gets a new agent. Left out for Claude Code.
     ...harnessKey(spec),
     // The thread's own model (picked in its composer), from the next turn on. Left out when none.
@@ -1280,7 +1313,11 @@ export class HarnessThread {
      * A limit that says not when it ends fails the turn (RATE_LIMITED), for Threads to try it
      * again later, rather than pause it: Threads has tries left for it.
      */
-    options: { retryLimits?: boolean } = {},
+    options: {
+      retryLimits?: boolean
+      /** A project chat's turn no person's message started (Seat.news): it may end with no reply. */
+      news?: boolean
+    } = {},
   ): Promise<TurnOutcome> {
     this.spec = spec
     this.toolStats = { calls: 0, errors: 0 }
@@ -1299,7 +1336,10 @@ export class HarnessThread {
       input = { kind: 'prompt', text: `${ASKED}\n\n${this.saved.asked}\n\n${input.text}` }
     // An approval, an answer or a ticket goes on with the turn it paused.
     if (input.kind === 'prompt')
-      this.replies.start(startedByPerson(spec) && !spec.private && canSaveToLibrary(spec))
+      this.replies.start(
+        startedByPerson(spec) && !spec.private && canSaveToLibrary(spec),
+        options.news,
+      )
     else if (input.kind === 'resume') this.replies.resume()
     if (spec.moved && this.saved?.movedAt !== spec.moved.at) await this.arrive(spec.moved)
     let handoff: string | undefined
@@ -1762,7 +1802,9 @@ export class HarnessThread {
     if (id === undefined || !call) return undefined
     // Only an ask that returned at once (createAgent): Antigravity's and Codex's, Claude Code's
     // questions. One its turn waits on is answered as the call's result.
-    if (!asksOpenAtOnce(this.spec.teammate.harness).has(bareToolName(call.toolName)))
+    if (
+      !asksOpenAtOnce(this.spec.teammate.harness, !!this.spec.chat).has(bareToolName(call.toolName))
+    )
       return undefined
     const shown = this.keepAsk({ toolCallId: id, toolName: call.toolName, input: call.input }).then(
       () => true,
@@ -2481,7 +2523,10 @@ export class HarnessThread {
       this.reasoning,
       () => this.answering(),
       // A child reports, a playbook's run ends with its report, a schedule's run with its turn.
-      !this.spec.parent && !this.spec.playbook && this.spec.origin !== 'schedule',
+      !this.spec.parent &&
+        !this.spec.playbook &&
+        this.spec.origin !== 'schedule' &&
+        !this.spec.chat,
       () => this.spec.closedApps,
       this.textIds,
       (id) => `${randomUUID()}:${id}`,

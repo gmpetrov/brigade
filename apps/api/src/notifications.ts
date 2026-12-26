@@ -254,6 +254,7 @@ export async function workspaceItems(scope: Scope, members: Recipient[], now: Da
           },
           select: {
             at: true,
+            data: true,
             session: {
               select: {
                 ...thread.select,
@@ -484,7 +485,11 @@ export async function workspaceItems(scope: Scope, members: Recipient[], now: Da
     })
   }
   // A thread's latest turn only: one notification per thread.
-  const latest = new Map(turns.map((turn) => [turn.session.id, turn]))
+  const latest = new Map(
+    turns
+      .filter((t) => (t.data as { quiet?: boolean } | null)?.quiet !== true)
+      .map((turn) => [turn.session.id, turn]),
+  )
   // In a thread others write in, the reply is also news for whoever asked for it last.
   const askers = await latestAskers([...latest.keys()], now)
   for (const turn of latest.values()) {

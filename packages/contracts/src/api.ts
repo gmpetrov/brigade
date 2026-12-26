@@ -417,6 +417,15 @@ export const StartThread = z
      * thread, whose id comes back, rather than a second one.
      */
     setup: z.literal(true).optional(),
+    /**
+     * The member's chat of `projectId` (docs/project-chat.md, the project_chat feature): one per
+     * member and project, whose teammate leads the work there.
+     */
+    projectChat: z.literal(true).optional(),
+  })
+  .refine((v) => !v.projectChat || !!v.projectId, {
+    path: ['projectId'],
+    message: 'A project chat needs its project',
   })
   .refine(hasContent, { path: ['text'], message: 'Write a message or attach a file' })
 
@@ -659,6 +668,8 @@ export const ApiToBrowser = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('thread.updated'),
     sessionId: z.string(),
+    /** Lets the lead refresh even before a new worker appears in its list. */
+    rootId: z.string().optional(),
     status: z.string(),
     /** Its computer changed, or a move to another started or ended: fetch the thread again. */
     moved: z.boolean().optional(),

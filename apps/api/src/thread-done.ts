@@ -246,6 +246,7 @@ export async function completeThread(
     parentId: string | null
     /** A side chat (src/side-chats.ts) is declared done as a thread at the top is. */
     side?: boolean
+    chatOfProjectId?: string | null
     playbookRunId: string | null
     updatedAt: Date
   },
@@ -256,6 +257,8 @@ export async function completeThread(
     return {
       error: 'A child thread is not declared done: call `report` with what you found, once.',
     }
+  if (session.chatOfProjectId)
+    return { error: 'A project chat is never done: it goes on with its project. Just reply.' }
   if (session.playbookRunId)
     return { error: "A playbook's run ends with playbook_report, not complete_thread." }
   if (session.origin === 'schedule')

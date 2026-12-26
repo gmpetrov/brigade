@@ -27,6 +27,7 @@ import type {
   PlaybookHomeLine,
   PlaybookPromotionPayload,
   ChiefDecisionView,
+  ChatPause,
   GoalView,
   PullReview,
   ResumeUsagePausedResult,
@@ -637,6 +638,10 @@ export type ThreadSummary = {
   /** Where it runs: the workspace computer, or a member's own machine. */
   computer: { kind: string; name: string }
   projectId: string | null
+  /** The project it is the chat of (docs/project-chat.md), of the member who started it. */
+  chatOfProjectId?: string | null
+  /** What started it: a person's own thread can go to their project chat. */
+  origin?: 'member' | 'trigger' | 'schedule' | 'child'
   createdAt: string
   /** People's messages after the first, and the teammates' answers. */
   replies: number
@@ -822,6 +827,8 @@ export type Thread = Omit<ThreadSummary, 'teammates' | 'replies' | 'lastReplyAt'
   schedule: { id: string; title: string } | null
   /** The thread it was started from: it reports there, and is shown there rather than in the sidebar. */
   parent: { id: string; title: string } | null
+  /** A project's chat: why its threads' news is held, while it is. */
+  chatPause?: ChatPause | null
   /** Other threads its report wakes too (follow_thread), oldest first. */
   followers: { id: string; title: string }[]
   /**

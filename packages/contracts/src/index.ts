@@ -41,6 +41,7 @@ export * from './previews.js'
 export * from './preview-elements.js'
 export * from './element-select.js'
 export * from './projects.js'
+export * from './project-chat.js'
 export * from './pulls.js'
 export * from './repositories.js'
 export * from './reviews.js'
@@ -179,8 +180,12 @@ export * from './widgets.js'
  * 70: restart-resumed automatic retries (RETRY_RESUME_PROTOCOL): welcome.retries carries failed
  *     threads whose latest error said `retrying: true` so a runner or computer restart during a
  *     backoff wait, memory wait, or folder restore does not strand them in failed.
+ * 71: project chats (PROJECT_CHAT_PROTOCOL, docs/project-chat.md): ThreadSpec.chat, its lead's
+ *     message_user and end_turn tools, message.done's `said` and turn.completed's `quiet`.
  */
-export const PROTOCOL_VERSION = 70
+export const PROTOCOL_VERSION = 71
+/** Runners from this version on run a project's chat; none is started on an older one. */
+export const PROJECT_CHAT_PROTOCOL = 71
 /** Runners from this version on resume pending automatic retries sent in welcome.retries. */
 export const RETRY_RESUME_PROTOCOL = 70
 /** Require explicit support for endpoint turns, separate from account management. */

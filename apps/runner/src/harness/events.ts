@@ -3,6 +3,7 @@
 import { BRIGADE_CALL_TOOL, unwrapProxyCall } from './antigravity-tools.js'
 import {
   ANSWER_MESSAGE_TOOL,
+  MESSAGE_USER_TOOL,
   Ask,
   bareToolName,
   COMPLETE_THREAD_TOOL,
@@ -759,17 +760,21 @@ export class EventMapper {
         this.toolCalls.set(part.toolCallId, { toolName, input })
         // An answer to a person's message given to the turn: the teammate's message, which
         // answers the one given to it last, word for word. Without an answer, an error step.
+        // What a project chat's lead tells the person in a turn their message did not start: its
+        // message too, marked as what that turn says to them.
+        const said = bareToolName(toolName) === MESSAGE_USER_TOOL
         const answer =
-          bareToolName(toolName) === ANSWER_MESSAGE_TOOL ? answerText(input) : undefined
+          said || bareToolName(toolName) === ANSWER_MESSAGE_TOOL ? answerText(input) : undefined
         if (answer) {
           this.answers.add(part.toolCallId)
-          const answers = this.steered()
+          const answers = said ? undefined : this.steered()
           return this.emit({
             at,
             type: 'message.done',
             id: part.toolCallId,
             text: answer,
             ...(answers ? { answers } : {}),
+            ...(said ? { said: true as const } : {}),
           })
         }
         // The harness's own question tool: a person answers, then the turn continues.

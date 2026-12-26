@@ -23,6 +23,7 @@ import { CHIEF_SOURCE, wakeupCommandId } from './chief-order.js'
 import { dueDryRuns, settleOverdueDryRuns } from './playbook-dry-runs.js'
 import { promptThread } from './work.js'
 import { GOAL_SOURCE, goalOpenIn } from './goals.js'
+import { CHAT_HELD, flushInbox, goesAlone, isChat } from './project-chat.js'
 
 type WakeupOperation = Extract<
   ScheduleOperation,
@@ -83,14 +84,14 @@ export async function wakeupHold(db: ScopedDb, sessionId: string) {
   const last = await db.wakeup.findFirst({
     where: { ...own, status: 'fired', firedAt: { gt: new Date(Date.now() - UNSHOWN_HOLD_MS) } },
     orderBy: { firedAt: 'desc' },
-    select: { id: true },
+    select: { id: true, batchId: true },
   })
   if (!last) return false
   const shown = await db.sessionEvent.findFirst({
     where: {
       sessionId,
       type: 'message.user',
-      data: { path: ['messageId'], equals: wakeupMessageId(last.id) },
+      data: { path: ['messageId'], equals: wakeupMessageId(last.batchId ?? last.id) },
     },
     select: { seq: true },
   })
@@ -108,7 +109,7 @@ export async function firedInARow(db: ScopedDb, sessionId: string) {
   const messages = await db.sessionEvent.findMany({
     where: { sessionId, type: 'message.user' },
     orderBy: { seq: 'desc' },
-    take: 50,
+    take: 150,
     select: { data: true, at: true },
   })
   const last = messages.find((m) => (m.data as { memberId?: string | null }).memberId)
@@ -119,6 +120,8 @@ export async function firedInARow(db: ScopedDb, sessionId: string) {
       status: 'fired',
       firedAt: { gt: last?.at ?? new Date(0) },
       OR: [{ sourceId: null }, { NOT: { sourceId: { startsWith: ACTION_SOURCE } } }],
+      // Nor what a project chat's threads report, which is its work (src/project-chat.ts).
+      NOT: { kind: 'report', session: { chatOfProjectId: { not: null } } },
     },
   })
 }
@@ -276,6 +279,8 @@ async function fire(wakeup: {
   const db = scoped(scope)
   const now = new Date()
   const thread = await loadThread(db, wakeup.sessionId)
+  // A project's chat takes all that waits for it at once, when its lead is at rest.
+  if (isChat(thread) && !goesAlone(wakeup.sourceId)) return flushInbox(thread.id)
   const settle = async (status: 'fired' | 'missed') => {
     const { count } = await db.wakeup.updateMany({
       where: { id: wakeup.id, status: 'pending' },
@@ -366,7 +371,7 @@ export async function fireNow(id: string) {
 export async function dueWakeups(now = new Date()) {
   const [wakeups, children, dryRuns] = await Promise.all([
     prisma.wakeup.findMany({
-      where: { status: 'pending', wakeAt: { lte: now } },
+      where: { status: 'pending', wakeAt: { lte: now }, session: { NOT: CHAT_HELD } },
       distinct: ['workspaceId'],
       select: { workspaceId: true },
     }),
@@ -381,16 +386,27 @@ export async function dueWakeups(now = new Date()) {
  * thread. Each minute, at its start, as schedules (src/jobs.ts).
  */
 export async function fireDueWakeups(workspaceId?: string) {
-  const due = await prisma.wakeup.findMany({
-    where: {
-      status: 'pending',
-      wakeAt: { lte: new Date() },
-      ...(workspaceId ? { workspaceId } : {}),
-    },
-    orderBy: { wakeAt: 'asc' },
-    take: 100,
-  })
-  for (const wakeup of due)
+  const pending = {
+    status: 'pending' as const,
+    wakeAt: { lte: new Date() },
+    ...(workspaceId ? { workspaceId } : {}),
+  }
+  // An offline or disabled lead can hold a whole batch. Reserve the usual
+  // capacity for other threads and give each chat one chance to drain its inbox.
+  const [due, chats] = await Promise.all([
+    prisma.wakeup.findMany({
+      where: { ...pending, session: { chatOfProjectId: null } },
+      orderBy: { wakeAt: 'asc' },
+      take: 100,
+    }),
+    prisma.wakeup.findMany({
+      where: { ...pending, session: { chatOfProjectId: { not: null }, NOT: CHAT_HELD } },
+      orderBy: { wakeAt: 'asc' },
+      distinct: ['sessionId'],
+      take: 100,
+    }),
+  ])
+  for (const wakeup of [...due, ...chats])
     await fire(wakeup).catch((error: unknown) =>
       console.error(`wake-up ${wakeup.id}: could not fire`, error),
     )

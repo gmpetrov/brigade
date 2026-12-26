@@ -47,6 +47,7 @@ import { threadSkills } from './skills.js'
 import { playbookAccount, threadPlaybook } from './playbooks.js'
 import { wantsMachine } from './preview-machines.js'
 import { appOpen, featuresOfMember } from './features.js'
+import { isChat, rosterOf } from './project-chat.js'
 import { gitAccess } from './git.js'
 import { specItems } from './lists.js'
 import { folderRules } from './library-folders.js'
@@ -645,6 +646,8 @@ export async function specFor(
       level: !thread.parent ? 0 : thread.parent.parentId ? 2 : 1,
       rootId: thread.rootId ?? thread.parent?.parentId ?? thread.parent?.id ?? thread.id,
     },
+    // A project's chat (docs/project-chat.md): what its threads are at, read anew for each prompt.
+    ...(isChat(thread) ? { chat: { roster: await rosterOf(db, thread.id) } } : {}),
     // Chief's answers in the person's name, by their pass: false when it is off, and the
     // instructions are as before.
     chiefAnswers,
@@ -834,6 +837,7 @@ export function requireMayPrompt(
   scope: WorkspaceScope,
   thread: {
     startedByMemberId: string
+    chatOfProjectId: string | null
     othersMayPrompt: boolean
     computer: { kind: string }
     controlledByMemberId: string | null

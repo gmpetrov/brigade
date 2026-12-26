@@ -138,3 +138,25 @@ test('file delivery checks local downloads only, once per answer', () => {
     assert.equal(watch.ask(), undefined)
   }
 })
+
+test('a project chat’s news turn that told the person, or had nothing to tell, owes no reply', () => {
+  const news = (...events: AgentEvent[]) => {
+    const watch = new ReplyWatch()
+    watch.start(false, true)
+    for (const event of events) watch.see(event)
+    return watch
+  }
+  const quiet = news(call('read_child'), call('end_turn'))
+  assert.equal(quiet.owes(), false)
+  assert.equal(quiet.ask(), undefined)
+  const said = { ...text('The page is up.'), said: true } as AgentEvent
+  assert.equal(news(call('message_user'), said, call('message_thread')).ask(), undefined)
+  // Neither: it is asked, as any turn.
+  assert.equal(news(call('read_child')).ask(), NO_REPLY)
+  // A person wrote meanwhile: they are answered.
+  const joined = news(call('end_turn'))
+  joined.steered()
+  assert.equal(joined.ask(), NO_REPLY)
+  // A turn the person started owes them a reply, whatever it called.
+  assert.equal(turn(call('end_turn')).ask(), NO_REPLY)
+})

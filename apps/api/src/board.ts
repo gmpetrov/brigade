@@ -121,6 +121,7 @@ const THREAD_SELECT = {
   archivedAt: true,
   projectId: true,
   startedByMemberId: true,
+  chatOfProjectId: true,
   othersMayPrompt: true,
   computer: { select: { kind: true } },
   teammate: { select: { id: true, name: true } },
@@ -313,6 +314,7 @@ export async function board(db: ScopedDb, scope: WorkspaceScope, now = new Date(
             scheduleId: true,
             schedule: { select: { id: true, title: true } },
             startedByMemberId: true,
+            chatOfProjectId: true,
             othersMayPrompt: true,
             computer: { select: { kind: true } },
             teammate: { select: { id: true, name: true } },
@@ -345,6 +347,7 @@ export async function board(db: ScopedDb, scope: WorkspaceScope, now = new Date(
   ])
   const mayClose = (t: {
     startedByMemberId: string | null
+    chatOfProjectId: string | null
     othersMayPrompt: boolean
     computer: { kind: string }
   }) => mayWrite(t, scope) || isAdmin(scope)
