@@ -69,6 +69,29 @@ test('its secrets, emails and home folders are removed first', { timeout: 60_000
 })
 
 test(
+  "an MCP server's address keeps its server alone: its key can be in the path",
+  { timeout: 60_000 },
+  async () => {
+    // The first two as Codex 0.177.1 writes them when the server does not answer.
+    const message = await exitWith(
+      [
+        '\x1b[33m WARN\x1b[0m post_message failed \x1b[3mendpoint_host\x1b[0m\x1b[2m=\x1b[0m"127.0.0.1" \x1b[3mendpoint_path\x1b[0m\x1b[2m=\x1b[0m"/mcp/private-auth-a"',
+        'ERROR worker quit: HttpRequest("error sending request for url (http://127.0.0.1:1/mcp/private-auth-b)")))',
+        'to wss://mcp.example.com/s/private-auth-c/sse?k=private-auth-d and https://user:p/private-auth-e@example.com/x',
+        'Url { scheme: "https", path: "/private-auth-f", query: None }',
+        'uri=/private-auth-g url="https://example.com/private-auth-h" HTTPS://EXAMPLE.com/private-auth-i',
+        'https://example.com/a@private-auth-j',
+        'at file:///opt/codex/bin/codex.js',
+      ].join('\n'),
+    )
+    assert.doesNotMatch(message, /private-auth/)
+    assert.match(message, /url \(http:\/\/127\.0\.0\.1:1\/\[redacted\]/)
+    assert.match(message, /wss:\/\/mcp\.example\.com\/\[redacted\] and/)
+    assert.match(message, /file:\/\/\/opt\/codex\/bin\/codex\.js$/)
+  },
+)
+
+test(
   'only the end of a long output is kept, from the start of a line',
   { timeout: 60_000 },
   async () => {

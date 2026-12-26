@@ -18,10 +18,10 @@ patchedDependencies:
     hash: 639b9de734e30eb03b6785b3aafe8269d664139c912b10032d4768d1c8d67016
     path: patches/@ai-sdk__harness-claude-code@1.0.212.patch
   '@ai-sdk/harness-codex@1.0.210':
-    hash: d05d12caf81fb83bb152710c0450c272abea359a8a48ce95e8b6bd0d34de492c
+    hash: 7b301c8607a23142c4fd6173789ce662aab2bb62370e6600f135c3d03b3293fc
     path: patches/@ai-sdk__harness-codex@1.0.210.patch
   '@ai-sdk/harness@1.0.208':
-    hash: d8b06d54ce29a3d1cc2d442fca54c397b93cca2e0f543455ee3ff00caaaa43db
+    hash: d33c4364d26490b2508f31706e60c90025329ea6e7ab986ad6ec651885decc8b
     path: patches/@ai-sdk__harness@1.0.208.patch
   '@blocknote/react@0.56.0':
     hash: 90b9d38e870da2cb008e8695c2fc7354575d7073902f432286ef3986f7c23ab5
@@ -234,7 +234,7 @@ importers:
     dependencies:
       '@ai-sdk/harness':
         specifier: 1.0.208
-        version: 1.0.208(patch_hash=d8b06d54ce29a3d1cc2d442fca54c397b93cca2e0f543455ee3ff00caaaa43db)(ws@8.22.0)(zod@4.6.7)
+        version: 1.0.208(patch_hash=d33c4364d26490b2508f31706e60c90025329ea6e7ab986ad6ec651885decc8b)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/harness-acp':
         specifier: 1.0.148
         version: 1.0.148(zod@4.6.7)
@@ -243,7 +243,7 @@ importers:
         version: 1.0.212(patch_hash=639b9de734e30eb03b6785b3aafe8269d664139c912b10032d4768d1c8d67016)(zod@4.6.7)
       '@ai-sdk/harness-codex':
         specifier: 1.0.210
-        version: 1.0.210(patch_hash=d05d12caf81fb83bb152710c0450c272abea359a8a48ce95e8b6bd0d34de492c)(zod@4.6.7)
+        version: 1.0.210(patch_hash=7b301c8607a23142c4fd6173789ce662aab2bb62370e6600f135c3d03b3293fc)(zod@4.6.7)
       '@brigade/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -7434,7 +7434,7 @@ snapshots:
 
   '@ai-sdk/harness-acp@1.0.148(zod@4.6.7)':
     dependencies:
-      '@ai-sdk/harness': 1.0.208(patch_hash=d8b06d54ce29a3d1cc2d442fca54c397b93cca2e0f543455ee3ff00caaaa43db)(ws@8.22.0)(zod@4.6.7)
+      '@ai-sdk/harness': 1.0.208(patch_hash=d33c4364d26490b2508f31706e60c90025329ea6e7ab986ad6ec651885decc8b)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/provider-utils': 5.0.91(zod@4.6.7)
       ws: 8.22.0
       zod: 4.6.7
@@ -7444,7 +7444,7 @@ snapshots:
 
   '@ai-sdk/harness-claude-code@1.0.212(patch_hash=639b9de734e30eb03b6785b3aafe8269d664139c912b10032d4768d1c8d67016)(zod@4.6.7)':
     dependencies:
-      '@ai-sdk/harness': 1.0.208(patch_hash=d8b06d54ce29a3d1cc2d442fca54c397b93cca2e0f543455ee3ff00caaaa43db)(ws@8.22.0)(zod@4.6.7)
+      '@ai-sdk/harness': 1.0.208(patch_hash=d33c4364d26490b2508f31706e60c90025329ea6e7ab986ad6ec651885decc8b)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/provider': 4.0.40
       '@ai-sdk/provider-utils': 5.0.91(zod@4.6.7)
       ws: 8.22.0
@@ -7453,9 +7453,9 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@ai-sdk/harness-codex@1.0.210(patch_hash=d05d12caf81fb83bb152710c0450c272abea359a8a48ce95e8b6bd0d34de492c)(zod@4.6.7)':
+  '@ai-sdk/harness-codex@1.0.210(patch_hash=7b301c8607a23142c4fd6173789ce662aab2bb62370e6600f135c3d03b3293fc)(zod@4.6.7)':
     dependencies:
-      '@ai-sdk/harness': 1.0.208(patch_hash=d8b06d54ce29a3d1cc2d442fca54c397b93cca2e0f543455ee3ff00caaaa43db)(ws@8.22.0)(zod@4.6.7)
+      '@ai-sdk/harness': 1.0.208(patch_hash=d33c4364d26490b2508f31706e60c90025329ea6e7ab986ad6ec651885decc8b)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/provider': 4.0.40
       '@ai-sdk/provider-utils': 5.0.91(zod@4.6.7)
       ws: 8.22.0
@@ -7466,7 +7466,7 @@ snapshots:
 
   '@ai-sdk/harness-pi@1.0.211(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.22.0)(zod@4.6.7)':
     dependencies:
-      '@ai-sdk/harness': 1.0.208(patch_hash=d8b06d54ce29a3d1cc2d442fca54c397b93cca2e0f543455ee3ff00caaaa43db)(ws@8.22.0)(zod@4.6.7)
+      '@ai-sdk/harness': 1.0.208(patch_hash=d33c4364d26490b2508f31706e60c90025329ea6e7ab986ad6ec651885decc8b)(ws@8.22.0)(zod@4.6.7)
       '@ai-sdk/provider-utils': 5.0.91(zod@4.6.7)
       '@earendil-works/pi-coding-agent': 1.8.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.22.0)(zod@4.6.7)
       typebox: 1.4.7
@@ -7482,7 +7482,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@ai-sdk/harness@1.0.208(patch_hash=d8b06d54ce29a3d1cc2d442fca54c397b93cca2e0f543455ee3ff00caaaa43db)(ws@8.22.0)(zod@4.6.7)':
+  '@ai-sdk/harness@1.0.208(patch_hash=d33c4364d26490b2508f31706e60c90025329ea6e7ab986ad6ec651885decc8b)(ws@8.22.0)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.40
       '@ai-sdk/provider-utils': 5.0.91(zod@4.6.7)

@@ -15,7 +15,7 @@ index 2ec8ddda05fc3d2dcfd422e72933b9246c7f96d3..2c9fc75a00afcbaa76cb2008867eee58
  //#region src/agent/observability/file-reporter.d.ts
  /**
 diff --git a/dist/agent/index.js b/dist/agent/index.js
-index d83b43fbe7e1f8ccb3131e3c57627d0b46f2ce4f..1e7ed1637767d3e3d68bf6cd18e9bb5055a4771b 100644
+index d83b43fbe7e1f8ccb3131e3c57627d0b46f2ce4f..411774836470090f146cca04cab25f18ef64c80a 100644
 --- a/dist/agent/index.js
 +++ b/dist/agent/index.js
 @@ -1720,6 +1720,21 @@ function runPrompt(input) {
@@ -91,7 +91,7 @@ index d83b43fbe7e1f8ccb3131e3c57627d0b46f2ce4f..1e7ed1637767d3e3d68bf6cd18e9bb50
  						deferredPauseFinishStep = value;
  						continue;
  					}
-@@ -3467,23 +3499,179 @@ function bootstrapMarkerPath({ recipe, identity, stateDirectory }) {
+@@ -3467,23 +3499,180 @@ function bootstrapMarkerPath({ recipe, identity, stateDirectory }) {
  * recipe (resumed from snapshot, reused across sessions, or applied by
  * an earlier process) this is a single bounded existence probe.
  */
@@ -192,6 +192,7 @@ index d83b43fbe7e1f8ccb3131e3c57627d0b46f2ce4f..1e7ed1637767d3e3d68bf6cd18e9bb50
 +}
 +// Brigade: whether the marker is there, and the native programs it names too. "unchecked": a marker
 +// that names none, as runners wrote it before they checked. One command, as the marker alone took.
++// Their size too: Claude Code's install script can put its small stand-in back over the program.
 +async function readBootstrapMarker({ session, recipe, markerPath, bootstrapDir, abortSignal }) {
 +	if (!recipe.nativePackages?.length) return await sandboxPathExists({
 +		sandbox: session,
@@ -199,7 +200,7 @@ index d83b43fbe7e1f8ccb3131e3c57627d0b46f2ce4f..1e7ed1637767d3e3d68bf6cd18e9bb50
 +		abortSignal
 +	}) ? "complete" : "none";
 +	const result = await session.run({
-+		command: "test -e \"$BOOTSTRAP_MARKER\" || exit 11; test -s \"$BOOTSTRAP_MARKER\" || exit 12; cd \"$BOOTSTRAP_DIR\" || exit 11; while IFS= read -r program; do test -s \"$program\" || exit 13; done < \"$BOOTSTRAP_MARKER\"",
++		command: "test -e \"$BOOTSTRAP_MARKER\" || exit 11; test -s \"$BOOTSTRAP_MARKER\" || exit 12; cd \"$BOOTSTRAP_DIR\" || exit 11; while IFS= read -r program; do test \"$(wc -c < \"$program\")\" -gt 1000000 || exit 13; done < \"$BOOTSTRAP_MARKER\"",
 +		env: {
 +			BOOTSTRAP_DIR: bootstrapDir,
 +			BOOTSTRAP_MARKER: markerPath
@@ -278,7 +279,7 @@ index d83b43fbe7e1f8ccb3131e3c57627d0b46f2ce4f..1e7ed1637767d3e3d68bf6cd18e9bb50
  		env: { BOOTSTRAP_DIR: bootstrapDir },
  		maxOutputLength: MAX_DIAGNOSTIC_OUTPUT_LENGTH,
  		abortSignal
-@@ -3497,21 +3685,71 @@ async function applyBootstrapRecipe({ session, recipe, identity, stateDirectory,
+@@ -3497,21 +3686,71 @@ async function applyBootstrapRecipe({ session, recipe, identity, stateDirectory,
  		content: file.content,
  		abortSignal
  	});
@@ -355,7 +356,7 @@ index d83b43fbe7e1f8ccb3131e3c57627d0b46f2ce4f..1e7ed1637767d3e3d68bf6cd18e9bb50
  function resolveBootstrapPath({ path, stateDirectory }) {
  	return posix.isAbsolute(path) ? path : posix.resolve(stateDirectory, path);
  }
-@@ -4772,6 +5010,6 @@ function createTraceTreeReporter(options = {}) {
+@@ -4772,6 +5011,6 @@ function createTraceTreeReporter(options = {}) {
  	};
  }
  //#endregion

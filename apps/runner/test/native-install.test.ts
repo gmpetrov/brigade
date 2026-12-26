@@ -144,6 +144,16 @@ for (const [harness, native] of [
   })
 }
 
+test('a script put back over the program is installed again', async (t) => {
+  const on = await computer(t, 'claude-code')
+  await on.prepare()
+  const [program] = (await readFile((await on.marker())!, 'utf8')).split('\n')
+  await writeFile(join(on.dir, program!), 'echo "native binary not installed"\n')
+  await on.prepare()
+  assert.equal(on.installs(), 3, 'once at first, then again, then from nothing')
+  assert.deepEqual(on.missing(), [])
+})
+
 test("a healthy install: an older runner's marker is checked once, then each turn runs one command", async (t) => {
   const on = await computer(t, 'codex')
   await on.prepare()
