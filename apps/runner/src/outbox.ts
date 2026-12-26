@@ -10,7 +10,27 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import type { AgentEvent, SequencedEvent } from '@brigade/contracts'
+import type { AgentEvent, ApiToRunner, SequencedEvent, ThreadSpec } from '@brigade/contracts'
+
+/** These commands can be the first event source after a computer replacement. */
+export function arrivalOf(
+  message: ApiToRunner,
+): Pick<ThreadSpec, 'sessionId' | 'moved'> | undefined {
+  if ('thread' in message) return message.thread
+  if (message.type === 'thread.queued' || message.type === 'thread.settle') return message
+  return undefined
+}
+
+/** Events after which a thread is no longer running a turn. */
+export const OUT_OF_TURN = new Set<AgentEvent['type']>([
+  'turn.completed',
+  'error',
+  'approval.requested',
+  'question.asked',
+  'ticket.opened',
+  'control.changed',
+  'account.switched',
+])
 
 type Stream = {
   lastSeq: number
@@ -214,6 +234,27 @@ export class Outbox {
       waiting.push({ sessionId, since: stream.since!.at, events: stream.pending })
     }
     return waiting
+  }
+
+  /** Tell the API which turns won't have a completion in this replay.
+   * A crash can leave turn.started here while the API still sees idle. */
+  replayThrough() {
+    const through = []
+    for (const [sessionId, { pending }] of this.streams) {
+      const last = pending.at(-1)
+      if (!last) continue
+      const start = pending.findLast(
+        (e) => e.event.type === 'turn.started' || OUT_OF_TURN.has(e.event.type),
+      )
+      through.push({
+        sessionId,
+        seq: last.seq,
+        ...(start?.event.type === 'turn.started'
+          ? { started: { seq: start.seq, teammateId: start.event.teammateId } }
+          : {}),
+      })
+    }
+    return through
   }
 
   /** Every event the API has not acknowledged yet, in order per thread. */

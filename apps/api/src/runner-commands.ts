@@ -303,10 +303,21 @@ export async function asOfNow(computerId: string, message: DurableCommand) {
         data: { path: ['messageId'], equals: message.messageId },
       },
       orderBy: { seq: 'desc' },
-      select: { data: true },
+      select: {
+        data: true,
+        session: {
+          select: {
+            movedAt: true,
+            movedSeq: true,
+            movedFrom: true,
+            computer: { select: { kind: true, name: true } },
+          },
+        },
+      },
     })
     const event = last?.data as AgentEvent | undefined
-    if (event?.type === 'message.queued' && event.memberId === message.memberId) return message
+    if (last && event?.type === 'message.queued' && event.memberId === message.memberId)
+      return { ...message, moved: movedOf(last.session) }
     await prisma.runnerCommand.updateMany({
       where: { id: message.commandId, status: 'pending' },
       data: { status: 'expired' },

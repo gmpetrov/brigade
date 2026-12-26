@@ -169,7 +169,9 @@ checks both states for missing delivery receipts and sends just the outstanding 
 runner reports completion after reconnecting, Brigade checks again when that event arrives,
 even if it also reported the start late. The runner reports the last event it has buffered per
 thread when connecting. Recovery waits for events through that sequence, including when a
-whole turn happened offline or the events come in several batches.
+whole turn happened offline or the events come in several batches. If the outbox contains
+a start with no end, the original teammate can pick up that interrupted turn. Edits and
+cancellations on a replacement computer continue from the thread's last sequence number.
 Unread messages share the same recovery batch as
 decisions. An edit keeps the original queue position, and a cancellation removes the message.
 A waiting chat stays waiting when its computer reconnects during a workspace hold.

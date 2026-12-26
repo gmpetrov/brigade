@@ -88,6 +88,7 @@ import {
   type ThreadInput,
 } from './harness/index.js'
 import { forgetHeldIn } from './harness/held.js'
+import { OUT_OF_TURN } from './outbox.js'
 import { NotTaken } from './connection.js'
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
@@ -184,17 +185,6 @@ const TIDY_RESEND_MS = 6 * 60 * 60_000
 const STOP_GRACE_MS = 10_000
 /** Longest a title run may take: past that, the thread keeps its first line. */
 const TITLE_RUN_MS = 60_000
-/** Events after which a thread is no longer running a turn. */
-const OUT_OF_TURN = new Set<AgentEvent['type']>([
-  'turn.completed',
-  'error',
-  'approval.requested',
-  'question.asked',
-  'ticket.opened',
-  'control.changed',
-  'account.switched',
-])
-
 // Errors that pass (PASSING_ERROR, in @brigade/contracts with the waits between tries, which the
 // API reads too): a turn that failed on one is tried again on its own, after RETRY_AFTER_MS.
 // Out of usage is not one of them: that turn moves to another account, or pauses
@@ -481,6 +471,8 @@ type Thread = {
   answers: Map<string, number>
   /** Project decisions queued here or already taken by a harness, keyed by their original command. */
   projectInputs?: Set<string>
+  /** Edits made on this runner before the held batch reached it. */
+  projectEdits?: Map<string, string>
   /** Consecutive prompts can be joined only on the same side of a decision. */
   decisionCount?: number
   /** After an interrupted check, later answers must wait for this one to be retried. */
@@ -679,7 +671,9 @@ export class Threads {
               commandId: id,
               thread: responder,
               then: input.then.map(original),
-              text: edit?.type === 'message.queued' ? edit.text : input.text,
+              text:
+                this.threads.get(spec.sessionId)?.projectEdits?.get(input.messageId) ??
+                (edit?.type === 'message.queued' ? edit.text : input.text),
               memberId: input.memberId,
               messageId: input.messageId,
               replyTo: input.replyTo,
@@ -710,6 +704,7 @@ export class Threads {
         const key = 'queued-' + command.messageId
         thread.projectInputs ??= new Set()
         thread.projectInputs.add(key)
+        thread.projectEdits?.delete(command.messageId)
       }
       thread.handoffs = 0
       const message: Message = {
@@ -2274,9 +2269,17 @@ export class Threads {
       )
         return
       const at = new Date().toISOString()
-      if (command.action === 'cancel')
+      // A retry can already be in flight, arriving even after the API
+      // acknowledged this event and the outbox dropped it.
+      const current = this.thread(sessionId)
+      if (command.action === 'cancel') {
+        current.projectInputs ??= new Set()
+        current.projectInputs.add('queued-' + messageId)
+        current.projectEdits?.delete(messageId)
         this.options.emit(sessionId, { type: 'message.cancelled', at, messageId, memberId })
-      else if (command.action === 'edit' && command.text?.trim())
+      } else if (command.action === 'edit' && command.text?.trim()) {
+        current.projectEdits ??= new Map()
+        current.projectEdits.set(messageId, command.text)
         this.options.emit(sessionId, {
           type: 'message.queued',
           at,
@@ -2285,6 +2288,7 @@ export class Threads {
           text: command.text,
           ...command.projectQueued,
         })
+      }
       return
     }
     // Already read, or never here (a restart): the thread shows what became of it.

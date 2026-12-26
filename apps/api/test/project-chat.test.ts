@@ -2374,6 +2374,54 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await retry()
   })
 
+  test('an offline start without a completion resumes before the next queued message', async (t) => {
+    const { id } = await chat()
+    await ends(id, {})
+    const { mkdtemp, rm } = await import('node:fs/promises')
+    const { tmpdir } = await import('node:os')
+    const home = await mkdtemp(tmpdir() + '/brigade-replay-')
+    t.after(() => rm(home, { recursive: true, force: true }))
+    const { Outbox } = await import('../../runner/src/outbox.js')
+    const outbox = new Outbox(home)
+    const at = new Date().toISOString()
+    const { lastSeq } = await row(id)
+    outbox.arrive(id, at, lastSeq)
+    outbox.push(id, { type: 'turn.started', at, teammateId: ids.riley, accountId: ids.account })
+    outbox.push(id, {
+      type: 'message.queued',
+      at,
+      memberId: ids.member,
+      messageId: 'pending',
+      text: 'afterwards',
+      waitingFor: 'turn',
+    })
+    const restored = new Outbox(home)
+    const before = sent.length
+    close()
+    await connectRunner(PROTOCOL_VERSION, restored.replayThrough())
+    const welcome = sent.slice(before).find((m) => m.type === 'welcome')!
+    assert.ok(welcome.runningThreads.includes(id))
+    assert.ok(welcome.resume.some((s: any) => s.sessionId === id && s.teammate.id === ids.riley))
+    send({ type: 'events', events: restored.unacknowledged() })
+    await until(async () => (await row(id)).lastSeq === lastSeq + 2, 'start and queue replayed')
+    const retries = () =>
+      sent.slice(before).filter((m) => m.type === 'thread.retry' && m.thread.sessionId === id)
+    assert.deepEqual(retries(), [])
+    const completion = restored.push(id, { at, type: 'turn.completed', finishReason: 'stop' })
+    assert.deepEqual(restored.replayThrough(), [{ sessionId: id, seq: completion.seq }])
+    send({ type: 'events', events: [completion] })
+    await until(() => retries().length > 0, 'remaining message')
+    assert.deepEqual(
+      retries()[0]!.projectInputs.map((p: any) => p.input.messageId),
+      ['pending'],
+    )
+    await ends(
+      id,
+      {},
+      { type: 'message.user', memberId: ids.member, messageId: 'pending', text: 'afterwards' },
+    )
+  })
+
   for (const split of [false, true])
     test(
       'an idle chat recovers the last queued prompt after replay in ' +
@@ -2434,7 +2482,7 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
       },
     )
 
-  test('an unread message keeps its first place and latest text until read or cancelled', async () => {
+  test('an unread message keeps its first place and latest text until read or cancelled', async (t) => {
     const { id } = await chat()
     const queued = (messageId: string, text: string) => ({
       type: 'message.queued',
@@ -2463,11 +2511,23 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await hold(true)
     const before = sent.length
     close()
+    const movedSeq = (await row(id)).lastSeq
+    await db.session.update({
+      where: { id },
+      data: { movedAt: new Date(), movedFrom: 'Old computer', movedSeq },
+    })
     await connectRunner()
+    const { mkdtemp, rm } = await import('node:fs/promises')
+    const { tmpdir } = await import('node:os')
+    const home = await mkdtemp(tmpdir() + '/brigade-replaced-')
+    t.after(() => rm(home, { recursive: true, force: true }))
     const { Threads } = await import('../../runner/src/threads.js')
+    const { arrivalOf, Outbox } = await import('../../runner/src/outbox.js')
     const { ApiToRunner } = await import('@brigade/contracts')
-    const output: Event[] = []
-    const fresh = new Threads({ emit: (_: string, event: Event) => output.push(event) } as never)
+    const outbox = new Outbox(home)
+    const fresh = new Threads({
+      emit: (sessionId: string, event: any) => outbox.push(sessionId, event),
+    } as never)
     const change = async (messageId: string, text?: string) => {
       const from = sent.length
       const response = await request(
@@ -2480,9 +2540,29 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
         sent.slice(from).find((m) => m.type === 'thread.queued' && m.sessionId === id),
       )
       assert.equal(command.type, 'thread.queued')
-      fresh.handle(command)
-      assert.equal(output.length, 1)
-      await emit(id, ...output.splice(0))
+      const arrival = arrivalOf(command)
+      assert.equal(arrival?.moved?.seq, movedSeq)
+      if (arrival?.moved && outbox.arrive(id, arrival.moved.at, arrival.moved.seq))
+        outbox.push(id, {
+          type: 'raw',
+          at: new Date().toISOString(),
+          source: 'runner',
+          value: 'Moved.',
+        })
+      fresh.handle(command, (sessionId) => outbox.unacknowledgedFor(sessionId))
+      const events = outbox.unacknowledged()
+      const last = events.at(-1)!
+      assert.equal(last.event.type, text ? 'message.queued' : 'message.cancelled')
+      assert.equal(events[0]!.seq, (await row(id)).lastSeq + 1)
+      send({ type: 'events', events })
+      await until(
+        () =>
+          sent
+            .slice(from)
+            .some((m) => m.type === 'ack' && m.sessionId === id && m.seq === last.seq),
+        'replacement events accepted',
+      )
+      outbox.ack(id, last.seq)
     }
     await change('first', 'Edited')
     await change('removed')
@@ -2500,6 +2580,11 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     const { asOfNow } = await import('../src/runner-commands.js')
     await change('last', 'Do this instead')
     await change('first')
+    // An in-flight copy can reach the runner after the cancellation is acknowledged.
+    const cancelled = ApiToRunner.parse({ ...retry, projectInputs: [retry.projectInputs[0]] })
+    assert.equal(cancelled.type, 'thread.retry')
+    fresh.handle(cancelled)
+    assert.deepEqual(outbox.unacknowledged(), [])
     assert.deepEqual(inputs(await asOfNow(ids.computer, retry as never)), [
       'color',
       'Do this instead',

@@ -509,6 +509,34 @@ async function hello(
     if (chat.chatOfProjectId && chat.status === 'running' && !conn.replayThrough?.has(chat.id))
       conn.replayThrough?.set(chat.id, 0)
   const runningThreads = inProgress.filter((s) => s.status === 'running').map((s) => s.id)
+  // The crash may also have cut a turn off before its start reached us.
+  // Resume it with its own responder, subject to the same scope and holds.
+  const interrupted = new Map<string, string>()
+  const starts = new Map(
+    message.replayThrough?.flatMap((e) =>
+      e.started && e.started.seq <= e.seq ? [[e.sessionId, e.started] as const] : [],
+    ),
+  )
+  if (!fenced && !oldForChats && starts.size) {
+    const chats = await prisma.session.findMany({
+      where: {
+        id: { in: [...starts.keys()] },
+        computerId: runner.computerId,
+        chatOfProjectId: { not: null },
+        status: { in: ['idle', 'failed', 'waiting'] },
+        archivedAt: null,
+        controlledByMemberId: null,
+        move: { equals: Prisma.DbNull },
+      },
+      select: { id: true, lastSeq: true },
+    })
+    for (const chat of chats) {
+      const start = starts.get(chat.id)!
+      if (start.seq <= chat.lastSeq) continue
+      interrupted.set(chat.id, start.teammateId)
+      runningThreads.push(chat.id)
+    }
+  }
   // A runner too old for side chats (ThreadSpec.side) resumes none and is handed none of their
   // queued messages: it would run one in a folder of its own, without its thread's conversation.
   // A turn it had is still closed as interrupted (runningThreads), which runs nothing; queued
@@ -556,7 +584,7 @@ async function hello(
       ? await retriesToResume(
           runner,
           retryCandidates.filter((s) => !(oldForSides && s.side)).map((s) => s.id),
-          new Set((requeue ?? []).map((p) => p.thread.sessionId)),
+          new Set([...interrupted.keys(), ...(requeue ?? []).map((p) => p.thread.sessionId)]),
         )
       : undefined
   // The new VM of a replacement puts back what the old one had, before anything runs.
@@ -580,7 +608,13 @@ async function hello(
       ? {
           resume: await turnsToResume(
             runner,
-            inProgress.filter((s) => !(oldForSides && s.side)).map((s) => s.id),
+            [
+              ...inProgress
+                .filter((s) => !(oldForSides && s.side) && !interrupted.has(s.id))
+                .map((s) => s.id),
+              ...interrupted.keys(),
+            ],
+            interrupted,
           ),
           requeue,
         }

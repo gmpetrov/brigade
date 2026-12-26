@@ -37,7 +37,11 @@ export type QueuedMessage = {
  * control, no account with usage) is left out: the runner closes it as
  * interrupted when it was running, as before.
  */
-export async function turnsToResume(runner: Runner, sessionIds: string[]) {
+export async function turnsToResume(
+  runner: Runner,
+  sessionIds: string[],
+  buffered?: ReadonlyMap<string, string>,
+) {
   // None while its workspace is being deleted (src/deletion-fence.ts).
   if (await beingDeleted(runner.workspaceId)) return []
   const db = scoped(runner)
@@ -50,11 +54,16 @@ export async function turnsToResume(runner: Runner, sessionIds: string[]) {
       // During a hold that would turn an open question into a failure.
       if (
         thread.chatOfProjectId &&
-        thread.status === 'waiting' &&
+        (thread.status === 'waiting' || buffered?.has(id)) &&
         (thread.chatPause || (await chatHeld(thread.workspaceId, thread.startedByMemberId)))
       )
         continue
-      specs.push(await specFor(db, thread, { teammate: await turnTeammate(db, thread) }))
+      const interrupted = buffered?.get(id)
+      const teammate = interrupted
+        ? teammateIn(thread, interrupted)
+        : await turnTeammate(db, thread)
+      if (interrupted && teammate.id !== interrupted) continue
+      specs.push(await specFor(db, thread, { teammate }))
     } catch (error) {
       console.warn(`thread ${id}: its turn cannot be continued: ${String(error)}`)
     }

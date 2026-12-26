@@ -536,7 +536,16 @@ export const RunnerToApi = z.discriminatedUnion('type', [
     type: z.literal('hello'),
     /** Last buffered event per thread. Recovery waits for contiguous replay through it. */
     replayThrough: z
-      .array(z.object({ sessionId: z.string(), seq: z.number().int().positive() }))
+      .array(
+        z.object({
+          sessionId: z.string(),
+          seq: z.number().int().positive(),
+          /** A buffered turn.started with no subsequent boundary. */
+          started: z
+            .object({ seq: z.number().int().positive(), teammateId: z.string() })
+            .optional(),
+        }),
+      )
       .optional(),
     protocolVersion: z.number().int(),
     version: z.string(),
@@ -1571,6 +1580,7 @@ export const ApiToRunner = z.discriminatedUnion('type', [
    */
   z.object({
     type: z.literal('thread.queued'),
+    moved: ThreadSpec.shape.moved,
     /** An open project message can be held by the API across a restart. */
     projectQueued: z
       .object({
