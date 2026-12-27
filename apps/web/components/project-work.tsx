@@ -69,7 +69,7 @@ export function WorkspaceHold({ hold }: { hold: ReturnType<typeof useChatHold> }
     <div className="text-xs text-muted-foreground">
       <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={toggle}>
         {paused ? <Play /> : <Pause />}
-        {paused ? 'Resume all project chats' : 'Pause all project chats'}
+        <span>{paused ? 'Resume all project chats' : 'Pause all project chats'}</span>
       </Button>
       {notice && (
         <p role="status" className="px-2 pt-1">
