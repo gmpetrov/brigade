@@ -57,79 +57,98 @@ test('a tab the thread closed is forgotten, one closed with its browser is kept'
   assert.deepEqual(readPages(tabs), [{ id: 'b', url: 'https://b.example/' }])
 })
 
-test('the relay forgets a page the thread closes, and keeps the one open when the browser quits', async (t) => {
-  const { dir, tabs } = folder(t)
-  let chrome: WebSocket | undefined
-  let created = 0
-  const http = createServer((_req, res) => {
+// The relay's Unix socket is a cloud computer's: Windows has none.
+const noSocket = process.platform === 'win32' && 'no Unix sockets on Windows'
+
+test(
+  'the relay forgets a page the thread closes, and keeps the one open when the browser quits',
+  { skip: noSocket },
+  async (t) => {
+    const { dir, tabs } = folder(t)
+    let chrome: WebSocket | undefined
+    let created = 0
+    const http = createServer((_req, res) => {
+      const { port } = http.address() as { port: number }
+      res.end(JSON.stringify({ webSocketDebuggerUrl: `ws://127.0.0.1:${port}/` }))
+    })
+    const wss = new WebSocketServer({ server: http })
+    wss.on('connection', (ws) => {
+      chrome = ws
+      ws.on('message', (raw) => {
+        const { id, method } = JSON.parse(String(raw)) as { id: number; method: string }
+        const result = method === 'Target.createTarget' ? { targetId: `tab-${++created}` } : {}
+        ws.send(JSON.stringify({ id, result }))
+      })
+    })
+    await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
     const { port } = http.address() as { port: number }
-    res.end(JSON.stringify({ webSocketDebuggerUrl: `ws://127.0.0.1:${port}/` }))
-  })
-  const wss = new WebSocketServer({ server: http })
-  wss.on('connection', (ws) => {
-    chrome = ws
-    ws.on('message', (raw) => {
-      const { id, method } = JSON.parse(String(raw)) as { id: number; method: string }
-      const result = method === 'Target.createTarget' ? { targetId: `tab-${++created}` } : {}
-      ws.send(JSON.stringify({ id, result }))
-    })
-  })
-  await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
-  const { port } = http.address() as { port: number }
-  const socket = join(dir, 'cdp.sock')
-  const relay = spawn(
-    process.execPath,
-    ['--import', 'tsx', join(src, 'browser-relay.ts'), '--host-bridge', String(port), tabs, socket],
-    { stdio: 'ignore' },
-  )
-  t.after(() => {
-    relay.kill('SIGTERM')
-    wss.close()
-    http.close()
-  })
-  await until('the relay listens', () => existsSync(socket))
-  const client = new WebSocket(`ws+unix://${socket}:/`)
-  await new Promise((resolve, reject) => client.once('open', resolve).once('error', reject))
-  const closed = new Promise((resolve) => client.once('close', resolve))
-  // As Chrome tells Playwright, which attaches to tabs without asking for targetDestroyed.
-  const event = (method: string, params: object, sessionId?: string) =>
-    chrome!.send(JSON.stringify({ method, params, sessionId }))
-  const open = async (id: number, frame: object) => {
-    const tab = `tab-${id}`
-    client.send(JSON.stringify({ id, method: 'Target.createTarget', params: {} }))
-    await until(
-      `${tab} is the thread's`,
-      () => existsSync(tabs) && readFileSync(tabs, 'utf8').includes(tab),
+    const socket = join(dir, 'cdp.sock')
+    const relay = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        join(src, 'browser-relay.ts'),
+        '--host-bridge',
+        String(port),
+        tabs,
+        socket,
+      ],
+      { stdio: 'ignore' },
     )
-    event('Target.attachedToTarget', {
-      sessionId: `s${id}`,
-      targetInfo: { targetId: tab, type: 'page', url: 'about:blank' },
+    t.after(() => {
+      relay.kill('SIGTERM')
+      wss.close()
+      http.close()
     })
-    event('Page.frameNavigated', { frame: { id: tab, ...frame } }, `s${id}`)
-    await until(`${tab}'s address is kept`, () => readPages(tabs).at(-1)?.id === tab)
-  }
-  // A route in the address's fragment comes apart from it.
-  await open(1, { url: 'https://site.example/', urlFragment: '#/verify' })
-  assert.deepEqual(readPages(tabs), [{ id: 'tab-1', url: 'https://site.example/#/verify' }])
-  // A frame inside the page is not the page.
-  event(
-    'Page.frameNavigated',
-    { frame: { id: 'f', parentId: 'tab-1', url: 'https://captcha.example/' } },
-    's1',
-  )
-  event('Page.navigatedWithinDocument', { frameId: 'tab-1', url: 'https://site.example/#q' }, 's1')
-  await open(2, { url: 'https://dismissed.example/' })
-  client.send(
-    JSON.stringify({ id: 3, method: 'Target.closeTarget', params: { targetId: 'tab-2' } }),
-  )
-  event('Target.detachedFromTarget', { sessionId: 's2', targetId: 'tab-2' })
-  await until('the closed page is forgotten', () => readPages(tabs).length === 1)
-  // Chrome quits: it lets go of its tabs, then of the connection.
-  event('Target.detachedFromTarget', { sessionId: 's1', targetId: 'tab-1' })
-  chrome!.close()
-  await closed
-  assert.deepEqual(readPages(tabs), [{ id: 'tab-1', url: 'https://site.example/#q' }])
-})
+    await until('the relay listens', () => existsSync(socket))
+    const client = new WebSocket(`ws+unix://${socket}:/`)
+    await new Promise((resolve, reject) => client.once('open', resolve).once('error', reject))
+    const closed = new Promise((resolve) => client.once('close', resolve))
+    // As Chrome tells Playwright, which attaches to tabs without asking for targetDestroyed.
+    const event = (method: string, params: object, sessionId?: string) =>
+      chrome!.send(JSON.stringify({ method, params, sessionId }))
+    const open = async (id: number, frame: object) => {
+      const tab = `tab-${id}`
+      client.send(JSON.stringify({ id, method: 'Target.createTarget', params: {} }))
+      await until(
+        `${tab} is the thread's`,
+        () => existsSync(tabs) && readFileSync(tabs, 'utf8').includes(tab),
+      )
+      event('Target.attachedToTarget', {
+        sessionId: `s${id}`,
+        targetInfo: { targetId: tab, type: 'page', url: 'about:blank' },
+      })
+      event('Page.frameNavigated', { frame: { id: tab, ...frame } }, `s${id}`)
+      await until(`${tab}'s address is kept`, () => readPages(tabs).at(-1)?.id === tab)
+    }
+    // A route in the address's fragment comes apart from it.
+    await open(1, { url: 'https://site.example/', urlFragment: '#/verify' })
+    assert.deepEqual(readPages(tabs), [{ id: 'tab-1', url: 'https://site.example/#/verify' }])
+    // A frame inside the page is not the page.
+    event(
+      'Page.frameNavigated',
+      { frame: { id: 'f', parentId: 'tab-1', url: 'https://captcha.example/' } },
+      's1',
+    )
+    event(
+      'Page.navigatedWithinDocument',
+      { frameId: 'tab-1', url: 'https://site.example/#q' },
+      's1',
+    )
+    await open(2, { url: 'https://dismissed.example/' })
+    client.send(
+      JSON.stringify({ id: 3, method: 'Target.closeTarget', params: { targetId: 'tab-2' } }),
+    )
+    event('Target.detachedFromTarget', { sessionId: 's2', targetId: 'tab-2' })
+    await until('the closed page is forgotten', () => readPages(tabs).length === 1)
+    // Chrome quits: it lets go of its tabs, then of the connection.
+    event('Target.detachedFromTarget', { sessionId: 's1', targetId: 'tab-1' })
+    chrome!.close()
+    await closed
+    assert.deepEqual(readPages(tabs), [{ id: 'tab-1', url: 'https://site.example/#q' }])
+  },
+)
 
 test('taking control opens the page again only when none of its tabs is left', async (t) => {
   const { tabs } = folder(t)
