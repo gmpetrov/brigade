@@ -1160,6 +1160,10 @@ export const ThreadPrompt = z.object({
     .optional(),
   /** In a project's chat: the task its text settles, in the same step as the API queues it. */
   taskAnswer: TaskAnswer.optional(),
+  /** In a project's chat: the cap ticket that held it, closed in the step that queues it. */
+  capApproval: z.object({ ticketId: z.string(), memberId: z.string() }).optional(),
+  /** When the person sent it, however long a cap or a move held it since. */
+  sentAt: z.string().optional(),
   /** The teammate that answers first. */
   thread: ThreadSpec,
   text: z.string(),

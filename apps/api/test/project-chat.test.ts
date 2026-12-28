@@ -3802,6 +3802,127 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await ends(id)
   })
 
+  test('what a cap held keeps its time, and its ticket until the computer has it', async () => {
+    const { id } = await chat()
+    const { tickets } = await import('../src/routes/tickets.js')
+    const api = new Hono().route('/api/tickets', tickets)
+    const resolve = (ticketId: string, approved: boolean) =>
+      api.request(`/api/tickets/${ticketId}/resolve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ approved }),
+      })
+    const capped = async (body: object) => {
+      await db.teammate.updateMany({
+        where: { id: ids.riley },
+        data: { caps: { computerHoursPerDay: 0 } },
+      })
+      try {
+        const res = await request(`/threads/${id}/messages`, 'POST', body)
+        assert.equal(res.status, 200, await res.clone().text())
+        assert.equal((await json(res)).paused, true)
+      } finally {
+        await db.teammate.updateMany({ where: { id: ids.riley }, data: { caps: {} } })
+      }
+      return db.ticket.findFirstOrThrow({
+        where: { sessionId: id, type: 'cap', status: 'open' },
+      })
+    }
+    const question = () =>
+      db.ticket.findFirstOrThrow({ where: { sessionId: id, type: 'question', status: 'open' } })
+    const mails = await task(id, 'Send the mails')
+    const paused = (await change(id, mails, { action: 'pause', ask: 'Send?' })).task
+    await ends(id)
+
+    // Sent before Not now, without an id, and allowed after it: it releases nothing.
+    let cap = await capped({ text: 'Go ahead.' })
+    assert.equal((await resolve((await question()).id, false)).status, 200)
+    let count = prompts(id).length
+    assert.equal((await resolve(cap.id, true)).status, 200)
+    await until(() => prompts(id).length === count + 1, 'the message allowed')
+    await reads(id)
+    const latest = async () => (await call(id, { name: 'project_requests' })).requests[0]
+    const early = await latest()
+    assert.equal(early.text, 'Go ahead.')
+    const held = await current(id, paused.id)
+    assert.equal(held.work.wait.kind, 'hold')
+    assert.match(
+      (await change(id, held, { action: 'resume', requestIds: [early.id] })).error,
+      /The person paused/,
+    )
+    await ends(id)
+    // One sent after it does, without an id too.
+    count = prompts(id).length
+    assert.equal(
+      (await request(`/threads/${id}/messages`, 'POST', { text: 'Now, yes.' })).status,
+      200,
+    )
+    await until(() => prompts(id).length === count + 1, 'their new word')
+    await reads(id)
+    const fresh = await latest()
+    assert.equal(fresh.text, 'Now, yes.')
+    const resumed = await change(id, held, { action: 'resume', requestIds: [fresh.id] })
+    assert.equal(resumed.task.state, 'queued')
+
+    // An answer a cap holds: allowed with the computer away, the ticket stays to be allowed again.
+    await change(id, resumed.task, { action: 'pause', ask: 'To whom?' })
+    await ends(id)
+    cap = await capped({
+      text: 'Everyone.',
+      projectTask: { id: mails.id, ticketId: (await question()).id },
+      messageId: 'capped-1',
+    })
+    assert.match((await current(id, mails.id)).work.decisions.at(-1), /To whom.*Everyone/)
+    count = prompts(id).length
+    close()
+    assert.equal((await resolve(cap.id, true)).status, 409)
+    assert.equal((await db.ticket.findFirstOrThrow({ where: { id: cap.id } })).status, 'open')
+    await connectRunner()
+    assert.equal((await resolve(cap.id, true)).status, 200)
+    assert.equal((await db.ticket.findFirstOrThrow({ where: { id: cap.id } })).status, 'approved')
+    await until(() => prompts(id).length === count + 1, 'the answer')
+    assert.match(prompts(id).at(-1)!.text, /Everyone/)
+    await reads(id)
+    await ends(id)
+  })
+
+  test('a goal started and declined at once is one or the other', async () => {
+    const { id } = await chat()
+    const goals: string[] = []
+    for (const goal of ['One', 'Two', 'Three'])
+      goals.push(
+        (await call(id, { name: 'suggest_project_goal', goal, expected: 'x', why: 'y' })).suggested,
+      )
+    await ends(id)
+    for (const goal of goals) {
+      const count = prompts(id).length
+      // Both wait on the lock, so they meet at the write whichever came first.
+      const both = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tree:' + id}, 0))`
+        const sent = [
+          request(`/threads/${id}/messages`, 'POST', {
+            text: 'Start it.',
+            projectTask: { id: goal },
+            messageId: `race-${goal}`,
+          }),
+          request(`/threads/${id}/chat/tasks/${goal}`, 'POST', { version: 1, action: 'decline' }),
+        ]
+        await new Promise((r) => setTimeout(r, 150))
+        return { sent }
+      })
+      const [start, decline] = await Promise.all(both.sent)
+      assert.deepEqual([start!.status, decline!.status].sort(), [200, 409])
+      const row = await prisma.projectChatTask.findUniqueOrThrow({ where: { id: goal } })
+      const started = start!.status === 200
+      assert.equal(row.state, started ? 'queued' : 'dismissed')
+      if (started) {
+        await until(() => prompts(id).length === count + 1, 'the start')
+        await reads(id)
+        await ends(id)
+      } else assert.equal(prompts(id).length, count)
+    }
+  })
+
   test('a task that waits for a date wakes its lead then, and not once it went on', async () => {
     const { id } = await chat()
     const index = await task(id, 'Check the index')

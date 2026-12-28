@@ -800,7 +800,25 @@ export async function resolveTicket(
       return { ok: true, live: await decideTicket(scope, ticket.id, input) }
     }
     const assignment = payload.pending?.projectTask
-    if (input.approved && assignment && ticket.sessionId && payload.pending) {
+    const chatHeld =
+      input.approved && payload.pending && !assignment && ticket.sessionId
+        ? await loadThread(db, ticket.sessionId).then((t) => (t.chatOfProjectId ? t : null))
+        : null
+    if (chatHeld && payload.pending) {
+      // A message in a project's chat may have settled a task: this ticket is all that holds it
+      // until the command is kept, which closes the ticket (keepCommand).
+      const { commandId, ...pending } = payload.pending
+      const sent = await promptThread(db, scope, chatHeld, pending, {
+        skipCaps: true,
+        commandId: commandId ?? `chat-cap-${ticket.id}`,
+        capApproval: { ticketId: ticket.id, memberId: scope.memberId },
+      })
+      if (sent === 'offline')
+        throw new HTTPException(409, {
+          message: 'That computer is offline. Try again when it connects.',
+        })
+      void hubs.get(scope.workspaceId).notifyList('tickets.updated')
+    } else if (input.approved && assignment && ticket.sessionId && payload.pending) {
       // The open ticket reserves the worker. Notes or priority may have changed
       // since the cap was reached. Recheck this snapshot when queuing the command
       // and close the ticket in that same transaction (keepCommand).
@@ -846,6 +864,7 @@ export async function resolveTicket(
       void hubs.get(scope.workspaceId).notifyList('tickets.updated')
       return { ok: true, live: true }
     }
+    if (chatHeld) return { ok: true, live: true }
     const thread = await loadThread(db, ticket.sessionId)
     if (input.approved && payload.pending) {
       const { commandId, ...pending } = payload.pending

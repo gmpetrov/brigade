@@ -104,13 +104,13 @@ export type TaskPriority = 'high' | 'normal' | 'low'
 /**
  * What a paused task waits for. `person`: an answer only they can give, an open ticket of the chat
  * until then. `event`: something outside, looked at again at `until`, when its lead is woken.
- * `hold`: the person paused it, or set its question aside; `seq` is the chat's last event then, as
- * only what they write after it releases it. Unset on a task paused before these.
+ * `hold`: the person paused it, or set its question aside: only what they write after
+ * `since` releases it. Unset on a task paused before these.
  */
 export type TaskWait =
   | { kind: 'person'; ask: string; since: string }
   | { kind: 'event'; for: string; until: string; since: string }
-  | { kind: 'hold'; since: string; seq: number }
+  | { kind: 'hold'; since: string }
 
 /** What a message in a project's chat settles: a task's question (by its ticket), or a suggested goal. */
 export const TaskAnswer = z.object({

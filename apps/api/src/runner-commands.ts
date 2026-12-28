@@ -12,6 +12,7 @@ import {
   PI_KEYS_ONLY,
   type ApiToRunner,
   type AgentEvent,
+  type ThreadPrompt,
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { chiefGateOf, chiefOpenIn, keepForPass, keepInOrder, passOfCommand } from './chief-order.js'
@@ -112,15 +113,7 @@ export async function keepCommand(
     if (task && sessionId) {
       await prisma.$transaction(async (tx) => {
         await claimFollowUp(tx, sessionId, task)
-        if (task.capApproval) {
-          const { ticketId, memberId } = task.capApproval
-          const closed = await tx.ticket.updateMany({
-            where: { id: ticketId, sessionId, type: 'cap', status: 'open' },
-            data: { status: 'approved', resolvedAt: new Date(), resolvedByMemberId: memberId },
-          })
-          if (!closed.count)
-            throw new HTTPException(409, { message: 'This cap was already decided.' })
-        }
+        if (task.capApproval) await closeCap(tx, sessionId, task.capApproval)
         await tx.runnerCommand.create({ data: row })
       })
       return 'kept'
@@ -128,7 +121,10 @@ export async function keepCommand(
     if (pass) return await keepForPass(row, pass)
     // What a person's message settles in their project's chat commits with the message.
     const answer = message.type === 'thread.prompt' ? message.taskAnswer : undefined
+    // So does the cap that held it: allowed with its computer away, it stays to be allowed again.
+    const cap = message.type === 'thread.prompt' ? message.capApproval : undefined
     const keep = async (tx: Prisma.TransactionClient, createdAt?: Date) => {
+      if (cap && sessionId) await closeCap(tx, sessionId, cap)
       if (answer && sessionId && message.type === 'thread.prompt' && message.memberId)
         await settleTask(tx as never, sessionId, message.memberId, {
           ...answer,
@@ -145,16 +141,33 @@ export async function keepCommand(
         (await goalOpenIn(sessionId)))
     )
       return await keepInOrder({ ...row, sessionId }, gate, (tx, createdAt) => keep(tx, createdAt))
-    if (answer) await prisma.$transaction((tx) => keep(tx))
+    if (answer || cap) await prisma.$transaction((tx) => keep(tx))
     else await prisma.runnerCommand.create({ data: row })
     return 'kept'
   } catch (error) {
     if ((error as { code?: string }).code === 'P2002') return 'exists'
-    // The same answer sent twice at once: the first settled its task, and went.
-    if (message.type === 'thread.prompt' && message.taskAnswer && (await isKept(message.commandId)))
+    // The same answer sent (or allowed) twice at once: the first settled its task, and went.
+    if (
+      message.type === 'thread.prompt' &&
+      (message.taskAnswer || message.capApproval) &&
+      (await isKept(message.commandId))
+    )
       return 'exists'
     throw error
   }
+}
+
+/** A cap is allowed in the transaction that keeps what it held, once. */
+async function closeCap(
+  tx: Prisma.TransactionClient,
+  sessionId: string,
+  { ticketId, memberId }: NonNullable<ThreadPrompt['capApproval']>,
+) {
+  const closed = await tx.ticket.updateMany({
+    where: { id: ticketId, sessionId, type: 'cap', status: 'open' },
+    data: { status: 'approved', resolvedAt: new Date(), resolvedByMemberId: memberId },
+  })
+  if (!closed.count) throw new HTTPException(409, { message: 'This cap was already decided.' })
 }
 
 /** Refuse a command past the caps on what waits for its computer and its thread. */

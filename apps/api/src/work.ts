@@ -61,6 +61,8 @@ type Prompt = {
   attachments?: ThreadAttachmentRef[]
   /** The sender's id for it, shown while it is queued (see SendMessage). */
   messageId?: string
+  /** When its sender sent it, when it was held since (a cap, a move): now by default. */
+  sentAt?: string
   /** Give it to the teammate's running turn instead of queuing it. */
   steer?: boolean
   /** The earlier message it replies to. */
@@ -112,6 +114,8 @@ export async function promptThread(
     projectTask?: ThreadPrompt['projectTask']
     /** What a member's message settles in their project's chat, in the step that keeps it. */
     taskAnswer?: ThreadPrompt['taskAnswer']
+    /** The cap ticket this message of a project's chat waited in, closed once it is kept. */
+    capApproval?: ThreadPrompt['capApproval']
     isNew?: boolean
     skipCaps?: boolean
     /** A new thread's title from its first message: the runner suggests a better one. */
@@ -128,6 +132,13 @@ export async function promptThread(
   // Every turn starts here: none in a workspace being deleted, whose computer and Apps are going.
   await refuseWhileDeleting(scope.workspaceId)
   if (thread.chatOfProjectId) await checkChat(thread)
+  // A request of theirs is told from an older one by when they sent it (askedSince).
+  if (thread.chatOfProjectId && prompt.memberId)
+    prompt = {
+      ...prompt,
+      messageId: prompt.messageId ?? randomUUID(),
+      sentAt: prompt.sentAt ?? new Date().toISOString(),
+    }
   // Whose requests it works on: Brigade's own notes (a wake-up, a report) change nothing.
   const asker = prompt.memberId ?? prompt.onBehalfOf
   if (asker) await noteAsker(db, thread.id, asker)
@@ -254,6 +265,8 @@ export async function promptThread(
       thread: first!,
       ...(options.projectTask ? { projectTask: options.projectTask } : {}),
       ...(taskAnswer ? { taskAnswer } : {}),
+      ...(options.capApproval ? { capApproval: options.capApproval } : {}),
+      ...(prompt.sentAt ? { sentAt: prompt.sentAt } : {}),
       text: prompt.text,
       memberId: prompt.memberId,
       then,

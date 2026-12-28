@@ -67,6 +67,8 @@ is a message of theirs in the chat (`SendMessage.projectTask`), which names the 
 another question took its place, the answer is refused, and so is Not now. The task becomes ready, with
 the answer among its decisions, in the transaction that keeps the message for its computer
 (`settleTask`, `apps/api/src/project-dispatch.ts`): neither is ever saved without the other.
+A daily cap holds the message in its ticket, which closes only once the message is kept. What releases a
+hold goes by when the person sent it (`sentAt` on the kept message), not by when the lead read it.
 A pause for something else, or any step that ends it, closes the ticket and cancels the date.
 
 A chat at rest is never Stopped on the Board: it is In progress while a thread of it works or a task

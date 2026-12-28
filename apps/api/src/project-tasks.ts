@@ -238,11 +238,10 @@ async function syncQueue(
 function waitOf(
   op: Pick<Change, 'ask' | 'waitFor' | 'until'>,
   by: 'lead' | 'person',
-  seq: number,
 ): TaskWait | undefined | { error: string } {
   const now = Date.now()
   const since = new Date(now).toISOString()
-  if (by === 'person') return { kind: 'hold', since, seq }
+  if (by === 'person') return { kind: 'hold', since }
   if (op.ask) {
     if (op.waitFor || op.until)
       return { error: 'Give either ask (the person) or waitFor and until (anything else).' }
@@ -300,16 +299,10 @@ async function openWait(tx: TaskTx, chat: Chat, task: ChatTask) {
   return false
 }
 
-/** The chat's last event: what the person writes after a hold comes after it. */
-const lastSeq = async (tx: TaskTx, chatId: string) =>
-  (
-    await tx.$queryRaw<{ seq: number }[]>`
-      SELECT COALESCE(MAX(seq), 0)::int AS seq FROM "SessionEvent" WHERE "sessionId"=${chatId}`
-  )[0]!.seq
-
 /**
- * Whether one of these requests of the person's was written after they put the task on hold. A
- * message they sent before it can be read after it: its command or its place in the queue tells.
+ * Whether one of these requests of the person's was sent after they put the task on hold. The
+ * message as it was kept for the computer says when: one that a cap, a move or a running turn held
+ * can be read long after. Without that record (kept a few days), it does not count.
  */
 async function askedSince(
   tx: TaskTx,
@@ -319,16 +312,12 @@ async function askedSince(
 ) {
   if (!ids.length) return false
   const [row] = await tx.$queryRaw<{ asked: boolean }[]>`SELECT EXISTS (
-    SELECT FROM "SessionEvent" e
-    WHERE e."sessionId"=${chatId} AND e.type='message.user' AND e.seq > ${hold.seq}
-    AND e.seq = ANY(${ids}::int[])
-    AND NOT EXISTS (SELECT FROM "SessionEvent" q
-      WHERE q."sessionId"=e."sessionId" AND q.type='message.queued' AND q.seq <= ${hold.seq}
-      AND q.data->>'messageId'=e.data->>'messageId')
-    AND NOT EXISTS (SELECT FROM "RunnerCommand" c
-      WHERE c."sessionId"=e."sessionId" AND c.type='thread.prompt'
-      AND c."createdAt" <= ${new Date(hold.since)}
-      AND c.message->>'messageId'=e.data->>'messageId')
+    SELECT FROM "SessionEvent" e JOIN "RunnerCommand" c
+    ON c."sessionId"=e."sessionId" AND c.type='thread.prompt'
+    AND c.message->>'messageId'=e.data->>'messageId'
+    WHERE e."sessionId"=${chatId} AND e.type='message.user' AND e.seq = ANY(${ids}::int[])
+    GROUP BY e.seq
+    HAVING MIN(COALESCE(c.message->>'sentAt', '')) > ${hold.since}
   ) AS asked`
   return !!row?.asked
 }
@@ -507,7 +496,7 @@ export async function changeTask(
           return { error: 'Save a checkpoint and next step before switching.' }
         state = action === 'pause' ? 'paused' : 'queued'
         if (action === 'pause') {
-          const wait = waitOf(change ?? {}, by, await lastSeq(tx, chat.id))
+          const wait = waitOf(change ?? {}, by)
           if (wait && 'error' in wait) return wait
           if (wait) work.wait = wait
           else delete work.wait
@@ -670,9 +659,14 @@ export async function declineSuggestion(
   chatId: string,
   goalId: string,
 ) {
-  const { count } = await db.projectChatTask.updateMany({
-    where: { id: goalId, chatId, state: 'suggested' },
-    data: { state: 'dismissed', version: { increment: 1 } },
+  const count = await db.$transaction(async (tx) => {
+    // As a start of it does (settleTask): of the two at once, one wins and the other is refused.
+    await lockTasks(tx, chatId)
+    const declined = await tx.projectChatTask.updateMany({
+      where: { id: goalId, chatId, state: 'suggested' },
+      data: { state: 'dismissed', version: { increment: 1 } },
+    })
+    return declined.count
   })
   if (count) await parentChanged(scope, chatId).catch(() => undefined)
   return count > 0

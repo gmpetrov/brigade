@@ -394,6 +394,7 @@ async function deliver(db: ScopedDb, scope: Scope, sessionId: string, move: Move
           memberId: move.prompt.memberId,
           ...(move.prompt.teammateIds?.length ? { teammateIds: move.prompt.teammateIds } : {}),
           attachments: move.prompt.attachments,
+          sentAt: move.since,
           ...(move.prompt.messageId ? { messageId: move.prompt.messageId } : {}),
           ...(move.prompt.replyTo ? { replyTo: move.prompt.replyTo } : {}),
         }
