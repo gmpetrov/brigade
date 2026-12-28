@@ -505,7 +505,24 @@ export type TicketAnswer = z.infer<typeof TicketAnswer>
  */
 export const STORED_FILE = 'brigade-file:'
 /** A stored file's name: its SHA-256 and an extension for its type. */
-export const STORED_FILE_NAME = /^[0-9a-f]{64}\.(?:png|jpg|gif|webp|pdf)$/
+export const STORED_FILE_NAME = /^[0-9a-f]{64}\.(?:png|jpg|gif|webp|pdf|txt)$/
+
+/**
+ * What ends the start of a tool's output too large for its event: its size, and the thread's text
+ * file that holds it whole, or that it was not kept.
+ */
+export const largeOutputNote = (chars: number, name?: string) =>
+  `\n\n[The start of ${chars} characters${name ? `. The whole output: ${STORED_FILE}${name}` : '; the rest was not kept'}]`
+const LARGE_OUTPUT_NOTE =
+  /\n\n\[The start of (\d+) characters\. The whole output: brigade-file:([0-9a-f]{64}\.txt)\]$/
+
+/** An output cut with largeOutputNote: its start, its whole size and the file; else undefined. */
+export function largeOutput(output: unknown) {
+  if (typeof output !== 'string') return undefined
+  const note = LARGE_OUTPUT_NOTE.exec(output.slice(-300))
+  if (!note) return undefined
+  return { start: output.slice(0, -note[0].length), chars: Number(note[1]), name: note[2]! }
+}
 
 export const AgentEvent = z.discriminatedUnion('type', [
   /**

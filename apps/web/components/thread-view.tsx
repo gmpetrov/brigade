@@ -27,6 +27,7 @@ import {
   resolveConflictsNote,
   SHOW_WIDGET_TOOL,
   splitPreviewElements,
+  largeOutput,
   STORED_FILE,
   STORED_FILE_NAME,
   SUGGEST_REPLIES_TOOL,
@@ -2349,6 +2350,21 @@ function ToolDetail({
   threadId: string
   item: Extract<Item, { kind: 'tool' }>
 }) {
+  const large = largeOutput(item.output)
+  if (large)
+    return (
+      <>
+        <ToolOutput item={{ ...item, output: large.start.slice(0, MAX_SHOWN) }} />
+        <a
+          href={storedFileUrl(threadId, large.name)}
+          target="_blank"
+          rel="noreferrer"
+          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+        >
+          Open the whole output ({large.chars.toLocaleString('en-US')} characters)
+        </a>
+      </>
+    )
   const files = [...storedFiles(item.output)]
   if (!files.length) return <ToolOutput item={item} />
   const input = (item.input ?? {}) as Record<string, unknown>

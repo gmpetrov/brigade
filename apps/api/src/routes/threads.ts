@@ -1537,7 +1537,8 @@ export const threads = new Hono<AppEnv>()
    * (STORED_FILE): from the bucket, so it shows while the computer is stopped too. Its
    * name is its hash, so it never changes. An image is a redirect to the bucket's signed
    * URL. A PDF comes through here: the dashboard reads it with the member's session
-   * (pdf.js), which a redirect to the bucket would lose.
+   * (pdf.js), which a redirect to the bucket would lose. A text, an output too large for its
+   * event (largeOutputNote), opens in a tab of its own: a redirect too.
    */
   .get('/:id/files/:name', async (c) => {
     const name = c.req.param('name')
@@ -1548,9 +1549,10 @@ export const threads = new Hono<AppEnv>()
     })
     if (!thread) throw new HTTPException(404, { message: 'Thread not found' })
     const key = threadFileKey(c.var.scope, thread.id, name)
-    const contentType = contentTypeFor(name)
+    const text = name.endsWith('.txt')
+    const contentType = text ? 'text/plain; charset=utf-8' : contentTypeFor(name)
     const disposition = `inline; filename="${name}"`
-    if (contentType.startsWith('image/'))
+    if (text || contentType.startsWith('image/'))
       try {
         const signed = await presignGet(key, { contentType, disposition })
         // The signed URL works a little longer than the browser keeps this.

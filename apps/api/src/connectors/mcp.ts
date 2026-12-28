@@ -8,8 +8,9 @@ import { createHash, randomBytes } from 'node:crypto'
 import { env } from '../config.js'
 import { prisma } from '../db.js'
 import { openShared, sealShared } from '../vault.js'
-import { mcpOutput } from './mcp-output.js'
-import { redact, type McpServer } from './types.js'
+import { ANSWER_PART_CHARS } from '@brigade/contracts'
+import { mcpAnswer, type McpToolResult } from './mcp-output.js'
+import { KeptApart, redact, type McpServer, type StoreAnswer } from './types.js'
 
 /** An MCP account's tokens and the client they were issued to. Kept in the vault. */
 export type McpCredential = {
@@ -542,30 +543,110 @@ export async function revokeMcp(credential: McpCredential) {
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 type RpcResponse = { id?: number; result?: unknown; error?: { message?: string } }
+/** An answer read here, or one too large for that, put in storage as it came. */
+type Answered = RpcResponse | KeptApart
 type Session = {
   request: (method: string, params: unknown) => Promise<unknown>
   close: () => void
 }
 
 /**
+ * The most of an answer read whole where it cannot go through storage: the process shares its
+ * memory (128 MB in a hub) with everything else it does.
+ */
+const WHOLE_CHARS = 16 * ANSWER_PART_CHARS
+const tooLarge = () =>
+  new Error(
+    `The server's answer is over ${WHOLE_CHARS / 1024 / 1024} MB, too large to read here: ask for less at once`,
+  )
+
+/** How much of an answer is read whole: past it, it goes through storage, or is refused. */
+const wholeMax = (store?: StoreAnswer) => (store ? ANSWER_PART_CHARS : WHOLE_CHARS)
+
+/** An event of a stream: `rest`, when it is larger than asked for, is its data as it comes. */
+type StreamEvent = { event: string; data: string; rest?: AsyncGenerator<string> }
+
+const nameOfEvent = (lines: string[]) =>
+  lines
+    .find((l) => l.startsWith('event:'))
+    ?.slice(6)
+    .trim() ?? 'message'
+
+/**
  * The events of a text/event-stream body as they arrive. Each chunk is looked at once: an answer
  * of megabytes is one line that comes in thousands of chunks, and searching all of it again at
- * each one took a hub half a minute of CPU per call, past its limit.
+ * each one took a hub half a minute of CPU per call, past its limit. An event past `max`
+ * characters is not held: its data goes on as `rest`, read to its end before the next event.
  */
-async function* events(body: ReadableStream<Uint8Array>) {
+async function* events(
+  body: ReadableStream<Uint8Array>,
+  max: number,
+): AsyncGenerator<StreamEvent, void, undefined> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
+  /** What came and is not read yet. */
+  let text = ''
   /** The line still arriving, in pieces, and the event's lines before it. */
   let pieces: string[] = []
   let lines: string[] = []
+  /** How much of the event is held, in pieces and lines. */
+  let held = 0
+
+  /** More text; false once the stream ended. */
+  const more = async () => {
+    const { done, value } = await reader.read()
+    if (done) return false
+    text = decoder.decode(value, { stream: true })
+    return true
+  }
+
+  /** The data of the event being read, what is held of it first, until the blank line ending it. */
+  async function* rest(): AsyncGenerator<string> {
+    let first = true
+    for (const line of lines)
+      if (line.startsWith('data:')) {
+        yield `${first ? '' : '\n'}${line.slice(5)}`
+        first = false
+      }
+    lines = []
+    /** The line's start, until it is long enough to say what the line is. */
+    let start = pieces.join('')
+    pieces = []
+    held = 0
+    let is: 'unknown' | 'data' | 'other' = 'unknown'
+    for (;;) {
+      const end = text.indexOf('\n')
+      const part = end === -1 ? text : text.slice(0, end)
+      text = end === -1 ? '' : text.slice(end + 1)
+      if (is === 'data') {
+        // A carriage return ending the line is white space of the JSON.
+        if (part) yield part
+      } else if (is === 'unknown') {
+        start += part
+        if (start.length >= 5) {
+          is = start.startsWith('data:') ? 'data' : 'other'
+          if (is === 'data') {
+            yield `${first ? '' : '\n'}${start.slice(5)}`
+            first = false
+          }
+          start = ''
+        }
+      }
+      if (end !== -1) {
+        if (is === 'unknown' && (start === '' || start === '\r')) return
+        is = 'unknown'
+        start = ''
+      } else if (!(await more())) throw new Error('The server closed the stream mid-answer')
+    }
+  }
+
   try {
     for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      const text = decoder.decode(value, { stream: true })
+      if (!text && !(await more())) return
       let from = 0
       for (let end = text.indexOf('\n'); end !== -1; end = text.indexOf('\n', from)) {
         pieces.push(text.slice(from, end))
+        held += end - from
         from = end + 1
         const joined = pieces.join('')
         pieces = []
@@ -577,24 +658,61 @@ async function* events(body: ReadableStream<Uint8Array>) {
         // A blank line ends the event.
         const block = lines
         lines = []
+        held = 0
         if (!block.length) continue
         yield {
-          event:
-            block
-              .find((l) => l.startsWith('event:'))
-              ?.slice(6)
-              .trim() ?? 'message',
+          event: nameOfEvent(block),
           data: block
             .filter((l) => l.startsWith('data:'))
             .map((l) => l.slice(5).trimStart())
             .join('\n'),
         }
       }
-      if (from < text.length) pieces.push(text.slice(from))
+      if (from < text.length) {
+        pieces.push(text.slice(from))
+        held += text.length - from
+      }
+      text = ''
+      if (held <= max) continue
+      const tail = rest()
+      yield { event: nameOfEvent(lines), data: '', rest: tail }
+      // What its reader left of it, passed over.
+      while (!(await tail.next()).done);
     }
   } finally {
+    // Its reader has what it wanted: a server may hold the stream open after its answer.
+    void reader.cancel().catch(() => undefined)
     reader.releaseLock()
   }
+}
+
+/** A body's text, up to `max` characters; `rest`, when it is larger, is all of it as it comes. */
+async function bodyText(
+  response: Response,
+  max: number,
+): Promise<{ text: string } | { rest: AsyncGenerator<string> }> {
+  if (!response.body) return { text: '' }
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  const pieces: string[] = []
+  let held = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return { text: pieces.join('') + decoder.decode() }
+    const piece = decoder.decode(value, { stream: true })
+    pieces.push(piece)
+    held += piece.length
+    if (held > max) break
+  }
+  async function* rest() {
+    yield pieces.splice(0).join('')
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return
+      yield decoder.decode(value, { stream: true })
+    }
+  }
+  return { rest: rest() }
 }
 
 /** The JSON-RPC answer to request `id` in a body, if that is what it holds. */
@@ -607,10 +725,20 @@ function rpcAnswer(text: string, id: number): RpcResponse | undefined {
   }
 }
 
-/** A server's answer: a JSON body, or the matching message of an event stream. */
-async function readRpc(response: Response, id: number): Promise<RpcResponse> {
+/**
+ * A server's answer: a JSON body, or the matching message of an event stream. One past what is read
+ * whole goes to storage unread, so a large error counts as an answer here: its runner reads it.
+ */
+async function readRpc(response: Response, id: number, store?: StoreAnswer): Promise<Answered> {
+  const max = wholeMax(store)
+  const large = async (rest: AsyncGenerator<string>) => {
+    if (store) return new KeptApart(await store(rest, 'rpc'))
+    throw tooLarge()
+  }
   if (!response.ok) {
-    const text = await response.text().catch(() => '')
+    const read = await bodyText(response, max).catch(() => ({ text: '' }))
+    const text = 'text' in read ? read.text : ((await read.rest.next()).value ?? '')
+    if ('rest' in read) await response.body?.cancel().catch(() => undefined)
     // Why it was refused, when the server says (Google: a scope missing, an API not enabled).
     // Without its scheme: redact() would take the word after "Bearer" for a token.
     const challenge = response.headers.get('www-authenticate')?.replace(/^Bearer\s+/i, '')
@@ -625,17 +753,19 @@ async function readRpc(response: Response, id: number): Promise<RpcResponse> {
     throw new Error(redact(`${status}: ${text.slice(0, 300)}`))
   }
   if ((response.headers.get('content-type') ?? '').includes('text/event-stream') && response.body) {
-    for await (const { data } of events(response.body)) {
+    for await (const { data, rest } of events(response.body, max)) {
+      // Only an answer is this large.
+      if (rest) return await large(rest)
       if (!data) continue
       const message = JSON.parse(data) as RpcResponse
       if (message.id === id) {
-        await response.body.cancel().catch(() => undefined)
         return message
       }
     }
     throw new Error('The server closed the stream without an answer')
   }
-  return JSON.parse(await response.text()) as RpcResponse
+  const read = await bodyText(response, max)
+  return 'rest' in read ? large(read.rest) : (JSON.parse(read.text) as RpcResponse)
 }
 
 const initialize = {
@@ -645,7 +775,11 @@ const initialize = {
 }
 
 /** A Streamable HTTP session: each request is a POST, its answer in the response. */
-async function streamableSession(fetch: Fetch, url: string): Promise<Session & { info: unknown }> {
+async function streamableSession(
+  fetch: Fetch,
+  url: string,
+  store?: StoreAnswer,
+): Promise<Session & { info: unknown }> {
   let next = 1
   let sessionId: string | undefined
   const headers = () => ({
@@ -663,7 +797,8 @@ async function streamableSession(fetch: Fetch, url: string): Promise<Session & {
       signal: AbortSignal.timeout(method === 'tools/call' ? CALL_MS : TIMEOUT_MS),
     })
     sessionId ??= response.headers.get('mcp-session-id') ?? undefined
-    const message = await readRpc(response, id)
+    const message = await readRpc(response, id, store)
+    if (message instanceof KeptApart) return message
     if (message.error) throw new Error(redact(message.error.message ?? 'The server refused'))
     return message.result
   }
@@ -683,7 +818,11 @@ async function streamableSession(fetch: Fetch, url: string): Promise<Session & {
  * An HTTP+SSE session (the transport before Streamable HTTP): a GET opens an event
  * stream whose first event names where to POST; every answer comes back on the stream.
  */
-async function sseSession(fetch: Fetch, url: string): Promise<Session & { info: unknown }> {
+async function sseSession(
+  fetch: Fetch,
+  url: string,
+  store?: StoreAnswer,
+): Promise<Session & { info: unknown }> {
   const controller = new AbortController()
   const close = () => controller.abort()
   // A server that never names its endpoint is given up on.
@@ -697,8 +836,8 @@ async function sseSession(fetch: Fetch, url: string): Promise<Session & { info: 
     throw new Error(redact(`${stream.status}: the server did not open its event stream`))
   }
   // Read by hand: leaving a for await would close the stream the answers come on.
-  const incoming = events(stream.body)
-  const waiting = new Map<number, (message: RpcResponse) => void>()
+  const incoming = events(stream.body, wholeMax(store))
+  const waiting = new Map<number, (message: Answered | Error) => void>()
   let endpoint: string | undefined
   for (let next = await incoming.next(); !next.done; next = await incoming.next())
     if (next.value.event === 'endpoint') {
@@ -714,8 +853,19 @@ async function sseSession(fetch: Fetch, url: string): Promise<Session & { info: 
   void (async () => {
     try {
       for (let next = await incoming.next(); !next.done; next = await incoming.next()) {
-        if (!next.value.data) continue
-        const message = JSON.parse(next.value.data) as RpcResponse
+        const { data, rest } = next.value
+        if (rest) {
+          // Only an answer is this large, and one request waits at a time.
+          const answered = await (
+            store
+              ? store(rest, 'rpc').then((stored) => new KeptApart(stored))
+              : Promise.reject(tooLarge())
+          ).catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))))
+          for (const take of [...waiting.values()]) take(answered)
+          continue
+        }
+        if (!data) continue
+        const message = JSON.parse(data) as RpcResponse
         if (typeof message.id === 'number') waiting.get(message.id)?.(message)
       }
     } catch {
@@ -734,14 +884,15 @@ async function sseSession(fetch: Fetch, url: string): Promise<Session & { info: 
     )
   const request = async (method: string, params: unknown) => {
     const id = next++
-    const answer = new Promise<RpcResponse>((resolve, reject) => {
+    const answer = new Promise<Answered>((resolve, reject) => {
       const timer = setTimeout(
         () => reject(new Error('The server did not answer in time')),
         method === 'tools/call' ? CALL_MS : TIMEOUT_MS,
       )
       waiting.set(id, (message) => {
         clearTimeout(timer)
-        resolve(message)
+        if (message instanceof Error) reject(message)
+        else resolve(message)
       })
     }).finally(() => waiting.delete(id))
     // Awaited below, after the POST; a timeout before then is not an unhandled rejection.
@@ -750,6 +901,7 @@ async function sseSession(fetch: Fetch, url: string): Promise<Session & { info: 
     await sent.body?.cancel().catch(() => undefined)
     if (!sent.ok) throw new Error(redact(`${sent.status}: the server refused the request`))
     const message = await answer
+    if (message instanceof KeptApart) return message
     if (message.error) throw new Error(redact(message.error.message ?? 'The server refused'))
     return message.result
   }
@@ -763,8 +915,14 @@ async function sseSession(fetch: Fetch, url: string): Promise<Session & { info: 
   }
 }
 
-const session = (fetch: Fetch, server: Pick<McpServer, 'url' | 'transport'>) =>
-  server.transport === 'sse' ? sseSession(fetch, server.url) : streamableSession(fetch, server.url)
+const session = (
+  fetch: Fetch,
+  server: Pick<McpServer, 'url' | 'transport'>,
+  store?: StoreAnswer,
+) =>
+  server.transport === 'sse'
+    ? sseSession(fetch, server.url, store)
+    : streamableSession(fetch, server.url, store)
 
 async function listed(request: Session['request']) {
   const tools: McpTool[] = []
@@ -793,21 +951,21 @@ export async function listMcpTools(
   }
 }
 
-/** Call one tool. Its text comes back as the output; an error result throws. */
+/**
+ * Call one tool. Its text comes back as the output; an error result throws. With `store`, a large
+ * answer comes back as where it is kept (KeptApart), neither read nor held here.
+ */
 export async function callMcpTool(
   fetch: Fetch,
   server: Pick<McpServer, 'url' | 'transport'>,
   name: string,
   args: unknown,
-) {
-  const { request, close } = await session(fetch, server)
+  store?: StoreAnswer,
+): Promise<unknown> {
+  const { request, close } = await session(fetch, server, store)
   try {
-    const result = (await request('tools/call', { name, arguments: args ?? {} })) as Parameters<
-      typeof mcpOutput
-    >[0]
-    const { output, text } = mcpOutput(result)
-    if (result.isError) throw new Error(redact(text || 'The tool failed'))
-    return output
+    const result = await request('tools/call', { name, arguments: args ?? {} })
+    return result instanceof KeptApart ? result : mcpAnswer(result as McpToolResult)
   } finally {
     close()
   }

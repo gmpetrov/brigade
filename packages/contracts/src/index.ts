@@ -1,4 +1,5 @@
 // Zod schemas shared by api, runner and web. The single source of types.
+export * from './answers.js'
 export * from './api.js'
 export * from './apps.js'
 export * from './attachments.js'
@@ -182,8 +183,14 @@ export * from './widgets.js'
  *     backoff wait, memory wait, or folder restore does not strand them in failed.
  * 71: project chats (PROJECT_CHAT_PROTOCOL, docs/project-chat.md): ThreadSpec.chat, its lead's
  *     message_user and end_turn tools, message.done's `said` and turn.completed's `quiet`.
+ * 72: a connected App's answer too large for the hub comes through storage (ANSWERS_PROTOCOL): a
+ *     connector.result names it (`stored`), and the runner fetches its parts (GET
+ *     /runner/answers/<thread>/<id>/<part>). The start of a tool's large output stays in its event,
+ *     which names the text file holding the whole (largeOutputNote).
  */
-export const PROTOCOL_VERSION = 71
+export const PROTOCOL_VERSION = 72
+/** Runners from this version on take a large App answer from storage; older ones get it whole. */
+export const ANSWERS_PROTOCOL = 72
 /** Runners from this version on run a project's chat; none is started on an older one. */
 export const PROJECT_CHAT_PROTOCOL = 71
 /** Runners from this version on resume pending automatic retries sent in welcome.retries. */
