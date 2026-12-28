@@ -547,33 +547,50 @@ type Session = {
   close: () => void
 }
 
-/** The events of a text/event-stream body as they arrive. */
+/**
+ * The events of a text/event-stream body as they arrive. Each chunk is looked at once: an answer
+ * of megabytes is one line that comes in thousands of chunks, and searching all of it again at
+ * each one took a hub half a minute of CPU per call, past its limit.
+ */
 async function* events(body: ReadableStream<Uint8Array>) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
-  let buffer = ''
+  /** The line still arriving, in pieces, and the event's lines before it. */
+  let pieces: string[] = []
+  let lines: string[] = []
   try {
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      let end: RegExpExecArray | null
-      while ((end = /\r?\n\r?\n/.exec(buffer))) {
-        const block = buffer.slice(0, end.index)
-        buffer = buffer.slice(end.index + end[0].length)
-        const lines = block.split(/\r?\n/)
+      const text = decoder.decode(value, { stream: true })
+      let from = 0
+      for (let end = text.indexOf('\n'); end !== -1; end = text.indexOf('\n', from)) {
+        pieces.push(text.slice(from, end))
+        from = end + 1
+        const joined = pieces.join('')
+        pieces = []
+        const line = joined.endsWith('\r') ? joined.slice(0, -1) : joined
+        if (line) {
+          lines.push(line)
+          continue
+        }
+        // A blank line ends the event.
+        const block = lines
+        lines = []
+        if (!block.length) continue
         yield {
           event:
-            lines
+            block
               .find((l) => l.startsWith('event:'))
               ?.slice(6)
               .trim() ?? 'message',
-          data: lines
+          data: block
             .filter((l) => l.startsWith('data:'))
             .map((l) => l.slice(5).trimStart())
             .join('\n'),
         }
       }
+      if (from < text.length) pieces.push(text.slice(from))
     }
   } finally {
     reader.releaseLock()
