@@ -867,15 +867,39 @@ function noteInlineFiles(conn: RunnerConn) {
   )
 }
 
+/** About how much JSON of a thread's events is stored at once. */
+const STORE_CHARS = 1024 * 1024
+
+/** Events in the runs they are stored in, in order. One larger than STORE_CHARS goes alone. */
+export function storeRuns(events: SequencedEvent[], max = STORE_CHARS) {
+  const runs: SequencedEvent[][] = []
+  let chars = 0
+  for (const event of events) {
+    const size = JSON.stringify(event).length
+    const run = runs.at(-1)
+    if (run && chars + size <= max) {
+      run.push(event)
+      chars += size
+    } else {
+      runs.push([event])
+      chars = size
+    }
+  }
+  return runs
+}
+
 async function storeAll(hub: WorkspaceHub, conn: RunnerConn, events: SequencedEvent[]) {
   // One thread's events failing to store must not hold back the others' in the batch.
   for (const [sessionId, ofThread] of Map.groupBy(events, (e) => e.sessionId))
-    await storeEvents(hub, conn, sessionId, ofThread).catch((error) =>
-      console.error(
-        `runner ${conn.runnerId}: could not store events of thread ${sessionId}`,
-        error,
-      ),
-    )
+    try {
+      // Storing copies events several times over. A replay's large ones all at once took the hub
+      // past its memory before any was acknowledged, so the next connection replayed the same
+      // ones, and it was reset again, for as long as they waited. Each run is acknowledged
+      // before the next is taken: a hub reset halfway goes on from there.
+      for (const run of storeRuns(ofThread)) await storeEvents(hub, conn, sessionId, run)
+    } catch (error) {
+      console.error(`runner ${conn.runnerId}: could not store events of thread ${sessionId}`, error)
+    }
 }
 
 async function storeEvents(
@@ -899,6 +923,15 @@ async function storeEvents(
   // stored a second time, the bucket holding them.
   const fresh = events.filter((e) => e.seq > session.coldSeq)
   if (fresh.length) await insertEvents(conn, session, await withTeammateIds(session, fresh))
+  // An event before these is still missing: nothing to move over, and no use reading again, at
+  // each run of a replay, all that waits behind it.
+  const next = session.lastSeq + 1
+  if (
+    fresh.length &&
+    fresh.every((e) => e.seq > next) &&
+    !(await prisma.sessionEvent.count({ where: { sessionId, seq: next } }))
+  )
+    return hub.send(conn, { type: 'ack', sessionId, seq: session.lastSeq })
   await advance(hub, conn, session)
 }
 

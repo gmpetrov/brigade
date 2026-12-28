@@ -22,11 +22,11 @@ const STARTED_AT = new Date().toISOString()
 
 const BATCH = 200
 /**
- * And at most about this much JSON in one: Cloudflare refuses a WebSocket message over
- * 32 MiB, and a replay can bring many events that each hold an image. One event larger
- * than this still goes alone.
+ * And at most about this much JSON in one: the workspace's hub reads a message whole, within the
+ * 128 MB it shares, and a replay can bring many events with large tool results. One event larger
+ * than this still goes alone (Cloudflare refuses a WebSocket message over 32 MiB).
  */
-const BATCH_CHARS = 8 * 1024 * 1024
+const BATCH_CHARS = 1024 * 1024
 
 /** Events in the batches they are sent in, by count and size, in order. */
 export function eventBatches(events: SequencedEvent[]) {
