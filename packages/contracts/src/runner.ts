@@ -1,5 +1,6 @@
 // Messages on the one WebSocket between a runner and the API.
 import { z } from 'zod'
+import { StoredAnswer } from './answers.js'
 import { TerminalCols, TerminalRows } from './terminals.js'
 import { MessageAttachment, ThreadAttachmentRef } from './attachments.js'
 import { ThreadBrowserProfile } from './browser-profiles.js'
@@ -1759,6 +1760,8 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     callId: z.string(),
     ok: z.boolean(),
     output: z.unknown().optional(),
+    /** In place of `output`: the answer is large, and waits in storage (ANSWERS_PROTOCOL). */
+    stored: StoredAnswer.optional(),
     error: z.string().optional(),
     /** Set when a person decided on the call. */
     decision: z
