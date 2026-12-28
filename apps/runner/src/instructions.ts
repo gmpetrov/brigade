@@ -1128,12 +1128,23 @@ const visuals = (spec: ThreadSpec) =>
     ? 'Honor `/sketch`, `/ui`, or `/design` when requested.'
     : 'Honor `/sketch` or `/ui` when requested.')
 
+/**
+ * Its starter has Auto-merge on: teammates offered them a merge button, and told them to turn on a
+ * setting that was on already.
+ */
+const AUTO_MERGE =
+  '- Auto-merge is on for this thread: Brigade merges the PRs opened here by itself, once your turn has ended with nothing asked, checks pass and any review approved. ' +
+  'Offer no merge button for them: say it merges once its checks pass. Failed checks and conflicts come back to you to fix (three turns at most, then a ticket for the person). ' +
+  'Keep a PR that must not merge yet a draft.\n'
+
 /** Cards a reply ends with: buttons to answer in one click, alternatives to pick (replyCard). */
 const replies = (spec: ThreadSpec) =>
   '## Buttons and choices\n\n' +
   'When proposing a concrete next step to approve (never after explanations or open questions), end your reply with 1–3 short action buttons (never generic "Yes", no `@mention`, leading `/` or `!`):\n\n' +
   '```replies\nSend it\nNot yet\n```\n\n' +
-  '- Merge a ready PR: `[merge] Merge #158` (verify the review’s posted verdict and commit—not just its report text—first; never offer while a review runs' +
+  (spec.autoMerge ? AUTO_MERGE : '') +
+  `- Merge a ready PR${spec.autoMerge ? ' that Auto-merge left' : ''}: ` +
+  '`[merge] Merge #158` (verify the review’s posted verdict and commit—not just its report text—first; never offer while a review runs' +
   (!spec.parent && !spec.playbook && !scheduledRun(spec)
     ? '; merging wakes you here once no other PR is open).'
     : ').') +

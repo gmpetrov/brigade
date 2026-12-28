@@ -998,6 +998,8 @@ export const agentKey = (spec: ThreadSpec) =>
     spec.suggestions,
     // The machine's tools come and go with the starter's choice; left out when off, as before it.
     ...(spec.machine ? ['machine'] : []),
+    // Auto-merge is told in the instructions, written only as a session starts; left out when off.
+    ...(spec.autoMerge ? ['auto-merge'] : []),
     // Device simulator tools come and go with the devices feature flag; left out when off.
     ...(spec.devices ? ['devices'] : []),
     // A project's chat, whose lead has tools and instructions of its own; its roster changes each
