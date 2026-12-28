@@ -136,10 +136,11 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
   async function connectRunner(
     protocolVersion: number = PROTOCOL_VERSION,
     replayThrough: { sessionId: string; seq: number }[] = [],
+    runner = { id: ids.runner, computerId: ids.computer },
   ) {
     const before = sent.length
     const { runnerSocket } = await import('../src/hub.js')
-    const handle = runnerSocket({ id: ids.runner, computerId: ids.computer, ...scope })
+    const handle = runnerSocket({ ...runner, ...scope })
     const ws = {
       send: (raw: string) => {
         const message = JSON.parse(raw) as Sent
@@ -3886,6 +3887,126 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await ends(id)
   })
 
+  test('a request sent before a hold stays older than it, whatever delays it', async () => {
+    const { id } = await chat()
+    const { tickets } = await import('../src/routes/tickets.js')
+    const api = new Hono().route('/api/tickets', tickets)
+    const aside = async (taskId: string) => {
+      const ticket = await db.ticket.findFirstOrThrow({
+        where: {
+          sessionId: id,
+          status: 'open',
+          payload: { path: ['projectTask', 'id'], equals: taskId },
+        },
+      })
+      const res = await api.request(`/api/tickets/${ticket.id}/resolve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ approved: false }),
+      })
+      assert.equal(res.status, 200, await res.clone().text())
+    }
+    const refused = async (taskId: string, text: string) => {
+      const [asked] = (await call(id, { name: 'project_requests' })).requests
+      assert.equal(asked.text, text)
+      const held = await current(id, taskId)
+      assert.equal(held.work.wait.kind, 'hold')
+      assert.match(
+        (await change(id, held, { action: 'resume', requestIds: [asked.id] })).error,
+        /The person paused/,
+      )
+      return held
+    }
+
+    // Still being taken in by the API: its file is slow to attach.
+    const slow = await task(id, 'Slow send')
+    const moved = await task(id, 'Moved send')
+    await change(id, slow, { action: 'pause', ask: 'Go?' })
+    await change(id, moved, { action: 'pause', ask: 'Go there?' })
+    await ends(id)
+    let count = prompts(id).length
+    const file = await db.attachment.create({
+      data: {
+        name: 'notes.txt',
+        contentType: 'text/plain',
+        size: 4,
+        source: 'upload',
+        status: 'ready',
+        uploadedByMemberId: ids.member,
+      },
+    } as never)
+    const sending = await prisma.$transaction(
+      async (tx) => {
+        const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`
+          SELECT pg_backend_pid() AS pid FROM "Attachment" WHERE id=${file.id} FOR UPDATE`
+        const res = request(`/threads/${id}/messages`, 'POST', {
+          text: 'Go ahead.',
+          messageId: 'slow-1',
+          attachmentIds: [file.id],
+        })
+        await until(async () => {
+          const [{ count }] = await prisma.$queryRaw<[{ count: number }]>`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE ${pid} = ANY(pg_blocking_pids(pid))`
+          return count > 0
+        }, 'the message to wait')
+        await aside(slow.id)
+        return { res }
+      },
+      { timeout: 15_000 },
+    )
+    assert.equal((await sending.res).status, 200)
+    await until(() => prompts(id).length === count + 1, 'the slow message')
+    await reads(id)
+    const held = await refused(slow.id, 'Go ahead.')
+
+    // Sent with the chat to another computer, while its turn goes on here.
+    const other = await db.computer.create({
+      data: { kind: 'member_machine', memberId: ids.member, name: 'Desk', status: 'running' },
+    } as never)
+    const runner = await db.runner.create({
+      data: { computerId: other.id, tokenHash: `hash-desk-${suffix}` },
+    } as never)
+    await db.account.create({
+      data: {
+        memberId: ids.member,
+        computerId: other.id,
+        provider: 'claude_code',
+        label: 'Claude there',
+        status: 'ready',
+      },
+    } as never)
+    const res = await request(`/threads/${id}/messages`, 'POST', {
+      text: 'Go on there.',
+      moveTo: other.id,
+    })
+    assert.equal(res.status, 200, await res.clone().text())
+    await aside(moved.id)
+    count = prompts(id).length
+    close()
+    await until(async () => (await row(id)).computerId === other.id, 'the move')
+    await connectRunner(undefined, [], { id: runner.id, computerId: other.id })
+    try {
+      await until(() => prompts(id).length === count + 1, 'the message there')
+      await reads(id)
+      await refused(moved.id, 'Go on there.')
+      await ends(id)
+      count = prompts(id).length
+      await request(`/threads/${id}/messages`, 'POST', { text: 'Both, now.' })
+      await until(() => prompts(id).length === count + 1, 'their new word')
+      await reads(id)
+      const [asked] = (await call(id, { name: 'project_requests' })).requests
+      assert.equal(
+        (await change(id, held, { action: 'resume', requestIds: [asked.id] })).task.state,
+        'queued',
+      )
+      await ends(id)
+    } finally {
+      close()
+      await connectRunner()
+    }
+  })
+
   test('a goal started and declined at once is one or the other', async () => {
     const { id } = await chat()
     const goals: string[] = []
@@ -3896,20 +4017,30 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await ends(id)
     for (const goal of goals) {
       const count = prompts(id).length
-      // Both wait on the lock, so they meet at the write whichever came first.
-      const both = await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tree:' + id}, 0))`
-        const sent = [
-          request(`/threads/${id}/messages`, 'POST', {
-            text: 'Start it.',
-            projectTask: { id: goal },
-            messageId: `race-${goal}`,
-          }),
-          request(`/threads/${id}/chat/tasks/${goal}`, 'POST', { version: 1, action: 'decline' }),
-        ]
-        await new Promise((r) => setTimeout(r, 150))
-        return { sent }
-      })
+      // Both wait on the tasks' lock before either is let go: neither writes without it.
+      const both = await prisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tree:' + id}, 0))`
+          const sent = [
+            request(`/threads/${id}/messages`, 'POST', {
+              text: 'Start it.',
+              projectTask: { id: goal },
+              messageId: `race-${goal}`,
+            }),
+            request(`/threads/${id}/chat/tasks/${goal}`, 'POST', { version: 1, action: 'decline' }),
+          ]
+          await until(async () => {
+            const [{ count }] = await prisma.$queryRaw<[{ count: number }]>`
+              SELECT count(*)::int AS count FROM pg_locks,
+                (SELECT hashtextextended(${'tree:' + id}, 0) AS key) k
+              WHERE locktype='advisory' AND NOT granted AND objsubid=1
+              AND ((classid::bigint << 32) | objid::bigint) = k.key`
+            return count === 2
+          }, 'both to wait')
+          return { sent }
+        },
+        { timeout: 15_000 },
+      )
       const [start, decline] = await Promise.all(both.sent)
       assert.deepEqual([start!.status, decline!.status].sort(), [200, 409])
       const row = await prisma.projectChatTask.findUniqueOrThrow({ where: { id: goal } })

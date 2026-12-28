@@ -61,7 +61,7 @@ type Prompt = {
   attachments?: ThreadAttachmentRef[]
   /** The sender's id for it, shown while it is queued (see SendMessage). */
   messageId?: string
-  /** When its sender sent it, when it was held since (a cap, a move): now by default. */
+  /** When the API got it from the person: set there only, and kept through a cap or a move. */
   sentAt?: string
   /** Give it to the teammate's running turn instead of queuing it. */
   steer?: boolean
@@ -132,13 +132,9 @@ export async function promptThread(
   // Every turn starts here: none in a workspace being deleted, whose computer and Apps are going.
   await refuseWhileDeleting(scope.workspaceId)
   if (thread.chatOfProjectId) await checkChat(thread)
-  // A request of theirs is told from an older one by when they sent it (askedSince).
-  if (thread.chatOfProjectId && prompt.memberId)
-    prompt = {
-      ...prompt,
-      messageId: prompt.messageId ?? randomUUID(),
-      sentAt: prompt.sentAt ?? new Date().toISOString(),
-    }
+  // What tells when they sent a request (askedSince) is found by its message's id.
+  if (thread.chatOfProjectId && prompt.memberId && !prompt.messageId)
+    prompt = { ...prompt, messageId: randomUUID() }
   // Whose requests it works on: Brigade's own notes (a wake-up, a report) change nothing.
   const asker = prompt.memberId ?? prompt.onBehalfOf
   if (asker) await noteAsker(db, thread.id, asker)

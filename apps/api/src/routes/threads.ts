@@ -1827,6 +1827,7 @@ export const threads = new Hono<AppEnv>()
         {
           text,
           memberId: scope.memberId,
+          sentAt: requestedAt.toISOString(),
           ...(mentioned.length ? { teammateIds: mentioned } : {}),
           attachmentIds,
           ...(messageId ? { messageId } : {}),
@@ -1846,6 +1847,7 @@ export const threads = new Hono<AppEnv>()
       {
         text,
         memberId: scope.memberId,
+        sentAt: requestedAt.toISOString(),
         ...(mentioned.length ? { teammateIds: mentioned } : {}),
         attachmentIds,
         ...(messageId ? { messageId } : {}),
