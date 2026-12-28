@@ -69,7 +69,7 @@ const QUESTIONS: { q: string; a: string }[] = [
     ? [
         {
           q: 'What setup help comes with Max?',
-          a: 'We set up your first teammates with you, by email. Once you subscribe, we write to ask what you want off your plate, then help you step by step until your teammates do it. This is for the first 11 Max customers.',
+          a: 'We set up your first teammates with you, by email. Once you subscribe, we write to ask what you want off your plate, then help you step by step. This is for the first 11 Max customers.',
         },
       ]
     : []),
