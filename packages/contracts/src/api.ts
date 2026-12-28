@@ -7,6 +7,7 @@ import { AskReply, QuestionAnswer, ReplyTo, SequencedEvent, TicketAnswer } from 
 import { LibraryAccess, LibraryPath } from './library.js'
 import { StartOnLines } from './lists.js'
 import { isHarnessModel } from './models.js'
+import { TaskAnswer } from './project-chat.js'
 import { Logo } from './projects.js'
 import { CLIPBOARD_MAX, Effort, EndpointUrl, HarnessId, TeammateHarness } from './runner.js'
 import { TriggerInstructions } from './triggers.js'
@@ -508,6 +509,12 @@ export const SendMessage = z
     replyTo: ReplyTo.optional(),
     /** Continue the thread on this computer: it moves there first, and this message goes with it. */
     moveTo: z.string().min(1).max(64).optional(),
+    /**
+     * In the member's own project chat: the task whose question this answers, or the suggested goal
+     * it starts (docs/project-chat.md). An answer names the ticket it was written under: refused
+     * once that question was replaced or answered.
+     */
+    projectTask: TaskAnswer.optional(),
   })
   .refine(hasContent, { path: ['text'], message: 'Write a message or attach a file' })
 /**

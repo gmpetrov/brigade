@@ -136,10 +136,11 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
   async function connectRunner(
     protocolVersion: number = PROTOCOL_VERSION,
     replayThrough: { sessionId: string; seq: number }[] = [],
+    runner = { id: ids.runner, computerId: ids.computer },
   ) {
     const before = sent.length
     const { runnerSocket } = await import('../src/hub.js')
-    const handle = runnerSocket({ id: ids.runner, computerId: ids.computer, ...scope })
+    const handle = runnerSocket({ ...runner, ...scope })
     const ws = {
       send: (raw: string) => {
         const message = JSON.parse(raw) as Sent
@@ -3548,5 +3549,694 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     assert.ok((await taking).error)
     assert.equal((await ackedFollowUp(threadId)).projectTask.id, taskId)
     assert.equal((await db.ticket.findFirstOrThrow({ where: { id: cap.id } })).status, 'approved')
+  })
+
+  // ---- A lead that goes on by itself ----
+  const task = async (id: string, goal: string, extra: object = {}) =>
+    (await call(id, { name: 'create_project_task', goal, expected: 'Verified', ...extra })).task
+  const change = (id: string, t: { id: string; version: number }, extra: object) =>
+    call(id, { name: 'update_project_task', taskId: t.id, version: t.version, ...extra })
+  const current = async (id: string, taskId: string) =>
+    (await call(id, { name: 'project_tasks', taskId })).task
+  const pull = async (sessionId: string, number: number, state = 'open') =>
+    db.pullRequest.create({
+      data: {
+        repository: 'acme/web',
+        number,
+        title: `Part ${number}`,
+        headRef: `part-${number}`,
+        baseRef: 'main',
+        state,
+        sessionId,
+      },
+    } as never)
+  const merges = (id: string) =>
+    prisma.wakeup.findMany({
+      where: { sessionId: id, sourceId: { startsWith: 'merged:' } },
+      orderBy: { createdAt: 'asc' },
+    })
+  const openTickets = (id: string) =>
+    prisma.ticket.findMany({ where: { sessionId: id, status: 'open' } })
+  /** As if all that happened in the chat so far happened this many hours before. */
+  async function age(id: string, hours: number) {
+    const by = `${hours} hours`
+    await prisma.$executeRaw`UPDATE "Session" SET "updatedAt"="updatedAt" - ${by}::interval WHERE id=${id} OR "rootId"=${id}`
+    await prisma.$executeRaw`UPDATE "ProjectChatTask" SET "updatedAt"="updatedAt" - ${by}::interval WHERE "chatId"=${id}`
+    // Events are append-only, but for a replica.
+    await prisma.$transaction([
+      prisma.$executeRaw`SET LOCAL session_replication_role = replica`,
+      prisma.$executeRaw`UPDATE "SessionEvent" SET at=at - ${by}::interval WHERE "sessionId"=${id}`,
+    ])
+    await prisma.$executeRaw`UPDATE "Wakeup" SET "firedAt"="firedAt" - ${by}::interval, "createdAt"="createdAt" - ${by}::interval WHERE "sessionId"=${id}`
+  }
+
+  test('each merge under a chat reaches its lead, whatever is still open, close ones together', async () => {
+    const { wakeOnMerge } = await import('../src/thread-done.js')
+    const { id } = await chat()
+    const worker = await start(id)
+    const mine = await pull(id, 1)
+    const first = await pull(worker.threadId, 2)
+    const second = await pull(worker.threadId, 3)
+    await pull(worker.threadId, 4)
+    await ends(id)
+    const merged = (p: object, by?: object) =>
+      inWorkspaceHub(ids.workspace, async () => wakeOnMerge(scope, p as never, by as never))
+    assert.ok(await merged(first))
+    assert.ok(await merged(second))
+    assert.ok(await merged(mine))
+    // Heard twice (the webhook, then Brigade's own merge): once.
+    assert.equal(await merged(first), null)
+    const waiting = await merges(id)
+    assert.equal(waiting.length, 3)
+    assert.equal(new Set(waiting.map((w) => w.wakeAt.getTime())).size, 1, 'one window for all')
+    assert.equal(prompts(id).length, 1, 'not before the others had time to come')
+    await prisma.wakeup.updateMany({ where: { sessionId: id }, data: { wakeAt: new Date() } })
+    await inWorkspaceHub(ids.workspace, async () => wakeups.fireDueWakeups(ids.workspace))
+    await until(() => prompts(id).length === 2, 'one prompt for the merges')
+    const text = prompts(id).at(-1)!.text as string
+    for (const n of [1, 2, 3])
+      assert.match(text, new RegExp(`Pull request #${n} in acme/web was merged`))
+    assert.ok(text.includes(worker.threadId))
+    // The lead merges one itself while at work: it knows.
+    await reads(id)
+    const own = await pull(worker.threadId, 5)
+    assert.equal(await merged(own, { type: 'teammate', id: ids.riley }), null)
+    assert.ok(await merged(own, { type: 'member', id: ids.member }))
+    // News already due takes the merges along, before their own time.
+    await prisma.wakeup.create({
+      data: {
+        ...scope,
+        sessionId: id,
+        teammateId: ids.riley,
+        kind: 'report',
+        note: 'Other news.',
+        wakeAt: new Date(),
+      },
+    })
+    await ends(id)
+    await until(() => prompts(id).length === 3, 'the next prompt')
+    for (const part of [/Other news\./, /#5 in acme\/web was merged/])
+      assert.match(prompts(id).at(-1)!.text, part)
+    assert.equal(await waitingFor(id), 0)
+    await reads(id)
+    await ends(id)
+  })
+
+  test('a task that waits for the person is a ticket until they answer in the chat', async () => {
+    const { id } = await chat()
+    const { tickets } = await import('../src/routes/tickets.js')
+    const api = new Hono().route('/api/tickets', tickets)
+    const mails = await task(id, 'Send the launch emails')
+    const both = await change(id, mails, {
+      action: 'pause',
+      ask: 'Approve?',
+      waitFor: 'x',
+      until: new Date(Date.now() + 1e6).toISOString(),
+    })
+    assert.match(both.error, /either/)
+    const paused = (await change(id, mails, { action: 'pause', ask: 'Approve the four texts' }))
+      .task
+    assert.equal(paused.state, 'paused')
+    let [ticket] = await openTickets(id)
+    assert.equal(ticket!.title, 'Riley asks: Approve the four texts')
+    const work = await json(await request(`/threads/${id}/chat/work`))
+    assert.equal(work.find((r: any) => r.task?.id === mails.id).state, 'needs_you')
+    const asks = await json(await request(`/threads/${id}/asks`))
+    assert.deepEqual(
+      asks.map((a: any) => [a.id, a.mayAnswer]),
+      [[ticket!.id, true]],
+    )
+    assert.match(await chats.rosterOf(db, id), /waits for the person: “Approve the four texts”/)
+    // Notes changed meanwhile: the same ticket stays.
+    const noted = (await change(id, paused, { priority: 'high' })).task
+    assert.equal((await openTickets(id))[0]!.id, ticket!.id)
+    // Asked otherwise: the old question closes.
+    const old = ticket!.id
+    await change(id, noted, { action: 'pause', ask: 'Approve the five texts' })
+    ;[ticket] = await openTickets(id)
+    assert.equal((await openTickets(id)).length, 1)
+    assert.match(ticket!.title, /five/)
+    await ends(id)
+
+    const { holdTask } = await import('../src/project-tasks.js')
+    // Written under the old question: refused, and the new one stays as it was.
+    for (const ticketId of [old, undefined]) {
+      const stale = await request(`/threads/${id}/messages`, 'POST', {
+        text: 'Yes.',
+        projectTask: { id: mails.id, ticketId },
+        messageId: `stale-${ticketId}`,
+      })
+      assert.equal(stale.status, 409)
+      assert.match(await stale.text(), /This question changed/)
+    }
+    await inWorkspaceHub(ids.workspace, () =>
+      assert.rejects(
+        holdTask(
+          db,
+          scope as never,
+          { id, startedByMemberId: ids.member, teammateId: ids.riley },
+          mails.id,
+          old,
+        ),
+        /This question changed/,
+      ),
+    )
+    assert.equal((await openTickets(id))[0]!.id, ticket!.id)
+    assert.equal((await current(id, mails.id)).work.wait.ask, 'Approve the five texts')
+
+    // The message cannot be kept: neither is the answer (a restart at any point does the same).
+    await prisma.$executeRawUnsafe(
+      `CREATE FUNCTION refuse_answer() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+         IF NEW.message->>'messageId' = 'answer-0' THEN RAISE EXCEPTION 'interrupted'; END IF;
+         RETURN NEW; END $$`,
+    )
+    await prisma.$executeRawUnsafe(
+      'CREATE TRIGGER refuse_answer BEFORE INSERT ON "RunnerCommand" FOR EACH ROW EXECUTE FUNCTION refuse_answer()',
+    )
+    try {
+      const cut = await request(`/threads/${id}/messages`, 'POST', {
+        text: 'All good.',
+        projectTask: { id: mails.id, ticketId: ticket!.id },
+        messageId: 'answer-0',
+      })
+      assert.equal(cut.status, 500)
+    } finally {
+      await prisma.$executeRawUnsafe('DROP TRIGGER refuse_answer ON "RunnerCommand"')
+      await prisma.$executeRawUnsafe('DROP FUNCTION refuse_answer()')
+    }
+    assert.equal((await openTickets(id))[0]!.id, ticket!.id)
+    assert.equal((await current(id, mails.id)).state, 'paused')
+
+    // The computer is off: the question is still theirs to answer, in the same ticket.
+    close()
+    const offline = await request(`/threads/${id}/messages`, 'POST', {
+      text: 'All good.',
+      projectTask: { id: mails.id, ticketId: ticket!.id },
+      messageId: 'answer-1',
+    })
+    assert.equal(offline.status, 409)
+    assert.equal((await openTickets(id))[0]!.id, ticket!.id)
+    await connectRunner()
+    assert.equal(
+      (await prisma.projectChatTask.findUniqueOrThrow({ where: { id: mails.id } })).state,
+      'paused',
+    )
+
+    const sentBefore = prompts(id).length
+    const long = 'All good. ' + 'x'.repeat(600) + ' Only after legal review.'
+    const answer = () =>
+      request(`/threads/${id}/messages`, 'POST', {
+        text: long,
+        projectTask: { id: mails.id, ticketId: ticket!.id },
+        messageId: 'answer-2',
+      })
+    // Sent twice at once: it goes once.
+    for (const res of await Promise.all([answer(), answer()]))
+      assert.equal(res.status, 200, await res.clone().text())
+    assert.deepEqual(await openTickets(id), [])
+    await until(() => prompts(id).length === sentBefore + 1, 'their words')
+    assert.equal(prompts(id).at(-1)!.memberId, ids.member)
+    assert.match(prompts(id).at(-1)!.thread.chat.roster, /queued · Send the launch emails/)
+    await reads(id)
+    const ready = await current(id, mails.id)
+    assert.equal(ready.state, 'queued')
+    assert.equal(ready.work.wait, undefined)
+    assert.match(
+      ready.work.decisions.at(-1),
+      /five texts”, the person answered: All good\..*Only after legal review\.$/,
+    )
+    assert.equal(await waitingFor(id), 0, 'their message is the news: no other turn')
+
+    // Set aside from Today: on hold, and the lead may not take it up again alone.
+    await change(id, ready, { action: 'pause', ask: 'Which sender?' })
+    ;[ticket] = await openTickets(id)
+    const aside = await api.request(`/api/tickets/${ticket!.id}/resolve`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ approved: false }),
+    })
+    assert.equal(aside.status, 200, await aside.clone().text())
+    assert.deepEqual(await openTickets(id), [])
+    const held = await current(id, mails.id)
+    assert.equal(held.work.wait.kind, 'hold')
+    assert.match((await change(id, held, { action: 'resume' })).error, /The person paused/)
+    const latest = async () => (await call(id, { name: 'project_requests' })).requests[0].id
+    // A request from before the hold releases nothing, nor changes what it waits for.
+    const before = await latest()
+    for (const op of [{ action: 'resume' }, { action: 'pause', ask: 'Which sender now?' }])
+      assert.match(
+        (await change(id, held, { ...op, requestIds: [before] })).error,
+        /The person paused/,
+      )
+    assert.deepEqual(await openTickets(id), [])
+    await ends(id)
+    const count = prompts(id).length
+    const again = await request(`/threads/${id}/messages`, 'POST', { text: 'Send them now.' })
+    assert.equal(again.status, 200)
+    await until(() => prompts(id).length === count + 1, 'their new word')
+    await reads(id)
+    assert.notEqual(await latest(), before)
+    assert.equal(
+      (await change(id, held, { action: 'resume', requestIds: [await latest()] })).task.state,
+      'queued',
+    )
+    await ends(id)
+  })
+
+  test('what a cap held keeps its time, and its ticket until the computer has it', async () => {
+    const { id } = await chat()
+    const { tickets } = await import('../src/routes/tickets.js')
+    const api = new Hono().route('/api/tickets', tickets)
+    const resolve = (ticketId: string, approved: boolean) =>
+      api.request(`/api/tickets/${ticketId}/resolve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ approved }),
+      })
+    const capped = async (body: object) => {
+      await db.teammate.updateMany({
+        where: { id: ids.riley },
+        data: { caps: { computerHoursPerDay: 0 } },
+      })
+      try {
+        const res = await request(`/threads/${id}/messages`, 'POST', body)
+        assert.equal(res.status, 200, await res.clone().text())
+        assert.equal((await json(res)).paused, true)
+      } finally {
+        await db.teammate.updateMany({ where: { id: ids.riley }, data: { caps: {} } })
+      }
+      return db.ticket.findFirstOrThrow({
+        where: { sessionId: id, type: 'cap', status: 'open' },
+      })
+    }
+    const question = () =>
+      db.ticket.findFirstOrThrow({ where: { sessionId: id, type: 'question', status: 'open' } })
+    const mails = await task(id, 'Send the mails')
+    const paused = (await change(id, mails, { action: 'pause', ask: 'Send?' })).task
+    await ends(id)
+
+    // Sent before Not now, without an id, and allowed after it: it releases nothing.
+    let cap = await capped({ text: 'Go ahead.' })
+    assert.equal((await resolve((await question()).id, false)).status, 200)
+    let count = prompts(id).length
+    assert.equal((await resolve(cap.id, true)).status, 200)
+    await until(() => prompts(id).length === count + 1, 'the message allowed')
+    await reads(id)
+    const latest = async () => (await call(id, { name: 'project_requests' })).requests[0]
+    const early = await latest()
+    assert.equal(early.text, 'Go ahead.')
+    const held = await current(id, paused.id)
+    assert.equal(held.work.wait.kind, 'hold')
+    assert.match(
+      (await change(id, held, { action: 'resume', requestIds: [early.id] })).error,
+      /The person paused/,
+    )
+    await ends(id)
+    // One sent after it does, without an id too.
+    count = prompts(id).length
+    assert.equal(
+      (await request(`/threads/${id}/messages`, 'POST', { text: 'Now, yes.' })).status,
+      200,
+    )
+    await until(() => prompts(id).length === count + 1, 'their new word')
+    await reads(id)
+    const fresh = await latest()
+    assert.equal(fresh.text, 'Now, yes.')
+    const resumed = await change(id, held, { action: 'resume', requestIds: [fresh.id] })
+    assert.equal(resumed.task.state, 'queued')
+
+    // An answer a cap holds: allowed with the computer away, the ticket stays to be allowed again.
+    await change(id, resumed.task, { action: 'pause', ask: 'To whom?' })
+    await ends(id)
+    cap = await capped({
+      text: 'Everyone.',
+      projectTask: { id: mails.id, ticketId: (await question()).id },
+      messageId: 'capped-1',
+    })
+    assert.match((await current(id, mails.id)).work.decisions.at(-1), /To whom.*Everyone/)
+    count = prompts(id).length
+    close()
+    assert.equal((await resolve(cap.id, true)).status, 409)
+    assert.equal((await db.ticket.findFirstOrThrow({ where: { id: cap.id } })).status, 'open')
+    await connectRunner()
+    assert.equal((await resolve(cap.id, true)).status, 200)
+    assert.equal((await db.ticket.findFirstOrThrow({ where: { id: cap.id } })).status, 'approved')
+    await until(() => prompts(id).length === count + 1, 'the answer')
+    assert.match(prompts(id).at(-1)!.text, /Everyone/)
+    await reads(id)
+    await ends(id)
+  })
+
+  test('a request sent before a hold stays older than it, whatever delays it', async () => {
+    const { id } = await chat()
+    const { tickets } = await import('../src/routes/tickets.js')
+    const api = new Hono().route('/api/tickets', tickets)
+    const aside = async (taskId: string) => {
+      const ticket = await db.ticket.findFirstOrThrow({
+        where: {
+          sessionId: id,
+          status: 'open',
+          payload: { path: ['projectTask', 'id'], equals: taskId },
+        },
+      })
+      const res = await api.request(`/api/tickets/${ticket.id}/resolve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ approved: false }),
+      })
+      assert.equal(res.status, 200, await res.clone().text())
+    }
+    const refused = async (taskId: string, text: string) => {
+      const [asked] = (await call(id, { name: 'project_requests' })).requests
+      assert.equal(asked.text, text)
+      const held = await current(id, taskId)
+      assert.equal(held.work.wait.kind, 'hold')
+      assert.match(
+        (await change(id, held, { action: 'resume', requestIds: [asked.id] })).error,
+        /The person paused/,
+      )
+      return held
+    }
+
+    // Still being taken in by the API: its file is slow to attach.
+    const slow = await task(id, 'Slow send')
+    const moved = await task(id, 'Moved send')
+    await change(id, slow, { action: 'pause', ask: 'Go?' })
+    await change(id, moved, { action: 'pause', ask: 'Go there?' })
+    await ends(id)
+    let count = prompts(id).length
+    const file = await db.attachment.create({
+      data: {
+        name: 'notes.txt',
+        contentType: 'text/plain',
+        size: 4,
+        source: 'upload',
+        status: 'ready',
+        uploadedByMemberId: ids.member,
+      },
+    } as never)
+    const sending = await prisma.$transaction(
+      async (tx) => {
+        const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`
+          SELECT pg_backend_pid() AS pid FROM "Attachment" WHERE id=${file.id} FOR UPDATE`
+        const res = request(`/threads/${id}/messages`, 'POST', {
+          text: 'Go ahead.',
+          messageId: 'slow-1',
+          attachmentIds: [file.id],
+        })
+        await until(async () => {
+          const [{ count }] = await prisma.$queryRaw<[{ count: number }]>`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE ${pid} = ANY(pg_blocking_pids(pid))`
+          return count > 0
+        }, 'the message to wait')
+        await aside(slow.id)
+        return { res }
+      },
+      { timeout: 15_000 },
+    )
+    assert.equal((await sending.res).status, 200)
+    await until(() => prompts(id).length === count + 1, 'the slow message')
+    await reads(id)
+    const held = await refused(slow.id, 'Go ahead.')
+
+    // Sent with the chat to another computer, while its turn goes on here.
+    const other = await db.computer.create({
+      data: { kind: 'member_machine', memberId: ids.member, name: 'Desk', status: 'running' },
+    } as never)
+    const runner = await db.runner.create({
+      data: { computerId: other.id, tokenHash: `hash-desk-${suffix}` },
+    } as never)
+    await db.account.create({
+      data: {
+        memberId: ids.member,
+        computerId: other.id,
+        provider: 'claude_code',
+        label: 'Claude there',
+        status: 'ready',
+      },
+    } as never)
+    const res = await request(`/threads/${id}/messages`, 'POST', {
+      text: 'Go on there.',
+      moveTo: other.id,
+    })
+    assert.equal(res.status, 200, await res.clone().text())
+    await aside(moved.id)
+    count = prompts(id).length
+    close()
+    await until(async () => (await row(id)).computerId === other.id, 'the move')
+    await connectRunner(undefined, [], { id: runner.id, computerId: other.id })
+    try {
+      await until(() => prompts(id).length === count + 1, 'the message there')
+      await reads(id)
+      await refused(moved.id, 'Go on there.')
+      await ends(id)
+      count = prompts(id).length
+      await request(`/threads/${id}/messages`, 'POST', { text: 'Both, now.' })
+      await until(() => prompts(id).length === count + 1, 'their new word')
+      await reads(id)
+      const [asked] = (await call(id, { name: 'project_requests' })).requests
+      assert.equal(
+        (await change(id, held, { action: 'resume', requestIds: [asked.id] })).task.state,
+        'queued',
+      )
+      await ends(id)
+    } finally {
+      close()
+      await connectRunner()
+    }
+  })
+
+  test('a goal started and declined at once is one or the other', async () => {
+    const { id } = await chat()
+    const goals: string[] = []
+    for (const goal of ['One', 'Two', 'Three'])
+      goals.push(
+        (await call(id, { name: 'suggest_project_goal', goal, expected: 'x', why: 'y' })).suggested,
+      )
+    await ends(id)
+    for (const goal of goals) {
+      const count = prompts(id).length
+      // Both wait on the tasks' lock before either is let go: neither writes without it.
+      const both = await prisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'tree:' + id}, 0))`
+          const sent = [
+            request(`/threads/${id}/messages`, 'POST', {
+              text: 'Start it.',
+              projectTask: { id: goal },
+              messageId: `race-${goal}`,
+            }),
+            request(`/threads/${id}/chat/tasks/${goal}`, 'POST', { version: 1, action: 'decline' }),
+          ]
+          await until(async () => {
+            const [{ count }] = await prisma.$queryRaw<[{ count: number }]>`
+              SELECT count(*)::int AS count FROM pg_locks,
+                (SELECT hashtextextended(${'tree:' + id}, 0) AS key) k
+              WHERE locktype='advisory' AND NOT granted AND objsubid=1
+              AND ((classid::bigint << 32) | objid::bigint) = k.key`
+            return count === 2
+          }, 'both to wait')
+          return { sent }
+        },
+        { timeout: 15_000 },
+      )
+      const [start, decline] = await Promise.all(both.sent)
+      assert.deepEqual([start!.status, decline!.status].sort(), [200, 409])
+      const row = await prisma.projectChatTask.findUniqueOrThrow({ where: { id: goal } })
+      const started = start!.status === 200
+      assert.equal(row.state, started ? 'queued' : 'dismissed')
+      if (started) {
+        await until(() => prompts(id).length === count + 1, 'the start')
+        await reads(id)
+        await ends(id)
+      } else assert.equal(prompts(id).length, count)
+    }
+  })
+
+  test('a task that waits for a date wakes its lead then, and not once it went on', async () => {
+    const { id } = await chat()
+    const index = await task(id, 'Check the index')
+    for (const [extra, error] of [
+      [{ waitFor: 'Google' }, /until/],
+      [{ waitFor: 'Google', until: new Date(Date.now() - 1000).toISOString() }, /past/],
+      [{ waitFor: 'Google', until: new Date(Date.now() + 200 * 864e5).toISOString() }, /90 days/],
+    ] as const)
+      assert.match((await change(id, index, { action: 'pause', ...extra })).error, error)
+    assert.match((await change(id, index, { waitFor: 'Google' })).error, /Use pause/)
+    const until1 = new Date(Date.now() + 3600e3).toISOString()
+    const paused = (
+      await change(id, index, { action: 'pause', waitFor: 'Google indexes it', until: until1 })
+    ).task
+    assert.equal((await json(await request(`/threads/${id}/chat/work`)))[0].state, 'scheduled')
+    assert.deepEqual(await openTickets(id), [])
+    await ends(id)
+    // Not a stopped thread on the Board: it waits for its date.
+    const { board } = await import('../src/board.js')
+    const seen = await board(db, { ...scope, memberId: ids.member, role: 'owner' } as never)
+    const card = seen.cards.find((c) => c.key === `thread:${id}`)
+    assert.deepEqual([card?.column, card?.reason, card?.wakeAt], ['in_progress', 'wakeup', until1])
+    assert.equal(prompts(id).length, 1)
+    await prisma.wakeup.updateMany({
+      where: { sessionId: id, status: 'pending' },
+      data: { wakeAt: new Date() },
+    })
+    await inWorkspaceHub(ids.workspace, async () => wakeups.fireDueWakeups(ids.workspace))
+    await until(() => prompts(id).length === 2, 'the date')
+    assert.match(
+      prompts(id).at(-1)!.text,
+      /“Check the index”.*waited until now for “Google indexes it”/,
+    )
+    await reads(id)
+    const again = (await change(id, paused, { action: 'pause', waitFor: 'Google', until: until1 }))
+      .task
+    assert.equal(await waitingFor(id), 1)
+    await change(id, again, { action: 'resume' })
+    assert.equal(
+      await prisma.wakeup.count({
+        where: { sessionId: id, status: 'pending', sourceId: { startsWith: 'task-wait:' } },
+      }),
+      0,
+    )
+    await change(id, await current(id, index.id), { action: 'pause' })
+    assert.match(await chats.rosterOf(db, id), /paused with no reason/)
+    await ends(id)
+    const idle = await board(db, { ...scope, memberId: ids.member, role: 'owner' } as never)
+    assert.ok(
+      ![...idle.stopped, ...idle.cards].some((c) => c.key === `thread:${id}`),
+      'a chat never stops',
+    )
+  })
+
+  test('a suggested goal is no task until the person starts it, and a declined one stays gone', async () => {
+    const { id } = await chat()
+    const suggest = (goal: string) =>
+      call(id, {
+        name: 'suggest_project_goal',
+        goal,
+        expected: 'Links work',
+        why: '12 links are broken.',
+      })
+    const links = (await suggest('Recover the backlinks')).suggested as string
+    assert.match((await suggest('recover  the Backlinks')).error, /already/)
+    const blog = (await suggest('Write a blog post')).suggested as string
+    assert.ok((await suggest('Add a changelog')).suggested)
+    assert.match((await suggest('One too many')).error, /3 suggested goals/)
+    assert.equal((await call(id, { name: 'project_tasks' })).total, 0)
+    assert.match(
+      (await change(id, { id: links, version: 1 }, { action: 'activate' })).error,
+      /Choose a task/,
+    )
+    assert.match(await chats.rosterOf(db, id), /Goals you suggested.*“Recover the backlinks”/)
+    assert.equal(await waitingFor(id), 0)
+    const rows = await json(await request(`/threads/${id}/chat/work`))
+    assert.deepEqual(
+      rows.map((r: any) => r.state),
+      ['suggested', 'suggested', 'suggested'],
+    )
+    const decline = () =>
+      request(`/threads/${id}/chat/tasks/${blog}`, 'POST', { version: 1, action: 'decline' })
+    assert.equal((await decline()).status, 200)
+    assert.equal((await decline()).status, 409)
+    assert.match((await suggest('Write a blog post')).error, /declined/)
+    // However many they declined since, an open one still shows.
+    await prisma.projectChatTask.createMany({
+      data: Array.from({ length: 55 }, (_, i) => ({
+        ...scope,
+        chatId: id,
+        state: 'dismissed',
+        work: {
+          chatId: id,
+          requestIds: [],
+          goal: `Old ${i}`,
+          expected: 'x',
+          decisions: [],
+          dependsOn: [],
+        },
+      })),
+    })
+    assert.match(await chats.rosterOf(db, id), /Goals you suggested.*“Recover the backlinks”/)
+    await ends(id)
+    const res = await request(`/threads/${id}/messages`, 'POST', {
+      text: 'Start the goal you suggested.',
+      projectTask: { id: links },
+      messageId: 'start-1',
+    })
+    assert.equal(res.status, 200, await res.clone().text())
+    await until(() => prompts(id).length === 2, 'the start')
+    await reads(id)
+    const started = await current(id, links)
+    assert.equal(started.state, 'queued')
+    const { id: asked } = (await call(id, { name: 'project_requests' })).requests[0]
+    const linked = (await change(id, started, { requestIds: [asked] })).task
+    const worker = await start(id, { taskId: links, taskVersion: linked.version })
+    assert.ok(worker.threadId, JSON.stringify(worker))
+    await ends(id)
+  })
+
+  test('open work nobody is on wakes its lead, less and less often, and not while it waits', async () => {
+    const { checkProjects, dueChecks } = await import('../src/project-checks.js')
+    const check = () => inWorkspaceHub(ids.workspace, async () => checkProjects(ids.workspace))
+    const checks = (id: string) =>
+      prisma.wakeup.count({ where: { sessionId: id, sourceId: { startsWith: 'task-check:' } } })
+    const { id } = await chat()
+    const worker = await start(id)
+    const asks = await task(id, 'Pick a name')
+    await change(id, asks, { action: 'pause', ask: 'Which name?' })
+    await ends(id)
+    await age(id, 30)
+    // Its thread is at work, and the rest waits for the person: nothing to wake it for.
+    await emit(worker.threadId, {
+      type: 'turn.started',
+      teammateId: ids.cody,
+      accountId: ids.account,
+    })
+    await age(id, 30)
+    await check()
+    assert.equal(await checks(id), 0)
+
+    // Reported and read, but never verified: left over.
+    await report(worker.threadId, 'Written.')
+    await until(() => prompts(id).length === 2, 'its report')
+    await reads(id)
+    await ends(id, { quiet: true })
+    await age(id, 3)
+    assert.ok(!(await dueChecks()).includes(ids.workspace), 'too early')
+    await age(id, 2)
+    assert.ok((await dueChecks()).includes(ids.workspace))
+    await Promise.all([check(), check()])
+    assert.equal(await checks(id), 1, 'two runs, one check')
+    await until(() => prompts(id).length === 3, 'the check')
+    const text = prompts(id).at(-1)!.text as string
+    assert.match(text, /for 5 hours[\s\S]*“Write the page”.*not verified/)
+    assert.doesNotMatch(text, /Pick a name/)
+    await reads(id)
+    await ends(id, { quiet: true })
+
+    // Nothing changed: twice as long before the next.
+    const fired = await prisma.wakeup.findFirstOrThrow({
+      where: { sessionId: id, sourceId: { startsWith: 'task-check:' } },
+    })
+    const ageChecks = async (hours: number) => {
+      const by = `${hours} hours`
+      await prisma.$executeRaw`UPDATE "Session" SET "updatedAt"="updatedAt" - ${by}::interval WHERE id=${id}`
+      await prisma.$executeRaw`UPDATE "Wakeup" SET "createdAt"="createdAt" - ${by}::interval WHERE id=${fired.id}`
+    }
+    await ageChecks(6)
+    await check()
+    assert.equal(await checks(id), 1)
+    await ageChecks(3)
+    await check()
+    assert.equal(await checks(id), 2)
+    await until(() => prompts(id).length === 4, 'the second check')
+    await reads(id)
+
+    // Stopped by the person, it is left alone.
+    await change(id, await current(id, worker.taskId), { priority: 'low' })
+    await request(`/threads/${id}/interrupt`, 'POST', {})
+    await ends(id, { finishReason: 'interrupted' })
+    await age(id, 48)
+    await check()
+    assert.equal(await checks(id), 2)
   })
 })

@@ -33,6 +33,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ProjectWork, WorkspaceHold, useChatHold, useProjectWork } from '@/components/project-work'
+import { SuggestedGoals, TaskAnswer } from '@/components/task-question'
 import { TicketRow } from '@/components/ticket-row'
 import { api, isList, useApi, type ProjectDetail, type Ticket, type Teammate } from '@/lib/api'
 import { useReplyDraft } from '@/lib/reply-drafts'
@@ -150,6 +151,13 @@ function ChatCard({
         {error && <p className="px-4 pb-3 text-sm text-destructive-text">{error}</p>}
       </Card>
       <ChatAsks threadId={chat.id} />
+      <SuggestedGoals
+        chatId={chat.id}
+        goals={work.goals}
+        asking={work.asking}
+        held={!!paused}
+        onChange={work.reload}
+      />
     </div>
   )
 }
@@ -298,7 +306,7 @@ function AskCard({
 }: {
   ask: ChatAsk
   teammates: Teammate[]
-  onAnswered: () => unknown
+  onAnswered: (aside?: boolean) => unknown
 }) {
   const { me } = useDashboard()
   const tickets = useApi<Ticket[]>(
@@ -345,7 +353,32 @@ function AskCard({
     questions?: Question[]
     requestId?: string
     asks?: Ask[]
+    projectTask?: { id: string; goal: string }
   } | null
+  const task = payload?.projectTask
+  if (task)
+    return (
+      <Card data-look="chat-card" className="gap-3 px-4 py-3">
+        <div className="flex flex-col gap-0.5">
+          <p className="text-sm font-medium wrap-anywhere">
+            {ask.title.replace(`${ask.thread.teammate.name} asks: `, '')}
+          </p>
+          <p className="text-xs text-muted-foreground wrap-anywhere">{task.goal}</p>
+        </div>
+        {ask.mayAnswer && (
+          <TaskAnswer
+            chatId={ask.thread.id}
+            ticketId={ask.id}
+            task={task}
+            onSent={() => onAnswered()}
+            onSetAside={async () => {
+              await api(`/tickets/${ask.id}/resolve`, { body: { approved: false } })
+              await onAnswered(true)
+            }}
+          />
+        )}
+      </Card>
+    )
   if (ask.type === 'question' && payload?.questionId && payload.questions)
     return (
       <QuestionCard
@@ -408,7 +441,7 @@ export function ChatAsks({ threadId }: { threadId: string }) {
   )
   const [at, setAt] = useState<string>()
   const [folded, setFolded] = useState(false)
-  const [resolved, setResolved] = useState<{ id: string; remaining: string[] }>()
+  const [resolved, setResolved] = useState<{ id: string; remaining: string[]; aside?: boolean }>()
   const list = asks.data ?? []
   if (asks.error)
     return (
@@ -430,7 +463,7 @@ export function ChatAsks({ threadId }: { threadId: string }) {
   )
     return (
       <div role="status" className="mb-2 flex items-center justify-between gap-2 px-2 text-sm">
-        <span>Answer sent</span>
+        <span>{resolved.aside ? 'Put on hold' : 'Answer sent'}</span>
         <Button variant="outline" size="xs" onClick={() => setResolved(undefined)}>
           Next request <ChevronRight />
         </Button>
@@ -454,12 +487,16 @@ export function ChatAsks({ threadId }: { threadId: string }) {
       <div className="flex min-w-0 items-center gap-2 px-2 text-sm">
         <ThreadStatusIcon status="waiting" />
         <span className="shrink-0 font-medium">{ask.thread.teammate.name} asks</span>
-        <Link
-          href={`/app/threads/${ask.thread.id}`}
-          className="min-w-0 flex-1 truncate text-muted-foreground hover:text-foreground hover:underline"
-        >
-          {ask.thread.title}
-        </Link>
+        {ask.thread.id === threadId ? (
+          <span className="flex-1" />
+        ) : (
+          <Link
+            href={`/app/threads/${ask.thread.id}`}
+            className="min-w-0 flex-1 truncate text-muted-foreground hover:text-foreground hover:underline"
+          >
+            {ask.thread.title}
+          </Link>
+        )}
         {list.length > 1 && (
           <span className="flex shrink-0 items-center text-xs text-muted-foreground tabular-nums">
             {step(-1, 'Previous question', <ChevronLeft aria-hidden />)}
@@ -486,8 +523,9 @@ export function ChatAsks({ threadId }: { threadId: string }) {
             key={ask.id}
             ask={ask}
             teammates={teammates}
-            onAnswered={() => {
-              if (list.length > 1) setResolved({ id: ask.id, remaining: list.map((a) => a.id) })
+            onAnswered={(aside) => {
+              if (list.length > 1)
+                setResolved({ id: ask.id, remaining: list.map((a) => a.id), aside })
               return asks.reload()
             }}
           />

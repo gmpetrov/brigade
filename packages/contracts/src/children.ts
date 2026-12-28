@@ -6,7 +6,13 @@ import { z } from 'zod'
 import { ATTACHMENTS_PER_MESSAGE } from './attachments.js'
 import { EFFORTS } from './models.js'
 import type { Effort } from './runner.js'
-import { INBOX_HEAD, INBOX_HINT, inboxParts, PERSON_WORDS_HEAD } from './project-chat.js'
+import {
+  INBOX_HEAD,
+  INBOX_HINT,
+  INBOX_HINT_BEFORE,
+  inboxParts,
+  PERSON_WORDS_HEAD,
+} from './project-chat.js'
 
 /**
  * How deep sub-threads go (docs/sub-threads.md): a thread at the top starts sub-threads (level 1),
@@ -144,6 +150,17 @@ export const ChildOperations = [
     expected: Text.max(500).optional(),
     dependsOn: z.array(Text.max(64)).max(12).optional(),
     result: Text.max(500).optional(),
+    /** With pause: what only the person can settle, shown to them under Needs you. */
+    ask: Text.max(300).optional(),
+    /** With pause: what else it waits for, and when to look at it again. */
+    waitFor: Text.max(300).optional(),
+    until: z.iso.datetime({ offset: true }).optional(),
+  }),
+  z.object({
+    name: z.literal('suggest_project_goal'),
+    goal: Text.max(120),
+    expected: Text.max(500),
+    why: Text.max(300),
   }),
   z.object({ name: z.literal('project_requests'), before: z.number().int().positive().optional() }),
   z.object({
@@ -740,6 +757,7 @@ export function forPeople(text: string) {
     FOLLOW_HINT_BEFORE,
     PARALLEL_HINT,
     INBOX_HINT,
+    INBOX_HINT_BEFORE,
   ])
     if (text.endsWith(hint)) return text.slice(0, -hint.length).trimEnd()
   return text

@@ -19,10 +19,11 @@ import {
 import { HTTPException } from 'hono/http-exception'
 import { attachToThread, detach } from './attachments.js'
 import { audit } from './audit.js'
+import { parentChanged } from './children.js'
 import { capLabel, turnCapReached } from './caps.js'
 import type { HarnessRun, RunnerToApi } from '@brigade/contracts'
 import { Prisma, scoped, type Scope, type ScopedDb } from './db.js'
-import { claimFollowUp } from './project-dispatch.js'
+import { claimFollowUp, settleTask } from './project-dispatch.js'
 import {
   pendingProjectBatches,
   pendingProjectInputs,
@@ -60,6 +61,8 @@ type Prompt = {
   attachments?: ThreadAttachmentRef[]
   /** The sender's id for it, shown while it is queued (see SendMessage). */
   messageId?: string
+  /** When the API got it from the person: set there only, and kept through a cap or a move. */
+  sentAt?: string
   /** Give it to the teammate's running turn instead of queuing it. */
   steer?: boolean
   /** The earlier message it replies to. */
@@ -109,6 +112,10 @@ export async function promptThread(
   prompt: Prompt,
   options: {
     projectTask?: ThreadPrompt['projectTask']
+    /** What a member's message settles in their project's chat, in the step that keeps it. */
+    taskAnswer?: ThreadPrompt['taskAnswer']
+    /** The cap ticket this message of a project's chat waited in, closed once it is kept. */
+    capApproval?: ThreadPrompt['capApproval']
     isNew?: boolean
     skipCaps?: boolean
     /** A new thread's title from its first message: the runner suggests a better one. */
@@ -125,6 +132,9 @@ export async function promptThread(
   // Every turn starts here: none in a workspace being deleted, whose computer and Apps are going.
   await refuseWhileDeleting(scope.workspaceId)
   if (thread.chatOfProjectId) await checkChat(thread)
+  // What tells when they sent a request (askedSince) is found by its message's id.
+  if (thread.chatOfProjectId && prompt.memberId && !prompt.messageId)
+    prompt = { ...prompt, messageId: randomUUID() }
   // Whose requests it works on: Brigade's own notes (a wake-up, a report) change nothing.
   const asker = prompt.memberId ?? prompt.onBehalfOf
   if (asker) await noteAsker(db, thread.id, asker)
@@ -158,6 +168,13 @@ export async function promptThread(
     const refused = await goalCommandRefusal(scope, thread.computer.id)
     if (refused) throw new HTTPException(409, { message: refused })
   }
+  const { taskAnswer } = options
+  const settling = taskAnswer && { ...taskAnswer, text: prompt.text }
+  const settled = async () => {
+    if (!taskAnswer) return
+    await parentChanged(scope, thread.id).catch(() => undefined)
+    void hubs.get(scope.workspaceId).notifyList('tickets.updated')
+  }
   const ids = prompt.teammateIds?.length ? prompt.teammateIds : [currentTeammate(thread).id]
   const responders = ids.map((id) => teammateIn(thread, id))
   const hub = hubs.get(scope.workspaceId)
@@ -186,6 +203,7 @@ export async function promptThread(
         // ticket. The worker's current turn still owns its own status.
         if (options.projectTask) await claimFollowUp(tx, thread.id, options.projectTask)
         else await tx.session.updateMany({ where: { id: thread.id }, data: { status: 'paused' } })
+        if (settling && prompt.memberId) await settleTask(tx, thread.id, prompt.memberId, settling)
         return tx.ticket.create({
           data: {
             sessionId: thread.id,
@@ -212,12 +230,15 @@ export async function promptThread(
         target: { type: 'thread', id: thread.id },
         data: { ...reached, ticketId: ticket.id },
       })
+      await settled()
       if (options.projectTask) void hubs.get(scope.workspaceId).notifyList('tickets.updated')
       else void hubs.get(scope.workspaceId).broadcast(threadUpdated(thread.id, 'paused'))
       return 'paused'
     }
   }
-  const specs = await Promise.all(responders.map((teammate) => specFor(db, thread, { teammate })))
+  const specs = await Promise.all(
+    responders.map((teammate) => specFor(db, thread, { teammate, settling })),
+  )
   // The last to answer is the one a later message without a mention goes to.
   const now = Date.now()
   await Promise.all(
@@ -239,6 +260,9 @@ export async function promptThread(
       commandId,
       thread: first!,
       ...(options.projectTask ? { projectTask: options.projectTask } : {}),
+      ...(taskAnswer ? { taskAnswer } : {}),
+      ...(options.capApproval ? { capApproval: options.capApproval } : {}),
+      ...(prompt.sentAt ? { sentAt: prompt.sentAt } : {}),
       text: prompt.text,
       memberId: prompt.memberId,
       then,
@@ -256,8 +280,10 @@ export async function promptThread(
     console.warn(
       `thread ${thread.id}: prompt ${commandId} kept, sending it failed: ${describeError(error)}`,
     )
+    await settled()
     return 'queued'
   }
+  if (sent !== 'offline') await settled()
   // A side chat whose thread began moving while this was on its way: not sent (asOfNow).
   if ((thread as { side?: boolean }).side && (await commandExpired(commandId))) {
     const refused = await sideChatRefusal(thread as Parameters<typeof sideChatRefusal>[0])
@@ -1148,7 +1174,7 @@ export async function promptWithAttachments(
   thread: Thread,
   prompt: Omit<Prompt, 'attachments'> & { attachmentIds: string[] },
   check: { memberId: string } | null,
-  options: { commandId?: string } = {},
+  options: { commandId?: string; taskAnswer?: ThreadPrompt['taskAnswer'] } = {},
 ) {
   const { attachmentIds, ...rest } = prompt
   const { refs, created } = await attachToThread(db, scope, thread.id, attachmentIds, check)

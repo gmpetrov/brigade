@@ -9,7 +9,9 @@ Everything here applies to a project chat only. Each place it changes asks `isCh
 [sub-threads.md](sub-threads.md).
 
 Code: `packages/contracts/src/project-chat.ts` (limits, the inbox's prompt, the roster),
-`apps/api/src/project-chat.ts` (the inbox, pausing, handing over, questions), the runner's
+`apps/api/src/project-chat.ts` (the inbox, merges, pausing, handing over, questions),
+`apps/api/src/project-tasks.ts` (tasks, what they wait for, suggested goals),
+`apps/api/src/project-checks.ts` (open work nobody is on), the runner's
 `chatTools` (`apps/runner/src/harness/tools.ts`), `lead` (`apps/runner/src/instructions.ts`) and
 `quietTurn` (`apps/runner/src/threads.ts`), and in the dashboard `components/project-chat.tsx` and
 `lib/project-chat.ts`.
@@ -35,6 +37,59 @@ prompt**, once the lead is at rest: at its turn's end, or at the minute's tick.
   (`read_child`) is not sent.
 - No report waits for the others: a chat's threads are never `awaited` (reviews it asked for are).
 - Chief's and goals' wake-ups go alone, as before.
+- **Every merge** of a pull request of the chat or of one of its threads, at any level, wakes the
+  lead (`noteMerge`), whatever else is open; its thread is not woken. Merges within a minute of the
+  first (`CHAT_MERGE_WINDOW_MS`) come together, and go with any news due before. One the lead merges
+  itself in its turn is no news. An ordinary thread keeps its own rule (`wakeOnMerge`).
+
+## Going on by itself
+
+The lead's instructions (`lead`) and the end of each inbox prompt ask it to go through every open task
+before it ends a turn: start what is ready, verify what was reported, and pause the rest with what it
+waits for. Within the goals the person gave, it investigates, drafts, fixes, tests and opens pull
+requests without asking. It asks before it merges, sends, publishes, pays, deletes or goes beyond
+those goals, for all it needs in one message. This is guidance: permissions and approvals are enforced
+as everywhere else.
+
+### What a paused task waits for
+
+`pause` takes a reason, kept as the task's `wait` (`TaskWait`). The runner's tool refuses one without
+it; a runner from before sends none, and the lead's list of tasks says the reason is missing.
+
+| Wait     | Set with                                       | What it does                                                                                               |
+| -------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `person` | `ask`                                          | Opens a ticket of the chat, for its owner alone: Today, the sidebar, the Board and notifications count it. |
+| `event`  | `waitFor`, `until`                             | Wakes the lead at that date (90 days ahead at most) to check it. Shows as Scheduled.                       |
+| `hold`   | the person, or a ticket set aside with Not now | Stays until the person resumes it, or the lead passes a message they wrote after it.                       |
+
+The owner answers in a line, on Today, on the project's page or above the chat's message box. The answer
+is a message of theirs in the chat (`SendMessage.projectTask`), which names the ticket they read: once
+another question took its place, the answer is refused, and so is Not now. The task becomes ready, with
+the answer among its decisions, in the transaction that keeps the message for its computer
+(`settleTask`, `apps/api/src/project-dispatch.ts`): neither is ever saved without the other.
+A daily cap holds the message in its ticket, which closes only once the message is kept. What releases a
+hold goes by when the API got the person's message (`sentAt`, kept through a cap or a move), not by when
+the lead read it.
+A pause for something else, or any step that ends it, closes the ticket and cancels the date.
+
+A chat at rest is never Stopped on the Board: it is In progress while a thread of it works or a task
+has a date to come, and shows no card otherwise.
+
+### Open work nobody is on
+
+Every ten minutes, the `project-checks` job looks for chats at rest with open work nothing moves: a
+ready task, one the lead left active, an assignment whose thread stopped and was not verified, a pause
+with no reason or past its date. What waits for the person, for a date, for a prerequisite or for a
+thread at work does not count. After four hours with no activity (`CHAT_CHECK_MS`), the lead is woken
+with the list. While nothing changes, the next check comes after twice as long, five in all
+(`CHAT_CHECKS`: about five days). Any activity starts over.
+
+### Suggested goals
+
+`suggest_project_goal` offers a goal nobody asked for, with its expected result and why. It is no task:
+the lead can neither activate nor delegate it. The owner sees it above the message box and on the
+project's page. Start sends their message and makes it a ready task; declining it tells the lead not to
+suggest it again. Three wait at once at most (`CHAT_SUGGESTIONS`).
 
 ## Speaking
 
@@ -57,7 +112,7 @@ This queue is separate from Board lists and ordinary threads.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `activate`         | Claim a ready task for direct work, including file changes and checks.                                                                     |
 | `yield`            | Save the checkpoint and next step. Put the task back in the queue.                                                                         |
-| `pause` / `resume` | Hold queued or active work until explicitly returned to the queue. Pausing active work requires a checkpoint and next step.                |
+| `pause` / `resume` | Hold queued or active work, with what it waits for. Pause again to change that. Pausing active work requires a checkpoint and next step.   |
 | `start_child`      | Use taskId and taskVersion to transfer queued or active work. A new task is created automatically for a one-step delegation without an ID. |
 | `take_back`        | Reclaim an assignment after the worker settles. Keep the same task and a link to the worker.                                               |
 | `return_to_thread` | Assign it back to that worker. Send instructions with `message_thread`.                                                                    |
@@ -138,6 +193,8 @@ reports and saved decisions never substitute for an approval.
 | At work in all                | 24    | `CHAT_TREE_AT_WORK`    |
 | Threads started in 24 hours   | 40    | `CHAT_THREADS_A_DAY`   |
 | News turns without the person | 100   | `CHAT_NEWS_TURNS`      |
+| Goals suggested at once       | 3     | `CHAT_SUGGESTIONS`     |
+| Checks while nothing changes  | 5     | `CHAT_CHECKS`          |
 
 They replace `WAKEUPS_IN_A_ROW` and `SUBTHREADS_AT_WORK` there.
 
@@ -193,17 +250,17 @@ Resume lets the next tick drain pending reports. Individual stops, errors and li
 
 ## API
 
-| Route                                  | What it does                                                      |
-| -------------------------------------- | ----------------------------------------------------------------- |
-| `POST /threads` (`projectChat`)        | Starts the member's chat of `projectId`                           |
-| `GET /projects/:id/chat`               | Its state for the project's page, or null                         |
-| `GET /threads/:id/chat/work`           | Tasks, workers, results and waiting pull requests                 |
-| `POST /threads/:id/chat/tasks/:taskId` | Change priority or pause or resume a queued task by version       |
-| `GET /projects/chat/hold`              | Read the workspace pause                                          |
-| `PUT /projects/chat/hold`              | Pause or resume orchestration for this workspace (owner/admin)    |
-| `GET /threads/:id/asks`                | What its threads wait on a person for                             |
-| `POST /threads/:id/chat/resume`        | Goes on after Stop                                                |
-| `PUT /threads/:id/chat`                | Hands a thread to the chat (`on: true`), or takes it back (false) |
+| Route                                  | What it does                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------- |
+| `POST /threads` (`projectChat`)        | Starts the member's chat of `projectId`                                          |
+| `GET /projects/:id/chat`               | Its state for the project's page, or null                                        |
+| `GET /threads/:id/chat/work`           | Tasks, workers, results and waiting pull requests                                |
+| `POST /threads/:id/chat/tasks/:taskId` | Change priority, pause or resume a task, or decline a suggested goal, by version |
+| `GET /projects/chat/hold`              | Read the workspace pause                                                         |
+| `PUT /projects/chat/hold`              | Pause or resume orchestration for this workspace (owner/admin)                   |
+| `GET /threads/:id/asks`                | What its threads and tasks wait on a person for                                  |
+| `POST /threads/:id/chat/resume`        | Goes on after Stop                                                               |
+| `PUT /threads/:id/chat`                | Hands a thread to the chat (`on: true`), or takes it back (false)                |
 
 ## Closing the experiment
 

@@ -391,6 +391,14 @@ test('a chat’s lead is told how to lead, and never to declare it done; other t
   assert.match(chat, /## You lead the project “Launch”/)
   assert.match(chat, /including edits/)
   assert.match(chat, /save checkpoint and next/)
+  assert.match(chat, /Keep the project moving without being asked/)
+  assert.match(chat, /never ask before you investigate/)
+  assert.match(chat, /Ask before you merge, send, publish, pay, delete/)
+  assert.doesNotMatch(chat, /Auto-merge is on, which is their yes/)
+  assert.match(
+    text({ chat: { roster: '' }, autoMerge: true }),
+    /Auto-merge is on, which is their yes/,
+  )
   assert.match(chat, /Never use timers, sleep or repeated read_child/)
   assert.doesNotMatch(chat, /Hand over what changes code/)
   assert.doesNotMatch(chat, /^## Done$/m)
@@ -479,4 +487,32 @@ test('a project task can finish with an empty next step, but yielding still need
   })
   assert.deepEqual(await send({ ...task, result: finish.result, next: ' ' }), finish)
   await assert.rejects(send({ ...task, action: 'yield', next: '' }), /next/)
+})
+
+test('a pause says what it waits for, and only a lead suggests goals', async () => {
+  const { ScheduleOperation } = await import('@brigade/contracts')
+  const tools = childTools(async ({ operation }) => ScheduleOperation.parse(operation), {
+    child: false,
+    chat: true,
+  })
+  const run = async (tool: string, input: object) =>
+    tools[tool]!.execute!(input as never, { toolCallId: 'pause', messages: [] } as never)
+  const pause = { taskId: 'a', version: 2, action: 'pause' }
+  await assert.rejects(run('update_project_task', pause), /what the task waits for/)
+  // Codex sends an empty string for a field it leaves out.
+  await assert.rejects(run('update_project_task', { ...pause, ask: '' }), /what the task waits for/)
+  const name = 'update_project_task'
+  assert.deepEqual(await run(name, { ...pause, ask: 'Approve?', waitFor: '', until: '' }), {
+    ...pause,
+    name,
+    ask: 'Approve?',
+  })
+  const date = { waitFor: 'Google', until: '2027-01-04T09:00:00+01:00' }
+  assert.deepEqual(await run(name, { ...pause, ...date }), { ...pause, name, ...date })
+  const goal = { goal: 'Recover the backlinks', expected: 'They work', why: '12 are broken' }
+  assert.deepEqual(await run('suggest_project_goal', goal), {
+    ...goal,
+    name: 'suggest_project_goal',
+  })
+  assert.equal(childTools(async () => ({}), { child: false }).suggest_project_goal, undefined)
 })

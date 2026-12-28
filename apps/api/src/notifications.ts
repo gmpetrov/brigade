@@ -110,6 +110,8 @@ function waitsOn(t: OpenTicket, m: Recipient) {
   const admin = isAdmin(m)
   const starter = t.session?.startedByMemberId === m.id
   const p = payloadOf(t)
+  // What a project chat asks its own member (src/project-tasks.ts): nobody else can answer it.
+  if (p.projectTask) return starter
   if (adminsOnly(t)) return admin
   if (t.type === 'approval')
     return managedOnly(t) ? admin || p.credentialOwnerId === m.id : admin || starter

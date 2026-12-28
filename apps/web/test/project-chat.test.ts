@@ -58,6 +58,9 @@ test('the work strip groups each thread once, with decisions and failures first'
     'queued',
     'review',
     'paused',
+    'scheduled',
+    // No work yet: shown apart, above the message box.
+    'suggested',
     'blocked',
     'needs_parent',
     'done',
@@ -75,6 +78,7 @@ test('the work strip groups each thread once, with decisions and failures first'
       ['Working', 1],
       ['In review', 1],
       ['Waiting', 2],
+      ['Scheduled', 1],
       ['Blocked', 1],
       ['Paused', 1],
       ['Done', 1],

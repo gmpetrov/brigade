@@ -48,6 +48,7 @@ import { playbookAccount, threadPlaybook } from './playbooks.js'
 import { wantsMachine } from './preview-machines.js'
 import { appOpen, featuresOfMember } from './features.js'
 import { isChat, rosterOf } from './project-chat.js'
+import type { Settling } from './project-dispatch.js'
 import { gitAccess } from './git.js'
 import { specItems } from './lists.js'
 import { folderRules } from './library-folders.js'
@@ -408,7 +409,7 @@ async function antigravityAllowed(thread: LoadedThread) {
 export async function specFor(
   db: ScopedDb,
   thread: LoadedThread,
-  options: { requireUsage?: boolean; teammate?: ThreadTeammate } = {},
+  options: { requireUsage?: boolean; teammate?: ThreadTeammate; settling?: Settling } = {},
 ): Promise<ThreadSpec> {
   // The teammate whose turn it is; by default the one asked last. The one that started the thread
   // runs on the harness and model picked for it in its composer, if any (threadRun).
@@ -652,7 +653,9 @@ export async function specFor(
       rootId: thread.rootId ?? thread.parent?.parentId ?? thread.parent?.id ?? thread.id,
     },
     // A project's chat (docs/project-chat.md): what its threads are at, read anew for each prompt.
-    ...(isChat(thread) ? { chat: { roster: await rosterOf(db, thread.id) } } : {}),
+    ...(isChat(thread)
+      ? { chat: { roster: await rosterOf(db, thread.id, options.settling) } }
+      : {}),
     // Chief's answers in the person's name, by their pass: false when it is off, and the
     // instructions are as before.
     chiefAnswers,

@@ -2,6 +2,7 @@
 // and project, whose teammate leads the work there. It starts threads of its own, hears all they
 // report in one inbox, one turn at a time, and writes to the person only when it matters. Nothing
 // here applies to any other thread.
+import { z } from 'zod'
 
 /** The threads a chat's lead may have at work at once, right under it. Internal, not a setting. */
 export const CHAT_THREADS_AT_WORK = 12
@@ -16,6 +17,21 @@ export const CHAT_THREADS_A_DAY = 40
  * is held until they write (ChatPause `limit`).
  */
 export const CHAT_NEWS_TURNS = 100
+/**
+ * How long merges wait for one another before their lead hears of them, so that several pull requests
+ * merged in a row reach it as one update.
+ */
+export const CHAT_MERGE_WINDOW_MS = 60_000
+/**
+ * Open work nobody is on wakes its lead after this long with no activity, then after twice as long
+ * each time nothing changed, CHAT_CHECKS times at most.
+ */
+export const CHAT_CHECK_MS = 4 * 60 * 60_000
+export const CHAT_CHECKS = 5
+/** Goals a lead may have suggested at once, waiting for the person. */
+export const CHAT_SUGGESTIONS = 3
+/** The furthest a task may wait for a date, or before what it waits for is checked. */
+export const TASK_WAIT_MAX_DAYS = 90
 /** The longest message of the person's added to a brief, word for word. */
 export const PERSON_WORDS_MAX = 4_000
 
@@ -31,6 +47,14 @@ export const INBOX_HEAD = 'From your project’s threads:'
 const NEWS_HEAD = 'News for you:'
 /** What follows, for the lead only. */
 export const INBOX_HINT =
+  'The person did not write this, and is not waiting for an answer. Do what it calls for: `read_child` ' +
+  'for a report in full, `message_thread` to answer a thread or send it on, `start_child` for what ' +
+  'comes next. Before you end, go through every open task: start what is ready, and pause what you ' +
+  'cannot move with what it waits for. Then tell the person with `message_user` only what they would ' +
+  'want to hear now (a result, a problem, every choice you need from them, together), or call ' +
+  '`end_turn` when there is nothing.'
+/** INBOX_HINT as leads were told it before, still in their chats' messages. */
+export const INBOX_HINT_BEFORE =
   'The person did not write this, and is not waiting for an answer. Do what it calls for: `read_child` ' +
   'for a report in full, `message_thread` to answer a thread or send it on, `start_child` for what ' +
   'comes next. Then tell the person with `message_user` only what they would want to hear now (a ' +
@@ -76,6 +100,33 @@ export const PERSON_WORDS_HEAD =
   'Obtain any required approvals directly in this thread.'
 
 export type TaskPriority = 'high' | 'normal' | 'low'
+
+/**
+ * What a paused task waits for. `person`: an answer only they can give, an open ticket of the chat
+ * until then. `event`: something outside, looked at again at `until`, when its lead is woken.
+ * `hold`: the person paused it, or set its question aside: only what they write after
+ * `since` releases it. Unset on a task paused before these.
+ */
+export type TaskWait =
+  | { kind: 'person'; ask: string; since: string }
+  | { kind: 'event'; for: string; until: string; since: string }
+  | { kind: 'hold'; since: string }
+
+/** What a message in a project's chat settles: a task's question (by its ticket), or a suggested goal. */
+export const TaskAnswer = z.object({
+  id: z.string().min(1).max(64),
+  ticketId: z.string().min(1).max(64).optional(),
+})
+export type TaskAnswer = z.infer<typeof TaskAnswer>
+
+/** A goal the lead suggests: nothing is done on it until the person starts it. */
+export type SuggestedGoal = {
+  id: string
+  version: number
+  goal: string
+  expected: string
+  why: string
+}
 export type ChatTask = {
   id: string
   version: number
@@ -98,6 +149,10 @@ export type ChatWork = {
   decisions: string[]
   dependsOn: string[]
   result?: string
+  /** Why it is paused. */
+  wait?: TaskWait
+  /** On a suggested goal: why it is worth doing now. */
+  why?: string
 }
 
 /** A thread a chat leads, for its roster. */
@@ -221,10 +276,20 @@ export type ProjectWorkRow = {
   teammate: { id: string; name: string }
   parentId: string
   state:
-    import('./children.js').TreeNodeState | 'ready' | 'blocked' | 'paused' | 'review' | 'queued'
+    | import('./children.js').TreeNodeState
+    | 'ready'
+    | 'blocked'
+    | 'paused'
+    | 'review'
+    | 'queued'
+    /** Paused until a date. */
+    | 'scheduled'
+    | 'suggested'
   /** The executor is waiting for its computer. A task awaiting assignment is 'ready' instead. */
   queue?: { reason: 'slot' | 'memory'; since: string; computer: string }
   task?: Omit<ChatTask, 'work'>
+  /** A goal its lead suggests (`suggested`): no task yet. */
+  goal?: SuggestedGoal
   mayManage?: boolean
   lead?: boolean
   status: string
@@ -232,4 +297,17 @@ export type ProjectWorkRow = {
   pulls: { repository: string; number: number; title: string | null }[]
   work?: ChatWork
   report?: string
+}
+
+/** A task's date for its lead, to the minute, in UTC. */
+const utc = (iso: string) => `${iso.slice(0, 16).replace('T', ' ')} UTC`
+
+/** What a paused task waits for, in its lead's words (its list of tasks). */
+export function waitLine(wait: TaskWait | undefined, now = Date.now()) {
+  if (!wait) return 'paused with no reason: resume it, or pause it again with what it waits for'
+  if (wait.kind === 'person') return `waits for the person: “${wait.ask}”`
+  if (wait.kind === 'hold') return 'paused by the person: leave it until they ask for it'
+  return Date.parse(wait.until) <= now
+    ? `was waiting until ${utc(wait.until)} for “${wait.for}”: check it now`
+    : `waits until ${utc(wait.until)} for “${wait.for}”`
 }

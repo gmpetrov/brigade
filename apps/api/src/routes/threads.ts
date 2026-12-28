@@ -126,7 +126,7 @@ import {
   requireChatStart,
   resumeChat,
 } from '../project-chat.js'
-import { changeTask } from '../project-tasks.js'
+import { changeTask, declineSuggestion } from '../project-tasks.js'
 import { projectWork } from '../project-work.js'
 import { checkChat, checkDecision } from '../project-chat-hold.js'
 import { projectWhere, usableProject } from '../projects.js'
@@ -843,16 +843,31 @@ export const threads = new Hono<AppEnv>()
         .object({
           version: z.number().int().positive(),
           priority: z.enum(['high', 'normal', 'low']).optional(),
-          action: z.enum(['pause', 'resume']).optional(),
+          action: z.enum(['pause', 'resume', 'decline']).optional(),
         })
         .strict()
         .refine((v) => v.priority || v.action),
     )
-    const result = await changeTask(db, scope, chat, {
-      ...input,
-      name: 'update_project_task',
-      taskId: c.req.param('taskId'),
-    })
+    // A goal its lead suggested, not wanted. Starting one is a message (SendMessage.projectTask).
+    if (input.action === 'decline') {
+      if (!(await declineSuggestion(db, scope, chat.id, c.req.param('taskId'))))
+        throw new HTTPException(409, { message: 'This goal was started or declined already.' })
+      return c.json({ ok: true })
+    }
+    const result = await changeTask(
+      db,
+      scope,
+      chat,
+      {
+        version: input.version,
+        priority: input.priority,
+        action: input.action,
+        name: 'update_project_task',
+        taskId: c.req.param('taskId'),
+      },
+      [],
+      'person',
+    )
     if ('error' in result) throw new HTTPException(409, { message: result.error })
     return c.json(result.task)
   })
@@ -879,6 +894,7 @@ export const threads = new Hono<AppEnv>()
       await chatAsks(
         c.var.db,
         thread.id,
+        c.var.scope.memberId,
         (t) => !t.controlledByMemberId && mayWrite(t, c.var.scope),
       ),
     )
@@ -1777,10 +1793,10 @@ export const threads = new Hono<AppEnv>()
       throw new HTTPException(409, {
         message: 'This thread is paused at a daily cap. An admin decides in Tickets.',
       })
-    const { text, attachmentIds, messageId, steer, pick, replyTo, moveTo } = await parseBody(
-      c.req.raw,
-      SendMessage,
-    )
+    const { text, attachmentIds, messageId, steer, pick, replyTo, moveTo, projectTask } =
+      await parseBody(c.req.raw, SendMessage)
+    if (projectTask && (!isChat(thread) || thread.startedByMemberId !== scope.memberId || moveTo))
+      throw new HTTPException(409, { message: 'Only the owner of this project chat can answer.' })
     // The sender's id names its command, so the same message sent again (Retry after a reply
     // that never came back) reaches the computer once: kept already, it went.
     const commandId = messageId && !moveTo ? `message:${thread.id}:${messageId}` : undefined
@@ -1811,6 +1827,7 @@ export const threads = new Hono<AppEnv>()
         {
           text,
           memberId: scope.memberId,
+          sentAt: requestedAt.toISOString(),
           ...(mentioned.length ? { teammateIds: mentioned } : {}),
           attachmentIds,
           ...(messageId ? { messageId } : {}),
@@ -1830,6 +1847,7 @@ export const threads = new Hono<AppEnv>()
       {
         text,
         memberId: scope.memberId,
+        sentAt: requestedAt.toISOString(),
         ...(mentioned.length ? { teammateIds: mentioned } : {}),
         attachmentIds,
         ...(messageId ? { messageId } : {}),
@@ -1837,7 +1855,8 @@ export const threads = new Hono<AppEnv>()
         ...(replyTo ? { replyTo } : {}),
       },
       { memberId: scope.memberId },
-      commandId ? { commandId } : {},
+      // It answers what a task waits for, or starts a suggested goal: settled as it is kept.
+      { ...(commandId ? { commandId } : {}), ...(projectTask ? { taskAnswer: projectTask } : {}) },
     )
     if (outcome === 'offline')
       throw new HTTPException(409, {

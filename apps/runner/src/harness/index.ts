@@ -619,6 +619,7 @@ function createAgent(
                         'create_project_task',
                         'project_tasks',
                         'update_project_task',
+                        'suggest_project_goal',
                         'project_requests',
                         'update_project_work',
                         'start_child',
@@ -737,6 +738,7 @@ function createAgent(
                 'create_project_task',
                 'project_tasks',
                 'update_project_task',
+                'suggest_project_goal',
               ])
             : REPORT_ONLY,
         ),

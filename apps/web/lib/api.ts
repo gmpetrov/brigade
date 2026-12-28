@@ -1404,6 +1404,8 @@ export type Ticket = {
     decidedInBulk?: boolean
     /** Brigade proposes a playbook's action act on its own: its owner, an owner or an admin decides. */
     playbookPromotion?: PlaybookPromotionPayload
+    /** What a task of a project's chat waits on its owner for (docs/project-chat.md). */
+    projectTask?: { id: string; goal: string }
     source?: 'harness'
     toolName?: string
     /** A harness ticket's teammate, and what it asks: a question's or a ticket's asks. */
@@ -1661,6 +1663,8 @@ export function waitsOn(t: Ticket, me: Me) {
   if (t.status !== 'open' || t.session?.archivedAt || t.session?.laterAt) return false
   const admin = isAdmin(me)
   const starter = t.session?.startedByMemberId === me.memberId
+  // What a project's chat asks its own member: nobody else can answer it.
+  if (t.payload.projectTask) return starter
   // A skill shapes what every teammate does, and a playbook acts alone: an admin's call.
   // So does a trigger: outside events would start work on someone's accounts.
   if (

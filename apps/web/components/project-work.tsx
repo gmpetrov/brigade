@@ -137,6 +137,7 @@ function WorkRow({
     rows.find((r) => (r.task?.id ?? r.id) === id)?.title ?? 'Detached task'
   const editTask = !!task && row.mayManage && task.state !== 'done'
   const paused = task?.state === 'paused'
+  const wait = paused ? work?.wait : undefined
   const run = async (action: 'interrupt' | 'retry' | 'messages') => {
     if (busy) return
     setBusy(true)
@@ -171,6 +172,8 @@ function WorkRow({
     cancelled: 'Cancelled',
     idle: 'Idle',
     needs_you: '',
+    scheduled: '',
+    suggested: '',
     done: '',
     working: '',
   }[row.state]
@@ -203,12 +206,27 @@ function WorkRow({
                 Waiting for {task.blockedBy.map(dependency).join(', ')}
               </span>
             )}
-            {work?.next && !task?.blockedBy.length && (
+            {wait?.kind === 'person' && <span className="line-clamp-2 text-xs">{wait.ask}</span>}
+            {wait?.kind === 'event' && (
+              <span className="line-clamp-2 text-xs text-muted-foreground">
+                Until{' '}
+                {new Date(wait.until).toLocaleString(undefined, {
+                  weekday: 'short',
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}{' '}
+                · {wait.for}
+              </span>
+            )}
+            {work?.next && !wait && !task?.blockedBy.length && (
               <span className="line-clamp-2 text-xs text-muted-foreground">Next · {work.next}</span>
             )}
           </span>
         </Link>
-        {editTask && (task.state === 'queued' || paused) && (
+        {/* A question of its lead's is answered, not resumed. */}
+        {editTask && (task.state === 'queued' || paused) && wait?.kind !== 'person' && (
           <Button
             type="button"
             size="icon-sm"
@@ -379,7 +397,12 @@ export function useProjectWork(threadId: string | null) {
         if (!row.lead) labels.set(row.id, row.state === 'failed' ? 'failed' : label.toLowerCase())
     return labels
   }, [groups])
-  return { ...work, groups, childStates }
+  const goals = useMemo(
+    () => (threadId ? (work.data ?? []) : []).flatMap((r) => (r.goal ? [r.goal] : [])),
+    [threadId, work.data],
+  )
+  const asking = groups.some((g) => g.rows.some((r) => r.state === 'needs_you'))
+  return { ...work, groups, goals, asking, childStates }
 }
 
 export function ProjectWork({

@@ -33,6 +33,7 @@ import { accountReaching } from './repository-grant.js'
 import type { WorkspaceScope } from './scope.js'
 import { decidePromotion } from './playbook-autonomy.js'
 import { decideActivation } from './playbooks.js'
+import { holdTask } from './project-tasks.js'
 import { decideSkillProposal } from './skills.js'
 import { decideMissionAction, type MissionActionPayload } from './initiatives.js'
 import { loadThread, noteAsker, specFor, teammateIn } from './thread-spec.js'
@@ -721,6 +722,8 @@ type TicketPayload = {
   playbookPromotion?: PlaybookPromotionPayload
   /** A mission action's draft to approve before its deadline (src/initiatives.ts). */
   missionAction?: MissionActionPayload['missionAction']
+  /** What a task of a project's chat waits for (src/project-tasks.ts). */
+  projectTask?: { id: string; goal: string }
 }
 
 /**
@@ -797,7 +800,25 @@ export async function resolveTicket(
       return { ok: true, live: await decideTicket(scope, ticket.id, input) }
     }
     const assignment = payload.pending?.projectTask
-    if (input.approved && assignment && ticket.sessionId && payload.pending) {
+    const chatHeld =
+      input.approved && payload.pending && !assignment && ticket.sessionId
+        ? await loadThread(db, ticket.sessionId).then((t) => (t.chatOfProjectId ? t : null))
+        : null
+    if (chatHeld && payload.pending) {
+      // A message in a project's chat may have settled a task: this ticket is all that holds it
+      // until the command is kept, which closes the ticket (keepCommand).
+      const { commandId, ...pending } = payload.pending
+      const sent = await promptThread(db, scope, chatHeld, pending, {
+        skipCaps: true,
+        commandId: commandId ?? `chat-cap-${ticket.id}`,
+        capApproval: { ticketId: ticket.id, memberId: scope.memberId },
+      })
+      if (sent === 'offline')
+        throw new HTTPException(409, {
+          message: 'That computer is offline. Try again when it connects.',
+        })
+      void hubs.get(scope.workspaceId).notifyList('tickets.updated')
+    } else if (input.approved && assignment && ticket.sessionId && payload.pending) {
       // The open ticket reserves the worker. Notes or priority may have changed
       // since the cap was reached. Recheck this snapshot when queuing the command
       // and close the ticket in that same transaction (keepCommand).
@@ -843,6 +864,7 @@ export async function resolveTicket(
       void hubs.get(scope.workspaceId).notifyList('tickets.updated')
       return { ok: true, live: true }
     }
+    if (chatHeld) return { ok: true, live: true }
     const thread = await loadThread(db, ticket.sessionId)
     if (input.approved && payload.pending) {
       const { commandId, ...pending } = payload.pending
@@ -969,6 +991,16 @@ export async function resolveTicket(
       throw new HTTPException(409, { message: 'Answer this ticket in its thread' })
     await answerTicket(scope, ticket.id, { action: 'declined' })
     return { ok: true, live: true }
+  }
+
+  // What a project chat's task waits for (src/project-tasks.ts), set aside: the task is on hold,
+  // and its lead does not ask again. It is answered with a message in the chat.
+  if (payload.projectTask) {
+    if (!isStarter || !ticket.session)
+      throw new HTTPException(403, { message: 'Only the owner of this project chat can answer' })
+    await holdTask(db, scope, ticket.session, payload.projectTask.id, ticket.id)
+    await close('resolved')
+    return { ok: true, live: false }
   }
 
   // Notices (sign-in, usage limit, question): dismissed by whoever they concern, or an admin.
