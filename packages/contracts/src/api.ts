@@ -508,6 +508,11 @@ export const SendMessage = z
     replyTo: ReplyTo.optional(),
     /** Continue the thread on this computer: it moves there first, and this message goes with it. */
     moveTo: z.string().min(1).max(64).optional(),
+    /**
+     * In the member's own project chat: the task whose question this answers, or the suggested goal
+     * it starts (docs/project-chat.md).
+     */
+    projectTask: z.string().min(1).max(64).optional(),
   })
   .refine(hasContent, { path: ['text'], message: 'Write a message or attach a file' })
 /**

@@ -33,6 +33,7 @@ import { accountReaching } from './repository-grant.js'
 import type { WorkspaceScope } from './scope.js'
 import { decidePromotion } from './playbook-autonomy.js'
 import { decideActivation } from './playbooks.js'
+import { holdTask } from './project-tasks.js'
 import { decideSkillProposal } from './skills.js'
 import { decideMissionAction, type MissionActionPayload } from './initiatives.js'
 import { loadThread, noteAsker, specFor, teammateIn } from './thread-spec.js'
@@ -721,6 +722,8 @@ type TicketPayload = {
   playbookPromotion?: PlaybookPromotionPayload
   /** A mission action's draft to approve before its deadline (src/initiatives.ts). */
   missionAction?: MissionActionPayload['missionAction']
+  /** What a task of a project's chat waits for (src/project-tasks.ts). */
+  projectTask?: { id: string; goal: string }
 }
 
 /**
@@ -969,6 +972,16 @@ export async function resolveTicket(
       throw new HTTPException(409, { message: 'Answer this ticket in its thread' })
     await answerTicket(scope, ticket.id, { action: 'declined' })
     return { ok: true, live: true }
+  }
+
+  // What a project chat's task waits for (src/project-tasks.ts), set aside: the task is on hold,
+  // and its lead does not ask again. It is answered with a message in the chat.
+  if (payload.projectTask) {
+    if (!isStarter || !ticket.session)
+      throw new HTTPException(403, { message: 'Only the owner of this project chat can answer' })
+    await holdTask(db, scope, ticket.session, payload.projectTask.id)
+    await close('resolved')
+    return { ok: true, live: false }
   }
 
   // Notices (sign-in, usage limit, question): dismissed by whoever they concern, or an admin.

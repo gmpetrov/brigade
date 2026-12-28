@@ -2,19 +2,23 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   AgentEvent,
+  chatMergedMessage,
   childNote,
   childPrompt,
   chatRoster,
   forPeople,
   INBOX_HEAD,
   INBOX_HINT,
+  INBOX_HINT_BEFORE,
   inboxLine,
   inboxNote,
   inboxParts,
   isInboxLine,
+  mergedPull,
   noteThreads,
   ScheduleOperation,
   StartThread,
+  waitLine,
 } from '../dist/index.js'
 
 const at = '2026-12-25T09:00:00.000Z'
@@ -35,6 +39,8 @@ test('an inbox lists each report on its line, then what else came, then what to 
   assert.ok(note.endsWith(INBOX_HINT))
   // People read it without what only its lead is told.
   assert.doesNotMatch(forPeople(note), /message_user/)
+  // Nor in a chat's messages from before its hint changed.
+  assert.doesNotMatch(forPeople(note.replace(INBOX_HINT, INBOX_HINT_BEFORE)), /message_user/)
   assert.equal(childNote(note), 'report')
 })
 
@@ -153,4 +159,24 @@ test('task tools validate versions, status transitions, priorities and bounded c
     wait: true,
   }
   assert.deepEqual(ScheduleOperation.parse(delegate), delegate)
+})
+
+test('a merge names the thread it came from, and reads as a merge to people too', () => {
+  const pull = { repository: 'acme/web', number: 60 }
+  const text = chatMergedMessage(pull, { id: 't1', title: 'Fix the links' })
+  assert.match(text, /your thread “Fix the links” \(t1\)/)
+  assert.doesNotMatch(text, /declare/)
+  assert.deepEqual(mergedPull(text), pull)
+  assert.doesNotMatch(chatMergedMessage(pull), /your thread/)
+})
+
+test('a paused task says what it waits for, and when its date has come', () => {
+  const now = Date.parse(at)
+  const since = at
+  assert.match(waitLine(undefined, now), /no reason/)
+  assert.match(waitLine({ kind: 'hold', since }, now), /by the person/)
+  assert.match(waitLine({ kind: 'person', ask: 'Approve?', since }, now), /“Approve\?”/)
+  const date = (until) => waitLine({ kind: 'event', for: 'Google', until, since }, now)
+  assert.equal(date('2026-12-26T09:00:00.000Z'), 'waits until 2026-12-26 09:00 UTC for “Google”')
+  assert.match(date('2026-12-25T08:00:00.000Z'), /check it now$/)
 })

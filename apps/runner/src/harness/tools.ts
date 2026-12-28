@@ -3694,7 +3694,7 @@ export function childTools(
           }),
           update_project_task: tool({
             description:
-              'Use the latest version. Activate before working here. Before switching, yield (ready again) or pause (until resume) with checkpoint and next. Take_back a settled assignment to work here. Return_to_thread restores its owner, then send message_thread. Finish only with a verified result. Reopen for changes. Without action, edit notes, request IDs, prerequisites or priority.',
+              'Use the latest version. Activate before working here. Before switching, yield (ready again) or pause with checkpoint and next. A pause always says what it waits for: ask, for something only the person can settle, or waitFor and until, for anything else. Pause again to change it. Take_back a settled assignment to work here. Return_to_thread restores its owner, then send message_thread. Finish only with a verified result. Reopen for changes. Without action, edit notes, request IDs, prerequisites or priority.',
             inputSchema: jsonSchema<
               Omit<Extract<ScheduleOperation, { name: 'update_project_task' }>, 'name'>
             >({
@@ -3728,6 +3728,23 @@ export function childTools(
                 },
                 decision: { type: 'string', maxLength: 500 },
                 result: { type: 'string', maxLength: 500 },
+                ask: {
+                  type: 'string',
+                  maxLength: 300,
+                  description:
+                    'With pause: what you need from the person, standing alone, as you would ask them ("Approve the four launch emails: they are in Launch/emails.md"). It shows under Needs you until they answer.',
+                },
+                waitFor: {
+                  type: 'string',
+                  maxLength: 300,
+                  description:
+                    'With pause: the date or outside event it waits for ("Google indexes the new pages"). Not a report or a merge of your threads: those reach you by themselves.',
+                },
+                until: {
+                  type: 'string',
+                  description:
+                    'With waitFor: when to look again, ISO 8601 with its time zone. You are woken then.',
+                },
                 expected: expectedField,
                 priority: { type: 'string', enum: ['high', 'normal', 'low'] },
                 dependsOn: dependsField,
@@ -3741,6 +3758,13 @@ export function childTools(
               // string to clear it, which would otherwise reject a valid result.
               if (operation.action === 'finish' || (!operation.action && operation.result))
                 delete operation.next
+              // Nor does an empty string say what it waits for.
+              for (const key of ['ask', 'waitFor', 'until'] as const)
+                if (!operation[key]?.trim()) delete operation[key]
+              if (operation.action === 'pause' && !operation.ask && !operation.waitFor)
+                throw new Error(
+                  'Say what the task waits for: ask, for something only the person can settle, or waitFor and until, for anything else.',
+                )
               return call({
                 operation,
                 toolCallId,
@@ -3748,6 +3772,38 @@ export function childTools(
                 input,
               })
             },
+          }),
+          suggest_project_goal: tool({
+            description:
+              'Suggest a goal nobody asked for yet, with a Start button in this chat. For work worth doing next that no task covers: open work is done or running out, or what your threads found points to it. Never work on it before the person starts it.',
+            inputSchema: jsonSchema<
+              Omit<Extract<ScheduleOperation, { name: 'suggest_project_goal' }>, 'name'>
+            >({
+              type: 'object',
+              properties: {
+                goal: {
+                  type: 'string',
+                  maxLength: 120,
+                  description:
+                    'The outcome, in a few words, e.g. "Recover the 12 broken backlinks"',
+                },
+                expected: expectedField,
+                why: {
+                  type: 'string',
+                  maxLength: 300,
+                  description:
+                    'Why now, in a sentence, from what you saw: a number, a report, a link.',
+                },
+              },
+              required: ['goal', 'expected', 'why'],
+            }),
+            execute: (input, { toolCallId }) =>
+              call({
+                operation: { ...input, name: 'suggest_project_goal' },
+                toolCallId,
+                toolName: 'suggest_project_goal',
+                input,
+              }),
           }),
           update_project_work: tool({
             description:

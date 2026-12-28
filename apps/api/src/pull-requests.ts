@@ -2169,7 +2169,7 @@ async function recordMerge(
   await settleSpecsOnMerge(db, scope, row)
   // Its thread's teammate is woken, to declare the thread done or say what remains; not when it
   // merged it itself, in its turn.
-  await wakeOnMerge(scope, row).catch((error) =>
+  await wakeOnMerge(scope, row, actor).catch((error) =>
     console.warn(`pull request ${row.id}: its thread not woken: ${String(error)}`),
   )
 }

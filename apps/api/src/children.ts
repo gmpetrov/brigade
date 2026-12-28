@@ -66,6 +66,7 @@ import {
   undoAssignment,
   changeTask,
   projectTasks,
+  suggestGoal,
   taskRows,
   taskInstructions,
 } from './project-tasks.js'
@@ -76,6 +77,7 @@ type ChildOperation = Extract<
       | 'project_tasks'
       | 'create_project_task'
       | 'update_project_task'
+      | 'suggest_project_goal'
       | 'project_requests'
       | 'update_project_work'
       | 'start_child'
@@ -92,6 +94,7 @@ const CHILD_OPERATIONS = new Set([
   'project_tasks',
   'create_project_task',
   'update_project_task',
+  'suggest_project_goal',
   'project_requests',
   'update_project_work',
   'start_child',
@@ -1911,13 +1914,15 @@ export async function handleChildCall(
     op.name === 'update_project_work' ||
     op.name === 'create_project_task' ||
     op.name === 'update_project_task' ||
-    op.name === 'project_tasks'
+    op.name === 'project_tasks' ||
+    op.name === 'suggest_project_goal'
   ) {
     if (!isChat(session)) return { error: 'Only a project chat can manage project work.' }
     if (await chatHeld(scope.workspaceId, session.startedByMemberId)) return { error: HOLD_MESSAGE }
     if (op.name === 'project_tasks') return projectTasks(db, session.id, op)
     if (op.name === 'project_requests') return projectRequests(session, op.before)
     if (session.chatPause) return { error: 'This chat is paused.' }
+    if (op.name === 'suggest_project_goal') return suggestGoal(db, scope, session, op)
     return changeTask(db, scope, session, op)
   }
   if (op.name === 'report') {

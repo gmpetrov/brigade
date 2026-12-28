@@ -368,6 +368,8 @@ async function seedTasks(scope: { organizationId: string; workspaceId: string },
   })
   const deck = workers.find((t) => t.title === 'Sales deck')
   if (!deck) return
+  const since = new Date().toISOString()
+  const emailsAsk = 'Approve the four launch emails: they are in the thread “Launch newsletter”'
   await prisma.projectChatTask.createMany({
     skipDuplicates: true,
     data: [
@@ -411,8 +413,65 @@ async function seedTasks(scope: { organizationId: string; workspaceId: string },
           decisions: ['Keep the recap to three bullet points.'],
           checkpoint: 'Checked the page on mobile. No announcement sent.',
           next: 'Summarize the launch in three points.',
+          wait: { kind: 'hold', since },
         },
       },
+      {
+        ...scope,
+        chatId,
+        id: chatId + '-emails',
+        state: 'paused',
+        work: {
+          chatId,
+          requestIds: [1],
+          goal: 'Send the launch emails',
+          expected: 'Four emails sent to the beta customers',
+          dependsOn: [],
+          decisions: [],
+          wait: { kind: 'person', ask: emailsAsk, since },
+        },
+      },
+      {
+        ...scope,
+        chatId,
+        id: chatId + '-index',
+        state: 'paused',
+        priority: 'low',
+        work: {
+          chatId,
+          requestIds: [1],
+          goal: 'Check the launch page in Google',
+          expected: 'The page is indexed under the launch keywords',
+          dependsOn: [],
+          decisions: [],
+          wait: {
+            kind: 'event',
+            for: 'Google indexes the launch page',
+            until: new Date(Date.now() + 2 * 24 * 60 * 60_000).toISOString(),
+            since,
+          },
+        },
+      },
+      ...[
+        {
+          id: '-goal-compare',
+          goal: 'Publish a page comparing the plans',
+          expected: 'A page that helps a visitor choose between Acme Solo and Acme Teams',
+          why: 'Three beta customers asked which plan fits them, and the launch page does not say.',
+        },
+        {
+          id: '-goal-tour',
+          goal: 'Record a one-minute product tour',
+          expected: 'A video on the launch page',
+          why: 'The launch page explains the roles in text only.',
+        },
+      ].map(({ id, ...goal }) => ({
+        ...scope,
+        chatId,
+        id: chatId + id,
+        state: 'suggested',
+        work: { chatId, requestIds: [], dependsOn: [], decisions: [], ...goal },
+      })),
       {
         ...scope,
         chatId,
@@ -431,4 +490,25 @@ async function seedTasks(scope: { organizationId: string; workspaceId: string },
       },
     ],
   })
+  // The question of a paused task is a ticket of the chat, as src/project-tasks.ts opens it.
+  const chat = await prisma.session.findUniqueOrThrow({
+    where: { id: chatId },
+    select: { teammateId: true, startedByMemberId: true, teammate: { select: { name: true } } },
+  })
+  const emails = { id: chatId + '-emails', goal: 'Send the launch emails' }
+  const asked = { sessionId: chatId, payload: { path: ['projectTask', 'id'], equals: emails.id } }
+  if (!(await prisma.ticket.count({ where: asked })))
+    await prisma.ticket.create({
+      data: {
+        ...scope,
+        sessionId: chatId,
+        type: 'question',
+        title: `${chat.teammate.name} asks: ${emailsAsk}`,
+        payload: {
+          projectTask: emails,
+          teammateId: chat.teammateId,
+          memberId: chat.startedByMemberId,
+        },
+      },
+    })
 }

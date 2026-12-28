@@ -9,12 +9,14 @@
 import { randomUUID } from 'node:crypto'
 import {
   CHAT_HELPERS_AT_WORK,
+  CHAT_MERGE_WINDOW_MS,
   CHAT_NEWS_TURNS,
   CHAT_THREADS_A_DAY,
   CHAT_THREADS_AT_WORK,
   CHAT_TREE_AT_WORK,
   type ChatAsk,
   type ChatPause,
+  chatMergedMessage,
   chatRoster,
   type ChildReport,
   clipReport,
@@ -32,7 +34,7 @@ import { HTTPException } from 'hono/http-exception'
 import { audit, type Actor } from './audit.js'
 import { CHIEF_SOURCE, wakeupCommandId } from './chief-order.js'
 import { lockTasks } from './project-dispatch.js'
-import { taskRows, taskRoster, type TaskTx } from './project-tasks.js'
+import { dropWaits, suggestedGoals, taskRows, taskRoster, type TaskTx } from './project-tasks.js'
 import { computerQueue, workOf } from './project-work.js'
 import { lastMessage, parentChanged, treeAtWork, reportOf } from './children.js'
 import { prisma, scoped, Prisma, type Scope, type ScopedDb } from './db.js'
@@ -42,7 +44,7 @@ import { hubs, threadUpdated, projectsUpdated } from './hub.js'
 import type { WorkspaceScope } from './scope.js'
 import { loadThread } from './thread-spec.js'
 import { stateOf } from './thread-tree.js'
-import { fireNow, wakeupMessageId } from './wakeups.js'
+import { fireNow, MERGE_SOURCE, wakeupMessageId } from './wakeups.js'
 import { promptThread, recoverProjectInputs } from './work.js'
 
 type ChatRow = { chatOfProjectId?: string | null }
@@ -145,14 +147,19 @@ async function onItsWay(db: ScopedDb, chatId: string) {
 
 /**
  * The wake-ups that go next, together, under one id (batchId): all that are due, or, tried again,
- * those already grouped, so the prompt sent twice is the same one. One claim at a time.
+ * those already grouped, so the prompt sent twice is the same one. With merges still waiting for
+ * others (noteMerge), which need no turn of their own then. One claim at a time.
  */
 const claim = (db: ScopedDb, chatId: string, now: Date) =>
   db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`inbox:${chatId}`}, 0))`
     const due = (
       await tx.wakeup.findMany({
-        where: { sessionId: chatId, status: 'pending', wakeAt: { lte: now } },
+        where: {
+          sessionId: chatId,
+          status: 'pending',
+          OR: [{ wakeAt: { lte: now } }, { sourceId: { startsWith: MERGE_SOURCE } }],
+        },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: { id: true, note: true, sourceId: true, batchId: true, kind: true, wakeAt: true },
         take: 200,
@@ -168,6 +175,61 @@ const claim = (db: ScopedDb, chatId: string, now: Date) =>
     })
     return due.map((w) => ({ ...w, batchId }))
   })
+
+/**
+ * A pull request of a chat or of one of its threads, at any level, was merged: its lead hears of
+ * it, whatever else is open, as what comes next is its to start. Kept like any news while it is at
+ * work or paused. Merged by the lead itself in its turn, it is no news. Merges close together wait
+ * for one another (CHAT_MERGE_WINDOW_MS after the first). Once per pull request. The wake-up's id,
+ * or null.
+ */
+export async function noteMerge(
+  db: ScopedDb,
+  chat: { id: string; status: string; teammateId: string },
+  pull: { repository: string; number: number; sessionId: string | null },
+  by?: Actor,
+) {
+  if (
+    by?.type === 'teammate' &&
+    by.id === chat.teammateId &&
+    (chat.status === 'running' || chat.status === 'starting')
+  )
+    return null
+  const thread =
+    pull.sessionId && pull.sessionId !== chat.id
+      ? await db.session.findFirst({
+          where: { id: pull.sessionId },
+          select: { id: true, title: true },
+        })
+      : null
+  const first = await db.wakeup.findFirst({
+    where: {
+      sessionId: chat.id,
+      status: 'pending',
+      batchId: null,
+      sourceId: { startsWith: MERGE_SOURCE },
+    },
+    orderBy: { wakeAt: 'asc' },
+    select: { wakeAt: true },
+  })
+  try {
+    const wakeup = await db.wakeup.create({
+      data: {
+        sessionId: chat.id,
+        teammateId: chat.teammateId,
+        kind: 'report',
+        note: chatMergedMessage(pull, thread ?? undefined),
+        wakeAt: first?.wakeAt ?? new Date(Date.now() + CHAT_MERGE_WINDOW_MS),
+        sourceId: `${MERGE_SOURCE}${pull.repository}#${pull.number}`,
+      } as never,
+    })
+    return wakeup.id
+  } catch (error) {
+    // Heard already (the webhook and Brigade's own merge, or a retry).
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null
+    throw error
+  }
+}
 
 /** The child a report's wake-up is about (reportSource); null for anything else. */
 const reportChild = (sourceId: string | null) =>
@@ -515,7 +577,7 @@ export async function rosterOf(db: ScopedDb, chatId: string) {
     archivedAt: null,
     reviewsOf: { none: {} },
   }
-  const tasks = await taskRows(db, chatId)
+  const [tasks, goals] = await Promise.all([taskRows(db, chatId), suggestedGoals(db, chatId)])
   const assignments = new Map(tasks.map((t) => [t.threadId, t.work]))
   const first = await db.session.findMany({
     where: { ...mine, parentId: chatId },
@@ -558,7 +620,7 @@ export async function rosterOf(db: ScopedDb, chatId: string) {
   const tops = first.map((t) => line(t, 1))
   const rank = (t: RosterThread) => (ACTIVE.includes(t.state) ? 0 : 1)
   tops.sort((a, b) => rank(a) - rank(b) || b.at.localeCompare(a.at))
-  const queue = taskRoster(tasks)
+  const queue = taskRoster(tasks, goals)
   return (
     queue +
     chatRoster(
@@ -777,6 +839,15 @@ async function detachWorker(tx: TaskTx, chatId: string, threadId: string) {
   })
   if (released.count) {
     // The member explicitly removed this work. Do not retain access to a released brief.
+    const tasks = await tx.projectChatTask.findMany({
+      where: { chatId, threadId },
+      select: { id: true },
+    })
+    await dropWaits(
+      tx,
+      chatId,
+      tasks.map((t) => t.id),
+    )
     await tx.projectChatTask.deleteMany({ where: { chatId, threadId } })
     await tx.session.updateMany({ where: { parentId: threadId }, data: { rootId: threadId } })
     await tx.wakeup.updateMany({
@@ -835,12 +906,13 @@ export async function deleteChat(db: ScopedDb, scope: Scope, actor: Actor, chatI
 }
 
 /**
- * What a chat's threads wait on a person for, at either level, oldest first: a question or a ticket
+ * What a chat's threads and tasks wait on a person for, at either level, oldest first: a question or a ticket
  * whole, to answer from the chat; anything else (an approval, a cap) by its title, to open.
  */
 export async function chatAsks(
   db: ScopedDb,
   chatId: string,
+  memberId: string,
   mayAnswer: (thread: {
     startedByMemberId: string
     chatOfProjectId: string | null
@@ -852,10 +924,16 @@ export async function chatAsks(
   const rows = await db.ticket.findMany({
     where: {
       status: 'open',
-      session: {
-        origin: 'child',
-        OR: [{ parentId: chatId }, { parent: { parentId: chatId, origin: 'child' } }],
-      },
+      OR: [
+        {
+          session: {
+            origin: 'child',
+            OR: [{ parentId: chatId }, { parent: { parentId: chatId, origin: 'child' } }],
+          },
+        },
+        // What its own paused tasks wait on them for (src/project-tasks.ts).
+        { sessionId: chatId, payload: { path: ['projectTask', 'id'], string_starts_with: '' } },
+      ],
     },
     orderBy: { createdAt: 'asc' },
     take: 50,
@@ -883,6 +961,7 @@ export async function chatAsks(
     if (!t.session) return []
     const payload = (t.payload ?? {}) as Record<string, unknown>
     const inPlace = t.type === 'question' || t.type === 'request'
+    const task = 'projectTask' in payload
     return [
       {
         id: t.id,
@@ -890,7 +969,7 @@ export async function chatAsks(
         title: t.title,
         createdAt: t.createdAt.toISOString(),
         thread: { id: t.session.id, title: t.session.title, teammate: t.session.teammate },
-        mayAnswer: mayAnswer(t.session),
+        mayAnswer: task ? t.session.startedByMemberId === memberId : mayAnswer(t.session),
         payload: inPlace ? payload : null,
       },
     ]

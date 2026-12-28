@@ -46,6 +46,7 @@ export const chatFirst = <T extends { chatOfProjectId?: string | null; startedBy
     ? shown.find((t) => t.chatOfProjectId === projectId && t.startedBy.id === memberId)
     : undefined
 
+/** Each piece of work by where it stands. Suggested goals are in none: no work yet. */
 export function workGroups<
   T extends {
     state: import('@brigade/contracts').ProjectWorkRow['state']
@@ -59,6 +60,7 @@ export function workGroups<
     { label: 'Working', states: ['working'] },
     { label: 'In review', states: ['review'] },
     { label: 'Waiting', states: ['waiting', 'needs_parent'] },
+    { label: 'Scheduled', states: ['scheduled'] },
     { label: 'Blocked', states: ['blocked'] },
     { label: 'Paused', states: ['paused'] },
     { label: 'Done', states: ['done'] },

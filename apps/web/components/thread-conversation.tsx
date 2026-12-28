@@ -146,6 +146,7 @@ import {
 } from '@/components/thread-children'
 import { ProjectWork, useChatHold, useProjectWork } from '@/components/project-work'
 import { ChatAsks, ChatPaused } from '@/components/project-chat'
+import { SuggestedGoals } from '@/components/task-question'
 import { TicketRow } from '@/components/ticket-row'
 import { useThreadOutputs } from '@/components/thread-outputs'
 import { ChangesPanel } from '@/components/changes-panel'
@@ -1330,6 +1331,8 @@ export function ThreadConversation({
   const notices = t.tickets.filter(
     (ticket) =>
       ticket.type !== 'approval' &&
+      // A project chat's own show above its box, with its threads' (ChatAsks).
+      !ticket.payload.projectTask &&
       !(ticket.type === 'question' && ticket.payload.source === 'harness') &&
       !(ticket.type === 'request' && ticket.payload.source === 'harness') &&
       !(ticket.type === 'cap' && ticket.payload.connectionId),
@@ -2638,6 +2641,14 @@ export function ThreadConversation({
                     </p>
                   )}
                   <ChatAsks threadId={t.id} />
+                  {t.startedBy.id === me.memberId && (
+                    <SuggestedGoals
+                      chatId={t.id}
+                      goals={projectWork.goals}
+                      held={!!hold.data?.paused}
+                      onChange={projectWork.reload}
+                    />
+                  )}
                   {t.chatPause && !hold.data?.paused && (
                     <ChatPaused
                       threadId={t.id}

@@ -14,7 +14,7 @@ import {
 } from '@brigade/contracts'
 import { Prisma, prisma, type ScopedDb } from './db.js'
 
-import { taskRows } from './project-tasks.js'
+import { suggestedGoals, taskRows } from './project-tasks.js'
 
 type Chat = { id: string; startedByMemberId: string }
 
@@ -137,7 +137,7 @@ export async function projectWork(
   const running = new Set(
     rows.filter((r) => r.status === 'running' || r.status === 'starting').map((r) => r.parentId),
   )
-  const tasks = await taskRows(db, chatId)
+  const [tasks, goals] = await Promise.all([taskRows(db, chatId), suggestedGoals(db, chatId)])
   const lead = await db.session.findFirstOrThrow({
     where: { id: chatId },
     select: {
@@ -178,7 +178,11 @@ export async function projectWork(
             ? row?.state === 'done'
               ? 'review'
               : (row?.state ?? 'paused')
-            : task.state
+            : task.state === 'paused' && work.wait?.kind === 'person'
+              ? 'needs_you'
+              : task.state === 'paused' && work.wait?.kind === 'event'
+                ? 'scheduled'
+                : task.state
     const attention =
       !direct && row && ['needs_you', 'working', 'waiting', 'failed'].includes(row.state)
     return {
@@ -229,5 +233,18 @@ export async function projectWork(
   }
   const order = new Map(tasks.map((t, i) => [t.id, i]))
   const rank = (r: ProjectWorkRow) => order.get(r.task?.id ?? '') ?? tasks.length
-  return result.sort((a, b) => rank(a) - rank(b))
+  const suggested = goals.open.map(({ id, version, goal, expected, why }): ProjectWorkRow => ({
+    id,
+    parentId: chatId,
+    title: goal,
+    teammate: lead.teammate,
+    lead: true,
+    state: 'suggested',
+    status: 'idle',
+    mayWrite: false,
+    mayManage: manage,
+    goal: { id, version, goal, expected, why },
+    pulls: [],
+  }))
+  return [...result.sort((a, b) => rank(a) - rank(b)), ...suggested]
 }
