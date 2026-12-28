@@ -394,6 +394,11 @@ test('a chat’s lead is told how to lead, and never to declare it done; other t
   assert.match(chat, /Keep the project moving without being asked/)
   assert.match(chat, /never ask before you investigate/)
   assert.match(chat, /Ask before you merge, send, publish, pay, delete/)
+  assert.doesNotMatch(chat, /Auto-merge is on, which is their yes/)
+  assert.match(
+    text({ chat: { roster: '' }, autoMerge: true }),
+    /Auto-merge is on, which is their yes/,
+  )
   assert.match(chat, /Never use timers, sleep or repeated read_child/)
   assert.doesNotMatch(chat, /Hand over what changes code/)
   assert.doesNotMatch(chat, /^## Done$/m)

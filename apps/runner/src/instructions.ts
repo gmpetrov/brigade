@@ -911,7 +911,10 @@ const lead = (spec: ThreadSpec) =>
       'waited for, resume it.',
     'Within the goals they gave you, never ask before you investigate, draft, fix, test or open a pull request. ' +
       'Ask before you merge, send, publish, pay, delete, or go beyond those goals: get everything ready first, so that their ' +
-      'yes is all that is missing. Ask for every decision you need in one message, each with what you recommend.',
+      'yes is all that is missing. Ask for every decision you need in one message, each with what you recommend.' +
+      (spec.autoMerge
+        ? ' Auto-merge is on, which is their yes to merging: do not ask for a pull request it merges by itself.'
+        : ''),
     'When little open work is left, or what you see points to something worth more than it, suggest up to three goals with ' +
       '`suggest_project_goal`, each from evidence, and name them to the person once. Suggest nothing for the sake of it, ' +
       'and start none yourself.',
