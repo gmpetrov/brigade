@@ -1,4 +1,12 @@
-import { lockTasks } from './project-dispatch.js'
+import {
+  dropWaits,
+  lockTasks,
+  QUESTION_CHANGED,
+  settledRow,
+  SUGGESTIONS,
+  WAIT_SOURCE,
+  type Settling,
+} from './project-dispatch.js'
 import {
   CHAT_SUGGESTIONS,
   type ChatTask,
@@ -28,22 +36,32 @@ type Legacy = Extract<ScheduleOperation, { name: 'update_project_work' }>
 type Create = Extract<ScheduleOperation, { name: 'create_project_task' }>
 const stale = 'This task changed. Read project_tasks again before acting.'
 const blocked = 'Finish and verify the prerequisite tasks first.'
-/** A goal the lead suggested, and one the person declined: not tasks until the person starts them. */
-export const SUGGESTIONS = ['suggested', 'dismissed']
 /** A task the lead may still have something to do about. */
 export const OPEN_TASK = { state: { notIn: ['done', ...SUGGESTIONS] } }
-/** The wake-ups of tasks that wait for a date, by their sourceId: `task-wait:<task>:<version>`. */
-const WAIT_SOURCE = 'task-wait:'
 const priorities: Record<TaskPriority, number> = { high: 0, normal: 1, low: 2 }
 
 /** The graph is local to one lead. Only verified outcomes satisfy an edge.
  * Never silently unblock a task if a prerequisite has disappeared. */
-export async function taskRows(db: Reader, chatId: string): Promise<ChatTask[]> {
-  const rows = await db.projectChatTask.findMany({
-    where: { chatId, state: { notIn: SUGGESTIONS } },
+export async function taskRows(
+  db: Reader,
+  chatId: string,
+  /** The message being sent settles this one: read as it will be once the message is kept. */
+  settling?: Settling,
+): Promise<ChatTask[]> {
+  const found = await db.projectChatTask.findMany({
+    where: {
+      chatId,
+      OR: [{ state: { notIn: SUGGESTIONS } }, ...(settling ? [{ id: settling.id }] : [])],
+    },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: { id: true, threadId: true, version: true, state: true, priority: true, work: true },
   })
+  const rows = found
+    .map((r) => {
+      const after = settling?.id === r.id ? settledRow(r, settling.text) : null
+      return after ? { ...r, ...after, version: r.version + 1 } : r
+    })
+    .filter((r) => !SUGGESTIONS.includes(r.state))
   const done = new Set(rows.filter((r) => r.state === 'done').map((r) => r.id))
   return rows
     .map((r) => {
@@ -60,20 +78,23 @@ export async function taskRows(db: Reader, chatId: string): Promise<ChatTask[]> 
 }
 
 /** The goals the lead suggested that still wait for the person, and those they declined lately. */
-export async function suggestedGoals(db: Reader, chatId: string) {
-  const rows = await db.projectChatTask.findMany({
-    where: { chatId, state: { in: SUGGESTIONS } },
-    orderBy: { updatedAt: 'desc' },
-    select: { id: true, version: true, state: true, work: true },
-    take: 50,
-  })
-  const view = (r: (typeof rows)[number]): SuggestedGoal => {
+export async function suggestedGoals(db: Reader, chatId: string, settling?: Settling) {
+  const latest = (state: string, take?: number) =>
+    db.projectChatTask.findMany({
+      where: { chatId, state },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true, version: true, work: true },
+      ...(take ? { take } : {}),
+    })
+  // All that are open, however many were declined since.
+  const [open, declined] = await Promise.all([latest('suggested'), latest('dismissed', 10)])
+  const view = (r: (typeof open)[number]): SuggestedGoal => {
     const { goal, expected, why } = r.work as ChatWork
     return { id: r.id, version: r.version, goal, expected, why: why ?? '' }
   }
   return {
-    open: rows.filter((r) => r.state === 'suggested').map(view),
-    declined: rows.filter((r) => r.state === 'dismissed').map(view),
+    open: open.filter((r) => r.id !== settling?.id).map(view),
+    declined: declined.map(view),
   }
 }
 
@@ -143,7 +164,7 @@ export function taskRoster(
     of.length ? [label + of.map((g) => `“${g.goal}”`).join(', ')] : []
   const suggested = [
     ...list('Goals you suggested, waiting for the person (do nothing on them): ', goals.open),
-    ...list('Goals they declined (do not suggest them again): ', goals.declined.slice(0, 10)),
+    ...list('Goals they declined (do not suggest them again): ', goals.declined),
   ]
   if (!tasks.length) return suggested.length ? suggested.join('\n') + '\n\n' : ''
   const queue = tasks.filter(ready)
@@ -217,10 +238,11 @@ async function syncQueue(
 function waitOf(
   op: Pick<Change, 'ask' | 'waitFor' | 'until'>,
   by: 'lead' | 'person',
+  seq: number,
 ): TaskWait | undefined | { error: string } {
   const now = Date.now()
   const since = new Date(now).toISOString()
-  if (by === 'person') return { kind: 'hold', since }
+  if (by === 'person') return { kind: 'hold', since, seq }
   if (op.ask) {
     if (op.waitFor || op.until)
       return { error: 'Give either ask (the person) or waitFor and until (anything else).' }
@@ -235,29 +257,6 @@ function waitOf(
   if (until > now + TASK_WAIT_MAX_DAYS * 24 * 60 * 60_000)
     return { error: `Look again within ${TASK_WAIT_MAX_DAYS} days.` }
   return { kind: 'event', for: op.waitFor, until: new Date(until).toISOString(), since }
-}
-
-/** Close what tasks' waits opened: the person's tickets and the dates to come. Whether a ticket was. */
-export async function dropWaits(tx: TaskTx, chatId: string, taskIds: string[], memberId?: string) {
-  if (!taskIds.length) return false
-  await tx.wakeup.updateMany({
-    where: {
-      sessionId: chatId,
-      status: 'pending',
-      batchId: null,
-      OR: taskIds.map((id) => ({ sourceId: { startsWith: `${WAIT_SOURCE}${id}:` } })),
-    },
-    data: { status: 'cancelled' },
-  })
-  const { count } = await tx.ticket.updateMany({
-    where: {
-      sessionId: chatId,
-      status: 'open',
-      OR: taskIds.map((id) => ({ payload: { path: ['projectTask', 'id'], equals: id } })),
-    },
-    data: { status: 'resolved', resolvedByMemberId: memberId ?? null, resolvedAt: new Date() },
-  })
-  return count > 0
 }
 
 /**
@@ -299,6 +298,39 @@ async function openWait(tx: TaskTx, chat: Chat, task: ChatTask) {
       } as never,
     })
   return false
+}
+
+/** The chat's last event: what the person writes after a hold comes after it. */
+const lastSeq = async (tx: TaskTx, chatId: string) =>
+  (
+    await tx.$queryRaw<{ seq: number }[]>`
+      SELECT COALESCE(MAX(seq), 0)::int AS seq FROM "SessionEvent" WHERE "sessionId"=${chatId}`
+  )[0]!.seq
+
+/**
+ * Whether one of these requests of the person's was written after they put the task on hold. A
+ * message they sent before it can be read after it: its command or its place in the queue tells.
+ */
+async function askedSince(
+  tx: TaskTx,
+  chatId: string,
+  ids: number[],
+  hold: Extract<TaskWait, { kind: 'hold' }>,
+) {
+  if (!ids.length) return false
+  const [row] = await tx.$queryRaw<{ asked: boolean }[]>`SELECT EXISTS (
+    SELECT FROM "SessionEvent" e
+    WHERE e."sessionId"=${chatId} AND e.type='message.user' AND e.seq > ${hold.seq}
+    AND e.seq = ANY(${ids}::int[])
+    AND NOT EXISTS (SELECT FROM "SessionEvent" q
+      WHERE q."sessionId"=e."sessionId" AND q.type='message.queued' AND q.seq <= ${hold.seq}
+      AND q.data->>'messageId'=e.data->>'messageId')
+    AND NOT EXISTS (SELECT FROM "RunnerCommand" c
+      WHERE c."sessionId"=e."sessionId" AND c.type='thread.prompt'
+      AND c."createdAt" <= ${new Date(hold.since)}
+      AND c.message->>'messageId'=e.data->>'messageId')
+  ) AS asked`
+  return !!row?.asked
 }
 
 async function workerBusy(tx: TaskTx, chatId: string, threadId: string) {
@@ -357,6 +389,8 @@ export async function changeTask(
   op: Create | Change | Legacy,
   delivered: number[] = [],
   by: 'lead' | 'person' = 'lead',
+  /** The question the person acted on: nothing changes once another took its place. */
+  ticketId?: string,
 ) {
   let ids = delivered
   if (op.name === 'create_project_task' || (op.name === 'update_project_task' && op.requestIds)) {
@@ -376,6 +410,11 @@ export async function changeTask(
       select: { id: true },
     })
     if (!lead) return { error: 'Project chat unavailable.' }
+    if (
+      ticketId &&
+      !(await tx.ticket.count({ where: { id: ticketId, sessionId: chat.id, status: 'open' } }))
+    )
+      return { error: QUESTION_CHANGED }
     const rows = await taskRows(tx, chat.id)
     let id: string
     if (op.name === 'create_project_task') {
@@ -449,10 +488,15 @@ export async function changeTask(
         if (action === 'resume' && state !== 'paused')
           return { error: 'Only paused work can resume.' }
         // What the person holds is theirs to release: from Project work, or in words of theirs.
-        if (state === 'paused' && previous.wait?.kind === 'hold' && by === 'lead' && !ids.length)
+        if (
+          state === 'paused' &&
+          previous.wait?.kind === 'hold' &&
+          by === 'lead' &&
+          !(await askedSince(tx, chat.id, ids, previous.wait))
+        )
           return {
             error:
-              'The person paused this task. Leave it until they ask for it, then pass the requestIds of that message.',
+              'The person paused this task. Leave it until they ask for it, then pass the requestIds of that message, written after they paused it.',
           }
         // A paused task pauses again to wait for something else.
         if (action === 'pause' && !['queued', 'active', 'paused'].includes(state))
@@ -463,7 +507,7 @@ export async function changeTask(
           return { error: 'Save a checkpoint and next step before switching.' }
         state = action === 'pause' ? 'paused' : 'queued'
         if (action === 'pause') {
-          const wait = waitOf(change ?? {}, by)
+          const wait = waitOf(change ?? {}, by, await lastSeq(tx, chat.id))
           if (wait && 'error' in wait) return wait
           if (wait) work.wait = wait
           else delete work.wait
@@ -598,7 +642,13 @@ export async function suggestGoal(
 }
 
 /** The person sets a task's question aside: on hold until they ask for it. */
-export async function holdTask(db: ScopedDb, scope: Scope, chat: Chat, taskId: string) {
+export async function holdTask(
+  db: ScopedDb,
+  scope: Scope,
+  chat: Chat,
+  taskId: string,
+  ticketId: string,
+) {
   const task = (await taskRows(db, chat.id)).find((t) => t.id === taskId)
   if (task?.state !== 'paused' || task.work.wait?.kind !== 'person') return
   const result = await changeTask(
@@ -608,6 +658,7 @@ export async function holdTask(db: ScopedDb, scope: Scope, chat: Chat, taskId: s
     { name: 'update_project_task', taskId, version: task.version, action: 'pause' },
     [],
     'person',
+    ticketId,
   )
   if ('error' in result) throw new HTTPException(409, { message: result.error })
 }
@@ -625,74 +676,6 @@ export async function declineSuggestion(
   })
   if (count) await parentChanged(scope, chatId).catch(() => undefined)
   return count > 0
-}
-
-/**
- * The person's message answers what a task waits for, or starts a suggested goal: the task is ready
- * before its lead reads the message. Returns how to take it back when the message could not go;
- * null when nothing of it waited any more, and their words go all the same.
- */
-export async function settleWithMessage(
-  db: ScopedDb,
-  scope: Scope,
-  chat: Chat,
-  taskId: string,
-  text: string,
-): Promise<(() => Promise<void>) | null> {
-  const told = async () => {
-    await parentChanged(scope, chat.id).catch(() => undefined)
-    void hubs.get(scope.workspaceId).notifyList('tickets.updated')
-  }
-  const settled = await db.$transaction(async (tx) => {
-    await lockTasks(tx, chat.id)
-    const row = await tx.projectChatTask.findFirst({ where: { id: taskId, chatId: chat.id } })
-    if (!row) return null
-    const before = row.work as ChatWork
-    const { wait, ...work } = before
-    const said =
-      row.state === 'suggested'
-        ? 'The person started this suggested goal.'
-        : row.state === 'paused' && wait?.kind === 'person'
-          ? `Asked “${wait.ask}”, the person answered: ${text}`
-          : null
-    if (!said) return null
-    // Their ticket, to open again as it was if the message does not go: no second notification.
-    const ticket = await tx.ticket.findFirst({
-      where: {
-        sessionId: chat.id,
-        status: 'open',
-        payload: { path: ['projectTask', 'id'], equals: taskId },
-      },
-      select: { id: true },
-    })
-    await dropWaits(tx, chat.id, [taskId], chat.startedByMemberId)
-    await tx.projectChatTask.update({
-      where: { id: taskId },
-      data: {
-        state: 'queued',
-        work: { ...work, decisions: [...work.decisions, said.slice(0, 500)] },
-        version: { increment: 1 },
-      },
-    })
-    return { state: row.state, work: before, version: row.version + 1, ticketId: ticket?.id }
-  })
-  if (!settled) return null
-  await told()
-  return async () => {
-    await db.$transaction(async (tx) => {
-      await lockTasks(tx, chat.id)
-      const { count } = await tx.projectChatTask.updateMany({
-        where: { id: taskId, chatId: chat.id, version: settled.version },
-        data: { state: settled.state, work: settled.work, version: { increment: 1 } },
-      })
-      if (count && settled.ticketId)
-        await tx.ticket.updateMany({
-          where: { id: settled.ticketId },
-          data: { status: 'open', resolvedByMemberId: null, resolvedAt: null },
-        })
-    })
-    await told()
-  }
 }
 
 /** The worker and its assignment commit together under startThread's tree lock.

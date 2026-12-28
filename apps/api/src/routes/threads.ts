@@ -126,7 +126,7 @@ import {
   requireChatStart,
   resumeChat,
 } from '../project-chat.js'
-import { changeTask, declineSuggestion, settleWithMessage } from '../project-tasks.js'
+import { changeTask, declineSuggestion } from '../project-tasks.js'
 import { projectWork } from '../project-work.js'
 import { checkChat, checkDecision } from '../project-chat-hold.js'
 import { projectWhere, usableProject } from '../projects.js'
@@ -1839,10 +1839,6 @@ export const threads = new Hono<AppEnv>()
       await reopenThread(scope, thread.id)
       return c.json({ ok: true, paused: false, delivery: 'moving' })
     }
-    // It answers what a task waits for, or starts a suggested goal: ready before its lead reads it.
-    const takeBack = projectTask
-      ? await settleWithMessage(db, scope, thread, projectTask, text)
-      : null
     const outcome = await promptWithAttachments(
       db,
       scope,
@@ -1857,12 +1853,9 @@ export const threads = new Hono<AppEnv>()
         ...(replyTo ? { replyTo } : {}),
       },
       { memberId: scope.memberId },
-      commandId ? { commandId } : {},
-    ).catch(async (error: unknown) => {
-      await takeBack?.()
-      throw error
-    })
-    if (outcome === 'offline') await takeBack?.()
+      // It answers what a task waits for, or starts a suggested goal: settled as it is kept.
+      { ...(commandId ? { commandId } : {}), ...(projectTask ? { taskAnswer: projectTask } : {}) },
+    )
     if (outcome === 'offline')
       throw new HTTPException(409, {
         message: 'That computer is offline. Start its runner and try again.',

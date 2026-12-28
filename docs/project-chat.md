@@ -60,11 +60,13 @@ it; a runner from before sends none, and the lead's list of tasks says the reaso
 | -------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `person` | `ask`                                          | Opens a ticket of the chat, for its owner alone: Today, the sidebar, the Board and notifications count it. |
 | `event`  | `waitFor`, `until`                             | Wakes the lead at that date (90 days ahead at most) to check it. Shows as Scheduled.                       |
-| `hold`   | the person, or a ticket set aside with Not now | Stays until the person resumes it, or the lead passes the message that asks for it.                        |
+| `hold`   | the person, or a ticket set aside with Not now | Stays until the person resumes it, or the lead passes a message they wrote after it.                       |
 
 The owner answers in a line, on Today, on the project's page or above the chat's message box. The answer
-is a message of theirs in the chat (`SendMessage.projectTask`): the task is ready, with the answer
-among its decisions, before the lead reads it. If the message cannot go, the same ticket opens again.
+is a message of theirs in the chat (`SendMessage.projectTask`), which names the ticket they read: once
+another question took its place, the answer is refused, and so is Not now. The task becomes ready, with
+the answer among its decisions, in the transaction that keeps the message for its computer
+(`settleTask`, `apps/api/src/project-dispatch.ts`): neither is ever saved without the other.
 A pause for something else, or any step that ends it, closes the ticket and cancels the date.
 
 A chat at rest is never Stopped on the Board: it is In progress while a thread of it works or a task

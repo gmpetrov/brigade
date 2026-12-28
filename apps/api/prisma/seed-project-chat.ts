@@ -413,7 +413,7 @@ async function seedTasks(scope: { organizationId: string; workspaceId: string },
           decisions: ['Keep the recap to three bullet points.'],
           checkpoint: 'Checked the page on mobile. No announcement sent.',
           next: 'Summarize the launch in three points.',
-          wait: { kind: 'hold', since },
+          wait: { kind: 'hold', since, seq: 0 },
         },
       },
       {

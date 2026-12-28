@@ -2,6 +2,7 @@
 // and project, whose teammate leads the work there. It starts threads of its own, hears all they
 // report in one inbox, one turn at a time, and writes to the person only when it matters. Nothing
 // here applies to any other thread.
+import { z } from 'zod'
 
 /** The threads a chat's lead may have at work at once, right under it. Internal, not a setting. */
 export const CHAT_THREADS_AT_WORK = 12
@@ -103,12 +104,20 @@ export type TaskPriority = 'high' | 'normal' | 'low'
 /**
  * What a paused task waits for. `person`: an answer only they can give, an open ticket of the chat
  * until then. `event`: something outside, looked at again at `until`, when its lead is woken.
- * `hold`: the person paused it, or set its question aside. Unset on a task paused before these.
+ * `hold`: the person paused it, or set its question aside; `seq` is the chat's last event then, as
+ * only what they write after it releases it. Unset on a task paused before these.
  */
 export type TaskWait =
   | { kind: 'person'; ask: string; since: string }
   | { kind: 'event'; for: string; until: string; since: string }
-  | { kind: 'hold'; since: string }
+  | { kind: 'hold'; since: string; seq: number }
+
+/** What a message in a project's chat settles: a task's question (by its ticket), or a suggested goal. */
+export const TaskAnswer = z.object({
+  id: z.string().min(1).max(64),
+  ticketId: z.string().min(1).max(64).optional(),
+})
+export type TaskAnswer = z.infer<typeof TaskAnswer>
 
 /** A goal the lead suggests: nothing is done on it until the person starts it. */
 export type SuggestedGoal = {

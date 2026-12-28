@@ -979,7 +979,7 @@ export async function resolveTicket(
   if (payload.projectTask) {
     if (!isStarter || !ticket.session)
       throw new HTTPException(403, { message: 'Only the owner of this project chat can answer' })
-    await holdTask(db, scope, ticket.session, payload.projectTask.id)
+    await holdTask(db, scope, ticket.session, payload.projectTask.id, ticket.id)
     await close('resolved')
     return { ok: true, live: false }
   }

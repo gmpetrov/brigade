@@ -3670,17 +3670,67 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     const noted = (await change(id, paused, { priority: 'high' })).task
     assert.equal((await openTickets(id))[0]!.id, ticket!.id)
     // Asked otherwise: the old question closes.
+    const old = ticket!.id
     await change(id, noted, { action: 'pause', ask: 'Approve the five texts' })
     ;[ticket] = await openTickets(id)
     assert.equal((await openTickets(id)).length, 1)
     assert.match(ticket!.title, /five/)
     await ends(id)
 
+    const { holdTask } = await import('../src/project-tasks.js')
+    // Written under the old question: refused, and the new one stays as it was.
+    for (const ticketId of [old, undefined]) {
+      const stale = await request(`/threads/${id}/messages`, 'POST', {
+        text: 'Yes.',
+        projectTask: { id: mails.id, ticketId },
+        messageId: `stale-${ticketId}`,
+      })
+      assert.equal(stale.status, 409)
+      assert.match(await stale.text(), /This question changed/)
+    }
+    await inWorkspaceHub(ids.workspace, () =>
+      assert.rejects(
+        holdTask(
+          db,
+          scope as never,
+          { id, startedByMemberId: ids.member, teammateId: ids.riley },
+          mails.id,
+          old,
+        ),
+        /This question changed/,
+      ),
+    )
+    assert.equal((await openTickets(id))[0]!.id, ticket!.id)
+    assert.equal((await current(id, mails.id)).work.wait.ask, 'Approve the five texts')
+
+    // The message cannot be kept: neither is the answer (a restart at any point does the same).
+    await prisma.$executeRawUnsafe(
+      `CREATE FUNCTION refuse_answer() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+         IF NEW.message->>'messageId' = 'answer-0' THEN RAISE EXCEPTION 'interrupted'; END IF;
+         RETURN NEW; END $$`,
+    )
+    await prisma.$executeRawUnsafe(
+      'CREATE TRIGGER refuse_answer BEFORE INSERT ON "RunnerCommand" FOR EACH ROW EXECUTE FUNCTION refuse_answer()',
+    )
+    try {
+      const cut = await request(`/threads/${id}/messages`, 'POST', {
+        text: 'All good.',
+        projectTask: { id: mails.id, ticketId: ticket!.id },
+        messageId: 'answer-0',
+      })
+      assert.equal(cut.status, 500)
+    } finally {
+      await prisma.$executeRawUnsafe('DROP TRIGGER refuse_answer ON "RunnerCommand"')
+      await prisma.$executeRawUnsafe('DROP FUNCTION refuse_answer()')
+    }
+    assert.equal((await openTickets(id))[0]!.id, ticket!.id)
+    assert.equal((await current(id, mails.id)).state, 'paused')
+
     // The computer is off: the question is still theirs to answer, in the same ticket.
     close()
     const offline = await request(`/threads/${id}/messages`, 'POST', {
       text: 'All good.',
-      projectTask: mails.id,
+      projectTask: { id: mails.id, ticketId: ticket!.id },
       messageId: 'answer-1',
     })
     assert.equal(offline.status, 409)
@@ -3692,12 +3742,16 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     )
 
     const sentBefore = prompts(id).length
-    const res = await request(`/threads/${id}/messages`, 'POST', {
-      text: 'All good.',
-      projectTask: mails.id,
-      messageId: 'answer-2',
-    })
-    assert.equal(res.status, 200, await res.clone().text())
+    const long = 'All good. ' + 'x'.repeat(600) + ' Only after legal review.'
+    const answer = () =>
+      request(`/threads/${id}/messages`, 'POST', {
+        text: long,
+        projectTask: { id: mails.id, ticketId: ticket!.id },
+        messageId: 'answer-2',
+      })
+    // Sent twice at once: it goes once.
+    for (const res of await Promise.all([answer(), answer()]))
+      assert.equal(res.status, 200, await res.clone().text())
     assert.deepEqual(await openTickets(id), [])
     await until(() => prompts(id).length === sentBefore + 1, 'their words')
     assert.equal(prompts(id).at(-1)!.memberId, ids.member)
@@ -3706,7 +3760,10 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     const ready = await current(id, mails.id)
     assert.equal(ready.state, 'queued')
     assert.equal(ready.work.wait, undefined)
-    assert.match(ready.work.decisions.at(-1), /five texts”, the person answered: All good\./)
+    assert.match(
+      ready.work.decisions.at(-1),
+      /five texts”, the person answered: All good\..*Only after legal review\.$/,
+    )
     assert.equal(await waitingFor(id), 0, 'their message is the news: no other turn')
 
     // Set aside from Today: on hold, and the lead may not take it up again alone.
@@ -3722,9 +3779,24 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     const held = await current(id, mails.id)
     assert.equal(held.work.wait.kind, 'hold')
     assert.match((await change(id, held, { action: 'resume' })).error, /The person paused/)
-    const { id: asked } = (await call(id, { name: 'project_requests' })).requests[0]
+    const latest = async () => (await call(id, { name: 'project_requests' })).requests[0].id
+    // A request from before the hold releases nothing, nor changes what it waits for.
+    const before = await latest()
+    for (const op of [{ action: 'resume' }, { action: 'pause', ask: 'Which sender now?' }])
+      assert.match(
+        (await change(id, held, { ...op, requestIds: [before] })).error,
+        /The person paused/,
+      )
+    assert.deepEqual(await openTickets(id), [])
+    await ends(id)
+    const count = prompts(id).length
+    const again = await request(`/threads/${id}/messages`, 'POST', { text: 'Send them now.' })
+    assert.equal(again.status, 200)
+    await until(() => prompts(id).length === count + 1, 'their new word')
+    await reads(id)
+    assert.notEqual(await latest(), before)
     assert.equal(
-      (await change(id, held, { action: 'resume', requestIds: [asked] })).task.state,
+      (await change(id, held, { action: 'resume', requestIds: [await latest()] })).task.state,
       'queued',
     )
     await ends(id)
@@ -3815,10 +3887,27 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     assert.equal((await decline()).status, 200)
     assert.equal((await decline()).status, 409)
     assert.match((await suggest('Write a blog post')).error, /declined/)
+    // However many they declined since, an open one still shows.
+    await prisma.projectChatTask.createMany({
+      data: Array.from({ length: 55 }, (_, i) => ({
+        ...scope,
+        chatId: id,
+        state: 'dismissed',
+        work: {
+          chatId: id,
+          requestIds: [],
+          goal: `Old ${i}`,
+          expected: 'x',
+          decisions: [],
+          dependsOn: [],
+        },
+      })),
+    })
+    assert.match(await chats.rosterOf(db, id), /Goals you suggested.*“Recover the backlinks”/)
     await ends(id)
     const res = await request(`/threads/${id}/messages`, 'POST', {
       text: 'Start the goal you suggested.',
-      projectTask: links,
+      projectTask: { id: links },
       messageId: 'start-1',
     })
     assert.equal(res.status, 200, await res.clone().text())

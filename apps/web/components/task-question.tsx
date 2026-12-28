@@ -17,8 +17,8 @@ import { cn } from '@/lib/utils'
  */
 function useTaskMessage(chatId: string) {
   const sending = useRef<{ key: string; id: string } | undefined>(undefined)
-  return async (taskId: string, text: string) => {
-    const key = `${taskId}:${text}`
+  return async (projectTask: { id: string; ticketId?: string }, text: string) => {
+    const key = `${projectTask.id}:${projectTask.ticketId}:${text}`
     if (sending.current?.key !== key) sending.current = { key, id: newMessageId() }
     const messageId = sending.current.id
     const others = (list: Outgoing[]) => list.filter((o) => o.messageId !== messageId)
@@ -38,7 +38,7 @@ function useTaskMessage(chatId: string) {
     ])
     try {
       const sent = await api<{ delivery?: string }>(`/threads/${chatId}/messages`, {
-        body: { text, projectTask: taskId, messageId },
+        body: { text, projectTask, messageId },
       })
       const starting = sent.delivery === 'starting'
       const sentAt = Date.now()
@@ -59,11 +59,13 @@ function useTaskMessage(chatId: string) {
 /** The answer to what a task waits on, or its question set aside: the task is then on hold. */
 export function TaskAnswer({
   chatId,
+  ticketId,
   task,
   onSent,
   onSetAside,
 }: {
   chatId: string
+  ticketId: string
   task: { id: string; goal: string }
   onSent: () => unknown
   onSetAside: () => unknown
@@ -89,7 +91,8 @@ export function TaskAnswer({
     e.preventDefault()
     const answer = text.trim()
     // Which question it answers: read in the chat, a bare "yes" says nothing.
-    if (answer) void run(() => send(task.id, `About “${task.goal}”: ${answer}`), onSent)
+    if (answer)
+      void run(() => send({ id: task.id, ticketId }, `About “${task.goal}”: ${answer}`), onSent)
   }
   return (
     <form onSubmit={submit} className="flex w-full flex-col gap-2">
@@ -202,7 +205,7 @@ export function SuggestedGoals({
                 onClick={() =>
                   void run(g.id, () =>
                     send(
-                      g.id,
+                      { id: g.id },
                       `Start the goal you suggested: “${g.goal}”. Expected: ${g.expected}`,
                     ),
                   )

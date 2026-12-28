@@ -292,6 +292,7 @@ export function TicketRow({
     actions = starter ? (
       <TaskAnswer
         chatId={t.session.id}
+        ticketId={t.id}
         task={t.payload.projectTask}
         onSent={() => setDecided({ approved: true, label: 'Sent' })}
         onSetAside={() => decide(false)}

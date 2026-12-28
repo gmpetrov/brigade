@@ -33,8 +33,8 @@ import { chatHeld, workspaceHold, HOLD_MESSAGE } from './project-chat-hold.js'
 import { HTTPException } from 'hono/http-exception'
 import { audit, type Actor } from './audit.js'
 import { CHIEF_SOURCE, wakeupCommandId } from './chief-order.js'
-import { lockTasks } from './project-dispatch.js'
-import { dropWaits, suggestedGoals, taskRows, taskRoster, type TaskTx } from './project-tasks.js'
+import { dropWaits, lockTasks, type Settling } from './project-dispatch.js'
+import { suggestedGoals, taskRows, taskRoster, type TaskTx } from './project-tasks.js'
 import { computerQueue, workOf } from './project-work.js'
 import { lastMessage, parentChanged, treeAtWork, reportOf } from './children.js'
 import { prisma, scoped, Prisma, type Scope, type ScopedDb } from './db.js'
@@ -570,14 +570,17 @@ const ROSTER_SELECT = {
 } as const
 
 /** The threads a chat leads, for its lead's turn (chatRoster): those active first, then the latest. */
-export async function rosterOf(db: ScopedDb, chatId: string) {
+export async function rosterOf(db: ScopedDb, chatId: string, settling?: Settling) {
   const mine = {
     origin: 'child' as const,
     chiefDecisionId: null,
     archivedAt: null,
     reviewsOf: { none: {} },
   }
-  const [tasks, goals] = await Promise.all([taskRows(db, chatId), suggestedGoals(db, chatId)])
+  const [tasks, goals] = await Promise.all([
+    taskRows(db, chatId, settling),
+    suggestedGoals(db, chatId, settling),
+  ])
   const assignments = new Map(tasks.map((t) => [t.threadId, t.work]))
   const first = await db.session.findMany({
     where: { ...mine, parentId: chatId },

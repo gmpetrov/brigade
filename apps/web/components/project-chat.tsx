@@ -368,6 +368,7 @@ function AskCard({
         {ask.mayAnswer && (
           <TaskAnswer
             chatId={ask.thread.id}
+            ticketId={ask.id}
             task={task}
             onSent={() => onAnswered()}
             onSetAside={async () => {

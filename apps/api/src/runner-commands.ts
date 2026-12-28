@@ -15,9 +15,9 @@ import {
 } from '@brigade/contracts'
 import { HTTPException } from 'hono/http-exception'
 import { chiefGateOf, chiefOpenIn, keepForPass, keepInOrder, passOfCommand } from './chief-order.js'
-import { claimFollowUp } from './project-dispatch.js'
+import { claimFollowUp, settleTask } from './project-dispatch.js'
 import { chatHeld } from './project-chat-hold.js'
-import { prisma, scoped } from './db.js'
+import { type Prisma, prisma, scoped } from './db.js'
 import { goalOpenIn } from './goals.js'
 import { noteFailure } from './ops/failures.js'
 import { movedOf } from './thread-spec.js'
@@ -126,6 +126,16 @@ export async function keepCommand(
       return 'kept'
     }
     if (pass) return await keepForPass(row, pass)
+    // What a person's message settles in their project's chat commits with the message.
+    const answer = message.type === 'thread.prompt' ? message.taskAnswer : undefined
+    const keep = async (tx: Prisma.TransactionClient, createdAt?: Date) => {
+      if (answer && sessionId && message.type === 'thread.prompt' && message.memberId)
+        await settleTask(tx as never, sessionId, message.memberId, {
+          ...answer,
+          text: message.text,
+        })
+      await tx.runnerCommand.create({ data: { ...row, ...(createdAt ? { createdAt } : {}) } })
+    }
     if (
       gate &&
       sessionId &&
@@ -134,13 +144,15 @@ export async function keepCommand(
         (await chiefOpenIn(sessionId)) ||
         (await goalOpenIn(sessionId)))
     )
-      return await keepInOrder({ ...row, sessionId }, gate, (tx, createdAt) =>
-        tx.runnerCommand.create({ data: { ...row, createdAt } }),
-      )
-    await prisma.runnerCommand.create({ data: row })
+      return await keepInOrder({ ...row, sessionId }, gate, (tx, createdAt) => keep(tx, createdAt))
+    if (answer) await prisma.$transaction((tx) => keep(tx))
+    else await prisma.runnerCommand.create({ data: row })
     return 'kept'
   } catch (error) {
     if ((error as { code?: string }).code === 'P2002') return 'exists'
+    // The same answer sent twice at once: the first settled its task, and went.
+    if (message.type === 'thread.prompt' && message.taskAnswer && (await isKept(message.commandId)))
+      return 'exists'
     throw error
   }
 }

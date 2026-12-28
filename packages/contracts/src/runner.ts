@@ -49,6 +49,7 @@ import {
 import { ThreadPlaybook } from './playbooks.js'
 import { ScheduleOperation } from './schedules.js'
 import { SkillProposal, ThreadSkill } from './skills.js'
+import { TaskAnswer } from './project-chat.js'
 import { TaskOperation } from './legacy-tasks.js'
 import { TeammateKind } from './chief.js'
 import { UsageRunKind } from './usage.js'
@@ -1157,6 +1158,8 @@ export const ThreadPrompt = z.object({
       capApproval: z.object({ ticketId: z.string(), memberId: z.string() }).optional(),
     })
     .optional(),
+  /** In a project's chat: the task its text settles, in the same step as the API queues it. */
+  taskAnswer: TaskAnswer.optional(),
   /** The teammate that answers first. */
   thread: ThreadSpec,
   text: z.string(),
