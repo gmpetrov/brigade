@@ -571,7 +571,10 @@ choices made where it is silent. The code and the other pages in [docs/](.) are 
   `~/.browser-tabs/<thread>.json`; tabs of threads idle for a day are closed. The desktop shows all the threads'
   tabs in the same windows, so watching a thread's desktop brings the tab it opened last to the front
   (`browser-focus.ts`, `browser.focus`), unless a person is using the screen: in control of a thread, or recording a
-  task. Chrome starts without its "Restore pages?" bubble, since a stopped computer cuts it off.
+  task. A browser stops while its thread waits (unused for 15 minutes, the computer out of memory or asleep), so the
+  relay also keeps the addresses of the thread's pages (`~/.browser-tabs/<thread>.pages`, 30 days), and taking control
+  starts the browser and opens the last one again when none of the thread's tabs is left (`openThreadPage`): a ticket
+  asking for a CAPTCHA finds its page, loaded anew. Chrome starts without its "Restore pages?" bubble, since a stopped computer cuts it off.
 - **The browser's MCP server starts at the first browser tool call** (`apps/runner/src/lazy-mcp.ts`). The harness
   starts its MCP servers with each turn, and Playwright's held about 130 MB in every running turn, browsing or not.
   The relay answers the harness's handshake and tool list itself with what the server answered that same handshake

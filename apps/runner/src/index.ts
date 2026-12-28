@@ -59,6 +59,8 @@ import {
   browserCandidates,
   deleteProfileBrowser,
   ensureBrowser,
+  openThreadPage,
+  ownerUser,
   focusThreadTab,
   startBrowsersAfter,
   stopIdleBrowsers,
@@ -83,7 +85,6 @@ import { MachineRuns } from './machine-runs.js'
 import { DeviceManager } from './devices/index.js'
 import { Previews } from './previews.js'
 import { processGroups } from './process-groups.js'
-import { teammateUser } from './teammates.js'
 import { syncHoldersAfterRestore } from './thread-net.js'
 import { restoring } from './disk.js'
 import { Threads, threadFolder } from './threads.js'
@@ -558,7 +559,7 @@ async function start() {
   sendUsageRunsTo((run) => connection.send(run))
   // A teammate's browser that nobody uses stops, unless a person has control of one of its threads.
   const controlled = (user: string) =>
-    [...threads.controlledTeammates()].some((id) => teammateUser(id) === user)
+    threads.controlledBrowsers().some(({ id, owner }) => ownerUser(id, owner) === user)
   if (CLOUD) stopIdleBrowsers(controlled)
   // Teammates' abuse of the cloud computer (mail, scans, mining), for Brigade's operators.
   if (CLOUD && process.env.BRIGADE_ABUSE_WATCH !== '0')
@@ -712,7 +713,22 @@ async function start() {
           .catch((error) =>
             console.warn(`could not put the thread's folder back: ${String(error)}`),
           )
-          .then(() => threads.takeover(message.thread, message.memberId, message.interrupt))
+          .then(() => {
+            const { thread, memberId } = message
+            threads.takeover(thread, memberId, message.interrupt)
+            // Not waited for: Chrome may take a while, and control is theirs already.
+            if (!CLOUD || !message.openPage) return
+            const profile = thread.browserProfile
+            void openThreadPage(
+              profile
+                ? { ...profile, owner: 'profile' }
+                : { id: thread.teammate.id, name: thread.teammate.name },
+              thread.sessionId,
+              () => threads.inControl(thread.sessionId),
+            ).catch((error) =>
+              console.warn(`could not open ${thread.sessionId}'s page again: ${String(error)}`),
+            )
+          })
       case 'thread.handback':
         return threads.handback(message.thread, message.memberId, message.note, (since) =>
           changedFilesSince(message.thread, since),

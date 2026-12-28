@@ -1648,6 +1648,11 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     thread: ThreadSpec,
     memberId: z.string(),
     interrupt: z.boolean(),
+    /**
+     * Open the page the thread was on again if its browser stopped since: the desktop is free for it
+     * (nobody records a task there, no other member has control). Unset: not opened.
+     */
+    openPage: z.boolean().optional(),
   }),
   /** Control returns to the teammate, with the person's note and the files changed meanwhile. */
   z.object({

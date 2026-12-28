@@ -253,29 +253,38 @@ async function deliver(
 }
 
 /**
- * The screen is shared by every thread on the cloud computer: show this thread's tab,
- * unless a person is using the screen (recording a task, or in control of a thread).
- * Takeover passes `allowControllerMemberId` so taking control focuses this thread's tab
- * once without `/desktop` reconnects yanking focus away from popups the person opens.
+ * Whether a person uses the cloud computer's screen, which its threads share: they record a task,
+ * or have control of a thread. `memberId`, who takes control now, is not in their own way.
+ */
+async function screenTaken(
+  db: ScopedDb,
+  thread: Awaited<ReturnType<typeof loadThread>>,
+  memberId?: string,
+) {
+  if (recorder(thread.computer.id)) return true
+  const controlled = await db.session.count({
+    where: {
+      computerId: thread.computer.id,
+      controlledByMemberId: { not: null },
+      ...(memberId ? { NOT: { controlledByMemberId: memberId } } : {}),
+    },
+  })
+  return controlled > 0
+}
+
+/**
+ * Show this thread's tab on the computer's screen, unless a person is using it (screenTaken).
+ * Takeover passes its `memberId`, so taking control focuses this thread's tab once without
+ * `/desktop` reconnects yanking focus away from popups the person opens.
  */
 async function focusThreadBrowser(
   db: ScopedDb,
   thread: Awaited<ReturnType<typeof loadThread>>,
-  options?: { allowControllerMemberId?: string },
+  memberId?: string,
 ) {
   const hub = hubs.get(thread.workspaceId)
   if (((await hub.runnerProtocol(thread.computer.id)) ?? 0) < FOCUS_PROTOCOL) return
-  if (recorder(thread.computer.id)) return
-  const controlledByOther = await db.session.count({
-    where: {
-      computerId: thread.computer.id,
-      controlledByMemberId: { not: null },
-      ...(options?.allowControllerMemberId
-        ? { NOT: { id: thread.id, controlledByMemberId: options.allowControllerMemberId } }
-        : {}),
-    },
-  })
-  if (controlledByOther > 0) return
+  if (await screenTaken(db, thread, memberId)) return
   const active = currentTeammate(thread)
   const shared = await resolveThreadBrowserProfile(db, {
     threadBrowserProfileId: thread.browserProfileId,
@@ -2670,8 +2679,9 @@ export const threads = new Hono<AppEnv>()
       thread: await specFor(db, thread, { requireUsage: false }),
       memberId: scope.memberId,
       interrupt,
+      openPage: !(await screenTaken(db, thread, scope.memberId)),
     })
-    await focusThreadBrowser(db, thread, { allowControllerMemberId: scope.memberId })
+    await focusThreadBrowser(db, thread, scope.memberId)
     await audit({
       ...scope,
       actor: { type: 'member', id: scope.memberId },
