@@ -453,6 +453,8 @@ type Thread = {
     memberId: string
     since: number
     teammateId: string
+    /** The shared browser profile the thread uses, if any. */
+    profileId?: string
     paused?: { waiting: boolean }
   }
   log: Promise<Log>
@@ -997,9 +999,16 @@ export class Threads {
     this.options.emit(sessionId, { at, type: 'turn.completed', finishReason: 'interrupted' })
   }
 
-  /** The teammates of the threads a person has control of now, by id. */
-  controlledTeammates() {
-    return new Set([...this.threads.values()].flatMap((t) => t.takeover?.teammateId ?? []))
+  /** The browsers of the threads a person has control of now: their teammates' and shared profiles'. */
+  controlledBrowsers() {
+    return [...this.threads.values()].flatMap(({ takeover }) =>
+      takeover
+        ? [
+            { id: takeover.teammateId, owner: 'teammate' as const },
+            ...(takeover.profileId ? [{ id: takeover.profileId, owner: 'profile' as const }] : []),
+          ]
+        : [],
+    )
   }
 
   /** Whether a person has control of the thread now (a takeover). */
@@ -1015,6 +1024,7 @@ export class Threads {
       memberId,
       since: Date.now(),
       teammateId: spec.teammate.id,
+      ...(spec.browserProfile ? { profileId: spec.browserProfile.id } : {}),
     }
     thread.takeover = takeover
     this.settleFailure(thread)

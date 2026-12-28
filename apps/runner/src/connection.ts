@@ -12,6 +12,7 @@ import {
 import { randomUUID } from 'node:crypto'
 import WebSocket from 'ws'
 import { HOME, saveConfig, VERSION, type RunnerConfig } from './config.js'
+import { readStoredAnswer } from './large-answers.js'
 import type { Outbox } from './outbox.js'
 import type { SeenCommands } from './seen-commands.js'
 import { installedBundle } from './updater.js'
@@ -418,7 +419,13 @@ export class Connection {
     hooks: Pick<PendingCall, 'onPending' | 'onDecision'>,
   ): Promise<{ output: unknown; attachments: ThreadAttachmentRef[] }> {
     const result = await this.call({ type: 'connector.call', ...request }, hooks)
-    return { output: result.output, attachments: result.attachments ?? [] }
+    const output = result.stored
+      ? await readStoredAnswer(this.config, request.sessionId, result.stored, {
+          // One decision may answer several identical calls, each reading it.
+          keep: Boolean(result.decision),
+        })
+      : result.output
+    return { output, attachments: result.attachments ?? [] }
   }
 
   /** List the credentials the teammate may use, ask for one, or save one. Releases and saves may wait for a person. */

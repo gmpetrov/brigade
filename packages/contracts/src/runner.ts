@@ -1,5 +1,6 @@
 // Messages on the one WebSocket between a runner and the API.
 import { z } from 'zod'
+import { StoredAnswer } from './answers.js'
 import { TerminalCols, TerminalRows } from './terminals.js'
 import { MessageAttachment, ThreadAttachmentRef } from './attachments.js'
 import { ThreadBrowserProfile } from './browser-profiles.js'
@@ -1647,6 +1648,11 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     thread: ThreadSpec,
     memberId: z.string(),
     interrupt: z.boolean(),
+    /**
+     * Open the page the thread was on again if its browser stopped since: the desktop is free for it
+     * (nobody records a task there, no other member has control). Unset: not opened.
+     */
+    openPage: z.boolean().optional(),
   }),
   /** Control returns to the teammate, with the person's note and the files changed meanwhile. */
   z.object({
@@ -1759,6 +1765,8 @@ export const ApiToRunner = z.discriminatedUnion('type', [
     callId: z.string(),
     ok: z.boolean(),
     output: z.unknown().optional(),
+    /** In place of `output`: the answer is large, and waits in storage (ANSWERS_PROTOCOL). */
+    stored: StoredAnswer.optional(),
     error: z.string().optional(),
     /** Set when a person decided on the call. */
     decision: z
