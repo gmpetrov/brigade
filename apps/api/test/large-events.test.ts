@@ -156,3 +156,26 @@ test('a replay of large events is acknowledged run by run', { skip }, async () =
     runner.close()
   }
 })
+
+test('events behind a missing one wait, then all go once it comes', { skip }, async () => {
+  const { fakeRunner } = await import('./in-hub.js')
+  const { localHub } = await import('../src/hub/memory-host.js')
+  const { onRunnerMessage } = await import('../src/hub/runner-messages.js')
+  const runner = await fakeRunner(scope, computerId)
+  const hub = localHub(scope.workspaceId)
+  const conn = hub.runners.get(computerId)!
+  const send = (events: SequencedEvent[]) =>
+    runner.run(() => onRunnerMessage(hub, conn, JSON.stringify({ type: 'events', events })))
+  try {
+    // After the four of the test before.
+    await send([large(6), large(7), small(8)])
+    await send([small(5)])
+    assert.deepEqual(
+      runner.sent.filter((m) => m.type === 'ack').map((m) => m.seq),
+      [4, 4, 4, 8],
+    )
+  } finally {
+    for (const timer of conn.retries.values()) clearTimeout(timer)
+    runner.close()
+  }
+})

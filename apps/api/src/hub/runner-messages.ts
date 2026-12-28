@@ -923,6 +923,15 @@ async function storeEvents(
   // stored a second time, the bucket holding them.
   const fresh = events.filter((e) => e.seq > session.coldSeq)
   if (fresh.length) await insertEvents(conn, session, await withTeammateIds(session, fresh))
+  // An event before these is still missing: nothing to move over, and no use reading again, at
+  // each run of a replay, all that waits behind it.
+  const next = session.lastSeq + 1
+  if (
+    fresh.length &&
+    fresh.every((e) => e.seq > next) &&
+    !(await prisma.sessionEvent.count({ where: { sessionId, seq: next } }))
+  )
+    return hub.send(conn, { type: 'ack', sessionId, seq: session.lastSeq })
   await advance(hub, conn, session)
 }
 
