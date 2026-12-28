@@ -95,11 +95,3 @@ export async function readAvatar(viewerId: string, userId: string) {
   const parts = avatarParts(user?.avatar)
   return key && parts ? readLogo(key, parts.version) : null
 }
-
-/** Clear the chosen pictures kept in a workspace being deleted: its bucket folder goes with it. */
-export async function forgetAvatarsIn(workspaceId: string) {
-  await prisma.user.updateMany({
-    where: { avatar: { startsWith: `${workspaceId}/` } },
-    data: { avatar: null },
-  })
-}

@@ -297,4 +297,3 @@ export function demoLists(store: ListStore) {
 
   return { summaries, detail, ofThread, attach, listOf, setDone, linkPull, settleMerge, projectOf }
 }
-export type DemoLists = ReturnType<typeof demoLists>

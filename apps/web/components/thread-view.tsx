@@ -103,7 +103,6 @@ import {
   X,
 } from 'lucide-react'
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { MediaPreview, MessageAttachments, SentAttachments } from '@/components/attachments'
 import { notThroughText, type Outgoing } from '@/components/queued-messages'

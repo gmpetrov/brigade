@@ -4306,7 +4306,7 @@ export async function runOnce(input: {
   /** What the run is for, and the thread, when it is one's: its usage is reported (usage.ts). */
   usage: { kind: UsageRunKind; sessionId?: string; teammateId?: string }
 }): Promise<string> {
-  const { spec, workDir, runAs, purpose = 'memory' } = input
+  const { spec } = input
   requirePiAccount(spec.teammate, spec.account)
   // A Google account is held for the run (a removal waits for it, and stops it).
   if (spec.account.provider !== 'antigravity') return runHolding(input, input.signal)

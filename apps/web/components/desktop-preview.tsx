@@ -62,7 +62,6 @@ export function DesktopScreen({
   /** The screen shows: each time it connects, and again after a reconnect. */
   onConnect?: () => void
 }) {
-  const threadId = 'thread' in source ? source.thread : undefined
   const base =
     'thread' in source
       ? `/threads/${source.thread}`

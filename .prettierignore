@@ -2,6 +2,9 @@ pnpm-lock.yaml
 dist
 .next
 .turbo
-src/generated
+apps/api/src/generated
 # Recorded by scripts/demo/record.sh
 apps/web/lib/demo/fixtures.json
+# Written by apps/web/scripts/theme.mjs
+apps/web/app/theme.css
+apps/web/app/theme-fonts.ts

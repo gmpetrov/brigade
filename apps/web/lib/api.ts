@@ -1261,7 +1261,6 @@ export type {
   MemoryFile,
   MemoryOverview,
   SearchHit,
-  ThreadSummary as MemorySummary,
 } from '@brigade/contracts'
 
 export type CredentialUse = {
@@ -1698,33 +1697,6 @@ export const harnessLabel = (harness: string) =>
 export const teammateModelLabel = (t: { harness: string; model: string | null }) => {
   const harness = TeammateHarness.safeParse(t.harness)
   return t.model && harness.success ? modelLabel(harness.data, t.model) : harnessLabel(t.harness)
-}
-
-/**
- * Show the workspace computer's desktop in a new tab, optionally with a window
- * of a teammate's browser opened on it first. The tab opens at once, in the
- * click, so popup blockers allow it; its address follows when ready.
- */
-export async function openDesktop(
-  computerId: string,
-  browser?: { teammateId: string; url?: string },
-) {
-  const tab = window.open('about:blank', '_blank')
-  if (tab) tab.opener = null
-  try {
-    if (browser)
-      await api(`/teammates/${browser.teammateId}/browser`, {
-        body: browser.url ? { url: browser.url } : {},
-      })
-    const { url } = await api<{ url: string }>(`/computers/${computerId}/desktop`, {
-      method: 'POST',
-    })
-    if (tab) tab.location.href = url
-    else window.location.href = url
-  } catch (error) {
-    tab?.close()
-    throw error
-  }
 }
 
 export type {

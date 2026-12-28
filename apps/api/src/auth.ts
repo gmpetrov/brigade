@@ -300,8 +300,6 @@ export const auth = betterAuth({
   ],
 })
 
-export type AuthSession = typeof auth.$Infer.Session
-
 /**
  * The plugin's invitation and member routes, closed over HTTP: the dashboard invites, cancels
  * and joins through src/routes/members.ts, which keeps the sending budget

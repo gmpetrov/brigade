@@ -749,16 +749,6 @@ export async function sharedDesign(scope: Scope, db: ScopedDb, folder: string) {
   return { title: manifest?.title || designName(folder), manifest: manifest ?? null }
 }
 
-/** A design's title for people: its `design.json` title, else its folder's name. */
-export async function designTitle(scope: Scope, db: ScopedDb, folder: string) {
-  const manifest = await readJson(
-    scope,
-    await libraryRow(db, `${folder}/${DESIGN_MANIFEST}`),
-    DesignManifest,
-  )
-  return manifest?.title || designName(folder)
-}
-
 // ---------------------------------------------------------------------------
 // Editing a design on the canvas
 // ---------------------------------------------------------------------------

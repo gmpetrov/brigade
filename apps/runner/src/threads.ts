@@ -2064,7 +2064,7 @@ export class Threads {
       async () => {
         await message.steering
         // Its turn came: the teammate answers it itself, rather than a copy on the side.
-        await this.endSide(thread, message)
+        await this.endSide(message)
         // Settled on the side: no turn of its own.
         if (message.state !== 'queued' && message.state !== 'shown') return null
         // Its teammate waits on a person's approval: the message runs once they decide
@@ -2141,7 +2141,7 @@ export class Threads {
       chars += this.promptText(next, next.specs[0]!).length
       if (chars > JOIN_CHARS || ++count > JOIN_MESSAGES) break
       // A side reply under way, or about to pass it to the turn, ends: the turn reads it.
-      await this.endSide(thread, next)
+      await this.endSide(next)
       // Cancelled, or settled on the side, meanwhile.
       if (next.state !== 'queued') continue
       next.joined = true
@@ -2245,7 +2245,7 @@ export class Threads {
   ) {
     message.state = 'cancelled'
     thread.messages.delete(message.id)
-    void this.endSide(thread, message)
+    void this.endSide(message)
     this.options.emit(sessionId, {
       at: new Date().toISOString(),
       type: 'message.cancelled',
@@ -2316,7 +2316,7 @@ export class Threads {
       if (!command.text?.trim()) return
       message.text = command.text
       // A side reply to what it said before no longer fits.
-      void this.endSide(thread, message)
+      void this.endSide(message)
       return this.emitQueued(command.sessionId, message)
     }
     void this.steer(thread, message)
@@ -2455,7 +2455,7 @@ export class Threads {
   }
 
   /** Its side reply, if one is under way or waits to pass it on, ends here: the message is read as is. */
-  private async endSide(thread: Thread, message: Message) {
+  private async endSide(message: Message) {
     if (message.steerTimer) {
       clearTimeout(message.steerTimer)
       message.steerTimer = undefined
@@ -2562,7 +2562,7 @@ export class Threads {
     const spec = message.specs[0]!
     const name = spec.teammate.name
     // Given to the turn now: a side reply still under way has nothing left to answer.
-    if (message.side || message.steerTimer) await this.endSide(thread, message)
+    if (message.side || message.steerTimer) await this.endSide(message)
     if (message.state !== 'queued') {
       if (quietly) return false
       if (message.state === 'held' && !message.upTo)

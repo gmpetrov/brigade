@@ -511,8 +511,6 @@ function ConnectAI({
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState<LinkCode>()
-  // On a Mac: the install command rather than Brigade.app.
-  const [terminal, setTerminal] = useState(false)
   const [device, setDevice] = useState<Device>()
   // A link code expires: the page offers a new one once it has.
   const [now, setNow] = useState(() => Date.now())
@@ -1015,7 +1013,7 @@ function ConnectAI({
           meta={`Keep your ${app.name} awake and connected to the internet while tasks are running.`}
           aside={cloudCard && !planFlow ? undefined : free}
         />
-        {inApp && !terminal ? (
+        {inApp ? (
           <>
             <Button size="lg" onClick={() => void linkHere()}>
               {app.icon}
@@ -1069,7 +1067,7 @@ function ConnectAI({
               </DropdownMenu>
             </div>
           </>
-        ) : terminal || !link.appLink ? (
+        ) : !link.appLink ? (
           <>
             <p className="text-sm text-muted-foreground">
               Run this in a terminal on {device === 'mac' ? 'your Mac' : 'it'}:

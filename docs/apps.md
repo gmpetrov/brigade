@@ -419,7 +419,7 @@ window's bridge, and uninstalls.
 - Runner: `save_app`, `read_app_state` (`apps/runner/src/harness/tools.ts`), pinning CDN scripts
   (`src/pin-scripts.ts`), the skill and section (`apps/runner/src/instructions.ts`), the bridge in
   `check_design` (`src/design-shot.ts`).
-- Dashboard: `components/tool-view.tsx`, `lib/tool-host.ts`, `components/tool-gallery.tsx`, and
+- Dashboard: `components/tool-view.tsx`, `lib/tool-host.ts`, and
   apps in `components/library-browser.tsx` and `components/file-panel.tsx`; installing,
   `lib/desktop-apps.ts` and `app/app/apps/window/page.tsx`.
 - Brigade.app: `apps/desktop/src/app-windows.ts`, `installed-apps.ts`, `app-install-mac.ts`,

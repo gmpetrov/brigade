@@ -15,7 +15,7 @@
 //   bridge an update hands over) is started by a shell, whose children are not in that job.
 // - Teammates run as the person's own Windows account: Windows has no sudo, and no per-teammate
 //   users as a cloud computer has (that is CLOUD, Linux only).
-import { execFile, spawn, type SpawnOptions } from 'node:child_process'
+import { execFile, type SpawnOptions } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, resolve, win32 } from 'node:path'
@@ -325,14 +325,6 @@ export function toNative(path: string, cwd: string) {
   }
   return isAbsolute(path) ? win32.normalize(path) : win32.resolve(cwd, path)
 }
-
-/** Spawn a shell script with the POSIX shell (see posixShell), hidden on Windows. */
-export const spawnScript = (
-  script: string,
-  args: string[],
-  options: SpawnOptions & { shell?: never },
-  shell: 'sh' | 'bash' = 'sh',
-) => spawn(posixShell(shell), ['-c', script, shell, ...args], { windowsHide: true, ...options })
 
 /** Chrome on Windows, else Edge, which every Windows 11 has (preview checks, design renders). */
 export const WINDOWS_CHROMES = WINDOWS

@@ -21,11 +21,9 @@ import {
 } from '@brigade/contracts'
 import {
   ChevronRight,
-  Clock,
   Copy,
   Download,
   Ellipsis,
-  File,
   FileText,
   Folder,
   FolderLock,
@@ -237,7 +235,7 @@ export function LibraryBrowser({
   admin: boolean
   creating: 'file' | 'folder' | null
   setCreating: (what: 'file' | 'folder' | null) => void
-  /** Recent or Folders, when the page shows its switch itself (useLibrarySort, LibraryViewSwitch). */
+  /** Recent or Folders, when the page shows its switch itself (useLibrarySort). */
   view?: [LibrarySort, (sort: LibrarySort) => void]
   /** Cards with a picture of each entry, or rows. */
   layout?: LibraryLayout
@@ -1231,40 +1229,6 @@ export function useLibrarySort(): [LibrarySort, (sort: LibrarySort) => void] {
     } catch {}
   }
   return [sort, chooseSort]
-}
-
-/** Recent or Folders as two icons, to sit on a row of tabs. */
-export function LibraryViewSwitch({
-  view: [sort, chooseSort],
-  className,
-}: {
-  view: [LibrarySort, (sort: LibrarySort) => void]
-  className?: string
-}) {
-  return (
-    <Tabs value={sort} onValueChange={(v) => chooseSort(v as LibrarySort)} className={className}>
-      <TabsList aria-label="View">
-        {/* The tab is the tooltip's trigger, not the other way round: a trigger wrapped in
-            the tooltip's would take its data-state and lose the active tab's look. */}
-        <Tooltip>
-          <TabsTrigger value="updated" aria-label="Recent" asChild>
-            <TooltipTrigger>
-              <Clock aria-hidden />
-            </TooltipTrigger>
-          </TabsTrigger>
-          <TooltipContent>Recent</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TabsTrigger value="name" aria-label="Folders" asChild>
-            <TooltipTrigger>
-              <Folder aria-hidden />
-            </TooltipTrigger>
-          </TabsTrigger>
-          <TooltipContent>Folders</TooltipContent>
-        </Tooltip>
-      </TabsList>
-    </Tabs>
-  )
 }
 
 type Entry = { kind: 'folder'; folder: LibraryFolder } | { kind: 'file'; file: LibraryFile }

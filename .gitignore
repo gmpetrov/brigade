@@ -14,6 +14,8 @@ coverage
 
 .DS_Store
 *.log
+# Page snapshots Playwright's MCP server leaves where it runs
+.playwright-mcp
 src/generated
 apps/runner/bundle
 

@@ -133,8 +133,6 @@ export async function getProject(db: ScopedDb, id: string) {
   }
 }
 
-export type ProjectDetail = Awaited<ReturnType<typeof getProject>>
-
 /** Only repositories the workspace's GitHub connections reach may be linked. */
 async function checkRepositories(db: ScopedDb, scope: WorkspaceScope, repositories: string[]) {
   if (repositories.length === 0) return []

@@ -56,25 +56,56 @@ await writeFile(join(root, 'app/theme.css'), css)
 // Google Fonts for the first family of each stack, unless it's a system font.
 const SYSTEM = new Set(
   [
-    'ui-sans-serif', 'ui-serif', 'ui-monospace', 'system-ui', 'sans-serif', 'serif', 'monospace',
-    '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Helvetica', 'Helvetica Neue', 'Arial',
-    'Georgia', 'Times New Roman', 'Times', 'Courier New', 'Courier', 'Menlo', 'Monaco',
-    'Consolas', 'SFMono-Regular', 'SF Mono', 'Cambria', 'Liberation Mono',
+    'ui-sans-serif',
+    'ui-serif',
+    'ui-monospace',
+    'system-ui',
+    'sans-serif',
+    'serif',
+    'monospace',
+    '-apple-system',
+    'BlinkMacSystemFont',
+    'Segoe UI',
+    'Helvetica',
+    'Helvetica Neue',
+    'Arial',
+    'Georgia',
+    'Times New Roman',
+    'Times',
+    'Courier New',
+    'Courier',
+    'Menlo',
+    'Monaco',
+    'Consolas',
+    'SFMono-Regular',
+    'SF Mono',
+    'Cambria',
+    'Liberation Mono',
   ].map((f) => f.toLowerCase()),
 )
-const families = [...new Set(
-  ['font-sans', 'font-mono', 'font-serif']
-    .map((key) => light[key] ?? dark[key])
-    .filter(Boolean)
-    .map((stack) => stack.split(',')[0].trim().replace(/^['"]|['"]$/g, ''))
-    .filter((family) => family && !SYSTEM.has(family.toLowerCase())),
-)]
+const families = [
+  ...new Set(
+    ['font-sans', 'font-mono', 'font-serif']
+      .map((key) => light[key] ?? dark[key])
+      .filter(Boolean)
+      .map((stack) =>
+        stack
+          .split(',')[0]
+          .trim()
+          .replace(/^['"]|['"]$/g, ''),
+      )
+      .filter((family) => family && !SYSTEM.has(family.toLowerCase())),
+  ),
+]
 
 const hrefs = []
 for (const family of families) {
   const base = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}`
   const withWeights = `${base}:wght@400;500;600;700;800&display=swap`
-  const ok = await fetch(withWeights).then((r) => r.ok, () => false)
+  const ok = await fetch(withWeights).then(
+    (r) => r.ok,
+    () => false,
+  )
   hrefs.push(ok ? withWeights : `${base}&display=swap`)
 }
 await writeFile(
@@ -84,5 +115,7 @@ await writeFile(
 )
 
 console.log(`Theme set to ${item.name ?? url}`)
-console.log(`  app/theme.css: ${Object.keys(light).length} light, ${Object.keys(dark).length} dark variables`)
+console.log(
+  `  app/theme.css: ${Object.keys(light).length} light, ${Object.keys(dark).length} dark variables`,
+)
 console.log(`  fonts: ${families.join(', ') || 'system only'}`)

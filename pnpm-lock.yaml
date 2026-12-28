@@ -566,9 +566,6 @@ importers:
       '@boatdev/sdk':
         specifier: 1.10.0
         version: 1.10.0
-      '@brigade/contracts':
-        specifier: workspace:*
-        version: link:../contracts
     devDependencies:
       '@types/node':
         specifier: 24.19.2

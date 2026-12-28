@@ -73,9 +73,6 @@ export type OutgoingDraft = {
   designEdits: DesignEdit[]
 }
 
-/** Refused, or never confirmed: the person sends it again or edits it. */
-export const notThrough = (m: Outgoing) => m.state === 'unsent' || m.state === 'failed'
-
 /** Why it did not get through, for the person. */
 export const notThroughText = (m: Outgoing) =>
   m.state === 'unsent'

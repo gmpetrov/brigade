@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { EndpointUrl } from '@brigade/contracts'
 import { Check, Cloud, Copy, EllipsisVertical, ExternalLink, Laptop } from 'lucide-react'
-import { HarnessLogo } from '@/components/harness-logo'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {

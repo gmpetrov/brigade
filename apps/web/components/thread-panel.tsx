@@ -718,7 +718,9 @@ function PillBar({ children, documents }: { children: ReactNode; documents: bool
     >
       <SidebarToggle className="pill-toggle pointer-events-auto absolute top-4 left-2 ml-0 max-md:top-2.5" />
       {children}
-      {documents && <DocumentsButton className="pointer-events-auto absolute top-2.5 right-2 md:top-3.5" />}
+      {documents && (
+        <DocumentsButton className="pointer-events-auto absolute top-2.5 right-2 md:top-3.5" />
+      )}
     </div>
   )
 }

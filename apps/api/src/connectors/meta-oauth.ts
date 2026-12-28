@@ -102,7 +102,10 @@ export function withMetaToken(init: RequestInit, accessToken: string): RequestIn
   }
   return {
     ...init,
-    headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${accessToken}` },
+    headers: {
+      ...(init.headers as Record<string, string>),
+      authorization: `Bearer ${accessToken}`,
+    },
   }
 }
 

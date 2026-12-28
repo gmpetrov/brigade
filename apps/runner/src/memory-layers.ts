@@ -152,8 +152,6 @@ export function topicFile(topic: LayeredTopic, of: string) {
 
 /** Where a memory's topic files go in a thread's folder, and the folder they all share. */
 export const MEMORY_DIR = '.brigade-memory'
-export const topicPath = (folder: string, topic: LayeredTopic) =>
-  `${MEMORY_DIR}/${folder}/${topic.slug}.md`
 
 /**
  * Format a topic description for the instructions index: strips redundant leading "Read when " /

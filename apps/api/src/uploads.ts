@@ -296,8 +296,3 @@ export async function sweepOrphanUploads() {
   }
   if (removed > 0) console.log(`uploads: removed ${removed} object(s) no upload names`)
 }
-
-/** Whether a bucket object is there at this size: a skill file a runner uploaded, say. */
-export async function hasObject(key: string, size: number) {
-  return (await objectSize(key)) === size
-}

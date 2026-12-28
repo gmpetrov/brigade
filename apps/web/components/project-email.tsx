@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Hint } from '@/components/ui/tooltip'
-import { api, useApi } from '@/lib/api'
+import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 type PreviewResult = { id: string; from: string; subject: string; at: string; matches: boolean }

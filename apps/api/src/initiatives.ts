@@ -769,10 +769,6 @@ export async function runDueActions(workspaceId?: string, now = new Date()) {
   }
 }
 
-/** Whether a wake-up is a mission action's note: its text is the prompt itself. */
-export const isActionSource = (sourceId: string | null | undefined) =>
-  !!sourceId?.startsWith(ACTION_SOURCE)
-
 // ---- The Missions page ----
 
 const TEAMMATE = { select: { id: true, name: true } } as const

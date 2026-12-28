@@ -1,9 +1,7 @@
 'use client'
 import { MessagesSquare } from 'lucide-react'
-import Link from 'next/link'
 import { Fragment } from 'react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Card } from '@/components/ui/card'
 import type { ThreadSummary } from '@/lib/api'
 import { cn, dayLabel } from '@/lib/utils'
 import { StatusBadge, TeammateAvatar, timeAgo, useDashboard } from './dashboard'
@@ -11,15 +9,10 @@ import { ProjectTag } from './projects'
 
 const BUSY = new Set(['starting', 'running'])
 
-/** No threads yet: an invitation, in a card on a page. */
-function Empty({ text, bare }: { text: string; bare?: boolean }) {
+/** No threads yet: an invitation. */
+function Empty({ text }: { text: string }) {
   return (
-    <div
-      className={cn(
-        'flex flex-col items-center gap-3 px-6 py-10 text-center',
-        !bare && 'rounded-xl border border-dashed bg-card',
-      )}
-    >
+    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
       <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/15 text-primary">
         <MessagesSquare className="size-5" aria-hidden />
       </span>
@@ -37,20 +30,16 @@ function ThreadMessage({
   thread: t,
   time,
   continued = false,
-  showProject,
-  compact,
 }: {
   thread: ThreadSummary
   /** Beside the name, and in the gutter of a continued one. */
   time: string
   continued?: boolean
-  showProject: boolean
-  compact: boolean
 }) {
   const { projects } = useDashboard()
   const people = t.teammates?.length ? t.teammates.map((p) => p.teammate) : [t.teammate]
   const replies = t.replies ?? 0
-  const project = showProject && t.projectId && (
+  const project = t.projectId && (
     <span className="min-w-0 truncate text-xs">
       <ProjectTag project={projects.find((p) => p.id === t.projectId)} />
     </span>
@@ -62,17 +51,12 @@ function ThreadMessage({
   return (
     <>
       {continued ? (
-        <span
-          className={cn(
-            'shrink-0 pt-0.5 text-right text-[0.6875rem] text-muted-foreground opacity-0 group-hover/thread:opacity-100',
-            compact ? 'w-8' : 'w-9',
-          )}
-        >
+        <span className="w-8 shrink-0 pt-0.5 text-right text-[0.6875rem] text-muted-foreground opacity-0 group-hover/thread:opacity-100">
           {time}
         </span>
       ) : (
         // Who started it, as the author of its first message.
-        <Avatar className={cn('rounded-lg', compact ? 'size-8' : 'size-9')}>
+        <Avatar className="size-8 rounded-lg">
           <AvatarFallback className="rounded-lg bg-muted text-sm font-bold text-muted-foreground">
             {t.startedBy.user.name.trim().charAt(0).toUpperCase() || '?'}
           </AvatarFallback>
@@ -88,14 +72,7 @@ function ThreadMessage({
           </div>
         )}
         <div className="flex min-w-0 items-start gap-2">
-          <p
-            className={cn(
-              'line-clamp-2 min-w-0 flex-1 wrap-anywhere',
-              compact ? 'text-sm' : 'text-[0.9375rem]',
-            )}
-          >
-            {t.title}
-          </p>
+          <p className="line-clamp-2 min-w-0 flex-1 text-sm wrap-anywhere">{t.title}</p>
           {continued && status}
         </div>
         {/* The replies line: who answered, how many, when last. */}
@@ -128,40 +105,6 @@ function ThreadMessage({
   )
 }
 
-/** Threads, newest first, in a card: each opens its page. */
-export function ThreadList({
-  threads,
-  showProject = true,
-  empty = 'No threads yet.',
-}: {
-  threads: ThreadSummary[]
-  showProject?: boolean
-  empty?: string
-}) {
-  if (threads.length === 0) return <Empty text={empty} />
-  return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <ul className="divide-y">
-        {threads.map((t) => (
-          <li key={t.id}>
-            <Link
-              href={`/app/threads/${t.id}`}
-              className="group/thread flex w-full items-start gap-3.5 px-5 py-4 text-left transition-colors hover:bg-accent/50"
-            >
-              <ThreadMessage
-                thread={t}
-                time={timeAgo(t.createdAt ?? t.updatedAt)}
-                showProject={showProject}
-                compact={false}
-              />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
 const day = (iso: string) => new Date(iso).toDateString()
 /** A thread right after another of the same person's, this soon, reads as its continuation. */
 const CONTINUED_MS = 10 * 60_000
@@ -187,7 +130,7 @@ export function ThreadChannel({
   onSelect: (thread: ThreadSummary) => void
   empty: string
 }) {
-  if (threads.length === 0) return <Empty text={empty} bare />
+  if (threads.length === 0) return <Empty text={empty} />
   return (
     <ul className="flex flex-col">
       {threads.map((t, i) => {
@@ -217,13 +160,7 @@ export function ThreadChannel({
                   continued ? 'py-1.5' : 'pt-3 pb-1.5',
                 )}
               >
-                <ThreadMessage
-                  thread={t}
-                  time={clock(t.createdAt)}
-                  continued={continued}
-                  showProject
-                  compact
-                />
+                <ThreadMessage thread={t} time={clock(t.createdAt)} continued={continued} />
               </button>
             </li>
           </Fragment>

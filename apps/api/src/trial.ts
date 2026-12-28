@@ -168,12 +168,6 @@ export async function trialOf(workspaceId: string, now = new Date()): Promise<Tr
   }
 }
 
-/** Whether the workspace's trial lets its cloud computer run now. */
-export async function trialRunning(workspaceId: string, now = new Date()) {
-  const trial = await trialOf(workspaceId, now)
-  return !!trial && trial.status !== 'expired'
-}
-
 /**
  * From a connected AI account (src/hub): starts the trial's clock at once, if it is pending and
  * still within its limits.

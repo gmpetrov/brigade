@@ -4,7 +4,6 @@
 // helper reaches it, the runner does not, and a teammate's user only once the
 // helper let it (its `browser`).
 import { execFile, spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { CLIPBOARD_MAX } from '@brigade/contracts'
 import type { DesktopExec } from './agent-desktop.js'
@@ -122,9 +121,6 @@ export function teammateDesktopExec(
     })
   }
 }
-
-/** Whether the helper started the teammate's own session bus (with its browser). */
-export const teammateBusStarted = (user: string) => existsSync(teammateBusDir(user))
 
 /** Text typed in pieces this long, the browser window checked to have the focus before each. */
 const TYPE_CHUNK = 32

@@ -202,7 +202,7 @@ export function Dancers({ word: label }: { word: string }) {
       const order = DANCERS.map((_, i) => i)
         .filter((i) => !still && !fallen.has(i))
         .sort(() => Math.random() - 0.5)
-      dancers = DANCERS.map((d, i) => {
+      dancers = DANCERS.map((_, i) => {
         const w = widths[i]!
         const home = x
         x += w * PACK

@@ -387,7 +387,10 @@ test('a refused write is explained by what Meta says of the token, never the tok
           is_valid: true,
           expires_at: 0,
           scopes: ['ads_read', 'ads_management'],
-          granular_scopes: [{ scope: 'ads_management', target_ids: ['act_9'] }, { scope: 'ads_read' }],
+          granular_scopes: [
+            { scope: 'ads_management', target_ids: ['act_9'] },
+            { scope: 'ads_read' },
+          ],
         },
       }),
     )

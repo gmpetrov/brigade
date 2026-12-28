@@ -159,7 +159,6 @@ import {
   ThreadItems,
   useThreadItems,
   type ComputerDown,
-  type Item,
 } from '@/components/thread-view'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -184,7 +183,6 @@ import {
   computerName,
   isAdmin,
   preload,
-  teammateModelLabel,
   useApi,
   type Account,
   type ComputersResponse,

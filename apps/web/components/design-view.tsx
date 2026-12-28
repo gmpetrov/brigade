@@ -235,7 +235,6 @@ function DesignFrame({
   options,
   threadId,
   expanded,
-  onExpand,
   onCollapse,
   onMinimize,
   onInfo,
@@ -258,7 +257,6 @@ function DesignFrame({
   /** Shown beside this thread: comments go to it. */
   threadId?: string
   expanded: boolean
-  onExpand?: () => void
   /** Back to the panel beside the page (expanded over it). */
   onCollapse?: () => void
   /** Put away to a button, the page behind showing (a phone, where the panel covers it). */
@@ -2671,7 +2669,6 @@ export function DesignPanel({
             ? { board, ...(boardAt !== undefined ? { boardAt } : {}) }
             : {})}
           expanded={expanded}
-          onExpand={() => setExpanded(true)}
           onCollapse={() => setExpanded(false)}
           onMinimize={() => setMinimized(true)}
           onInfo={setInfo}

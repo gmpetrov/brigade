@@ -30,16 +30,6 @@ const OFFICE_TYPE =
   /^application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)$/
 const TEXT_TYPE = /^(text\/|application\/(json|yaml|xml))/
 
-/** Whether FilePreview shows something for this type, beyond a download link. */
-export const previewable = (contentType: string) =>
-  IMAGE_TYPE.test(contentType) ||
-  ZIP_TYPE.test(contentType) ||
-  VIDEO_TYPE.test(contentType) ||
-  AUDIO_TYPE.test(contentType) ||
-  OFFICE_TYPE.test(contentType) ||
-  TEXT_TYPE.test(contentType) ||
-  contentType === 'application/pdf'
-
 let pdfWorker: Worker | undefined
 
 /**

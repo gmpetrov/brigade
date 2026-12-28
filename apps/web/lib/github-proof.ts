@@ -53,13 +53,6 @@ export function formatCount(n: number) {
   return n.toLocaleString('en-US')
 }
 
-/** How much of the history Riley wrote, in words: "half of all its commits" when it is about half. */
-export function rileyShare(riley: number, total: number) {
-  const ratio = riley / total
-  if (ratio >= 0.45 && ratio <= 0.55) return 'half of all its commits'
-  return `${formatCount(riley)} of its ${formatCount(total)} commits`
-}
-
 /** The day a pull request merged, in UTC: "Oct 19". A date, not "2h ago", since the page
  * keeps it until the next deploy. */
 export function mergeDate(iso: string) {
@@ -150,7 +143,7 @@ const none: ProofNumbers = {
 }
 
 /** Asks GitHub for the numbers. For next.config.ts, at build: never call it from a page. */
-export async function fetchProofNumbers(now = new Date()): Promise<ProofNumbers> {
+export async function fetchProofNumbers(): Promise<ProofNumbers> {
   const [mergedPrs, rileyCommits, totalCommits, merges] = await Promise.all([
     searchCount('issues', mergedPrsQuery),
     searchCount('commits', rileyCommitsQuery),
