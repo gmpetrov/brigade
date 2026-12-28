@@ -19,6 +19,7 @@ import { prisma, type Prisma } from './db.js'
 import { noteFailure } from './ops/failures.js'
 import { recordAdConversion } from './google-ads.js'
 import { ensureIncludedAI, includedAvailable } from './included-ai.js'
+import { noteMaxCustomer } from './max-customers.js'
 import { endTrialForPlan, reserveCheckout, TRIAL, TRIAL_OVER, trialOf } from './trial.js'
 import { usedBy } from './vm-costs.js'
 
@@ -431,6 +432,9 @@ export async function savePlan(
     : tx.billingSubscription.create({ data: { workspaceId, plan: CLOUD_PLAN.name, ...stored } }))
   // A plan takes over from the free trial for good.
   if (entitles(subscription.status)) await endTrialForPlan(tx, workspaceId)
+  // Paid, by a new subscription or a move up: the team is told, once per workspace.
+  if (saved.status === 'active' && saved.tier === 'cloud')
+    await noteMaxCustomer(tx, workspaceId, subscription.metadata?.userId)
   // Of a person who came from a Google ad: Google Ads' conversion, with its price, kept with
   // the plan (src/google-ads.ts).
   const userId = subscription.metadata?.userId

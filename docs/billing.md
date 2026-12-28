@@ -135,6 +135,24 @@ of AI each month without overage, for a workspace with no AI account of its own.
   idempotent all the same (two events at once may both call it).
 - Upgrade to Max works from AI included as from Starter (`startUpgrade`).
 
+## Setup help with Max
+
+The first 11 Max customers get help setting up their first teammates, by email only, never a call.
+`/pricing` and Settings › Billing say so.
+
+- **The team is told** when a workspace first pays for Max, by a new subscription or a move up
+  from another tier (`src/max-customers.ts`). `savePlan` writes an `OpsAlert` row
+  `max-customer:<workspaceId>` in its transaction once the subscription is `active` on Max's price
+  (not while `trialing`, nor on a plan given by hand), and the `max-customers` job mails it within
+  about a minute, trying again until it goes. The row is never removed, so a webhook sent again, a
+  renewal, or leaving Max and coming back tells nobody again.
+- The mail goes to `FEEDBACK_EMAILS`, else `OPS_ALERT_EMAILS`, from `billing@MAIL_DOMAIN`: not as an
+  ops alert, which triggers drop. It names the workspace, who subscribed and which Max customer
+  it is.
+- **Ending it** is by hand: from the 11th customer on, the mail says to. Set `MAX_SETUP_OFFER` to
+  false in `apps/web/lib/plans.ts` (`/pricing` and Settings), and remove the "Setup help with
+  Max" section of `apps/docs/billing.mdx`. Whoever subscribed while the offer was shown gets the help.
+
 ## Setting up an account
 
 `pnpm --filter @brigade/api stripe:setup` with `STRIPE_SECRET_KEY` set makes, once:

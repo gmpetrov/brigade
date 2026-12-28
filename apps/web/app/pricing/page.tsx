@@ -3,6 +3,7 @@ import { AuthLink } from '@/components/landing/auth-link'
 import { SitePage } from '@/components/home/site-page'
 import { c, Icon, SIGN_UP } from '@/components/landing/parts'
 import { pageMetadata } from '@/lib/page-metadata'
+import { MAX_SETUP_OFFER } from '@/lib/plans'
 
 // The plans side by side, compared line by line, and the questions people ask before paying.
 // Every line is what the product does today (docs/billing.md, apps/docs/billing.mdx): check it
@@ -39,6 +40,14 @@ const ROWS: { label: string; cells: [Cell, Cell, Cell]; strong?: boolean }[] = [
   { label: 'An email address per teammate', cells: [false, true, true] },
   { label: 'Dictation', cells: [false, true, true] },
   { label: 'Support', cells: ['Email', 'Email', 'Priority'] },
+  ...(MAX_SETUP_OFFER
+    ? [
+        {
+          label: 'Setup help by email',
+          cells: [false, false, 'First 11 customers'] as [Cell, Cell, Cell],
+        },
+      ]
+    : []),
   { label: 'Open source (MIT)', cells: [true, true, true] },
 ]
 
@@ -56,6 +65,14 @@ const QUESTIONS: { q: string; a: string }[] = [
     q: 'What happens after Starter’s 100 hours?',
     a: 'The cloud computer sleeps until your billing period starts over, and your teammates’ cloud work waits for it. Email and the rest of your workspace keep working, and a card in the sidebar warns you from 80 hours. Upgrade to Max at any time to lift the limit.',
   },
+  ...(MAX_SETUP_OFFER
+    ? [
+        {
+          q: 'What setup help comes with Max?',
+          a: 'We set up your first teammates with you, by email. Once you subscribe, we write to ask what you want off your plate, then help you step by step until your teammates do it. This is for the first 11 Max customers.',
+        },
+      ]
+    : []),
   {
     q: 'Can I change plans or cancel?',
     a: 'Yes. Upgrade from Starter to Max in Settings, Billing: Stripe charges the difference for the rest of the period. Cancel at any time; the plan runs until the end of the period you paid for.',

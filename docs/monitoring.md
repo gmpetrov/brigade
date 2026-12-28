@@ -237,6 +237,11 @@ the same files again, so du counts them twice there).
 Turns failing in one workspace only are that workspace's trouble (its member's account, say),
 not Brigade's: those are not alerted on.
 
+## Rows that are not problems
+
+`max-customer:<workspaceId>` rows (`src/max-customers.ts`, docs/billing.md) record that the team was
+told about a new Max customer. They are written as resolved, so no check or `/health/ops` reads them.
+
 ## The watchdog
 
 Every check above runs in the Api object, so none can say the object itself is down. The

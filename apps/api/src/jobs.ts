@@ -45,6 +45,7 @@ import { dueGoals, measureDueGoals } from './goals.js'
 import { dueActions, runDueActions } from './initiatives.js'
 import { sendAdConversions } from './google-ads.js'
 import { sendComputerReminders } from './finish-on-computer.js'
+import { tellMaxCustomers } from './max-customers.js'
 import { sweepIdleGuests } from './guests.js'
 import { sealMcpClients } from './connectors/mcp.js'
 import { dueWorkspaceCleanups, sweepDeletedWorkspaces } from './workspace-delete.js'
@@ -140,6 +141,8 @@ export const JOBS = {
     every: 600,
     run: (_key, now) => sendComputerReminders(now).then(() => {}),
   },
+  // New Max customers, told to Brigade's team once each (src/max-customers.ts).
+  'max-customers': { every: 60, run: (_key, now) => tellMaxCustomers(now) },
   // Hourly: uploads abandoned mid-way or never sent with a message; files no document refers
   // to; library files in the trash long enough; images a runner uploaded after their thread was
   // deleted; finished rows of the work kept in the database; mail left in its box past its time.

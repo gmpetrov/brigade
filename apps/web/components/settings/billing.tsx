@@ -17,6 +17,7 @@ import { Progress } from '@/components/ui/progress'
 import { api, openStripe, startTrial, subscribeToCloud, upgradeToCloud, useApi } from '@/lib/api'
 import {
   INCLUDED_CREDITS,
+  MAX_SETUP_OFFER,
   PLAN_INFO as PLANS,
   TRIAL_DAYS,
   trialLeft,
@@ -124,7 +125,12 @@ const OFFERS: Offer[] = [
     audience: 'For a team that works around the clock',
     includes: PLANS.starter.name,
     headline: 'A cloud computer with no hour limit, 24/7',
-    features: ['Priority support'],
+    features: [
+      'Priority support',
+      ...(MAX_SETUP_OFFER
+        ? ['We set up your first teammates with you, by email (first 11 Max customers)']
+        : []),
+    ],
   },
 ]
 
@@ -365,6 +371,12 @@ export default function BillingPage() {
                 <>Includes ${INCLUDED_CREDITS} of AI credits each month. </>
               )}
               When credits run out, work pauses until renewal. No automatic overages.
+            </p>
+          )}
+          {admin && !plan.complimentary && active && tier === 'starter' && MAX_SETUP_OFFER && (
+            <p className="text-[0.8125rem] leading-snug text-muted-foreground">
+              Max has no hour limit. For the first 11 Max customers, we also set up your first
+              teammates with you, by email.
             </p>
           )}
           {admin && !plan.complimentary && (

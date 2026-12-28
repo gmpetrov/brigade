@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { BrigadeMark } from '@/components/brigade-mark'
 import { HeroActions } from '@/components/home/hero'
 import { REPO_URL } from '@/lib/github-proof'
+import { MAX_SETUP_OFFER } from '@/lib/plans'
 import { AuthLink } from './auth-link'
 import f from './faq.module.css'
 import { FEATURED_ON } from './featured-on'
@@ -108,6 +109,12 @@ export function Pricing() {
           Teammates run on your own Claude or ChatGPT plan: we never bill you for AI usage. Switch
           or cancel anytime.
         </p>
+        {MAX_SETUP_OFFER && (
+          <p className={c('pr-note')}>
+            Need more than 100 hours? Max is $99 a month with no hour limit. For the first 11 Max
+            customers, we set up your first teammates with you, by email.
+          </p>
+        )}
       </div>
     </section>
   )

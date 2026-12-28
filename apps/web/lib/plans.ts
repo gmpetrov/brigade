@@ -22,6 +22,12 @@ export const TRIAL_HOURS = 10
 /** AI included's AI credits each month, in dollars. */
 export const INCLUDED_CREDITS = 10
 
+/**
+ * Max's setup help by email, for its first 11 customers (docs/billing.md). False takes it off
+ * /pricing and Settings › Billing.
+ */
+export const MAX_SETUP_OFFER: boolean = true
+
 const DAY_MS = 24 * 3_600_000
 
 /** The workspace runs on AI included, paid and active: it needs no AI account of its own. */
