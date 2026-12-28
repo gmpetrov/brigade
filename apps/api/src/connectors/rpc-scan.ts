@@ -106,6 +106,11 @@ export class RpcScan {
     return this.notObject || this.method || (this.id !== undefined && !mine(this.id))
   }
 
+  /** Whether the message was read to its end. */
+  get whole() {
+    return this.closed
+  }
+
   /** Whether the whole message is the answer `mine` tells by its id. */
   answers(mine: (id: unknown) => boolean) {
     return this.closed && !this.isOther(mine) && mine(this.id) && (this.result || this.error)

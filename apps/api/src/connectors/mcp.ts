@@ -713,7 +713,10 @@ async function bodyText(
     held += piece.length
   }
   async function* rest() {
-    for (let piece = pieces.shift(); piece !== undefined; piece = pieces.shift()) yield piece
+    // From the end of the reversed list: each is let go as it is read, and shift() would move all
+    // the others.
+    pieces.reverse()
+    for (let piece = pieces.pop(); piece !== undefined; piece = pieces.pop()) yield piece
     for (;;) {
       const { done, value } = await reader.read()
       if (done) return
@@ -739,6 +742,7 @@ async function keepAnswer(
 ): Promise<KeptApart | undefined> {
   const scan = new RpcScan()
   let failure: string | undefined
+  let other = false
   // Thrown in here, an answer not to keep is removed by `store`, as one cut short is. Read by hand:
   // a for await would close `rest`, whose event must be read to its end, when storing fails.
   async function* text() {
@@ -746,6 +750,8 @@ async function keepAnswer(
       scan.read(next.value)
       if (!scan.isOther(mine)) yield next.value
     }
+    // Whole, and no answer: an error of the server's own, without an id.
+    other = scan.whole && !scan.answers(mine)
     if (!scan.answers(mine)) throw new Error('The server sent something else than its answer')
     failure = scan.failure(redact)
     if (failure !== undefined) throw new Error(failure)
@@ -755,7 +761,7 @@ async function keepAnswer(
     const passed = text()
     while (!(await passed.next()).done);
   } catch (error) {
-    if (scan.isOther(mine)) return undefined
+    if (other || scan.isOther(mine)) return undefined
     throw failure === undefined ? error : new Error(failure)
   }
   throw tooLarge()

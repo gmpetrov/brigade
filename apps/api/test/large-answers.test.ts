@@ -293,6 +293,7 @@ test('a large notification before the answer is passed over, on both transports'
       // What it is comes last, and it holds what an answer does.
       { params: { data: log, id: 2, result: {} }, id: 2, method: 'sampling/createMessage' },
       { result: { data: log }, id: 99 },
+      { error: { message: 'of no request', data: log } },
     ]) {
       notified = JSON.stringify(message)
       mode = 'stream'
@@ -352,6 +353,9 @@ test('a large answer counts whatever its HTTP status; another body is the refusa
   assert.equal(outputOfStored(text, large.stored.kind), value)
   const before = await kept()
   await assert.rejects(refused(`<html>${value}`), /^Error: 403: <html>x+$/)
+  // An error of the server's own, which answers no request.
+  const own = JSON.stringify({ error: { message: 'Access denied', details: value } })
+  await assert.rejects(refused(own), /^Error: 403: \{"error":\{"message":"Access denied"/)
   assert.deepEqual(await kept(), before)
 })
 
