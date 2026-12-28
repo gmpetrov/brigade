@@ -29,6 +29,7 @@ import {
   teammateHome,
   teammateUser,
 } from './teammates.js'
+import { pagesFile, parsePages } from './thread-pages.js'
 
 const run = promisify(execFile)
 const HELPER = '/usr/local/sbin/brigade-teammate'
@@ -53,7 +54,7 @@ async function portOf(user: string) {
 /** Owner of a Chrome browser on a cloud computer: a teammate's private browser or a shared profile. */
 export type BrowserOwner = { id: string; name: string; owner?: 'teammate' | 'profile' }
 
-const ownerUser = (id: string, owner: 'teammate' | 'profile' = 'teammate') =>
+export const ownerUser = (id: string, owner: 'teammate' | 'profile' = 'teammate') =>
   owner === 'profile' ? profileUser(id) : teammateUser(id)
 
 /** The debugging port a teammate's or shared profile's browser has, running or not. */
@@ -397,6 +398,38 @@ export async function focusThreadTab(
     ['-n', '-u', user, process.execPath, FOCUS, String(port), threadTabsFile(user, sessionId)],
     { cwd: '/', timeout: 15_000 },
   )
+}
+
+/**
+ * A person takes control: the page the thread was on is open for them. Its browser may have stopped
+ * since (idle, out of memory, the computer asleep), and nothing else starts it until the teammate's
+ * next browser call, so a ticket asking them to act on that page showed an empty desktop. Nothing
+ * for a thread that never browsed. `wanted` false once they handed back meanwhile.
+ */
+export async function openThreadPage(
+  target: BrowserOwner,
+  sessionId: string,
+  wanted: () => boolean,
+) {
+  const kind = target.owner ?? 'teammate'
+  const user = ownerUser(target.id, kind)
+  if (kind === 'profile') {
+    // One thread at a time: another one drives this browser now.
+    const holder = exclusiveBrowsers.holder(target.id)
+    if (holder && holder !== sessionId) return
+  }
+  await beforeStart()
+  const tabsFile = threadTabsFile(user, sessionId)
+  const { stdout } = await run('sudo', ['-n', '-u', user, 'cat', pagesFile(tabsFile)], {
+    cwd: '/',
+  }).catch(() => ({ stdout: '' }))
+  if (parsePages(stdout).length === 0 || !wanted()) return
+  const port = await ensureBrowser(target)
+  if (!wanted()) return
+  await run('sudo', ['-n', '-u', user, process.execPath, FOCUS, String(port), tabsFile, '--open'], {
+    cwd: '/',
+    timeout: 20_000,
+  })
 }
 
 /** Stop and remove a deleted shared browser profile from disk. */
