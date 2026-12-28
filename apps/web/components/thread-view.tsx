@@ -1954,7 +1954,7 @@ function activityLabel(group: ActivityItem[]) {
  * What a step's line says it did: a shell command by what it does (commandSummary), not with
  * every path and fallback; an approval card still shows the whole of it (toolSummary).
  */
-function stepSummary(toolName: string, input: unknown) {
+function stepSummary(input: unknown) {
   const command = (input as { command?: unknown } | null)?.command
   return typeof command === 'string' ? commandSummary(command) : toolSummary(input)
 }
@@ -1965,7 +1965,7 @@ function stepText(item: ActivityItem) {
   if (item.kind === 'file') return `Changed ${item.path}`
   const mail = mailStep(item.toolName, item.input)
   if (mail) return mail.label
-  return `${item.toolName} ${stepSummary(item.toolName, item.input)}`.trim()
+  return `${item.toolName} ${stepSummary(item.input)}`.trim()
 }
 
 const DOING: Record<ReturnType<typeof toolKind>, string> = {
@@ -1992,7 +1992,7 @@ function liveStepText(item: ActivityItem) {
   if (kind === 'browser') return DOING.browser
   if (kind === 'other')
     return `${DOING.other} ${bareToolName(item.toolName).replace(/_/g, ' ')}`.trim()
-  const summary = fileName(stepSummary(item.toolName, item.input))
+  const summary = fileName(stepSummary(item.input))
   if (kind === 'web') return summary ? `Searching the web for ${summary}` : DOING.web
   return `${DOING[kind]} ${summary}`.trim()
 }
@@ -2104,7 +2104,7 @@ function ToolLine({
       </>
     )
   const verb = VERBS[toolKind(toolName)]
-  const summary = stepSummary(toolName, input)
+  const summary = stepSummary(input)
   return (
     <>
       {verb ? (
