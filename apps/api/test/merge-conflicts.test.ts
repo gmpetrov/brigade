@@ -1037,6 +1037,47 @@ describe('a merge that conflicts', { skip: !database && 'no database answers' },
     await until(async () => merged.has(20), '#20 merged')
   })
 
+  /** The owner stops #number's merge. */
+  async function stopped(number: number) {
+    const { stopMerge } = await import('../src/pull-requests.js')
+    await stopMerge(
+      { ...scope, userId: `owner-${suffix}`, memberId: ids.owner, role: 'owner' },
+      repo,
+      number,
+    )
+  }
+
+  test('once a person stopped the merge, its commit is not sent back when its checks run again', async () => {
+    const { advanceMerges } = await import('../src/pull-requests.js')
+    for (const [number, first] of [
+      // Stopped while its author was fixing it, then before any check had failed.
+      [28, 'failure'],
+      [29, 'pending'],
+    ] as const) {
+      const thread = await opened(number)
+      pushed(number, `v${number}`, asOpened)
+      checks.set(`v${number}`, first)
+      await turnEnded(thread)
+      assert.equal((await row(number)).mergeStatus, first === 'failure' ? 'resolving' : 'merging')
+      const asked = (await prompts(thread)).length
+      await stopped(number)
+      checks.set(`v${number}`, 'pending')
+      await turnEnded(thread)
+      assert.equal((await row(number)).mergeStatus, 'merging')
+      checks.set(`v${number}`, 'failure')
+      await advanceMerges(ids.workspace)
+      assert.equal((await row(number)).mergeStatus, 'none', `#${number} waits on a person`)
+      assert.equal((await prompts(thread)).length, asked, `#${number} not asked again`)
+      assert.ok((await waiting()).includes(number))
+      // Something new is pushed: it goes back again.
+      pushed(number, `w${number}`, rewritten)
+      checks.set(`w${number}`, 'failure')
+      await turnEnded(thread)
+      assert.equal((await row(number)).mergeStatus, 'resolving')
+      assert.equal((await prompts(thread)).length, asked + 1)
+    }
+  })
+
   test('a check that failed before the turn ended goes back too', async () => {
     const thread = await opened(21)
     pushed(21, 'q1', asOpened)
@@ -1055,12 +1096,7 @@ describe('a merge that conflicts', { skip: !database && 'no database answers' },
     assert.equal((await prompts(thread)).length, 1)
 
     // The person stops the merge: the same commit is not sent back again, a new one is.
-    const { stopMerge } = await import('../src/pull-requests.js')
-    await stopMerge(
-      { ...scope, userId: `owner-${suffix}`, memberId: ids.owner, role: 'owner' },
-      repo,
-      21,
-    )
+    await stopped(21)
     await turnEnded(thread)
     assert.equal((await row(21)).mergeStatus, 'none')
     assert.equal((await prompts(thread)).length, 1)

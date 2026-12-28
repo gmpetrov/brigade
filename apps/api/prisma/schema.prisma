@@ -1679,7 +1679,8 @@ model PullRequest {
   requestedByMemberId String?
   /// The author's turns at resolving its conflicts and getting it merged, from 1.
   round               Int                 @default(0)
-  /// The head when the author's turn to resolve the conflicts began: unchanged after it, nothing was pushed.
+  /// The head when the author's turn to resolve the conflicts began: unchanged after it, nothing was
+  /// pushed. With round 0, the head a person stopped its merge at (stoppedAt).
   resolveFromSha      String?             @map("reviewedSha")
   /// A head the author pushed to resolve its conflicts that left its own changes (the lines it
   /// adds and removes) as its latest approval read them: that approval holds for this head too.
@@ -1687,8 +1688,8 @@ model PullRequest {
   /// Why a merge is waiting or stopped, shown on the pull request.
   note                String?
   /// When Brigade set it merging on its own, for its member's Auto-merge (src/pull-requests.ts):
-  /// its conflicts go back to the author, as a person's merge's do; anything else that stops it
-  /// (failed checks, a rule GitHub enforces) gives up and leaves it to a person, with no ticket.
+  /// its conflicts and failed checks go back to the author, as a person's merge's do; anything else
+  /// that stops it (a rule GitHub enforces) gives up and leaves it to a person, with no ticket.
   autoMergeAt         DateTime?
   /// As last seen on GitHub: open, closed or merged.
   state               String              @default("open")

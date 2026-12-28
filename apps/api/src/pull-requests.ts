@@ -1206,6 +1206,14 @@ export async function previewPull(
   return { sessionId: thread.id }
 }
 
+/**
+ * A person stopped its merge at this commit (stopMerge: its rounds back to none, and the commit
+ * kept): Auto-merge asks its author nothing more until something is pushed, however its checks
+ * are run again meanwhile.
+ */
+const stoppedAt = (row: { round: number; resolveFromSha: string | null }, head: string) =>
+  row.round === 0 && row.resolveFromSha === head
+
 /** Stop a merge where it is. The author finishes the turn it is in. */
 export async function stopMerge(scope: WorkspaceScope, repo: string, number: number) {
   const db = scoped(scope)
@@ -1221,6 +1229,16 @@ export async function stopMerge(scope: WorkspaceScope, repo: string, number: num
     where: { id: row.id },
     data: { mergeStatus: 'none', autoMergeAt: null, round: 0, note: null },
   })
+  // Stopped first, whatever GitHub answers; then the commit it was stopped at (stoppedAt).
+  await github(db, scope, row.repository)
+    .then((gh) => pullOf(gh, row.repository, row.number))
+    .then((p) =>
+      db.pullRequest.updateMany({
+        where: { id: row.id, round: 0 },
+        data: { resolveFromSha: p.head.sha },
+      }),
+    )
+    .catch((error) => console.warn(`${ref(row)}: stopped at an unknown commit: ${String(error)}`))
   await closeTickets(db, row.id)
   await audit({
     ...scope,
@@ -1265,6 +1283,8 @@ async function sendBack(
   note: string,
   ask: (author: string) => string,
 ) {
+  if (row.autoMergeAt && stoppedAt(row, head))
+    return autoMergeOff(db, scope, row, `a person stopped its merge at this commit (${note})`)
   const author = row.authorTeammateId
     ? await db.teammate.findFirst({ where: { id: row.authorTeammateId, archivedAt: null } })
     : null
@@ -2376,10 +2396,7 @@ export async function autoMerge(scope: Scope, id: string, now = new Date()) {
   if (stateOf(p) !== 'open' || p.draft) return false
   if (autoMergeHold(row, now, p.head.sha)) return false
   const checks = await checksOf(gh, row.repository, p.head.sha, { strict: true })
-  // A person stopped its merge (stopMerge, its rounds back to none) after its author was asked to
-  // fix this very commit: not asked again until something is pushed.
-  const stopped = row.round === 0 && row.resolveFromSha === p.head.sha
-  if (stopped && checks.some((c) => c.status === 'failure')) return false
+  if (stoppedAt(row, p.head.sha) && checks.some((c) => c.status === 'failure')) return false
   const { count } = await db.pullRequest.updateMany({
     where: { id: row.id, state: 'open', mergeStatus: 'none' },
     data: {

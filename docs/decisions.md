@@ -1027,7 +1027,8 @@ fingerprint>"`, sending the page `no-store`, and adds a bridge script first in i
   most for the pull request, then a ticket), and is not in Needs you meanwhile; once fixed, it merges when the fix
   kept its approval, else it waits on its review again, which the reviewer's look at the fix is, and merges once
   that review approves its head. An author that pushes nothing leaves it to a person, with a ticket, unless its
-  failed checks were run again and no longer fail. Failed checks went to nobody at first: the merge turned itself
+  failed checks were run again and no longer fail. Once a person stops the merge, its author is not asked again
+  until something new is pushed (`stoppedAt`). Failed checks went to nobody at first: the merge turned itself
   off with only an audit entry, and a pull request held by a flaky test sat there until the person asked why. The
   cost is a few turns spent on failures the pull request did not cause. Anything else never goes back to the author
   nor opens a ticket: a rule GitHub enforces, its thread back at work or two hours without GitHub allowing it, and
