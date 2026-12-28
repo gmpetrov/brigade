@@ -19,6 +19,12 @@ import {
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AccountCard, machineName } from '@/components/account-card'
+import {
+  FirstResultCard,
+  FirstResultForm,
+  FirstResultProgress,
+  useFirstResult,
+} from '@/components/first-result'
 import { HarnessLogo } from '@/components/harness-logo'
 import { StatusBadge } from '@/components/status-badge'
 import { SetupAccountMenu } from '@/components/workspace-switcher'
@@ -58,6 +64,7 @@ import { LINUX_APPIMAGE_URL, LINUX_DEB_URL } from '@/lib/linux-app'
 import { MAC_APP_URL } from '@/lib/mac-app'
 import { useWindowsAppReady, WINDOWS_APP_URL } from '@/lib/windows-app'
 import { markSignedIn, markSignedOut } from '@/lib/signed-in'
+import { firstResultNoun } from '@/lib/first-result'
 import { heardLogins } from '@/lib/thread-sign-in'
 import {
   firstPlanStep,
@@ -315,7 +322,14 @@ export default function Onboarding() {
       )
 
     // Stays up once the account works, while the chief's thread starts.
-    if (me.activeWorkspaceId && !adding) return <ConnectAI onReady={reload} guest={!!me.guest} />
+    if (me.activeWorkspaceId && !adding)
+      return (
+        <ConnectAI
+          onReady={reload}
+          guest={!!me.guest}
+          firstResult={!!me.features?.includes('first_result')}
+        />
+      )
 
     return (
       <Shell
@@ -497,10 +511,13 @@ const STARTER_PRICE = (
 function ConnectAI({
   onReady,
   guest,
+  firstResult,
 }: {
   onReady: () => Promise<Me | undefined>
   /** A guest (docs/guests.md): their own computer only, Brigade Cloud once the account is saved. */
   guest: boolean
+  /** Chief may do one job for them before the plans (components/first-result.tsx). */
+  firstResult: boolean
 }) {
   const router = useRouter()
   const accounts = useApi<Account[]>('/accounts')
@@ -688,6 +705,8 @@ function ConnectAI({
       ? 'trial'
       : (chosen ?? firstPlanStep({ trial: null, inApp, machineLinked: !!machine || !!link }))
     : null
+  // Before the plans, a first job by Chief: only where they would show, on the web.
+  const first = useFirstResult(firstResult && step === 'plans' && !inApp)
   // Billing not read yet, where it may ask for a plan: nothing to show before it.
   const planUnknown = planNeeded && !billing.data && !billing.error
   // Back from Checkout, the plan on its way (Stripe's webhook): wait for it rather than offer it again.
@@ -1280,7 +1299,33 @@ function ConnectAI({
     </Button>
   )
 
+  if (step === 'plans' && first.step.at === 'loading')
+    return (
+      <Shell>
+        <p className="flex items-center justify-center gap-2.5 text-sm text-muted-foreground">
+          <ActivityIndicator />
+          <span>Loading…</span>
+        </p>
+      </Shell>
+    )
+  if (step === 'plans' && first.step.at === 'ask')
+    return (
+      <Shell
+        title="What should Chief make first?"
+        description="Chief is your first AI teammate. This job is free, with no card."
+      >
+        <FirstResultForm failed={first.step.failed} onStart={first.start} onSkip={first.skip} />
+      </Shell>
+    )
+  if (step === 'plans' && first.step.at === 'running')
+    return (
+      <Shell title={`Chief is making your ${firstResultNoun(first.step.result.kind)}`}>
+        <FirstResultProgress result={first.step.result} />
+      </Shell>
+    )
+
   if (step === 'plans') {
+    const made = first.step.at === 'done' ? first.step.result : undefined
     const billingData = billing.data!
     const withIncluded = !!billingData.aiIncludedAvailable
     const features = [
@@ -1332,7 +1377,31 @@ function ConnectAI({
         : []),
     ]
     return (
-      <Shell wide={withIncluded} title="How would you like to use Brigade?">
+      <Shell
+        wide={withIncluded || !!made}
+        title={
+          made
+            ? `Your ${firstResultNoun(made.kind)} is ready`
+            : 'How would you like to use Brigade?'
+        }
+        description={made && 'It is saved in your library, whatever you choose next.'}
+      >
+        {made && (
+          <>
+            <FirstResultCard result={made} />
+            <div className="flex flex-col gap-1.5 pt-5 text-center">
+              <h2 className="text-2xl font-extrabold tracking-tight">Give your team more to do</h2>
+              <p className="text-sm text-muted-foreground">
+                Teammates pick up from here: they browse, write code and run on a schedule.
+              </p>
+            </div>
+          </>
+        )}
+        {first.step.at === 'plans' && first.step.failed && (
+          <p className="text-center text-sm text-muted-foreground">
+            Chief could not finish your free job. Your workspace is ready all the same.
+          </p>
+        )}
         {accountCards}
         <div className={cn('grid gap-x-3 gap-y-4', withIncluded && 'sm:grid-cols-2')}>
           {offers.map((offer) => {

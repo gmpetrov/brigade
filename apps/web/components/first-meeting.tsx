@@ -6,12 +6,14 @@
 // Chief in a workspace with no team yet asks for one thing instead, the person's website or
 // repository (or a line on what they build), which its first reply turns into a first job done
 // and a proposed team: where onboarding ends (app/onboarding/page.tsx).
+import type { FirstResultResponse } from '@brigade/contracts'
 import { ArrowUp, Plug, SlidersHorizontal } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { openConnectApps } from '@/components/connect-apps'
 import { isAdmin, TeammateAvatar, useDashboard } from '@/components/dashboard'
-import { api, type Teammate } from '@/lib/api'
+import { api, useApi, type Teammate } from '@/lib/api'
+import { goOnWith } from '@/lib/first-result'
 import { cn } from '@/lib/utils'
 
 /** Jobs to start with, by what the teammate's role says it does; the first match wins. */
@@ -125,6 +127,12 @@ export function FirstMeeting({
   const [problem, setProblem] = useState<string>()
   const send = (text: string) => setProblem(onSend(text))
 
+  // What Chief made for them before the plans (docs/first-result.md), to go on with.
+  const { data: first } = useApi<FirstResultResponse>(
+    setup && me.features?.includes('first_result') ? '/first-result' : null,
+  )
+  const goOn = first?.result ? goOnWith(first.result) : null
+
   // Seen (analytics: first_meeting_viewed), to tell who never got here from who wrote nothing.
   const kind = setup ? 'setup' : teammate.kind === 'chief' ? 'chief' : 'teammate'
   useEffect(() => {
@@ -149,6 +157,16 @@ export function FirstMeeting({
         </p>
         {setup ? (
           <>
+            {goOn && (
+              <button
+                type="button"
+                onClick={() => send(goOn.message)}
+                className={cn(ROW, 'hover:bg-background/50')}
+              >
+                <Letter>★</Letter>
+                {goOn.label}
+              </button>
+            )}
             <WriteRow
               letter="A"
               placeholder="yoursite.com or github.com/you/app"

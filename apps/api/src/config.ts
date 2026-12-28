@@ -189,6 +189,14 @@ const Env = z.object({
   OPENROUTER_API_KEY: z.string().optional(),
   /** Optional override for AI included. Defaults to OPENROUTER_API_KEY. */
   INCLUDED_OPENROUTER_API_KEY: z.string().optional(),
+  /**
+   * The first result (src/first-result.ts, docs/first-result.md): what it may spend on one person
+   * and on everyone in a day (UTC), in USD, and the share of eligible sign-ups who get it, in
+   * percent: the others keep the current onboarding, to compare the two.
+   */
+  FIRST_RESULT_PERSON_USD: z.coerce.number().min(0).max(5).default(0.3),
+  FIRST_RESULT_DAILY_USD: z.coerce.number().min(0).max(100).default(3),
+  FIRST_RESULT_PERCENT: z.coerce.number().min(0).max(100).default(100),
   GROQ_API_KEY: z.string().optional(),
   DICTATION_MODEL: z.string().optional(),
   /** The domain agents' addresses are on. */

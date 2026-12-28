@@ -131,6 +131,13 @@ export const FEATURES = {
       'by the team first.',
     default: false,
   },
+  first_result: {
+    description:
+      'First result (docs/first-result.md): a new web sign-up gets one job done by Chief, a landing ' +
+      'page, a competitor brief or a week of posts, before the plans and without a card. Brigade ' +
+      'pays for it, within a cap per person and one per day. Being tried before it is opened.',
+    default: false,
+  },
 } as const satisfies Record<string, { description: string; default: boolean }>
 
 export type Feature = keyof typeof FEATURES

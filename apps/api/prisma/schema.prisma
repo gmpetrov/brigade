@@ -170,6 +170,61 @@ model BillingTrial {
   @@index([aiHash])
 }
 
+/// The one free job a new sign-up may have done before the plans (src/first-result.ts,
+/// docs/first-result.md). Made when it is first offered, or not (`flow`); claimed (`emailHash`) at
+/// its first start. One per person, workspace and email address, ever: rows outlive them (no link),
+/// so deleting an account gives no other. Emails are kept only as hashes, and what the person
+/// wrote is not kept.
+model FirstResult {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  workspaceId    String    @unique
+  organizationId String
+  /// Which onboarding they get, drawn once: first_result, or current (the plans at once).
+  flow           String
+  /// sha256 of their normalized email (src/trial.ts emailHashOf), once started.
+  emailHash      String?   @unique
+  /// offered, running, done or failed.
+  status         String    @default("offered")
+  /// landing_page, competitor_brief or week_of_posts (FIRST_RESULT_KINDS), once started.
+  kind           String?
+  /// Why the last try failed.
+  reason         String?
+  /// The headings written so far, while it runs.
+  steps          String[]  @default([])
+  /// The library file it was saved as.
+  documentId     String?
+  createdAt      DateTime  @default(now())
+  /// The current try's start.
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  /// When they first saw it done.
+  viewedAt       DateTime?
+  /// When a spending cap first kept it from being offered.
+  cappedAt       DateTime?
+
+  @@index([organizationId])
+}
+
+/// What each try of a FirstResult may cost (`reservedMicros`) and did (`costMicros`), in millionths
+/// of a USD: the caps per person and per day are counted from these rows.
+model FirstResultCall {
+  id             String    @id @default(cuid())
+  resultId       String
+  model          String
+  reservedMicros Int
+  /// Null while it runs; a try that never said its cost is charged what it reserved.
+  costMicros     Int?
+  inputTokens    Int?
+  outputTokens   Int?
+  generationId   String?
+  createdAt      DateTime  @default(now())
+  settledAt      DateTime?
+
+  @@index([resultId])
+  @@index([createdAt])
+}
+
 /// A signed-in browser session (better-auth "session"). Not a thread.
 model AuthSession {
   id                   String   @id

@@ -72,6 +72,9 @@ export const SAFE_KEYS = new Set([
   'months_active',
   'reason',
   'status',
+  // first_result_assigned: which onboarding they got; first_result_completed: what it cost.
+  'flow',
+  'cost_usd',
   // ai_sign_in_failed: the step a sign-in reached (starting, installing, open_url, verifying).
   'step',
   // onboarding_answered: where each answer showed in its shuffled list.

@@ -223,6 +223,30 @@ export async function trackFor(
   })
 }
 
+/**
+ * `first_result_assigned`: which onboarding a new sign-up got (src/first-result.ts), once. Kept
+ * on the person too (`onboarding_flow`), so checkout, trial and payment compare by it.
+ */
+export function trackOnboardingFlow(
+  scope: { organizationId: string; workspaceId: string; memberId: string },
+  flow: string,
+) {
+  if (!analyticsOn()) return
+  background(
+    personOfMember(scope.memberId).then((person) => {
+      if (!person) return
+      track('first_result_assigned', {
+        distinctId: person.userId,
+        workspaceId: scope.workspaceId,
+        organizationId: scope.organizationId,
+        properties: { feature: 'onboarding', flow },
+        set: { internal: person.internal },
+        setOnce: { onboarding_flow: flow },
+      })
+    }),
+  )
+}
+
 /** trackFor, not waited on. */
 export function trackLater(
   person: Person | null | Promise<Person | null>,

@@ -60,6 +60,7 @@ import { uploads } from './routes/uploads.js'
 import { runnerFolders } from './routes/runner-folders.js'
 import { runnerComputer } from './routes/runner-computer.js'
 import { runnerLibrary } from './routes/runner-library.js'
+import { firstResult } from './routes/first-result.js'
 import { runnerIncludedAi } from './routes/runner-included-ai.js'
 import { includedAi } from './routes/included-ai.js'
 import { schedules } from './routes/schedules.js'
@@ -245,6 +246,7 @@ app.route('/api', members)
 app.route('/api/teammates', teammates)
 app.route('/api/computers', computers)
 app.route('/api/billing', billing)
+app.route('/api/first-result', firstResult)
 app.route('/api/included-ai', includedAi)
 app.route('/api/accounts', accounts)
 app.route('/api/usage', usage)

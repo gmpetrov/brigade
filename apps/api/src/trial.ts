@@ -62,6 +62,9 @@ export function emailKey(email: string) {
   return `${local}@${domain}`
 }
 
+/** The mailbox behind an address, as claims keep it (the trial's, the first result's). */
+export const emailHashOf = (email: string) => sha256(emailKey(email))
+
 /** The cloud computer's running time in [since, until), in minutes. */
 async function usedMinutes(workspaceId: string, since: Date, until: Date) {
   return (await computerHours(workspaceId, since, until)) * 60
@@ -220,7 +223,7 @@ async function refusal(
       OR: [
         { organizationId: workspace.organizationId },
         { userId: user.id },
-        { emailHash: sha256(emailKey(user.email)) },
+        { emailHash: emailHashOf(user.email) },
       ],
     },
     select: { id: true },
@@ -247,7 +250,7 @@ export async function reserveCheckout(
   workspace: { id: string; organizationId: string },
   user: Person,
 ) {
-  const emailHash = sha256(emailKey(user.email))
+  const emailHash = emailHashOf(user.email)
   await lockIdentity(tx, user.id, emailHash, workspace.organizationId)
   const refused = await refusal(tx, workspace, user)
   if (refused) throw new HTTPException(409, { message: refused })
@@ -296,7 +299,7 @@ export async function reserveTrial(workspaceId: string, user: Person) {
     where: { id: workspaceId },
     select: { id: true, organizationId: true },
   })
-  const emailHash = sha256(emailKey(user.email))
+  const emailHash = emailHashOf(user.email)
   await prisma.$transaction(async (tx) => {
     await lockIdentity(tx, user.id, emailHash, workspace.organizationId)
     if (await tx.billingTrial.findUnique({ where: { workspaceId } })) return

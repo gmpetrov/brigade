@@ -5,34 +5,13 @@
 // Skipped where no Chrome is installed (CHROME_PATH, else /usr/bin/google-chrome).
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { after, before, describe, test } from 'node:test'
-import { build } from 'esbuild'
 import { type Browser, chromium } from 'playwright-core'
+import { BILLING, CHROME, COMPUTERS, ME, onboardingScript } from './onboarding-page'
 
-const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome'
 const skip = existsSync(CHROME) ? false : `no Chrome at ${CHROME}`
 const APP = 'https://app.test'
 const STRIPE = 'https://checkout.stripe.test/session'
-
-const ME = {
-  user: { id: 'u1', name: 'Ada', email: 'ada@example.com', image: null },
-  onboardingAnswers: {},
-  organizations: [{ id: 'o1', name: 'Ada', slug: 'ada', role: 'owner' }],
-  activeOrganizationId: 'o1',
-  role: 'owner',
-  workspaces: [{ id: 'w1', name: 'Ada', logo: null }],
-  activeWorkspaceId: 'w1',
-  memberId: 'm1',
-  aiReady: false,
-}
-const BILLING = {
-  enabled: true,
-  plan: null,
-  trial: null,
-  trialAvailable: true,
-  aiIncludedAvailable: true,
-}
 
 /** What Chrome's translation does to the page: each text moves into <font><font>…</font></font>. */
 function translate() {
@@ -53,47 +32,7 @@ describe('onboarding, translated by the browser', { skip }, () => {
   let script: string
 
   before(async () => {
-    const { outputFiles } = await build({
-      stdin: {
-        contents: `
-          import { createRoot } from 'react-dom/client'
-          import Onboarding from '@/app/onboarding/page'
-          import { TooltipProvider } from '@/components/ui/tooltip'
-          createRoot(document.getElementById('root')).render(
-            <TooltipProvider><Onboarding /></TooltipProvider>)`,
-        resolveDir: fileURLToPath(new URL('..', import.meta.url)),
-        loader: 'tsx',
-      },
-      plugins: [
-        {
-          name: 'router',
-          setup(b) {
-            b.onResolve({ filter: /^next\/navigation$/ }, (args) => ({
-              path: args.path,
-              namespace: 'router',
-            }))
-            b.onLoad({ filter: /.*/, namespace: 'router' }, () => ({
-              contents: `const router = { push() {}, replace() {}, refresh() {} }
-                export const useRouter = () => router
-                export const usePathname = () => '/onboarding'
-                export const useSearchParams = () => new URLSearchParams()
-                export const useParams = () => ({})`,
-            }))
-          },
-        },
-      ],
-      define: {
-        'process.env.NEXT_PUBLIC_API_URL': JSON.stringify(APP),
-        'process.env.NEXT_PUBLIC_DEMO': '""',
-        'process.env.NODE_ENV': '"production"',
-        'process.env': '{}',
-      },
-      bundle: true,
-      write: false,
-      jsx: 'automatic',
-      logLevel: 'error',
-    })
-    script = outputFiles[0]!.text
+    script = await onboardingScript(APP)
     browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
   })
   after(() => browser?.close())
@@ -125,12 +64,7 @@ describe('onboarding, translated by the browser', { skip }, () => {
       const answers: Record<string, unknown> = {
         '/api/me': ME,
         '/api/accounts': [],
-        '/api/computers': {
-          cloudAvailable: true,
-          billing: true,
-          cloudEntitled: false,
-          computers: [],
-        },
+        '/api/computers': COMPUTERS,
         '/api/billing': { ...BILLING, ...billing },
       }
       const json = answers[url.pathname]

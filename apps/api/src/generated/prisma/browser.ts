@@ -61,6 +61,21 @@ export type BillingSubscription = Prisma.BillingSubscriptionModel
  */
 export type BillingTrial = Prisma.BillingTrialModel
 /**
+ * Model FirstResult
+ * The one free job a new sign-up may have done before the plans (src/first-result.ts,
+ * docs/first-result.md). Made when it is first offered, or not (`flow`); claimed (`emailHash`) at
+ * its first start. One per person, workspace and email address, ever: rows outlive them (no link),
+ * so deleting an account gives no other. Emails are kept only as hashes, and what the person
+ * wrote is not kept.
+ */
+export type FirstResult = Prisma.FirstResultModel
+/**
+ * Model FirstResultCall
+ * What each try of a FirstResult may cost (`reservedMicros`) and did (`costMicros`), in millionths
+ * of a USD: the caps per person and per day are counted from these rows.
+ */
+export type FirstResultCall = Prisma.FirstResultCallModel
+/**
  * Model AuthSession
  * A signed-in browser session (better-auth "session"). Not a thread.
  */

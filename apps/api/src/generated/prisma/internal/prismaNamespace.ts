@@ -403,6 +403,8 @@ export const ModelName = {
   AdConversion: 'AdConversion',
   BillingSubscription: 'BillingSubscription',
   BillingTrial: 'BillingTrial',
+  FirstResult: 'FirstResult',
+  FirstResultCall: 'FirstResultCall',
   AuthSession: 'AuthSession',
   AuthAccount: 'AuthAccount',
   Verification: 'Verification',
@@ -543,7 +545,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "analyticsFirst" | "downloadSource" | "adConversion" | "billingSubscription" | "billingTrial" | "authSession" | "authAccount" | "verification" | "rateLimit" | "organization" | "billingClosing" | "member" | "invitation" | "invitationSend" | "workspace" | "computer" | "runner" | "teammate" | "threadRead" | "threadPin" | "sidebarOrder" | "threadLater" | "homeDismissal" | "projectChatTask" | "session" | "task" | "schedule" | "chiefDecision" | "chiefPass" | "goal" | "goalMeasurement" | "wakeup" | "connectorLease" | "replyWatch" | "threadTeammate" | "sessionEvent" | "coldEventChunk" | "threadEventVolume" | "workspaceEventDay" | "tokenUsage" | "account" | "pullRequest" | "pullRequestReview" | "comment" | "mcpClient" | "app" | "connection" | "vaultSecret" | "credential" | "credentialGrant" | "grant" | "connectionCall" | "trigger" | "subscription" | "ticket" | "document" | "listItem" | "listItemThread" | "listItemPull" | "libraryLock" | "listPin" | "documentPin" | "memoryLine" | "documentVersion" | "libraryObjectFolder" | "libraryObject" | "libraryFolder" | "libraryFolderGrant" | "libraryShare" | "toolState" | "theme" | "themeAsset" | "themeChange" | "toolAccount" | "documentAsset" | "bucketCleanup" | "workspaceCleanup" | "auditEntry" | "upload" | "attachment" | "threadAttachment" | "feedback" | "designSystem" | "skill" | "skillPack" | "previewRecipe" | "previewMachine" | "vmRun" | "previewVariable" | "project" | "projectRepository" | "pushDevice" | "desktopDevice" | "desktopMessage" | "pushNotice" | "playbookInstallation" | "playbookAction" | "playbookRun" | "playbookDryRun" | "threadFollow" | "mailAddress" | "mailProject" | "mailAlias" | "mailMessage" | "mailHtml" | "mailDomain" | "contact" | "mailMute" | "contactHandle" | "opsAlert" | "heldCall" | "runnerCommand" | "specPart" | "triggerDelivery" | "inboundEvent" | "folderBackup" | "teammateBackup" | "browserProfile" | "browserProfileGrant" | "browserProfileBackup" | "accountLoginBackup" | "computerReplacement" | "featureFlag" | "specPull" | "initiative" | "initiativeAction" | "initiativeOutput" | "initiativeValue" | "includedAiPeriod" | "includedAiCall"
+    modelProps: "user" | "analyticsFirst" | "downloadSource" | "adConversion" | "billingSubscription" | "billingTrial" | "firstResult" | "firstResultCall" | "authSession" | "authAccount" | "verification" | "rateLimit" | "organization" | "billingClosing" | "member" | "invitation" | "invitationSend" | "workspace" | "computer" | "runner" | "teammate" | "threadRead" | "threadPin" | "sidebarOrder" | "threadLater" | "homeDismissal" | "projectChatTask" | "session" | "task" | "schedule" | "chiefDecision" | "chiefPass" | "goal" | "goalMeasurement" | "wakeup" | "connectorLease" | "replyWatch" | "threadTeammate" | "sessionEvent" | "coldEventChunk" | "threadEventVolume" | "workspaceEventDay" | "tokenUsage" | "account" | "pullRequest" | "pullRequestReview" | "comment" | "mcpClient" | "app" | "connection" | "vaultSecret" | "credential" | "credentialGrant" | "grant" | "connectionCall" | "trigger" | "subscription" | "ticket" | "document" | "listItem" | "listItemThread" | "listItemPull" | "libraryLock" | "listPin" | "documentPin" | "memoryLine" | "documentVersion" | "libraryObjectFolder" | "libraryObject" | "libraryFolder" | "libraryFolderGrant" | "libraryShare" | "toolState" | "theme" | "themeAsset" | "themeChange" | "toolAccount" | "documentAsset" | "bucketCleanup" | "workspaceCleanup" | "auditEntry" | "upload" | "attachment" | "threadAttachment" | "feedback" | "designSystem" | "skill" | "skillPack" | "previewRecipe" | "previewMachine" | "vmRun" | "previewVariable" | "project" | "projectRepository" | "pushDevice" | "desktopDevice" | "desktopMessage" | "pushNotice" | "playbookInstallation" | "playbookAction" | "playbookRun" | "playbookDryRun" | "threadFollow" | "mailAddress" | "mailProject" | "mailAlias" | "mailMessage" | "mailHtml" | "mailDomain" | "contact" | "mailMute" | "contactHandle" | "opsAlert" | "heldCall" | "runnerCommand" | "specPart" | "triggerDelivery" | "inboundEvent" | "folderBackup" | "teammateBackup" | "browserProfile" | "browserProfileGrant" | "browserProfileBackup" | "accountLoginBackup" | "computerReplacement" | "featureFlag" | "specPull" | "initiative" | "initiativeAction" | "initiativeOutput" | "initiativeValue" | "includedAiPeriod" | "includedAiCall"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -988,6 +990,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.BillingTrialCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.BillingTrialCountAggregateOutputType> | number
+        }
+      }
+    }
+    FirstResult: {
+      payload: Prisma.$FirstResultPayload<ExtArgs>
+      fields: Prisma.FirstResultFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.FirstResultFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.FirstResultFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload>
+        }
+        findFirst: {
+          args: Prisma.FirstResultFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.FirstResultFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload>
+        }
+        findMany: {
+          args: Prisma.FirstResultFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload>[]
+        }
+        create: {
+          args: Prisma.FirstResultCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload>
+        }
+        createMany: {
+          args: Prisma.FirstResultCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.FirstResultCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload>[]
+        }
+        delete: {
+          args: Prisma.FirstResultDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload>
+        }
+        update: {
+          args: Prisma.FirstResultUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload>
+        }
+        deleteMany: {
+          args: Prisma.FirstResultDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.FirstResultUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.FirstResultUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload>[]
+        }
+        upsert: {
+          args: Prisma.FirstResultUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultPayload>
+        }
+        aggregate: {
+          args: Prisma.FirstResultAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateFirstResult>
+        }
+        groupBy: {
+          args: Prisma.FirstResultGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FirstResultGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.FirstResultCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FirstResultCountAggregateOutputType> | number
+        }
+      }
+    }
+    FirstResultCall: {
+      payload: Prisma.$FirstResultCallPayload<ExtArgs>
+      fields: Prisma.FirstResultCallFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.FirstResultCallFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.FirstResultCallFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload>
+        }
+        findFirst: {
+          args: Prisma.FirstResultCallFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.FirstResultCallFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload>
+        }
+        findMany: {
+          args: Prisma.FirstResultCallFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload>[]
+        }
+        create: {
+          args: Prisma.FirstResultCallCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload>
+        }
+        createMany: {
+          args: Prisma.FirstResultCallCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.FirstResultCallCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload>[]
+        }
+        delete: {
+          args: Prisma.FirstResultCallDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload>
+        }
+        update: {
+          args: Prisma.FirstResultCallUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload>
+        }
+        deleteMany: {
+          args: Prisma.FirstResultCallDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.FirstResultCallUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.FirstResultCallUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload>[]
+        }
+        upsert: {
+          args: Prisma.FirstResultCallUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$FirstResultCallPayload>
+        }
+        aggregate: {
+          args: Prisma.FirstResultCallAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateFirstResultCall>
+        }
+        groupBy: {
+          args: Prisma.FirstResultCallGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FirstResultCallGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.FirstResultCallCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.FirstResultCallCountAggregateOutputType> | number
         }
       }
     }
@@ -10373,6 +10523,44 @@ export const BillingTrialScalarFieldEnum = {
 export type BillingTrialScalarFieldEnum = (typeof BillingTrialScalarFieldEnum)[keyof typeof BillingTrialScalarFieldEnum]
 
 
+export const FirstResultScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  workspaceId: 'workspaceId',
+  organizationId: 'organizationId',
+  flow: 'flow',
+  emailHash: 'emailHash',
+  status: 'status',
+  kind: 'kind',
+  reason: 'reason',
+  steps: 'steps',
+  documentId: 'documentId',
+  createdAt: 'createdAt',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt',
+  viewedAt: 'viewedAt',
+  cappedAt: 'cappedAt'
+} as const
+
+export type FirstResultScalarFieldEnum = (typeof FirstResultScalarFieldEnum)[keyof typeof FirstResultScalarFieldEnum]
+
+
+export const FirstResultCallScalarFieldEnum = {
+  id: 'id',
+  resultId: 'resultId',
+  model: 'model',
+  reservedMicros: 'reservedMicros',
+  costMicros: 'costMicros',
+  inputTokens: 'inputTokens',
+  outputTokens: 'outputTokens',
+  generationId: 'generationId',
+  createdAt: 'createdAt',
+  settledAt: 'settledAt'
+} as const
+
+export type FirstResultCallScalarFieldEnum = (typeof FirstResultCallScalarFieldEnum)[keyof typeof FirstResultCallScalarFieldEnum]
+
+
 export const AuthSessionScalarFieldEnum = {
   id: 'id',
   token: 'token',
@@ -13614,6 +13802,8 @@ export type GlobalOmitConfig = {
   adConversion?: Prisma.AdConversionOmit
   billingSubscription?: Prisma.BillingSubscriptionOmit
   billingTrial?: Prisma.BillingTrialOmit
+  firstResult?: Prisma.FirstResultOmit
+  firstResultCall?: Prisma.FirstResultCallOmit
   authSession?: Prisma.AuthSessionOmit
   authAccount?: Prisma.AuthAccountOmit
   verification?: Prisma.VerificationOmit

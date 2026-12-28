@@ -30,6 +30,7 @@ await prisma.featureFlag.createMany({
     { key: 'antigravity_harness', everyone: true, note: 'Local development' },
     { key: 'shared_browsers', everyone: true, note: 'Local development' },
     { key: 'project_chat', everyone: true, note: 'Local development' },
+    { key: 'first_result', everyone: true, note: 'Local development' },
   ],
   skipDuplicates: true,
 })

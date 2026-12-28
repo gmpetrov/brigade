@@ -57,6 +57,8 @@ export const ModelName = {
   AdConversion: 'AdConversion',
   BillingSubscription: 'BillingSubscription',
   BillingTrial: 'BillingTrial',
+  FirstResult: 'FirstResult',
+  FirstResultCall: 'FirstResultCall',
   AuthSession: 'AuthSession',
   AuthAccount: 'AuthAccount',
   Verification: 'Verification',
@@ -291,6 +293,44 @@ export const BillingTrialScalarFieldEnum = {
 } as const
 
 export type BillingTrialScalarFieldEnum = (typeof BillingTrialScalarFieldEnum)[keyof typeof BillingTrialScalarFieldEnum]
+
+
+export const FirstResultScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  workspaceId: 'workspaceId',
+  organizationId: 'organizationId',
+  flow: 'flow',
+  emailHash: 'emailHash',
+  status: 'status',
+  kind: 'kind',
+  reason: 'reason',
+  steps: 'steps',
+  documentId: 'documentId',
+  createdAt: 'createdAt',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt',
+  viewedAt: 'viewedAt',
+  cappedAt: 'cappedAt'
+} as const
+
+export type FirstResultScalarFieldEnum = (typeof FirstResultScalarFieldEnum)[keyof typeof FirstResultScalarFieldEnum]
+
+
+export const FirstResultCallScalarFieldEnum = {
+  id: 'id',
+  resultId: 'resultId',
+  model: 'model',
+  reservedMicros: 'reservedMicros',
+  costMicros: 'costMicros',
+  inputTokens: 'inputTokens',
+  outputTokens: 'outputTokens',
+  generationId: 'generationId',
+  createdAt: 'createdAt',
+  settledAt: 'settledAt'
+} as const
+
+export type FirstResultCallScalarFieldEnum = (typeof FirstResultCallScalarFieldEnum)[keyof typeof FirstResultCallScalarFieldEnum]
 
 
 export const AuthSessionScalarFieldEnum = {
