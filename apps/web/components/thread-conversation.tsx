@@ -134,7 +134,7 @@ import {
 } from '@/components/queued-messages'
 import type { SideAction } from '@/components/side-reply'
 import { EndFollower } from '@/lib/end-follow'
-import { expireAttempt, inThread, useOutgoing } from '@/lib/outgoing-messages'
+import { expireAttempt, inThread, newMessageId, useOutgoing } from '@/lib/outgoing-messages'
 import { onRevealSeq, revealSeq } from '@/lib/reveal'
 import { Takeover } from '@/components/takeover'
 import {
@@ -2645,6 +2645,7 @@ export function ThreadConversation({
                     <SuggestedGoals
                       chatId={t.id}
                       goals={projectWork.goals}
+                      asking={projectWork.asking}
                       held={!!hold.data?.paused}
                       onChange={projectWork.reload}
                     />
@@ -3198,10 +3199,3 @@ const holdsCall = ({ type, payload }: Pick<Ticket, 'type' | 'payload'>) =>
         !!payload.connectionId ||
         !!payload.credentialAction ||
         !!payload.triggerAction)
-
-const newMessageId = () =>
-  typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
-        b.toString(16).padStart(2, '0'),
-      ).join('')

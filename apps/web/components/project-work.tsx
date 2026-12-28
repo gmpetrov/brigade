@@ -401,7 +401,8 @@ export function useProjectWork(threadId: string | null) {
     () => (threadId ? (work.data ?? []) : []).flatMap((r) => (r.goal ? [r.goal] : [])),
     [threadId, work.data],
   )
-  return { ...work, groups, goals, childStates }
+  const asking = groups.some((g) => g.rows.some((r) => r.state === 'needs_you'))
+  return { ...work, groups, goals, asking, childStates }
 }
 
 export function ProjectWork({

@@ -151,7 +151,13 @@ function ChatCard({
         {error && <p className="px-4 pb-3 text-sm text-destructive-text">{error}</p>}
       </Card>
       <ChatAsks threadId={chat.id} />
-      <SuggestedGoals chatId={chat.id} goals={work.goals} held={!!paused} onChange={work.reload} />
+      <SuggestedGoals
+        chatId={chat.id}
+        goals={work.goals}
+        asking={work.asking}
+        held={!!paused}
+        onChange={work.reload}
+      />
     </div>
   )
 }
@@ -300,7 +306,7 @@ function AskCard({
 }: {
   ask: ChatAsk
   teammates: Teammate[]
-  onAnswered: () => unknown
+  onAnswered: (aside?: boolean) => unknown
 }) {
   const { me } = useDashboard()
   const tickets = useApi<Ticket[]>(
@@ -363,10 +369,10 @@ function AskCard({
           <TaskAnswer
             chatId={ask.thread.id}
             task={task}
-            onSent={onAnswered}
+            onSent={() => onAnswered()}
             onSetAside={async () => {
               await api(`/tickets/${ask.id}/resolve`, { body: { approved: false } })
-              await onAnswered()
+              await onAnswered(true)
             }}
           />
         )}
@@ -434,7 +440,7 @@ export function ChatAsks({ threadId }: { threadId: string }) {
   )
   const [at, setAt] = useState<string>()
   const [folded, setFolded] = useState(false)
-  const [resolved, setResolved] = useState<{ id: string; remaining: string[] }>()
+  const [resolved, setResolved] = useState<{ id: string; remaining: string[]; aside?: boolean }>()
   const list = asks.data ?? []
   if (asks.error)
     return (
@@ -456,7 +462,7 @@ export function ChatAsks({ threadId }: { threadId: string }) {
   )
     return (
       <div role="status" className="mb-2 flex items-center justify-between gap-2 px-2 text-sm">
-        <span>Answer sent</span>
+        <span>{resolved.aside ? 'Put on hold' : 'Answer sent'}</span>
         <Button variant="outline" size="xs" onClick={() => setResolved(undefined)}>
           Next request <ChevronRight />
         </Button>
@@ -516,8 +522,9 @@ export function ChatAsks({ threadId }: { threadId: string }) {
             key={ask.id}
             ask={ask}
             teammates={teammates}
-            onAnswered={() => {
-              if (list.length > 1) setResolved({ id: ask.id, remaining: list.map((a) => a.id) })
+            onAnswered={(aside) => {
+              if (list.length > 1)
+                setResolved({ id: ask.id, remaining: list.map((a) => a.id), aside })
               return asks.reload()
             }}
           />
