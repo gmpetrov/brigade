@@ -407,17 +407,19 @@ export async function focusThreadTab(
  * for a thread that never browsed. `wanted` false once they handed back meanwhile.
  */
 export async function openThreadPage(
-  target: BrowserOwner,
+  target: BrowserOwner & { oneThreadAtATime?: boolean },
   sessionId: string,
   wanted: () => boolean,
-) {
+): Promise<void> {
+  // One thread at a time: not while another one drives this browser, and none does meanwhile.
+  if (target.owner === 'profile' && target.oneThreadAtATime)
+    await exclusiveBrowsers.during(target.id, sessionId, () => reopen(target, sessionId, wanted))
+  else await reopen(target, sessionId, wanted)
+}
+
+async function reopen(target: BrowserOwner, sessionId: string, wanted: () => boolean) {
   const kind = target.owner ?? 'teammate'
   const user = ownerUser(target.id, kind)
-  if (kind === 'profile') {
-    // One thread at a time: another one drives this browser now.
-    const holder = exclusiveBrowsers.holder(target.id)
-    if (holder && holder !== sessionId) return
-  }
   await beforeStart()
   const tabsFile = threadTabsFile(user, sessionId)
   const { stdout } = await run('sudo', ['-n', '-u', user, 'cat', pagesFile(tabsFile)], {
@@ -448,6 +450,8 @@ export class BrowserExclusiveLock {
   private readonly holders = new Map<string, string>()
   private readonly waiters = new Map<string, Array<{ sessionId: string; wake: () => void }>>()
   private readonly writes = new Map<string, Promise<void>>()
+  /** Holds kept through `during`; `release`: nothing else of the session holds the profile. */
+  private readonly kept = new Map<string, { release: boolean }>()
 
   constructor(
     private readonly writeLock?: (profileId: string, sessionId: string | null) => Promise<void>,
@@ -471,6 +475,8 @@ export class BrowserExclusiveLock {
   async acquire(profileId: string, sessionId: string, timeoutMs = 60_000) {
     const current = this.holders.get(profileId)
     if (!current || current === sessionId) {
+      const kept = this.kept.get(profileId)
+      if (kept) kept.release = false
       this.holders.set(profileId, sessionId)
       await this.persist(profileId, sessionId)
       return
@@ -508,8 +514,34 @@ export class BrowserExclusiveLock {
     await (this.writes.get(profileId) ?? Promise.resolve())
   }
 
+  /**
+   * Hold the profile for the session through `work`, whatever its turns take and release meanwhile,
+   * and leave it as they want it. Not run (false) while another session has it: nobody waits here.
+   */
+  async during(profileId: string, sessionId: string, work: () => Promise<void>) {
+    const holder = this.holders.get(profileId)
+    if ((holder && holder !== sessionId) || this.kept.has(profileId)) return false
+    const kept = { release: !holder }
+    this.kept.set(profileId, kept)
+    this.holders.set(profileId, sessionId)
+    try {
+      await this.persist(profileId, sessionId)
+      await work()
+    } finally {
+      this.kept.delete(profileId)
+      if (kept.release) await this.release(profileId, sessionId)
+    }
+    return true
+  }
+
   release(profileId: string, sessionId: string): Promise<void> {
     if (this.holders.get(profileId) !== sessionId) return Promise.resolve()
+    const kept = this.kept.get(profileId)
+    if (kept) {
+      // Released once `during` is through.
+      kept.release = true
+      return Promise.resolve()
+    }
     const next = this.waiters.get(profileId)?.shift()
     if (next) {
       // Transfer ownership directly to the woken waiter before waking so no intervening acquire()

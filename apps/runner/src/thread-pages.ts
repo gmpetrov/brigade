@@ -78,6 +78,9 @@ export function trackPages(tabsFile: string, forgetMs = FORGET_MS) {
       const page = pages.find((other) => other.id === id)
       if (page) this.at(id, page.url)
     },
+    /** The thread closed this tab itself. */
+    forget,
+    /** The tab closed: by the page, a person or the browser quitting. */
     closed(id: string) {
       if (closing.has(id)) return
       const timer = setTimeout(() => forget(id), forgetMs)

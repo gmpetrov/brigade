@@ -717,11 +717,11 @@ async function start() {
             const { thread, memberId } = message
             threads.takeover(thread, memberId, message.interrupt)
             // Not waited for: Chrome may take a while, and control is theirs already.
-            if (!CLOUD || threads.othersInControl(memberId)) return
+            if (!CLOUD || !message.openPage) return
             const profile = thread.browserProfile
             void openThreadPage(
               profile
-                ? { id: profile.id, name: profile.name, owner: 'profile' }
+                ? { ...profile, owner: 'profile' }
                 : { id: thread.teammate.id, name: thread.teammate.name },
               thread.sessionId,
               () => threads.inControl(thread.sessionId),

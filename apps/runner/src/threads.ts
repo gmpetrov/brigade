@@ -1011,11 +1011,6 @@ export class Threads {
     )
   }
 
-  /** Whether someone other than this member has control of a thread here: the screen is theirs. */
-  othersInControl(memberId: string) {
-    return [...this.threads.values()].some((t) => t.takeover && t.takeover.memberId !== memberId)
-  }
-
   /** Whether a person has control of the thread now (a takeover). */
   inControl(sessionId: string) {
     return Boolean(this.threads.get(sessionId)?.takeover)

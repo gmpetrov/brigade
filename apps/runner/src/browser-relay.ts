@@ -117,6 +117,7 @@ function relay(client: WebSocket, upstream: WebSocket, options: RelayOptions = {
   const sessions = new Map<string, string>() // protocol session attached to one of those -> target id
   const pages = trackPages(tabsFile!) // their addresses, for when the browser is gone
   const methods = new Map<number, string>() // client request id -> method
+  const closes = new Map<number, string>() // client request id -> the tab it closes
   let creating = 0 // createTarget requests in flight
   let held: Message[] = [] // upstream messages held until they can be attributed
 
@@ -143,6 +144,9 @@ function relay(client: WebSocket, upstream: WebSocket, options: RelayOptions = {
     if (m.id !== undefined) {
       const method = methods.get(m.id)
       methods.delete(m.id)
+      const closed = closes.get(m.id)
+      closes.delete(m.id)
+      if (closed && !m.error) pages.forget(closed)
       if (method === 'Target.getTargets' && m.result?.targetInfos)
         m.result.targetInfos = m.result.targetInfos.filter(
           (t: { type: string; targetId: string; openerId?: string }) =>
@@ -173,7 +177,12 @@ function relay(client: WebSocket, upstream: WebSocket, options: RelayOptions = {
         })
         return
       case 'Target.detachedFromTarget':
-        if (!sessions.delete(p.sessionId)) return
+        {
+          // How a closed tab shows here: Playwright does not ask for targetDestroyed.
+          const target = sessions.get(p.sessionId)
+          if (!sessions.delete(p.sessionId)) return
+          if (target && ![...sessions.values()].includes(target)) pages.closed(target)
+        }
         return toClient(m)
       case 'Target.targetCreated':
       case 'Target.targetInfoChanged':
@@ -185,7 +194,8 @@ function relay(client: WebSocket, upstream: WebSocket, options: RelayOptions = {
         return toClient(m)
       case 'Page.frameNavigated': {
         const target = m.sessionId && sessions.get(m.sessionId)
-        if (target && owned.has(target) && !p.frame?.parentId) pages.at(target, p.frame?.url)
+        if (target && owned.has(target) && !p.frame?.parentId)
+          pages.at(target, `${p.frame?.url}${p.frame?.urlFragment ?? ''}`)
         return toClient(m)
       }
       case 'Page.navigatedWithinDocument': {
@@ -238,6 +248,7 @@ function relay(client: WebSocket, upstream: WebSocket, options: RelayOptions = {
       return deny('No such target')
     if (m.id !== undefined && m.method) methods.set(m.id, m.method)
     if (m.method === 'Target.createTarget') creating++
+    if (m.method === 'Target.closeTarget' && m.id !== undefined && target) closes.set(m.id, target)
     if (m.method === 'Page.bringToFront' && m.sessionId) pages.front(sessions.get(m.sessionId)!)
     toUpstream(m)
   }

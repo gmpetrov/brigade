@@ -57,9 +57,10 @@ test('a tab the thread closed is forgotten, one closed with its browser is kept'
   assert.deepEqual(readPages(tabs), [{ id: 'b', url: 'https://b.example/' }])
 })
 
-test('the relay keeps the address of the page when the browser quits', async (t) => {
+test('the relay forgets a page the thread closes, and keeps the one open when the browser quits', async (t) => {
   const { dir, tabs } = folder(t)
   let chrome: WebSocket | undefined
+  let created = 0
   const http = createServer((_req, res) => {
     const { port } = http.address() as { port: number }
     res.end(JSON.stringify({ webSocketDebuggerUrl: `ws://127.0.0.1:${port}/` }))
@@ -68,8 +69,9 @@ test('the relay keeps the address of the page when the browser quits', async (t)
   wss.on('connection', (ws) => {
     chrome = ws
     ws.on('message', (raw) => {
-      const { id } = JSON.parse(String(raw)) as { id: number }
-      ws.send(JSON.stringify({ id, result: { targetId: 'tab-1' } }))
+      const { id, method } = JSON.parse(String(raw)) as { id: number; method: string }
+      const result = method === 'Target.createTarget' ? { targetId: `tab-${++created}` } : {}
+      ws.send(JSON.stringify({ id, result }))
     })
   })
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
@@ -89,19 +91,26 @@ test('the relay keeps the address of the page when the browser quits', async (t)
   const client = new WebSocket(`ws+unix://${socket}:/`)
   await new Promise((resolve, reject) => client.once('open', resolve).once('error', reject))
   const closed = new Promise((resolve) => client.once('close', resolve))
-  client.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: {} }))
-  await until(
-    'the tab is the thread’s',
-    () => existsSync(tabs) && readFileSync(tabs, 'utf8').includes('tab-1'),
-  )
-
+  // As Chrome tells Playwright, which attaches to tabs without asking for targetDestroyed.
   const event = (method: string, params: object, sessionId?: string) =>
     chrome!.send(JSON.stringify({ method, params, sessionId }))
-  event('Target.attachedToTarget', {
-    sessionId: 's1',
-    targetInfo: { targetId: 'tab-1', type: 'page', url: 'about:blank' },
-  })
-  event('Page.frameNavigated', { frame: { id: 'tab-1', url: 'https://site.example/' } }, 's1')
+  const open = async (id: number, frame: object) => {
+    const tab = `tab-${id}`
+    client.send(JSON.stringify({ id, method: 'Target.createTarget', params: {} }))
+    await until(
+      `${tab} is the thread's`,
+      () => existsSync(tabs) && readFileSync(tabs, 'utf8').includes(tab),
+    )
+    event('Target.attachedToTarget', {
+      sessionId: `s${id}`,
+      targetInfo: { targetId: tab, type: 'page', url: 'about:blank' },
+    })
+    event('Page.frameNavigated', { frame: { id: tab, ...frame } }, `s${id}`)
+    await until(`${tab}'s address is kept`, () => readPages(tabs).at(-1)?.id === tab)
+  }
+  // A route in the address's fragment comes apart from it.
+  await open(1, { url: 'https://site.example/', urlFragment: '#/verify' })
+  assert.deepEqual(readPages(tabs), [{ id: 'tab-1', url: 'https://site.example/#/verify' }])
   // A frame inside the page is not the page.
   event(
     'Page.frameNavigated',
@@ -109,11 +118,16 @@ test('the relay keeps the address of the page when the browser quits', async (t)
     's1',
   )
   event('Page.navigatedWithinDocument', { frameId: 'tab-1', url: 'https://site.example/#q' }, 's1')
-  // Chrome quits: its tabs close, then its connection.
-  event('Target.targetDestroyed', { targetId: 'tab-1' })
+  await open(2, { url: 'https://dismissed.example/' })
+  client.send(
+    JSON.stringify({ id: 3, method: 'Target.closeTarget', params: { targetId: 'tab-2' } }),
+  )
+  event('Target.detachedFromTarget', { sessionId: 's2', targetId: 'tab-2' })
+  await until('the closed page is forgotten', () => readPages(tabs).length === 1)
+  // Chrome quits: it lets go of its tabs, then of the connection.
+  event('Target.detachedFromTarget', { sessionId: 's1', targetId: 'tab-1' })
   chrome!.close()
   await closed
-  assert.deepEqual(JSON.parse(readFileSync(tabs, 'utf8')), [])
   assert.deepEqual(readPages(tabs), [{ id: 'tab-1', url: 'https://site.example/#q' }])
 })
 

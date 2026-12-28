@@ -371,6 +371,4 @@ test("a person in control holds the teammate's browser and the thread's shared o
     { id: 'mark', owner: 'teammate' },
     { id: 'reddit', owner: 'profile' },
   ])
-  assert.equal(t.threads.othersInControl('m1'), false)
-  assert.equal(t.threads.othersInControl('m2'), true)
 })
