@@ -399,6 +399,12 @@ export const ThreadSpec = z.object({
       number: z.object({ label: z.string(), unit: z.string().nullable() }).nullable(),
     })
     .nullish(),
+  /**
+   * Its starter turned Auto-merge on and may merge (docs/decisions.md): Brigade merges the thread's
+   * pull requests once they are ready, so its teammates say so rather than offer a merge button.
+   * Older APIs leave it out: off.
+   */
+  autoMerge: z.boolean().default(false),
   /** Set when the teammate is granted a GitHub connection: its repositories through git. */
   git: GitAccess.optional(),
   /**

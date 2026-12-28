@@ -1021,14 +1021,18 @@ fingerprint>"`, sending the page `no-store`, and adds a bridge script first in i
   for themselves (`Member.autoMerge`, off by default). When a teammate's turn ends, Brigade looks at the pull
   requests teammates opened in that member's threads (that thread, its children, or reviewed there): once the
   thread is done with nothing asked (a child's, once its report reached its parent and the parent is done too), no
-  review is starting or under way, its latest review (if any) approved its head, and on GitHub it is open, no draft,
-  without a failed check, it is set merging (`PullRequest.autoMergeAt`) and merges once its checks pass, as a merge
-  a person asked for. One that conflicts goes back to its author as a person's merge does (`resolving`, three
-  turns at most, then a ticket), and is not in Needs you meanwhile; once resolved, it merges when the resolution
-  kept its approval, else it waits on its review again, which the reviewer's look at the resolution is, and merges
-  once that review approves its head. Otherwise it never goes back to the author nor opens a ticket: failed
-  checks, a rule GitHub enforces, its thread back at work or two hours without GitHub allowing it, and it waits on
-  a person again (`pull_request.auto_merge_stopped`). It does not reach pull requests that already
+  review is starting or under way, its latest review (if any) approved its head, and on GitHub it is open and no draft,
+  it is set merging (`PullRequest.autoMergeAt`) and merges once its checks pass, as a merge a person asked for.
+  One that conflicts or fails a check goes back to its author as a person's merge does (`resolving`, three turns at
+  most for the pull request, then a ticket), and is not in Needs you meanwhile; once fixed, it merges when the fix
+  kept its approval, else it waits on its review again, which the reviewer's look at the fix is, and merges once
+  that review approves its head. An author that pushes nothing leaves it to a person, with a ticket, unless its
+  failed checks were run again and no longer fail. Failed checks went to nobody at first: the merge turned itself
+  off with only an audit entry, and a pull request held by a flaky test sat there until the person asked why. The
+  cost is a few turns spent on failures the pull request did not cause. Anything else never goes back to the author
+  nor opens a ticket: a rule GitHub enforces, its thread back at work or two hours without GitHub allowing it, and
+  it waits on a person again (`pull_request.auto_merge_stopped`). Teammates are told when it is on
+  (`ThreadSpec.autoMerge`), and offer no merge button for what merges on its own. It does not reach pull requests that already
   waited when it was turned on, until their thread's next turn ends. Checks it cannot read are never taken for
   checks that passed: GitHub failing to list them, it tries again; without the GitHub app's Checks permission, it
   never merges on its own.

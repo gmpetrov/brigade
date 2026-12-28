@@ -93,7 +93,7 @@ export async function loadThread(db: ScopedDb, id: string) {
       computer: true,
       teammates: { include: { teammate: true }, orderBy: { joinedAt: 'asc' } },
       parent: { select: { id: true, title: true, parentId: true } },
-      startedBy: { select: { suggestions: true } },
+      startedBy: { select: { suggestions: true, autoMerge: true, role: true } },
     },
   })
   if (!thread) throw new HTTPException(404, { message: 'Thread not found' })
@@ -626,6 +626,11 @@ export async function specFor(
       thread.origin === 'member' &&
       !playbook &&
       thread.startedBy.suggestions,
+    // Whose pull requests merge on their own (autoMergeHold): owners and admins who turned it on.
+    // Older runners ignore it, and offer the merge button.
+    autoMerge:
+      thread.startedBy.autoMerge &&
+      (thread.startedBy.role === 'owner' || thread.startedBy.role === 'admin'),
     starter: teammate.id === thread.teammateId,
     teammates: thread.teammates.map((t) => ({ id: t.teammate.id, name: t.teammate.name })),
     // In its pass, Chief brings nobody in.

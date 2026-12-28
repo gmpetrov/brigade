@@ -22,7 +22,7 @@ import {
   piToolProxy,
 } from '../src/harness/antigravity-tools.js'
 import { EventMapper } from '../src/harness/events.js'
-import { piMcpServer } from '../src/harness/index.js'
+import { agentKey, piMcpServer } from '../src/harness/index.js'
 import { createLocalSandboxSession, freePort } from '../src/harness/local-sandbox.js'
 import { capTextOutput, capToolOutput, TOOL_OUTPUTS_DIR } from '../src/harness/output-cap.js'
 import {
@@ -907,4 +907,24 @@ test('end-to-end Pi turn: defers non-core Brigade tools and Browser MCP, discove
     await rm(configDir, { recursive: true, force: true })
     await rm(workDir, { recursive: true, force: true })
   }
+})
+
+test('with Auto-merge on, teammates say the pull request merges by itself instead of a button', () => {
+  const memory = {
+    dir: '/work',
+    workspace: layerMemory('', 'workspace'),
+    project: layerMemory('', 'project'),
+    teammate: layerMemory('', 'teammate'),
+  }
+  const told = (autoMerge?: boolean) =>
+    instructions(sampleSpec({ autoMerge }), memory, '/lib', { ready: true })
+  assert.match(told(true), /Auto-merge is on for this thread/)
+  assert.match(told(true), /Merge a ready PR that Auto-merge left: `\[merge\] Merge #158`/)
+  for (const off of [told(false), told()]) {
+    assert.doesNotMatch(off, /Auto-merge/)
+    assert.match(off, /- Merge a ready PR: `\[merge\] Merge #158`/)
+  }
+  // Turned on or off in Preferences, it reaches a session under way from its next turn.
+  assert.notEqual(agentKey(sampleSpec({ autoMerge: true })), agentKey(sampleSpec()))
+  assert.equal(agentKey(sampleSpec({ autoMerge: false })), agentKey(sampleSpec()))
 })

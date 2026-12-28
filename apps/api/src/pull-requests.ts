@@ -1219,7 +1219,7 @@ export async function stopMerge(scope: WorkspaceScope, repo: string, number: num
     })
   await db.pullRequest.updateMany({
     where: { id: row.id },
-    data: { mergeStatus: 'none', autoMergeAt: null, note: null },
+    data: { mergeStatus: 'none', autoMergeAt: null, round: 0, note: null },
   })
   await closeTickets(db, row.id)
   await audit({
@@ -1294,6 +1294,10 @@ const fixAsk =
       '',
       `${author}, ${ask} Push to \`${row.headRef}\`. ` +
         'When you are done, Brigade merges it once GitHub allows it. ' +
+        'If the cause is outside this pull request (it fails on ' +
+        `\`${row.baseRef}\` too, or a flaky test), merge \`${row.baseRef}\` in if it is fixed there, ` +
+        'or run the check again if you can. If you cannot get it to pass, say why in your reply and ' +
+        'push nothing: a person decides. Never skip or weaken a check to get it merged. ' +
         'Do not mention other teammates in your reply.',
     ].join('\n')
 
@@ -1303,10 +1307,15 @@ async function waiting(db: ScopedDb, row: MergeRow, note: string, ticket = false
   if (ticket) await ticketFor(db, row, note)
 }
 
+/** How the note of a pull request sent back for its failed checks starts. */
+const CHECKS_FAILED = 'checks failed'
+const failedNames = (checks: CheckRun[]) => checks.map((c) => c.name).join(', ')
+
 /**
  * The author's turn to resolve conflicts (or fix failed checks) ended: now it merges, once
  * GitHub allows it. Nothing pushed means it could not, and said why in its reply: a person
- * decides. resolveFromSha holds the head it started from.
+ * decides, unless its failed checks were run again and no longer fail. resolveFromSha holds the
+ * head it started from.
  *
  * A review that approved it must still stand for what merges (approvalAfter): when what the
  * author pushed left the lines the pull request itself adds and removes as the approval read
@@ -1322,13 +1331,24 @@ async function resolverDone(db: ScopedDb, scope: Scope, row: MergeRow) {
     await claim(db, row, { mergeStatus: 'none', autoMergeAt: null, state: stateOf(p), note: null })
     return
   }
-  if (p.head.sha === row.resolveFromSha)
-    return stop(
-      db,
-      scope,
-      row,
-      'Nothing was pushed to resolve the conflicts: read the reply in the thread',
-    )
+  if (p.head.sha === row.resolveFromSha) {
+    if (!row.note?.startsWith(CHECKS_FAILED))
+      return stop(
+        db,
+        scope,
+        row,
+        'Nothing was pushed to resolve the conflicts: read the reply in the thread',
+      )
+    const checks = await checksOf(gh, row.repository, p.head.sha, { strict: true })
+    const failed = checks.filter((c) => c.status === 'failure')
+    if (failed.length)
+      return stop(
+        db,
+        scope,
+        row,
+        `Checks still fail (${failedNames(failed)}) and nothing was pushed: read the reply in the thread`,
+      )
+  }
   const auto = row.autoMergeAt !== null
   const approval = await approvalAfter(db, gh, row, p)
   const checked = (data: Prisma.InputJsonObject) =>
@@ -1754,7 +1774,7 @@ async function askLook(
     (row.authorTeammateId &&
       (await db.teammate.findFirst({ where: { id: row.authorTeammateId } }))?.name) ||
     'Its author'
-  const fixed = row.note?.startsWith('checks failed')
+  const fixed = row.note?.startsWith(CHECKS_FAILED)
     ? 'fixed its failing checks'
     : `resolved its conflicts with \`${p.base.ref}\``
   const files = look.files ?? []
@@ -1939,9 +1959,9 @@ const mergeAskedAt = async (db: ScopedDb, id: string) =>
 
 /**
  * Merge a pull request a person asked to merge, or Auto-merge set merging, as soon as GitHub
- * allows it. Checked when it is ready and every minute after. Conflicts go back to its author
- * either way; otherwise an auto-merge gives up, back to waiting on a person, where a person's
- * merge would send it back to its author (failed checks) or ask them. A person's merge also
+ * allows it. Checked when it is ready and every minute after. Conflicts and failed checks go back
+ * to its author either way (sendBack); otherwise an auto-merge gives up, back to waiting on a
+ * person, where a person's merge would ask them. A person's merge also
  * goes by its review (reviewHold): it waits for a review under way, such as its reviewer's look
  * at a conflict resolution, and stops when its latest verdict does not hold for its head.
  */
@@ -2005,10 +2025,8 @@ async function advanceMerge(scope: Scope, id: string, now = new Date()) {
   )
   if (!checks) return autoMergeOff(db, scope, row, 'the GitHub app may not read its check runs')
   const failed = checks.filter((c) => c.status === 'failure')
-  if (auto && failed.length)
-    return autoMergeOff(db, scope, row, `checks failed (${failed.map((c) => c.name).join(', ')})`)
   if (failed.length) {
-    const note = `checks failed (${failed.map((c) => c.name).join(', ')})`
+    const note = `${CHECKS_FAILED} (${failedNames(failed)})`
     return sendBack(
       db,
       scope,
@@ -2342,10 +2360,11 @@ async function autoMergeOff(db: ScopedDb, scope: Scope, row: MergeRow, reason: s
 
 /**
  * Set a pull request merging on its own, for its thread's member's Auto-merge, when it is
- * ready: what Brigade knows holds it nowhere (autoMergeHold), and on GitHub it is open, no
- * draft, without a failed check. Then it merges once its checks pass, as a merge a person asked
- * for does; one that conflicts goes back to its author to resolve first (advanceMerge). Whether
- * it was set merging.
+ * ready: what Brigade knows holds it nowhere (autoMergeHold), and on GitHub it is open and no
+ * draft. Then it merges once its checks pass, as a merge a person asked for does; one that
+ * conflicts or fails a check goes back to its author first (advanceMerge). Its rounds go on
+ * counting from one time it is set merging to the next (a fix its reviewer looked at in between),
+ * so its author gets MAX_ROUNDS turns in all until a person steps in. Whether it was set merging.
  */
 export async function autoMerge(scope: Scope, id: string, now = new Date()) {
   const db = scoped(scope)
@@ -2357,14 +2376,16 @@ export async function autoMerge(scope: Scope, id: string, now = new Date()) {
   if (stateOf(p) !== 'open' || p.draft) return false
   if (autoMergeHold(row, now, p.head.sha)) return false
   const checks = await checksOf(gh, row.repository, p.head.sha, { strict: true })
-  if (checks.some((c) => c.status === 'failure')) return false
+  // A person stopped its merge (stopMerge, its rounds back to none) after its author was asked to
+  // fix this very commit: not asked again until something is pushed.
+  const stopped = row.round === 0 && row.resolveFromSha === p.head.sha
+  if (stopped && checks.some((c) => c.status === 'failure')) return false
   const { count } = await db.pullRequest.updateMany({
     where: { id: row.id, state: 'open', mergeStatus: 'none' },
     data: {
       mergeStatus: 'merging',
       autoMergeAt: now,
       requestedByMemberId: row.session!.startedBy.id,
-      round: 0,
       note: 'Merging once its checks pass',
     },
   })
