@@ -417,7 +417,7 @@ export async function createInstallation(
 }
 
 /** What it made from its settings: its actions, skill pack, triggers and schedules. */
-async function removeParts(db: ScopedDb, scope: Scope, id: string) {
+async function removeParts(db: ScopedDb, id: string) {
   const removed = await deleteTriggers(db, { playbookInstallationId: id })
   await db.schedule.deleteMany({ where: { playbookInstallationId: id } })
   await db.skillPack.deleteMany({ where: { playbookInstallationId: id } })
@@ -440,7 +440,7 @@ export async function buildParts(db: ScopedDb, scope: Installer, id: string) {
   if (!teammate) throw new HTTPException(404, { message: 'Teammate not found' })
   const active = installation.status === 'active'
   const actor: Actor = { type: 'member', id: scope.memberId }
-  const before = await removeParts(db, scope, id)
+  const before = await removeParts(db, id)
   const connectionIds = new Set<string>()
   try {
     if (manifest.actions.length)
@@ -530,7 +530,7 @@ export async function buildParts(db: ScopedDb, scope: Installer, id: string) {
     // Subscribe the vendors now, so a refusal is the installer's to see.
     for (const connectionId of connectionIds) await syncConnection(scope, connectionId)
   } catch (error) {
-    await resync(scope, [...before, ...(await removeParts(db, scope, id))])
+    await resync(scope, [...before, ...(await removeParts(db, id))])
     if (error instanceof HTTPException) throw error
     if (error instanceof SubscribeError) throw new HTTPException(400, { message: error.message })
     throw error
@@ -651,7 +651,7 @@ export async function upgradeSetup<T extends { id: string; version: string; stat
       manifest.settings.some((s) => s.key === key),
     ),
   )
-  await resync(scope, await removeParts(db, scope, installation.id))
+  await resync(scope, await removeParts(db, installation.id))
   await db.playbookInstallation.updateMany({
     where: { id: installation.id },
     data: {

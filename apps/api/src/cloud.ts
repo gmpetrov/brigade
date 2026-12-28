@@ -1071,7 +1071,7 @@ const RUNNER_REINSTALL_EVERY_MS = 60 * 60_000
 async function startRunnerService(computer: Computer, ref: ComputerRef) {
   // Its status just changed: its runner may still be on its way.
   if (Date.now() - computer.updatedAt.getTime() < RUNNER_LOST_MS) return
-  const { runnerStarted, runnerReinstalled, runnerStarting } = state()
+  const { runnerStarted, runnerStarting } = state()
   if (Date.now() - (runnerStarted.get(computer.id) ?? 0) < RUNNER_START_EVERY_MS) return
   // A reinstall can take boat's whole 10 minutes for a command: the next one waits for it (the
   // script also takes a lock on the computer, for a hub that restarted meanwhile).

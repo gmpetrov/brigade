@@ -8,7 +8,6 @@
 // deadline, through an approval ticket. What went out is data too (outputs), and its number is a
 // goal's measurements in one of its threads, else the values its teammate declares.
 import {
-  ACTION_SOURCE,
   ACTIONS_PER_MISSION,
   actionDroppedMessage,
   actionMessage,

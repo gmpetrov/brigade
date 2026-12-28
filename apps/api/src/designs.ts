@@ -13,7 +13,6 @@ import {
   DESIGN_THUMBNAIL,
   Choices,
   DesignBoard,
-  designBoards,
   designFolderOf,
   DesignKnobs,
   designOptionsOf,

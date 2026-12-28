@@ -51,7 +51,6 @@ export function leases(
 ) {
   return async <T>(key: string, work: (signal: AbortSignal) => Promise<T>): Promise<T> => {
     let confirmed = clock.now()
-    const until = () => new Date(clock.now() + LEASE_MS)
     await db.connectorLease.deleteMany({ where: { key, until: { lt: new Date(confirmed) } } })
     try {
       await db.connectorLease.create({

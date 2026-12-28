@@ -1406,7 +1406,7 @@ function approvalAsk(toolName: string) {
   return null
 }
 
-function toolSummary(toolName: string, input: unknown) {
+function toolSummary(input: unknown) {
   const i = (input ?? {}) as Record<string, unknown>
   // An App catalog's call (<app>_run) reads as the operation it calls.
   const value =
@@ -1956,7 +1956,7 @@ function activityLabel(group: ActivityItem[]) {
  */
 function stepSummary(toolName: string, input: unknown) {
   const command = (input as { command?: unknown } | null)?.command
-  return typeof command === 'string' ? commandSummary(command) : toolSummary(toolName, input)
+  return typeof command === 'string' ? commandSummary(command) : toolSummary(input)
 }
 
 /** The step happening now, under a live group's line. */
@@ -4438,7 +4438,7 @@ function ApprovalCard({
             : (approvalAsk(item.toolName) ?? (
                 <>
                   Allow <code className="font-mono text-sm">{item.toolName}</code>{' '}
-                  {toolSummary(item.toolName, item.input)}?
+                  {toolSummary(item.input)}?
                 </>
               ))}
         </div>

@@ -7,7 +7,7 @@
 // firings it missed, and the ticket closes once none of its routines waits any more.
 import { billingEnabled } from './billing.js'
 import { cloudAvailable } from './cloud.js'
-import { prisma, scoped, type Scope } from './db.js'
+import { prisma, type Scope } from './db.js'
 import type { Schedule, Teammate } from './generated/prisma/client.js'
 import { hubs } from './hub.js'
 import { fire, localTime } from './schedules.js'

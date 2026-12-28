@@ -24,8 +24,6 @@ export const SIDE_CHATS_MAX = 20
 /** The parent's events read for the digest at most: its latest, after its last finished turn. */
 const DIGEST_EVENTS = 400
 
-const isAdmin = (scope: WorkspaceScope) => scope.role === 'owner' || scope.role === 'admin'
-
 /** "Side chat", then "Side chat 2"…: the next free number among the thread's. */
 export function sideChatTitle(taken: string[]) {
   const used = new Set(taken)

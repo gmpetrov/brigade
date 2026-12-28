@@ -6,7 +6,7 @@ import { SEND_LATER_MAX_DAYS, emailTitle } from '@brigade/contracts'
 import { z } from 'zod'
 import { EMAIL_PLAN_REQUIRED, planEntitled } from '../billing.js'
 import { prisma, scoped, type ScopedDb } from '../db.js'
-import { boxKey, newAlias, senderOfBox, variantLocal } from '../mail/addresses.js'
+import { boxKey, newAlias, variantLocal } from '../mail/addresses.js'
 import { awaitMail } from '../mail/inbound.js'
 import { addressOf, bareAddress } from '../mail/names.js'
 import { UNDO_SECONDS, whenToReply } from '../mail/guidance.js'
@@ -172,7 +172,7 @@ const Send = z.object({
     ),
 })
 
-async function draftOf(db: ScopedDb, input: z.infer<typeof Send>): Promise<Draft> {
+async function draftOf(input: z.infer<typeof Send>): Promise<Draft> {
   return {
     to: input.to,
     ...(input.cc ? { cc: input.cc } : {}),
@@ -543,7 +543,7 @@ export const email: ConnectorDefinition = {
         }`,
       check: async (ctx, i) => {
         const { db, address, thread } = await context(ctx)
-        return checkDraft(db, { address, thread, draft: await draftOf(db, i) })
+        return checkDraft(db, { address, thread, draft: await draftOf(i) })
       },
       run: async (ctx, i) => {
         const { db, address, thread } = await context(ctx)
@@ -551,7 +551,7 @@ export const email: ConnectorDefinition = {
           address,
           thread,
           teammateId: ctx.teammateId ?? thread.teammateId,
-          draft: await draftOf(db, i),
+          draft: await draftOf(i),
           callId: ctx.callId,
           ...(ctx.approvedByMemberId ? { approvedByMemberId: ctx.approvedByMemberId } : {}),
         })

@@ -50,7 +50,7 @@ import {
 import { looksTaken, reviewUnderWay } from './review-state.js'
 import { usableAccounts } from './routes/accounts.js'
 import type { WorkspaceScope } from './scope.js'
-import { loadThread, type LoadedThread } from './thread-spec.js'
+import { loadThread } from './thread-spec.js'
 import { startThread } from './work.js'
 
 /** How much of the request that started the author's thread the reviewer reads. */

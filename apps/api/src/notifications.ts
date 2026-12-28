@@ -37,7 +37,6 @@ import { waitingNow } from './pull-requests.js'
 import { rootOf } from './thread-root.js'
 import { sendPush, type Vapid } from './web-push.js'
 
-const SWEEP_MS = 30_000
 /** A Needs you item waits this long before it is sent: most settle sooner. */
 const SETTLE_MS = 60_000
 /** One reminder for an item still waiting this long after its push. */
@@ -519,7 +518,7 @@ export async function workspaceItems(scope: Scope, members: Recipient[], now: Da
 
 /**
  * One pass over every member with a device that receives pushes (in one organization: tests),
- * every SWEEP_MS (src/jobs.ts).
+ * every 30 seconds (src/jobs.ts).
  */
 export async function sweep(now = new Date(), organizationId?: string) {
   const keys = vapid()
