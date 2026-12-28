@@ -1097,14 +1097,23 @@ async function stop(db: ScopedDb, scope: Scope, row: MergeRow, note: string) {
   })
 }
 
-/** Move the merge on only from the state it was read in, so two events never both act. */
+/**
+ * Move the merge on only from the state it was read in, so two events never both act: a check
+ * that read it before a person stopped it, or before it was set merging anew, changes nothing.
+ */
 async function claim(
   db: ScopedDb,
   row: MergeRow,
   data: Parameters<ScopedDb['pullRequest']['updateMany']>[0]['data'],
 ) {
   const { count } = await db.pullRequest.updateMany({
-    where: { id: row.id, mergeStatus: row.mergeStatus, round: row.round },
+    where: {
+      id: row.id,
+      mergeStatus: row.mergeStatus,
+      round: row.round,
+      autoMergeAt: row.autoMergeAt,
+      resolveFromSha: row.resolveFromSha,
+    },
     data,
   })
   return count === 1
@@ -1214,6 +1223,9 @@ export async function previewPull(
 const stoppedAt = (row: { round: number; resolveFromSha: string | null }, head: string) =>
   row.round === 0 && row.resolveFromSha === head
 
+/** How long a stop waits for GitHub to say which commit it stops at. */
+const STOP_READ_MS = 5_000
+
 /** Stop a merge where it is. The author finishes the turn it is in. */
 export async function stopMerge(scope: WorkspaceScope, repo: string, number: number) {
   const db = scoped(scope)
@@ -1225,20 +1237,29 @@ export async function stopMerge(scope: WorkspaceScope, repo: string, number: num
     throw new HTTPException(403, {
       message: 'Only the member who asked to merge it, or an admin, can stop it',
     })
+  // The commit it is stopped at (stoppedAt), read first and written with the stop: a turn ending
+  // between the two would send it back again. GitHub slow or failing never holds the stop.
+  const head = await Promise.race([
+    github(db, scope, row.repository)
+      .then((gh) => pullOf(gh, row.repository, row.number))
+      .then((p) => p.head.sha),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('GitHub took too long')), STOP_READ_MS).unref?.(),
+    ),
+  ]).catch((error: unknown) => {
+    console.warn(`${ref(row)}: stopped at an unknown commit: ${String(error)}`)
+    return null
+  })
   await db.pullRequest.updateMany({
     where: { id: row.id },
-    data: { mergeStatus: 'none', autoMergeAt: null, round: 0, note: null },
+    data: {
+      mergeStatus: 'none',
+      autoMergeAt: null,
+      round: 0,
+      note: null,
+      ...(head ? { resolveFromSha: head } : {}),
+    },
   })
-  // Stopped first, whatever GitHub answers; then the commit it was stopped at (stoppedAt).
-  await github(db, scope, row.repository)
-    .then((gh) => pullOf(gh, row.repository, row.number))
-    .then((p) =>
-      db.pullRequest.updateMany({
-        where: { id: row.id, round: 0 },
-        data: { resolveFromSha: p.head.sha },
-      }),
-    )
-    .catch((error) => console.warn(`${ref(row)}: stopped at an unknown commit: ${String(error)}`))
   await closeTickets(db, row.id)
   await audit({
     ...scope,
@@ -1288,7 +1309,8 @@ async function sendBack(
   const author = row.authorTeammateId
     ? await db.teammate.findFirst({ where: { id: row.authorTeammateId, archivedAt: null } })
     : null
-  if (!author || !row.sessionId || row.round >= MAX_ROUNDS) return stop(db, scope, row, note)
+  if (!author || !row.sessionId || row.round >= MAX_ROUNDS)
+    return (await claim(db, row, { note })) ? stop(db, scope, row, note) : undefined
   if (
     !(await claim(db, row, {
       mergeStatus: 'resolving',

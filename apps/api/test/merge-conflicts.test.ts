@@ -1078,6 +1078,69 @@ describe('a merge that conflicts', { skip: !database && 'no database answers' },
     }
   })
 
+  test('checks read before a person stopped the merge send nothing back after', async () => {
+    const { advanceMerges } = await import('../src/pull-requests.js')
+    const thread = await opened(30)
+    pushed(30, 'x1', asOpened)
+    checks.set('x1', 'pending')
+    await turnEnded(thread)
+    const before = (await row(30)).autoMergeAt
+    // A poll that read the pull request waits on GitHub, which then answers that a check failed.
+    const fake = globalThis.fetch
+    let reached = () => {}
+    let release = () => {}
+    const reading = new Promise<void>((resolve) => (reached = resolve))
+    const released = new Promise<void>((resolve) => (release = resolve))
+    let held = false
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (!held && String(url).includes('/commits/x1/check-runs')) {
+        held = true
+        reached()
+        await released
+        return Response.json({
+          check_runs: [
+            { name: 'test', status: 'completed', conclusion: 'failure', html_url: null },
+          ],
+        })
+      }
+      return fake(url, init)
+    }) as typeof fetch
+    try {
+      const poll = advanceMerges(ids.workspace)
+      await reading
+      // Meanwhile the person stops it, and another turn sets it merging again.
+      await stopped(30)
+      assert.equal((await row(30)).resolveFromSha, 'x1', 'stopped with its commit')
+      await turnEnded(thread)
+      assert.equal((await row(30)).mergeStatus, 'merging')
+      assert.notDeepEqual((await row(30)).autoMergeAt, before)
+      release()
+      await poll
+    } finally {
+      release()
+      globalThis.fetch = fake
+    }
+    assert.equal((await prompts(thread)).length, 0)
+    assert.equal((await row(30)).mergeStatus, 'merging')
+    assert.equal((await row(30)).round, 0)
+  })
+
+  test('a stop GitHub does not answer still stops the merge', async () => {
+    const thread = await opened(31)
+    pushed(31, 'y1', asOpened)
+    checks.set('y1', 'pending')
+    await turnEnded(thread)
+    const fake = globalThis.fetch
+    globalThis.fetch = (async () =>
+      Response.json({ message: 'Server Error' }, { status: 502 })) as typeof fetch
+    try {
+      await stopped(31)
+    } finally {
+      globalThis.fetch = fake
+    }
+    assert.equal((await row(31)).mergeStatus, 'none')
+  })
+
   test('a check that failed before the turn ended goes back too', async () => {
     const thread = await opened(21)
     pushed(21, 'q1', asOpened)
