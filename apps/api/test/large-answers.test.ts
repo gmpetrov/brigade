@@ -75,16 +75,25 @@ const LISTINGS = {
 }
 const small = { items: [1, 2, 3] }
 
+const SECRET = 'abc123.def456'
+const refusal = {
+  content: [{ type: 'text', text: `Bearer ${SECRET} "no" ${'no '.repeat(500_000)}` }],
+  isError: true,
+}
+
 /** How the server answers its tool, by the tool's name. */
 const results: Record<string, unknown> = {
   listings: { structuredContent: LISTINGS },
   few: { structuredContent: small },
   export: { structuredContent: LISTINGS },
-  refuses: { isError: true, content: [{ type: 'text', text: 'no '.repeat(500_000) }] },
+  denies: refusal,
+  refuses: refusal,
 }
 
 type Mode = 'json' | 'stream' | 'cut'
 let mode: Mode = 'stream'
+/** Sent on the stream before the answer to a call. */
+let notified = ''
 /** Runs as the server gets a call of its tool. */
 let called = () => {}
 /** The older transport's one stream, which every answer comes on. */
@@ -112,13 +121,16 @@ async function respond(
         ? {
             tools: Object.keys(results).map((name) => ({
               name,
-              annotations: { readOnlyHint: name !== 'export' },
+              annotations: { readOnlyHint: !['export', 'denies'].includes(name) },
             })),
           }
         : results[message.params.name]
   const text = JSON.stringify({ jsonrpc: '2.0', id: message.id, result })
+  const first =
+    notified && message.method === 'tools/call' ? `event: message\ndata: ${notified}\n\n` : ''
   if (stream) {
     res.writeHead(202).end()
+    stream.write(first)
     return stream.write(`event: message\ndata: ${text}\n\n`)
   }
   if (mode === 'json') {
@@ -128,7 +140,7 @@ async function respond(
   res.writeHead(200, { 'content-type': 'text/event-stream' })
   const at = text.indexOf(',') + 1
   const bytes = Buffer.from(
-    `: hello\r\n\r\nevent: message\r\nid: 1\r\ndata: ${text.slice(0, at)}\r\ndata: ${text.slice(at)}\r\n\r\n`,
+    `${first}: hello\r\n\r\nevent: message\r\nid: 1\r\ndata: ${text.slice(0, at)}\r\ndata: ${text.slice(at)}\r\n\r\n`,
   )
   const until = mode === 'cut' && message.method === 'tools/call' ? bytes.length / 2 : bytes.length
   for (let from = 0; from < until; from += 7001) res.write(bytes.subarray(from, from + 7001))
@@ -261,15 +273,106 @@ test('the older transport sends its large answers to storage too', async () => {
   }
 })
 
-test("a tool's large error is the error its runner throws, cut short", async () => {
-  mode = 'stream'
-  const large = await ask('refuses')
+test("a tool's large error is thrown, redacted and cut short, and nothing is kept", async () => {
+  const before = await kept()
+  for (mode of ['json', 'stream'] as const)
+    await assert.rejects(ask('refuses'), (error: Error) => {
+      assert.ok(error.message.startsWith('Bearer [redacted] "no" no'), error.message.slice(0, 80))
+      assert.ok(error.message.length <= 10_000)
+      return true
+    })
+  assert.deepEqual(await kept(), before)
+})
+
+test('a large notification before the answer is passed over, on both transports', async () => {
+  const before = await kept()
+  const log = 'x'.repeat(1_100_000)
+  try {
+    for (const message of [
+      { jsonrpc: '2.0', method: 'notifications/message', params: { data: log } },
+      // What it is comes last, and it holds what an answer does.
+      { params: { data: log, id: 2, result: {} }, id: 2, method: 'sampling/createMessage' },
+      { result: { data: log }, id: 99 },
+    ]) {
+      notified = JSON.stringify(message)
+      mode = 'stream'
+      assert.deepEqual(await ask('few'), small)
+      try {
+        const answer = await callMcpTool(
+          (u, init) => fetch(u, init),
+          { url: url(), transport: 'sse' },
+          'few',
+          {},
+          storeAnswerOf(scope, sessionId),
+        )
+        assert.deepEqual(answer, small)
+      } finally {
+        stream = undefined
+      }
+    }
+  } finally {
+    notified = ''
+  }
+  assert.deepEqual(await kept(), before)
+})
+
+/** Calls a tool of a server whose answer to it is `respond`'s. */
+const callWith = (respond: () => Response, store?: ReturnType<typeof storeAnswerOf>) =>
+  callMcpTool(
+    async (_url, init) => {
+      const message = JSON.parse(init!.body as string)
+      if (message.id === undefined) return new Response(null, { status: 202 })
+      return message.method === 'tools/call'
+        ? respond()
+        : Response.json({ id: message.id, result: {} })
+    },
+    { url: 'https://mcp.example.com/mcp' },
+    'any',
+    {},
+    store,
+  )
+const streamOf = (chunks: string[]) =>
+  new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk))
+      controller.close()
+    },
+  })
+const inChunks = (text: string) => text.match(/[^]{1,16384}/g)!
+
+test('a large answer counts whatever its HTTP status; another body is the refusal', async () => {
+  const value = 'x'.repeat(1_100_000)
+  const answer = JSON.stringify({ result: { structuredContent: value }, id: 2 })
+  const store = storeAnswerOf(scope, sessionId)
+  const refused = (body: string) =>
+    callWith(() => new Response(streamOf(inChunks(body)), { status: 403 }), store)
+  const large = await refused(answer)
   assert.ok(large instanceof KeptApart)
   const text = Buffer.concat(await textOf(large.stored)).toString()
-  assert.throws(
-    () => outputOfStored(text, 'rpc'),
-    (error: Error) => error.message.startsWith('no no') && error.message.length <= 10_000,
-  )
+  assert.equal(outputOfStored(text, large.stored.kind), value)
+  const before = await kept()
+  await assert.rejects(refused(`<html>${value}`), /^Error: 403: <html>x+$/)
+  assert.deepEqual(await kept(), before)
+})
+
+test('an event past the limit is never read whole, wherever its end comes', async () => {
+  const event = (size: number) =>
+    `data: ${JSON.stringify({ id: 2, result: { structuredContent: 'x'.repeat(size) } })}`
+  const asked = (chunks: string[], store?: ReturnType<typeof storeAnswerOf>) =>
+    callWith(
+      () => new Response(streamOf(chunks), { headers: { 'content-type': 'text/event-stream' } }),
+      store,
+    )
+  const store = storeAnswerOf(scope, sessionId)
+  const large = event(1_100_000)
+  for (const chunks of [
+    [`${large}\n\n`],
+    [large, '\n\n'],
+    [`${large}\n`, '\n'],
+    [large.slice(0, 1_000_000), `${large.slice(1_000_000)}\n\n`],
+  ])
+    assert.ok((await asked(chunks, store)) instanceof KeptApart)
+  await assert.rejects(asked([`${event(17 * 1024 * 1024)}\n\n`]), /over 16 MB/)
 })
 
 test('an answer cut short leaves nothing in storage, and says the call was made', async () => {
@@ -357,6 +460,14 @@ test('the runner gets where a large answer is, fetches it, and removes it', { sk
   assert.equal((await as(`${path}/0`)).status, 404)
 })
 
+test("a tool's large error fails its call", { skip }, async () => {
+  mode = 'stream'
+  const answer = await call('listings_refuses')
+  assert.equal(answer.ok, false)
+  assert.equal(answer.stored, undefined)
+  assert.match(answer.error!, /^Bearer \[redacted\] "no" no/)
+})
+
 test('a small answer, or any to a runner from before, comes in the message', { skip }, async () => {
   mode = 'stream'
   assert.deepEqual((await call('listings_few')).output, small)
@@ -376,7 +487,12 @@ test(
       where: scope,
       data: { permissionPolicy: { connectorWrites: 'ask' } },
     })
-    for (const leaves of [false, true]) {
+    for (const [operation, leaves] of [
+      ['listings_export', false],
+      ['listings_export', true],
+      ['listings_denies', false],
+      ['listings_denies', true],
+    ] as const) {
       const runner = await fakeRunner(scope, computerId)
       const callId = randomUUID()
       await runner.run(() =>
@@ -387,7 +503,7 @@ test(
             callId,
             sessionId,
             connectionId,
-            operation: 'listings_export',
+            operation,
             input: { leaves },
           },
           runner.reply,
@@ -407,7 +523,13 @@ test(
       const heard = runner.sent.find((m) => m.type === 'connector.result')
       const note = await prisma.wakeup.findFirst({ where: { sourceId: `held:${ticketId}` } })
       runner.close()
-      if (leaves) {
+      if (operation === 'listings_denies') {
+        const told = leaves ? note!.note! : heard!.error!
+        assert.equal(heard?.stored, undefined)
+        assert.match(told, /Bearer \[redacted\] "no" no/)
+        assert.ok(!told.includes(SECRET) && !told.includes('"result"'))
+        if (!leaves) assert.equal(heard!.ok, false)
+      } else if (leaves) {
         assert.equal(heard, undefined)
         assert.match(note!.note!, /"items":\[\{"i":0,/)
         assert.match(note!.note!, /… cut/)

@@ -10,6 +10,7 @@ import { prisma } from '../db.js'
 import { openShared, sealShared } from '../vault.js'
 import { ANSWER_PART_CHARS } from '@brigade/contracts'
 import { mcpAnswer, type McpToolResult } from './mcp-output.js'
+import { RpcScan } from './rpc-scan.js'
 import { KeptApart, redact, type McpServer, type StoreAnswer } from './types.js'
 
 /** An MCP account's tokens and the client they were issued to. Kept in the vault. */
@@ -653,6 +654,8 @@ async function* events(
         const line = joined.endsWith('\r') ? joined.slice(0, -1) : joined
         if (line) {
           lines.push(line)
+          // Before its blank line, which may have come with it: a large event is never held whole.
+          if (held > max) break
           continue
         }
         // A blank line ends the event.
@@ -668,11 +671,12 @@ async function* events(
             .join('\n'),
         }
       }
-      if (from < text.length) {
+      if (held <= max && from < text.length) {
         pieces.push(text.slice(from))
         held += text.length - from
+        from = text.length
       }
-      text = ''
+      text = text.slice(from)
       if (held <= max) continue
       const tail = rest()
       yield { event: nameOfEvent(lines), data: '', rest: tail }
@@ -686,33 +690,75 @@ async function* events(
   }
 }
 
-/** A body's text, up to `max` characters; `rest`, when it is larger, is all of it as it comes. */
+/**
+ * A body's text, up to `max` characters. `rest`, when it is larger, is all of it as it comes, to
+ * `close` once done with; `start` is how it begins.
+ */
 async function bodyText(
   response: Response,
   max: number,
-): Promise<{ text: string } | { rest: AsyncGenerator<string> }> {
+): Promise<
+  { text: string } | { start: string; rest: AsyncGenerator<string>; close: () => Promise<void> }
+> {
   if (!response.body) return { text: '' }
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   const pieces: string[] = []
   let held = 0
-  for (;;) {
+  while (held <= max) {
     const { done, value } = await reader.read()
     if (done) return { text: pieces.join('') + decoder.decode() }
     const piece = decoder.decode(value, { stream: true })
     pieces.push(piece)
     held += piece.length
-    if (held > max) break
   }
   async function* rest() {
-    yield pieces.splice(0).join('')
+    for (let piece = pieces.shift(); piece !== undefined; piece = pieces.shift()) yield piece
     for (;;) {
       const { done, value } = await reader.read()
       if (done) return
       yield decoder.decode(value, { stream: true })
     }
   }
-  return { rest: rest() }
+  return {
+    start: pieces.join('').slice(0, 300),
+    rest: rest(),
+    close: () => reader.cancel().catch(() => undefined),
+  }
+}
+
+/**
+ * A message too large to hold, put in storage when it is the answer `mine` tells by its id;
+ * undefined when it is something else (a notification, a page of HTML), read to its end. Throws
+ * the error the answer is, or that it is too large where there is no storage: nothing is kept then.
+ */
+async function keepAnswer(
+  rest: AsyncGenerator<string>,
+  mine: (id: unknown) => boolean,
+  store?: StoreAnswer,
+): Promise<KeptApart | undefined> {
+  const scan = new RpcScan()
+  let failure: string | undefined
+  // Thrown in here, an answer not to keep is removed by `store`, as one cut short is. Read by hand:
+  // a for await would close `rest`, whose event must be read to its end, when storing fails.
+  async function* text() {
+    for (let next = await rest.next(); !next.done; next = await rest.next()) {
+      scan.read(next.value)
+      if (!scan.isOther(mine)) yield next.value
+    }
+    if (!scan.answers(mine)) throw new Error('The server sent something else than its answer')
+    failure = scan.failure(redact)
+    if (failure !== undefined) throw new Error(failure)
+  }
+  try {
+    if (store) return new KeptApart(await store(text(), 'rpc'))
+    const passed = text()
+    while (!(await passed.next()).done);
+  } catch (error) {
+    if (scan.isOther(mine)) return undefined
+    throw failure === undefined ? error : new Error(failure)
+  }
+  throw tooLarge()
 }
 
 /** The JSON-RPC answer to request `id` in a body, if that is what it holds. */
@@ -727,25 +773,24 @@ function rpcAnswer(text: string, id: number): RpcResponse | undefined {
 
 /**
  * A server's answer: a JSON body, or the matching message of an event stream. One past what is read
- * whole goes to storage unread, so a large error counts as an answer here: its runner reads it.
+ * whole goes to storage.
  */
 async function readRpc(response: Response, id: number, store?: StoreAnswer): Promise<Answered> {
   const max = wholeMax(store)
-  const large = async (rest: AsyncGenerator<string>) => {
-    if (store) return new KeptApart(await store(rest, 'rpc'))
-    throw tooLarge()
-  }
+  const mine = (other: unknown) => other === id
   if (!response.ok) {
     const read = await bodyText(response, max).catch(() => ({ text: '' }))
-    const text = 'text' in read ? read.text : ((await read.rest.next()).value ?? '')
-    if ('rest' in read) await response.body?.cancel().catch(() => undefined)
+    const text = 'text' in read ? read.text : read.start
     // Why it was refused, when the server says (Google: a scope missing, an API not enabled).
     // Without its scheme: redact() would take the word after "Bearer" for a token.
     const challenge = response.headers.get('www-authenticate')?.replace(/^Bearer\s+/i, '')
     const status = `${response.status}${challenge ? ` (${challenge})` : ''}`
     // Google's servers answer with an error status and the JSON-RPC answer anyway (tools/list
     // on a 401 or 403): the answer is what counts.
-    const message = rpcAnswer(text, id)
+    const message =
+      'text' in read
+        ? rpcAnswer(text, id)
+        : await keepAnswer(read.rest, mine, store).finally(read.close)
     if (message) {
       console.warn(redact(`MCP server answered ${status}; using its answer`))
       return message
@@ -754,8 +799,11 @@ async function readRpc(response: Response, id: number, store?: StoreAnswer): Pro
   }
   if ((response.headers.get('content-type') ?? '').includes('text/event-stream') && response.body) {
     for await (const { data, rest } of events(response.body, max)) {
-      // Only an answer is this large.
-      if (rest) return await large(rest)
+      if (rest) {
+        const kept = await keepAnswer(rest, mine, store)
+        if (kept) return kept
+        continue
+      }
       if (!data) continue
       const message = JSON.parse(data) as RpcResponse
       if (message.id === id) {
@@ -765,7 +813,10 @@ async function readRpc(response: Response, id: number, store?: StoreAnswer): Pro
     throw new Error('The server closed the stream without an answer')
   }
   const read = await bodyText(response, max)
-  return 'rest' in read ? large(read.rest) : (JSON.parse(read.text) as RpcResponse)
+  if ('text' in read) return JSON.parse(read.text) as RpcResponse
+  const kept = await keepAnswer(read.rest, () => true, store).finally(read.close)
+  if (!kept) throw new Error('The server sent something else than its answer')
+  return kept
 }
 
 const initialize = {
@@ -797,7 +848,7 @@ async function streamableSession(
       signal: AbortSignal.timeout(method === 'tools/call' ? CALL_MS : TIMEOUT_MS),
     })
     sessionId ??= response.headers.get('mcp-session-id') ?? undefined
-    const message = await readRpc(response, id, store)
+    const message = await readRpc(response, id, method === 'tools/call' ? store : undefined)
     if (message instanceof KeptApart) return message
     if (message.error) throw new Error(redact(message.error.message ?? 'The server refused'))
     return message.result
@@ -855,13 +906,13 @@ async function sseSession(
       for (let next = await incoming.next(); !next.done; next = await incoming.next()) {
         const { data, rest } = next.value
         if (rest) {
-          // Only an answer is this large, and one request waits at a time.
-          const answered = await (
-            store
-              ? store(rest, 'rpc').then((stored) => new KeptApart(stored))
-              : Promise.reject(tooLarge())
+          const answered = await keepAnswer(
+            rest,
+            (id) => typeof id === 'number' && waiting.has(id),
+            store,
           ).catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))))
-          for (const take of [...waiting.values()]) take(answered)
+          // One request waits at a time.
+          if (answered) for (const take of [...waiting.values()]) take(answered)
           continue
         }
         if (!data) continue
