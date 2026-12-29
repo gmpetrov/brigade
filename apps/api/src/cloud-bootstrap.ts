@@ -1017,10 +1017,11 @@ BURST=1000
 # HTTPS connections to an address the source keeps connecting to are not a scan: a script that
 # looks up thousands of names on one API opens one for each. Past the first KNOWN to an address
 # (well above the 7 SYNs one unanswered connection sends, or a scan's retries would pass), they
-# leave the limit above for one of the address's own.
+# leave the limit above for a higher one, also per source: all such addresses share it, or
+# connections spread over a few would have a limit each.
 KNOWN=50
-HOST_RATE=500/sec
-HOST_BURST=5000
+AGAIN_RATE=500/sec
+AGAIN_BURST=5000
 # Addresses remembered at once (10 seconds each after their last connection). The kernel drops
 # every new HTTPS connection while the table is full, so above its default of 65,536.
 HOSTS_MAX=262144
@@ -1037,8 +1038,8 @@ rules() {
   if [ "$2" = 4 ]; then
     $T -t mangle -A $CHAIN -d 169.254.0.0/16 -m comment --comment metadata -j DROP
   fi
-  $T -t mangle -A $AGAIN -m hashlimit --hashlimit-name "brigade-host$2" \\
-    --hashlimit-mode srcip,dstip --hashlimit-above $HOST_RATE --hashlimit-burst $HOST_BURST \\
+  $T -t mangle -A $AGAIN -m hashlimit --hashlimit-name "brigade-known$2" \\
+    --hashlimit-mode srcip --hashlimit-above $AGAIN_RATE --hashlimit-burst $AGAIN_BURST \\
     -m comment --comment scan -j DROP
   # -g, not -j: what $AGAIN lets through does not come back to the limit per source.
   $T -t mangle -A $CHAIN -p tcp --dport 443 -m conntrack --ctstate NEW \\

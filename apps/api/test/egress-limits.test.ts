@@ -33,6 +33,7 @@ const many = (i) => '198.18.' + (i >> 8) + '.' + (i & 255)
 let answered = 0
 const target = {
   host: () => ({ host: '198.51.100.1', port: 443 }),
+  few: (i) => ({ host: many(i % 20), port: 443 }),
   hosts: (i) => ({ host: many(i), port: 443 }),
   ports: (i) => ({ host: '198.51.100.1', port: 1024 + i }),
 }[kind]
@@ -61,7 +62,7 @@ ip addr add 10.231.255.254/32 dev lo
 ip link add btn1 type veth peer name eth0 netns thread
 ip addr add 10.231.0.1/24 dev btn1
 ip link set btn1 up
-for A in 2 3 4 5 6; do ip -n thread addr add 10.231.0.$A/24 dev eth0; done
+for A in 2 3 4 5 6 7; do ip -n thread addr add 10.231.0.$A/24 dev eth0; done
 ip -n thread link set eth0 up
 ip -n thread route add default via 10.231.0.1
 ip link add out type veth peer name eth0 netns internet
@@ -107,6 +108,7 @@ echo "resolver $(iptables -nvxL INPUT | awk '/dpt:53/ { print $1 }') 0"
 try hosts hosts 4 3000 3500
 try ports ports 5 3000 900
 try flood host 6 8000 900
+try spread few 7 8000 900
 `,
   )
   const [cmd, ...args] = own
@@ -136,7 +138,10 @@ try flood host 6 8000 900
   // Many ports of one host.
   assert.ok(seen.ports!.answered >= 1000 && seen.ports!.answered < 1800, result.stdout)
   assert.ok(seen.ports!.dropped > 1000, result.stdout)
-  // One host still has a limit of its own.
+  // One host still has a limit.
   assert.ok(seen.flood!.answered >= 5000 && seen.flood!.answered < 7500, result.stdout)
   assert.ok(seen.flood!.dropped > 500, result.stdout)
+  // Spread over 20 hosts: the same limit for all, not one each.
+  assert.ok(seen.spread!.answered >= 5000 && seen.spread!.answered < 7500, result.stdout)
+  assert.ok(seen.spread!.dropped > 500, result.stdout)
 })

@@ -25,18 +25,19 @@ browsers and rootless Docker.
 by the setup and at each boot (`brigade-egress.service`), in iptables' mangle table, for
 teammates' processes on the host and their threads' namespaces (traffic in from `btn+`):
 
-| Rule       | Stops                                                                                                                                                                                                                                             |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `smtp`     | New connections to port 25: mail straight to mail servers. 465 and 587 (a mail service's own, with a login) stay open.                                                                                                                            |
-| `metadata` | 169.254.0.0/16: the cloud's metadata address.                                                                                                                                                                                                     |
-| `scan`     | New connections past a burst of 1,000, then past 100 a second, per source (each thread's namespace; teammates' processes on the host together). HTTPS connections to an address the source keeps connecting to have a limit of their own (below). |
-| `mining`   | A connection whose first 4 KB hold a mining pool's protocol in the clear (stratum's `mining.subscribe`, `mining.authorize`, `mining.submit`; XMRig's login).                                                                                      |
+| Rule       | Stops                                                                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `smtp`     | New connections to port 25: mail straight to mail servers. 465 and 587 (a mail service's own, with a login) stay open.                                                                                                                      |
+| `metadata` | 169.254.0.0/16: the cloud's metadata address.                                                                                                                                                                                               |
+| `scan`     | New connections past a burst of 1,000, then past 100 a second, per source (each thread's namespace; teammates' processes on the host together). HTTPS connections to an address the source keeps connecting to have a higher limit (below). |
+| `mining`   | A connection whose first 4 KB hold a mining pool's protocol in the clear (stratum's `mining.subscribe`, `mining.authorize`, `mining.submit`; XMRig's login).                                                                                |
 
 A scan opens connections to many addresses or ports; a script that looks up thousands of names
 on one API opens as many to a single one. So past the first 50 connections to port 443 of an
 address (forgotten 10 seconds after the last), the next ones no longer count towards the
-source's 100 a second: they pass up to a burst of 5,000, then 500 a second, for that source and
-address. Past that they are stopped, and counted as `scan` too. The 50 are more than the 7 tries
+source's 100 a second: they pass up to a burst of 5,000, then 500 a second, per source, all such
+addresses together (one limit each would let a flood spread over a few through). Past that they
+are stopped, and counted as `scan` too. The 50 are more than the 7 tries
 one unanswered connection makes, so a scan's retries do not pass for a script's calls. Names are
 not counted: teammates' DNS goes to the computer's own resolver (a script that asks another
 resolver itself, `dig @1.1.1.1`, is under the limit per source).
@@ -103,12 +104,11 @@ Members are told nothing. An operator looks:
   connection log. Reproduced in network namespaces: 3,000 connections at once to one address on
   443 lost 1,992 to `scan`, and 3,000 DNS queries to the computer's resolver none, so what was
   dropped was HTTPS. A mistake of the limits, which counted connections whatever their
-  destination: since then, repeated HTTPS connections to one address have a limit of their own.
+  destination: since then, repeated HTTPS connections to an address have a higher one.
 
 ### Not covered
 
-- A flood of one site over HTTPS below 500 connections a second for each of its addresses: from
-  outside it looks like a script's calls, and a client that keeps its connections open was never
+- A flood of a site over HTTPS below 500 connections a second: from outside it looks like a script's calls, and a client that keeps its connections open was never
   limited in what it asks over them.
 - Mining over TLS by a renamed program: only the CPU warning sees it.
 - Thread preview machines (`run_on_machine`, previews on machines of their own): teammates have
