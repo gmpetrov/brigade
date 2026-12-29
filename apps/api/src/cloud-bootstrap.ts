@@ -992,7 +992,7 @@ esac
 /**
  * Root script for what teammates may send out of a cloud computer (docs/abuse.md): no mail
  * straight to mail servers (port 25), no cloud metadata (169.254.0.0/16), no bursts of new
- * connections (a scan), no mining pool's protocol (stratum, XMRig's login). It covers
+ * connections to many addresses or ports (a scan), no mining pool's protocol (stratum, XMRig's login). It covers
  * teammates' own processes on the host (their rootless Docker included: its network is a
  * process of theirs) and their threads' namespaces (traffic out of a btn interface), never
  * the runner's, root's or the provider's. In the mangle table, so the filter rules of the
@@ -1007,12 +1007,24 @@ export const EGRESS_SCRIPT = `#!/bin/sh
 set -eu
 CHAIN=BRIGADE-EGRESS
 HEAD=BRIGADE-EGRESS-HEAD
+AGAIN=BRIGADE-EGRESS-AGAIN
 GROUP=brigade-teammates
 # New connections a source may open each second, once its burst is spent: a scan opens
 # thousands; an install, a build or a browser rarely tens. Each thread's namespace is a source
 # of its own; teammates' processes on the host share the host's address.
 RATE=100/sec
 BURST=1000
+# HTTPS connections to an address the source keeps connecting to are not a scan: a script that
+# looks up thousands of names on one API opens one for each. Past the first KNOWN to an address
+# (well above the 7 SYNs one unanswered connection sends, or a scan's retries would pass), they
+# leave the limit above for a higher one, also per source: all such addresses share it, or
+# connections spread over a few would have a limit each.
+KNOWN=50
+AGAIN_RATE=500/sec
+AGAIN_BURST=5000
+# Addresses remembered at once (10 seconds each after their last connection). The kernel drops
+# every new HTTPS connection while the table is full, so above its default of 65,536.
+HOSTS_MAX=262144
 # What a mining pool's client sends first, in the clear: stratum's methods, XMRig's login.
 MINING='mining.subscribe mining.authorize mining.submit "agent":"XMRig "rx/0"'
 
@@ -1021,10 +1033,18 @@ rules() {
   T=$1
   $T -t mangle -N $CHAIN 2>/dev/null || $T -t mangle -F $CHAIN
   $T -t mangle -N $HEAD 2>/dev/null || $T -t mangle -F $HEAD
+  $T -t mangle -N $AGAIN 2>/dev/null || $T -t mangle -F $AGAIN
   $T -t mangle -A $CHAIN -p tcp --dport 25 -m conntrack --ctstate NEW -m comment --comment smtp -j DROP
   if [ "$2" = 4 ]; then
     $T -t mangle -A $CHAIN -d 169.254.0.0/16 -m comment --comment metadata -j DROP
   fi
+  $T -t mangle -A $AGAIN -m hashlimit --hashlimit-name "brigade-known$2" \\
+    --hashlimit-mode srcip --hashlimit-above $AGAIN_RATE --hashlimit-burst $AGAIN_BURST \\
+    -m comment --comment scan -j DROP
+  # -g, not -j: what $AGAIN lets through does not come back to the limit per source.
+  $T -t mangle -A $CHAIN -p tcp --dport 443 -m conntrack --ctstate NEW \\
+    -m hashlimit --hashlimit-name "brigade-again$2" --hashlimit-mode srcip,dstip \\
+    --hashlimit-above 1/min --hashlimit-burst $KNOWN --hashlimit-htable-max $HOSTS_MAX -g $AGAIN
   $T -t mangle -A $CHAIN -m conntrack --ctstate NEW -m hashlimit --hashlimit-name "brigade-new$2" \\
     --hashlimit-mode srcip --hashlimit-above $RATE --hashlimit-burst $BURST \\
     -m comment --comment scan -j DROP
@@ -1061,6 +1081,7 @@ case "\${1:-}" in
       command -v $T >/dev/null || continue
       $T -t mangle -nvxL $CHAIN 2>/dev/null || true
       $T -t mangle -nvxL $HEAD 2>/dev/null || true
+      $T -t mangle -nvxL $AGAIN 2>/dev/null || true
     done | awk '{ for (i = 1; i < NF; i++) if ($i == "/*") { n[$(i + 1)] += $1 } }
       END { for (k in n) print k, n[k] }' | sort
     ;;
