@@ -467,7 +467,8 @@ export async function installedSkills(
 ): Promise<InstalledSkill[]> {
   const rows = await db.skill.findMany({
     where: { pack: { playbookInstallationId: installationId } },
-    orderBy: { createdAt: 'asc' },
+    // Two may be created in the same millisecond: their ids, made in order, settle it.
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   if (!rows.length) return []
   const me = writer(installationId)
