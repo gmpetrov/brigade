@@ -179,24 +179,30 @@ export const deleteDomain = (id: string, signal?: AbortSignal) =>
  * A Resend webhook's signature (Svix): an HMAC-SHA256, keyed by the secret after its whsec_
  * prefix, of "<svix-id>.<svix-timestamp>.<body>", in base64, one of the space-separated v1
  * signatures. Old timestamps are refused, so a captured delivery cannot be replayed later.
+ *
+ * Only 'valid' is Resend's. 'unsigned' (a header missing) and 'stale' (a timestamp outside the
+ * tolerance) say nothing of the secret: Resend signs and dates each delivery, so those come from
+ * someone else. 'mismatch' is what a wrong or missing RESEND_WEBHOOK_SECRET gives.
  */
-export function verifyWebhook(
+export function checkWebhook(
   body: string,
   headers: { id?: string; timestamp?: string; signature?: string },
   secret = env.RESEND_WEBHOOK_SECRET,
   now = Date.now(),
-) {
-  if (!secret || !headers.id || !headers.timestamp || !headers.signature) return false
+): 'valid' | 'unsigned' | 'stale' | 'mismatch' {
+  if (!headers.id || !headers.timestamp || !headers.signature) return 'unsigned'
   const timestamp = Number(headers.timestamp)
-  if (!Number.isFinite(timestamp) || Math.abs(now / 1000 - timestamp) > TOLERANCE_S) return false
+  if (!Number.isFinite(timestamp) || Math.abs(now / 1000 - timestamp) > TOLERANCE_S) return 'stale'
+  if (!secret) return 'mismatch'
   const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64')
   const expected = createHmac('sha256', key)
     .update(`${headers.id}.${headers.timestamp}.${body}`)
     .digest()
-  return headers.signature.split(' ').some((part) => {
+  const matches = headers.signature.split(' ').some((part) => {
     const [version, value] = part.split(',')
     if (version !== 'v1' || !value) return false
     const given = Buffer.from(value, 'base64')
     return given.length === expected.length && timingSafeEqual(given, expected)
   })
+  return matches ? 'valid' : 'mismatch'
 }

@@ -746,6 +746,11 @@ describe('updating an installed playbook', { skip: !database && 'no database ans
         { name: 'tone', description: 'tone steps', instructions: 'Edited too.' },
       ],
     })
+    // Created in the same millisecond, as happens on a fast machine: still in the order made.
+    await db.skill.updateMany({
+      where: { id: { in: Object.values(made.skills) } },
+      data: { createdAt: new Date() },
+    })
     for (const id of Object.values(made.skills))
       await db.auditEntry.create({
         data: {
