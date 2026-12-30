@@ -45,7 +45,7 @@ const skip = (await reachable()) ? false : 'no database to reach (apps/api/.env 
 
 const names = await import('../src/mail/names.js')
 const text = await import('../src/mail/text.js')
-const { verifyWebhook } = await import('../src/mail/resend.js')
+const { checkWebhook } = await import('../src/mail/resend.js')
 const { gmailAuthentication } = await import('../src/mail/identity.js')
 
 describe('names', () => {
@@ -96,52 +96,52 @@ describe('webhook signature (Svix)', () => {
     const ts = String(Math.floor(now / 1000))
     const body = '{"type":"email.received"}'
     assert.equal(
-      verifyWebhook(
+      checkWebhook(
         body,
         { id: 'msg_1', timestamp: ts, signature: sign('msg_1', ts, body) },
         secret,
         now,
       ),
-      true,
+      'valid',
     )
     // One of several signatures, as during a secret's rotation.
     assert.equal(
-      verifyWebhook(
+      checkWebhook(
         body,
         { id: 'msg_1', timestamp: ts, signature: `v1,AAAA ${sign('msg_1', ts, body)}` },
         secret,
         now,
       ),
-      true,
+      'valid',
     )
     assert.equal(
-      verifyWebhook(
+      checkWebhook(
         `${body} `,
         { id: 'msg_1', timestamp: ts, signature: sign('msg_1', ts, body) },
         secret,
         now,
       ),
-      false,
+      'mismatch',
     )
     const old = String(Math.floor(now / 1000) - 600)
     assert.equal(
-      verifyWebhook(
+      checkWebhook(
         body,
         { id: 'msg_1', timestamp: old, signature: sign('msg_1', old, body) },
         secret,
         now,
       ),
-      false,
+      'stale',
     )
-    assert.equal(verifyWebhook(body, { id: 'msg_1', timestamp: ts }, secret, now), false)
+    assert.equal(checkWebhook(body, { id: 'msg_1', timestamp: ts }, secret, now), 'unsigned')
     assert.equal(
-      verifyWebhook(
+      checkWebhook(
         body,
         { id: 'msg_1', timestamp: ts, signature: sign('msg_1', ts, body) },
         '',
         now,
       ),
-      false,
+      'mismatch',
     )
   })
 })
@@ -1348,6 +1348,28 @@ describe('the webhook route', { skip }, () => {
     })
     assert.equal(ok.status, 200)
     assert.equal(await prisma.mailMessage.count({ where: { resendId: event.email_id } }), 1)
+  })
+
+  test('only what a wrong secret would give counts toward the alert, not a stranger’s request', async () => {
+    const { events } = await import('../src/routes/events.js')
+    const { clearFailures, failuresOf } = await import('../src/ops/failures.js')
+    const post = async (headers: Record<string, string>) =>
+      (await events.request('/resend', { method: 'POST', body: '{}', headers })).status
+    const counted = () => failuresOf('resend-webhook', 60_000).length
+    const now = Math.floor(Date.now() / 1000)
+    const forged = { 'svix-id': 'msg_forged', 'svix-signature': 'v1,AAAA' }
+    clearFailures()
+    try {
+      assert.equal(await post({}), 401)
+      assert.equal(await post({ ...forged, 'svix-timestamp': '1' }), 401)
+      assert.equal(await post({ ...forged, 'svix-timestamp': String(now + 3600) }), 401)
+      assert.equal(await post({ ...forged, 'svix-timestamp': 'soon' }), 401)
+      assert.equal(counted(), 0)
+      assert.equal(await post({ ...forged, 'svix-timestamp': String(now) }), 401)
+      assert.equal(counted(), 1)
+    } finally {
+      clearFailures()
+    }
   })
 })
 

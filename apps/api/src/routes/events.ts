@@ -14,7 +14,7 @@ import { keepInbound, onInbound } from '../inbound.js'
 import { openSecret } from '../vault.js'
 import { received as mailReceived } from '../mail/inbound.js'
 import { statusChanged as mailStatus } from '../mail/outbound.js'
-import { verifyWebhook } from '../mail/resend.js'
+import { checkWebhook } from '../mail/resend.js'
 import { noteFailure } from '../ops/failures.js'
 
 const MAX_BODY = 1024 * 1024
@@ -119,13 +119,15 @@ export const events = new Hono()
   .post('/resend', async (c) => {
     const body = await c.req.text()
     if (body.length > MAX_BODY) return c.json({ error: 'Payload too large' }, 413)
-    const signed = verifyWebhook(body, {
+    const check = checkWebhook(body, {
       id: c.req.header('svix-id'),
       timestamp: c.req.header('svix-timestamp'),
       signature: c.req.header('svix-signature'),
     })
-    if (!signed) {
-      noteFailure('resend-webhook', 'bad signature: is RESEND_WEBHOOK_SECRET the webhook’s?')
+    if (check !== 'valid') {
+      // Anyone can post here: only what a wrong secret would give counts toward the alert.
+      if (check === 'mismatch')
+        noteFailure('resend-webhook', 'bad signature: is RESEND_WEBHOOK_SECRET the webhook’s?')
       return c.json({ error: 'Bad signature' }, 401)
     }
     let event: { type?: string; data?: Record<string, unknown> }
