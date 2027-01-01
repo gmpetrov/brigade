@@ -1685,7 +1685,7 @@ export function waitsOn(t: Ticket, me: Me) {
 
 /**
  * The tickets waiting on this member, each thing asked once: a project chat's question that only
- * points at another ticket of its project (“the steps are in the ticket "…"”) gives way to that
+ * points at a ticket of one of its threads (“the steps are in the ticket "…"”) gives way to that
  * ticket, which has the buttons that answer it.
  */
 export function waitingTicketsOf(tickets: Ticket[], me: Me) {
@@ -1696,8 +1696,9 @@ export function waitingTicketsOf(tickets: Ticket[], me: Me) {
       !waiting.some(
         (o) =>
           o.payload.source === 'harness' &&
-          !!o.session?.projectId &&
-          o.session.projectId === t.session?.projectId &&
+          (o.type === 'question' || o.type === 'request') &&
+          !!o.session &&
+          (o.session.rootId ?? o.session.parentId) === t.session?.id &&
           namesTicket(t.title, o.title, o.session.teammate.name),
       ),
   )

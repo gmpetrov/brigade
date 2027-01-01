@@ -125,18 +125,27 @@ const plainQuotes = (text: string) =>
 const TITLE_KNOWN = 80
 
 /**
- * Whether what a lead asks the person names this open ticket, by its title in quotes (“the steps are
- * in the ticket "…"”): the ticket asks it already, with the buttons that answer it. `asker` is the
- * teammate whose name the ticket's title starts with.
+ * Whether what a lead asks the person sends them to this open ticket, by its title in quotes (“the
+ * steps are in the ticket "…"”): the ticket asks it already, with the buttons that answer it. Words in
+ * quotes that are not said to be a ticket, or a question about one, are a decision of their own.
+ * `asker` is the teammate whose name the ticket's title starts with.
  */
 export function namesTicket(ask: string, title: string, asker?: string) {
   const words = plainQuotes(ask)
   const bare = [`${asker}: `, `${asker} asks: `].find((p) => asker && title.startsWith(p))
   return [title, ...(bare ? [title.slice(bare.length)] : [])].map(plainQuotes).some((t) => {
     if (!t) return false
-    return t.length > TITLE_KNOWN
-      ? words.includes(`"${t.slice(0, TITLE_KNOWN)}`)
-      : words.includes(`"${t}"`) || words.includes(`"${t}."`) || words.includes(`"${t},"`)
+    const known = `"${t.slice(0, TITLE_KNOWN)}`
+    for (let at = words.indexOf(known); at >= 0; at = words.indexOf(known, at + 1)) {
+      const rest = words.slice(at + known.length)
+      // What follows the title: a short one must end there, a long one may be cut.
+      const after = t.length > TITLE_KNOWN ? /"(.*)$/.exec(rest) : /^[.,]?"(.*)$/.exec(rest)
+      if (!after) continue
+      const said =
+        /\btickets?\b[^".?!]{0,20}$/.test(words.slice(0, at)) || /^ ticket\b/.test(after[1]!)
+      if (said && !/^[^.!?]*\?/.test(after[1]!)) return true
+    }
+    return false
   })
 }
 

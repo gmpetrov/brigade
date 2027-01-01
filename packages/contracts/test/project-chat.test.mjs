@@ -196,6 +196,13 @@ test('an ask names a ticket by its title in quotes, as its lead read it', () => 
   assert.ok(!namesTicket("Create the $49 Starter plan in Acme's Stripe?", title, 'Riley'))
   assert.ok(!namesTicket(ask('"Create the $49 Starter plan"'), title, 'Riley'))
   assert.ok(!namesTicket(ask('"Stripe"'), title, 'Riley'))
+  assert.ok(namesTicket(`See the "${title.slice(7)}" ticket.`, title, 'Riley'))
+  // A decision of its own, whatever a ticket is called, or about that ticket.
+  assert.ok(!namesTicket('Should "Starter" cost $49 or $59?', 'Riley: Starter', 'Riley'))
+  assert.ok(!namesTicket('Should the ticket "Starter" wait for May?', 'Riley: Starter', 'Riley'))
+  assert.ok(
+    namesTicket('Can I have access? It is in the ticket "Starter".', 'Riley: Starter', 'Riley'),
+  )
   // A long one, cut where its lead read it.
   const long = 'Save the login of the plugin directory '.repeat(4).trim()
   assert.ok(namesTicket(ask(`“${long.slice(0, 119)}…”`), `Riley: ${long}`, 'Riley'))

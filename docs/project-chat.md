@@ -70,10 +70,11 @@ the answer among its decisions, in the transaction that keeps the message for it
 A daily cap holds the message in its ticket, which closes only once the message is kept. What releases a
 hold goes by when the API got the person's message (`sentAt`, kept through a cap or a move), not by when
 the lead read it.
-An `ask` that names, by its title in quotes, an open ticket or question of one of the chat's threads is
-refused (`namesTicket`): that ticket asks the person already, with the buttons that answer it, and the
-lead waits for its answer with `waitFor`. A question asked so before is left out of Needs you and of the
-chat while that ticket is open.
+An `ask` that sends the person to an open ticket or question of one of the chat's threads, by its title
+in quotes (“it is in the ticket "…"”), is refused (`namesTicket`): that ticket asks them already, with
+the buttons that answer it, and the lead waits for its answer with `waitFor`. A question asked so before
+is left out of Needs you and of the chat while that ticket is open. A decision that only quotes a name,
+or asks about a ticket, is a question of its own.
 A pause for something else, or any step that ends it, closes the ticket and cancels the date.
 
 A chat at rest is never Stopped on the Board: it is In progress while a thread of it works or a task
