@@ -29,6 +29,70 @@ export type ChangelogRelease = {
 
 export const RELEASES: ChangelogRelease[] = [
   {
+    slug: '2027-01-01',
+    version: '0.12.0',
+    title: 'Auto-merge sends failed checks back, and takeovers find their page',
+    summary:
+      'With Auto-merge on, a pull request that fails its checks goes back to the teammate that wrote it instead of waiting unnoticed. Taking over a teammate’s browser on a cloud computer opens its page again if the browser had stopped. Very large answers from MCP servers no longer interrupt the workspace, and incomplete Codex and Claude Code installs are repaired.',
+    sections: [
+      {
+        heading: 'Highlights',
+        items: [
+          {
+            title: 'Auto-merge and failed checks',
+            text: 'When Auto-merge is on and a pull request fails its checks, it now goes back to the teammate that wrote it, as one with conflicts already did, and merges once the checks pass and any review still stands. After three tries, or if the teammate cannot fix it, you get a ticket. Before, Auto-merge turned itself off for that pull request without telling you. If you stop a merge, the teammate is not asked again until something new is pushed, and teammates no longer offer a merge button for what merges on its own.',
+            prs: [1207],
+          },
+          {
+            title: 'Taking over a browser that stopped',
+            text: 'A teammate’s browser on a cloud computer stops when it goes unused, often while a ticket waits for you to act in it. Taking over now starts it and opens the thread’s last page again, loaded anew, instead of showing an empty desktop.',
+            prs: [1204],
+          },
+        ],
+      },
+      {
+        heading: 'Improvements',
+        items: [
+          {
+            title: 'Large answers from MCP servers',
+            text: 'An answer of several megabytes from an MCP server you connected could reset the connection of the whole workspace, sometimes again and again. Such answers now go through storage, and reach the teammate whole unless they are too large to take. In the thread, a very large tool output shows its start, with a link to open the whole of it.',
+            prs: [1202, 1203],
+          },
+          {
+            title: 'Google sign-ins',
+            text: 'Signing in to Brigade with Google asks for your profile only, and connecting a Google app, such as Google Calendar, asks only for what that app needs. Before, Google added what your account had already granted Brigade for other apps, which could bring up its unverified-app warning.',
+            prs: [1209],
+          },
+          {
+            title: 'Scripts that call one API many times',
+            text: 'On a cloud computer, a script that opens many HTTPS connections to the same address, such as a bulk lookup on one API, gets a higher limit before its connections are stopped as a network scan.',
+            prs: [1211],
+          },
+        ],
+      },
+      {
+        heading: 'Fixes',
+        items: [
+          {
+            title: 'Codex and Claude Code installs',
+            text: 'When the program of Codex or Claude Code failed to download, the install still counted as done and turns failed at once. Brigade now checks that the program is there, installs it again when it is missing, and says so if that fails too. When Codex stops unexpectedly, the error shows the last thing it wrote, with secrets removed.',
+            prs: [1199],
+          },
+          {
+            title: 'Onboarding on a translated page',
+            text: 'Choosing a plan during onboarding no longer crashes the page when your browser has translated it.',
+            prs: [1201],
+          },
+          {
+            title: 'Around the dashboard',
+            text: 'Clicking the arrow beside a thread twice folds and unfolds it instead of renaming the thread. Thread details list only the side chats you have written in. In Brigade.app, the Browser tab no longer covers the computer’s screen when you expand it.',
+            prs: [1196, 1198, 1206],
+          },
+        ],
+      },
+    ],
+  },
+  {
     slug: '2026-12-25',
     version: '0.11.0',
     title: 'Opus 5.6, Sonnet 5.6 and retries that survive a restart',
