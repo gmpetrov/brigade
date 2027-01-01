@@ -112,7 +112,7 @@ import {
   useApi,
   useRecheck,
   waitingItemKey,
-  waitsOn,
+  waitingTicketsOf,
   type Account,
   type HomeWaiting,
   type Me,
@@ -447,7 +447,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const workspace = data.workspaces.find((w) => w.id === data.activeWorkspaceId)
   // What Home's Needs you holds, counted beside Home in the sidebar: the one count of
   // what waits on this member (folded sections show none). A playbook's approvals are one.
-  const waitingTickets = (tickets.data ?? []).filter((t) => waitsOn(t, data))
+  const waitingTickets = waitingTicketsOf(tickets.data ?? [], data)
   const failing = failuresWaiting(failedWaiting.data, waitingTickets)
   const choosing = choicesWaiting(failedWaiting.data, waitingTickets, pulls.data?.pulls ?? [])
   const waitingOnYou =
@@ -463,8 +463,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const badge = new Set<string>()
   // A child thread is out of the sidebar's list: its ticket marks the thread at the top, which
   // shows it (a child's review: under that child).
-  for (const t of tickets.data ?? [])
-    if (t.session && waitsOn(t, data)) {
+  for (const t of waitingTickets)
+    if (t.session) {
       const thread = t.session.rootId ?? t.session.parentId ?? t.session.id
       needsYou[thread] ??= TICKET_ASKS[t.type] ?? 'needs you'
       // And the sub-threads down to it, under the thread at the top once the member unfolds it.

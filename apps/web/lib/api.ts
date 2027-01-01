@@ -4,6 +4,7 @@ import {
   TeammateHarness,
   loginOf,
   modelLabel,
+  namesTicket,
   playbookApprovalOf,
   type FolderRule,
 } from '@brigade/contracts'
@@ -1680,6 +1681,27 @@ export function waitsOn(t: Ticket, me: Me) {
   if ((t.type === 'question' || t.type === 'request') && t.payload.source === 'harness')
     return admin || starter
   return admin || (t.payload.memberId ? t.payload.memberId === me.memberId : starter)
+}
+
+/**
+ * The tickets waiting on this member, each thing asked once: a project chat's question that only
+ * points at a ticket of one of its threads (“the steps are in the ticket "…"”) gives way to that
+ * ticket, which has the buttons that answer it.
+ */
+export function waitingTicketsOf(tickets: Ticket[], me: Me) {
+  const waiting = tickets.filter((t) => waitsOn(t, me))
+  return waiting.filter(
+    (t) =>
+      !t.payload.projectTask ||
+      !waiting.some(
+        (o) =>
+          o.payload.source === 'harness' &&
+          (o.type === 'question' || o.type === 'request') &&
+          !!o.session &&
+          (o.session.rootId ?? o.session.parentId) === t.session?.id &&
+          namesTicket(t.title, o.title, o.session.teammate.name),
+      ),
+  )
 }
 
 export const harnessLabel = (harness: string) =>

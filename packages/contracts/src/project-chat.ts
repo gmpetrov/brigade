@@ -112,6 +112,43 @@ export type TaskWait =
   | { kind: 'event'; for: string; until: string; since: string }
   | { kind: 'hold'; since: string }
 
+/** Quotes, case and spaces as one, to find a title in someone's words. */
+const plainQuotes = (text: string) =>
+  text
+    .replace(/«\s*|\s*»|[“”„]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+/** The part of a long title that is enough to know it by: its lead reads and quotes it cut. */
+const TITLE_KNOWN = 80
+
+/**
+ * Whether what a lead asks the person only sends them to this open ticket: it ends on “… in the ticket
+ * "<its title>"”, and asks no question of its own. The ticket asks it already, with the buttons that
+ * answer it. Strict on purpose: a question taken for a pointer would be lost, where a pointer taken
+ * for a question only shows twice. `asker` is the teammate whose name the ticket's title starts with.
+ */
+export function namesTicket(ask: string, title: string, asker?: string) {
+  const words = plainQuotes(ask)
+  const bare = [`${asker}: `, `${asker} asks: `].find((p) => asker && title.startsWith(p))
+  return [title, ...(bare ? [title.slice(bare.length)] : [])].map(plainQuotes).some((t) => {
+    if (!t) return false
+    const known = `"${t.slice(0, TITLE_KNOWN)}`
+    const at = words.lastIndexOf(known)
+    if (at < 0) return false
+    const before = words.slice(0, at)
+    // A short title ends there; a long one may have been cut.
+    const ends = t.length > TITLE_KNOWN ? /^[^"]*"\.?$/ : /^\.?"\.?$/
+    return (
+      !before.includes('?') &&
+      /\b(in|dans|im) [^".!]{0,20}\bticket:? $/.test(before) &&
+      ends.test(words.slice(at + known.length))
+    )
+  })
+}
+
 /** What a message in a project's chat settles: a task's question (by its ticket), or a suggested goal. */
 export const TaskAnswer = z.object({
   id: z.string().min(1).max(64),

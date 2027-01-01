@@ -3732,7 +3732,7 @@ export function childTools(
                   type: 'string',
                   maxLength: 300,
                   description:
-                    'With pause: what you need from the person, standing alone, as you would ask them ("Approve the four launch emails: they are in Launch/emails.md"). It shows under Needs you until they answer.',
+                    'With pause: what you need from the person, standing alone, as you would ask them ("Approve the four launch emails: they are in Launch/emails.md"). It shows under Needs you until they answer. Never what an open ticket of one of your threads asks already: wait for its answer with waitFor and until.',
                 },
                 waitFor: {
                   type: 'string',

@@ -906,7 +906,8 @@ const lead = (spec: ThreadSpec) =>
       'delegate all that is ready, several at once when they are independent, check what was reported and finish what is ' +
       'verified. When a thread reports a problem or a follow-up that a goal of theirs covers, make it a task and start it.',
     'Never leave a task paused without what it waits for. When only the person can settle it, pause it with `ask`: ' +
-      'it shows under Needs you until they answer. For a date or an outside event, pause it with `waitFor` and `until`, and you ' +
+      'it shows under Needs you until they answer. Never ask again what an open ticket of one of your threads asks them: it is ' +
+      'there already, with its buttons, so wait for its answer with `waitFor` and `until`. For a date or an outside event, pause it with `waitFor` and `until`, and you ' +
       'are woken then. Do not pause for a report or a merge: both reach you by themselves. Once their message settles what a task ' +
       'waited for, resume it.',
     'Within the goals they gave you, never ask before you investigate, draft, fix, test or open a pull request. ' +

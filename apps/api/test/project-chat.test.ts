@@ -3642,6 +3642,51 @@ describe('a project chat', { skip: !database && 'no database answers' }, () => {
     await ends(id)
   })
 
+  test('what a ticket of a thread asks already is not asked again by its lead', async () => {
+    const { id } = await chat()
+    const plan = await task(id, 'Create the Starter plan')
+    const worker = await prisma.session.create({
+      data: {
+        ...scope,
+        teammateId: ids.cody,
+        startedByMemberId: ids.member,
+        computerId: ids.computer,
+        title: 'Starter plan',
+        status: 'waiting',
+        origin: 'child',
+        parentId: id,
+        rootId: id,
+      } as never,
+    })
+    const ask = 'Give me write access. The request is in the ticket "Create the plan in Stripe".'
+    // Asked before its thread's ticket was: both open, the ticket alone is listed.
+    const paused = (await change(id, plan, { action: 'pause', ask })).task
+    assert.equal((await openTickets(id)).length, 1)
+    const real = await prisma.ticket.create({
+      data: {
+        ...scope,
+        sessionId: worker.id,
+        type: 'request',
+        title: 'Cody: Create the plan in Stripe',
+        payload: { source: 'harness', requestId: 'r1', asks: [] },
+      } as never,
+    })
+    const listed = async () =>
+      (await json(await request(`/threads/${id}/asks`))).map((a: any) => a.id)
+    assert.deepEqual(await listed(), [real.id])
+    // Asked again: refused, and nothing changed.
+    assert.match((await change(id, paused, { action: 'pause', ask })).error, /asks the person this/)
+    assert.equal((await current(id, plan.id)).version, paused.version)
+    // Another question of its own goes.
+    const other = await change(id, paused, { action: 'pause', ask: 'Monthly or yearly?' })
+    assert.equal(other.task.state, 'paused')
+    assert.equal((await listed()).length, 2)
+    // Answered, the ticket no longer stands for the question.
+    await prisma.ticket.update({ where: { id: real.id }, data: { status: 'resolved' } })
+    assert.ok((await change(id, other.task, { action: 'pause', ask })).task)
+    assert.equal((await listed()).length, 1)
+  })
+
   test('a task that waits for the person is a ticket until they answer in the chat', async () => {
     const { id } = await chat()
     const { tickets } = await import('../src/routes/tickets.js')

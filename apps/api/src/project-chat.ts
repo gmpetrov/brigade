@@ -23,6 +23,7 @@ import {
   forPeople,
   inboxNote,
   isInboxLine,
+  namesTicket,
   PROJECT_CHAT_PROTOCOL,
   type ProjectChatSummary,
   REPORT_MAX,
@@ -960,11 +961,15 @@ export async function chatAsks(
       },
     },
   })
+  const payloadOf = (t: (typeof rows)[number]) => (t.payload ?? {}) as Record<string, unknown>
+  const own = rows.filter((t) => payloadOf(t).source === 'harness')
   return rows.flatMap((t) => {
     if (!t.session) return []
-    const payload = (t.payload ?? {}) as Record<string, unknown>
+    const payload = payloadOf(t)
     const inPlace = t.type === 'question' || t.type === 'request'
     const task = 'projectTask' in payload
+    // It only points at a ticket listed here, which has the buttons that answer it.
+    if (task && own.some((o) => namesTicket(t.title, o.title, o.session?.teammate.name))) return []
     return [
       {
         id: t.id,

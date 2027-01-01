@@ -145,6 +145,8 @@ test('a merged line loses the days the run read after its lines, and names them 
         [memoryLineKey("Stripe MCP can't delete webhooks.")]: { at: '2026-10-19T09:00:00Z' },
       },
     }),
+    // Within the line's year: past it, a day is written with its year.
+    now,
   )
   const layout = run.parse(
     JSON.stringify({
