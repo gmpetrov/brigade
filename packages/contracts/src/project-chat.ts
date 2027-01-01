@@ -112,6 +112,34 @@ export type TaskWait =
   | { kind: 'event'; for: string; until: string; since: string }
   | { kind: 'hold'; since: string }
 
+/** Quotes, case and spaces as one, to find a title in someone's words. */
+const plainQuotes = (text: string) =>
+  text
+    .replace(/«\s*|\s*»|[“”„]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+/** The part of a long title that is enough to know it by: its lead reads and quotes it cut. */
+const TITLE_KNOWN = 80
+
+/**
+ * Whether what a lead asks the person names this open ticket, by its title in quotes (“the steps are
+ * in the ticket "…"”): the ticket asks it already, with the buttons that answer it. `asker` is the
+ * teammate whose name the ticket's title starts with.
+ */
+export function namesTicket(ask: string, title: string, asker?: string) {
+  const words = plainQuotes(ask)
+  const bare = [`${asker}: `, `${asker} asks: `].find((p) => asker && title.startsWith(p))
+  return [title, ...(bare ? [title.slice(bare.length)] : [])].map(plainQuotes).some((t) => {
+    if (!t) return false
+    return t.length > TITLE_KNOWN
+      ? words.includes(`"${t.slice(0, TITLE_KNOWN)}`)
+      : words.includes(`"${t}"`) || words.includes(`"${t}."`) || words.includes(`"${t},"`)
+  })
+}
+
 /** What a message in a project's chat settles: a task's question (by its ticket), or a suggested goal. */
 export const TaskAnswer = z.object({
   id: z.string().min(1).max(64),

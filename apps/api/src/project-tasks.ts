@@ -9,6 +9,7 @@ import {
 } from './project-dispatch.js'
 import {
   CHAT_SUGGESTIONS,
+  namesTicket,
   type ChatTask,
   type ChatWork,
   type ScheduleOperation,
@@ -258,6 +259,23 @@ function waitOf(
   return { kind: 'event', for: op.waitFor, until: new Date(until).toISOString(), since }
 }
 
+/** The open ticket or question of one of the chat's threads that an ask names, by its title. */
+async function alreadyAsked(tx: TaskTx, chatId: string, ask: string) {
+  const open = await tx.ticket.findMany({
+    where: {
+      status: 'open',
+      type: { in: ['question', 'request'] },
+      payload: { path: ['source'], equals: 'harness' },
+      session: {
+        origin: 'child',
+        OR: [{ parentId: chatId }, { parent: { parentId: chatId, origin: 'child' } }],
+      },
+    },
+    select: { title: true, session: { select: { teammate: { select: { name: true } } } } },
+  })
+  return open.find((t) => namesTicket(ask, t.title, t.session?.teammate.name))?.title
+}
+
 /**
  * A task's wait as the rest of Brigade knows it: an open ticket of the chat for the person, which
  * Today, the sidebar, the Board and notifications count as any other; a wake-up for a date.
@@ -498,6 +516,16 @@ export async function changeTask(
         if (action === 'pause') {
           const wait = waitOf(change ?? {}, by)
           if (wait && 'error' in wait) return wait
+          if (wait?.kind === 'person') {
+            const asked = await alreadyAsked(tx, chat.id, wait.ask)
+            if (asked)
+              return {
+                error:
+                  `The open ticket “${asked}” asks the person this already, with the buttons that answer it. ` +
+                  'Do not ask twice: pause with waitFor (its answer) and until (when to look again). ' +
+                  'Its thread goes on once they answer, and its report reaches you.',
+              }
+          }
           if (wait) work.wait = wait
           else delete work.wait
         }

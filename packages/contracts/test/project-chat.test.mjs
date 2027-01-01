@@ -15,6 +15,7 @@ import {
   inboxParts,
   isInboxLine,
   mergedPull,
+  namesTicket,
   noteThreads,
   ScheduleOperation,
   StartThread,
@@ -179,4 +180,23 @@ test('a paused task says what it waits for, and when its date has come', () => {
   const date = (until) => waitLine({ kind: 'event', for: 'Google', until, since }, now)
   assert.equal(date('2026-12-26T09:00:00.000Z'), 'waits until 2026-12-26 09:00 UTC for “Google”')
   assert.match(date('2026-12-25T08:00:00.000Z'), /check it now$/)
+})
+
+test('an ask names a ticket by its title in quotes, as its lead read it', () => {
+  const title = "Riley: Create the $49 Starter plan in Acme's Stripe"
+  const ask = (quoted) => `Give me write access to Stripe. The request is in the ticket ${quoted}.`
+  for (const quoted of [
+    `"Create the $49 Starter plan in Acme's Stripe"`,
+    '“Create the $49 Starter plan in Acme’s Stripe”',
+    "« Create the $49 Starter plan in Acme's Stripe »",
+    `"${title}"`,
+  ])
+    assert.ok(namesTicket(ask(quoted), title, 'Riley'), quoted)
+  // Not in quotes, part of it, or another one.
+  assert.ok(!namesTicket("Create the $49 Starter plan in Acme's Stripe?", title, 'Riley'))
+  assert.ok(!namesTicket(ask('"Create the $49 Starter plan"'), title, 'Riley'))
+  assert.ok(!namesTicket(ask('"Stripe"'), title, 'Riley'))
+  // A long one, cut where its lead read it.
+  const long = 'Save the login of the plugin directory '.repeat(4).trim()
+  assert.ok(namesTicket(ask(`“${long.slice(0, 119)}…”`), `Riley: ${long}`, 'Riley'))
 })

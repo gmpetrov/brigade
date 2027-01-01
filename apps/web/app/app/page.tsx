@@ -19,7 +19,7 @@ import {
   useApi,
   useRecheck,
   waitingItemKey,
-  waitsOn,
+  waitingTicketsOf,
   type HomeFeed,
   type HomeWaiting,
   type PullWaiting,
@@ -73,7 +73,7 @@ export default function Home() {
     void failures.reload()
   })
 
-  const waiting = (tickets.data ?? []).filter((t) => waitsOn(t, me))
+  const waiting = waitingTicketsOf(tickets.data ?? [], me)
   const failed = failuresWaiting(failures.data, waiting)
   const choices = choicesWaiting(failures.data, waiting, pulls.data?.pulls ?? [])
   // A playbook's approvals are one item, as the sidebar counts them.
