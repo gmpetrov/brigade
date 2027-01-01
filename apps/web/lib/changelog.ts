@@ -85,7 +85,7 @@ export const RELEASES: ChangelogRelease[] = [
           },
           {
             title: 'Around the dashboard',
-            text: 'Clicking the arrow beside a thread twice folds and unfolds it instead of renaming the thread. Thread details list only the side chats you have written in. In Brigade.app, the Browser tab no longer covers the computer’s screen when you expand it.',
+            text: 'Clicking the arrow beside a thread twice folds and unfolds it instead of renaming the thread. Thread details no longer list side chats that were never used. In Brigade.app, the Browser tab no longer covers the computer’s screen when you expand it.',
             prs: [1196, 1198, 1206],
           },
         ],
