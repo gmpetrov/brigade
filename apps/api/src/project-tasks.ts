@@ -523,7 +523,7 @@ export async function changeTask(
                 error:
                   `The open ticket “${asked}” asks the person this already, with the buttons that answer it. ` +
                   'Do not ask twice: pause with waitFor (its answer) and until (when to look again). ' +
-                  'Its thread goes on once they answer, and its report reaches you.',
+                  'Its thread goes on once they answer, and its report reaches you. To ask something else, ask that alone.',
               }
           }
           if (wait) work.wait = wait
