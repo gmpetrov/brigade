@@ -14,8 +14,8 @@ import type * as Prisma from "../internal/prismaNamespace.js"
 
 /**
  * Model SweepCursor
- * Where a sweep that goes round every workspace, a run at a time, stopped (sweepOrphanUploads,
- * src/uploads.ts): the next run goes on from there.
+ * Where a sweep that goes round many rows, a run at a time, stopped (sweepFileUploads and
+ * sweepOrphanUploads, src/uploads.ts): the next run goes on from there.
  */
 export type SweepCursorModel = runtime.Types.Result.DefaultSelection<Prisma.$SweepCursorPayload>
 
@@ -299,7 +299,7 @@ export type $SweepCursorPayload<ExtArgs extends runtime.Types.Extensions.Interna
      */
     name: string
     /**
-     * The last workspace it finished. No relation: it may be deleted since.
+     * The id of the last row it went over. No relation: it may be deleted since.
      */
     after: string
     updatedAt: Date

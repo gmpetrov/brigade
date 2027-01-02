@@ -708,8 +708,8 @@ export type MailMute = Prisma.MailMuteModel
 export type ContactHandle = Prisma.ContactHandleModel
 /**
  * Model SweepCursor
- * Where a sweep that goes round every workspace, a run at a time, stopped (sweepOrphanUploads,
- * src/uploads.ts): the next run goes on from there.
+ * Where a sweep that goes round many rows, a run at a time, stopped (sweepFileUploads and
+ * sweepOrphanUploads, src/uploads.ts): the next run goes on from there.
  */
 export type SweepCursor = Prisma.SweepCursorModel
 /**

@@ -3838,12 +3838,12 @@ model ContactHandle {
   @@unique([workspaceId, kind, value])
 }
 
-/// Where a sweep that goes round every workspace, a run at a time, stopped (sweepOrphanUploads,
-/// src/uploads.ts): the next run goes on from there.
+/// Where a sweep that goes round many rows, a run at a time, stopped (sweepFileUploads and
+/// sweepOrphanUploads, src/uploads.ts): the next run goes on from there.
 model SweepCursor {
   /// The sweep's name.
   name      String   @id
-  /// The last workspace it finished. No relation: it may be deleted since.
+  /// The id of the last row it went over. No relation: it may be deleted since.
   after     String
   updatedAt DateTime @updatedAt
 }

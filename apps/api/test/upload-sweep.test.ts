@@ -40,10 +40,10 @@ async function reachable() {
     await client.end().catch(() => {})
   }
 }
-const skip = (await reachable()) ? false : 'no database to reach (apps/api/.env DATABASE_URL)'
+const skip = (await reachable()) ? false : 'no database answers (apps/api/.env DATABASE_URL)'
 
 const { deleteObject, listObjects, uploadKey } = await import('../src/bucket.js')
-const { SWEEP_BUDGET_MS, sweepOrphanUploads } = await import('../src/uploads.js')
+const { SWEEP_BUDGET_MS, sweepFileUploads, sweepOrphanUploads } = await import('../src/uploads.js')
 const { JOB_DEADLINE_MS } = await import('../src/jobs.js')
 const { prisma } = await import('../src/db.js')
 
@@ -185,5 +185,47 @@ describe('the round of every workspace', { skip }, () => {
     )
     assert.equal(await prisma.sweepCursor.findUnique({ where: { name: cursor } }), null)
     assert.deepEqual(left(), ids)
+  })
+
+  test('uploads whose delete keeps failing hold back no later one', LIMIT, async () => {
+    // Older than the time any upload is kept, and first in the round: three that fail, slowly.
+    const workspaceId = ids[0]!
+    const uploads = ['a', 'b', 'c', 'd'].map((name) => `0-sweep-${suffix}-${name}`)
+    await prisma.upload.createMany({
+      data: uploads.map((id) => ({
+        id,
+        organizationId,
+        workspaceId,
+        purpose: 'library',
+        name: id,
+        contentType: 'text/plain',
+        size: 1,
+        createdAt: new Date(Date.now() - 48 * 3600_000),
+      })),
+    })
+    const names = { cursor: `${cursor}-rows`, orphanCursor: cursor }
+    const last = uploads[3]!
+    answer = (call) =>
+      uploads.slice(0, 3).some((id) => call.key.endsWith(`/${id}`)) ? never() : bucket(call)
+    try {
+      await prisma.sweepCursor.create({
+        data: { name: names.cursor, after: `0-sweep-${suffix}-` },
+      })
+      // Half of each run's time goes to these: not enough for the three that fail.
+      const there = () => prisma.upload.count({ where: { id: last } })
+      await sweepFileUploads({ ...names, budgetMs: 800, timeoutMs: 250 })
+      assert.equal(await there(), 1)
+      for (let run = 0; run < 3 && (await there()); run++)
+        await sweepFileUploads({ ...names, budgetMs: 800, timeoutMs: 250 })
+      assert.equal(await there(), 0)
+      // Those that failed are still there to try again, once round.
+      assert.equal(await prisma.upload.count({ where: { id: { in: uploads } } }), 3)
+      answer = bucket
+      await sweepFileUploads(names)
+      assert.equal(await prisma.upload.count({ where: { id: { in: uploads } } }), 0)
+    } finally {
+      await prisma.sweepCursor.deleteMany({ where: { name: names.cursor } })
+      await prisma.upload.deleteMany({ where: { id: { in: uploads } } })
+    }
   })
 })

@@ -1,4 +1,4 @@
--- Where a sweep that goes round every workspace stopped, for its next run to go on from there.
+-- Where a sweep that goes round many rows stopped, for its next run to go on from there.
 -- CreateTable
 CREATE TABLE "SweepCursor" (
     "name" TEXT NOT NULL,

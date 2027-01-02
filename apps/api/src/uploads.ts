@@ -242,37 +242,69 @@ async function deleteBytes(scope: Scope, id: string, time: CallTime = {}) {
  */
 export const SWEEP_BUDGET_MS = 80_000
 
+/** The most uploads done with that one run looks at. */
+const SWEPT_AT_ONCE = 500
+
 /**
  * Remove uploads never completed, never used, or done with, across workspaces: once their
  * signed URL no longer works, bytes first, then the row (kept while its bytes could not go).
- * At most half the time goes to them, the rest to bytes no row names.
+ * At most half the time goes to them, the rest to bytes no row names. Each run starts after the
+ * last upload the one before tried (SweepCursor), so those that keep failing hold back no other.
  */
-export async function sweepFileUploads(budgetMs = SWEEP_BUDGET_MS) {
+export async function sweepFileUploads({
+  budgetMs = SWEEP_BUDGET_MS,
+  timeoutMs,
+  cursor = 'uploads',
+  orphanCursor,
+}: {
+  budgetMs?: number
+  timeoutMs?: number
+  /** Whose places in the rounds: a test's own. */
+  cursor?: string
+  orphanCursor?: string
+} = {}) {
   const now = Date.now()
   const until = now + budgetMs / 2
-  const rows = await prisma.upload.findMany({
-    where: {
-      OR: [
-        { status: 'pending', createdAt: { lt: new Date(now - PENDING_MS) } },
-        { status: 'blocked', createdAt: { lt: new Date(now - URL_LIFE_MS) } },
-        { createdAt: { lt: new Date(now - UNUSED_MS) } },
-      ],
-    },
-    orderBy: { createdAt: 'asc' },
-    take: 500,
-    select: { id: true, organizationId: true, workspaceId: true },
-  })
+  const due = {
+    OR: [
+      { status: 'pending' as const, createdAt: { lt: new Date(now - PENDING_MS) } },
+      { status: 'blocked' as const, createdAt: { lt: new Date(now - URL_LIFE_MS) } },
+      { createdAt: { lt: new Date(now - UNUSED_MS) } },
+    ],
+  }
+  const dueRows = (id: { gt?: string; lte?: string }, take: number) =>
+    prisma.upload.findMany({
+      where: { ...due, id },
+      orderBy: { id: 'asc' },
+      take,
+      select: { id: true, organizationId: true, workspaceId: true },
+    })
+  const place = await prisma.sweepCursor.findUnique({ where: { name: cursor } })
+  const rows = await dueRows({ gt: place?.after ?? '' }, SWEPT_AT_ONCE)
+  if (place && rows.length < SWEPT_AT_ONCE)
+    rows.push(...(await dueRows({ lte: place.after }, SWEPT_AT_ONCE - rows.length)))
   let removed = 0
+  let tried: string | undefined
   for (const row of rows) {
     if (Date.now() >= until) break
     const scope = { organizationId: row.organizationId, workspaceId: row.workspaceId }
-    if (!(await deleteBytes(scope, row.id, { until }))) continue
+    tried = row.id
+    if (!(await deleteBytes(scope, row.id, { until, timeoutMs }))) continue
     await prisma.upload.deleteMany({ where: { id: row.id } })
     removed++
   }
   if (removed > 0) console.log(`uploads: removed ${removed} upload(s) done with`)
-  await sweepOrphanUploads({ until: now + budgetMs })
+  if (tried) await keepPlace(cursor, tried)
+  await sweepOrphanUploads({ until: now + budgetMs, timeoutMs, cursor: orphanCursor })
 }
+
+/** Where a sweep stopped, for its next run. */
+const keepPlace = (name: string, after: string) =>
+  prisma.sweepCursor.upsert({
+    where: { name },
+    create: { name, after },
+    update: { after },
+  })
 
 /** An upload's id in its bucket key: `…/uploads/<id>` or `…/uploads-checked/<id>/<attempt>`. */
 const UPLOAD_ID = /\/uploads(?:-checked)?\/([A-Za-z0-9_-]{1,64})(?:\/|$)/
@@ -337,12 +369,7 @@ export async function sweepOrphanUploads({
   if (removed > 0) console.log(`uploads: removed ${removed} object(s) no upload names`)
   if (failed > 0 && listed === 0)
     throw new Error(`uploads: none of ${failed} workspace(s) could be listed`)
-  if (after)
-    await prisma.sweepCursor.upsert({
-      where: { name: cursor },
-      create: { name: cursor, after },
-      update: { after },
-    })
+  if (after) await keepPlace(cursor, after)
   if (swept < workspaces.length)
     console.log(`uploads: ${swept} of ${workspaces.length} workspaces swept, the rest next run`)
 }
