@@ -28,7 +28,7 @@ import {
   SquareKanban,
   Target,
 } from 'lucide-react'
-import type { BillingResponse } from '@brigade/contracts'
+import type { BillingResponse, IncludedAiStatus } from '@brigade/contracts'
 import Link from 'next/link'
 import { useTheme } from 'next-themes'
 import { usePathname, useRouter } from 'next/navigation'
@@ -143,6 +143,7 @@ export { StatusBadge } from '@/components/status-badge'
 
 type Dashboard = {
   me: Me
+  includedModels: string[] | undefined
   reloadMe: () => Promise<void>
   teammates: Teammate[]
   reloadTeammates: () => Promise<void>
@@ -311,6 +312,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   }, [reloadInboxCount])
   // The member's AI accounts, for the avatar menu's usage: fresh each time it opens.
   const accounts = useApi<Account[]>('/accounts')
+  const includedOnly =
+    accounts.data?.some((a) => a.included) && accounts.data.every((a) => a.included)
+  const catalog = useApi<IncludedAiStatus>(includedOnly ? '/included-ai' : null)
   const reloadAccounts = accounts.reload
   const [searching, setSearching] = useState(false)
   // A guest (docs/guests.md) saves their account; asked to sign out, they are offered it first.
@@ -511,6 +515,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   const dashboard = {
     me: data,
+    includedModels: includedOnly && catalog.data?.active ? catalog.data.models : undefined,
     reloadMe: me.reload,
     teammates: teammates.data ?? [],
     reloadTeammates: teammates.reload,

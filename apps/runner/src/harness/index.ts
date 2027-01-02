@@ -1905,7 +1905,7 @@ export class HarnessThread {
       port: await freePort(),
       env,
       ...(this.runAs ? { runAs: this.runAs, thread: spec.sessionId } : {}),
-      ...(await relayedSandbox(live.account, spec.teammate.harness, this.runAs)),
+      ...(await relayedSandbox(live.account, spec.teammate, this.runAs)),
     })
     try {
       const session = await agent.createSession({
@@ -3386,7 +3386,7 @@ export class HarnessThread {
       ...(this.runAs ? { runAs: this.runAs, thread: this.spec.sessionId } : {}),
       // Pi's adapter runs bash in it (its file tools): dash, Ubuntu's sh, refuses that.
       ...(this.spec.teammate.harness === 'pi' ? { shell: 'bash' as const } : {}),
-      ...(await relayedSandbox(account, this.spec.teammate.harness, this.runAs)),
+      ...(await relayedSandbox(account, this.spec.teammate, this.runAs)),
       // The harness the runner before handed over, which this session attaches to: stopped with it.
       ...(adopt.length ? { adopt } : {}),
     })
@@ -3885,11 +3885,21 @@ async function prepare(
  * its relay, and on a cloud computer the harness's bridge (prepare installs none for an OpenRouter
  * account) and the tunnel into the thread's network. Nothing for any other account or harness.
  */
-async function relayedSandbox(account: AccountRef, harness: string, runAs?: string) {
-  const relayed = relayedHarness(account, harness)
+async function relayedSandbox(
+  account: AccountRef,
+  teammate: { harness: string; model: string | null },
+  runAs?: string,
+) {
+  const relayed = relayedHarness(account, teammate.harness)
   if (!relayed) return {}
   if (runAs) await useSharedBridge(runAs, relayed === 'codex' ? 'codex' : 'claude-code')
-  return { setup: includedSetup(relayed, runAs ? teammateHome(runAs) : undefined) }
+  return {
+    setup: includedSetup(
+      relayed,
+      runAs ? teammateHome(runAs) : undefined,
+      includedNativeModel(relayed, teammate.model),
+    ),
+  }
 }
 
 /** Most a teammate saves to the library in one call. */
@@ -4077,7 +4087,7 @@ async function runHolding(input: Parameters<typeof runOnce>[0], signal: AbortSig
     port: await freePort(),
     env,
     ...(runAs ? { runAs, thread: spec.sessionId } : {}),
-    ...(await relayedSandbox(spec.account, teammate.harness, runAs)),
+    ...(await relayedSandbox(spec.account, teammate, runAs)),
   })
   const session = await agent.createSession({
     sessionId: `${spec.sessionId}-${purpose}-${Date.now()}`,

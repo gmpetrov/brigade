@@ -29,8 +29,8 @@ export function includedHarnessVars(
   baseUrl: string,
   token: string,
   configDir: string,
+  model: string = INCLUDED_NATIVE[harness].model,
 ): Record<string, string> {
-  const model = INCLUDED_NATIVE[harness].model
   if (harness === 'codex')
     return {
       // The Codex bridge makes these a provider of its own (env_key CODEX_API_KEY, Responses API),
@@ -67,7 +67,9 @@ export function includedHarnessVars(
 export function includedSetup(
   harness: RelayedHarness,
   home?: string,
-  start: (harness: RelayedHarness) => Promise<IncludedRelay> = startIncludedRelay,
+  model: string = INCLUDED_NATIVE[harness].model,
+  start: (harness: RelayedHarness) => Promise<IncludedRelay> = (h) =>
+    startIncludedRelay(h, undefined, model),
 ) {
   return async (spawn: SetupSpawn) => {
     const relay = await start(harness)
@@ -81,6 +83,7 @@ export function includedSetup(
             `http://127.0.0.1:${relay.port}`,
             relay.token,
             configDir,
+            model,
           ),
           close: relay.close,
         }
@@ -117,7 +120,13 @@ export function includedSetup(
         })
         .finally(() => clearTimeout(timer))
       return {
-        env: includedHarnessVars(harness, `http://127.0.0.1:${port}`, relay.token, configDir),
+        env: includedHarnessVars(
+          harness,
+          `http://127.0.0.1:${port}`,
+          relay.token,
+          configDir,
+          model,
+        ),
         close: async () => {
           await tunnel.kill().catch(() => undefined)
           await relay.close()

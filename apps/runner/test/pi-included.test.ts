@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { HarnessAgent } from '@ai-sdk/harness/agent'
 import {
-  INCLUDED_DEFAULT_MODEL,
   INCLUDED_NO_PLAN,
   includedUsedUp,
   type AccountRef,
@@ -132,7 +131,7 @@ async function turn(prompt: string, model: string) {
 test('a turn on an included model goes to the API’s proxy with the runner’s token, never a key', async () => {
   sent.length = 0
   replies.push({ text: 'Hello from GLM.' })
-  const { events, mapper } = await turn('Say hello.', INCLUDED_DEFAULT_MODEL)
+  const { events, mapper } = await turn('Say hello.', 'openrouter/z-ai/glm-5.3')
   assert.equal(mapper.error, undefined)
   assert.equal(sent.length, 1)
   assert.equal(sent[0]!.url, '/runner/included-ai/v1/chat/completions')
@@ -141,6 +140,15 @@ test('a turn on an included model goes to the API’s proxy with the runner’s 
   const done = events.find((e) => e.type === 'message.done') as { text: string } | undefined
   assert.equal(done?.text, 'Hello from GLM.')
 })
+
+for (const id of ['google/gemini-4-neon', 'z-ai/glm-5.4']) {
+  test(`Pi sends ${id} to the included gateway`, async () => {
+    sent.length = 0
+    const { mapper } = await turn('Say hello.', 'openrouter/' + id)
+    assert.equal(mapper.error, undefined)
+    assert.equal(sent[0]?.body.model, id)
+  })
+}
 
 test('the included account’s credential is the runner’s token, read in the runner alone', async () => {
   const store = loginCredentials(account)
@@ -153,7 +161,7 @@ test('credits used up end the turn as out of usage until they reset', async () =
   const resetsAt = new Date(Date.now() + 3 * 86_400_000)
   replies.push({ status: 402, message: includedUsedUp(resetsAt) })
   const before = Date.now()
-  const { mapper } = await turn('Say hello.', INCLUDED_DEFAULT_MODEL)
+  const { mapper } = await turn('Say hello.', 'openrouter/z-ai/glm-5.3')
   assert.ok(sent.length >= 1)
   assert.equal(mapper.error, undefined)
   const at = Date.parse(mapper.exhausted!.resetsAt!)

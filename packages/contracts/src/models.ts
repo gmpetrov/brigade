@@ -147,6 +147,12 @@ const OPENROUTER_MODELS = [
     efforts: ['low', 'high', 'max'],
   },
   {
+    id: 'openrouter/z-ai/glm-5.4',
+    label: 'GLM 5.4',
+    description: 'Z.ai’s latest GLM for coding and reasoning.',
+    efforts: ['low', 'high', 'max'],
+  },
+  {
     id: 'openrouter/qwen/qwen3.8-max-0902',
     label: 'Qwen3.8 Max',
     description: 'Alibaba’s largest Qwen.',
@@ -162,6 +168,12 @@ const OPENROUTER_MODELS = [
     id: 'openrouter/google/gemini-4-argon',
     label: 'Gemini 4 Argon',
     description: 'Google’s Gemini 4, through Google’s API.',
+    efforts: ['low', 'medium', 'high'],
+  },
+  {
+    id: 'openrouter/google/gemini-4-neon',
+    label: 'Gemini 4 Neon',
+    description: 'Google’s flagship Gemini for complex reasoning.',
     efforts: ['low', 'medium', 'high'],
   },
   {
