@@ -161,6 +161,7 @@ export const ModelName = {
   Contact: 'Contact',
   MailMute: 'MailMute',
   ContactHandle: 'ContactHandle',
+  SweepCursor: 'SweepCursor',
   OpsAlert: 'OpsAlert',
   HeldCall: 'HeldCall',
   RunnerCommand: 'RunnerCommand',
@@ -2158,6 +2159,15 @@ export const ContactHandleScalarFieldEnum = {
 } as const
 
 export type ContactHandleScalarFieldEnum = (typeof ContactHandleScalarFieldEnum)[keyof typeof ContactHandleScalarFieldEnum]
+
+
+export const SweepCursorScalarFieldEnum = {
+  name: 'name',
+  after: 'after',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SweepCursorScalarFieldEnum = (typeof SweepCursorScalarFieldEnum)[keyof typeof SweepCursorScalarFieldEnum]
 
 
 export const OpsAlertScalarFieldEnum = {

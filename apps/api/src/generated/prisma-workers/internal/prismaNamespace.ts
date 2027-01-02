@@ -507,6 +507,7 @@ export const ModelName = {
   Contact: 'Contact',
   MailMute: 'MailMute',
   ContactHandle: 'ContactHandle',
+  SweepCursor: 'SweepCursor',
   OpsAlert: 'OpsAlert',
   HeldCall: 'HeldCall',
   RunnerCommand: 'RunnerCommand',
@@ -543,7 +544,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "analyticsFirst" | "downloadSource" | "adConversion" | "billingSubscription" | "billingTrial" | "authSession" | "authAccount" | "verification" | "rateLimit" | "organization" | "billingClosing" | "member" | "invitation" | "invitationSend" | "workspace" | "computer" | "runner" | "teammate" | "threadRead" | "threadPin" | "sidebarOrder" | "threadLater" | "homeDismissal" | "projectChatTask" | "session" | "task" | "schedule" | "chiefDecision" | "chiefPass" | "goal" | "goalMeasurement" | "wakeup" | "connectorLease" | "replyWatch" | "threadTeammate" | "sessionEvent" | "coldEventChunk" | "threadEventVolume" | "workspaceEventDay" | "tokenUsage" | "account" | "pullRequest" | "pullRequestReview" | "comment" | "mcpClient" | "app" | "connection" | "vaultSecret" | "credential" | "credentialGrant" | "grant" | "connectionCall" | "trigger" | "subscription" | "ticket" | "document" | "listItem" | "listItemThread" | "listItemPull" | "libraryLock" | "listPin" | "documentPin" | "memoryLine" | "documentVersion" | "libraryObjectFolder" | "libraryObject" | "libraryFolder" | "libraryFolderGrant" | "libraryShare" | "toolState" | "theme" | "themeAsset" | "themeChange" | "toolAccount" | "documentAsset" | "bucketCleanup" | "workspaceCleanup" | "auditEntry" | "upload" | "attachment" | "threadAttachment" | "feedback" | "designSystem" | "skill" | "skillPack" | "previewRecipe" | "previewMachine" | "vmRun" | "previewVariable" | "project" | "projectRepository" | "pushDevice" | "desktopDevice" | "desktopMessage" | "pushNotice" | "playbookInstallation" | "playbookAction" | "playbookRun" | "playbookDryRun" | "threadFollow" | "mailAddress" | "mailProject" | "mailAlias" | "mailMessage" | "mailHtml" | "mailDomain" | "contact" | "mailMute" | "contactHandle" | "opsAlert" | "heldCall" | "runnerCommand" | "specPart" | "triggerDelivery" | "inboundEvent" | "folderBackup" | "teammateBackup" | "browserProfile" | "browserProfileGrant" | "browserProfileBackup" | "accountLoginBackup" | "computerReplacement" | "featureFlag" | "specPull" | "initiative" | "initiativeAction" | "initiativeOutput" | "initiativeValue" | "includedAiPeriod" | "includedAiCall"
+    modelProps: "user" | "analyticsFirst" | "downloadSource" | "adConversion" | "billingSubscription" | "billingTrial" | "authSession" | "authAccount" | "verification" | "rateLimit" | "organization" | "billingClosing" | "member" | "invitation" | "invitationSend" | "workspace" | "computer" | "runner" | "teammate" | "threadRead" | "threadPin" | "sidebarOrder" | "threadLater" | "homeDismissal" | "projectChatTask" | "session" | "task" | "schedule" | "chiefDecision" | "chiefPass" | "goal" | "goalMeasurement" | "wakeup" | "connectorLease" | "replyWatch" | "threadTeammate" | "sessionEvent" | "coldEventChunk" | "threadEventVolume" | "workspaceEventDay" | "tokenUsage" | "account" | "pullRequest" | "pullRequestReview" | "comment" | "mcpClient" | "app" | "connection" | "vaultSecret" | "credential" | "credentialGrant" | "grant" | "connectionCall" | "trigger" | "subscription" | "ticket" | "document" | "listItem" | "listItemThread" | "listItemPull" | "libraryLock" | "listPin" | "documentPin" | "memoryLine" | "documentVersion" | "libraryObjectFolder" | "libraryObject" | "libraryFolder" | "libraryFolderGrant" | "libraryShare" | "toolState" | "theme" | "themeAsset" | "themeChange" | "toolAccount" | "documentAsset" | "bucketCleanup" | "workspaceCleanup" | "auditEntry" | "upload" | "attachment" | "threadAttachment" | "feedback" | "designSystem" | "skill" | "skillPack" | "previewRecipe" | "previewMachine" | "vmRun" | "previewVariable" | "project" | "projectRepository" | "pushDevice" | "desktopDevice" | "desktopMessage" | "pushNotice" | "playbookInstallation" | "playbookAction" | "playbookRun" | "playbookDryRun" | "threadFollow" | "mailAddress" | "mailProject" | "mailAlias" | "mailMessage" | "mailHtml" | "mailDomain" | "contact" | "mailMute" | "contactHandle" | "sweepCursor" | "opsAlert" | "heldCall" | "runnerCommand" | "specPart" | "triggerDelivery" | "inboundEvent" | "folderBackup" | "teammateBackup" | "browserProfile" | "browserProfileGrant" | "browserProfileBackup" | "accountLoginBackup" | "computerReplacement" | "featureFlag" | "specPull" | "initiative" | "initiativeAction" | "initiativeOutput" | "initiativeValue" | "includedAiPeriod" | "includedAiCall"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -8687,6 +8688,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    SweepCursor: {
+      payload: Prisma.$SweepCursorPayload<ExtArgs>
+      fields: Prisma.SweepCursorFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SweepCursorFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SweepCursorFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload>
+        }
+        findFirst: {
+          args: Prisma.SweepCursorFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SweepCursorFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload>
+        }
+        findMany: {
+          args: Prisma.SweepCursorFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload>[]
+        }
+        create: {
+          args: Prisma.SweepCursorCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload>
+        }
+        createMany: {
+          args: Prisma.SweepCursorCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SweepCursorCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload>[]
+        }
+        delete: {
+          args: Prisma.SweepCursorDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload>
+        }
+        update: {
+          args: Prisma.SweepCursorUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload>
+        }
+        deleteMany: {
+          args: Prisma.SweepCursorDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SweepCursorUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SweepCursorUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload>[]
+        }
+        upsert: {
+          args: Prisma.SweepCursorUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SweepCursorPayload>
+        }
+        aggregate: {
+          args: Prisma.SweepCursorAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSweepCursor>
+        }
+        groupBy: {
+          args: Prisma.SweepCursorGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SweepCursorGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SweepCursorCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SweepCursorCountAggregateOutputType> | number
+        }
+      }
+    }
     OpsAlert: {
       payload: Prisma.$OpsAlertPayload<ExtArgs>
       fields: Prisma.OpsAlertFieldRefs
@@ -12240,6 +12315,15 @@ export const ContactHandleScalarFieldEnum = {
 export type ContactHandleScalarFieldEnum = (typeof ContactHandleScalarFieldEnum)[keyof typeof ContactHandleScalarFieldEnum]
 
 
+export const SweepCursorScalarFieldEnum = {
+  name: 'name',
+  after: 'after',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SweepCursorScalarFieldEnum = (typeof SweepCursorScalarFieldEnum)[keyof typeof SweepCursorScalarFieldEnum]
+
+
 export const OpsAlertScalarFieldEnum = {
   key: 'key',
   severity: 'severity',
@@ -13718,6 +13802,7 @@ export type GlobalOmitConfig = {
   contact?: Prisma.ContactOmit
   mailMute?: Prisma.MailMuteOmit
   contactHandle?: Prisma.ContactHandleOmit
+  sweepCursor?: Prisma.SweepCursorOmit
   opsAlert?: Prisma.OpsAlertOmit
   heldCall?: Prisma.HeldCallOmit
   runnerCommand?: Prisma.RunnerCommandOmit

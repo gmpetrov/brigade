@@ -579,10 +579,42 @@ export async function streamRange(
 }
 
 /**
+ * How long one listing request or delete may take, its answer read and the client's own retries
+ * (of a 429 or 5xx) included. The bucket answers within a second; on Jan 1, 2027 it took several
+ * for half an hour.
+ */
+export const BUCKET_CALL_MS = 15_000
+
+/** A bucket call's time: `timeoutMs` for each request, and none past `until` (a sweep's end). */
+export type CallTime = { timeoutMs?: number; until?: number }
+
+/**
+ * A bucket request, given up once out of time. Raced, not only aborted: between two tries the
+ * client waits without looking at the signal. A delete given up may still have been done.
+ */
+async function timed<T>(
+  what: string,
+  { timeoutMs = BUCKET_CALL_MS, until = Infinity }: CallTime,
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const ms = Math.min(timeoutMs, until - Date.now())
+  if (ms <= 0) throw new Error(`bucket ${what} not started: out of time`)
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`bucket ${what} not answered after ${Math.round(ms)} ms`))
+      controller.abort()
+    }, ms)
+  })
+  return Promise.race([run(controller.signal), late]).finally(() => clearTimeout(timer))
+}
+
+/**
  * The keys of every object in a folder, such as `threadFilesPrefix`: it ends with a slash. With
  * a limit, at most that many: a workspace's whole folder may hold more than one request can delete.
  */
-export async function listObjects(prefix: string, options: { limit?: number } = {}) {
+export async function listObjects(prefix: string, options: { limit?: number } & CallTime = {}) {
   if (!prefix.endsWith('/')) throw new Error('List a folder')
   const limit = options.limit ?? Infinity
   if (!r2) {
@@ -599,9 +631,11 @@ export async function listObjects(prefix: string, options: { limit?: number } = 
     const query = new URLSearchParams({ 'list-type': '2', prefix })
     if (token) query.set('continuation-token', token)
     if (Number.isFinite(limit)) query.set('max-keys', String(Math.min(1000, limit - keys.length)))
-    const response = await r2.client.fetch(`${r2.base}?${query}`)
-    if (!response.ok) throw new Error(`bucket list failed: ${response.status}`)
-    const xml = await response.text()
+    const xml = await timed('list', options, async (signal) => {
+      const response = await r2.client.fetch(`${r2.base}?${query}`, { signal })
+      if (!response.ok) throw new Error(`bucket list failed: ${response.status}`)
+      return response.text()
+    })
     for (const [, key] of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) keys.push(unescapeXml(key!))
     token = /<IsTruncated>true<\/IsTruncated>/.test(xml)
       ? unescapeXml(xml.match(/<NextContinuationToken>([^<]*)</)?.[1] ?? '') || undefined
@@ -618,9 +652,11 @@ const unescapeXml = (text: string) =>
     .replaceAll('&apos;', "'")
     .replaceAll('&amp;', '&')
 
-export async function deleteObject(key: string) {
+export async function deleteObject(key: string, time: CallTime = {}) {
   if (!r2) return rm(join(env.BUCKET_DIR, key), { force: true })
-  const response = await r2.client.fetch(url(key), { method: 'DELETE' })
+  const response = await timed('delete', time, (signal) =>
+    r2.client.fetch(url(key), { method: 'DELETE', signal }),
+  )
   if (!response.ok && response.status !== 404)
     throw new Error(`bucket delete failed: ${response.status}`)
 }
