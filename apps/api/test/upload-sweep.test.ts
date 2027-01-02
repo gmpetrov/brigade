@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { after, before, beforeEach, describe, test } from 'node:test'
 import pg from 'pg'
+import { sweepAlone } from './sweep-alone.js'
 
 // The hourly sweep of uploads (src/uploads.ts) when the bucket is slow or does not answer: R2's
 // client, with a fetch of the test's own in place of R2. The sweep goes over every workspace,
@@ -188,44 +189,46 @@ describe('the round of every workspace', { skip }, () => {
   })
 
   test('uploads whose delete keeps failing hold back no later one', LIMIT, async () => {
-    // Older than the time any upload is kept, and first in the round: three that fail, slowly.
-    const workspaceId = ids[0]!
-    const uploads = ['a', 'b', 'c', 'd'].map((name) => `0-sweep-${suffix}-${name}`)
-    await prisma.upload.createMany({
-      data: uploads.map((id) => ({
-        id,
-        organizationId,
-        workspaceId,
-        purpose: 'library',
-        name: id,
-        contentType: 'text/plain',
-        size: 1,
-        createdAt: new Date(Date.now() - 48 * 3600_000),
-      })),
-    })
-    const names = { cursor: `${cursor}-rows`, orphanCursor: cursor }
-    const last = uploads[3]!
-    answer = (call) =>
-      uploads.slice(0, 3).some((id) => call.key.endsWith(`/${id}`)) ? never() : bucket(call)
-    try {
-      await prisma.sweepCursor.create({
-        data: { name: names.cursor, after: `0-sweep-${suffix}-` },
+    await sweepAlone(async () => {
+      // Older than the time any upload is kept, and first in the round: three that fail, slowly.
+      const workspaceId = ids[0]!
+      const uploads = ['a', 'b', 'c', 'd'].map((name) => `0-sweep-${suffix}-${name}`)
+      await prisma.upload.createMany({
+        data: uploads.map((id) => ({
+          id,
+          organizationId,
+          workspaceId,
+          purpose: 'library',
+          name: id,
+          contentType: 'text/plain',
+          size: 1,
+          createdAt: new Date(Date.now() - 48 * 3600_000),
+        })),
       })
-      // Half of each run's time goes to these: not enough for the three that fail.
-      const there = () => prisma.upload.count({ where: { id: last } })
-      await sweepFileUploads({ ...names, budgetMs: 800, timeoutMs: 250 })
-      assert.equal(await there(), 1)
-      for (let run = 0; run < 3 && (await there()); run++)
+      const names = { cursor: `${cursor}-rows`, orphanCursor: cursor }
+      const last = uploads[3]!
+      answer = (call) =>
+        uploads.slice(0, 3).some((id) => call.key.endsWith(`/${id}`)) ? never() : bucket(call)
+      try {
+        await prisma.sweepCursor.create({
+          data: { name: names.cursor, after: `0-sweep-${suffix}-` },
+        })
+        // Half of each run's time goes to these: not enough for the three that fail.
+        const there = () => prisma.upload.count({ where: { id: last } })
         await sweepFileUploads({ ...names, budgetMs: 800, timeoutMs: 250 })
-      assert.equal(await there(), 0)
-      // Those that failed are still there to try again, once round.
-      assert.equal(await prisma.upload.count({ where: { id: { in: uploads } } }), 3)
-      answer = bucket
-      await sweepFileUploads(names)
-      assert.equal(await prisma.upload.count({ where: { id: { in: uploads } } }), 0)
-    } finally {
-      await prisma.sweepCursor.deleteMany({ where: { name: names.cursor } })
-      await prisma.upload.deleteMany({ where: { id: { in: uploads } } })
-    }
+        assert.equal(await there(), 1)
+        for (let run = 0; run < 3 && (await there()); run++)
+          await sweepFileUploads({ ...names, budgetMs: 800, timeoutMs: 250 })
+        assert.equal(await there(), 0)
+        // Those that failed are still there to try again, once round.
+        assert.equal(await prisma.upload.count({ where: { id: { in: uploads } } }), 3)
+        answer = bucket
+        await sweepFileUploads(names)
+        assert.equal(await prisma.upload.count({ where: { id: { in: uploads } } }), 0)
+      } finally {
+        await prisma.sweepCursor.deleteMany({ where: { name: names.cursor } })
+        await prisma.upload.deleteMany({ where: { id: { in: uploads } } })
+      }
+    })
   })
 })

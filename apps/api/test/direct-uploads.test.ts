@@ -8,6 +8,7 @@ import { strToU8, zipSync } from 'fflate'
 import { Hono } from 'hono'
 import pg from 'pg'
 import { sessionStub } from './session-stub.js'
+import { sweepAlone } from './sweep-alone.js'
 
 // Files uploaded straight to the bucket, then checked and used by their id (src/uploads.ts):
 // a member's (routes/uploads.ts, then the library, a design's picture, a skill import, a
@@ -794,20 +795,22 @@ test(
       bytes,
     )
     assert.equal(complete.status, 200)
-    // Its URL was signed longer ago than the sweep leaves a used upload's bytes.
-    await prisma.upload.update({
-      where: { id: uploadId },
-      data: { createdAt: new Date(Date.now() - 20 * 60_000) },
+    await sweepAlone(async () => {
+      // Its URL was signed longer ago than the sweep leaves a used upload's bytes.
+      await prisma.upload.update({
+        where: { id: uploadId },
+        data: { createdAt: new Date(Date.now() - 20 * 60_000) },
+      })
+      assert.equal(await claimUpload(scoped(scope), uploadId), true)
+      assert.equal(await claimUpload(scoped(scope), uploadId), false, 'taken once')
+      const row = await prisma.upload.findUniqueOrThrow({ where: { id: uploadId } })
+      await sweepFileUploads()
+      assert.equal(
+        await objectSize(uploadBytesKey(scope, row)),
+        bytes.byteLength,
+        'still there to copy',
+      )
     })
-    assert.equal(await claimUpload(scoped(scope), uploadId), true)
-    assert.equal(await claimUpload(scoped(scope), uploadId), false, 'taken once')
-    const row = await prisma.upload.findUniqueOrThrow({ where: { id: uploadId } })
-    await sweepFileUploads()
-    assert.equal(
-      await objectSize(uploadBytesKey(scope, row)),
-      bytes.byteLength,
-      'still there to copy',
-    )
   },
 )
 
@@ -937,15 +940,17 @@ test(
     )
     assert.equal(again.status, 409)
     assert.equal((await put(replacement)).status, 200)
-    // Past the URL's life, the sweep removes what the late PUT left, then the row.
-    await prisma.upload.update({
-      where: { id: ticket.id },
-      data: { createdAt: new Date(Date.now() - 16 * 60_000) },
+    await sweepAlone(async () => {
+      // Past the URL's life, the sweep removes what the late PUT left, then the row.
+      await prisma.upload.update({
+        where: { id: ticket.id },
+        data: { createdAt: new Date(Date.now() - 16 * 60_000) },
+      })
+      const { sweepFileUploads } = await import('../src/uploads.js')
+      await sweepFileUploads()
+      assert.equal(await objectSize(uploadKey(scope, ticket.id)), null)
+      assert.equal(await scoped(scope).upload.count({ where: { id: ticket.id } }), 0)
     })
-    const { sweepFileUploads } = await import('../src/uploads.js')
-    await sweepFileUploads()
-    assert.equal(await objectSize(uploadKey(scope, ticket.id)), null)
-    assert.equal(await scoped(scope).upload.count({ where: { id: ticket.id } }), 0)
   },
 )
 
