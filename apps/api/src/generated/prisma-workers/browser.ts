@@ -707,6 +707,12 @@ export type MailMute = Prisma.MailMuteModel
  */
 export type ContactHandle = Prisma.ContactHandleModel
 /**
+ * Model SweepCursor
+ * Where a sweep that goes round every workspace, a run at a time, stopped (sweepOrphanUploads,
+ * src/uploads.ts): the next run goes on from there.
+ */
+export type SweepCursor = Prisma.SweepCursorModel
+/**
  * Model OpsAlert
  * A problem with Brigade itself that its operators are alerted to (src/ops/): one row per
  * problem, by key, kept once resolved so it is not alerted again right away.
